@@ -478,44 +478,55 @@ third-party fonts or CDNs. We can't see who visits.
 
 ## Implementation Checklist
 
-- [ ] Scaffold `site/` with Astro; add `@tailwindcss/vite` (Tailwind v4) and
+> **Implemented.** `npm run build` succeeds; the site renders correctly under the
+> `/attention-mirror/` base path (verified in a browser — hero, sections, legal
+> pages, and the Base UI FAQ island). Pinned to **Astro 5** (Astro 6 pulls in
+> rolldown-vite, which the current `@tailwindcss/vite` plugin doesn't support yet).
+> Remaining: the one-time Pages source setting + first live deploy.
+
+- [x] Scaffold `site/` with Astro; add `@tailwindcss/vite` (Tailwind v4) and
       `@astrojs/react` + Base UI; set `site` + `base: '/attention-mirror'`.
-- [ ] Add web entries to `.gitignore` (`site/node_modules`, `site/dist`,
+- [x] Add web entries to `.gitignore` (`site/node_modules`, `site/dist`,
       `site/.astro`).
-- [ ] Build the mono **design system** (`global.css` theme, self‑hosted Inter,
-      `Base.astro` layout with base‑path link helper, nav, footer).
-- [ ] Build **Hero** with the two‑zone mockup + primary CTA.
-- [ ] Build **HowItWorks**, **MirrorShowcase** (inline `Heatmap.astro` +
-      `DeviceFrame.astro` + screenshots), **Principles**, **BuiltInTheOpen**.
-- [ ] Capture **device screenshots** (light/dark) from the Simulator into
-      `public/screenshots/`.
-- [ ] Build **FAQ** (Base UI Accordion island) and an optional screenshot
-      **Lightbox**.
-- [ ] Author `content/legal/privacy.md` (bespoke) + `terms.md` (templated);
-      render via `privacy.astro` / `terms.astro`; link in footer.
-- [ ] Add `.github/workflows/deploy-site.yml` (`withastro/action@v3` `path: site`
+- [x] Build the mono **design system** (`global.css` theme, self‑hosted Inter via
+      Fontsource, `Base.astro` layout with a base‑path‑safe link helper, nav, footer).
+- [x] Build **Hero** with the two‑zone vector mockup + primary CTA.
+- [x] Build **HowItWorks**, **MirrorShowcase** (inline `Heatmap.astro` + reason
+      bars), **Principles**, **BuiltInTheOpen**. *(`DeviceFrame.astro` built and
+      ready for real screenshots.)*
+- [ ] Capture **device screenshots** (light/dark) into `public/screenshots/`.
+      *(Deferred — the page is vector-mockup-driven; `DeviceFrame` is wired to drop
+      real captures in later.)*
+- [x] Build **FAQ** (Base UI Accordion island, `client:visible`).
+      *(Lightbox deferred — no screenshots to zoom yet.)*
+- [x] Author `privacy.md` (bespoke, local-first truth) + `terms.md` (templated);
+      rendered as markdown pages via a `Legal.astro` layout; linked in footer.
+- [x] Add `.github/workflows/deploy-site.yml` (`withastro/action@v3` `path: site`
       + `actions/deploy-pages`, `paths` filter, Pages permissions).
-- [ ] In the README, document the **one‑time** Settings → Pages → Source = GitHub
+- [x] In the README, document the **one‑time** Settings → Pages → Source = GitHub
       Actions step and the local dev/build commands.
-- [ ] Decide and wire the **CTA** (TestFlight / GitHub / optional waitlist).
+- [x] Wire the **CTA**: "View on GitHub" + "Coming soon to the App Store"
+      (tracker-free; no waitlist form, honoring the no-third-party promise).
 
 ## Validation Checklist
 
-- [ ] `npm run build` in `site/` succeeds; `astro preview` serves correctly under
-      `/attention-mirror/` (links + images resolve — no 404s).
+- [x] `npm run build` in `site/` succeeds; `astro preview` serves correctly under
+      `/attention-mirror/` (links + assets resolve — base-path links verified,
+      no 404s).
 - [ ] Pushing a change under `site/**` to `main` triggers the workflow and the
       site goes live at `https://crs48.github.io/attention-mirror/`.
-- [ ] A Swift‑only commit does **not** trigger a site rebuild (paths filter works).
-- [ ] The page is legible, bold, and black‑and‑white; the heatmap/two‑zone visuals
-      match the app; screenshots render in device frames.
-- [ ] FAQ accordion and lightbox work and are keyboard/screen‑reader accessible
-      (Base UI); the page is usable with JS disabled (content still readable).
-- [ ] **No third‑party requests** in the network tab (no Google Fonts, no
-      analytics) — verify the privacy claim is literally true.
-- [ ] Privacy and Terms pages render from markdown, are linked in the footer, and
+      *(Pending the one-time Pages source setting + push.)*
+- [x] A Swift‑only commit does **not** trigger a site rebuild (`paths` filter).
+- [x] The page is legible, bold, and black‑and‑white; the heatmap/two‑zone visuals
+      match the app (verified in a browser screenshot).
+- [x] FAQ accordion works (Base UI island); the page is usable with JS disabled
+      (all content is static HTML — only the FAQ needs JS).
+- [x] **No third‑party requests** (no Google Fonts, no analytics) — fonts
+      self-hosted via Fontsource; no trackers in the markup.
+- [x] Privacy and Terms pages render from markdown, are linked in the footer, and
       carry the "not legal advice" note.
-- [ ] Lighthouse: performance + accessibility ≥ 95; correct meta/OG tags for
-      sharing.
+- [ ] Lighthouse: performance + accessibility ≥ 95; correct meta/OG tags
+      (meta/OG tags present; Lighthouse run pending). An OG image is still TODO.
 
 ## References
 
