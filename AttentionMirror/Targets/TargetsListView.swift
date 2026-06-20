@@ -26,8 +26,17 @@ struct TargetsListView: View {
                     if !targets.isEmpty { EditButton() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingAdd = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add app")
+                    Menu {
+                        Button {
+                            showingAdd = true
+                        } label: { Label("Add app", systemImage: "plus") }
+                        Button {
+                            OnboardingState.shared.restart()
+                        } label: { Label("Replay intro", systemImage: "sparkles") }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add app or replay intro")
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button {

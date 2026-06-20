@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
+    @State private var onboarding = OnboardingState.shared
 
     var body: some Scene {
         WindowGroup {
@@ -17,14 +18,28 @@ struct AttentionMirrorApp: App {
                        let first = TargetStore.shared.all().first {
                         ReflectionRouter.shared.begin(targetId: first.id, surface: "preview")
                     }
+                    if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
+                        OnboardingState.shared.restart()
+                    }
                     #endif
                 }
-                .fullScreenCover(item: $router.pending) { pending in
+                // Reflection cover for normal use. While onboarding is active, the
+                // onboarding flow presents its own cover (above it), so gate this one.
+                .fullScreenCover(item: Binding(
+                    get: { onboarding.completed ? router.pending : nil },
+                    set: { if $0 == nil { router.pending = nil } }
+                )) { pending in
                     ReflectionContainer(
                         targetId: pending.targetId,
                         startedAt: pending.startedAt,
                         surface: pending.surface
                     )
+                }
+                .fullScreenCover(isPresented: Binding(
+                    get: { !onboarding.completed },
+                    set: { if $0 == false { onboarding.completed = true } }
+                )) {
+                    OnboardingFlow()
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
         }

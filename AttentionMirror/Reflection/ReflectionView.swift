@@ -90,9 +90,13 @@ struct ReflectionView: View {
 
     // MARK: Outcomes
 
+    /// Onboarding's demo runs the real UI but logs nothing and never leaves the
+    /// app (0011) — so the demo doesn't pollute the mirror or deep-link away.
+    private var isDemo: Bool { surface == "onboardingDemo" }
+
     private func proceed(reason: Reason?) {
         log(outcome: Outcome.opened, reason: reason)
-        if let url = URL(string: target.urlScheme) {
+        if !isDemo, let url = URL(string: target.urlScheme) {
             openURL(url) { _ in onFinish() }
         } else {
             onFinish()
@@ -105,6 +109,7 @@ struct ReflectionView: View {
     }
 
     private func log(outcome: String, reason: Reason?) {
+        guard !isDemo else { return }   // demo never persists
         let attempt = Attempt(
             target: target,
             reasonId: reason?.id,
