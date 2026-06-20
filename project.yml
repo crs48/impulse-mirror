@@ -1,0 +1,42 @@
+name: AttentionMirror
+options:
+  bundleIdPrefix: com.attentionmirror
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  AttentionMirror:
+    type: application
+    platform: iOS
+    sources:
+      - path: AttentionMirror
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+    info:
+      path: AttentionMirror/Info.plist
+      properties:
+        CFBundleDisplayName: Attention Mirror
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.attentionmirror.app
+            CFBundleURLSchemes:
+              - attentionmirror
+        LSApplicationQueriesSchemes:
+          - instagram
+          - youtube
+          - twitter
+          - tiktok
+          - reddit
+          - fb

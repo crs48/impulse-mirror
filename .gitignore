@@ -1,1 +1,19 @@
 .DS_Store
+
+# Xcode / build artifacts
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# XcodeGen generates the project from project.yml — run `xcodegen generate`
+AttentionMirror.xcodeproj/
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# Local validation build dir
+.build_dd/
