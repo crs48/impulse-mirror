@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Bold black-and-white, content-first (0005). Mono ramp, Inter (self-hosted). */
+@theme {
+  --color-ink: #0a0a0a;
+  --color-paper: #ffffff;
+  --color-mute: #5f5f5f;
+  --color-line: #e6e6e6;
+  --color-fog: #f5f5f5;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body { font-family: var(--font-sans); }
+
+/* Tasteful focus ring for keyboard users. */
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+/* Simple prose styling for the legal pages (no Tailwind typography dep). */
+.prose { max-width: 42rem; }
+.prose h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+.prose h2 { font-size: 1.25rem; font-weight: 600; margin-top: 2rem; margin-bottom: 0.5rem; }
+.prose p { color: #2a2a2a; line-height: 1.7; margin-bottom: 1rem; }
+.prose ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 1rem; }
+.prose li { color: #2a2a2a; line-height: 1.7; margin-bottom: 0.25rem; }
+.prose a { text-decoration: underline; text-underline-offset: 2px; }
+.prose em { color: var(--color-mute); }
+.prose strong { font-weight: 600; }

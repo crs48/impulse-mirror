@@ -1,0 +1,11 @@
+---
+// A minimal iPhone frame around a real screenshot.
+interface Props { src: string; alt: string; }
+const { src, alt } = Astro.props;
+---
+
+<div class="mx-auto w-[260px] max-w-full rounded-[2.6rem] border-[6px] border-ink bg-ink p-0 shadow-md">
+  <div class="overflow-hidden rounded-[2.1rem] bg-paper">
+    <img src={src} alt={alt} class="block w-full" loading="lazy" />
+  </div>
+</div>

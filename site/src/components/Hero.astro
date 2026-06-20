@@ -1,0 +1,32 @@
+---
+import ReflectionMock from "./ReflectionMock.astro";
+const repo = "https://github.com/crs48/attention-mirror";
+---
+
+<section class="mx-auto max-w-5xl px-6 pt-16 pb-20 sm:pt-24">
+  <div class="grid items-center gap-12 lg:grid-cols-2">
+    <div>
+      <p class="text-sm font-medium uppercase tracking-widest text-mute">A mirror for your attention</p>
+      <h1 class="mt-4 text-5xl font-bold leading-[1.03] tracking-tight sm:text-6xl">
+        See <span class="italic">why</span> you open your apps.
+      </h1>
+      <p class="mt-6 max-w-md text-lg text-mute">
+        Before you open Instagram, X, or YouTube, Attention Mirror asks why. It never
+        blocks you and never judges — it just helps you notice, then shows your
+        patterns back to you.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-4">
+        <a href={repo} class="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-paper hover:opacity-90">
+          View on GitHub
+        </a>
+        <a href="#how" class="rounded-full border border-ink/20 px-6 py-3 text-sm font-semibold hover:bg-fog">
+          How it works
+        </a>
+      </div>
+      <p class="mt-4 text-sm text-mute">Coming soon to the App Store · on-device, no account.</p>
+    </div>
+    <div>
+      <ReflectionMock />
+    </div>
+  </div>
+</section>

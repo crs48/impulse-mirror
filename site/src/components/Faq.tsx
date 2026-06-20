@@ -1,0 +1,38 @@
+import { Accordion } from "@base-ui-components/react/accordion";
+
+const items = [
+  {
+    q: "Does it block my apps?",
+    a: "No. Attention Mirror never blocks and never adds a timer. It asks why you're opening an app, then lets you continue immediately — or back out, if you'd rather.",
+  },
+  {
+    q: "Where does my data go?",
+    a: "Nowhere. Everything you log stays on your device. There's no account, no server, and no analytics. You can export it as JSON anytime.",
+  },
+  {
+    q: "How does it pop up before I open an app?",
+    a: "You create a one-time Shortcuts automation (\"when Instagram opens, run Attention Mirror\"). The app walks you through it during onboarding. Apple has no way to do this automatically — but it only takes about a minute per app.",
+  },
+  {
+    q: "Is it trying to make me use my phone less?",
+    a: "Not exactly. The goal is awareness, not abstinence. If you notice you're doomscrolling and decide to keep going — that's fine. Now you know.",
+  },
+];
+
+export default function Faq() {
+  return (
+    <Accordion.Root className="divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
+      {items.map((it) => (
+        <Accordion.Item key={it.q} className="py-1">
+          <Accordion.Header>
+            <Accordion.Trigger className="group flex w-full items-center justify-between py-5 text-left text-lg font-medium">
+              <span>{it.q}</span>
+              <span className="ml-4 text-mute transition-transform group-data-[panel-open]:rotate-45">+</span>
+            </Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel className="pb-5 text-[var(--color-mute)]">{it.a}</Accordion.Panel>
+        </Accordion.Item>
+      ))}
+    </Accordion.Root>
+  );
+}

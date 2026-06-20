@@ -1,0 +1,10 @@
+---
+import Base from "./Base.astro";
+const { frontmatter } = Astro.props;
+---
+
+<Base title={`${frontmatter.title} — Attention Mirror`}>
+  <article class="mx-auto max-w-2xl px-6 py-16 prose">
+    <slot />
+  </article>
+</Base>

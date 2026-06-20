@@ -18,3 +18,12 @@ AttentionMirror/Info.plist
 
 # Local validation build dir
 .build_dd/
+
+# Landing site (Astro) — generated / installed
+site/node_modules/
+site/dist/
+site/.astro/
+
+# Playwright MCP scratch + local screenshots
+.playwright-mcp/
+am-*.png

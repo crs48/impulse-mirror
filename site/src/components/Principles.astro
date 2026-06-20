@@ -1,0 +1,21 @@
+---
+const principles = [
+  { title: "Non-blocking", body: "No timers, no lockouts, no friction-for-friction's-sake. You always get to do what you came to do." },
+  { title: "Non-judgmental", body: "There's no goal to get you off your phone. The only goal is awareness of what you're actually doing." },
+  { title: "Private", body: "Everything stays on your device. No account, no servers, no analytics. Your attention is nobody's business but yours." },
+];
+---
+
+<section id="principles" class="border-t border-line bg-ink text-paper">
+  <div class="mx-auto max-w-5xl px-6 py-20">
+    <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Three promises</h2>
+    <div class="mt-12 grid gap-10 sm:grid-cols-3">
+      {principles.map((p) => (
+        <div>
+          <h3 class="text-xl font-semibold">{p.title}</h3>
+          <p class="mt-2 text-paper/70">{p.body}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

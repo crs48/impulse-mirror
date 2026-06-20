@@ -1,0 +1,24 @@
+---
+import Base from "../layouts/Base.astro";
+import Hero from "../components/Hero.astro";
+import HowItWorks from "../components/HowItWorks.astro";
+import MirrorShowcase from "../components/MirrorShowcase.astro";
+import Principles from "../components/Principles.astro";
+import BuiltInTheOpen from "../components/BuiltInTheOpen.astro";
+import Faq from "../components/Faq.tsx";
+---
+
+<Base>
+  <Hero />
+  <HowItWorks />
+  <MirrorShowcase />
+  <Principles />
+  <BuiltInTheOpen />
+
+  <section id="faq" class="mx-auto max-w-2xl px-6 py-20">
+    <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Questions</h2>
+    <div class="mt-8">
+      <Faq client:visible />
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,66 @@
+---
+import "@fontsource-variable/inter";
+import "../styles/global.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = "Attention Mirror — see why you open your apps",
+  description = "A mirror for your attention. Before you open an app, Attention Mirror asks why — it never blocks, never judges, and keeps everything on your device.",
+} = Astro.props;
+
+// BASE_URL may or may not have a trailing slash; join safely either way.
+const href = (p: string) => `${import.meta.env.BASE_URL}/${p}`.replace(/\/{2,}/g, "/");
+const repo = "https://github.com/crs48/attention-mirror";
+const nav = [
+  { label: "How it works", href: href("#how") },
+  { label: "Principles", href: href("#principles") },
+  { label: "FAQ", href: href("#faq") },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href={href("favicon.svg")} />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <header class="border-b border-line">
+      <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href={href("")} class="text-lg font-semibold tracking-tight">Attention&nbsp;Mirror</a>
+        <div class="flex items-center gap-6 text-sm">
+          {nav.map((item) => (
+            <a href={item.href} class="hidden text-mute hover:text-ink sm:inline">{item.label}</a>
+          ))}
+          <a href={repo} class="font-medium hover:underline">GitHub</a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-10 text-sm text-mute sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} Attention Mirror. Built in the open.</p>
+        <div class="flex gap-5">
+          <a href={href("privacy")} class="hover:text-ink">Privacy</a>
+          <a href={href("terms")} class="hover:text-ink">Terms</a>
+          <a href={repo} class="hover:text-ink">GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
