@@ -1,0 +1,60 @@
+import Foundation
+import SwiftData
+
+/// Lightweight read helpers over `Attempt` for the reflection top line and the
+/// mirror dashboard (0005). Aggregates on reason label in v0; will aggregate on
+/// `canonicalKey` once 0003 lands.
+enum MirrorStats {
+
+    /// One glanceable line for the reflection screen's content layer.
+    @MainActor
+    static func glance(for target: Target, in ctx: ModelContext) -> String {
+        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
+        guard !opens.isEmpty else {
+            return "First time reflecting on \(target.displayName)."
+        }
+        let counts = Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
+        if let top = counts.max(by: { $0.value.count < $1.value.count }), top.key != "—" {
+            return "You usually open \(target.displayName) when: \(top.key)."
+        }
+        return "\(opens.count) reflections so far on \(target.displayName)."
+    }
+
+    struct ReasonCount: Identifiable {
+        var id: String { label }
+        let label: String
+        let opens: Int
+    }
+
+    /// Per-reason "opened" counts for a target, descending.
+    @MainActor
+    static func byReason(for target: Target, in ctx: ModelContext) -> [ReasonCount] {
+        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
+        return Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
+            .map { ReasonCount(label: $0.key, opens: $0.value.count) }
+            .sorted { $0.opens > $1.opens }
+    }
+
+    @MainActor
+    static func openVsDismiss(for target: Target, in ctx: ModelContext) -> (opened: Int, dismissed: Int) {
+        let all = allAttempts(for: target, in: ctx)
+        return (all.filter { $0.outcome == Outcome.opened }.count,
+                all.filter { $0.outcome == Outcome.dismissed }.count)
+    }
+
+    // MARK: - Fetch
+
+    @MainActor
+    private static func allAttempts(for target: Target, in ctx: ModelContext) -> [Attempt] {
+        let id = target.id
+        let descriptor = FetchDescriptor<Attempt>(
+            predicate: #Predicate { $0.target?.id == id }
+        )
+        return (try? ctx.fetch(descriptor)) ?? []
+    }
+
+    @MainActor
+    private static func attempts(for target: Target, outcome: String, in ctx: ModelContext) -> [Attempt] {
+        allAttempts(for: target, in: ctx).filter { $0.outcome == outcome }
+    }
+}
