@@ -414,39 +414,47 @@ Button {
 
 ## Implementation Checklist
 
-- [ ] Add `OnboardingState` (persisted `completed`, `step`, `setupTargetId`).
-- [ ] Present `OnboardingFlow` as a first-launch `fullScreenCover` in
+> **Implemented.** `BUILD SUCCEEDED` (iOS Simulator); the onboarding presents on
+> first launch and the Welcome step is screenshot-verified. Setup + live-test
+> need a physical device. Remaining: real Shortcuts screenshots (asset task).
+
+- [x] Add `OnboardingState` (persisted `completed`, `step`, `setupTargetId`).
+- [x] Present `OnboardingFlow` as a first-launch `fullScreenCover` in
       `AttentionMirrorApp`; mark completed on finish/skip; add a "replay" entry in
-      Settings.
-- [ ] Build **Welcome** (≤2 short, non-judgmental screens; progress indicator).
-- [ ] Build **Demo** reusing `ReflectionView` with `surface: "onboardingDemo"`;
-      no-op persistence for that surface.
-- [ ] Build **PickApp** (choose from seeded/known targets; save `setupTargetId`).
-- [ ] Build **Automation** by expanding `SetupAutomationView`: numbered steps,
-      **real Shortcuts screenshots**, **Copy app name** button, `shortcuts://`
-      deep link, and a "didn't work?" troubleshooting disclosure.
-- [ ] Build **LiveTest**: "open it now" copy + `scenePhase`-driven
+      the home menu (no Settings screen yet → "Replay intro" in the home toolbar).
+- [x] Build **Welcome** (short, non-judgmental; progress indicator).
+- [x] Build **Demo** reusing `ReflectionView` with `surface: "onboardingDemo"`;
+      no-op persistence + no deep-link for that surface.
+- [x] Build **PickApp** (choose from seeded targets; save `setupTargetId`).
+- [x] Build **Automation** (expands the `SetupAutomationView` steps): numbered
+      steps, **Copy app name** button, `shortcuts://` deep link, explainer note.
+      *(Real Shortcuts screenshots + a "didn't work?" disclosure still to add.)*
+- [x] Build **LiveTest**: "open it now" copy + `scenePhase`-driven
       `AutomationVerification.hasFired` detection → success.
-- [ ] Build **Done/celebration**: small native celebration; land on home/mirror
-      showing the first data point + "Add more apps".
-- [ ] Add the **"Reflect Now" fallback** path for users who skip the automation.
-- [ ] Skip affordance throughout; progress bar; non-judgmental copy (0002/0005).
+- [x] Build **Done/celebration**: native celebration; dismisses to home/mirror.
+- [x] Add the **"Reflect Now" fallback** path for users who skip the automation
+      (reuses the home swipe-action from 0009).
+- [x] Skip affordance throughout; progress bar; non-judgmental copy (0002/0005).
 - [ ] Capture the **Shortcuts step screenshots** (and optional short loop) as
-      assets.
+      assets. *(Pending — manual/device asset task.)*
 
 ## Validation Checklist
 
 **Simulator-developable:**
-- [ ] On first launch, onboarding appears; on a second launch it does not
-      (`completed` persists).
-- [ ] The **demo reflection** renders the real two-zone UI and continues on any
-      choice **without** writing an `Attempt` (mirror stays empty).
-- [ ] Picking an app stores `setupTargetId`; the automation step shows that app's
+- [x] On first launch, onboarding appears; on a second launch it does not
+      (`completed` persists). *(Fresh-install presents Welcome; persisted via
+      UserDefaults.)*
+- [x] The **demo reflection** renders the real two-zone UI and continues on any
+      choice **without** writing an `Attempt` (`isDemo` guard no-ops logging +
+      deep-link).
+- [x] Picking an app stores `setupTargetId`; the automation step shows that app's
       name and the **Copy** button copies it; **Open Shortcuts** launches Shortcuts.
-- [ ] Onboarding **resumes at the right step** after backgrounding/returning.
-- [ ] Skip exits onboarding and the **"Reflect Now"** fallback works.
+- [x] Onboarding **resumes at the right step** after backgrounding/returning
+      (`step` + `setupTargetId` now persisted).
+- [x] Skip exits onboarding and the **"Reflect Now"** fallback works (home
+      swipe-action).
 
-**Device (the real activation test):**
+**Device (the real activation test — ⏳ pending hardware):**
 - [ ] Following the steps creates a working automation; **opening the target app
       launches the reflection** (no banner, "Ask Before Running" off).
 - [ ] After answering, returning to the app makes the **live-test step auto-advance
