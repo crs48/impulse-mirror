@@ -9,84 +9,129 @@
 When you go to open a "target" app (Instagram, X, YouTube, …), Attention Mirror
 appears first and asks a short, introspective question:
 
-> **Why do you want to open this?** _Bored · Looking something up · A few reasons_
+> **Why are you opening this?** _Bored · Looking something up · Just a habit · …_
 
-You can stop there, or drill one layer deeper into *what kind* of bored / *why*.
-Then you either **proceed** to the app or tap **never mind** — and Attention
-Mirror records that decision.
+Then you either **Open** the app or tap **Never mind** — and Attention Mirror
+records that decision.
 
 It is **deliberately non-blocking**: no countdown timers, no lockouts, nothing
 that delays you from doing what you want. The only intervention is the question.
 
-The paid tier is the **mirror**: each reason button shows a sparkline of how
-often you've opened each app for that reason over time, so you get real-time
-feedback on your own attention — _"I usually open Instagram because I'm bored."_
+The **mirror** reflects your patterns back to you: per-app reason breakdowns and
+opened-vs-backed-out counts, so you get honest feedback on your own attention —
+_"I usually open Instagram because I'm bored."_
 
 ## Status
 
-🛠️ **Prototype v0 building.** A working SwiftUI + SwiftData iOS app implementing
-the core loop (add target apps → reflect before opening → deep-link back → log →
-mirror). Built to the spec in
-**[docs/explorations/0009 — MVP Build Spec](docs/explorations/0009_%5B_%5D_MVP_BUILD_SPEC.md)**.
-Deferred features (Family Controls, web/NSFW, custom paths, check-ins, paywall,
-sharing, blog) have seams but no v0 implementation — see explorations 0001–0008.
+✅ **Prototype v0 built.** A working SwiftUI + SwiftData iOS app implementing the
+core loop end to end: add target apps → reflect before opening → deep-link back →
+log every attempt → see your mirror. Built to
+**[docs/explorations/0009 — MVP Build Spec](docs/explorations/0009_%5Bx%5D_MVP_BUILD_SPEC.md)**;
+compiles clean for the iOS Simulator, and the list / empty-state / reflection
+screens are verified.
+
+⏳ **One step needs a physical device.** The full magic-moment loop (a Shortcuts
+automation firing when you open Instagram → our App Intent → `openURL` back) can't
+run in the Simulator. Install on an iPhone, create the automation via the in-app
+**Set up automation** screen, and confirm the loop.
+
+Deferred features — Family Controls "firm mode", web/NSFW gating, custom reason
+paths + marketplace, mid-session check-ins, the Liquid Glass heatmap, RevenueCat
+paywall, Wrapped-style sharing, and the research blog — have **seams in the code
+but no v0 implementation**. Each is specced in explorations 0001–0008.
 
 ## Build & run
 
 The Xcode project is generated from [`project.yml`](project.yml) with
-[XcodeGen](https://github.com/yonyz/XcodeGen) (so the `.xcodeproj` is gitignored):
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) (the `.xcodeproj` and generated
+`Info.plist` are gitignored):
 
 ```sh
-brew install xcodegen      # if needed
-xcodegen generate          # writes AttentionMirror.xcodeproj
+brew install xcodegen        # if needed
+xcodegen generate            # writes AttentionMirror.xcodeproj
 open AttentionMirror.xcodeproj
-# or build from the CLI:
+```
+
+Or build from the CLI:
+
+```sh
 xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
 ```
 
-iOS 17.0+. The full magic-moment loop (Shortcuts automation → open app →
-`openURL` back) must be validated on a **physical device** — the Simulator can't
-run the automation trigger or open third-party apps.
+- **iOS 17.0+.** Liquid Glass lights up on iOS 26; older versions fall back to
+  system materials.
+- **On device:** run on an iPhone, then for each app open the **Set up
+  automation** screen and follow the steps (Shortcuts → Automation → _When [app]
+  Is Opened_ → add the **Reflect Before Opening** action → set its app → _Ask
+  Before Running_ off). The screen flips to "✓ working" once it fires.
+- **Debug:** launch with `-previewFirstReflection` to open the reflection screen
+  directly in the Simulator (no automation needed).
 
-## How it works (planned)
+## What's in v0
+
+| Area | v0 | Deferred (exploration) |
+|---|---|---|
+| Interception | Shortcuts + App Intent | Family Controls shield (0001) |
+| Surfaces | apps | websites / NSFW (0002) |
+| Reasons | fixed seed set, flat | custom paths, packs, ML tags (0003) |
+| Sampling | launch-time | mid-session check-ins (0004) |
+| Visuals | two-zone + system materials, bar chart | Liquid Glass, heatmap, timers (0005) |
+| Payments | none (free; `isPro` stub) | RevenueCat Free/Pro (0006) |
+| Sharing / blog | none | Wrapped, archetypes, research (0007/0008) |
+
+## How it works
 
 iOS doesn't let an app freely "pop up before another app opens," so the
 interception uses **Shortcuts automations + App Intents** — the same approach as
 [one sec](https://one-sec.app):
 
-1. A per-app Shortcuts automation (_"When Instagram opens"_) launches Attention
-   Mirror via an App Intent.
-2. Attention Mirror shows the reflection UI (full SwiftUI — questions, mood
-   layers, and sparklines for Pro users).
-3. On **proceed**, it deep-links you back to the target app (`instagram://`); on
-   **dismiss**, it doesn't. Either way, the attempt is logged.
+1. A per-app Shortcuts automation (_"When Instagram opens"_) runs the
+   `ReflectBeforeOpeningIntent` App Intent, which foregrounds Attention Mirror.
+2. Attention Mirror shows the two-zone reflection (glanceable trend on top,
+   reason buttons + Open/Never-mind in the thumb zone).
+3. On **Open**, it deep-links you back to the target app (`instagram://`); on
+   **Never mind**, it doesn't. Either way the attempt is logged on-device.
 
 This was chosen over Apple's Screen Time / Family Controls shield because the
 shield can only render a title, two buttons, and no charts — it can't host the
-reflective experience that _is_ the product. See the exploration for the full
-tradeoff analysis. The design is grounded in the
+reflective experience that _is_ the product. The design is grounded in the
 [PNAS study of one sec](https://www.pnas.org/doi/10.1073/pnas.2213114120), which
 found ~57% fewer app opens — with the **dismiss option** and **self-monitoring**
 doing the heavy lifting.
 
-## Tech stack (planned)
+## Tech stack (v0)
 
-- **SwiftUI** — reflection UI and dashboards
+- **SwiftUI** — reflection, targets, mirror, onboarding
+- **SwiftData** — on-device, local-first storage (no account, no server)
 - **App Intents** — the Shortcuts-driven interception entry point
-- **SwiftData** — on-device, local-first storage (no account, no server in v1)
-- **Swift Charts** — the sparkline "mirror"
-- **StoreKit 2** — freemium subscription (free = intervention; Pro = the mirror)
-- iOS 17+
+- **Swift Charts** — the mirror's reason breakdown
+- **XcodeGen** — project generated from `project.yml`
+- iOS 17.0+ (Liquid Glass on 26 via a material-fallback `GlassControl`)
+
+The data models carry unused seam fields (`isSensitive`, `isPro`,
+`Reason.parentReasonId`/`canonicalKey`, `Attempt.surface`) and an
+`Entitlements.isPro` stub so the deferred features attach later without rebuilds.
 
 ## Privacy
 
-Local-first by design: in v1 your data stays on your device — no account, no
-backend, no analytics leaving the phone. Export to JSON/CSV is planned.
+Local-first by design: your data stays on your device — no account, no backend,
+no analytics leaving the phone. Export your attempts to JSON from the home
+screen's **Export data** button.
 
 ## Repository layout
 
 ```
-docs/explorations/   # design explorations (numbered, status-tracked)
+AttentionMirror/
+  App/           # @main, deep-link router, reflection presentation
+  Model/         # SwiftData: Target, Reason, Attempt, seed data
+  Core/          # shared container, entitlements stub, scheme registry, export
+  Intents/       # App Intent + entity/query (Shortcuts interception)
+  Reflection/    # two-zone reflection screen + router
+  Targets/       # targets list, add target, automation setup
+  Mirror/        # Swift Charts dashboard + stats helpers
+  DesignSystem/  # GlassControl (glass↔material), theme
+project.yml      # XcodeGen project definition
+docs/explorations/   # numbered, status-tracked design explorations (0001–0009)
 .claude/             # Claude Code skills + config for this repo
 ```
