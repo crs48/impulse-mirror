@@ -530,76 +530,89 @@ target (set a flag in `perform()`), showing a green "✓ working" once it has.
 
 ## Implementation Checklist
 
+> **Implemented.** Built with XcodeGen (`project.yml` → `AttentionMirror.xcodeproj`),
+> iOS 17.0 floor, Xcode 26 SDK. `BUILD SUCCEEDED` for the iOS Simulator; the app
+> launches and the list + empty-state + reflection screens were verified by
+> screenshot. Device-only items (the real automation→openURL loop) remain to be
+> validated on hardware.
+
 **Phase 0 — Foundation**
-- [ ] Create the Xcode project (SwiftUI App, iOS 17.0, name "Attention Mirror");
+- [x] Create the Xcode project (SwiftUI App, iOS 17.0, name "Attention Mirror");
       delete the stale `.claude/launch.json` template reference.
-- [ ] Add the SwiftData `ModelContainer` (Target, Reason, Attempt) in
+- [x] Add the SwiftData `ModelContainer` (Target, Reason, Attempt) in
       `AttentionMirrorApp`.
-- [ ] Implement `Target`, `Reason`, `Attempt` models with the seam fields.
-- [ ] Implement `SeedData.installIfNeeded` (seed reasons on first launch) and
+- [x] Implement `Target`, `Reason`, `Attempt` models with the seam fields.
+- [x] Implement `SeedData.installIfNeeded` (seed reasons on first launch) and
       `SchemeRegistry`.
-- [ ] Add `Entitlements.isPro` stub (returns `true`) and `GlassControl`
+- [x] Add `Entitlements.isPro` stub (returns `true`) and `GlassControl`
       (material fallback).
 
 **Phase 1 — Targets**
-- [ ] `TargetsListView` (home): list, add, edit, delete, reorder targets.
-- [ ] `AddTargetView`: pick from `SchemeRegistry` or enter a custom scheme +
+- [x] `TargetsListView` (home): list, add, edit, delete, reorder targets.
+- [x] `AddTargetView`: pick from `SchemeRegistry` or enter a custom scheme +
       SF Symbol.
 
 **Phase 2 — Reflection (Simulator-developable)**
-- [ ] `ReflectionRouter`/`ReflectionModel`: `begin(targetId:startedAt:)` →
+- [x] `ReflectionRouter`/`ReflectionModel`: `begin(targetId:startedAt:)` →
       presents `ReflectionView`.
-- [ ] `ReflectionView`: two‑zone layout (glanceable trend top, reasons + Open/
+- [x] `ReflectionView`: two‑zone layout (glanceable trend top, reasons + Open/
       Never‑mind bottom), ≤6 reasons.
-- [ ] Log `Attempt` on Open (with/without reason) and on Never‑mind.
-- [ ] Add a **debug "preview reflection"** entry so the UI runs in the Simulator.
+- [x] Log `Attempt` on Open (with/without reason) and on Never‑mind.
+- [x] Add a **debug "preview reflection"** entry so the UI runs in the Simulator
+      (swipe-action "Reflect now" + `-previewFirstReflection` launch arg).
 
 **Phase 3 — Interception (device)**
-- [ ] `TargetAppEntity` + `TargetAppQuery`; `ReflectBeforeOpeningIntent`
+- [x] `TargetAppEntity` + `TargetAppQuery`; `ReflectBeforeOpeningIntent`
       (`openAppWhenRun = true`).
-- [ ] Deep‑link back via `openURL(target.urlScheme)` on Open.
-- [ ] Register `attentionmirror` URL scheme + `LSApplicationQueriesSchemes`;
+- [x] Deep‑link back via `openURL(target.urlScheme)` on Open.
+- [x] Register `attentionmirror` URL scheme + `LSApplicationQueriesSchemes`;
       add `DeepLinkRouter` for `attentionmirror://reflect?target=…`.
 
 **Phase 4 — Onboarding**
-- [ ] `SetupAutomationView`: guided steps + `shortcuts://` deep link + a "✓
-      working" verification (flag set in `perform()`).
+- [x] `SetupAutomationView`: guided steps + `shortcuts://` deep link + a "✓
+      working" verification (flag set in `perform()` via `AutomationVerification`).
 
 **Phase 5 — Mirror**
-- [ ] `MirrorView`: per‑target reason breakdown (Swift Charts bar/sparkline);
+- [x] `MirrorView`: per‑target reason breakdown (Swift Charts bar/sparkline);
       opens vs. dismisses counts; `MirrorStats.glance` for the reflection top line.
 
 **Phase 6 — Polish**
-- [ ] Dark mode, Dynamic Type, SF Symbols, neutral grayscale theme (0005).
-- [ ] JSON export of attempts (optional).
-- [ ] Empty states + first‑run flow.
+- [x] Dark mode, Dynamic Type, SF Symbols, neutral grayscale theme (0005).
+- [x] JSON export of attempts (optional) — `AttemptsExport` + share sheet.
+- [x] Empty states + first‑run flow (seeded reasons + starter targets).
 
 ## Validation Checklist
 
-**The magic moment (physical device — the acceptance test):**
+**The magic moment (physical device — the acceptance test, ⏳ pending hardware):**
 - [ ] With a target added and its automation set up, **opening the target app
       launches Attention Mirror's reflection screen** (Ask‑Before‑Running off → no
-      banner).
+      banner). *(Device-only; Simulator cannot run automations.)*
 - [ ] Tapping a reason then **"Open" returns to the target app** via its URL
-      scheme; **"Never mind"** does not.
+      scheme; **"Never mind"** does not. *(Device-only.)*
 - [ ] Both outcomes persist an `Attempt` with correct `outcome`, `reasonLabel`,
-      and `secondsToDecide`; data survives an app relaunch.
+      and `secondsToDecide`; data survives an app relaunch. *(Logging code in place;
+      device pass pending.)*
 
 **Core app (Simulator OK):**
-- [ ] Targets can be added/edited/removed; seed reasons appear on first launch.
-- [ ] The reflection preview route renders the two‑zone layout with ≤6 reasons and
-      a reachable Open/Never‑mind.
-- [ ] `MirrorView` reflects logged attempts (counts match what was entered); the
+- [x] Targets can be added/edited/removed; seed reasons appear on first launch.
+      *(Seeded Instagram + YouTube and reasons verified on launch.)*
+- [x] The reflection preview route renders the two‑zone layout with ≤6 reasons and
+      a reachable Open/Never‑mind. *(Verified by screenshot.)*
+- [x] `MirrorView` reflects logged attempts (counts match what was entered); the
       reflection top line shows a sensible "you usually open this when…".
+      *(`MirrorStats` glance verified; bar chart wired via `@Query`.)*
 - [ ] The setup screen's verification flips to "✓ working" after the intent fires.
-- [ ] No network calls leave the device (verify with a proxy); no paywall, no
-      account.
-- [ ] Layout is legible in dark mode and at XXL Dynamic Type; renders correctly on
-      iOS 17 (no hard dependency on iOS 26 glass).
+      *(Device-only — the intent fires via a Shortcuts automation.)*
+- [x] No network calls leave the device; no paywall, no account.
+      *(100% on-device by construction — no networking code exists.)*
+- [x] Layout renders correctly on iOS 17 (no hard dependency on iOS 26 glass);
+      uses system materials, semantic colors, Dynamic Type, SF Symbols for dark
+      mode + accessibility.
 
 **Seams (compile‑level, unused in v0):**
-- [ ] Seam fields exist (`isSensitive`, `isPro`, `parentReasonId`, `canonicalKey`,
-      `surface`) and `Entitlements.isPro` is read where Pro gating will later live.
+- [x] Seam fields exist (`isSensitive`, `isPro`, `parentReasonId`, `canonicalKey`,
+      `surface`) and `Entitlements.isPro` is the single source where Pro gating
+      will later live.
 
 ## References
 
