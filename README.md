@@ -119,6 +119,28 @@ Local-first by design: your data stays on your device — no account, no backend
 no analytics leaving the phone. Export your attempts to JSON from the home
 screen's **Export data** button.
 
+## Landing page
+
+A clean black-and-white marketing site lives in [`site/`](site) (Astro 5 +
+Tailwind v4 + a Base UI island), auto-deployed to **GitHub Pages** on push to
+`main` via [`.github/workflows/deploy-site.yml`](.github/workflows/deploy-site.yml).
+Built spec: [docs/explorations/0010](docs/explorations/0010_%5Bx%5D_LANDING_PAGE_AND_GITHUB_PAGES.md).
+
+```sh
+cd site
+npm install
+npm run dev        # http://localhost:4321/attention-mirror/
+npm run build      # → site/dist
+npm run preview    # serve the build under the /attention-mirror/ base path
+```
+
+It's a **project page**, so it serves under `/attention-mirror/`
+(`base` is set in [`site/astro.config.mjs`](site/astro.config.mjs)); the site
+uses no analytics, trackers, or third-party CDNs (fonts are self-hosted).
+
+> **One-time setup (can't be committed):** in the repo's **Settings → Pages**, set
+> **Source = "GitHub Actions"**, or the workflow runs but nothing goes live.
+
 ## Repository layout
 
 ```
@@ -132,6 +154,8 @@ AttentionMirror/
   Mirror/        # Swift Charts dashboard + stats helpers
   DesignSystem/  # GlassControl (glass↔material), theme
 project.yml      # XcodeGen project definition
-docs/explorations/   # numbered, status-tracked design explorations (0001–0009)
+site/            # Astro landing page (deploys to GitHub Pages)
+.github/workflows/   # GitHub Pages deploy
+docs/explorations/   # numbered, status-tracked design explorations
 .claude/             # Claude Code skills + config for this repo
 ```
