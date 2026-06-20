@@ -8,8 +8,9 @@ xcuserdata/
 *.xcscmblueprint
 *.xccheckout
 
-# XcodeGen generates the project from project.yml — run `xcodegen generate`
+# XcodeGen generates these from project.yml — run `xcodegen generate`
 AttentionMirror.xcodeproj/
+AttentionMirror/Info.plist
 
 # Swift Package Manager
 .swiftpm/

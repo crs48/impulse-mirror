@@ -24,10 +24,30 @@ feedback on your own attention — _"I usually open Instagram because I'm bored.
 
 ## Status
 
-🚧 **Early / pre-code.** This repo currently contains the foundational
-exploration that defines the architecture. No Swift code yet.
+🛠️ **Prototype v0 building.** A working SwiftUI + SwiftData iOS app implementing
+the core loop (add target apps → reflect before opening → deep-link back → log →
+mirror). Built to the spec in
+**[docs/explorations/0009 — MVP Build Spec](docs/explorations/0009_%5B_%5D_MVP_BUILD_SPEC.md)**.
+Deferred features (Family Controls, web/NSFW, custom paths, check-ins, paywall,
+sharing, blog) have seams but no v0 implementation — see explorations 0001–0008.
 
-Start here: **[docs/explorations/0001 — Interception & Data Architecture](docs/explorations/0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)**
+## Build & run
+
+The Xcode project is generated from [`project.yml`](project.yml) with
+[XcodeGen](https://github.com/yonyz/XcodeGen) (so the `.xcodeproj` is gitignored):
+
+```sh
+brew install xcodegen      # if needed
+xcodegen generate          # writes AttentionMirror.xcodeproj
+open AttentionMirror.xcodeproj
+# or build from the CLI:
+xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
+```
+
+iOS 17.0+. The full magic-moment loop (Shortcuts automation → open app →
+`openURL` back) must be validated on a **physical device** — the Simulator can't
+run the automation trigger or open third-party apps.
 
 ## How it works (planned)
 
