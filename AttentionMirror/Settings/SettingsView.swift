@@ -10,6 +10,14 @@ struct SettingsView: View {
     @State private var showingPaywall = false
     @State private var showingShare = false
     @State private var confirmingWipe = false
+    @State private var checkins = CheckInSettings.shared
+    @Query private var checkInResponses: [CheckInResponse]
+
+    private var skipRate: Int {
+        guard !checkInResponses.isEmpty else { return 0 }
+        let skipped = checkInResponses.filter { $0.status == "skipped" || $0.status == "ignored" }.count
+        return Int(Double(skipped) / Double(checkInResponses.count) * 100)
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,6 +38,37 @@ struct SettingsView: View {
                     Text("Subscription")
                 } footer: {
                     Text("Real billing (RevenueCat) is deferred — this toggle simulates Pro so the gated experience is testable.")
+                }
+
+                Section {
+                    Toggle("Mid-session check-ins", isOn: Binding(
+                        get: { checkins.enabled },
+                        set: { on in
+                            checkins.enabled = on
+                            if on { Task { _ = await CheckInScheduler.requestAuthorization() } }
+                        }))
+                    if checkins.enabled {
+                        Stepper("Every \(checkins.cadenceMinutes) min", value: $checkins.cadenceMinutes, in: 15...120, step: 15)
+                        Toggle("Pause check-ins", isOn: $checkins.paused)
+                        ForEach(CheckInCatalog.all) { pack in
+                            Toggle(isOn: Binding(
+                                get: { checkins.optedPackIds.contains(pack.id) },
+                                set: { on in
+                                    if on { checkins.optedPackIds.insert(pack.id) }
+                                    else { checkins.optedPackIds.remove(pack.id) }
+                                })) {
+                                Label(pack.title, systemImage: pack.symbol)
+                            }
+                        }
+                        if !checkInResponses.isEmpty {
+                            Text("You've skipped \(skipRate)% of check-ins.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Check-ins")
+                } footer: {
+                    Text("Optional, ignorable nudges to notice your body and attention (0004). Skipping is fine — it's just information.")
                 }
 
                 Section("Journal") {

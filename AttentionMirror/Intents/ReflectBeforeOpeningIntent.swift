@@ -26,6 +26,7 @@ struct ReflectBeforeOpeningIntent: AppIntent {
             guard ReflectCooldown.shouldReflect(target.id) else { return .result() }
             AutomationVerification.recordFired(targetId: target.id)
             ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
+            CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
         } else {
             // Multi-app automation didn't pass the app → ask in-app which one.
             AutomationVerification.recordAnyFired()
