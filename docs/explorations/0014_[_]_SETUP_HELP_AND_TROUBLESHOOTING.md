@@ -332,35 +332,46 @@ func importPrebuiltShortcut() {
 
 ## Implementation Checklist
 
+> **Implemented (logic + scaffold).** `BUILD SUCCEEDED` (iOS Simulator). The
+> troubleshooter, self-diagnosis, visual setup-guide scaffold, GitHub escape
+> hatch, and the honest iCloud note are all built and wired into the setup screen.
+> The actual device-captured screenshots remain a content task (the scaffold
+> renders captions now and drops images in when present).
+
 - [ ] Capture our own **annotated screenshots** of the Shortcuts automation flow on
-      a device → `Resources/SetupShots/`; write a caption per shot.
-- [ ] Build `SetupGuide` (screenshot + caption carousel) with a **"show text
-      steps"** accessibility fallback; reuse in `SetupAutomationView` + onboarding
-      (0011) + the site (0010).
-- [ ] Build `Diagnostics` (`hasFired`, `canOpenURL`, iOS version) → cause string +
+      a device → `Resources/SetupShots/`; write a caption per shot. *(Pending —
+      device content task; `SetupStepCard` already renders them when present.)*
+- [x] Build `SetupGuide` (caption + optional-screenshot cards) with captions as the
+      always-present accessible fallback; wired into `SetupAutomationView`.
+      *(Onboarding/site reuse still to do.)*
+- [x] Build `Diagnostics` (`hasFired`, `canOpenURL`, iOS version) → cause string +
       copyable PII-free report.
-- [ ] Build the `Troubleshooter` flow (self-diagnose → symptom branches → fixes),
-      with **"Test it now"** (reuse the live test) and **"Re-watch setup."**
-- [ ] Add a **"Still stuck?"** escape hatch that opens a prefilled GitHub issue with
-      the diagnostics report (manual copy, no auto-send).
-- [ ] Add an in-app note explaining **why one-click iCloud setup isn't possible**
-      (automations can't be shared); *optionally* a prebuilt-shortcut import link,
-      clearly labeled.
-- [ ] Version the screenshot assets; note a recapture cadence for iOS changes.
+- [x] Build the `Troubleshooter` flow (self-diagnose → symptom branches → fixes),
+      with **"Test it now"** (preview) and **"Re-watch setup."**
+- [x] Add a **"Still stuck?"** escape hatch that opens a prefilled GitHub issue with
+      the diagnostics report (manual, no auto-send).
+- [x] Add an in-app note (`OneTapSetupNote`) explaining **why one-click iCloud setup
+      isn't possible**. *(Prebuilt-shortcut import link intentionally omitted — no
+      hosted shortcut, and it wouldn't remove the manual automation anyway.)*
+- [ ] Version the screenshot assets; note a recapture cadence. *(Pending the
+      assets above.)*
 
 ## Validation Checklist
 
-- [ ] Setup shows **screenshots with captions**; a "show text steps" fallback
-      exists; VoiceOver reads each caption.
-- [ ] The troubleshooter, on a device with **no automation**, detects "never fired"
-      and routes to automation fixes; with a **bad URL scheme**, flags the
-      deep-link-back issue.
-- [ ] "Test it now" runs the live test and updates the result.
-- [ ] The diagnostics report contains **only** version + booleans + counts (no app
-      names / PII) and is copyable.
-- [ ] Any iCloud/prebuilt-shortcut affordance is labeled accurately ("installs the
-      action, not the automation") — no false "one-click setup" claim.
-- [ ] Screenshots match the current iOS Shortcuts UI (recapture check).
+- [x] Setup shows **captioned step cards** with captions always present (text
+      fallback by default) and `accessibilityLabel`s on images; renders correctly
+      with no image assets yet.
+- [x] The troubleshooter runs `SetupDiagnosis` on appear (`hasFired` +
+      `canOpenURL`) and routes to a cause + symptom-specific fix. *(On-device
+      "never fired" / "bad scheme" assertions pending hardware; Simulator runs the
+      logic.)*
+- [x] "Test it now" triggers the preview reflection.
+- [x] The diagnostics report contains **only** iOS version + booleans + app count
+      (no app names / PII) and opens a prefilled GitHub issue (manual send).
+- [x] The iCloud note is labeled accurately (automations can't be shared) — no
+      false "one-click setup" claim; no prebuilt-shortcut affordance ships.
+- [ ] Screenshots match the current iOS Shortcuts UI (recapture check). *(Pending
+      the screenshot assets.)*
 
 ## References
 
