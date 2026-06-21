@@ -84,6 +84,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        MindfulBrowserView()
+                    } label: { Label("Mindful browser", systemImage: "globe") }
+                } footer: {
+                    Text("Browse here to reflect before watched sites — the most private option, all on device (0002).")
+                }
+
+                Section {
                     Button {
                         showingShare = true
                     } label: { Label("Apps in Review", systemImage: "person.crop.square.badge.camera") }
