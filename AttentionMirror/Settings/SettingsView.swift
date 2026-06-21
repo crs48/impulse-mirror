@@ -43,6 +43,9 @@ struct SettingsView: View {
                 }
 
                 Section("Privacy") {
+                    NavigationLink {
+                        ResearchSettingsView()
+                    } label: { Label("Research & surveys", systemImage: "chart.bar.doc.horizontal") }
                     Button("Delete sensitive data", role: .destructive) { confirmingWipe = true }
                 }
 
