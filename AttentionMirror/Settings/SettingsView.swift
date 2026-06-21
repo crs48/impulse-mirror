@@ -32,6 +32,12 @@ struct SettingsView: View {
                     Text("Real billing (RevenueCat) is deferred — this toggle simulates Pro so the gated experience is testable.")
                 }
 
+                Section("Journal") {
+                    NavigationLink {
+                        JournalsListView()
+                    } label: { Label("Your journal entries", systemImage: "text.book.closed") }
+                }
+
                 Section {
                     Button {
                         showingShare = true

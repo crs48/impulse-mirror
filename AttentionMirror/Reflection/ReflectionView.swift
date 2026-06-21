@@ -22,6 +22,7 @@ struct ReflectionView: View {
     @State private var newReasonText = ""
     @FocusState private var addFocused: Bool
     @State private var showingSitWith = false
+    @State private var showingJournal = false
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -116,13 +117,24 @@ struct ReflectionView: View {
                 .tint(.secondary)
             }
 
-            // Optional, off the fast path (0005): an offer, never a gate.
-            Button { showingSitWith = true } label: {
-                Label("Sit with it for a minute", systemImage: "wind")
-                    .font(.system(.subheadline, design: .rounded))
+            // Optional, off the fast path (0005/0012): offers, never gates.
+            HStack(spacing: 18) {
+                Button { showingSitWith = true } label: {
+                    Label("Sit with it", systemImage: "wind")
+                        .font(.system(.subheadline, design: .rounded))
+                }
+                if Entitlements.shared.isPro {
+                    Button { showingJournal = true } label: {
+                        Label("Say more", systemImage: "mic")
+                            .font(.system(.subheadline, design: .rounded))
+                    }
+                }
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
+        }
+        .sheet(isPresented: $showingJournal) {
+            JournalComposer(target: isDemo ? nil : target)
         }
         .fullScreenCover(isPresented: $showingSitWith) {
             SitWithFlow(
