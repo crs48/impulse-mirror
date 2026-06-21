@@ -9,7 +9,7 @@
 > [0001](0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)–[0005](0005_%5B_%5D_VISUAL_DESIGN_LIQUID_GLASS_AND_DATA_AESTHETIC.md),
 > especially the NSFW handling in [0002](0002_%5B_%5D_WEBSITE_AND_SENSITIVE_CONTENT_GATING.md).
 
-> **Implemented (partial, this pass):** the on-device archetype engine, the `ImageRenderer` share card, and sensitive hard-exclusion. Deferred: anonymous aggregation (DP/CloudKit), the App Clip, the Apps-in-Review carousel, and video clips.
+> **Implemented (partial, this pass):** the on-device archetype engine, the **Apps-in-Review swipeable carousel** (archetype + per-app cards, `ImageRenderer`), and sensitive hard-exclusion. Deferred: anonymous aggregation (DP/CloudKit), the App Clip, and video clips.
 
 ## Problem Statement
 

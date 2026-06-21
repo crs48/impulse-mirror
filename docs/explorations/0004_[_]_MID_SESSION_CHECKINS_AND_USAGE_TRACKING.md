@@ -7,7 +7,7 @@
 > (the Pack system + on‑device canonical tagging, both reused here). iOS 17/18
 > baseline, mid‑2026.
 
-> **Implemented (partial, this pass):** mid-session check-ins via local notifications (scheduler, notification delegate, tap-based UI), first-class skip + skip-rate, first-party packs, and settings. Deferred (entitlement/device): DeviceActivity usage-thresholds, HealthKit, and exact session durations.
+> **Implemented (partial, this pass):** mid-session check-ins via local notifications (scheduler, delegate, tap-based UI), first-class skip + skip-rate, first-party packs, **force-vs-skip mode**, **adaptive backoff**, and settings. Deferred (entitlement/device): DeviceActivity usage-thresholds, HealthKit, and exact session durations.
 
 ## Problem Statement
 

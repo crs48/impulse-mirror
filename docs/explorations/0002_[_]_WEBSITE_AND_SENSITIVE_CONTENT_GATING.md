@@ -7,7 +7,7 @@
 > self‑mirroring philosophy to **websites** — including sensitive / NSFW content
 > (porn, specific addicting sites) — on iOS, mid‑2026 (iOS 17/18 baseline).
 
-> **Implemented (partial, this pass):** the `isSensitive` toggle, Face ID lock on sensitive mirrors, the panic wipe, and sharing-exclusion. Deferred (entitlements/new targets): the Safari Web Extension, the in-app WKWebView browser, the Network Extension filter, and the Family Controls web shield.
+> **Implemented (partial, this pass):** the **in-app WKWebView mindful browser** (intercepts watched sites → reflection, on-device), the `isSensitive` toggle, Face ID lock on sensitive mirrors, the panic wipe, and sharing-exclusion. Deferred (entitlements/new target): the Safari Web Extension, the Network Extension filter, and the Family Controls web shield.
 
 ## Problem Statement
 
