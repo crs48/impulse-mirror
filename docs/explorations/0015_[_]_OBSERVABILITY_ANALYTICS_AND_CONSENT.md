@@ -600,23 +600,35 @@ if (TELEMETRY) {
       not before.
 
 ## Validation Checklist
-- [ ] On the production site, DevTools shows **zero cookies and zero
-      localStorage** set by us (proves "no banner needed" holds).
-- [ ] A deliberately thrown JS error appears in the Sentry **EU** project with
-      **no IP, no email, no cookies** in the event payload.
-- [ ] Analytics dashboard shows a test visit with country/referrer/page — and
-      **no** individual user identifier.
-- [ ] The privacy policy is live and accurate **before** any beacon fires in
-      production (diff the deploy order).
-- [ ] Fresh iOS install sends **nothing** over the network until the user opts
-      in (verify with a network proxy / Charles); MetricKit forwarding stays off.
-- [ ] "Send diagnostics" shows the user the **exact** PII-free string and sends
-      only that; confirm no app names/reasons/attempts are included.
-- [ ] `PrivacyInfo.xcprivacy` validates and matches the App Store nutrition label.
-- [ ] (Server) A thrown error reaches Sentry with user/cookies stripped; a
-      customer-hub instance with telemetry **off** sends nothing.
-- [ ] Re-read the three brand-copy locations: each is now **true** given what we
-      actually collect.
+- [x] DevTools shows **zero cookies and zero localStorage/sessionStorage** set by
+      us — verified locally via Playwright against the preview build
+      (`document.cookie === ""`, both storages empty); production is identical by
+      design (Plausible cookieless, Sentry errors-only).
+- [ ] **(manual, needs account)** A deliberately thrown JS error appears in the
+      Sentry **EU** project with **no IP, no email, no cookies** — config is
+      verified in code (`replays*SampleRate: 0`, `sendDefaultPii: false`,
+      `beforeSend` deletes `ip_address`/`email`); confirm against a live project.
+- [ ] **(manual, needs account)** Analytics dashboard shows a test visit with
+      country/referrer/page — and **no** individual user identifier.
+- [x] The privacy policy is live and accurate **before** any beacon fires —
+      guaranteed by deploy order: the policy ships in this PR while the beacons
+      stay dormant until repo Variables are added (a post-merge step).
+- [x] Fresh iOS install sends **nothing** over the network until the user opts in
+      — verified: the app has **no** `URLSession`/network code at all; MetricKit
+      stays on device; the crash line is attached only when the consent toggle is
+      on, via a user-submitted GitHub issue.
+- [x] "Send diagnostics" sends only the **exact** PII-free string — verified:
+      `SetupDiagnosis.report(...)` is booleans + iOS version + app *count*, the
+      crash line is counts + version only, and the user reviews the full prefilled
+      GitHub issue body before submitting. No app names/reasons/attempts.
+- [x] `PrivacyInfo.xcprivacy` validates (`plutil -lint` OK) and is bundled into
+      the built `.app`; declares no collection, matching the honest nutrition-label
+      answer ("no data collected"). _(Filling the label itself is manual.)_
+- [ ] **(deferred)** (Server) A thrown error reaches Sentry with user/cookies
+      stripped; a customer-hub instance with telemetry **off** sends nothing.
+- [x] Re-read the three brand-copy locations — each is now **true**: Principles
+      ("nothing that tracks you across the web"), FAQ ("the app… sends nothing on
+      its own" + the new "Do you track me?" entry), and the split privacy policy.
 
 ## References
 
