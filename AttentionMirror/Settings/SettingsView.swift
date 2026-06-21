@@ -55,6 +55,7 @@ struct SettingsView: View {
                     if checkins.enabled {
                         Stepper("Every \(checkins.cadenceMinutes) min", value: $checkins.cadenceMinutes, in: 15...120, step: 15)
                         Toggle("Pause check-ins", isOn: $checkins.paused)
+                        Toggle("Make me answer (no skip)", isOn: $checkins.requireAnswer)
                         ForEach(CheckInCatalog.all) { pack in
                             Toggle(isOn: Binding(
                                 get: { checkins.optedPackIds.contains(pack.id) },

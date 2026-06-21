@@ -1,6 +1,7 @@
 import Foundation
 import UserNotifications
 import Observation
+import SwiftData
 
 /// Schedules mid-session check-ins as local notifications (0004). The check-in
 /// surfaces as an ignorable banner that, when tapped, opens the tap-based check-in
@@ -26,12 +27,25 @@ enum CheckInScheduler {
         content.body = item.prompt
         content.userInfo = ["itemId": item.id, "packId": item.packId]
 
+        // Adaptive backoff (0004): if the user skips most check-ins, space them out.
+        let multiplier = recentSkipRate() > 0.7 ? 2 : 1
         let trigger = UNTimeIntervalNotificationTrigger(
-            timeInterval: TimeInterval(max(60, s.cadenceMinutes * 60)), repeats: false
+            timeInterval: TimeInterval(max(60, s.cadenceMinutes * 60 * multiplier)), repeats: false
         )
         let request = UNNotificationRequest(identifier: "checkin-\(UUID().uuidString)",
                                             content: content, trigger: trigger)
         Task { try? await UNUserNotificationCenter.current().add(request) }
+    }
+
+    /// Skip+ignore fraction over the most recent check-ins.
+    @MainActor
+    private static func recentSkipRate() -> Double {
+        var d = FetchDescriptor<CheckInResponse>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        d.fetchLimit = 12
+        let recent = (try? AppDatabase.shared.context.fetch(d)) ?? []
+        guard !recent.isEmpty else { return 0 }
+        let skipped = recent.filter { $0.status != "answered" }.count
+        return Double(skipped) / Double(recent.count)
     }
 }
 
