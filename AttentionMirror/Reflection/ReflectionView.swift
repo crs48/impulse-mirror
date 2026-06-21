@@ -21,6 +21,7 @@ struct ReflectionView: View {
     @State private var addingReason = false
     @State private var newReasonText = ""
     @FocusState private var addFocused: Bool
+    @State private var showingSitWith = false
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -114,6 +115,21 @@ struct ReflectionView: View {
                 .buttonStyle(.bordered)
                 .tint(.secondary)
             }
+
+            // Optional, off the fast path (0005): an offer, never a gate.
+            Button { showingSitWith = true } label: {
+                Label("Sit with it for a minute", systemImage: "wind")
+                    .font(.system(.subheadline, design: .rounded))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+        }
+        .fullScreenCover(isPresented: $showingSitWith) {
+            SitWithFlow(
+                appName: target.displayName,
+                onOpen: { showingSitWith = false; proceed(reason: nil) },
+                onLeave: { showingSitWith = false; sitWithDismissed() }
+            )
         }
     }
 
@@ -135,6 +151,18 @@ struct ReflectionView: View {
 
     private func neverMind() {
         log(outcome: Outcome.dismissed, reason: nil)
+        onFinish()
+    }
+
+    /// The "sit with it" flow ended without opening — a backed-out reflection,
+    /// tagged so the mirror can tell these apart (0005).
+    private func sitWithDismissed() {
+        let attempt = Attempt(
+            target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+            outcome: Outcome.dismissed, startedAt: startedAt,
+            secondsToDecide: Date().timeIntervalSince(startedAt), surface: "sitWith"
+        )
+        if !isDemo { ctx.insert(attempt); try? ctx.save() }
         onFinish()
     }
 
