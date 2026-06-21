@@ -36,6 +36,7 @@ struct PacksView: View {
             Section {
                 Button {
                     if let url = exportCurrent() { exportItem = PackExport(url: url) }
+                    else { note = "Couldn't export right now." }
                 } label: { Label("Export my reasons", systemImage: "square.and.arrow.up") }
             } header: {
                 Text("Share")
@@ -69,7 +70,9 @@ struct PacksView: View {
             next += 1; added += 1
         }
         try? ctx.save()
-        note = "Installed \(added) new reason\(added == 1 ? "" : "s") from “\(pack.title)”."
+        note = added == 0
+            ? "Those reasons are already in your list."
+            : "Installed \(added) new reason\(added == 1 ? "" : "s") from “\(pack.title)”."
     }
 
     private func exportCurrent() -> URL? {

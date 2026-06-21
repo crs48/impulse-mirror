@@ -55,6 +55,7 @@ struct RecapCarouselView: View {
                         }
                     }
                     .tabViewStyle(.page)
+                    .onChange(of: images.count) { _, _ in selection = 0 }
 
                     if images.indices.contains(selection) {
                         ShareLink(item: images[selection],
@@ -77,6 +78,7 @@ struct RecapCarouselView: View {
 
     @MainActor
     private func renderAll() {
+        guard images.isEmpty else { return }   // render once; avoid re-entry on re-appear
         var imgs: [Image] = []
         let a = ArchetypeEngine.compute(in: ctx)
         imgs.append(render(ArchetypeCard(archetype: a, days: globalDays(targetId: nil))))

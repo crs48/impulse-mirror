@@ -128,7 +128,9 @@ private struct WebView: UIViewRepresentable {
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if let url = navigationAction.request.url, let hit = match(url) {
                 decisionHandler(.cancel)   // pause this navigation
-                DispatchQueue.main.async { self.onIntercept(url, hit) }   // present reflection
+                let captured = lastToken
+                // Discard if the user navigated again before this ran (stale).
+                DispatchQueue.main.async { if self.lastToken == captured { self.onIntercept(url, hit) } }
             } else {
                 decisionHandler(.allow)
             }
