@@ -35,10 +35,20 @@ automation firing when you open Instagram → our App Intent → `openURL` back)
 run in the Simulator. Install on an iPhone, create the automation via the in-app
 **Set up automation** screen, and confirm the loop.
 
-Deferred features — Family Controls "firm mode", web/NSFW gating, custom reason
-paths + marketplace, mid-session check-ins, the Liquid Glass heatmap, RevenueCat
-paywall, Wrapped-style sharing, and the research blog — have **seams in the code
-but no v0 implementation**. Each is specced in explorations 0001–0008.
+Beyond the core loop, the app now also implements (on-device, no backend):
+the **git-open-log heatmap + per-reason sparklines**, **inline custom reasons**
+with on-device canonical tagging, **quick-mode multi-app setup** + a cooldown
+loop-guard, the **"sit with it"** timer, a **paywall + Pro-lapse** scaffold,
+**archetypes + an "Apps in Review" share carousel**, **sensitive apps** (Face ID +
+wipe), an **in-app mindful browser** for websites, **mid-session check-ins**,
+**audio + text journaling** with on-device transcription, **research consent +
+surveys**, and **reason packs** (import/export). See each exploration's
+"Implemented" banner for status.
+
+Still **deferred** (need entitlements / backends / a device): Family Controls &
+Safari/Network-Extension gating, RevenueCat billing, CloudKit aggregation, the
+research blog backend, DeviceActivity usage-thresholds, HealthKit, and video
+journaling.
 
 ## Build & run
 
@@ -70,15 +80,18 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 
 ## What's in v0
 
-| Area | v0 | Deferred (exploration) |
+| Area | Implemented (on-device) | Deferred (why) |
 |---|---|---|
-| Interception | Shortcuts + App Intent | Family Controls shield (0001) |
-| Surfaces | apps | websites / NSFW (0002) |
-| Reasons | fixed seed set, flat | custom paths, packs, ML tags (0003) |
-| Sampling | launch-time | mid-session check-ins (0004) |
-| Visuals | two-zone + system materials, bar chart | Liquid Glass, heatmap, timers (0005) |
-| Payments | none (free; `isPro` stub) | RevenueCat Free/Pro (0006) |
-| Sharing / blog | none | Wrapped, archetypes, research (0007/0008) |
+| Interception | Shortcuts + App Intent, quick-mode multi-app + cooldown | Family Controls shield (entitlement) |
+| Surfaces | apps + **in-app mindful browser** for sites | Safari/Network-Extension gating (entitlement) |
+| Reasons | inline custom reasons, on-device canonical tagging, **reason packs** (import/export) | branching-graph builder, CloudKit gallery |
+| Sampling | launch-time + **mid-session check-ins** (notifications, skip, packs) | DeviceActivity thresholds, HealthKit (entitlement/device) |
+| Visuals | two-zone, Liquid-Glass-aware controls, **heatmap + sparklines**, **"sit with it" timer** | — |
+| Payments | **paywall + Pro gating + Pro-lapse** (local toggle) | RevenueCat billing (account) |
+| Sharing | **archetypes + "Apps in Review" carousel** (ImageRenderer) | anonymous aggregation, App Clip (backend) |
+| Privacy | **sensitive apps** (Face ID + wipe), local-first, no trackers | — |
+| Journaling | **text + audio** with on-device transcription | video, theme extraction |
+| Research | opt-in **consent + surveys** (de-identified) | blog/backend, telemetry |
 
 ## How it works
 
