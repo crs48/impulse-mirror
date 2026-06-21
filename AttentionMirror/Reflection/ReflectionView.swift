@@ -74,7 +74,7 @@ struct ReflectionView: View {
                 }
 
                 // Inline quick-add (0003, Pro): type → canonical-tagged → saved → selected.
-                if Entitlements.shared.isPro && !addingReason {
+                if Entitlements.shared.canAuthor && !addingReason {
                     Button { addingReason = true; addFocused = true } label: {
                         RoundedRectangle(cornerRadius: Theme.corner)
                             .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
@@ -123,7 +123,7 @@ struct ReflectionView: View {
                     Label("Sit with it", systemImage: "wind")
                         .font(.system(.subheadline, design: .rounded))
                 }
-                if Entitlements.shared.isPro {
+                if Entitlements.shared.canAuthor {
                     Button { showingJournal = true } label: {
                         Label("Say more", systemImage: "mic")
                             .font(.system(.subheadline, design: .rounded))
