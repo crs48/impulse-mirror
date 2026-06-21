@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Attention Mirror does no cross-app/website tracking. (0015) -->
+  <key>NSPrivacyTracking</key>
+  <false/>
+  <key>NSPrivacyTrackingDomains</key>
+  <array/>
+  <!--
+    No data types are collected: the app transmits nothing on its own. The only
+    way anything leaves the device is the user tapping "Report it", which opens a
+    GitHub issue the user sends themselves (iOS version + yes/no diagnostics, and
+    a PII-free crash summary only if they opt in). If a future version adds
+    automatic crash reporting (e.g. Sentry Cocoa), declare Crash Data here.
+  -->
+  <key>NSPrivacyCollectedDataTypes</key>
+  <array/>
+  <!-- Required-reason APIs actually used by the app. -->
+  <key>NSPrivacyAccessedAPITypes</key>
+  <array>
+    <dict>
+      <!-- UserDefaults: onboarding state, automation-fired flags, consent,
+           and the on-device crash summary — all for this app only. -->
+      <key>NSPrivacyAccessedAPIType</key>
+      <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+      <key>NSPrivacyAccessedAPITypeReasons</key>
+      <array>
+        <string>CA92.1</string>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>

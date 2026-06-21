@@ -11,6 +11,9 @@ struct AttentionMirrorApp: App {
             TargetsListView()
                 .task {
                     SeedData.installIfNeeded(AppDatabase.shared.context)
+                    // On-device crash/hang awareness (0015) — no network, no
+                    // third party; shared only if the user opts in when reporting.
+                    CrashDiagnostics.shared.start()
                     #if DEBUG
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.

@@ -560,17 +560,30 @@ if (TELEMETRY) {
       "always"`) for step-completion funnels; proxy if a custom domain exists.
 
 ### Phase 3 — Native iOS
-- [ ] Add `TelemetryConsent.swift` (default **off**), modeled on
-      [`Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift).
-- [ ] Wire **MetricKit** subscriber; gate any forwarding on consent.
-- [ ] Add an opt-in **"Send diagnostics"** action in the troubleshooter
-      ([`TroubleshooterView.swift`](../../AttentionMirror/Help/TroubleshooterView.swift))
-      that shows the exact `SetupDiagnosis.report(...)` text before sending.
-- [ ] Add `AttentionMirror/PrivacyInfo.xcprivacy` and reference it in
-      [`project.yml`](../../project.yml); declare Crash + Diagnostic data.
-- [ ] Fill the App Store Connect privacy nutrition label accordingly.
-- [ ] (Deferred) Evaluate opt-in **Sentry Cocoa** only if MetricKit is too slow;
-      `sendDefaultPii=false`, no user identity.
+- [x] Add [`TelemetryConsent.swift`](../../AttentionMirror/Core/TelemetryConsent.swift)
+      (default **off**), modeled on
+      [`Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift) /
+      `OnboardingState` (stored + `didSet` persist, so SwiftUI observes it).
+- [x] Wire the **MetricKit** subscriber
+      ([`CrashDiagnostics.swift`](../../AttentionMirror/Core/CrashDiagnostics.swift),
+      started in [`AttentionMirrorApp.swift`](../../AttentionMirror/App/AttentionMirrorApp.swift));
+      keeps only a PII-free counts-and-version summary on device; sharing gated on
+      consent.
+- [x] Add the opt-in **"Attach crash diagnostics"** toggle + crash-summary row in
+      the troubleshooter
+      ([`TroubleshooterView.swift`](../../AttentionMirror/Help/TroubleshooterView.swift));
+      `openIssue()` appends the crash line **only** when opted in, and the user
+      reviews the full prefilled GitHub issue body before submitting.
+- [x] Add [`AttentionMirror/PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy)
+      (auto-included by XcodeGen into the Resources phase — verified in the built
+      bundle). Declares **no tracking** and **no automated data collection**
+      (correct: the app transmits nothing on its own), plus the UserDefaults
+      required-reason API (CA92.1). _If auto crash-reporting is ever added, declare
+      Crash Data here then._
+- [ ] **(manual)** Fill the App Store Connect privacy nutrition label (current
+      honest answer: no data collected).
+- [ ] **(deferred)** Evaluate opt-in **Sentry Cocoa** only if MetricKit's delay is
+      too slow; `sendDefaultPii=false`, no user identity.
 
 ### Phase 4 — Cloud server (when built)
 - [ ] Add **Sentry Node** with `instrument` imported first; EU DSN; `sendDefaultPii
