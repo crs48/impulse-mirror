@@ -86,11 +86,11 @@ struct SettingsView: View {
                 Section {
                     Button {
                         showingShare = true
-                    } label: { Label("My attention archetype", systemImage: "person.crop.square.badge.camera") }
+                    } label: { Label("Apps in Review", systemImage: "person.crop.square.badge.camera") }
                 } header: {
                     Text("Share")
                 } footer: {
-                    Text("A playful card from your patterns — generated on device, sensitive apps excluded.")
+                    Text("Your archetype + a card per app — a swipeable recap, generated on device, sensitive apps excluded.")
                 }
 
                 Section("Privacy") {
@@ -118,7 +118,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .sheet(isPresented: $showingPaywall) { PaywallView() }
-            .sheet(isPresented: $showingShare) { ArchetypeShareView() }
+            .sheet(isPresented: $showingShare) { RecapCarouselView() }
             .confirmationDialog("Delete all data for apps marked Private / sensitive? This can't be undone.",
                                 isPresented: $confirmingWipe, titleVisibility: .visible) {
                 Button("Delete sensitive data", role: .destructive) { wipeSensitive() }
