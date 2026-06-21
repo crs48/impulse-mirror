@@ -85,6 +85,12 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink {
+                        PacksView()
+                    } label: { Label("Reason packs", systemImage: "rectangle.stack.badge.plus") }
+                }
+
+                Section {
+                    NavigationLink {
                         MindfulBrowserView()
                     } label: { Label("Mindful browser", systemImage: "globe") }
                 } footer: {
