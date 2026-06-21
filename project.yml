@@ -28,6 +28,7 @@ targets:
       path: AttentionMirror/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app

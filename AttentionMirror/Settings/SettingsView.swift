@@ -1,12 +1,15 @@
 import SwiftUI
+import SwiftData
 
 /// Central settings hub (0006 + a home for later toggles: check-ins, research,
 /// privacy). Pro is a local toggle in the prototype.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var ctx
     @State private var ent = Entitlements.shared
     @State private var showingPaywall = false
     @State private var showingShare = false
+    @State private var confirmingWipe = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +42,10 @@ struct SettingsView: View {
                     Text("A playful card from your patterns — generated on device, sensitive apps excluded.")
                 }
 
+                Section("Privacy") {
+                    Button("Delete sensitive data", role: .destructive) { confirmingWipe = true }
+                }
+
                 Section("Help") {
                     Button("Replay the intro") {
                         OnboardingState.shared.restart()
@@ -58,6 +65,17 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showingPaywall) { PaywallView() }
             .sheet(isPresented: $showingShare) { ArchetypeShareView() }
+            .confirmationDialog("Delete all data for apps marked Private / sensitive? This can't be undone.",
+                                isPresented: $confirmingWipe, titleVisibility: .visible) {
+                Button("Delete sensitive data", role: .destructive) { wipeSensitive() }
+            }
         }
+    }
+
+    /// Panic wipe (0002): removes sensitive targets (cascade-deletes their attempts).
+    private func wipeSensitive() {
+        let sensitive = (try? ctx.fetch(FetchDescriptor<Target>(predicate: #Predicate { $0.isSensitive }))) ?? []
+        for t in sensitive { ctx.delete(t) }
+        try? ctx.save()
     }
 }

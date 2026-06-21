@@ -12,6 +12,7 @@ struct AddTargetView: View {
     @State private var name = ""
     @State private var scheme = ""
     @State private var symbol = "app.dashed"
+    @State private var isSensitive = false
 
     var body: some View {
         NavigationStack {
@@ -49,6 +50,12 @@ struct AddTargetView: View {
                     Text("The URL scheme is how we send you back to the app after you choose to open it.")
                 }
 
+                Section {
+                    Toggle("Private / sensitive", isOn: $isSensitive)
+                } footer: {
+                    Text("Sensitive apps are locked with Face ID and are never shared or included in your archetype (0002).")
+                }
+
                 if !symbol.isEmpty {
                     Section("Preview") {
                         Label(name.isEmpty ? "App name" : name, systemImage: symbol)
@@ -78,6 +85,7 @@ struct AddTargetView: View {
             displayName: name.trimmingCharacters(in: .whitespaces),
             urlScheme: SchemeRegistry.normalize(scheme),
             sfSymbol: symbol.isEmpty ? "app.dashed" : symbol,
+            isSensitive: isSensitive,
             sortOrder: nextSortOrder
         )
         ctx.insert(target)
