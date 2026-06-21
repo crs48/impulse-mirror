@@ -6,6 +6,8 @@
 > Pairs with [0007 — Viral Social Distribution](0007_%5B_%5D_VIRAL_SOCIAL_DISTRIBUTION.md)
 > (the acquisition loop that feeds this funnel).
 
+> **Implemented (scaffold, this pass):** a togglable Pro entitlement, a value-first paywall, mirror + app-limit gating, and a Settings hub. Deferred (needs an account): real billing via RevenueCat/StoreKit.
+
 ## Problem Statement
 
 Every prior doc gates its richest features behind "Pro" — the mirror

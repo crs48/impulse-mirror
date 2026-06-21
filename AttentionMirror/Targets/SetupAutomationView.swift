@@ -55,6 +55,8 @@ struct SetupAutomationView: View {
     }
 
     private func refresh() {
+        // Quick mode (0013) uses one multi-app automation → accept "any reflection fired".
         fired = AutomationVerification.hasFired(targetId: target.id)
+            || AutomationVerification.hasAnyFired()
     }
 }

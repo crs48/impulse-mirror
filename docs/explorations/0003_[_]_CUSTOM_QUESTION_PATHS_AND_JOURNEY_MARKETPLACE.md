@@ -6,6 +6,8 @@
 > [0002 — Website & Sensitive Content Gating](0002_%5B_%5D_WEBSITE_AND_SENSITIVE_CONTENT_GATING.md)
 > (per‑category `Reason` sets, on‑device privacy). iOS 17/18 baseline, mid‑2026.
 
+> **Implemented (partial, this pass):** on-device canonical tagging (`CanonicalTagger`), inline quick-add custom reasons, the fast-path cap, and mirror aggregation on canonical reasons. Deferred: the Journey-Pack graph model, the marketplace/gallery (CloudKit), and pack import/export.
+
 ## Problem Statement
 
 In the **paid** tier, users want to make the reflection their own:

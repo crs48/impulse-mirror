@@ -5,6 +5,8 @@
 > as it actually behaves (mid‑2026, iOS 17/18 baseline) and in the prior art of
 > shipping "pause‑before‑you‑open" apps.
 
+> **Implemented:** the full Path A core loop, plus on-device canonical aggregation, the git-open-log heatmap, and per-reason sparklines. Firm Mode (Family Controls) stays a deferred roadmap item.
+
 ## Problem Statement
 
 **Attention Mirror** is an iOS app that interposes itself between the user and a

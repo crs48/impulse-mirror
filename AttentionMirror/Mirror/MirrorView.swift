@@ -10,6 +10,8 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
+    @State private var ent = Entitlements.shared
+    @State private var unlocked = false
 
     init(target: Target) {
         self.target = target
@@ -60,6 +62,36 @@ struct MirrorView: View {
     // MARK: body
 
     var body: some View {
+        Group {
+            if target.isSensitive && !unlocked {
+                lockScreen
+            } else {
+                content
+            }
+        }
+        .navigationTitle("\(target.displayName) mirror")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var lockScreen: some View {
+        ContentUnavailableView {
+            Label("Private", systemImage: "lock.fill")
+        } description: {
+            Text("This mirror is locked. Unlock with Face ID to view it.")
+        } actions: {
+            Button("Unlock") {
+                Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .task {
+            if target.isSensitive && !unlocked {
+                unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror")
+            }
+        }
+    }
+
+    private var content: some View {
         List {
             Section {
                 HStack(spacing: 12) {
@@ -70,7 +102,13 @@ struct MirrorView: View {
                 .listRowBackground(Color.clear)
             }
 
-            if !allAttempts.isEmpty {
+            if !ent.isPro {
+                Section {
+                    PaywallCTA(headline: "Unlock your open log & reason trends")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            } else if !allAttempts.isEmpty {
                 Section("Your open log · last 12 weeks") {
                     Heatmap(days: heatmapDays)
                         .padding(.vertical, 6)
@@ -79,7 +117,7 @@ struct MirrorView: View {
                 }
             }
 
-            if byCanonical.isEmpty {
+            if ent.isPro, byCanonical.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "No reflections yet",
@@ -87,7 +125,7 @@ struct MirrorView: View {
                         description: Text("Open \(target.displayName) (or swipe it to preview) to start building your mirror.")
                     )
                 }
-            } else {
+            } else if ent.isPro {
                 Section("Why you open \(target.displayName)") {
                     ForEach(byCanonical) { item in
                         VStack(alignment: .leading, spacing: 4) {

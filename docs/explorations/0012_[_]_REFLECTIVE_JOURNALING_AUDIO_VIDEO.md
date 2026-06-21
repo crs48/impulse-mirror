@@ -9,6 +9,8 @@
 > the sensitive-data rules of [0002](0002_%5B_%5D_WEBSITE_AND_SENSITIVE_CONTENT_GATING.md)
 > and Pro-gated per [0006](0006_%5B_%5D_MONETIZATION_AND_PAY_GATING.md).
 
+> **Implemented (v1, this pass):** `JournalEntry` + encrypted audio capture + on-device transcription + the text/audio composer + the journal list + Face ID + the 'Say more' affordance. Deferred: theme extraction (v2) and video (v3).
+
 ## Problem Statement
 
 The intervention is already a pause to ask "why?" The idea here: let that pause

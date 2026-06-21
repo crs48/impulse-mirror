@@ -17,6 +17,13 @@ enum AutomationVerification {
         firedTargetIds().contains(targetId)
     }
 
+    // Quick-mode (0013): one multi-app automation → verify "any reflection fired".
+    private static let anyKey = "automation.fired.any"
+    static func recordAnyFired() { UserDefaults.standard.set(true, forKey: anyKey) }
+    static func hasAnyFired() -> Bool {
+        UserDefaults.standard.bool(forKey: anyKey) || !firedTargetIds().isEmpty
+    }
+
     private static func firedTargetIds() -> [UUID] {
         (UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(UUID.init)
     }

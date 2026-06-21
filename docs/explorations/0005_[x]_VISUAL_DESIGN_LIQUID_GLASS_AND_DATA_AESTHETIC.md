@@ -7,6 +7,8 @@
 > iOS 26 introduces Liquid Glass; see the fallback note for the 17/18 floor the
 > prior docs assumed.
 
+> **Implemented:** the two-zone layout, `GlassControl` (glass↔material), the git-open-log heatmap, sparklines, and the 'sit with it' timer flow. The bivariate-precision toggle and exhaustive accessibility passes are partial.
+
 ## Problem Statement
 
 The app should feel **neutral, native, and self‑effacing** — Apple's own UI

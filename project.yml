@@ -28,6 +28,9 @@ targets:
       path: AttentionMirror/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
+        NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
+        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app

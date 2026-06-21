@@ -1,15 +1,18 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @State private var onboarding = OnboardingState.shared
+    @State private var checkInRouter = CheckInRouter.shared
 
     var body: some Scene {
         WindowGroup {
             TargetsListView()
                 .task {
+                    UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
                     SeedData.installIfNeeded(AppDatabase.shared.context)
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
@@ -43,6 +46,10 @@ struct AttentionMirrorApp: App {
                     set: { if $0 == false { onboarding.completed = true } }
                 )) {
                     OnboardingFlow()
+                }
+                .sheet(item: $checkInRouter.pending) { pending in
+                    CheckInView(item: pending.item) { checkInRouter.clear() }
+                        .presentationDetents([.medium])
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
         }

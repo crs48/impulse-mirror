@@ -9,7 +9,10 @@ struct TargetsListView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
 
     @State private var showingAdd = false
+    @State private var showingSettings = false
+    @State private var showingPaywall = false
     @State private var exportItem: ExportItem?
+    @State private var ent = Entitlements.shared
 
     var body: some View {
         NavigationStack {
@@ -25,11 +28,13 @@ struct TargetsListView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     if !targets.isEmpty { EditButton() }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button {
-                            showingAdd = true
-                        } label: { Label("Add app", systemImage: "plus") }
+                        Button { addApp() } label: { Label("Add app", systemImage: "plus") }
                         Button {
                             OnboardingState.shared.restart()
                         } label: { Label("Replay intro", systemImage: "sparkles") }
@@ -49,6 +54,8 @@ struct TargetsListView: View {
             .sheet(isPresented: $showingAdd) {
                 AddTargetView(nextSortOrder: targets.count)
             }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showingPaywall) { PaywallView() }
             .sheet(item: $exportItem) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
@@ -91,8 +98,17 @@ struct TargetsListView: View {
         } description: {
             Text("Add the apps you want to pause and reflect on before opening.")
         } actions: {
-            Button("Add an app") { showingAdd = true }
+            Button("Add an app") { addApp() }
                 .buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// Free tier covers a couple of apps; beyond that, Pro (0006).
+    private func addApp() {
+        if !ent.isPro && targets.count >= ent.freeAppLimit {
+            showingPaywall = true
+        } else {
+            showingAdd = true
         }
     }
 

@@ -127,7 +127,7 @@ struct TroubleshooterView: View {
         if TelemetryConsent.shared.shareCrashDiagnostics, let line = CrashDiagnostics.shared.reportLine() {
             report += "\n\(line)"
         }
-        var comps = URLComponents(string: "https://github.com/crs48/attention-mirror/issues/new")!
+        guard var comps = URLComponents(string: "https://github.com/crs48/attention-mirror/issues/new") else { return }
         comps.queryItems = [
             .init(name: "title", value: "Setup help"),
             .init(name: "body", value: "What happens: \(symptom?.rawValue ?? "(describe)")\n\n\(report)"),
