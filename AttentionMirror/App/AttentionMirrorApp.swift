@@ -7,6 +7,9 @@ struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @State private var onboarding = OnboardingState.shared
     @State private var checkInRouter = CheckInRouter.shared
+    #if DEBUG
+    @State private var debugMirror = false
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -26,6 +29,11 @@ struct AttentionMirrorApp: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
                         OnboardingState.shared.restart()
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
+                        OnboardingState.shared.completed = true   // skip onboarding so the mirror shows
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        debugMirror = true
                     }
                     #endif
                 }
@@ -52,6 +60,13 @@ struct AttentionMirrorApp: App {
                         .presentationDetents([.medium])
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
+                #if DEBUG
+                .fullScreenCover(isPresented: $debugMirror) {
+                    if let t = TargetStore.shared.all().first {
+                        NavigationStack { MirrorView(target: t) }
+                    }
+                }
+                #endif
         }
         .modelContainer(AppDatabase.shared.container)
     }

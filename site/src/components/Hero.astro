@@ -26,7 +26,14 @@ const repo = "https://github.com/crs48/attention-mirror";
     <p class="mt-4 text-[13px]" style="color:var(--text-mute)">Coming soon to the App Store · on-device, no account.</p>
   </div>
 
-  <div class="mt-14">
-    <DeviceFrame name="reflect" alt="The Attention Mirror reflection screen" width={270} />
+  <div class="mt-14 flex flex-wrap items-end justify-center gap-8 sm:gap-12">
+    <figure class="text-center">
+      <DeviceFrame name="reflect" alt="The Attention Mirror reflection screen" width={224} />
+      <figcaption class="mt-4 text-[13px] font-medium" style="color:var(--text-mute)">Ask <em>why</em>, in the moment</figcaption>
+    </figure>
+    <figure class="text-center">
+      <DeviceFrame name="mirror" alt="The mirror: heatmap and per-reason sparklines" width={224} />
+      <figcaption class="mt-4 text-[13px] font-medium" style="color:var(--text-mute)">See your patterns reflected back</figcaption>
+    </figure>
   </div>
 </section>
