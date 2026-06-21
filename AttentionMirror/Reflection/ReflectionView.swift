@@ -18,6 +18,10 @@ struct ReflectionView: View {
     @Environment(\.openURL) private var openURL
     @Query(sort: \Reason.sortOrder) private var reasons: [Reason]
 
+    @State private var addingReason = false
+    @State private var newReasonText = ""
+    @FocusState private var addFocused: Bool
+
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
@@ -53,6 +57,7 @@ struct ReflectionView: View {
             Theme.prompt("Why are you opening this?")
 
             LazyVGrid(columns: columns, spacing: 10) {
+                // Fast path stays capped (0003 choice-overload caution).
                 ForEach(Array(reasons.prefix(6))) { reason in
                     Button { proceed(reason: reason) } label: {
                         GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
@@ -65,6 +70,30 @@ struct ReflectionView: View {
                     .buttonStyle(.plain)
                     .sensoryFeedback(.selection, trigger: false)
                 }
+
+                // Inline quick-add (0003, Pro): type → canonical-tagged → saved → selected.
+                if Entitlements.shared.isPro && !addingReason {
+                    Button { addingReason = true; addFocused = true } label: {
+                        RoundedRectangle(cornerRadius: Theme.corner)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
+                            .foregroundStyle(.secondary)
+                            .overlay {
+                                Label("Add reason", systemImage: "plus")
+                                    .font(.system(.callout, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(height: 52)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if addingReason {
+                TextField("Why, in your words…", text: $newReasonText)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($addFocused)
+                    .submitLabel(.go)
+                    .onSubmit(addCustomReason)
             }
 
             HStack(spacing: 12) {
@@ -107,6 +136,21 @@ struct ReflectionView: View {
     private func neverMind() {
         log(outcome: Outcome.dismissed, reason: nil)
         onFinish()
+    }
+
+    /// One gesture (0003): create a canonically-tagged custom reason, persist it for
+    /// next time, and select it (proceed). No-ops in the demo.
+    private func addCustomReason() {
+        let text = newReasonText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { addingReason = false; return }
+        let reason = Reason(label: text,
+                            canonicalKey: CanonicalTagger.tag(text),
+                            sortOrder: (reasons.map(\.sortOrder).max() ?? 0) + 1,
+                            isSeed: false)
+        if !isDemo { ctx.insert(reason); try? ctx.save() }
+        newReasonText = ""
+        addingReason = false
+        proceed(reason: reason)
     }
 
     private func log(outcome: String, reason: Reason?) {
