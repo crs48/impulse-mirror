@@ -23,8 +23,12 @@ struct ReflectionView: View {
     @FocusState private var addFocused: Bool
     @State private var showingSitWith = false
     @State private var showingJournal = false
+    // The mirror, exposed in the moment (0001/0005): trends for this app + each reason.
+    @State private var totalTrend: [Int] = []
+    @State private var trendByReason: [String: [Int]] = [:]
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+    private var showTrends: Bool { Entitlements.shared.canViewMirror && !isDemo }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,6 +41,7 @@ struct ReflectionView: View {
                 .padding()
                 .background(Color(.systemBackground))
         }
+        .task { computeTrends() }
     }
 
     // MARK: TOP — data takes precedence
@@ -48,6 +53,14 @@ struct ReflectionView: View {
             Text(MirrorStats.glance(for: target, in: ctx))
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(.secondary)
+            if showTrends, totalTrend.contains(where: { $0 > 0 }) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Opens · last 3 weeks")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Sparkline(values: totalTrend, height: 30)
+                }
+                .padding(.top, 4)
+            }
             Spacer(minLength: 0)
         }
     }
@@ -63,10 +76,17 @@ struct ReflectionView: View {
                 ForEach(Array(reasons.prefix(6))) { reason in
                     Button { proceed(reason: reason) } label: {
                         GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
-                            Text(reason.label)
-                                .font(.system(.callout, design: .rounded).weight(.medium))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
+                            VStack(spacing: 5) {
+                                Text(reason.label)
+                                    .font(.system(.callout, design: .rounded).weight(.medium))
+                                    .frame(maxWidth: .infinity)
+                                // Trend for this reason, right where you decide (0001/0005).
+                                if showTrends, let s = trendByReason[reason.label], s.contains(where: { $0 > 0 }) {
+                                    Sparkline(values: s, height: 14, tint: .secondary)
+                                        .padding(.horizontal, 8)
+                                }
+                            }
+                            .padding(.vertical, 12)
                         }
                     }
                     .buttonStyle(.plain)
@@ -143,6 +163,30 @@ struct ReflectionView: View {
                 onLeave: { showingSitWith = false; sitWithDismissed() }
             )
         }
+    }
+
+    // MARK: Trends (the mirror, in the moment)
+
+    private func computeTrends() {
+        guard showTrends else { return }
+        let id = target.id
+        let opens = ((try? ctx.fetch(FetchDescriptor<Attempt>(predicate: #Predicate { $0.target?.id == id }))) ?? [])
+            .filter { $0.outcome == Outcome.opened }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        func series(_ items: [Attempt], days: Int) -> [Int] {
+            let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
+            return (0..<days).reversed().compactMap { off in
+                guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
+                return (byDay[day] ?? []).count
+            }
+        }
+        totalTrend = series(opens, days: 21)
+        var map: [String: [Int]] = [:]
+        for r in reasons.prefix(6) {
+            map[r.label] = series(opens.filter { $0.reasonLabel == r.label }, days: 14)
+        }
+        trendByReason = map
     }
 
     // MARK: Outcomes

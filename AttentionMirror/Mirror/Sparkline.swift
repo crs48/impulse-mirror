@@ -6,12 +6,13 @@ import Charts
 struct Sparkline: View {
     let values: [Int]
     var height: CGFloat = 22
+    var tint: Color = .primary
 
     var body: some View {
         Chart(Array(values.enumerated()), id: \.offset) { i, v in
             LineMark(x: .value("Day", i), y: .value("Count", v))
                 .interpolationMethod(.catmullRom)
-                .foregroundStyle(.primary)
+                .foregroundStyle(tint)
         }
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)

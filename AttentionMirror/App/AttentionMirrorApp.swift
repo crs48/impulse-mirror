@@ -25,6 +25,7 @@ struct AttentionMirrorApp: App {
                     // target so the UI can be validated headlessly in the Simulator.
                     if ProcessInfo.processInfo.arguments.contains("-previewFirstReflection"),
                        let first = TargetStore.shared.all().first {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)   // so trends show
                         ReflectionRouter.shared.begin(targetId: first.id, surface: "preview")
                     }
                     if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {

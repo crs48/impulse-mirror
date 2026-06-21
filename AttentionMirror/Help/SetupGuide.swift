@@ -30,10 +30,13 @@ struct SetupStepCard: View {
 }
 
 /// The visual setup walkthrough, reused by the setup screen and onboarding.
-/// `multiApp` shows the simpler one-automation-for-many-apps flow (0013).
+/// Default is the **per-app** flow, where the automation passes the app to us so
+/// it's detected automatically — no choosing in the moment. `multiApp: true` is the
+/// quicker "all apps in one automation" alternative (0013), which asks once which
+/// app you opened.
 struct SetupGuide: View {
-    var appName: String = "your apps"
-    var multiApp: Bool = true
+    var appName: String = "your app"
+    var multiApp: Bool = false
 
     private var steps: [(String, String?)] {
         if multiApp {
@@ -47,11 +50,12 @@ struct SetupGuide: View {
             ]
         } else {
             return [
-                ("Automation tab → + → “New Automation”.", "setup_new_automation"),
+                ("In the Shortcuts app, open the Automation tab and tap +, then “New Automation”.", "setup_new_automation"),
                 ("Choose “App”, set it to “Is Opened”, and pick \(appName).", "setup_choose_apps"),
-                ("Turn on “Run Immediately”, then Next.", "setup_run_immediately"),
-                ("Add Action → “Reflect Before Opening”.", "setup_add_action"),
-                ("Turn “Ask Before Running” OFF, then Done.", "setup_ask_off"),
+                ("Turn on “Run Immediately” (so there's no banner), then Next.", "setup_run_immediately"),
+                ("Add Action → search “Reflect Before Opening” and add it.", "setup_add_action"),
+                ("Set that action's App to \(appName) — this is how it knows which app, automatically.", "setup_add_action"),
+                ("Make sure “Ask Before Running” is OFF, then tap Done.", "setup_ask_off"),
             ]
         }
     }
