@@ -25,15 +25,19 @@ enum Transcriber {
         request.requiresOnDeviceRecognition = true
 
         return await withCheckedContinuation { cont in
+            let lock = NSLock()
             var finished = false
-            recognizer.recognitionTask(with: request) { result, error in
-                if let result, result.isFinal, !finished {
-                    finished = true
-                    cont.resume(returning: result.bestTranscription.formattedString)
-                } else if error != nil, !finished {
-                    finished = true
-                    cont.resume(returning: nil)
-                }
+            func finish(_ value: String?) {
+                lock.lock(); let first = !finished; finished = true; lock.unlock()
+                if first { cont.resume(returning: value) }
+            }
+            let task = recognizer.recognitionTask(with: request) { result, error in
+                if let result, result.isFinal { finish(result.bestTranscription.formattedString) }
+                else if error != nil { finish(nil) }
+            }
+            // Safety: guarantee the continuation always resumes exactly once.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+                task.cancel(); finish(nil)
             }
         }
     }

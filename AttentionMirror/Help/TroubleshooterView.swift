@@ -105,7 +105,7 @@ struct TroubleshooterView: View {
 
     private func openIssue() {
         let report = (diagnosis ?? SetupDiagnosis.run(for: target)).report(targetCount: allTargets.count)
-        var comps = URLComponents(string: "https://github.com/crs48/attention-mirror/issues/new")!
+        guard var comps = URLComponents(string: "https://github.com/crs48/attention-mirror/issues/new") else { return }
         comps.queryItems = [
             .init(name: "title", value: "Setup help"),
             .init(name: "body", value: "What happens: \(symptom?.rawValue ?? "(describe)")\n\n\(report)"),

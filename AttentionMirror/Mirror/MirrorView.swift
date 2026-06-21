@@ -104,7 +104,7 @@ struct MirrorView: View {
 
             if !ent.isPro {
                 Section {
-                    PaywallCTA(headline: "See your open log & reason trends")
+                    PaywallCTA(headline: "Unlock your open log & reason trends")
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }

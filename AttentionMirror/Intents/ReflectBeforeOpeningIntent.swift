@@ -29,6 +29,7 @@ struct ReflectBeforeOpeningIntent: AppIntent {
             CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
         } else {
             // Multi-app automation didn't pass the app → ask in-app which one.
+            guard ReflectCooldown.shouldReflectAny() else { return .result() }
             AutomationVerification.recordAnyFired()
             ReflectionRouter.shared.beginUnknown()
         }
