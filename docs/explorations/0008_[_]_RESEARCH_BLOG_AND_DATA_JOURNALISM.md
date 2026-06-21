@@ -10,6 +10,8 @@
 > commitments of [0001](0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)/[0002](0002_%5B_%5D_WEBSITE_AND_SENSITIVE_CONTENT_GATING.md),
 > so reconciling those is the heart of this doc.
 
+> **Implemented (in-app parts, this pass):** opt-in consent, on-device surveys + de-identified responses, and the eligibility hard-gate. Deferred / out of app scope: the blog, the backend, representative-panel calibration, and telemetry.
+
 ## Problem Statement
 
 We could publish genuinely interesting research: how people use their devices,

@@ -10,6 +10,8 @@
 > marked **VERIFY ON DEVICE** — they're cheap to confirm on hardware and decide
 > the recommendation's exact shape._
 
+> **Implemented (this pass):** the optional intent target, the in-app 'which app?' chooser, the cooldown loop-guard, and quick-mode setup/verification. Pending on hardware: the two on-device checks (does a multi-app automation pass the app? does deep-linking re-trigger?).
+
 ## Problem Statement
 
 Right now ([`SetupAutomationView`](../../AttentionMirror/Targets/SetupAutomationView.swift),
