@@ -13,6 +13,7 @@ struct TroubleshooterView: View {
 
     @State private var diagnosis: SetupDiagnosis?
     @State private var symptom: Symptom?
+    @State private var consent = TelemetryConsent.shared
 
     enum Symptom: String, CaseIterable, Identifiable {
         case nothing = "Nothing pops up"
@@ -39,7 +40,8 @@ struct TroubleshooterView: View {
     }
 
     var body: some View {
-        List {
+        @Bindable var consent = consent
+        return List {
             if let d = diagnosis {
                 Section("What we can see") {
                     diagnosisRow("Reflection has fired before", d.everFired)
@@ -82,12 +84,28 @@ struct TroubleshooterView: View {
                 } label: { Label("Open Shortcuts", systemImage: "arrow.up.forward.app") }
             }
 
+            if let summary = CrashDiagnostics.shared.latestSummary {
+                Section("On-device diagnostics") {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("A recent crash or hang was detected")
+                            Text(summary).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    Toggle("Attach it when I report a problem", isOn: $consent.shareCrashDiagnostics)
+                }
+            }
+
             Section {
                 Button { openIssue() } label: {
                     Label("Still stuck? Report it", systemImage: "ladybug")
                 }
             } footer: {
-                Text("Opens a prefilled GitHub issue with only your iOS version and a couple of yes/no diagnostics — never the names of the apps you track.")
+                Text("Opens a prefilled GitHub issue with only your iOS version and a couple of yes/no diagnostics — never the names of the apps you track."
+                     + (consent.shareCrashDiagnostics && CrashDiagnostics.shared.latestSummary != nil
+                        ? " The crash summary above is included because you opted in." : ""))
             }
         }
         .navigationTitle("Troubleshooting")
@@ -104,7 +122,11 @@ struct TroubleshooterView: View {
     }
 
     private func openIssue() {
-        let report = (diagnosis ?? SetupDiagnosis.run(for: target)).report(targetCount: allTargets.count)
+        var report = (diagnosis ?? SetupDiagnosis.run(for: target)).report(targetCount: allTargets.count)
+        // Attach the PII-free crash summary only when the user has opted in.
+        if TelemetryConsent.shared.shareCrashDiagnostics, let line = CrashDiagnostics.shared.reportLine() {
+            report += "\n\(line)"
+        }
         guard var comps = URLComponents(string: "https://github.com/crs48/attention-mirror/issues/new") else { return }
         comps.queryItems = [
             .init(name: "title", value: "Setup help"),

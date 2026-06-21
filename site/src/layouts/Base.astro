@@ -15,6 +15,13 @@ const {
 // BASE_URL may or may not have a trailing slash; join safely either way.
 const href = (p: string) => `${import.meta.env.BASE_URL}/${p}`.replace(/\/{2,}/g, "/");
 const repo = "https://github.com/crs48/attention-mirror";
+
+// Privacy-preserving telemetry (0015): cookieless analytics + errors-only Sentry.
+// Both no-op unless built for production with the relevant env var set, so dev,
+// CI, and unconfigured builds stay completely clean. No cookies, no Session
+// Replay, no retained IP → no consent banner required. See /privacy.
+const plausibleDomain = import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN;
+const enableAnalytics = import.meta.env.PROD && !!plausibleDomain;
 const nav = [
   { label: "How it works", href: href("#how") },
   { label: "Principles", href: href("#principles") },
@@ -34,6 +41,34 @@ const nav = [
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href={href("favicon.svg")} />
+
+    {/* Cookieless, privacy-first analytics — no cookies, no profile, IP never stored. */}
+    {enableAnalytics && (
+      <script defer data-domain={plausibleDomain} src="https://plausible.io/js/script.js"></script>
+    )}
+    {/* Sentry: client error reporting only — no Session Replay, no PII, no cookies.
+        Dynamic import + env guard means Sentry is not bundled or loaded unless a
+        DSN is configured for a production build. */}
+    <script>
+      if (import.meta.env.PROD && import.meta.env.PUBLIC_SENTRY_DSN) {
+        import("@sentry/browser").then((Sentry) => {
+          Sentry.init({
+            dsn: import.meta.env.PUBLIC_SENTRY_DSN,
+            tracesSampleRate: 0, // no performance tracing
+            replaysSessionSampleRate: 0, // NO Session Replay (would require consent)
+            replaysOnErrorSampleRate: 0,
+            sendDefaultPii: false,
+            beforeSend(event) {
+              if (event.user) {
+                delete event.user.ip_address;
+                delete event.user.email;
+              }
+              return event;
+            },
+          });
+        });
+      }
+    </script>
   </head>
   <body class="min-h-screen flex flex-col">
     <header class="border-b border-line">
