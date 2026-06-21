@@ -7,7 +7,11 @@ const items = [
   },
   {
     q: "Where does my data go?",
-    a: "Nowhere. Everything you log stays on your device. There's no account, no server, and no analytics. You can export it as JSON anytime.",
+    a: "Nowhere. Everything you log in the app stays on your device — there's no account, no server behind it, and we never upload what you reflect on. You can export it as JSON anytime.",
+  },
+  {
+    q: "Do you track me or use analytics?",
+    a: "Not in the way that word usually means. The app has no analytics and sends nothing on its own. Our website uses privacy-preserving, cookieless analytics — aggregate visit counts, no cookies, no personal profiles, nothing sold — plus error reporting so we can fix what breaks. That's why there's no cookie banner: there's nothing to consent to. The full details are in our Privacy Policy.",
   },
   {
     q: "How does it pop up before I open an app?",

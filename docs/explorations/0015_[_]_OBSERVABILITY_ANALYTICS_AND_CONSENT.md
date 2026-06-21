@@ -525,29 +525,34 @@ if (TELEMETRY) {
 ## Implementation Checklist
 
 ### Phase 0 — Truth in copy (do this first, it's a contract)
-- [ ] Decide the new promise wording (recommend: _"No tracking. No cookies. We
-      never sell or profile you. The app keeps everything on your device;
-      our website uses privacy-preserving, aggregate-only analytics."_).
-- [ ] Update [`Principles.astro:5`](../../site/src/components/Principles.astro),
-      [`Faq.tsx:10`](../../site/src/components/Faq.tsx), and any other "no
-      analytics" copy.
-- [ ] Rewrite [`privacy.md`](../../site/src/pages/privacy.md): split "app
-      collects nothing" (still true) from "website uses cookieless analytics +
-      error tracking"; list the tools, regions, and what is/isn't collected;
-      keep the "app is opt-in / on-device" guarantees explicit.
-- [ ] Add a short **Telemetry** note to [`terms.md`](../../site/src/pages/terms.md)
-      if it references data handling.
+- [x] Decide the new promise wording (chosen: _"No tracking. No cookies. We never
+      sell or profile you. The app keeps everything on your device; our website
+      uses privacy-preserving, aggregate-only analytics."_).
+- [x] Update [`Principles.astro:5`](../../site/src/components/Principles.astro),
+      [`Faq.tsx:10`](../../site/src/components/Faq.tsx) (and added a new "Do you
+      track me?" FAQ that turns it into a trust signal).
+- [x] Rewrite [`privacy.md`](../../site/src/pages/privacy.md): split "app keeps
+      data on device" (still true) from "website uses cookieless analytics +
+      error tracking"; lists the tools, EU region, and what is/isn't collected;
+      keeps the on-device / opt-in guarantees explicit.
+- [x] Add a short **Telemetry** note to [`terms.md`](../../site/src/pages/terms.md).
 
 ### Phase 1 — Website
-- [ ] Create analytics account **in the EU region** (Plausible EU) or stand up
-      **Umami** (EU host); add site/domain.
-- [ ] Create **Sentry org in the EU region** (one-way door); make a `site`
-      project; copy the `de.sentry.io` DSN.
-- [ ] Add `PUBLIC_PLAUSIBLE_DOMAIN` / `PUBLIC_SENTRY_DSN` as repo + Pages env
-      vars; wire the `Base.astro` snippet (prod-only, errors-only, PII-scrubbed).
-- [ ] Confirm the GitHub Actions build passes the env vars through to
-      [`deploy-site.yml`](../../.github/workflows/deploy-site.yml).
-- [ ] Verify **no cookies / localStorage** are set (DevTools → Application).
+- [ ] **(manual)** Create analytics account **in the EU region** (Plausible EU) or
+      stand up **Umami** (EU host); add site/domain.
+- [ ] **(manual)** Create **Sentry org in the EU region** (one-way door); make a
+      `site` project; copy the `de.sentry.io` DSN.
+- [x] Wire the `Base.astro` snippet (prod-only, errors-only, PII-scrubbed, Sentry
+      dynamic-imported so it isn't bundled/loaded without a DSN); read
+      `PUBLIC_PLAUSIBLE_DOMAIN` / `PUBLIC_SENTRY_DSN`. _(Manual: add those two as
+      repo **Variables** once the accounts exist — documented in the workflow.)_
+- [x] Confirm the GitHub Actions build passes the env vars through to
+      [`deploy-site.yml`](../../.github/workflows/deploy-site.yml) (job-level `env`
+      from repo Variables).
+- [x] Verify **no cookies / localStorage** are set — confirmed by design
+      (Plausible is cookieless; Sentry errors-only, no Replay) and by build
+      inspection (no Sentry chunk / Plausible tag emitted without keys). Runtime
+      DevTools check tracked in the Validation Checklist.
 
 ### Phase 2 — Web demo (if/when it exists)
 - [ ] Reuse the same analytics + Sentry config on the demo route.
