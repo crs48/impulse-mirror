@@ -200,12 +200,9 @@ private struct AutomationStep: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("In the Shortcuts app") {
-                    step(1, "Go to the Automation tab, tap +, then “New Automation”.")
-                    step(2, "Choose “App”, set it to “Is Opened”, and pick \(target.displayName).")
-                    step(3, "Tap “Run Immediately”, then Next.")
-                    step(4, "Add Action → search “Reflect Before Opening” and add it.")
-                    step(5, "Set that action’s App to \(target.displayName) (paste it).")
-                    step(6, "Turn “Ask Before Running” OFF, then Done.")
+                    // Reuses the visual SetupGuide (0014); defaults to the simpler
+                    // one-automation-for-many-apps flow (0013).
+                    SetupGuide(appName: target.displayName)
                 }
                 Section {
                     Button {
@@ -226,16 +223,6 @@ private struct AutomationStep: View {
             }
             .buttonStyle(.borderedProminent)
             .padding()
-        }
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(n)")
-                .font(.caption.bold())
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(Color(.tertiarySystemFill)))
-            Text(text)
         }
     }
 }
@@ -266,7 +253,8 @@ private struct LiveTestStep: View {
     }
 
     private func checkFired() {
-        if AutomationVerification.hasFired(targetId: target.id) { onSuccess() }
+        if AutomationVerification.hasFired(targetId: target.id)
+            || AutomationVerification.hasAnyFired() { onSuccess() }
     }
 }
 

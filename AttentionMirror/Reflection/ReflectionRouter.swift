@@ -16,12 +16,18 @@ final class ReflectionRouter {
         pending = PendingReflection(targetId: targetId, startedAt: startedAt, surface: surface)
     }
 
+    /// Quick-mode (0013): one multi-app automation fired but didn't tell us which
+    /// app — the container shows a "which app?" chooser first.
+    func beginUnknown(startedAt: Date = Date(), surface: String = "appIntentMulti") {
+        pending = PendingReflection(targetId: nil, startedAt: startedAt, surface: surface)
+    }
+
     func clear() { pending = nil }
 }
 
 struct PendingReflection: Identifiable, Equatable {
     let id = UUID()
-    let targetId: UUID
+    let targetId: UUID?       // nil = quick-mode, ask which app
     let startedAt: Date
     let surface: String
 }

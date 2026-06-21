@@ -1,42 +1,48 @@
 import SwiftUI
 import SwiftData
 
-/// Resolves a target id (from the App Intent / deep link / preview route) into
-/// a `Target` and presents `ReflectionView`. Falls back gracefully if the
-/// target no longer exists.
+/// Resolves a target id (from the App Intent / deep link / preview route) into a
+/// `Target` and presents `ReflectionView`. In quick mode (0013) the id may be nil,
+/// so it shows a "which app?" chooser first. Falls back gracefully if the target
+/// no longer exists.
 struct ReflectionContainer: View {
-    let targetId: UUID
+    let targetId: UUID?
     let startedAt: Date
     var surface: String = "appIntent"
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Target?
 
     var body: some View {
         Group {
-            if let target = fetchTarget() {
+            if let target = resolvedTarget {
                 ReflectionView(target: target, startedAt: startedAt, surface: surface) {
                     finish()
                 }
+            } else if targetId == nil {
+                WhichAppView(onPick: { chosen = $0 }, onCancel: { finish() })
             } else {
-                VStack(spacing: 16) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
-                    Text("Couldn't find that app.")
-                        .font(.system(.headline, design: .rounded))
-                    Button("Close") { finish() }
-                        .buttonStyle(.borderedProminent)
-                }
-                .padding()
+                missing
             }
         }
     }
 
-    private func fetchTarget() -> Target? {
-        var descriptor = FetchDescriptor<Target>(predicate: #Predicate { $0.id == targetId })
-        descriptor.fetchLimit = 1
-        return try? ctx.fetch(descriptor).first
+    private var resolvedTarget: Target? {
+        if let chosen { return chosen }
+        guard let id = targetId else { return nil }
+        var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? ctx.fetch(d).first
+    }
+
+    private var missing: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "questionmark.circle").font(.largeTitle).foregroundStyle(.secondary)
+            Text("Couldn't find that app.").font(.system(.headline, design: .rounded))
+            Button("Close") { finish() }.buttonStyle(.borderedProminent)
+        }
+        .padding()
     }
 
     private func finish() {

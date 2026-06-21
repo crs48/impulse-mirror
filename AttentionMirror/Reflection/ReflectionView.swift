@@ -97,6 +97,7 @@ struct ReflectionView: View {
     private func proceed(reason: Reason?) {
         log(outcome: Outcome.opened, reason: reason)
         if !isDemo, let url = URL(string: target.urlScheme) {
+            ReflectCooldown.stamp(target.id)   // avoid the deep-link re-trigger loop (0013)
             openURL(url) { _ in onFinish() }
         } else {
             onFinish()
