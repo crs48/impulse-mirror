@@ -4,12 +4,13 @@ import SwiftData
 /// First-run seeding: a small, deliberately short set of reasons
 /// (0003's choice-overload caution → keep the fast path small).
 enum SeedData {
-    static let reasons = [
-        "Bored",
-        "Looking something up",
-        "Just a habit",
-        "Avoiding something",
-        "Genuinely want to",
+    // (label, canonicalKey) — canonical keys let the mirror aggregate (0003).
+    static let reasons: [(String, String)] = [
+        ("Bored", "bored"),
+        ("Looking something up", "seeking"),
+        ("Just a habit", "habit"),
+        ("Avoiding something", "avoidance"),
+        ("Genuinely want to", "desire"),
     ]
 
     /// A couple of starter targets so the first run isn't empty (0009: seed 1–2
@@ -20,8 +21,8 @@ enum SeedData {
     static func installIfNeeded(_ ctx: ModelContext) {
         let reasonsEmpty = ((try? ctx.fetch(FetchDescriptor<Reason>()))?.isEmpty) ?? true
         if reasonsEmpty {
-            for (i, label) in reasons.enumerated() {
-                ctx.insert(Reason(label: label, sortOrder: i))
+            for (i, r) in reasons.enumerated() {
+                ctx.insert(Reason(label: r.0, canonicalKey: r.1, sortOrder: i))
             }
         }
 
