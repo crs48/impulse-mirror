@@ -12,6 +12,7 @@ struct MindfulBrowserView: View {
 
     @State private var address = ""
     @State private var loadURL: URL?
+    @State private var navToken = 0                  // forces a (re)load even for the same URL
     @State private var cleared: Set<String> = []     // hosts allowed for this session
     @State private var pending: PendingWebReflection?
     @State private var showingAddSite = false
@@ -39,7 +40,7 @@ struct MindfulBrowserView: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else {
-                WebView(url: $loadURL, match: shouldIntercept) { url, match in
+                WebView(url: loadURL, token: navToken, match: shouldIntercept) { url, match in
                     pending = PendingWebReflection(url: url, host: match.host, isSensitive: match.isSensitive)
                 }
             }
@@ -55,7 +56,7 @@ struct MindfulBrowserView: View {
         .sheet(isPresented: $showingAddSite) { AddWatchedSiteView() }
         .sheet(item: $pending) { p in
             WebReflectionView(host: p.host, isSensitive: p.isSensitive) { proceed in
-                if proceed { cleared.insert(p.host); loadURL = p.url }
+                if proceed { cleared.insert(p.host); loadURL = p.url; navToken += 1 }
                 pending = nil
             }
             .presentationDetents([.medium])
@@ -67,6 +68,7 @@ struct MindfulBrowserView: View {
         guard !raw.isEmpty else { return }
         let str = raw.contains("://") ? raw : "https://\(raw)"
         loadURL = URL(string: str)
+        navToken += 1
     }
 
     /// Returns the matching watched site if this URL should be intercepted (and
@@ -89,7 +91,8 @@ private struct PendingWebReflection: Identifiable {
 // MARK: - WKWebView wrapper
 
 private struct WebView: UIViewRepresentable {
-    @Binding var url: URL?
+    let url: URL?
+    let token: Int
     let match: (URL) -> WebTarget?
     let onIntercept: (URL, WebTarget) -> Void
 
@@ -104,12 +107,18 @@ private struct WebView: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {
         context.coordinator.match = match
         context.coordinator.onIntercept = onIntercept
-        if let url, web.url != url { web.load(URLRequest(url: url)) }
+        // Reload whenever the URL changes OR the nav token bumps (e.g. after the
+        // user clears a reflection), since the URL value alone may be unchanged.
+        if let url, context.coordinator.lastToken != token || web.url != url {
+            context.coordinator.lastToken = token
+            web.load(URLRequest(url: url))
+        }
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var match: (URL) -> WebTarget?
         var onIntercept: (URL, WebTarget) -> Void
+        var lastToken = -1
         init(match: @escaping (URL) -> WebTarget?, onIntercept: @escaping (URL, WebTarget) -> Void) {
             self.match = match; self.onIntercept = onIntercept
         }
