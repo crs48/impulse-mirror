@@ -74,6 +74,7 @@ final class CheckInSettings {
     private let cadenceKey = "checkin.cadence"
     private let pausedKey = "checkin.paused"
     private let packsKey = "checkin.packs"
+    private let requireKey = "checkin.requireAnswer"
 
     var enabled: Bool { didSet { UserDefaults.standard.set(enabled, forKey: enabledKey) } }
     var cadenceMinutes: Int { didSet { UserDefaults.standard.set(cadenceMinutes, forKey: cadenceKey) } }
@@ -81,12 +82,16 @@ final class CheckInSettings {
     var optedPackIds: Set<String> {
         didSet { UserDefaults.standard.set(Array(optedPackIds), forKey: packsKey) }
     }
+    /// Opt-in self-imposed friction (0004): require an answer (hide the skip).
+    /// Default OFF — the evidence favors frictionless skip.
+    var requireAnswer: Bool { didSet { UserDefaults.standard.set(requireAnswer, forKey: requireKey) } }
 
     private init() {
         enabled = UserDefaults.standard.bool(forKey: enabledKey)
         cadenceMinutes = (UserDefaults.standard.object(forKey: cadenceKey) as? Int) ?? 30
         paused = UserDefaults.standard.bool(forKey: pausedKey)
         optedPackIds = Set(UserDefaults.standard.stringArray(forKey: packsKey) ?? ["doomscroll"])
+        requireAnswer = UserDefaults.standard.bool(forKey: requireKey)
     }
 }
 

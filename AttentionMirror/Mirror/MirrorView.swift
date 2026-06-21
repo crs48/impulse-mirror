@@ -102,7 +102,15 @@ struct MirrorView: View {
                 .listRowBackground(Color.clear)
             }
 
-            if !ent.isPro {
+            if ent.proLapsed {
+                Section {
+                    Label("Pro lapsed — your mirror is read-only. Your history is kept.",
+                          systemImage: "lock.open")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
+            if !ent.canViewMirror {
                 Section {
                     PaywallCTA(headline: "Unlock your open log & reason trends")
                         .listRowInsets(EdgeInsets())
@@ -117,7 +125,7 @@ struct MirrorView: View {
                 }
             }
 
-            if ent.isPro, byCanonical.isEmpty {
+            if ent.canViewMirror, byCanonical.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "No reflections yet",
@@ -125,7 +133,7 @@ struct MirrorView: View {
                         description: Text("Open \(target.displayName) (or swipe it to preview) to start building your mirror.")
                     )
                 }
-            } else if ent.isPro {
+            } else if ent.canViewMirror {
                 Section("Why you open \(target.displayName)") {
                     ForEach(byCanonical) { item in
                         VStack(alignment: .leading, spacing: 4) {

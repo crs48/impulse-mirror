@@ -30,7 +30,12 @@ struct SettingsView: View {
                     }
                     if ent.isPro {
                         Button("Preview the free tier") { ent.simulateFreeTier() }
+                        Button("Simulate Pro lapse (read-only)") { ent.simulateLapse() }
                     } else {
+                        if ent.proLapsed {
+                            Text("Lapsed — your data is read-only, never deleted.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         Button("Unlock Pro") { showingPaywall = true }
                         Button("Restore purchases") { ent.simulatePurchase() }
                     }
@@ -50,6 +55,7 @@ struct SettingsView: View {
                     if checkins.enabled {
                         Stepper("Every \(checkins.cadenceMinutes) min", value: $checkins.cadenceMinutes, in: 15...120, step: 15)
                         Toggle("Pause check-ins", isOn: $checkins.paused)
+                        Toggle("Make me answer (no skip)", isOn: $checkins.requireAnswer)
                         ForEach(CheckInCatalog.all) { pack in
                             Toggle(isOn: Binding(
                                 get: { checkins.optedPackIds.contains(pack.id) },

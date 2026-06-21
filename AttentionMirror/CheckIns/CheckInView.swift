@@ -12,10 +12,13 @@ struct CheckInView: View {
         VStack(spacing: 24) {
             HStack {
                 Spacer()
-                Button { log(value: nil, status: "skipped"); onFinish() } label: {
-                    Image(systemName: "xmark")
+                // Skip is frictionless by default; the opt-in "require answer" mode hides it.
+                if !CheckInSettings.shared.requireAnswer {
+                    Button { log(value: nil, status: "skipped"); onFinish() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Skip — no judgment")
                 }
-                .accessibilityLabel("Skip — no judgment")
             }
 
             Spacer()
