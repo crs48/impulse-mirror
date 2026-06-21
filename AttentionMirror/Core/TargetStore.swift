@@ -21,4 +21,9 @@ final class TargetStore {
         descriptor.fetchLimit = 1
         return try? ctx.fetch(descriptor).first
     }
+
+    /// Targets eligible for sharing (0007): sensitive ones (0002) are never shareable.
+    func shareableTargets() -> [Target] {
+        all().filter { !$0.isSensitive }
+    }
 }
