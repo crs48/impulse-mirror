@@ -12,7 +12,6 @@ const {
   description = "A mirror for your attention. Before you open an app, Attention Mirror asks why — it never blocks, never judges, and keeps everything on your device.",
 } = Astro.props;
 
-// BASE_URL may or may not have a trailing slash; join safely either way.
 const href = (p: string) => `${import.meta.env.BASE_URL}/${p}`.replace(/\/{2,}/g, "/");
 const repo = "https://github.com/crs48/attention-mirror";
 
@@ -23,8 +22,8 @@ const repo = "https://github.com/crs48/attention-mirror";
 const plausibleDomain = import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN;
 const enableAnalytics = import.meta.env.PROD && !!plausibleDomain;
 const nav = [
+  { label: "Features", href: href("#features") },
   { label: "How it works", href: href("#how") },
-  { label: "Principles", href: href("#principles") },
   { label: "FAQ", href: href("#faq") },
 ];
 ---
@@ -40,6 +39,8 @@ const nav = [
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href={href("favicon.svg")} />
 
     {/* Cookieless, privacy-first analytics — no cookies, no profile, IP never stored. */}
@@ -71,14 +72,14 @@ const nav = [
     </script>
   </head>
   <body class="min-h-screen flex flex-col">
-    <header class="border-b border-line">
-      <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <a href={href("")} class="text-lg font-semibold tracking-tight">Attention&nbsp;Mirror</a>
-        <div class="flex items-center gap-6 text-sm">
+    <header style="position:sticky;top:0;z-index:50;background:color-mix(in srgb, var(--bg-page) 80%, transparent);backdrop-filter:saturate(180%) blur(20px);border-bottom:0.5px solid var(--hairline)">
+      <nav class="mx-auto flex max-w-5xl items-center justify-between px-6" style="height:48px">
+        <a href={href("")} class="text-[17px] font-semibold tracking-tight">Attention&nbsp;Mirror</a>
+        <div class="flex items-center gap-6 text-[13px]">
           {nav.map((item) => (
-            <a href={item.href} class="hidden text-mute hover:text-ink sm:inline">{item.label}</a>
+            <a href={item.href} class="hidden sm:inline" style="color:var(--text-mute)">{item.label}</a>
           ))}
-          <a href={repo} class="font-medium hover:underline">GitHub</a>
+          <a href={repo} class="font-medium" style="color:var(--color-accent)">GitHub</a>
         </div>
       </nav>
     </header>
@@ -87,13 +88,13 @@ const nav = [
       <slot />
     </main>
 
-    <footer class="border-t border-line">
-      <div class="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-10 text-sm text-mute sm:flex-row sm:items-center sm:justify-between">
+    <footer style="border-top:0.5px solid var(--hairline);background:var(--bg-soft)">
+      <div class="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-10 text-[13px] sm:flex-row sm:items-center sm:justify-between" style="color:var(--text-mute)">
         <p>© {new Date().getFullYear()} Attention Mirror. Built in the open.</p>
-        <div class="flex gap-5">
-          <a href={href("privacy")} class="hover:text-ink">Privacy</a>
-          <a href={href("terms")} class="hover:text-ink">Terms</a>
-          <a href={repo} class="hover:text-ink">GitHub</a>
+        <div class="flex gap-6">
+          <a href={href("privacy")}>Privacy</a>
+          <a href={href("terms")}>Terms</a>
+          <a href={repo}>GitHub</a>
         </div>
       </div>
     </footer>

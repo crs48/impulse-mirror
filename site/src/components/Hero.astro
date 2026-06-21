@@ -1,32 +1,32 @@
 ---
-import ReflectionMock from "./ReflectionMock.astro";
+import DeviceFrame from "./DeviceFrame.astro";
 const repo = "https://github.com/crs48/attention-mirror";
 ---
 
-<section class="mx-auto max-w-5xl px-6 pt-16 pb-20 sm:pt-24">
-  <div class="grid items-center gap-12 lg:grid-cols-2">
-    <div>
-      <p class="text-sm font-medium uppercase tracking-widest text-mute">A mirror for your attention</p>
-      <h1 class="mt-4 text-5xl font-bold leading-[1.03] tracking-tight sm:text-6xl">
-        See <span class="italic">why</span> you open your apps.
-      </h1>
-      <p class="mt-6 max-w-md text-lg text-mute">
-        Before you open Instagram, X, or YouTube, Attention Mirror asks why. It never
-        blocks you and never judges — it just helps you notice, then shows your
-        patterns back to you.
-      </p>
-      <div class="mt-8 flex flex-wrap items-center gap-4">
-        <a href={repo} class="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-paper hover:opacity-90">
-          View on GitHub
-        </a>
-        <a href="#how" class="rounded-full border border-ink/20 px-6 py-3 text-sm font-semibold hover:bg-fog">
-          How it works
-        </a>
-      </div>
-      <p class="mt-4 text-sm text-mute">Coming soon to the App Store · on-device, no account.</p>
+<section class="px-6 pt-16 pb-12 sm:pt-24 text-center">
+  <div class="mx-auto max-w-3xl">
+    <p class="text-sm font-medium tracking-wide" style="color:var(--color-accent)">A mirror for your attention</p>
+    <h1 class="mt-3 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-7xl">
+      See <span style="font-style:italic">why</span> you open your apps.
+    </h1>
+    <p class="mt-6 mx-auto max-w-xl text-xl" style="color:var(--text-mute)">
+      Before you open Instagram, X, or YouTube, Attention Mirror asks why. It never
+      blocks you and never judges — it just helps you notice, then shows your
+      patterns back to you.
+    </p>
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+      <a href={repo} class="pill px-7 py-3.5 text-[15px] font-medium text-white" style="background:var(--color-accent)">
+        View on GitHub
+      </a>
+      <a href="#features" class="pill px-7 py-3.5 text-[15px] font-medium"
+         style="border:1px solid var(--hairline);color:var(--text)">
+        Take a look ↓
+      </a>
     </div>
-    <div>
-      <ReflectionMock />
-    </div>
+    <p class="mt-4 text-[13px]" style="color:var(--text-mute)">Coming soon to the App Store · on-device, no account.</p>
+  </div>
+
+  <div class="mt-14">
+    <DeviceFrame name="reflect" alt="The Attention Mirror reflection screen" width={270} />
   </div>
 </section>

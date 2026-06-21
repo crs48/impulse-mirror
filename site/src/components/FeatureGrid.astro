@@ -1,0 +1,31 @@
+---
+// What's inside — the breadth of the app, iOS-grouped cards.
+const features = [
+  { icon: "✺", title: "The reflection", body: "A fast, two-zone prompt: a glanceable trend on top, your reasons in the thumb zone. Open or back out — always one tap." },
+  { icon: "▦", title: "The mirror", body: "A git-style open-log heatmap and per-reason sparklines. Your patterns, in plain black and white." },
+  { icon: "✎", title: "Your own reasons", body: "Type a reason in your words — tagged on-device so the mirror still adds it up. Or install a curated pack." },
+  { icon: "◷", title: "Sit with it", body: "An optional one-minute pause and a menu of small alternatives — stretch, water, a walk. Never a gate." },
+  { icon: "◉", title: "Check-ins", body: "Optional, ignorable nudges to notice your body and attention mid-session. Skipping is just information." },
+  { icon: "🎙", title: "Journal", body: "Write or speak a quick diary entry. Transcribed on-device, searchable, never uploaded." },
+  { icon: "𝍐", title: "Apps in Review", body: "A playful archetype and a card per app — a private Wrapped you can share, generated on your phone." },
+  { icon: "🔒", title: "Private by design", body: "Everything stays on your device. No account, no servers, no analytics. Sensitive apps lock with Face ID." },
+];
+---
+
+<section id="features" style="background:var(--bg-soft)">
+  <div class="mx-auto max-w-5xl px-6 py-20">
+    <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl text-center">Everything happens on your phone.</h2>
+    <p class="mt-3 mx-auto max-w-xl text-center text-lg" style="color:var(--text-mute)">
+      A whole toolkit for noticing — no blocking, no shame, no cloud.
+    </p>
+    <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {features.map((f) => (
+        <div class="ios-card p-6">
+          <div class="text-2xl" aria-hidden="true">{f.icon}</div>
+          <h3 class="mt-3 text-lg font-semibold">{f.title}</h3>
+          <p class="mt-1.5 text-[15px] leading-relaxed" style="color:var(--text-mute)">{f.body}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

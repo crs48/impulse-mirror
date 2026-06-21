@@ -6,14 +6,14 @@ const principles = [
 ];
 ---
 
-<section id="principles" class="border-t border-line bg-ink text-paper">
+<section id="principles" style="background:#000;color:#f5f5f7">
   <div class="mx-auto max-w-5xl px-6 py-20">
-    <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Three promises</h2>
+    <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl text-center">Three promises</h2>
     <div class="mt-12 grid gap-10 sm:grid-cols-3">
       {principles.map((p) => (
-        <div>
+        <div class="text-center sm:text-left">
           <h3 class="text-xl font-semibold">{p.title}</h3>
-          <p class="mt-2 text-paper/70">{p.body}</p>
+          <p class="mt-2" style="color:#a1a1a6">{p.body}</p>
         </div>
       ))}
     </div>

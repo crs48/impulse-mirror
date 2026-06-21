@@ -25,16 +25,30 @@ const items = [
 
 export default function Faq() {
   return (
-    <Accordion.Root className="divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
+    <Accordion.Root
+      className="border-y"
+      style={{ borderColor: "var(--hairline)" }}
+    >
       {items.map((it) => (
-        <Accordion.Item key={it.q} className="py-1">
+        <Accordion.Item
+          key={it.q}
+          className="py-1"
+          style={{ borderTop: "0.5px solid var(--hairline)" }}
+        >
           <Accordion.Header>
             <Accordion.Trigger className="group flex w-full items-center justify-between py-5 text-left text-lg font-medium">
               <span>{it.q}</span>
-              <span className="ml-4 text-mute transition-transform group-data-[panel-open]:rotate-45">+</span>
+              <span
+                className="ml-4 transition-transform group-data-[panel-open]:rotate-45"
+                style={{ color: "var(--text-mute)" }}
+              >
+                +
+              </span>
             </Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Panel className="pb-5 text-[var(--color-mute)]">{it.a}</Accordion.Panel>
+          <Accordion.Panel className="pb-5" style={{ color: "var(--text-mute)" }}>
+            {it.a}
+          </Accordion.Panel>
         </Accordion.Item>
       ))}
     </Accordion.Root>
