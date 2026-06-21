@@ -2,14 +2,13 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// The mirror: per-target reason breakdown (Swift Charts) + opened-vs-dismissed
-/// counts (0005, minimal v0). Data-first, neutral. A full bivariate "git-open-log"
-/// heatmap and sparkline buttons are deferred (0005).
+/// The mirror (0005): the git-open-log heatmap, opened-vs-dismissed counts, and a
+/// per-reason breakdown aggregated on canonical reasons (0003) with sparklines.
+/// Data-first, neutral. Computed reactively from the attempt query.
 struct MirrorView: View {
     let target: Target
 
     @Environment(\.modelContext) private var ctx
-    // Re-fetch reactively so the chart updates as attempts are logged.
     @Query private var allAttempts: [Attempt]
 
     init(target: Target) {
@@ -18,15 +17,47 @@ struct MirrorView: View {
         _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
     }
 
-    private var byReason: [MirrorStats.ReasonCount] {
+    // MARK: derived
+
+    private var opened: Int { allAttempts.filter { $0.outcome == Outcome.opened }.count }
+    private var dismissed: Int { allAttempts.filter { $0.outcome == Outcome.dismissed }.count }
+
+    /// Per-canonical-reason opened counts, descending.
+    private var byCanonical: [MirrorStats.ReasonCount] {
         Dictionary(grouping: allAttempts.filter { $0.outcome == Outcome.opened },
-                   by: { $0.reasonLabel ?? "—" })
+                   by: { CanonicalReason.named($0.canonicalKey ?? "other").label })
             .map { MirrorStats.ReasonCount(label: $0.key, opens: $0.value.count) }
             .sorted { $0.opens > $1.opens }
     }
 
-    private var opened: Int { allAttempts.filter { $0.outcome == Outcome.opened }.count }
-    private var dismissed: Int { allAttempts.filter { $0.outcome == Outcome.dismissed }.count }
+    private var heatmapDays: [MirrorStats.DayCount] {
+        let cal = Calendar.current
+        let byDay = Dictionary(grouping: allAttempts, by: { cal.startOfDay(for: $0.startedAt) })
+        let today = cal.startOfDay(for: Date())
+        return (0..<84).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let items = byDay[day] ?? []
+            return MirrorStats.DayCount(day: day,
+                                        opens: items.filter { $0.outcome == Outcome.opened }.count,
+                                        dismisses: items.filter { $0.outcome == Outcome.dismissed }.count)
+        }
+    }
+
+    /// 28-day daily opens for one canonical label → a sparkline series.
+    private func sparkSeries(forCanonical label: String) -> [Int] {
+        let cal = Calendar.current
+        let matching = allAttempts.filter {
+            $0.outcome == Outcome.opened && CanonicalReason.named($0.canonicalKey ?? "other").label == label
+        }
+        let byDay = Dictionary(grouping: matching, by: { cal.startOfDay(for: $0.startedAt) })
+        let today = cal.startOfDay(for: Date())
+        return (0..<28).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            return (byDay[day] ?? []).count
+        }
+    }
+
+    // MARK: body
 
     var body: some View {
         List {
@@ -39,7 +70,16 @@ struct MirrorView: View {
                 .listRowBackground(Color.clear)
             }
 
-            if byReason.isEmpty {
+            if !allAttempts.isEmpty {
+                Section("Your open log · last 12 weeks") {
+                    Heatmap(days: heatmapDays)
+                        .padding(.vertical, 6)
+                    Text("Dot size = activity · shade = opens")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+
+            if byCanonical.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "No reflections yet",
@@ -49,18 +89,17 @@ struct MirrorView: View {
                 }
             } else {
                 Section("Why you open \(target.displayName)") {
-                    Chart(byReason) { item in
-                        BarMark(
-                            x: .value("Opens", item.opens),
-                            y: .value("Reason", item.label)
-                        )
-                        .foregroundStyle(.primary)
-                        .annotation(position: .trailing) {
-                            Text("\(item.opens)").font(.caption).foregroundStyle(.secondary)
+                    ForEach(byCanonical) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(item.label).font(.system(.callout, design: .rounded).weight(.medium))
+                                Spacer()
+                                Text("\(item.opens)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            Sparkline(values: sparkSeries(forCanonical: item.label), height: 20)
                         }
+                        .padding(.vertical, 2)
                     }
-                    .chartXAxis(.hidden)
-                    .frame(height: CGFloat(byReason.count) * 44 + 20)
                 }
             }
         }
