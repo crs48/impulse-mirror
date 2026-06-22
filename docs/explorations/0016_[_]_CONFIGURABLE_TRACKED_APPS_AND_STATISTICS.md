@@ -45,10 +45,12 @@ automation to clear guidance + a gentle reconcile.
   the existing list + `AddTargetView`); (c) first-class support for
   **scheme-less apps** (track stats, no deep-link-back); (d) **alignment copy**
   tying the in-app list to the one Shortcuts automation.
-- **Recommended data-model change is minimal:** keep `Target` as the tracked set
-  (presence in the list = tracked). Make `urlScheme` **optional/empty-allowed** so
-  scheme-less apps are first-class, and add a computed `canDeepLink`. Avoid a
-  separate `isTracked` flag — it invites "in the list but not tracked" ambiguity.
+- **Data-model change:** add a soft **`isTracked` flag** (default `true`) plus an
+  optional `urlScheme` (+ computed `canDeepLink`). The flag is load-bearing: it lets
+  "stop tracking" **preserve all history** instead of cascade-deleting it — the
+  current `.cascade` delete rule would otherwise wipe an app's entire `Attempt` log,
+  violating the "never delete history" ethos (0003). Hard delete stays available as
+  a separate, confirmed, destructive action.
 - **The picker's "Other" stays**, but gains a path to **promote an unlisted app
   into the tracked set** on the spot, so the list grows from real usage.
 - **Don't try to read the automation's app set.** Instead, treat the in-app list
@@ -93,9 +95,10 @@ small-model-relaxation* feature, not an architecture change.
 
 ## Key Findings
 
-1. **Presence-in-list == tracked.** We don't need an `isTracked` flag; adding a
-   `Target` *is* opting in, deleting *is* opting out. A flag creates a confusing
-   third state.
+1. **"Stop tracking" must preserve history → needs a soft `isTracked` flag.** The
+   `Target → Attempt` relationship is `.cascade`, so deleting to untrack would erase
+   the app's whole log — against the "never delete history" ethos (0003). Untracking
+   flips a flag (data kept, reversible); deleting data is a separate, confirmed action.
 2. **Statistics are already configurable** — they're per-`Target`. Curate the
    list and the mirror/sparklines/heatmap follow for free.
 3. **`urlScheme` being required is the one real blocker** to "track any app." Relax
@@ -130,15 +133,34 @@ row. Onboarding's multi-select reuses the same component.
 
 ### B. Data model — how is "tracked" + "scheme-less" represented?
 
-| Option | Tracked = | Scheme-less app | Verdict |
-|---|---|---|---|
-| **B1 · Presence in list, `urlScheme` optional** | row exists | `urlScheme == ""` ⇒ `canDeepLink == false` | ✅ Simplest, no migration beyond allowing empty |
-| B2 · `isTracked: Bool` flag on every `Target` | flag true | same | ✖️ Third state ("listed, untracked") = confusion |
-| B3 · Separate `TrackedApp` entity | row exists | new field | ✖️ Duplicates `Target`; rewrites every consumer |
+> **Data retention is the deciding factor.** `Target` today is
+> `@Relationship(deleteRule: .cascade, inverse: \Attempt.target)`, so **deleting a
+> `Target` cascade-deletes all its `Attempt`s** — the whole history. That violates
+> the app's own ethos (*"we never delete history"*,
+> [`Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift) / 0003).
+> Therefore **"stop tracking" must NOT be a delete.** This rules out
+> "presence-in-list == tracked" as the *only* mechanism.
 
-**Pick B1.** Allow empty `urlScheme`; add `var canDeepLink: Bool { !urlScheme.isEmpty }`.
-`isSensitive`/`sortOrder` already cover the rest. (Statistics already key on the
-`Target`, so nothing downstream changes.)
+| Option | Tracked = | "Stop tracking" keeps data? | Verdict |
+|---|---|---|---|
+| B0 · Presence only, delete to untrack | row exists | ❌ cascade wipes history | ✖️ Violates "never delete" |
+| B1 · Presence only, `deleteRule: .nullify` | row exists | ⚠️ rows survive but orphaned (`target == nil`) → unattributable, vanish from the per-app mirror | ✖️ "Persists" in DB but not *viewable* |
+| **B2 · Soft `isTracked` flag (+ `urlScheme` optional)** | `isTracked == true` | ✅ flag flip; row + attempts untouched, mirror still viewable, reversible | ✅ **Recommended** |
+| B3 · Separate `TrackedApp` entity | row exists | ✅ | ✖️ Duplicates `Target`; rewrites every consumer |
+
+**Pick B2.** Add `var isTracked: Bool = true`. Two distinct user actions:
+
+- **Stop tracking (soft, default in Settings):** `isTracked = false`. Hidden from
+  the picker (`WhichAppView` query filters `isTracked`) and from "active" stats, but
+  the `Target` and its `Attempt`s are **kept and still viewable** (e.g. an
+  "Archived / not tracked" section), and re-enabling restores it instantly.
+- **Delete app & its data (hard, explicit + confirmed):** keep the existing
+  `.cascade` delete, but only behind a destructive confirmation that names the count
+  ("This erases N reflections — can't be undone").
+
+Also allow empty `urlScheme`; add `var canDeepLink: Bool { !urlScheme.isEmpty }`.
+(Statistics already key on the `Target`, so nothing downstream changes except the
+picker/active-stats queries gaining an `isTracked` filter.)
 
 ### C. Onboarding — single vs multi-select
 
@@ -179,7 +201,9 @@ guidance + verification, never auto-sync.**
 
 Concretely:
 
-1. **Model:** allow empty `urlScheme`; add `canDeepLink`. No new entity, no flag.
+1. **Model:** add `isTracked` (default `true`) and allow empty `urlScheme` (+
+   `canDeepLink`). No new entity. "Stop tracking" flips `isTracked` (keeps history);
+   "Delete app & data" is a separate confirmed cascade.
 2. **Reusable component:** extract `TrackedAppsList` (rows + add/delete/reorder)
    from `TargetsListView`; reuse on home, in Settings, and in onboarding.
 3. **Onboarding:** replace `PickAppStep` with `PickAppsStep` (multi-select, “pick
@@ -201,9 +225,35 @@ Concretely:
 **Model relaxation ([`Target.swift`](../../AttentionMirror/Model/Target.swift)):**
 
 ```swift
-var urlScheme: String   // now may be "" — scheme-less apps are trackable
+var isTracked: Bool = true   // soft on/off — untracking keeps the row + attempts
+var urlScheme: String        // now may be "" — scheme-less apps are trackable
 var canDeepLink: Bool { !urlScheme.isEmpty }
+// deleteRule stays .cascade, but is reached ONLY via an explicit "delete data" action.
 ```
+
+**Two actions, only one destroys data:**
+
+```swift
+// Settings toggle — reversible, history preserved:
+func setTracking(_ on: Bool, _ target: Target) { target.isTracked = on; try? ctx.save() }
+
+// Explicit, confirmed, destructive:
+func deleteAppAndData(_ target: Target) {       // behind a .confirmationDialog
+    ctx.delete(target)                          // cascade removes its Attempts
+    try? ctx.save()
+}
+```
+
+**Picker + active stats filter on the flag:**
+
+```swift
+@Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+private var trackedTargets: [Target]
+```
+
+**Untracked apps stay viewable** (the mirror is read from existing attempts; an
+"Archived / not tracked" section in the tracked-apps screen links to each one's
+`MirrorView`).
 
 **Reused list, new Settings entry ([`SettingsView.swift`](../../AttentionMirror/Settings/SettingsView.swift)):**
 
@@ -272,6 +322,23 @@ flowchart LR
     style T fill:#eef,stroke:#3355bb
 ```
 
+## App tracking lifecycle (data is never lost on untrack)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Tracked: add app (isTracked = true)
+    Tracked --> Untracked: Stop tracking (flag flip)
+    Untracked --> Tracked: Resume tracking
+    note right of Untracked
+        Row + all Attempts KEPT.
+        Hidden from picker & active stats.
+        Mirror still viewable (read-only).
+    end note
+    Tracked --> Deleted: Delete app & data (confirm)
+    Untracked --> Deleted: Delete app & data (confirm)
+    Deleted --> [*]: cascade removes Attempts
+```
+
 ## Risks And Open Questions
 
 - **Two-list confusion (in-app vs automation).** *Mitigation:* canonical in-app
@@ -290,10 +357,19 @@ flowchart LR
   shares/archetype; confirm the curation UI exposes the toggle.
 - **Reorder semantics.** Picker order = `sortOrder`; make sure onboarding multi-select
   assigns sane `sortOrder`s.
+- **Home-list swipe-to-delete is currently a hard cascade delete.** Reframe it: swipe =
+  "stop tracking" (soft), with hard delete moved to an explicit confirmed action — so
+  no one nukes their history with a stray swipe.
+- **Untracked apps and aggregate stats.** Decide whether archetype / cross-app rollups
+  (0007) include untracked apps' history (they're still real data) or only active ones.
 
 ## Implementation Checklist
 
-- [ ] `Target`: allow empty `urlScheme`; add `canDeepLink`. Migration check (existing rows unaffected).
+- [ ] `Target`: add `isTracked: Bool = true`; allow empty `urlScheme`; add `canDeepLink`. Migration check (existing rows default to tracked, unaffected).
+- [ ] Filter the picker + active stats on `isTracked` (`WhichAppView`, `MirrorView`/home as appropriate); untracked apps drop out of both.
+- [ ] Settings tracked-apps screen: a **"Stop tracking"** toggle (soft, keeps data) and a separate **"Delete app & its data"** behind a `.confirmationDialog` that names the reflection count.
+- [ ] Reframe `TargetsListView.delete` (swipe) as soft "stop tracking"; move hard delete to the explicit confirmed action.
+- [ ] An **"Archived / not tracked"** section linking each untracked app to its read-only `MirrorView`.
 - [ ] Extract `TrackedAppsList` from [`TargetsListView`](../../AttentionMirror/Targets/TargetsListView.swift) (rows, add, delete, reorder), with an optional `selectable`/multi-select mode.
 - [ ] [`AddTargetView`](../../AttentionMirror/Targets/AddTargetView.swift): make scheme optional ("I don't know it — track anyway"); update `isValid`; clarify the footer.
 - [ ] Grow [`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift) with more common apps (lower scheme-entry friction).
@@ -312,7 +388,9 @@ flowchart LR
 - [ ] A **scheme-less** app can be added, appears in the picker, logs attempts, and ends the reflection gracefully (no broken deep-link, no loop).
 - [ ] A **known-scheme** app still deep-links back correctly (no regression).
 - [ ] "Other" → "Track a new app" adds it to the set and it persists.
-- [ ] Removing an app stops it appearing in the picker; its history remains viewable (never deleted — 0003 read-only ethos) or is intentionally removed per delete rule.
+- [ ] **Stop tracking** an app: it disappears from the picker + active stats, but its history is **fully preserved** and viewable in the archived section; **resuming** tracking restores it intact.
+- [ ] **Delete app & its data** is the only path that removes history, and only after an explicit confirmation naming the count.
+- [ ] A stray home-list swipe does **not** silently destroy an app's history.
 - [ ] Statistics shown == exactly the curated tracked set; no orphan/un-tracked apps charted.
 - [ ] The single multi-app automation still fires the chooser; `AutomationVerification.hasAnyFired()` lights up verification.
 
