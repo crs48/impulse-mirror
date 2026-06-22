@@ -23,9 +23,29 @@ struct ReflectionView: View {
     @State private var recordingRel: String?
     @State private var recordStatus = ""
 
+    // The answer is captured, then we show the weekly-stats screen before opening.
+    @State private var pendingReason: Reason?
+    @State private var showingStats = false
+
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
+        ZStack {
+            if showingStats {
+                ReflectionStatsView(
+                    target: target,
+                    onOpen: { proceed(reason: pendingReason) },
+                    onPause: { pause(reason: pendingReason) }
+                )
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                reflectionBody.transition(.opacity)
+            }
+        }
+        .animation(.snappy, value: showingStats)
+    }
+
+    private var reflectionBody: some View {
         VStack(spacing: 0) {
             // Top — the question + voice-first reflection
             VStack(spacing: 28) {
@@ -91,7 +111,7 @@ struct ReflectionView: View {
         LazyVGrid(columns: columns, spacing: 10) {
             // Fast path stays capped (0003 choice-overload caution).
             ForEach(Array(reasons.prefix(6))) { reason in
-                Button { proceed(reason: reason) } label: {
+                Button { chooseReason(reason) } label: {
                     GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
                         Text(reason.label)
                             .font(.system(.callout, design: .rounded).weight(.medium))
@@ -125,7 +145,7 @@ struct ReflectionView: View {
 
     private func toggleRecording() {
         if recorder.isRecording {
-            proceed(reason: nil)        // stop → save (finishActiveRecording) → open
+            chooseReason(nil)           // stop → save (finishActiveRecording) → stats
         } else {
             startRecording()
         }
@@ -181,6 +201,22 @@ struct ReflectionView: View {
     /// app (0011) — so the demo doesn't pollute the mirror or deep-link away.
     private var isDemo: Bool { surface == "onboardingDemo" }
 
+    /// The user answered (reason tap or recording). Persist any voice memo, then
+    /// show the weekly-stats screen — the open/pause decision is made there.
+    private func chooseReason(_ reason: Reason?) {
+        finishActiveRecording()
+        guard !isDemo else { onFinish(); return }   // demo: no stats screen, no logging
+        pendingReason = reason
+        showingStats = true
+    }
+
+    /// "Take a pause" — log the reflection as not-opened and leave without deep-linking.
+    private func pause(reason: Reason?) {
+        log(outcome: Outcome.dismissed, reason: reason)
+        if !isDemo { ReflectCooldown.stamp(target.id) }
+        onFinish()
+    }
+
     private func proceed(reason: Reason?) {
         finishActiveRecording()              // persist any voice reflection first
         log(outcome: Outcome.opened, reason: reason)
@@ -208,7 +244,7 @@ struct ReflectionView: View {
         if !isDemo { ctx.insert(reason); try? ctx.save() }
         newReasonText = ""
         addingReason = false
-        proceed(reason: reason)
+        chooseReason(reason)
     }
 
     private func log(outcome: String, reason: Reason?) {
