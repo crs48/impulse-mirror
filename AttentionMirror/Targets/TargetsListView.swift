@@ -74,17 +74,7 @@ struct TargetsListView: View {
                             NavigationLink { MirrorView(target: target) } label: { EmptyView() }
                                 .opacity(0)
                         }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button {
-                                ReflectionRouter.shared.begin(targetId: target.id, surface: "preview")
-                            } label: {
-                                Label("Reflect now", systemImage: "sparkles")
-                            }
-                            .tint(.indigo)
-                        }
                 }
-            } footer: {
-                Text("Swipe an app right to preview its reflection. Tap it to see your mirror.")
             }
         }
     }
