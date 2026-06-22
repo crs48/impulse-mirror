@@ -71,7 +71,7 @@ struct ReflectionView: View {
         VStack(spacing: 0) {
             // Top — the question + voice-first reflection
             VStack(spacing: 28) {
-                Text("Why are you opening \(target.displayName)?")
+                Text("Why are you reaching for \(target.displayName)?")
                     .font(.system(.title, design: .rounded).weight(.bold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
