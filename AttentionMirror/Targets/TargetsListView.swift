@@ -6,7 +6,10 @@ import SwiftData
 /// reflection preview route.
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \Target.sortOrder) private var targets: [Target]
+    // Only tracked apps show here; untracking hides the row but keeps the Target +
+    // its history (manage in Settings → Apps you track) (0016).
+    @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+    private var targets: [Target]
 
     @State private var showingAdd = false
     @State private var showingSettings = false

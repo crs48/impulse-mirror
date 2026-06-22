@@ -235,6 +235,7 @@ struct ReflectionView: View {
     /// The top chevron — closed without confirming an open. Still an attempt (carrying
     /// the reason if one was picked); we just can't claim they didn't open it.
     private func closeReflection() {
+        finishActiveRecording()              // stop + save any in-flight recording, free the mic
         log(outcome: Outcome.attempted, reason: pendingReason)
         onFinish()
     }

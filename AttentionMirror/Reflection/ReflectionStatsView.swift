@@ -10,7 +10,6 @@ struct ReflectionStatsView: View {
     var onOpen: () -> Void
     var onPause: () -> Void
 
-    @Environment(\.modelContext) private var ctx
     @State private var weekCount = 0
     @State private var breakdown: [Row] = []
 
@@ -67,21 +66,29 @@ struct ReflectionStatsView: View {
             .padding()
         }
         .background(Color(.systemBackground))
-        .task { load() }
+        .task { await load() }
     }
 
     /// Count attempts (every reflection, opened or not) in the trailing 7 days and
-    /// group them by reason. Runs once on appear (a small fetch), not in `body`.
-    /// Excludes the not-yet-logged current attempt, so it reflects the week *before*
-    /// this decision.
-    private func load() {
+    /// group them by reason. Fetched on a background context (off the main actor, so
+    /// it doesn't stall the screen) with the date bound in the predicate so we don't
+    /// load the app's whole history. Excludes the not-yet-logged current attempt.
+    private func load() async {
         let id = target.id
         guard let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) else { return }
-        let recent = ((try? ctx.fetch(FetchDescriptor<Attempt>(predicate: #Predicate { $0.target?.id == id }))) ?? [])
-            .filter { $0.startedAt >= weekAgo }
-        weekCount = recent.count
-        breakdown = Dictionary(grouping: recent, by: { $0.reasonLabel ?? "Not specified" })
-            .map { Row(label: $0.key, count: $0.value.count) }
-            .sorted { $0.count > $1.count }
+        let container = AppDatabase.shared.container
+
+        let result: (Int, [(String, Int)]) = await Task.detached(priority: .userInitiated) {
+            let ctx = ModelContext(container)
+            let recent = (try? ctx.fetch(FetchDescriptor<Attempt>(
+                predicate: #Predicate { $0.target?.id == id && $0.startedAt >= weekAgo }))) ?? []
+            let grouped = Dictionary(grouping: recent, by: { $0.reasonLabel ?? "Not specified" })
+                .map { ($0.key, $0.value.count) }
+                .sorted { $0.1 > $1.1 }
+            return (recent.count, grouped)
+        }.value
+
+        weekCount = result.0
+        breakdown = result.1.map { Row(label: $0.0, count: $0.1) }
     }
 }
