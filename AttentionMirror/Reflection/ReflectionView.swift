@@ -26,6 +26,9 @@ struct ReflectionView: View {
     // The mirror, exposed in the moment (0001/0005): trends for this app + each reason.
     @State private var totalTrend: [Int] = []
     @State private var trendByReason: [String: [Int]] = [:]
+    // Computed once on appear — NOT in `body`. Each call fetches+aggregates every
+    // attempt, so calling it per render made every tap/keystroke hit the database.
+    @State private var glanceText = ""
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
     private var showTrends: Bool { Entitlements.shared.canViewMirror && !isDemo }
@@ -41,7 +44,10 @@ struct ReflectionView: View {
                 .padding()
                 .background(Color(.systemBackground))
         }
-        .task { computeTrends() }
+        .task {
+            glanceText = MirrorStats.glance(for: target, in: ctx)
+            computeTrends()
+        }
     }
 
     // MARK: TOP — data takes precedence
@@ -50,7 +56,7 @@ struct ReflectionView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(target.displayName, systemImage: target.sfSymbol)
                 .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-            Text(MirrorStats.glance(for: target, in: ctx))
+            Text(glanceText)
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(.secondary)
             if showTrends, totalTrend.contains(where: { $0 > 0 }) {

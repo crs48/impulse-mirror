@@ -42,8 +42,12 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
             ReflectCooldown.stamp(target.id)
             try await escalateToForeground()
             await MainActor.run {
-                AutomationVerification.recordFired(targetId: target.id)
+                // Present the reflection first, then do bookkeeping so the UI isn't
+                // waiting on it (scheduleNext does a small SwiftData fetch).
                 ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
+            }
+            AutomationVerification.recordFired(targetId: target.id)   // UserDefaults; off the UI path
+            await MainActor.run {
                 CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
             }
         } else {
@@ -52,9 +56,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
             ReflectCooldown.stampAny()
             try await escalateToForeground()
             await MainActor.run {
-                AutomationVerification.recordAnyFired()
                 ReflectionRouter.shared.beginUnknown()
             }
+            AutomationVerification.recordAnyFired()   // UserDefaults; off the UI path
         }
         return .result()
     }
