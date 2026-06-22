@@ -44,10 +44,7 @@ struct ReflectionView: View {
                 .padding()
                 .background(Color(.systemBackground))
         }
-        .task {
-            glanceText = MirrorStats.glance(for: target, in: ctx)
-            computeTrends()
-        }
+        .task { await loadStats() }
     }
 
     // MARK: TOP — data takes precedence
@@ -173,26 +170,60 @@ struct ReflectionView: View {
 
     // MARK: Trends (the mirror, in the moment)
 
-    private func computeTrends() {
-        guard showTrends else { return }
+    /// Load the glance line + trend series OFF the main actor. The fetch and
+    /// aggregation used to run synchronously on the main thread in `.task`, which
+    /// froze the screen transition right as the reflection appeared. We compute on a
+    /// background `ModelContext` and publish only the Sendable results back to state,
+    /// so the screen swaps in immediately and the trends fill in when ready.
+    @MainActor
+    private func loadStats() async {
         let id = target.id
-        let opens = ((try? ctx.fetch(FetchDescriptor<Attempt>(predicate: #Predicate { $0.target?.id == id }))) ?? [])
-            .filter { $0.outcome == Outcome.opened }
+        let appName = target.displayName
+        let wantTrends = showTrends
+        let reasonLabels = reasons.prefix(6).map(\.label)
+        let container = AppDatabase.shared.container
+
+        let result = await Task.detached(priority: .userInitiated) {
+            let ctx = ModelContext(container)
+            let opens = ((try? ctx.fetch(FetchDescriptor<Attempt>(
+                predicate: #Predicate { $0.target?.id == id }))) ?? [])
+                .filter { $0.outcome == Outcome.opened }
+
+            let glance = ReflectionView.glanceLine(opens: opens, appName: appName)
+            guard wantTrends else { return (glance, [Int](), [String: [Int]]()) }
+
+            let total = ReflectionView.series(opens, days: 21)
+            var byReason: [String: [Int]] = [:]
+            for label in reasonLabels {
+                byReason[label] = ReflectionView.series(opens.filter { $0.reasonLabel == label }, days: 14)
+            }
+            return (glance, total, byReason)
+        }.value
+
+        glanceText = result.0
+        totalTrend = result.1
+        trendByReason = result.2
+    }
+
+    /// The glanceable top line (mirrors `MirrorStats.glance`), pure over a fetched set.
+    nonisolated private static func glanceLine(opens: [Attempt], appName: String) -> String {
+        guard !opens.isEmpty else { return "First time reflecting on \(appName)." }
+        let counts = Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
+        if let top = counts.max(by: { $0.value.count < $1.value.count }), top.key != "—" {
+            return "You usually open \(appName) when: \(top.key)."
+        }
+        return "\(opens.count) reflections so far on \(appName)."
+    }
+
+    /// Daily open counts over the last `days`, oldest→newest.
+    nonisolated private static func series(_ items: [Attempt], days: Int) -> [Int] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        func series(_ items: [Attempt], days: Int) -> [Int] {
-            let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
-            return (0..<days).reversed().compactMap { off in
-                guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
-                return (byDay[day] ?? []).count
-            }
+        let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
+        return (0..<days).reversed().compactMap { off in
+            guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
+            return (byDay[day] ?? []).count
         }
-        totalTrend = series(opens, days: 21)
-        var map: [String: [Int]] = [:]
-        for r in reasons.prefix(6) {
-            map[r.label] = series(opens.filter { $0.reasonLabel == r.label }, days: 14)
-        }
-        trendByReason = map
     }
 
     // MARK: Outcomes
