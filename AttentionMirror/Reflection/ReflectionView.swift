@@ -46,10 +46,8 @@ struct ReflectionView: View {
             Label(target.displayName, systemImage: target.sfSymbol)
                 .font(.system(.largeTitle, design: .rounded).weight(.semibold))
             Spacer(minLength: 0)
-            // Voice journaling, front and center (0005/0012) — Pro feature.
-            if Entitlements.shared.canAuthor {
-                micButton.frame(maxWidth: .infinity, alignment: .center)
-            }
+            // Voice journaling, front and center (0005/0012) — available to everyone.
+            micButton.frame(maxWidth: .infinity, alignment: .center)
             Spacer(minLength: 0)
         }
     }
