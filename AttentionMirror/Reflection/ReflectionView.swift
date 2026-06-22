@@ -46,7 +46,7 @@ struct ReflectionView: View {
         .animation(.snappy, value: showingStats)
         .overlay(alignment: .topLeading) {
             // Escape hatch: close the reflection and return to the app's home list.
-            Button { onFinish() } label: {
+            Button { closeReflection() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(.headline, design: .rounded).weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -230,6 +230,13 @@ struct ReflectionView: View {
         guard !isDemo else { onFinish(); return }   // demo: no stats screen, no logging
         pendingReason = reason
         showingStats = true
+    }
+
+    /// The top chevron — closed without opening. Log it as not-opened (carrying the
+    /// reason if one was picked), then return to the app home.
+    private func closeReflection() {
+        log(outcome: Outcome.dismissed, reason: pendingReason)
+        onFinish()
     }
 
     private func proceed(reason: Reason?) {
