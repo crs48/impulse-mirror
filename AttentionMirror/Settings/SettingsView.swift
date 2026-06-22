@@ -6,76 +6,11 @@ import SwiftData
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
-    @State private var ent = Entitlements.shared
-    @State private var showingPaywall = false
     @State private var confirmingWipe = false
-    @State private var checkins = CheckInSettings.shared
-    @Query private var checkInResponses: [CheckInResponse]
-
-    private var skipRate: Int {
-        guard !checkInResponses.isEmpty else { return 0 }
-        let skipped = checkInResponses.filter { $0.status == "skipped" || $0.status == "ignored" }.count
-        return Int(Double(skipped) / Double(checkInResponses.count) * 100)
-    }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack {
-                        Label("Status", systemImage: ent.isPro ? "checkmark.seal.fill" : "lock")
-                        Spacer()
-                        Text(ent.isPro ? "Pro" : "Free").foregroundStyle(.secondary)
-                    }
-                    if ent.isPro {
-                        Button("Preview the free tier") { ent.simulateFreeTier() }
-                        Button("Simulate Pro lapse (read-only)") { ent.simulateLapse() }
-                    } else {
-                        if ent.proLapsed {
-                            Text("Lapsed — your data is read-only, never deleted.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Button("Unlock Pro") { showingPaywall = true }
-                        Button("Restore purchases") { ent.simulatePurchase() }
-                    }
-                } header: {
-                    Text("Subscription")
-                } footer: {
-                    Text("Real billing (RevenueCat) is deferred — this toggle simulates Pro so the gated experience is testable.")
-                }
-
-                Section {
-                    Toggle("Mid-session check-ins", isOn: Binding(
-                        get: { checkins.enabled },
-                        set: { on in
-                            checkins.enabled = on
-                            if on { Task { _ = await CheckInScheduler.requestAuthorization() } }
-                        }))
-                    if checkins.enabled {
-                        Stepper("Every \(checkins.cadenceMinutes) min", value: $checkins.cadenceMinutes, in: 15...120, step: 15)
-                        Toggle("Pause check-ins", isOn: $checkins.paused)
-                        Toggle("Make me answer (no skip)", isOn: $checkins.requireAnswer)
-                        ForEach(CheckInCatalog.all) { pack in
-                            Toggle(isOn: Binding(
-                                get: { checkins.optedPackIds.contains(pack.id) },
-                                set: { on in
-                                    if on { checkins.optedPackIds.insert(pack.id) }
-                                    else { checkins.optedPackIds.remove(pack.id) }
-                                })) {
-                                Label(pack.title, systemImage: pack.symbol)
-                            }
-                        }
-                        if !checkInResponses.isEmpty {
-                            Text("You've skipped \(skipRate)% of check-ins.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    Text("Check-ins")
-                } footer: {
-                    Text("Optional, ignorable nudges to notice your body and attention (0004). Skipping is fine — it's just information.")
-                }
-
                 Section {
                     NavigationLink {
                         TrackedAppsView()
@@ -116,7 +51,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .sheet(isPresented: $showingPaywall) { PaywallView() }
             .confirmationDialog("Delete all data for apps marked Private / sensitive? This can't be undone.",
                                 isPresented: $confirmingWipe, titleVisibility: .visible) {
                 Button("Delete sensitive data", role: .destructive) { wipeSensitive() }
