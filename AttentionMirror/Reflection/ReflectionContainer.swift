@@ -21,11 +21,7 @@ struct ReflectionContainer: View {
                     finish()
                 }
             } else if targetId == nil {
-                WhichAppView(onPick: { chosen = $0 }, onCancel: {
-                    // Grace window so cancelling quick-mode doesn't immediately re-intercept (0013).
-                    ReflectCooldown.stampAny()
-                    finish()
-                })
+                WhichAppView(onPick: { chosen = $0 })
             } else {
                 missing
             }

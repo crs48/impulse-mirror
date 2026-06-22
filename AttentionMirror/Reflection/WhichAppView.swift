@@ -6,7 +6,6 @@ import SwiftData
 struct WhichAppView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     var onPick: (Target) -> Void
-    var onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
@@ -26,8 +25,6 @@ struct WhichAppView: View {
             }
             .padding(.horizontal)
             Spacer()
-            Button("Never mind", action: onCancel)
-                .foregroundStyle(.secondary)
         }
         .padding()
     }
