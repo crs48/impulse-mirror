@@ -26,6 +26,7 @@ struct ReflectionView: View {
     // The answer is captured, then we show the weekly-stats screen before opening.
     @State private var pendingReason: Reason?
     @State private var showingStats = false
+    @State private var showingSitWith = false
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -35,7 +36,7 @@ struct ReflectionView: View {
                 ReflectionStatsView(
                     target: target,
                     onOpen: { proceed(reason: pendingReason) },
-                    onPause: { pause(reason: pendingReason) }
+                    onPause: { showingSitWith = true }
                 )
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
@@ -43,6 +44,13 @@ struct ReflectionView: View {
             }
         }
         .animation(.snappy, value: showingStats)
+        .fullScreenCover(isPresented: $showingSitWith) {
+            SitWithFlow(
+                appName: target.displayName,
+                onOpen: { showingSitWith = false; proceed(reason: pendingReason) },
+                onLeave: { showingSitWith = false; pause(reason: pendingReason) }
+            )
+        }
     }
 
     private var reflectionBody: some View {
