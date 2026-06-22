@@ -77,6 +77,16 @@ struct SettingsView: View {
                     Text("Optional, ignorable nudges to notice your body and attention (0004). Skipping is fine — it's just information.")
                 }
 
+                Section {
+                    NavigationLink {
+                        TrackedAppsView()
+                    } label: { Label("Apps you track", systemImage: "square.grid.2x2") }
+                } header: {
+                    Text("Tracking")
+                } footer: {
+                    Text("Choose which apps the picker offers and the mirror charts. Untracking keeps your history.")
+                }
+
                 Section("Journal") {
                     NavigationLink {
                         JournalsListView()

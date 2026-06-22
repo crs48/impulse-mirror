@@ -4,7 +4,9 @@ import SwiftData
 /// Quick-mode fallback (0013): when one multi-app automation fires without telling
 /// us which app, the user taps it here — one tap, then straight into the reflection.
 struct WhichAppView: View {
-    @Query(sort: \Target.sortOrder) private var targets: [Target]
+    // Only the apps the user is actively tracking (0016) show in the picker.
+    @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+    private var targets: [Target]
     var onPick: (Target) -> Void
     /// "Other" — the opened app isn't in the list. For now this just lets the user
     /// through (we have no target/scheme to reflect on or deep-link back to yet).
