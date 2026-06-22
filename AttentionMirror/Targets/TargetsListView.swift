@@ -26,9 +26,6 @@ struct TargetsListView: View {
             .navigationTitle("Attention Mirror")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if !targets.isEmpty { EditButton() }
-                }
-                ToolbarItem(placement: .topBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
@@ -70,24 +67,24 @@ struct TargetsListView: View {
         List {
             Section {
                 ForEach(targets) { target in
-                    NavigationLink {
-                        MirrorView(target: target)
-                    } label: {
-                        TargetRow(target: target)
-                    }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        Button {
-                            ReflectionRouter.shared.begin(targetId: target.id, surface: "preview")
-                        } label: {
-                            Label("Reflect now", systemImage: "sparkles")
+                    // Whole-row tap → the app's mirror, without a disclosure chevron:
+                    // the link lives in the background so the List doesn't add one.
+                    TargetRow(target: target)
+                        .background {
+                            NavigationLink { MirrorView(target: target) } label: { EmptyView() }
+                                .opacity(0)
                         }
-                        .tint(.indigo)
-                    }
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button {
+                                ReflectionRouter.shared.begin(targetId: target.id, surface: "preview")
+                            } label: {
+                                Label("Reflect now", systemImage: "sparkles")
+                            }
+                            .tint(.indigo)
+                        }
                 }
-                .onDelete(perform: delete)
-                .onMove(perform: move)
             } footer: {
-                Text("Swipe an app right to preview its reflection. Tap it to see your mirror. Set up each app under \(Image(systemName: "gearshape")) Set up automation.")
+                Text("Swipe an app right to preview its reflection. Tap it to see your mirror.")
             }
         }
     }
@@ -112,17 +109,6 @@ struct TargetsListView: View {
         }
     }
 
-    private func delete(_ offsets: IndexSet) {
-        for index in offsets { ctx.delete(targets[index]) }
-        try? ctx.save()
-    }
-
-    private func move(_ offsets: IndexSet, _ destination: Int) {
-        var reordered = targets
-        reordered.move(fromOffsets: offsets, toOffset: destination)
-        for (i, target) in reordered.enumerated() { target.sortOrder = i }
-        try? ctx.save()
-    }
 }
 
 private struct ExportItem: Identifiable {
@@ -139,22 +125,10 @@ private struct TargetRow: View {
                 .font(.title3)
                 .frame(width: 30)
                 .foregroundStyle(.primary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(target.displayName)
-                    .font(.system(.body, design: .rounded).weight(.medium))
-                Text(target.urlScheme)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(target.displayName)
+                .font(.system(.body, design: .rounded).weight(.medium))
             Spacer()
-            NavigationLink {
-                SetupAutomationView(target: target)
-            } label: {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .fixedSize()
         }
+        .contentShape(Rectangle())   // whole row tappable, including the trailing space
     }
 }
