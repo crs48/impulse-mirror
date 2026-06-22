@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// The mirror (0005): the git-open-log heatmap, opened-vs-dismissed counts, and a
+/// The mirror (0005): the git-open-log heatmap, attempts-vs-confirmed-opens counts, and a
 /// per-reason breakdown aggregated on canonical reasons (0003) with sparklines.
 /// Data-first, neutral. Computed reactively from the attempt query.
 struct MirrorView: View {
@@ -22,7 +22,7 @@ struct MirrorView: View {
     // MARK: derived
 
     private var opened: Int { allAttempts.filter { $0.outcome == Outcome.opened }.count }
-    private var dismissed: Int { allAttempts.filter { $0.outcome == Outcome.dismissed }.count }
+    private var attempts: Int { allAttempts.count }   // every reflection is an attempt
 
     /// Per-canonical-reason opened counts, descending.
     private var byCanonical: [MirrorStats.ReasonCount] {
@@ -41,7 +41,7 @@ struct MirrorView: View {
             let items = byDay[day] ?? []
             return MirrorStats.DayCount(day: day,
                                         opens: items.filter { $0.outcome == Outcome.opened }.count,
-                                        dismisses: items.filter { $0.outcome == Outcome.dismissed }.count)
+                                        unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }
 
@@ -95,8 +95,8 @@ struct MirrorView: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    statCard("Opened", opened, "arrow.up.forward.app")
-                    statCard("Backed out", dismissed, "xmark.circle")
+                    statCard("Attempts", attempts, "arrow.up.forward.app")
+                    statCard("Opened", opened, "checkmark.circle")
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

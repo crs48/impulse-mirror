@@ -232,10 +232,10 @@ struct ReflectionView: View {
         showingStats = true
     }
 
-    /// The top chevron — closed without opening. Log it as not-opened (carrying the
-    /// reason if one was picked), then return to the app home.
+    /// The top chevron — closed without confirming an open. Still an attempt (carrying
+    /// the reason if one was picked); we just can't claim they didn't open it.
     private func closeReflection() {
-        log(outcome: Outcome.dismissed, reason: pendingReason)
+        log(outcome: Outcome.attempted, reason: pendingReason)
         onFinish()
     }
 

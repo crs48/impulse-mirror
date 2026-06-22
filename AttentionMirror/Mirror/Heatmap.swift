@@ -17,7 +17,7 @@ struct Heatmap: View {
             let gx = size.width / CGFloat(max(cols, 1))
             let gy = size.height / CGFloat(rows)
             let cell = min(gx, gy)
-            let maxTotal = max(1, days.map { $0.opens + $0.dismisses }.max() ?? 1)
+            let maxTotal = max(1, days.map { $0.opens + $0.unconfirmed }.max() ?? 1)
             let maxOpens = max(1, days.map(\.opens).max() ?? 1)
             let floorShade = increaseContrast ? 0.12 : 0.06
 
@@ -25,7 +25,7 @@ struct Heatmap: View {
                 let col = i / rows, row = i % rows
                 let cx = gx * (CGFloat(col) + 0.5)
                 let cy = gy * (CGFloat(row) + 0.5)
-                let total = d.opens + d.dismisses
+                let total = d.opens + d.unconfirmed
                 let r = 1.5 + CGFloat(total) / CGFloat(maxTotal) * (cell / 2 - 2)
                 let shade = total == 0 ? floorShade : 0.18 + 0.82 * CGFloat(d.opens) / CGFloat(maxOpens)
                 let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)

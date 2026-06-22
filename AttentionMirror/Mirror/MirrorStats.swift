@@ -15,8 +15,8 @@ enum MirrorStats {
     struct DayCount: Identifiable {
         var id: Date { day }
         let day: Date
-        let opens: Int
-        let dismisses: Int
+        let opens: Int          // confirmed opens
+        let unconfirmed: Int    // attempts where an open wasn't confirmed
     }
 
     /// Per-canonical-reason "opened" counts (0003): rolls custom phrasings up into
@@ -29,7 +29,7 @@ enum MirrorStats {
             .sorted { $0.opens > $1.opens }
     }
 
-    /// Daily opened/dismissed counts for the last `days` days — powers the
+    /// Daily opened/unconfirmed counts for the last `days` days — powers the
     /// git-open-log heatmap and sparklines (0005).
     @MainActor
     static func dailySeries(for target: Target, days: Int = 84, in ctx: ModelContext) -> [DayCount] {
@@ -42,7 +42,7 @@ enum MirrorStats {
             let items = byDay[day] ?? []
             return DayCount(day: day,
                             opens: items.filter { $0.outcome == Outcome.opened }.count,
-                            dismisses: items.filter { $0.outcome == Outcome.dismissed }.count)
+                            unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }
 
@@ -56,7 +56,7 @@ enum MirrorStats {
         let today = cal.startOfDay(for: Date())
         return (0..<days).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return DayCount(day: day, opens: (byDay[day] ?? []).count, dismisses: 0)
+            return DayCount(day: day, opens: (byDay[day] ?? []).count, unconfirmed: 0)
         }
     }
 
@@ -67,13 +67,6 @@ enum MirrorStats {
         return Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
             .map { ReasonCount(label: $0.key, opens: $0.value.count) }
             .sorted { $0.opens > $1.opens }
-    }
-
-    @MainActor
-    static func openVsDismiss(for target: Target, in ctx: ModelContext) -> (opened: Int, dismissed: Int) {
-        let all = allAttempts(for: target, in: ctx)
-        return (all.filter { $0.outcome == Outcome.opened }.count,
-                all.filter { $0.outcome == Outcome.dismissed }.count)
     }
 
     // MARK: - Fetch

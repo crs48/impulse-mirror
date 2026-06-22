@@ -27,12 +27,12 @@ enum DemoSeed {
             let opensToday = Int.random(in: 0...5, using: &rng)
             for _ in 0..<opensToday {
                 let r = reasons.randomElement(using: &rng)!
-                let opened = Int.random(in: 0...4, using: &rng) > 0   // ~80% opened
+                let opened = Int.random(in: 0...4, using: &rng) > 0   // ~80% confirmed opens
                 let day = cal.date(byAdding: .day, value: -dayOffset, to: Date())!
                 let started = day.addingTimeInterval(Double(Int.random(in: 0...80_000, using: &rng)))
                 ctx.insert(Attempt(
                     target: target, reasonId: nil, reasonLabel: r.0, canonicalKey: r.1,
-                    outcome: opened ? Outcome.opened : Outcome.dismissed,
+                    outcome: opened ? Outcome.opened : Outcome.attempted,
                     startedAt: started, secondsToDecide: Double.random(in: 1...8, using: &rng),
                     surface: "appIntent"
                 ))
