@@ -61,6 +61,15 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
 
     /// Bring Attention Mirror forward to host the reflection. iOS 26 can do this
     /// seamlessly (no confirmation tap); earlier versions require the user to confirm.
+    ///
+    /// ⚠️ TEST ON DEVICE — BOTH BRANCHES BEHAVE DIFFERENTLY PER iOS VERSION.
+    /// Shortcuts automations don't run in the simulator, so neither path can be
+    /// verified here. Confirm separately:
+    ///   • iOS 26+: `continueInForeground(alwaysConfirm: false)` should foreground
+    ///     with NO extra tap when the automation fires (verify it's truly seamless).
+    ///   • iOS 17–25: `requestToContinueInForeground()` — verify the reflection still
+    ///     appears (it may require a one-tap "continue" confirmation) and that the
+    ///     cooldown skip path stays in the background (loop stays broken).
     private func escalateToForeground() async throws {
         if #available(iOS 26.0, *) {
             try await continueInForeground(alwaysConfirm: false)
