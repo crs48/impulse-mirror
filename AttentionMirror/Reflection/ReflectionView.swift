@@ -48,7 +48,6 @@ struct ReflectionView: View {
             SitWithFlow(
                 appName: target.displayName,
                 startAtTimer: true,
-                onOpen: { showingSitWith = false; proceed(reason: pendingReason) },
                 onLeave: { showingSitWith = false; pause(reason: pendingReason) }
             )
         }
