@@ -24,12 +24,19 @@ struct ReflectBeforeOpeningIntent: AppIntent {
         if let target {
             // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
             guard ReflectCooldown.shouldReflect(target.id) else { return .result() }
+            // Stamp on open as a debounce/safety net: this guards the loop even if the
+            // reflection is never cleanly resolved (force-quit, abnormal exit). The
+            // resolution paths (ReflectionView) re-stamp to re-anchor the window to when
+            // the user actually leaves, so a slow reflection doesn't outlast the window.
+            ReflectCooldown.stamp(target.id)
             AutomationVerification.recordFired(targetId: target.id)
             ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
             CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
         } else {
             // Multi-app automation didn't pass the app → ask in-app which one.
             guard ReflectCooldown.shouldReflectAny() else { return .result() }
+            // Same debounce-on-open as the per-app path; the chooser-cancel path re-stamps.
+            ReflectCooldown.stampAny()
             AutomationVerification.recordAnyFired()
             ReflectionRouter.shared.beginUnknown()
         }

@@ -27,4 +27,12 @@ enum ReflectCooldown {
         lastByApp[id] = at
         lastAny = at
     }
+
+    /// Quick mode (0013): we don't know which app fired (e.g. the user cancelled
+    /// the "which app?" chooser), so stamp only the any-app window — enough to keep
+    /// a re-fire from re-intercepting before they can reach the app.
+    @MainActor
+    static func stampAny(at: Date = Date()) {
+        lastAny = at
+    }
 }

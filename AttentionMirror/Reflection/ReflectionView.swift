@@ -207,6 +207,9 @@ struct ReflectionView: View {
 
     private func neverMind() {
         log(outcome: Outcome.dismissed, reason: nil)
+        // Grace window so backing out doesn't loop: if you open the app yourself
+        // right after, the automation re-fire is skipped instead of re-intercepting (0013).
+        if !isDemo { ReflectCooldown.stamp(target.id) }
         onFinish()
     }
 
@@ -218,7 +221,7 @@ struct ReflectionView: View {
             outcome: Outcome.dismissed, startedAt: startedAt,
             secondsToDecide: Date().timeIntervalSince(startedAt), surface: "sitWith"
         )
-        if !isDemo { ctx.insert(attempt); try? ctx.save() }
+        if !isDemo { ctx.insert(attempt); try? ctx.save(); ReflectCooldown.stamp(target.id) }
         onFinish()
     }
 
