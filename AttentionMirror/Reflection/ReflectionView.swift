@@ -27,6 +27,7 @@ struct ReflectionView: View {
     @State private var pendingReason: Reason?
     @State private var showingStats = false
     @State private var showingSitWith = false
+    @State private var resolved = false   // guards against logging the same reach twice
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -57,13 +58,9 @@ struct ReflectionView: View {
             .accessibilityLabel("Close")
         }
         .fullScreenCover(isPresented: $showingSitWith) {
-            SitWithFlow(
-                appName: target.displayName,
-                startAtTimer: true,
-                // Ending the pause (tap or timer-complete) returns to the stats
-                // screen underneath — it does NOT close the reflection.
-                onLeave: { showingSitWith = false }
-            )
+            // Ending the pause (tap or timer-complete) returns to the stats screen
+            // underneath — it does NOT close the reflection.
+            SitWithFlow(onLeave: { showingSitWith = false })
         }
     }
 
@@ -235,12 +232,16 @@ struct ReflectionView: View {
     /// The top chevron — closed without confirming an open. Still an attempt (carrying
     /// the reason if one was picked); we just can't claim they didn't open it.
     private func closeReflection() {
+        guard !resolved else { return }
+        resolved = true
         finishActiveRecording()              // stop + save any in-flight recording, free the mic
         log(outcome: Outcome.attempted, reason: pendingReason)
         onFinish()
     }
 
     private func proceed(reason: Reason?) {
+        guard !resolved else { return }
+        resolved = true
         finishActiveRecording()              // persist any voice reflection first
         log(outcome: Outcome.opened, reason: reason)
         if !isDemo {

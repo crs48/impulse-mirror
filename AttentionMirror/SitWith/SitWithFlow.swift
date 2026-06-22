@@ -1,49 +1,18 @@
 import SwiftUI
 
 /// The "sit with it" pause (0005): a calm one-minute countdown. Always dismissible
-/// ("Never mind"); when it completes, the reflection is logged as backed-out and the
-/// flow exits. No "just open it" escape and no follow-up — a pause is a pause.
+/// ("Never mind"); both backing out and the timer completing call `onLeave`. No
+/// "just open it" escape and no follow-up — a pause is a pause.
 struct SitWithFlow: View {
-    let appName: String
-    var onLeave: () -> Void   // logged as backed-out; exit without opening
-
-    @State private var stage: Stage
-    enum Stage { case offer, timer }
-
-    /// `startAtTimer` skips the offer interstitial and drops straight into the
-    /// one-minute countdown (used when the user already chose to pause).
-    init(appName: String, startAtTimer: Bool = false, onLeave: @escaping () -> Void) {
-        self.appName = appName
-        self.onLeave = onLeave
-        _stage = State(initialValue: startAtTimer ? .timer : .offer)
-    }
+    var onLeave: () -> Void
 
     var body: some View {
         VStack {
             Spacer()
-            switch stage {
-            case .offer: offer
-            case .timer: SitWithTimer { onLeave() } onBail: { onLeave() }
-            }
+            SitWithTimer { onLeave() } onBail: { onLeave() }
             Spacer()
         }
         .padding()
-    }
-
-    private var offer: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "wind").font(.system(size: 44)).foregroundStyle(.secondary)
-            Text("Want to sit with it for a minute?")
-                .font(.system(.title2, design: .rounded).weight(.semibold))
-                .multilineTextAlignment(.center)
-            Text("No pressure. Just a minute to notice the urge before you decide.")
-                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button { stage = .timer } label: {
-                Text("Okay, one minute").frame(maxWidth: .infinity).padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            Button("Maybe another time") { onLeave() }.foregroundStyle(.secondary)
-        }
     }
 }
 
