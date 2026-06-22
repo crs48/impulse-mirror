@@ -6,6 +6,9 @@ import SwiftData
 struct WhichAppView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     var onPick: (Target) -> Void
+    /// "Other" — the opened app isn't in the list. For now this just lets the user
+    /// through (we have no target/scheme to reflect on or deep-link back to yet).
+    var onOther: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
@@ -22,6 +25,13 @@ struct WhichAppView: View {
                     }
                     .buttonStyle(.bordered)
                 }
+                Button { onOther() } label: {
+                    Label("Other", systemImage: "square.grid.2x2")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
+                .tint(.secondary)
             }
             .padding(.horizontal)
             Spacer()
