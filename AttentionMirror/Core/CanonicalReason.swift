@@ -21,6 +21,9 @@ struct CanonicalReason: Identifiable, Hashable {
         .init(key: "tired",     label: "Tired / winding down", symbol: "moon"),
         .init(key: "connect",   label: "Connecting",           symbol: "bubble.left.and.bubble.right"),
         .init(key: "desire",    label: "Genuinely want to",    symbol: "checkmark"),
+        .init(key: "notification", label: "Got a notification", symbol: "bell"),
+        .init(key: "break",     label: "Taking a break",       symbol: "cup.and.saucer"),
+        .init(key: "checking",  label: "Checking in",          symbol: "clock.arrow.circlepath"),
         .init(key: "other",     label: "Something else",       symbol: "ellipsis"),
     ]
 

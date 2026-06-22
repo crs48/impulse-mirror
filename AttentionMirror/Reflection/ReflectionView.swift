@@ -46,7 +46,28 @@ struct ReflectionView: View {
             Label(target.displayName, systemImage: target.sfSymbol)
                 .font(.system(.largeTitle, design: .rounded).weight(.semibold))
             Spacer(minLength: 0)
+            // Voice journaling, front and center (0005/0012) — Pro feature.
+            if Entitlements.shared.canAuthor {
+                micButton.frame(maxWidth: .infinity, alignment: .center)
+            }
+            Spacer(minLength: 0)
         }
+    }
+
+    private var micButton: some View {
+        Button { showingJournal = true } label: {
+            VStack(spacing: 10) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 84, height: 84)
+                    .background(Circle().fill(Color.accentColor))
+                Text("Say more")
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: BOTTOM — controls in the thumb zone
@@ -115,17 +136,10 @@ struct ReflectionView: View {
             }
 
             // Optional, off the fast path (0005/0012): offers, never gates.
-            HStack(spacing: 18) {
-                Button { showingSitWith = true } label: {
-                    Label("Sit with it", systemImage: "wind")
-                        .font(.system(.subheadline, design: .rounded))
-                }
-                if Entitlements.shared.canAuthor {
-                    Button { showingJournal = true } label: {
-                        Label("Say more", systemImage: "mic")
-                            .font(.system(.subheadline, design: .rounded))
-                    }
-                }
+            // "Say more" lives in the center of the page now (see micButton).
+            Button { showingSitWith = true } label: {
+                Label("Sit with it", systemImage: "wind")
+                    .font(.system(.subheadline, design: .rounded))
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
