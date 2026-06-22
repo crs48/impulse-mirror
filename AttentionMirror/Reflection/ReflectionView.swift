@@ -23,15 +23,8 @@ struct ReflectionView: View {
     @FocusState private var addFocused: Bool
     @State private var showingSitWith = false
     @State private var showingJournal = false
-    // The mirror, exposed in the moment (0001/0005): trends for this app + each reason.
-    @State private var totalTrend: [Int] = []
-    @State private var trendByReason: [String: [Int]] = [:]
-    // Computed once on appear — NOT in `body`. Each call fetches+aggregates every
-    // attempt, so calling it per render made every tap/keystroke hit the database.
-    @State private var glanceText = ""
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
-    private var showTrends: Bool { Entitlements.shared.canViewMirror && !isDemo }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,26 +37,14 @@ struct ReflectionView: View {
                 .padding()
                 .background(Color(.systemBackground))
         }
-        .task { await loadStats() }
     }
 
-    // MARK: TOP — data takes precedence
+    // MARK: TOP — just the app being opened
 
     private var contentLayer: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(target.displayName, systemImage: target.sfSymbol)
                 .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-            Text(glanceText)
-                .font(.system(.body, design: .rounded))
-                .foregroundStyle(.secondary)
-            if showTrends, totalTrend.contains(where: { $0 > 0 }) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Opens · last 3 weeks")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Sparkline(values: totalTrend, height: 30)
-                }
-                .padding(.top, 4)
-            }
             Spacer(minLength: 0)
         }
     }
@@ -79,17 +60,10 @@ struct ReflectionView: View {
                 ForEach(Array(reasons.prefix(6))) { reason in
                     Button { proceed(reason: reason) } label: {
                         GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
-                            VStack(spacing: 5) {
-                                Text(reason.label)
-                                    .font(.system(.callout, design: .rounded).weight(.medium))
-                                    .frame(maxWidth: .infinity)
-                                // Trend for this reason, right where you decide (0001/0005).
-                                if showTrends, let s = trendByReason[reason.label], s.contains(where: { $0 > 0 }) {
-                                    Sparkline(values: s, height: 14, tint: .secondary)
-                                        .padding(.horizontal, 8)
-                                }
-                            }
-                            .padding(.vertical, 12)
+                            Text(reason.label)
+                                .font(.system(.callout, design: .rounded).weight(.medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
                         }
                     }
                     .buttonStyle(.plain)
@@ -166,43 +140,6 @@ struct ReflectionView: View {
                 onLeave: { showingSitWith = false; sitWithDismissed() }
             )
         }
-    }
-
-    // MARK: Trends (the mirror, in the moment)
-
-    /// Load the glance line + trend series OFF the main actor. The fetch and
-    /// aggregation used to run synchronously on the main thread in `.task`, which
-    /// froze the screen transition right as the reflection appeared. We compute on a
-    /// background `ModelContext` and publish only the Sendable results back to state,
-    /// so the screen swaps in immediately and the trends fill in when ready.
-    @MainActor
-    private func loadStats() async {
-        let id = target.id
-        let appName = target.displayName
-        let wantTrends = showTrends
-        let reasonLabels = reasons.prefix(6).map(\.label)
-        let container = AppDatabase.shared.container
-
-        let result = await Task.detached(priority: .userInitiated) {
-            let ctx = ModelContext(container)
-            let opens = ((try? ctx.fetch(FetchDescriptor<Attempt>(
-                predicate: #Predicate { $0.target?.id == id }))) ?? [])
-                .filter { $0.outcome == Outcome.opened }
-
-            let glance = MirrorStats.glanceLine(opens: opens, appName: appName)
-            guard wantTrends else { return (glance, [Int](), [String: [Int]]()) }
-
-            let total = MirrorStats.series(opens, days: 21)
-            var byReason: [String: [Int]] = [:]
-            for label in reasonLabels {
-                byReason[label] = MirrorStats.series(opens.filter { $0.reasonLabel == label }, days: 14)
-            }
-            return (glance, total, byReason)
-        }.value
-
-        glanceText = result.0
-        totalTrend = result.1
-        trendByReason = result.2
     }
 
     // MARK: Outcomes
