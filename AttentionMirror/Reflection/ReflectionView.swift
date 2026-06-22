@@ -44,6 +44,18 @@ struct ReflectionView: View {
             }
         }
         .animation(.snappy, value: showingStats)
+        .overlay(alignment: .topLeading) {
+            // Escape hatch: close the reflection and return to the app's home list.
+            Button { onFinish() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
         .fullScreenCover(isPresented: $showingSitWith) {
             SitWithFlow(
                 appName: target.displayName,
