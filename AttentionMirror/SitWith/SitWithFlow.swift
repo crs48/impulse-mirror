@@ -8,8 +8,18 @@ struct SitWithFlow: View {
     var onOpen: () -> Void    // proceed to open the app
     var onLeave: () -> Void   // logged as backed-out; stay
 
-    @State private var stage: Stage = .offer
+    @State private var stage: Stage
     enum Stage { case offer, timer, followup, alternatives }
+
+    /// `startAtTimer` skips the offer interstitial and drops straight into the
+    /// one-minute countdown (used when the user already chose to pause).
+    init(appName: String, startAtTimer: Bool = false,
+         onOpen: @escaping () -> Void, onLeave: @escaping () -> Void) {
+        self.appName = appName
+        self.onOpen = onOpen
+        self.onLeave = onLeave
+        _stage = State(initialValue: startAtTimer ? .timer : .offer)
+    }
 
     var body: some View {
         VStack {
