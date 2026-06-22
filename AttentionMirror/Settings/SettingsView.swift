@@ -8,7 +8,6 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var ctx
     @State private var ent = Entitlements.shared
     @State private var showingPaywall = false
-    @State private var showingShare = false
     @State private var confirmingWipe = false
     @State private var checkins = CheckInSettings.shared
     @Query private var checkInResponses: [CheckInResponse]
@@ -93,30 +92,6 @@ struct SettingsView: View {
                     } label: { Label("Your journal entries", systemImage: "text.book.closed") }
                 }
 
-                Section {
-                    NavigationLink {
-                        PacksView()
-                    } label: { Label("Reason packs", systemImage: "rectangle.stack.badge.plus") }
-                }
-
-                Section {
-                    NavigationLink {
-                        MindfulBrowserView()
-                    } label: { Label("Mindful browser", systemImage: "globe") }
-                } footer: {
-                    Text("Browse here to reflect before watched sites — the most private option, all on device (0002).")
-                }
-
-                Section {
-                    Button {
-                        showingShare = true
-                    } label: { Label("Apps in Review", systemImage: "person.crop.square.badge.camera") }
-                } header: {
-                    Text("Share")
-                } footer: {
-                    Text("Your archetype + a card per app — a swipeable recap, generated on device, sensitive apps excluded.")
-                }
-
                 Section("Privacy") {
                     NavigationLink {
                         ResearchSettingsView()
@@ -142,7 +117,6 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .sheet(isPresented: $showingPaywall) { PaywallView() }
-            .sheet(isPresented: $showingShare) { RecapCarouselView() }
             .confirmationDialog("Delete all data for apps marked Private / sensitive? This can't be undone.",
                                 isPresented: $confirmingWipe, titleVisibility: .visible) {
                 Button("Delete sensitive data", role: .destructive) { wipeSensitive() }
