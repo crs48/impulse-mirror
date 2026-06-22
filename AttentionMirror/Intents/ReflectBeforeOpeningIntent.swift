@@ -38,27 +38,32 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
             // Returning here in the background means the app is NOT foregrounded — the
             // user stays in the app they opened. This is the loop-breaker.
             guard ReflectCooldown.shouldReflect(target.id) else { return .result() }
-            // Debounce the imminent deep-link re-fire before we hand off to the UI.
-            ReflectCooldown.stamp(target.id)
+            // Record the fire BEFORE escalating: the automation fired regardless of
+            // whether foregrounding succeeds, so verification must not hinge on it
+            // (else the troubleshooter reports "never fired" after a declined prompt).
+            AutomationVerification.recordFired(targetId: target.id)
             try await escalateToForeground()
+            // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
+            // continue-confirmation on iOS 17–25), arming the cooldown here would
+            // silently swallow opens for the window with no reflection ever shown.
+            ReflectCooldown.stamp(target.id)
             await MainActor.run {
-                // Present the reflection first, then do bookkeeping so the UI isn't
-                // waiting on it (scheduleNext does a small SwiftData fetch).
+                // Present the reflection first; scheduleNext (a small SwiftData fetch)
+                // is deferred to its own hop so the UI isn't waiting on it.
                 ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
             }
-            AutomationVerification.recordFired(targetId: target.id)   // UserDefaults; off the UI path
             await MainActor.run {
                 CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
             }
         } else {
             // Multi-app automation didn't pass the app → ask in-app which one.
             guard ReflectCooldown.shouldReflectAny() else { return .result() }
-            ReflectCooldown.stampAny()
+            AutomationVerification.recordAnyFired()   // record the fire before escalation (may throw)
             try await escalateToForeground()
+            ReflectCooldown.stampAny()                // stamp only after escalation succeeds
             await MainActor.run {
                 ReflectionRouter.shared.beginUnknown()
             }
-            AutomationVerification.recordAnyFired()   // UserDefaults; off the UI path
         }
         return .result()
     }

@@ -189,13 +189,13 @@ struct ReflectionView: View {
                 predicate: #Predicate { $0.target?.id == id }))) ?? [])
                 .filter { $0.outcome == Outcome.opened }
 
-            let glance = ReflectionView.glanceLine(opens: opens, appName: appName)
+            let glance = MirrorStats.glanceLine(opens: opens, appName: appName)
             guard wantTrends else { return (glance, [Int](), [String: [Int]]()) }
 
-            let total = ReflectionView.series(opens, days: 21)
+            let total = MirrorStats.series(opens, days: 21)
             var byReason: [String: [Int]] = [:]
             for label in reasonLabels {
-                byReason[label] = ReflectionView.series(opens.filter { $0.reasonLabel == label }, days: 14)
+                byReason[label] = MirrorStats.series(opens.filter { $0.reasonLabel == label }, days: 14)
             }
             return (glance, total, byReason)
         }.value
@@ -203,27 +203,6 @@ struct ReflectionView: View {
         glanceText = result.0
         totalTrend = result.1
         trendByReason = result.2
-    }
-
-    /// The glanceable top line (mirrors `MirrorStats.glance`), pure over a fetched set.
-    nonisolated private static func glanceLine(opens: [Attempt], appName: String) -> String {
-        guard !opens.isEmpty else { return "First time reflecting on \(appName)." }
-        let counts = Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
-        if let top = counts.max(by: { $0.value.count < $1.value.count }), top.key != "—" {
-            return "You usually open \(appName) when: \(top.key)."
-        }
-        return "\(opens.count) reflections so far on \(appName)."
-    }
-
-    /// Daily open counts over the last `days`, oldest→newest.
-    nonisolated private static func series(_ items: [Attempt], days: Int) -> [Int] {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
-        return (0..<days).reversed().compactMap { off in
-            guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
-            return (byDay[day] ?? []).count
-        }
     }
 
     // MARK: Outcomes
@@ -234,12 +213,16 @@ struct ReflectionView: View {
 
     private func proceed(reason: Reason?) {
         log(outcome: Outcome.opened, reason: reason)
-        if !isDemo, let url = URL(string: target.urlScheme) {
-            ReflectCooldown.stamp(target.id)   // avoid the deep-link re-trigger loop (0013)
-            openURL(url) { _ in onFinish() }
-        } else {
-            onFinish()
+        if !isDemo {
+            ReflectCooldown.stamp(target.id)   // grace window regardless of deep-link (0013)
+            // Deep-link back only when we know the app's scheme (0016); a tracked but
+            // scheme-less app still stamps the cooldown above, then just gets out of the way.
+            if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                openURL(url) { _ in onFinish() }
+                return
+            }
         }
+        onFinish()
     }
 
     private func neverMind() {

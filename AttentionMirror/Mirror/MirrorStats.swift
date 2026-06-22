@@ -6,18 +6,28 @@ import SwiftData
 /// `canonicalKey` once 0003 lands.
 enum MirrorStats {
 
-    /// One glanceable line for the reflection screen's content layer.
-    @MainActor
-    static func glance(for target: Target, in ctx: ModelContext) -> String {
-        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
-        guard !opens.isEmpty else {
-            return "First time reflecting on \(target.displayName)."
-        }
+    /// One glanceable line for the reflection screen's content layer. Pure over a
+    /// fetched set and `nonisolated`, so callers can run it off the main actor
+    /// (see `ReflectionView.loadStats`). Single source of truth for this copy.
+    nonisolated static func glanceLine(opens: [Attempt], appName: String) -> String {
+        guard !opens.isEmpty else { return "First time reflecting on \(appName)." }
         let counts = Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
         if let top = counts.max(by: { $0.value.count < $1.value.count }), top.key != "—" {
-            return "You usually open \(target.displayName) when: \(top.key)."
+            return "You usually open \(appName) when: \(top.key)."
         }
-        return "\(opens.count) reflections so far on \(target.displayName)."
+        return "\(opens.count) reflections so far on \(appName)."
+    }
+
+    /// Daily open counts over the last `days`, oldest→newest. Pure/nonisolated so it
+    /// can run off-main; the per-target/per-reason fetch is the caller's job.
+    nonisolated static func series(_ items: [Attempt], days: Int) -> [Int] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
+        return (0..<days).reversed().compactMap { off in
+            guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
+            return (byDay[day] ?? []).count
+        }
     }
 
     struct ReasonCount: Identifiable {
