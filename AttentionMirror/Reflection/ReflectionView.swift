@@ -48,7 +48,9 @@ struct ReflectionView: View {
             SitWithFlow(
                 appName: target.displayName,
                 startAtTimer: true,
-                onLeave: { showingSitWith = false; pause(reason: pendingReason) }
+                // Ending the pause (tap or timer-complete) returns to the stats
+                // screen underneath — it does NOT close the reflection.
+                onLeave: { showingSitWith = false }
             )
         }
     }
@@ -216,13 +218,6 @@ struct ReflectionView: View {
         guard !isDemo else { onFinish(); return }   // demo: no stats screen, no logging
         pendingReason = reason
         showingStats = true
-    }
-
-    /// "Take a pause" — log the reflection as not-opened and leave without deep-linking.
-    private func pause(reason: Reason?) {
-        log(outcome: Outcome.dismissed, reason: reason)
-        if !isDemo { ReflectCooldown.stamp(target.id) }
-        onFinish()
     }
 
     private func proceed(reason: Reason?) {
