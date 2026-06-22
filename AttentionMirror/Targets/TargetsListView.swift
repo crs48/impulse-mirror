@@ -67,13 +67,11 @@ struct TargetsListView: View {
         List {
             Section {
                 ForEach(targets) { target in
-                    // Whole-row tap → the app's mirror, without a disclosure chevron:
-                    // the link lives in the background so the List doesn't add one.
-                    TargetRow(target: target)
-                        .background {
-                            NavigationLink { MirrorView(target: target) } label: { EmptyView() }
-                                .opacity(0)
-                        }
+                    NavigationLink {
+                        MirrorView(target: target)
+                    } label: {
+                        TargetRow(target: target)
+                    }
                 }
             }
         }
@@ -119,6 +117,5 @@ private struct TargetRow: View {
                 .font(.system(.body, design: .rounded).weight(.medium))
             Spacer()
         }
-        .contentShape(Rectangle())   // whole row tappable, including the trailing space
     }
 }
