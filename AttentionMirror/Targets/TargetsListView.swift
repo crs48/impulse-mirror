@@ -52,7 +52,9 @@ struct TargetsListView: View {
                 }
             }
             .sheet(isPresented: $showingAdd) {
-                AddTargetView(nextSortOrder: targets.count)
+                // Same screen as Settings → "Apps you track": toggle known apps or
+                // add a custom one, so adding and managing are one consistent surface.
+                NavigationStack { TrackedAppsView() }
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingPaywall) { PaywallView() }

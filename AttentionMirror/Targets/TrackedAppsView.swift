@@ -12,6 +12,7 @@ import SwiftData
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var showingAdd = false
 
@@ -47,6 +48,9 @@ struct TrackedAppsView: View {
         }
         .navigationTitle("Apps you track")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
         .sheet(isPresented: $showingAdd) {
             AddTargetView(nextSortOrder: targets.count)
         }
