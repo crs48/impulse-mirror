@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Add a target app — pick a known one from the `SchemeRegistry`, or enter a
-/// custom name + URL scheme + SF Symbol.
+/// Add a *custom* target app — name + URL scheme + SF Symbol. Common apps live in
+/// `TrackedAppsView` (one-tap tracking); this is the form for anything not listed.
 struct AddTargetView: View {
     let nextSortOrder: Int
 
@@ -17,25 +17,6 @@ struct AddTargetView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Common apps") {
-                    ForEach(SchemeRegistry.known) { entry in
-                        Button {
-                            name = entry.name
-                            scheme = entry.scheme
-                            symbol = entry.symbol
-                        } label: {
-                            HStack {
-                                Label(entry.name, systemImage: entry.symbol)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                if name == entry.name {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                                }
-                            }
-                        }
-                    }
-                }
-
                 Section {
                     TextField("Name", text: $name)
                     TextField("URL scheme (e.g. instagram://)", text: $scheme)
