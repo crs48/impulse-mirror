@@ -10,6 +10,7 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
+    @State private var unlocked = false
 
     init(target: Target) {
         self.target = target
@@ -60,9 +61,33 @@ struct MirrorView: View {
     // MARK: body
 
     var body: some View {
-        content
-            .navigationTitle("\(target.displayName) mirror")
-            .navigationBarTitleDisplayMode(.inline)
+        Group {
+            if target.isSensitive && !unlocked {
+                lockScreen
+            } else {
+                content
+            }
+        }
+        .navigationTitle("\(target.displayName) mirror")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var lockScreen: some View {
+        ContentUnavailableView {
+            Label("Private", systemImage: "lock.fill")
+        } description: {
+            Text("This mirror is locked. Unlock with Face ID to view it.")
+        } actions: {
+            Button("Unlock") {
+                Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .task {
+            if target.isSensitive && !unlocked {
+                unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror")
+            }
+        }
     }
 
     private var content: some View {
