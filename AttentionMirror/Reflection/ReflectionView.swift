@@ -190,8 +190,7 @@ struct ReflectionView: View {
         let duration = recorder.stop()
         defer { recordingRel = nil }
         guard !isDemo, let rel = recordingRel else { return }
-        let entry = JournalEntry(kind: "audio", fileRelPath: rel, durationSec: duration,
-                                 isSensitive: target.isSensitive)
+        let entry = JournalEntry(kind: "audio", fileRelPath: rel, durationSec: duration)
         ctx.insert(entry)
         try? ctx.save()
         transcribe(entry, rel: rel)
