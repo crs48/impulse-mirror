@@ -21,7 +21,11 @@ struct ReflectionContainer: View {
                     finish()
                 }
             } else if targetId == nil {
-                WhichAppView(onPick: { chosen = $0 }, onCancel: { finish() })
+                WhichAppView(onPick: { chosen = $0 }, onOther: {
+                    // Unlisted app: grace window so re-opening it doesn't re-intercept (0013), then get out of the way.
+                    ReflectCooldown.stampAny()
+                    finish()
+                })
             } else {
                 missing
             }

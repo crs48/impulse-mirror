@@ -6,11 +6,12 @@ import SwiftData
 enum SeedData {
     // (label, canonicalKey) — canonical keys let the mirror aggregate (0003).
     static let reasons: [(String, String)] = [
+        ("Got a notification", "notification"),
+        ("Taking a break", "break"),
+        ("Haven't checked in a while", "checking"),
+        ("Looking for something specific", "seeking"),
         ("Bored", "bored"),
-        ("Looking something up", "seeking"),
-        ("Just a habit", "habit"),
-        ("Avoiding something", "avoidance"),
-        ("Genuinely want to", "desire"),
+        ("Idk", "other"),
     ]
 
     /// A couple of starter targets so the first run isn't empty (0009: seed 1–2

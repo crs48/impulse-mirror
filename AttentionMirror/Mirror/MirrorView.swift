@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// The mirror (0005): the git-open-log heatmap, opened-vs-dismissed counts, and a
+/// The mirror (0005): the git-open-log heatmap, attempts-vs-confirmed-opens counts, and a
 /// per-reason breakdown aggregated on canonical reasons (0003) with sparklines.
 /// Data-first, neutral. Computed reactively from the attempt query.
 struct MirrorView: View {
@@ -10,7 +10,6 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
-    @State private var ent = Entitlements.shared
     @State private var unlocked = false
 
     init(target: Target) {
@@ -22,7 +21,7 @@ struct MirrorView: View {
     // MARK: derived
 
     private var opened: Int { allAttempts.filter { $0.outcome == Outcome.opened }.count }
-    private var dismissed: Int { allAttempts.filter { $0.outcome == Outcome.dismissed }.count }
+    private var attempts: Int { allAttempts.count }   // every reflection is an attempt
 
     /// Per-canonical-reason opened counts, descending.
     private var byCanonical: [MirrorStats.ReasonCount] {
@@ -41,7 +40,7 @@ struct MirrorView: View {
             let items = byDay[day] ?? []
             return MirrorStats.DayCount(day: day,
                                         opens: items.filter { $0.outcome == Outcome.opened }.count,
-                                        dismisses: items.filter { $0.outcome == Outcome.dismissed }.count)
+                                        unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }
 
@@ -95,28 +94,14 @@ struct MirrorView: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    statCard("Opened", opened, "arrow.up.forward.app")
-                    statCard("Backed out", dismissed, "xmark.circle")
+                    statCard("Attempts", attempts, "arrow.up.forward.app")
+                    statCard("Opened", opened, "checkmark.circle")
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
 
-            if ent.proLapsed {
-                Section {
-                    Label("Pro lapsed — your mirror is read-only. Your history is kept.",
-                          systemImage: "lock.open")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-
-            if !ent.canViewMirror {
-                Section {
-                    PaywallCTA(headline: "Unlock your open log & reason trends")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-            } else if !allAttempts.isEmpty {
+            if !allAttempts.isEmpty {
                 Section("Your open log · last 12 weeks") {
                     Heatmap(days: heatmapDays)
                         .padding(.vertical, 6)
@@ -125,15 +110,15 @@ struct MirrorView: View {
                 }
             }
 
-            if ent.canViewMirror, byCanonical.isEmpty {
+            if byCanonical.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "No reflections yet",
                         systemImage: "chart.bar",
-                        description: Text("Open \(target.displayName) (or swipe it to preview) to start building your mirror.")
+                        description: Text("Open \(target.displayName) to start building your mirror.")
                     )
                 }
-            } else if ent.canViewMirror {
+            } else {
                 Section("Why you open \(target.displayName)") {
                     ForEach(byCanonical) { item in
                         VStack(alignment: .leading, spacing: 4) {

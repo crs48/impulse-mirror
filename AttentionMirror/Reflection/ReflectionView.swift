@@ -1,13 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// The two-zone reflection screen (0005):
-/// - TOP (content layer, opaque): one glanceable trend about this target.
-/// - BOTTOM (control layer, glass/material, thumb zone): reason buttons + the
-///   always-reachable Open / Never mind actions.
-///
-/// Non-blocking (0001): Open and Never mind are always one tap away; picking a
-/// reason is optional. Both outcomes are logged — "never mind" is first-class.
+/// The reflection screen (0005, redesigned): asks "Why are you reaching for <app>?",
+/// then takes a voice-first answer — a central mic that records a reflection in
+/// place — or a tap on a reason button. Either answer leads to `ReflectionStatsView`
+/// (today's count + reason breakdown), where the user opens the app, takes a pause
+/// (the sit-with timer), or backs out via the top chevron.
 struct ReflectionView: View {
     let target: Target
     let startedAt: Date
@@ -21,172 +19,200 @@ struct ReflectionView: View {
     @State private var addingReason = false
     @State private var newReasonText = ""
     @FocusState private var addFocused: Bool
+
+    @State private var recorder = JournalRecorder.shared
+    @State private var recordingRel: String?
+    @State private var recordStatus = ""
+
+    // The answer is captured, then we show the weekly-stats screen before opening.
+    @State private var pendingReason: Reason?
+    @State private var showingStats = false
     @State private var showingSitWith = false
-    @State private var showingJournal = false
-    // The mirror, exposed in the moment (0001/0005): trends for this app + each reason.
-    @State private var totalTrend: [Int] = []
-    @State private var trendByReason: [String: [Int]] = [:]
+    @State private var resolved = false   // guards against logging the same reach twice
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
-    private var showTrends: Bool { Entitlements.shared.canViewMirror && !isDemo }
 
     var body: some View {
-        VStack(spacing: 0) {
-            contentLayer
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding()
-                .background(Color(.systemBackground))
-
-            controlLayer
-                .padding()
-                .background(Color(.systemBackground))
+        ZStack {
+            if showingStats {
+                ReflectionStatsView(
+                    target: target,
+                    onOpen: { proceed(reason: pendingReason) },
+                    onPause: { showingSitWith = true }
+                )
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                reflectionBody.transition(.opacity)
+            }
         }
-        .task { computeTrends() }
-    }
-
-    // MARK: TOP — data takes precedence
-
-    private var contentLayer: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(target.displayName, systemImage: target.sfSymbol)
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-            Text(MirrorStats.glance(for: target, in: ctx))
-                .font(.system(.body, design: .rounded))
-                .foregroundStyle(.secondary)
-            if showTrends, totalTrend.contains(where: { $0 > 0 }) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Opens · last 3 weeks")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Sparkline(values: totalTrend, height: 30)
-                }
-                .padding(.top, 4)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    // MARK: BOTTOM — controls in the thumb zone
-
-    private var controlLayer: some View {
-        VStack(spacing: 14) {
-            Theme.prompt("Why are you opening this?")
-
-            LazyVGrid(columns: columns, spacing: 10) {
-                // Fast path stays capped (0003 choice-overload caution).
-                ForEach(Array(reasons.prefix(6))) { reason in
-                    Button { proceed(reason: reason) } label: {
-                        GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
-                            VStack(spacing: 5) {
-                                Text(reason.label)
-                                    .font(.system(.callout, design: .rounded).weight(.medium))
-                                    .frame(maxWidth: .infinity)
-                                // Trend for this reason, right where you decide (0001/0005).
-                                if showTrends, let s = trendByReason[reason.label], s.contains(where: { $0 > 0 }) {
-                                    Sparkline(values: s, height: 14, tint: .secondary)
-                                        .padding(.horizontal, 8)
-                                }
-                            }
-                            .padding(.vertical, 12)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.selection, trigger: false)
-                }
-
-                // Inline quick-add (0003, Pro): type → canonical-tagged → saved → selected.
-                if Entitlements.shared.canAuthor && !addingReason {
-                    Button { addingReason = true; addFocused = true } label: {
-                        RoundedRectangle(cornerRadius: Theme.corner)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
-                            .foregroundStyle(.secondary)
-                            .overlay {
-                                Label("Add reason", systemImage: "plus")
-                                    .font(.system(.callout, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(height: 52)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            if addingReason {
-                TextField("Why, in your words…", text: $newReasonText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($addFocused)
-                    .submitLabel(.go)
-                    .onSubmit(addCustomReason)
-            }
-
-            HStack(spacing: 12) {
-                Button { proceed(reason: nil) } label: {
-                    Text("Open \(target.displayName)")
-                        .font(.system(.headline, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button { neverMind() } label: {
-                    Text("Never mind")
-                        .font(.system(.headline, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                }
-                .buttonStyle(.bordered)
-                .tint(.secondary)
-            }
-
-            // Optional, off the fast path (0005/0012): offers, never gates.
-            HStack(spacing: 18) {
-                Button { showingSitWith = true } label: {
-                    Label("Sit with it", systemImage: "wind")
-                        .font(.system(.subheadline, design: .rounded))
-                }
-                if Entitlements.shared.canAuthor {
-                    Button { showingJournal = true } label: {
-                        Label("Say more", systemImage: "mic")
-                            .font(.system(.subheadline, design: .rounded))
-                    }
-                }
+        .animation(.snappy, value: showingStats)
+        .overlay(alignment: .topLeading) {
+            // Escape hatch: close the reflection and return to the app's home list.
+            Button { closeReflection() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-        }
-        .sheet(isPresented: $showingJournal) {
-            JournalComposer(target: isDemo ? nil : target)
+            .accessibilityLabel("Close")
         }
         .fullScreenCover(isPresented: $showingSitWith) {
-            SitWithFlow(
-                appName: target.displayName,
-                onOpen: { showingSitWith = false; proceed(reason: nil) },
-                onLeave: { showingSitWith = false; sitWithDismissed() }
-            )
+            // Ending the pause (tap or timer-complete) returns to the stats screen
+            // underneath — it does NOT close the reflection.
+            SitWithFlow(onLeave: { showingSitWith = false })
         }
     }
 
-    // MARK: Trends (the mirror, in the moment)
+    private var reflectionBody: some View {
+        VStack(spacing: 0) {
+            // Top — the question + voice-first reflection
+            VStack(spacing: 28) {
+                Text("Why are you reaching for \(target.displayName)?")
+                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                micSection
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding()
+            .background(Color(.systemBackground))
 
-    private func computeTrends() {
-        guard showTrends else { return }
-        let id = target.id
-        let opens = ((try? ctx.fetch(FetchDescriptor<Attempt>(predicate: #Predicate { $0.target?.id == id }))) ?? [])
-            .filter { $0.outcome == Outcome.opened }
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        func series(_ items: [Attempt], days: Int) -> [Int] {
-            let byDay = Dictionary(grouping: items, by: { cal.startOfDay(for: $0.startedAt) })
-            return (0..<days).reversed().compactMap { off in
-                guard let day = cal.date(byAdding: .day, value: -off, to: today) else { return nil }
-                return (byDay[day] ?? []).count
+            // Bottom — pick a reason instead (thumb zone)
+            VStack(spacing: 12) {
+                Text("Or pick a reason")
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(.secondary)
+                reasonGrid
+                if addingReason {
+                    TextField("Why, in your words…", text: $newReasonText)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($addFocused)
+                        .submitLabel(.go)
+                        .onSubmit(addCustomReason)
+                }
+            }
+            .padding()
+            .background(Color(.systemBackground))
+        }
+    }
+
+    // MARK: Voice — records in place
+
+    private var micSection: some View {
+        VStack(spacing: 12) {
+            Button { toggleRecording() } label: {
+                Image(systemName: recorder.isRecording ? "stop.fill" : "mic.fill")
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 100, height: 100)
+                    .background(Circle().fill(recorder.isRecording ? Color.red : Color.accentColor))
+                    .symbolEffect(.pulse, isActive: recorder.isRecording)
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.impact, trigger: recorder.isRecording)
+
+            Text(recorder.isRecording ? "Recording… tap to stop" : "Record a reflection")
+                .font(.system(.callout, design: .rounded))
+                .foregroundStyle(.secondary)
+
+            if !recordStatus.isEmpty {
+                Text(recordStatus)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
         }
-        totalTrend = series(opens, days: 21)
-        var map: [String: [Int]] = [:]
-        for r in reasons.prefix(6) {
-            map[r.label] = series(opens.filter { $0.reasonLabel == r.label }, days: 14)
+    }
+
+    // MARK: Reasons
+
+    private var reasonGrid: some View {
+        LazyVGrid(columns: columns, spacing: 10) {
+            // Fast path stays capped (0003 choice-overload caution).
+            ForEach(Array(reasons.prefix(6))) { reason in
+                Button { chooseReason(reason) } label: {
+                    GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
+                        Text(reason.label)
+                            .font(.system(.callout, design: .rounded).weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: false)
+            }
+
+            // Inline quick-add (0003): type → canonical-tagged → saved → selected.
+            if !addingReason {
+                Button { addingReason = true; addFocused = true } label: {
+                    RoundedRectangle(cornerRadius: Theme.corner)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
+                        .foregroundStyle(.secondary)
+                        .overlay {
+                            Label("Add reason", systemImage: "plus")
+                                .font(.system(.callout, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(height: 52)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        trendByReason = map
+    }
+
+    // MARK: Recording
+
+    private func toggleRecording() {
+        if recorder.isRecording {
+            chooseReason(nil)           // stop → save (finishActiveRecording) → stats
+        } else {
+            startRecording()
+        }
+    }
+
+    private func startRecording() {
+        Task {
+            guard await recorder.requestPermission() else {
+                recordStatus = "Microphone access is needed to record."
+                return
+            }
+            recordStatus = ""
+            do { recordingRel = try recorder.start() }
+            catch { recordStatus = "Couldn't start recording." }
+        }
+    }
+
+    /// Stop and persist any in-flight recording before we leave the screen, so a
+    /// voice reflection is never lost whether the user taps stop or a reason button.
+    private func finishActiveRecording() {
+        guard recorder.isRecording else { return }
+        let duration = recorder.stop()
+        defer { recordingRel = nil }
+        guard !isDemo, let rel = recordingRel else { return }
+        let entry = JournalEntry(kind: "audio", fileRelPath: rel, durationSec: duration,
+                                 isSensitive: target.isSensitive)
+        ctx.insert(entry)
+        try? ctx.save()
+        transcribe(entry, rel: rel)
+    }
+
+    private func transcribe(_ entry: JournalEntry, rel: String) {
+        let id = entry.id
+        entry.transcriptStatus = "transcribing"
+        Task.detached {
+            let url = JournalRecorder.url(forRelPath: rel)
+            let text = await Transcriber.transcribe(url)
+            await MainActor.run {
+                let ctx = AppDatabase.shared.context
+                var d = FetchDescriptor<JournalEntry>(predicate: #Predicate { $0.id == id }); d.fetchLimit = 1
+                if let e = try? ctx.fetch(d).first {
+                    e.transcript = text
+                    e.transcriptStatus = text == nil ? "deferred" : "done"
+                    try? ctx.save()
+                }
+            }
+        }
     }
 
     // MARK: Outcomes
@@ -195,30 +221,39 @@ struct ReflectionView: View {
     /// app (0011) — so the demo doesn't pollute the mirror or deep-link away.
     private var isDemo: Bool { surface == "onboardingDemo" }
 
-    private func proceed(reason: Reason?) {
-        log(outcome: Outcome.opened, reason: reason)
-        if !isDemo, let url = URL(string: target.urlScheme) {
-            ReflectCooldown.stamp(target.id)   // avoid the deep-link re-trigger loop (0013)
-            openURL(url) { _ in onFinish() }
-        } else {
-            onFinish()
-        }
+    /// The user answered (reason tap or recording). Persist any voice memo, then
+    /// show the weekly-stats screen — the open/pause decision is made there.
+    private func chooseReason(_ reason: Reason?) {
+        finishActiveRecording()
+        guard !isDemo else { onFinish(); return }   // demo: no stats screen, no logging
+        pendingReason = reason
+        showingStats = true
     }
 
-    private func neverMind() {
-        log(outcome: Outcome.dismissed, reason: nil)
+    /// The top chevron — closed without confirming an open. Still an attempt (carrying
+    /// the reason if one was picked); we just can't claim they didn't open it.
+    private func closeReflection() {
+        guard !resolved else { return }
+        resolved = true
+        finishActiveRecording()              // stop + save any in-flight recording, free the mic
+        log(outcome: Outcome.attempted, reason: pendingReason)
         onFinish()
     }
 
-    /// The "sit with it" flow ended without opening — a backed-out reflection,
-    /// tagged so the mirror can tell these apart (0005).
-    private func sitWithDismissed() {
-        let attempt = Attempt(
-            target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
-            outcome: Outcome.dismissed, startedAt: startedAt,
-            secondsToDecide: Date().timeIntervalSince(startedAt), surface: "sitWith"
-        )
-        if !isDemo { ctx.insert(attempt); try? ctx.save() }
+    private func proceed(reason: Reason?) {
+        guard !resolved else { return }
+        resolved = true
+        finishActiveRecording()              // persist any voice reflection first
+        log(outcome: Outcome.opened, reason: reason)
+        if !isDemo {
+            ReflectCooldown.stamp(target.id)   // grace window regardless of deep-link (0013)
+            // Deep-link back only when we know the app's scheme (0016); a tracked but
+            // scheme-less app still stamps the cooldown above, then just gets out of the way.
+            if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                openURL(url) { _ in onFinish() }
+                return
+            }
+        }
         onFinish()
     }
 
@@ -234,7 +269,7 @@ struct ReflectionView: View {
         if !isDemo { ctx.insert(reason); try? ctx.save() }
         newReasonText = ""
         addingReason = false
-        proceed(reason: reason)
+        chooseReason(reason)
     }
 
     private func log(outcome: String, reason: Reason?) {

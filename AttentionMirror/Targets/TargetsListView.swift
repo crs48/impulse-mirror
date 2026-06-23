@@ -1,18 +1,19 @@
 import SwiftUI
 import SwiftData
 
-/// Home screen: the list of target apps. Add / delete / reorder, navigate to a
-/// target's mirror, and (for development + as a real "reflect now") trigger the
-/// reflection preview route.
+/// Home screen: the list of tracked apps. Tap one to open its mirror; add or manage
+/// apps via the + (the "Apps you track" screen). Untracked apps are hidden here but
+/// their data is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \Target.sortOrder) private var targets: [Target]
+    // Only tracked apps show here; untracking hides the row but keeps the Target +
+    // its history (manage in Settings → Apps you track) (0016).
+    @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+    private var targets: [Target]
 
     @State private var showingAdd = false
     @State private var showingSettings = false
-    @State private var showingPaywall = false
     @State private var exportItem: ExportItem?
-    @State private var ent = Entitlements.shared
 
     var body: some View {
         NavigationStack {
@@ -26,15 +27,12 @@ struct TargetsListView: View {
             .navigationTitle("Attention Mirror")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if !targets.isEmpty { EditButton() }
-                }
-                ToolbarItem(placement: .topBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { addApp() } label: { Label("Add app", systemImage: "plus") }
+                        Button { showingAdd = true } label: { Label("Add app", systemImage: "plus") }
                         Button {
                             OnboardingState.shared.restart()
                         } label: { Label("Replay intro", systemImage: "sparkles") }
@@ -52,10 +50,11 @@ struct TargetsListView: View {
                 }
             }
             .sheet(isPresented: $showingAdd) {
-                AddTargetView(nextSortOrder: targets.count)
+                // Same screen as Settings → "Apps you track": toggle known apps or
+                // add a custom one, so adding and managing are one consistent surface.
+                NavigationStack { TrackedAppsView() }
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
-            .sheet(isPresented: $showingPaywall) { PaywallView() }
             .sheet(item: $exportItem) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
@@ -75,19 +74,7 @@ struct TargetsListView: View {
                     } label: {
                         TargetRow(target: target)
                     }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        Button {
-                            ReflectionRouter.shared.begin(targetId: target.id, surface: "preview")
-                        } label: {
-                            Label("Reflect now", systemImage: "sparkles")
-                        }
-                        .tint(.indigo)
-                    }
                 }
-                .onDelete(perform: delete)
-                .onMove(perform: move)
-            } footer: {
-                Text("Swipe an app right to preview its reflection. Tap it to see your mirror. Set up each app under \(Image(systemName: "gearshape")) Set up automation.")
             }
         }
     }
@@ -98,31 +85,11 @@ struct TargetsListView: View {
         } description: {
             Text("Add the apps you want to pause and reflect on before opening.")
         } actions: {
-            Button("Add an app") { addApp() }
+            Button("Add an app") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
         }
     }
 
-    /// Free tier covers a couple of apps; beyond that, Pro (0006).
-    private func addApp() {
-        if !ent.isPro && targets.count >= ent.freeAppLimit {
-            showingPaywall = true
-        } else {
-            showingAdd = true
-        }
-    }
-
-    private func delete(_ offsets: IndexSet) {
-        for index in offsets { ctx.delete(targets[index]) }
-        try? ctx.save()
-    }
-
-    private func move(_ offsets: IndexSet, _ destination: Int) {
-        var reordered = targets
-        reordered.move(fromOffsets: offsets, toOffset: destination)
-        for (i, target) in reordered.enumerated() { target.sortOrder = i }
-        try? ctx.save()
-    }
 }
 
 private struct ExportItem: Identifiable {
@@ -139,22 +106,9 @@ private struct TargetRow: View {
                 .font(.title3)
                 .frame(width: 30)
                 .foregroundStyle(.primary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(target.displayName)
-                    .font(.system(.body, design: .rounded).weight(.medium))
-                Text(target.urlScheme)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(target.displayName)
+                .font(.system(.body, design: .rounded).weight(.medium))
             Spacer()
-            NavigationLink {
-                SetupAutomationView(target: target)
-            } label: {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .fixedSize()
         }
     }
 }
