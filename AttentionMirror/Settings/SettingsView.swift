@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Central settings hub (0006 + a home for later toggles: check-ins, research,
-/// privacy). Pro is a local toggle in the prototype.
+/// Settings hub: the tracked-apps screen, journal entries, research/privacy
+/// controls, and help (replay the intro).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx

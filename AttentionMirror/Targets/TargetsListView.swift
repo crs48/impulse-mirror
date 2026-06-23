@@ -1,9 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// Home screen: the list of target apps. Add / delete / reorder, navigate to a
-/// target's mirror, and (for development + as a real "reflect now") trigger the
-/// reflection preview route.
+/// Home screen: the list of tracked apps. Tap one to open its mirror; add or manage
+/// apps via the + (the "Apps you track" screen). Untracked apps are hidden here but
+/// their data is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
     // Only tracked apps show here; untracking hides the row but keeps the Target +

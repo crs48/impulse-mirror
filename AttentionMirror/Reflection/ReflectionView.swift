@@ -1,10 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// The reflection screen (0005, redesigned): asks "Why are you opening <app>?",
-/// then offers a voice-first answer — a central mic that records a reflection in
-/// place — or a tap on one of the reason buttons. Either path logs the open and
-/// sends the user on to the app; there is no separate Open / Never mind / Sit-with.
+/// The reflection screen (0005, redesigned): asks "Why are you reaching for <app>?",
+/// then takes a voice-first answer — a central mic that records a reflection in
+/// place — or a tap on a reason button. Either answer leads to `ReflectionStatsView`
+/// (today's count + reason breakdown), where the user opens the app, takes a pause
+/// (the sit-with timer), or backs out via the top chevron.
 struct ReflectionView: View {
     let target: Target
     let startedAt: Date
