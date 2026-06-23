@@ -1,12 +1,9 @@
 import SwiftUI
-import SwiftData
 
-/// Settings hub: the tracked-apps screen, journal entries, research/privacy
-/// controls, and help (replay the intro).
+/// Settings hub: the tracked-apps screen, journal entries, and help
+/// (replay the intro).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var ctx
-    @State private var confirmingWipe = false
 
     var body: some View {
         NavigationStack {
@@ -27,13 +24,6 @@ struct SettingsView: View {
                     } label: { Label("Your journal entries", systemImage: "text.book.closed") }
                 }
 
-                Section("Privacy") {
-                    NavigationLink {
-                        ResearchSettingsView()
-                    } label: { Label("Research & surveys", systemImage: "chart.bar.doc.horizontal") }
-                    Button("Delete sensitive data", role: .destructive) { confirmingWipe = true }
-                }
-
                 Section("Help") {
                     Button("Replay the intro") {
                         OnboardingState.shared.restart()
@@ -51,17 +41,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .confirmationDialog("Delete all data for apps marked Private / sensitive? This can't be undone.",
-                                isPresented: $confirmingWipe, titleVisibility: .visible) {
-                Button("Delete sensitive data", role: .destructive) { wipeSensitive() }
-            }
         }
-    }
-
-    /// Panic wipe (0002): removes sensitive targets (cascade-deletes their attempts).
-    private func wipeSensitive() {
-        let sensitive = (try? ctx.fetch(FetchDescriptor<Target>(predicate: #Predicate { $0.isSensitive }))) ?? []
-        for t in sensitive { ctx.delete(t) }
-        try? ctx.save()
     }
 }
