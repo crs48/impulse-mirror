@@ -143,8 +143,8 @@ struct ReflectionView: View {
                 .sensoryFeedback(.selection, trigger: false)
             }
 
-            // Inline quick-add (0003, Pro): type → canonical-tagged → saved → selected.
-            if Entitlements.shared.canAuthor && !addingReason {
+            // Inline quick-add (0003): type → canonical-tagged → saved → selected.
+            if !addingReason {
                 Button { addingReason = true; addFocused = true } label: {
                     RoundedRectangle(cornerRadius: Theme.corner)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))

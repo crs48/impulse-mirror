@@ -6,8 +6,7 @@ import Foundation
 /// own. This gates whether the PII-free crash summary that `CrashDiagnostics`
 /// keeps on device (via MetricKit) is attached when the user reports a problem.
 /// It is also the seam a future opt-in crash-reporting backend (Sentry Cocoa,
-/// 0015 Phase 3+) would read, so call sites never change — mirrors how
-/// `Entitlements` centralises Pro gating.
+/// 0015 Phase 3+) would read, so call sites never change.
 @MainActor
 @Observable
 final class TelemetryConsent {
