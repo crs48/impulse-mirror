@@ -17,9 +17,7 @@ struct ReflectionContainer: View {
     var body: some View {
         Group {
             if let target = resolvedTarget {
-                ReflectionView(target: target, startedAt: startedAt, surface: surface) {
-                    finish()
-                }
+                reflection(for: target)
             } else if targetId == nil {
                 WhichAppView(onPick: { chosen = $0 }, onOther: {
                     // Unlisted app: grace window so re-opening it doesn't re-intercept (0013), then get out of the way.
@@ -29,6 +27,18 @@ struct ReflectionContainer: View {
             } else {
                 missing
             }
+        }
+    }
+
+    /// The chat surface is the default (0018); `-legacyReflection` forces the
+    /// original screen. Both share the same intercept seam and outcomes.
+    @ViewBuilder
+    private func reflection(for target: Target) -> some View {
+        switch ReflectionExperience.current {
+        case .chat:
+            ReflectionChatView(target: target, startedAt: startedAt, surface: surface) { finish() }
+        case .classic:
+            ReflectionView(target: target, startedAt: startedAt, surface: surface) { finish() }
         }
     }
 

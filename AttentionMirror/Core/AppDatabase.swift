@@ -11,7 +11,8 @@ final class AppDatabase {
 
     private init() {
         let schema = Schema([Target.self, Reason.self, Attempt.self,
-                             JournalEntry.self, CheckInResponse.self, WebTarget.self])
+                             JournalEntry.self, CheckInResponse.self, WebTarget.self,
+                             ChatMessage.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         do {
             container = try ModelContainer(for: schema, configurations: [config])
