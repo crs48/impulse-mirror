@@ -139,15 +139,22 @@ private struct DemoStep: View {
     var onContinue: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            Text("Here's what happens when you go to open an app — try tapping a reason.")
+            Text("Here's what happens when you go to open an app — tap a reason, type it, or hold to speak.")
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
             // The real reflection UI, in demo mode: logs nothing, opens nothing.
-            ReflectionView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
-                onContinue()
+            switch ReflectionExperience.current {
+            case .chat:
+                ReflectionChatView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
+                    onContinue()
+                }
+            case .classic:
+                ReflectionView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
+                    onContinue()
+                }
             }
         }
     }
