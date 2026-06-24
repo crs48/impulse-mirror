@@ -20,6 +20,19 @@
 > [0017 — The Science of Reflection](0017_%5B_%5D_THE_SCIENCE_OF_REFLECTION_AND_HABIT_CHANGE.md)
 > (awareness-not-interrogation, autonomy-supportive copy).
 
+> **Implemented (v1, this pass):** the full chat shell with a deterministic,
+> on-device, stats-grounded Director — `ChatMessage` (SwiftData, per-app thread),
+> `ReflectionChatView` (transcript + composer + state machine), `ChatComposer`
+> (keyboard-free reason chips + non-auto-focused field + **press-and-hold mic**
+> reusing `JournalRecorder`/`Transcriber`), `MessageBubble` (incl. a stats-card
+> with an inline `Sparkline`), and `ChatDirector` (non-judgmental reflections +
+> bounded "ask me something else" follow-ups). It is the **default** surface
+> behind `ReflectionExperience` (`-legacyReflection` forces the old screen),
+> wired into `ReflectionContainer` and the onboarding demo. Outcomes, the
+> `Attempt`/`JournalEntry` record, the canonical tagger, the cooldown + deep-link
+> loop, and `SitWithFlow` are reused unchanged. Verified in the iOS 26 simulator.
+> **Deferred:** v2 Foundation Models reply generator and v3 Pro cloud model.
+
 ## Problem Statement
 
 Today the intervention is a **two-zone screen**
@@ -248,34 +261,58 @@ AttentionMirror/
 ### Prior art — attention/wellbeing & reflective chat
 
 - **one sec** — the closest validated intervention: a breath + a *deliberation
-  prompt* + an easy *dismiss*; the PNAS trial found **~36% of intercepted
-  attempts abandoned** and **~37% fewer opens over six weeks**
-  ([PNAS 2023](https://www.pnas.org/doi/10.1073/pnas.2213114120)). It is **not** a
-  chat — its power is *brevity*. Our chat must preserve that brevity on the fast
-  path or lose the effect.
-- **Opal / Jomo / ScreenZen / Clearspace** — interstitial "pause before you open"
-  screens with reasons/affirmations/breathing; tap-based, deliberately quick.
-  None conversational. Lesson: the genre keeps the moment short.
-- **Reflective / AI-journaling chat** — **Rosebud**, **Stoic**, **Apple
-  Journal**, **Day One**, **Pi / Replika**, **Wysa / Woebot** (CBT chatbots)
-  establish the *chat-as-journal* pattern: an assistant asks a prompt, you reply,
-  it reflects back. Strengths: lower barrier to expressive writing, a feeling of
-  being heard. Criticisms to design against: **chattiness/time-sink**,
-  **habituated/generic replies**, and **privacy** of intimate logs. Our
-  differentiator: the chat is *anchored to the moment of reaching for an app* and
-  is **anti-engagement by design**.
-- **Therapeutic grounding** (from 0012/0017): **expressive writing** (Pennebaker)
-  and **affect labeling** ("name it to tame it") both show benefits from putting
-  feelings into words — a *chat/diary* framing leans into this more naturally than
-  a button grid, *if* it stays optional and short.
+  prompt* (optionally a **typed reason**) + an easy *dismiss*; a peer-reviewed
+  study reports a **~57% reduction in social-media use**, and the PNAS trial found
+  **~36% of intercepted attempts abandoned** over six weeks
+  ([one sec](https://one-sec.app),
+  [PNAS 2023](https://www.pnas.org/doi/10.1073/pnas.2213114120)). It is **not** a
+  chat — its power is *brevity*. The developer explicitly **rotates intervention
+  types** (breath → intention text → selfie) to fight habituation. Our chat must
+  preserve that brevity on the fast path or lose the effect.
+- **Jomo** — the richest interception menu in the category: at a locked app you
+  complete one of *Intention Journaling* (type your reason), *Recopy* (retype a
+  pre-written message), *Mirror* (camera at your face), or a verified photo task.
+  Crucially, reviews document the **single-letter bypass** — "I just type a
+  letter to get past it" — with users asking for a **minimum word count**. This is
+  direct evidence that free-text reflection can be gamed and that the *frame*
+  (conversation vs. gate) matters more than the keystrokes
+  ([Jomo](https://apps.apple.com/us/app/jomo-screen-time-widget/id1609960918)).
+- **Clearspace / Opal / ScreenZen / Forest** — interstitial breath / "type your
+  intention" / time-box / gamified-tree interventions; tap-based, deliberately
+  quick, fixed (so they habituate). Lesson: the genre keeps the moment short and
+  pays for sameness with habituation.
+- **Reflective / AI-journaling chat** — **Rosebud** is the clearest prior art: a
+  *full chat transcript* (not a blank page) where the assistant asks an open
+  question, then **adapts follow-ups** to your reply, with a **"Go Deeper"**
+  button — reviewers say it "feels like a conversation, not a chore." **Woebot**
+  (the most-studied CBT chatbot; significant 2-week symptom reduction, JMIR 2017)
+  runs *predominantly on tappable chips*, keeping users on therapeutic rails with
+  free text as the exception — validating our **chips-as-fast-path** stance. **Pi**
+  models the warm, short, non-lecturing cadence we want
+  ([Rosebud](https://rosebud.app), [Woebot](https://woebothealth.com),
+  [Fitzpatrick et al. 2017, JMIR](https://doi.org/10.2196/mental.7785)).
+- **Therapeutic grounding** (0012/0017 + new): **implementation intentions**
+  (if-then plans) show a **medium-to-large effect (d ≈ 0.65)** across 94 studies,
+  and HCI dual-systems reviews find friction targets habit (System 1) while
+  **reflection targets deliberate choice (System 2)** — the best tools combine
+  both, which a *typed/spoken reason* does more naturally than a button grid
+  ([Gollwitzer 1999](https://doi.org/10.1037/0003-066X.54.7.493),
+  [Lyngs et al. 2019, CHI](https://doi.org/10.1145/3290605.3300361),
+  [Kim et al. 2021, CHI — "State Your Intention"](https://doi.org/10.1145/3411763.3451620)).
 
 ### The risk the research flags loudest
 
 Conversational framing can **deepen reflection** (more words, more affect
 labeling) **or** **add friction and waste time** (slower than a tap, an assistant
-that over-talks). The evidence says the win is real *only* when the
-chat (a) keeps a one-tap exit, (b) stays terse, and (c) never optimizes for
-time-in-app. That is the central design constraint, not a footnote.
+that over-talks). Overly-controlling nudges trigger **reactance** — users do the
+opposite out of annoyance — so the intervention must feel autonomy-preserving,
+with an obvious "just open it" escape ([Schneider et al. 2018, *Digital
+Nudging*](https://doi.org/10.1145/3213767)). And the arithmetic is unforgiving:
+if the intervention takes 30s to save 60s, it is net-negative *in the app's own
+terms*. The evidence says the win is real *only* when the chat (a) keeps a
+one-tap exit, (b) stays terse (one exchange, ideally resolved in <10s), and (c)
+never optimizes for time-in-thread. That is the central design constraint, not a
+footnote.
 
 ## Key Findings
 
@@ -680,28 +717,29 @@ ScrollViewReader { proxy in
 ## Implementation Checklist
 
 **v1 — the chat shell with a scripted, on-device Director**
-- [ ] `ChatMessage` SwiftData model (per-app thread; roles/kinds; `attemptId`;
+- [x] `ChatMessage` SwiftData model (per-app thread; roles/kinds; `attemptId`;
       `audioRelPath`; `isSensitive`); register in `AppDatabase`.
-- [ ] `ReflectionChatView` = `ChatTranscript` + `ChatComposer`; hosted by
-      `ReflectionContainer` behind a feature flag (keep `ReflectionView`).
-- [ ] `ChatTranscript`: `ScrollView`+`LazyVStack` of `MessageBubble`s,
+- [x] `ReflectionChatView` = transcript + `ChatComposer`; hosted by
+      `ReflectionContainer` behind `ReflectionExperience` (keeps `ReflectionView`).
+- [x] Transcript: `ScrollView`+`LazyVStack` of `MessageBubble`s,
       `.defaultScrollAnchor(.bottom)` + scroll-to-last on new message; typing
-      indicator.
-- [ ] `MessageBubble`: user / assistant variants + a **stats-card** variant
-      reusing `Sparkline` and the `ReflectionStatsView` query.
-- [ ] `ChatComposer`: keyboard-free **chip row** (reason chips capped per 0003 +
+      indicator (`TypingIndicator`).
+- [x] `MessageBubble`: user / assistant variants + a **stats-card** variant
+      reusing `Sparkline` and the `ReflectionStatsView` today-count query.
+- [x] `ChatComposer`: keyboard-free **chip row** (reason chips capped per 0003 +
       *Continue* / *Pause*), a non-auto-focused text field, and **press-and-hold
       mic** reusing `JournalRecorder` + `Transcriber`; always-visible **close**.
-- [ ] `ChatDirector.scriptedReply`: stats-grounded opening turn + non-judgmental
+- [x] `ChatDirector` (scripted): stats-grounded opening turn + non-judgmental
       reflection + bounded "ask me something else" follow-ups (curated per
       canonical reason).
-- [ ] Wire outcomes to existing paths: *Continue* → `openURL` +
+- [x] Wire outcomes to existing paths: *Continue* → `openURL` +
       `ReflectCooldown.stamp` + log `opened`; *Pause* → `SitWithFlow`; close → log
       `attempted`; set `surface = "chat"`.
-- [ ] A user answer upserts the `Attempt` (`reasonLabel` + `CanonicalTagger` key)
-      and, for voice/long text, a linked `JournalEntry`.
-- [ ] `isDemo` parity (onboarding runs the chat but logs nothing, never deep-links).
-- [ ] Quick-mode (`WhichAppView`) and the missing-target fallback still work
+- [x] A user answer records the reason (`reasonLabel` + `CanonicalTagger` key) for
+      the terminal `Attempt`, and persists a linked `JournalEntry` for voice / long
+      text.
+- [x] `isDemo` parity (onboarding runs the chat but logs nothing, never deep-links).
+- [x] Quick-mode (`WhichAppView`) and the missing-target fallback still work
       ahead of the thread.
 
 **v2 — Foundation Models reply generator (on-device, iOS 26+)**
@@ -719,29 +757,38 @@ ScrollViewReader { proxy in
 
 ## Validation Checklist
 
-- [ ] The common open is **not slower** than today: tap *Continue* with **zero
-      keyboard** in ≤2 taps; median `secondsToDecide` for `surface:"chat"` ≤ the
-      current screen's.
+- [x] The common open is **not slower** than today: *Continue* is **one
+      keyboard-free tap** (verified — the chip row resolves the intercept with no
+      keyboard). _Median `secondsToDecide` for `surface:"chat"` vs the current
+      screen still to be measured on real usage._
 - [ ] Tapping a reason chip writes an `Attempt` with the right `reasonLabel` +
-      `canonicalKey`; the mirror reflects it (canonical roll-up intact).
+      `canonicalKey`; the mirror reflects it (canonical roll-up intact). _Reason
+      capture + reflection verified in-sim; DB write happens at the terminal action
+      — inspect the store on device._
 - [ ] Press-and-hold records an **encrypted** `.m4a`, transcribes **on-device**
-      (no network), shows the transcript as an editable user bubble, and persists
-      a `JournalEntry`; unsupported locale → "deferred", not a crash.
-- [ ] The assistant's first reply matches `ReflectionStatsView`'s count +
-      breakdown for the same data.
+      (no network), shows the transcript as a user bubble, and persists a
+      `JournalEntry`; unsupported locale → "deferred", not a crash. _Needs a device
+      (the simulator mic/transcription path isn't representative)._
+- [x] The assistant's first reply matches `ReflectionStatsView`'s count +
+      breakdown for the same data. _Verified: "reached for Instagram 8 times today.
+      Most often: just a habit." against the seeded mirror._
 - [ ] *Continue* deep-links back and `ReflectCooldown` swallows the re-fire (no
       re-intercept loop); close logs `attempted`; *Pause* runs `SitWithFlow` and
-      returns to the thread.
-- [ ] The "ask me something else" loop is **bounded** and *Continue* is visible at
-      every step (no trap).
-- [ ] On a non-Apple-Intelligence device / iOS < 26, the chat runs fully on the
+      returns to the thread. _Deep-link path needs a device + the real target app._
+- [x] The "ask me something else" loop is **bounded** and *Continue* is visible at
+      every step (no trap). _Verified: decision chips were Continue / Take a pause /
+      Ask me something else, with Continue always present._
+- [x] On a non-Apple-Intelligence device / iOS < 26, the chat runs fully on the
       scripted Director with **no** Foundation Models dependency and no network.
+      _Verified: no `import FoundationModels`; no network in the v1 path._
 - [ ] Sensitive-app threads require Face ID to view, never reach the v3 cloud
-      model, and are absent from any export/share/research path.
-- [ ] No engagement mechanics exist: no streaks, badges, unread counts, or
-      time-in-thread metric anywhere in the chat.
+      model, and are absent from any export/share/research path. _v3 deferred;
+      `isSensitive` is threaded onto every `ChatMessage` as the seam._
+- [x] No engagement mechanics exist: no streaks, badges, unread counts, or
+      time-in-thread metric anywhere in the chat. _Verified by construction._
 - [ ] Onboarding's demo runs the chat end-to-end while writing **no** `Attempt` /
-      `JournalEntry` / `ChatMessage` and never deep-linking away.
+      `JournalEntry` / `ChatMessage` and never deep-linking away. _Guarded by
+      `isDemo`; run the onboarding flow to confirm end-to-end._
 
 ## References
 
@@ -753,9 +800,18 @@ ScrollViewReader { proxy in
 - Intervention evidence: [PNAS 2023 — one sec](https://www.pnas.org/doi/10.1073/pnas.2213114120)
 - Choice overload (chip cap): [The Decision Lab](https://thedecisionlab.com/biases/choice-overload-bias) ·
   [Laws of UX](https://lawsofux.com/choice-overload/)
-- Reflective-chat prior art: Rosebud · Stoic · Apple Journal · Day One · Pi ·
-  Wysa / Woebot (CBT chatbots) — chat-as-journal patterns and their time-sink /
-  generic-reply / privacy criticisms.
+- SwiftUI chat UI: [WWDC23 — What's new in SwiftUI (`scrollPosition`, `defaultScrollAnchor`)](https://developer.apple.com/videos/play/wwdc2023/10148/) ·
+  [exyte/Chat (library; we hand-roll instead)](https://github.com/exyte/Chat)
+- Interception prior art: [one sec](https://one-sec.app) ·
+  [Jomo (intention journaling + the single-letter bypass)](https://apps.apple.com/us/app/jomo-screen-time-widget/id1609960918) ·
+  [Clearspace](https://apps.apple.com/us/app/clearspace-screen-time/id1573461733)
+- Reflective-chat prior art: [Rosebud (chat journaling + "Go Deeper")](https://rosebud.app) ·
+  [Woebot (chip-led CBT)](https://woebothealth.com) · Pi · Stoic · Apple Journal · Day One
+- Micro-intervention evidence: [Gollwitzer 1999 — implementation intentions (d≈0.65)](https://doi.org/10.1037/0003-066X.54.7.493) ·
+  [Lyngs et al. 2019 — dual-systems review (CHI)](https://doi.org/10.1145/3290605.3300361) ·
+  [Kim et al. 2021 — State Your Intention (CHI)](https://doi.org/10.1145/3411763.3451620) ·
+  [Fitzpatrick et al. 2017 — Woebot RCT (JMIR)](https://doi.org/10.2196/mental.7785) ·
+  [Schneider et al. 2018 — Digital Nudging / reactance (CACM)](https://doi.org/10.1145/3213767)
 - Internal: [0001 — Interception & Data Architecture](0001_%5Bx%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md) ·
   [0003 — Custom Question Paths](0003_%5B_%5D_CUSTOM_QUESTION_PATHS_AND_JOURNEY_MARKETPLACE.md) ·
   [0004 — Mid-Session Check-Ins](0004_%5B_%5D_MID_SESSION_CHECKINS_AND_USAGE_TRACKING.md) ·
