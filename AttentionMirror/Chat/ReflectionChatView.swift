@@ -24,6 +24,7 @@ struct ReflectionChatView: View {
     private enum Phase { case awaitingReason, deciding }
 
     @State private var messages: [ChatMessage] = []
+    @State private var suggestions: [ReasonSuggestion] = []   // per-app ranked chips (0019)
     @State private var phase: Phase = .awaitingReason
     @State private var thinking = false
 
@@ -126,8 +127,20 @@ struct ReflectionChatView: View {
         case .awaitingReason:
             // The reason fast path (capped per 0003) plus an always-present
             // keyboard-free exit — Continue is one tap even before you reflect.
-            var c = reasons.prefix(6).map { r in
-                ReplyChip(label: r.label, action: .reason(label: r.label, canonicalKey: r.canonicalKey))
+            // When personalization is on (0019), the reasons are ranked per-app
+            // from your own history, optionally with an inline "this week" count.
+            let personalize = Personalization.shared
+            var c: [ReplyChip]
+            if personalize.rankSuggestions && !suggestions.isEmpty {
+                c = suggestions.map { s in
+                    ReplyChip(label: s.label,
+                              action: .reason(label: s.label, canonicalKey: s.canonicalKey),
+                              detail: (personalize.showCounts && s.weekCount > 0) ? "· \(s.weekCount) this wk" : nil)
+                }
+            } else {
+                c = reasons.prefix(6).map { r in
+                    ReplyChip(label: r.label, action: .reason(label: r.label, canonicalKey: r.canonicalKey))
+                }
             }
             c.append(ReplyChip(label: "Continue to \(target.displayName)", action: .proceed,
                                symbol: "arrow.right", prominent: true))
@@ -146,6 +159,15 @@ struct ReflectionChatView: View {
         started = true
         if !isDemo { loadHistory() }
         let stats = await ChatDirector.todayStats(targetId: target.id, container: AppDatabase.shared.container)
+        // Rank the reason chips per-app from history before the chips are shown, so
+        // they don't visibly reorder after the greeting (0019). Computed once per
+        // conversation and held for the session (stability — Findlater & McGrenere).
+        if Personalization.shared.rankSuggestions {
+            suggestions = await ReasonSuggester.rank(
+                targetId: target.id, limit: 6,
+                seed: SeedData.reasons.map { (label: $0.0, canonical: $0.1) },
+                container: AppDatabase.shared.container)
+        }
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.statsCard,
                      text: ChatDirector.openingHeadline(target: target, stats: stats),
                      isSensitive: target.isSensitive))
