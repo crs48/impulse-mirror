@@ -28,6 +28,15 @@ struct AttentionMirrorApp: App {
                         DemoSeed.seedMirror(AppDatabase.shared.context)   // so trends show
                         ReflectionRouter.shared.begin(targetId: first.id, surface: "preview")
                     }
+                    // Open the reflection for the *second* target (different reason
+                    // profile) — to verify per-app suggestion ranking (0019).
+                    if ProcessInfo.processInfo.arguments.contains("-previewSecondReflection") {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        let all = TargetStore.shared.all()
+                        if all.count > 1 {
+                            ReflectionRouter.shared.begin(targetId: all[1].id, surface: "preview")
+                        }
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
                         OnboardingState.shared.restart()
                     }

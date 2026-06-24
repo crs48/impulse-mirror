@@ -4,6 +4,7 @@ import SwiftUI
 /// (replay the intro).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Bindable private var personalization = Personalization.shared
 
     var body: some View {
         NavigationStack {
@@ -16,6 +17,16 @@ struct SettingsView: View {
                     Text("Tracking")
                 } footer: {
                     Text("Choose which apps the picker offers and the mirror charts. Untracking keeps your history.")
+                }
+
+                Section {
+                    Toggle("Personalize suggestions", isOn: $personalization.rankSuggestions)
+                    Toggle("Show how often you pick each reason", isOn: $personalization.showCounts)
+                        .disabled(!personalization.rankSuggestions)
+                } header: {
+                    Text("Suggestions")
+                } footer: {
+                    Text("Order each app's reasons by how often you pick them — and optionally show the count. Turn off to keep a fixed order.")
                 }
 
                 Section("Journal") {
