@@ -38,6 +38,11 @@ struct ChatComposer: View {
                             HStack(spacing: 5) {
                                 if let symbol = chip.symbol { Image(systemName: symbol) }
                                 Text(chip.label)
+                                if let detail = chip.detail {
+                                    Text(detail)
+                                        .font(.system(.caption2, design: .rounded))
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             .font(.system(.subheadline, design: .rounded)
                                 .weight(chip.prominent ? .semibold : .regular))
