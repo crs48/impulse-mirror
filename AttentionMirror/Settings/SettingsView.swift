@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var personalization = Personalization.shared
+    @Bindable private var introspection = IntrospectionSettings.shared
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,14 @@ struct SettingsView: View {
                     Text("Suggestions")
                 } footer: {
                     Text("Order each app's reasons by how often you pick them — and optionally show the count. Turn off to keep a fixed order.")
+                }
+
+                Section {
+                    Toggle("AI-guided reflection", isOn: $introspection.aiGuided)
+                } header: {
+                    Text("Reflection")
+                } footer: {
+                    Text("On supported devices, Apple Intelligence helps you reflect a little deeper — entirely on your device. Off (or where it's unavailable), a built-in guided flow does the same. Either way you can always open the app, take a breather, or put it down.")
                 }
 
                 Section("Journal") {
