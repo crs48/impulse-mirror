@@ -38,7 +38,8 @@ struct ReflectionChatView: View {
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
     @State private var inputBarHeight: CGFloat = 64   // measured; lifts the suggestions overlay (0022)
-    @State private var suggestionsHeight: CGFloat = 0 // measured; lets the transcript scroll clear of it (0022)
+    @State private var recSize: CGSize = .zero        // measured rec cluster; the wrap-layout exclusion (0022)
+    @State private var viewportHeight: CGFloat = 0    // transcript viewport; bottom-aligns short threads (0022)
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
@@ -84,7 +85,8 @@ struct ReflectionChatView: View {
                 .padding(.bottom, inputBarHeight + 4)
         }
         .onPreferenceChange(InputBarHeightKey.self) { inputBarHeight = $0 }
-        .onPreferenceChange(SuggestionsHeightKey.self) { suggestionsHeight = $0 }
+        .onPreferenceChange(SuggestionsSizeKey.self) { recSize = $0 }
+        .onPreferenceChange(ChatViewportHeightKey.self) { viewportHeight = $0 }
         .task { await startConversation() }
     }
 
@@ -110,20 +112,40 @@ struct ReflectionChatView: View {
         .padding(.vertical, 10)
     }
 
+    /// The bottom-right rectangle the chat flows around (rec cluster + a small gap).
+    private var exclusion: CGSize {
+        recSize == .zero ? .zero : CGSize(width: recSize.width + 8, height: recSize.height + 10)
+    }
+
+    /// How the wrap layout treats each message: user → trailing; the opening
+    /// stats card → full width (never squeezed beside the recs); else leading.
+    private func role(for msg: ChatMessage) -> BubbleRole {
+        if msg.role == ChatRole.user { return .trailing }
+        if msg.kind == ChatKind.statsCard { return .fullWidth }
+        return .leading
+    }
+
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(messages, id: \.id) { MessageBubble(message: $0).id($0.id) }
-                    if thinking { TypingIndicator().id("thinking") }
-                    if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
+                // Flow the messages AROUND the recommendations' bottom-right rectangle
+                // instead of reserving a uniform full-width band (0022).
+                ChatWrapLayout(exclusion: exclusion, spacing: 8, minHeight: viewportHeight) {
+                    ForEach(messages, id: \.id) { msg in
+                        MessageBubble(message: msg).id(msg.id)
+                            .bubbleRole(role(for: msg))
+                    }
+                    if thinking { TypingIndicator().id("thinking").bubbleRole(.leading) }
+                    if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather").bubbleRole(.fullWidth) }
+                    // The true content bottom (in the reserved band) — the scroll
+                    // target, so the recs stay visible and the last message sits above.
+                    Color.clear.frame(height: 1).id("bottomAnchor").bubbleRole(.anchor)
                 }
                 .padding(.horizontal)
-                .padding(.top, 12)
-                // Reserve room below the last message for the suggestions overlay so
-                // the transcript can scroll fully clear of the recommendations (0022).
-                .padding(.bottom, suggestionsHeight + 28)
             }
+            .background(GeometryReader { g in
+                Color.clear.preference(key: ChatViewportHeightKey.self, value: g.size.height)
+            })
             .defaultScrollAnchor(.bottom)
             .softBottomScrollEdge()
             .scrollDismissesKeyboard(.interactively)
@@ -134,10 +156,11 @@ struct ReflectionChatView: View {
     }
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
+        // Scroll to the true content bottom (the reserved band), not the last message,
+        // so the recommendations stay visible and the last message rests above them.
         withAnimation(.snappy) {
             if breatherActive { proxy.scrollTo("breather", anchor: .bottom) }
-            else if thinking { proxy.scrollTo("thinking", anchor: .bottom) }
-            else if let last = messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
+            else { proxy.scrollTo("bottomAnchor", anchor: .bottom) }
         }
     }
 
