@@ -1,27 +1,24 @@
 import SwiftUI
 
-/// Reports the input bar's measured height up the view tree (0022) so the
-/// suggestions overlay can sit just above it.
-struct InputBarHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 64
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Reports the transcript's viewport height (0023) so short threads bottom-align
+/// (sit just above the dock) instead of clinging to the top of the scroll view.
+struct TranscriptHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// Reports the suggestions overlay's measured **size** (0022) so the transcript's
-/// `ChatWrapLayout` can flow its messages around the recommendations' bottom-right
-/// rectangle (width + height).
-struct SuggestionsSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        let next = nextValue()
-        if next != .zero { value = next }
-    }
+/// Reports the recommendation flow's natural height (0023) so the dock caps it
+/// with an internal scroll past `maxFlowHeight`, keeping Open + the input bar
+/// visible even with a long menu or large Dynamic Type.
+struct FlowHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// The chat input bar (0018, restyled 0021/0022): a glass text field with a
-/// press-and-hold mic / send button. This is the only part that *reserves* space at
-/// the bottom; the suggestions (`ChatSuggestions`) overlay the conversation above it.
-/// Purely presentational — `ReflectionChatView` owns all state.
+/// The chat input bar (0018, restyled 0021/0023): a glass text field with a
+/// press-and-hold mic / send button. It sits at the very bottom of the dock
+/// (below the recommendations) inside the space-reserving bottom `safeAreaBar`
+/// (0023). Purely presentational — `ReflectionChatView` owns all state.
 struct ChatInputBar: View {
     @Binding var draft: String
     var isRecording: Bool
@@ -45,9 +42,6 @@ struct ChatInputBar: View {
         .padding(.horizontal)
         .padding(.top, 6)
         .padding(.bottom, 8)
-        .background(GeometryReader { g in
-            Color.clear.preference(key: InputBarHeightKey.self, value: g.size.height)
-        })
     }
 
     private var field: some View {
@@ -114,13 +108,14 @@ struct ChatInputBar: View {
     }
 }
 
-/// The suggestion + Open cluster (0022). Everything lives on the **right**: the
-/// **Open <app>** button is pinned at the bottom-right (just above the input bar),
-/// and every other suggestion stacks **going up** above it in a scroll. Rendered as
-/// a bottom-trailing **overlay** so it floats *over* the conversation — Liquid Glass
-/// gives the separation, so there's no extra chrome or gradient. Pills are
-/// single-line and may grow to the full screen width so labels never wrap.
-struct ChatSuggestions: View {
+/// The bottom **recommendation dock** (0023). Every chip wraps into rows
+/// (`FlowLayout`) — multiple per line — with the **Open <app>** button pinned to a
+/// consistent bottom-trailing slot just above the input bar. Hosted *inside* the
+/// bottom `safeAreaBar` (see `ReflectionChatView`), so the whole dock **reserves
+/// space**: the chat rests above it and scrolls translucently beneath. No
+/// overlay, no measured exclusion rectangle — every chip, contextual *or* fixed
+/// (Open / Go deeper / breather / Put it down), pushes the transcript up.
+struct RecommendationDock: View {
     var chips: [ReplyChip]
     var collapsed: Bool                 // while typing, show only Open
     var onChip: (ChatAction) -> Void
@@ -128,54 +123,62 @@ struct ChatSuggestions: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let maxVisible = 5           // cap the recommendations; scroll beyond
-    private let rowHeight: CGFloat = 50
+    /// Cap the flowing chips; past this the flow scrolls internally so Open + the
+    /// input bar stay visible even with a long menu / large Dynamic Type. Sized so
+    /// the normal menu (~5 wrapped rows) shows in full — the cap only bites at
+    /// large accessibility text sizes.
+    private let maxFlowHeight: CGFloat = 280
+    @State private var flowHeight: CGFloat = 0
 
     private func isOpen(_ chip: ReplyChip) -> Bool {
         if case .proceed = chip.action { return true } else { return false }
     }
     private var openChip: ReplyChip? { chips.first(where: isOpen) }
-    /// Most-relevant nearest the bottom (closest to Open / the thumb). The
-    /// widest-at-bottom "staircase" ordering (0022 v2) is deferred — v1 orders by
-    /// relevance and the chat flows around the rectangle bounding box.
-    private var others: [ReplyChip] { chips.filter { !isOpen($0) }.reversed() }
+    /// Natural reading order (most-relevant top-left first); Open is pinned
+    /// separately so it never moves as the contextual chips reflow.
+    private var contextual: [ReplyChip] { chips.filter { !isOpen($0) } }
 
     var body: some View {
-        // Size to the pills' content (right side only) so the empty left area isn't
-        // part of the overlay — taps/scrolls there fall through to the chat scroll
-        // view; only the recommendations feed itself scrolls when touched (0022).
         GlassGroup(spacing: 12) {
-            VStack(alignment: .trailing, spacing: 8) {
-                if !collapsed && !others.isEmpty { suggestionStack }
-                if let openChip { openButton(openChip) }      // pinned bottom-right
+            VStack(alignment: .leading, spacing: 8) {
+                if !collapsed && !contextual.isEmpty { flow }
+                if let openChip {                                  // pinned bottom-trailing
+                    HStack(spacing: 0) { Spacer(minLength: 0); openButton(openChip) }
+                }
             }
+            .padding(.horizontal)
             .animation(reduceMotion ? nil : .bouncy, value: chips)
         }
+    }
+
+    /// The reasons/replies/Go-deeper/breather/leave chips, wrapped into rows.
+    /// Sizes to content; only becomes a capped internal scroll when the wrapped
+    /// rows would exceed `maxFlowHeight` (measured locally — never fed across views).
+    private var flow: some View {
+        let measured = FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(contextual) { suggestionPill($0) }
+        }
         .background(GeometryReader { g in
-            Color.clear.preference(key: SuggestionsSizeKey.self, value: g.size)
+            Color.clear.preference(key: FlowHeightKey.self, value: g.size.height)
         })
+
+        return Group {
+            if flowHeight > maxFlowHeight {
+                // Top-anchored so the most-relevant chips (first) stay visible and
+                // the overflow scrolls in from the bottom.
+                ScrollView(.vertical, showsIndicators: true) { measured }
+                    .frame(height: maxFlowHeight)
+                    .scrollBounceBehavior(.basedOnSize)
+            } else {
+                measured
+            }
+        }
+        .onPreferenceChange(FlowHeightKey.self) { flowHeight = $0 }
     }
 
-    /// The reasons/replies stack. Sizes to content when it fits (so the measured
-    /// cluster height is accurate); only becomes a capped scroll when it overflows
-    /// `maxVisible` rows.
-    @ViewBuilder private var suggestionStack: some View {
-        let pills = VStack(alignment: .trailing, spacing: 8) {
-            ForEach(others) { suggestionPill($0) }
-        }
-        if others.count > maxVisible {
-            ScrollView(.vertical, showsIndicators: false) { pills }
-                .frame(maxHeight: rowHeight * CGFloat(maxVisible))
-                .fixedSize(horizontal: true, vertical: false)
-                .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.bottom)
-        } else {
-            pills
-        }
-    }
-
-    /// A single-line neutral glass pill that sizes to its content (may grow to the
-    /// full width if the label is long), right-aligned.
+    /// A single-line neutral glass pill that sizes to its content. No
+    /// `.fixedSize(horizontal:)` — `FlowLayout` clamps an over-wide chip to the
+    /// container so it truncates rather than overflowing.
     private func suggestionPill(_ chip: ReplyChip) -> some View {
         Button { onChip(chip.action) } label: {
             GlassControl(shape: Capsule()) {
@@ -196,7 +199,6 @@ struct ChatSuggestions: View {
             }
         }
         .buttonStyle(.plain)
-        .fixedSize(horizontal: true, vertical: false)   // one line; grow to content width
     }
 
     /// The pinned **Open** button — a prominent (tinted-fill) glass button with a
