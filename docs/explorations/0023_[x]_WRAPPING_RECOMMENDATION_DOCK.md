@@ -489,53 +489,79 @@ alignment stays inside `MessageBubble`'s own `HStack`.
   label could overflow. *Mitigation:* allow the longest chips to truncate or
   drop `.fixedSize` so they wrap text within a max width.
 
+## Implementation Notes (v1 — shipped)
+
+Implemented on branch `claude/chat-flow-bundle`. One deliberate divergence from
+the original recommendation, driven by user feedback after first review:
+
+- **No bar/panel — the chips float *in* the feed.** The recommendation regions
+  must not read as a separate panel. So `floatingBottomBar` uses
+  **`safeAreaInset`** on *every* iOS version with **no painted bar** (the iOS 26
+  `safeAreaBar` paints a bar background; the iOS 17 branch's `.background(.bar)`
+  did the same — both removed). The region still **reserves space** (chat
+  defaults above), but the only glass is the chips/field themselves, so messages
+  scroll **translucently underneath** them (verified on the iOS 26 simulator).
+  `softBottomScrollEdge()` keeps content legible under the chips on iOS 26.
+- **Cap overflow is bottom-anchored** (not top) so the always-available agency
+  chips stay in view at large Dynamic Type; the flow cap stayed a measured
+  conditional (a known minor: a rare flicker if an *animated* chip change crosses
+  the cap threshold — acceptable vs. the first-frame collapse the alternatives
+  introduce).
+- Adversarial-review fixes folded in: re-pin transcript on `fieldFocused` change;
+  Open button `minimumScaleFactor` (no clip at AX sizes); Reduce-Motion gating of
+  the mic scale + waveform pulse; clean VoiceOver label on reason pills; removed
+  the dead `ReplyChip.prominent` field.
+
 ## Implementation Checklist
 
-- [ ] Add `AttentionMirror/Chat/FlowLayout.swift` (custom wrapping `Layout`).
-- [ ] Replace `ChatSuggestions` with `RecommendationDock` in `ChatComposer.swift`
+- [x] Add `AttentionMirror/Chat/FlowLayout.swift` (custom wrapping `Layout`).
+- [x] Replace `ChatSuggestions` with `RecommendationDock` in `ChatComposer.swift`
       (FlowLayout of contextual chips + pinned Open row; carry over `pill`/
       `openButton` glass styling; keep `collapsed` → Open-only rule).
-- [ ] Rework `ReflectionChatView.body`: host `VStack { RecommendationDock;
-      ChatInputBar }` inside the bottom safe-area bar (generalize
-      `floatingBottomBar`). Remove the `.overlay`.
-- [ ] Rework `ReflectionChatView.transcript`: plain `ScrollView` + `LazyVStack`
+- [x] Rework `ReflectionChatView.body`: host `VStack { RecommendationDock;
+      ChatInputBar }` inside the bottom `floatingBottomBar`. Remove the `.overlay`.
+- [x] Rework `ReflectionChatView.transcript`: plain `ScrollView` + `LazyVStack`
       of `MessageBubble`, full width, `.defaultScrollAnchor(.bottom)`,
-      `.softBottomScrollEdge()`, trailing `id("bottom")`.
-- [ ] Simplify `scrollToEnd` to target `"bottom"`.
-- [ ] Delete `ChatWrapLayout.swift`; remove `BubbleRole`/`BubbleRoleKey`/
+      `.softBottomScrollEdge()`, trailing `id("bottom")`, bottom-aligned to the
+      measured viewport.
+- [x] Simplify `scrollToEnd` to target `"bottom"`; re-pin on `fieldFocused`.
+- [x] Delete `ChatWrapLayout.swift`; remove `BubbleRole`/`BubbleRoleKey`/
       `.bubbleRole(_)`, `ChatViewportHeightKey`, `SuggestionsSizeKey`, `role(for:)`,
-      and `recSize`/`viewportHeight`/`exclusion`/`inputBarHeight` state no longer
-      used. Run `xcodegen generate` if files were added/removed.
-- [ ] Cap the contextual flow height + internal scroll past N rows (keep Open +
-      input always visible).
-- [ ] Verify iOS 17 fallback (`safeAreaInset` + material) keeps content legible
-      beneath the dock.
-- [ ] Build (`xcodebuild … -derivedDataPath /tmp/am-dd build`), install/launch
-      on simulator, screenshot.
+      and `recSize`/`exclusion`/`inputBarHeight` state. Ran `xcodegen generate`.
+- [x] Cap the contextual flow height + internal (bottom-anchored) scroll past the
+      cap (keeps Open + input always visible).
+- [x] **No panel** — `floatingBottomBar` reserves space via `safeAreaInset` with no
+      bar background, so the glass chips float in the feed (per feedback).
+- [x] Build (`xcodebuild … -derivedDataPath /tmp/am-dd build`), install/launch on
+      the iOS 26 simulator, screenshot.
 
 ## Validation Checklist
 
-- [ ] **No overlap, ever.** With the longest chip set (reasons + Go deeper +
-      breather + Put it down + Open), the last message sits fully *above* the
-      dock — nothing renders under any chip. (The reported bug.)
-- [ ] **Wrapping.** Multiple chips appear per line; the bundle is packed, not a
-      single right-edge column.
-- [ ] **Open is consistent.** Open is bottom-trailing, same place every turn and
-      across phases (awaitingReason / conversing / resting).
-- [ ] **Default above, scroll beneath.** On load the latest message is just above
-      the dock; scrolling up slides history translucently under it (iOS 26 blur);
-      releasing returns to bottom.
-- [ ] **Stay-above on new recs.** Triggering a turn that adds chips (extra row)
-      grows the dock and pushes content up — the latest message stays visible
-      above it, not hidden behind it.
-- [ ] **Full width.** Assistant/user bubbles use the full width (minus the 44 pt
-      opposite gutter from `MessageBubble`), no narrowing.
-- [ ] **Thumb level.** All chips are in the bottom third, reachable one-handed.
-- [ ] **Accessibility.** Reduce Motion disables chip/relayout animation; Reduce
-      Transparency falls back to material; Dynamic Type XXL still keeps Open +
-      input visible (flow scrolls internally if needed).
-- [ ] **iOS 17.** Reserve-space behavior holds via `safeAreaInset`; content
-      legible beneath the dock.
+- [x] **No overlap by default.** With the longest chip set (reasons + breather +
+      Put it down + Open), the last message sits *above* the dock by default —
+      nothing renders under any chip until you scroll. (The reported bug.)
+      Verified iOS 26 (awaitingReason / conversing).
+- [x] **Wrapping.** Multiple chips appear per line; the bundle is packed, not a
+      single right-edge column. Verified.
+- [x] **Open is consistent.** Open is bottom-trailing, same place every turn.
+      Verified across awaitingReason / conversing / focused.
+- [x] **No panel + scroll beneath.** The chips float as liquid glass in the feed
+      (no bar/panel); scrolling slides history translucently *under* them.
+      Verified iOS 26 (built a multi-turn thread and scrolled it under the dock).
+- [x] **Stay-above on new recs / collapse.** Dock grows/shrinks with the chip set
+      and on focus; the transcript re-pins (`scrollToEnd` on message/​thinking/​
+      breather/​`fieldFocused` change) so the latest turn stays above it.
+- [x] **Full width.** Assistant/user bubbles use the full width (minus the 44 pt
+      opposite gutter from `MessageBubble`), no narrowing. Verified.
+- [x] **Thumb level.** All chips are in the bottom third, reachable one-handed.
+- [x] **Accessibility (code).** Reduce Motion gates the chip relayout, scroll
+      animation, mic scale, and waveform pulse; Reduce Transparency falls back to
+      material (`GlassControl`); Open shrinks via `minimumScaleFactor`; reason
+      pills carry a clean VoiceOver label. *(Runtime AX pass still worth a manual
+      check.)*
+- [x] **iOS 17.** Reserve-space behavior holds via `safeAreaInset` (no panel);
+      chips render as material capsules (glass is iOS 26-only). Built + run on
+      iOS 17.2.
 
 ## References
 
