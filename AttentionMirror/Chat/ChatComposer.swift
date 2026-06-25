@@ -55,6 +55,14 @@ struct ChatInputBar: View {
                 .focused($fieldFocused)
                 .submitLabel(.send)
                 .onSubmit(onSend)
+                // An `axis: .vertical` field inserts a newline on Return and never
+                // fires `.onSubmit`, so the keyboard's Send key did nothing. Treat a
+                // trailing newline as Send (the field still wraps to 4 lines as text grows).
+                .onChange(of: draft) { _, newValue in
+                    guard newValue.hasSuffix("\n") else { return }
+                    draft = String(newValue.dropLast())
+                    onSend()
+                }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -96,13 +104,15 @@ struct ChatInputBar: View {
             )
             .accessibilityLabel("Hold to record a voice reason")
         } else {
+            // A filled accent circle with a WHITE arrow — the prior accent arrow on
+            // accent-tinted glass read as a blank blue circle (the same accent-on-accent
+            // trap that hit the Open button in 0021).
             Button(action: onSend) {
-                GlassControl(shape: Circle(), tint: .accentColor) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 46, height: 46)
-                }
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(Color.accentColor, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Send")
@@ -113,13 +123,13 @@ struct ChatInputBar: View {
 /// The bottom **recommendation dock** (0023). Every chip wraps into rows
 /// (`FlowLayout`) — multiple per line — with the **Open <app>** button pinned to a
 /// consistent bottom-trailing slot just above the input bar. Hosted *inside* the
-/// bottom `safeAreaBar` (see `ReflectionChatView`), so the whole dock **reserves
-/// space**: the chat rests above it and scrolls translucently beneath. No
-/// overlay, no measured exclusion rectangle — every chip, contextual *or* fixed
-/// (Open / Go deeper / breather / Put it down), pushes the transcript up.
+/// bottom space-reserving `safeAreaInset` (see `ReflectionChatView`) with no bar
+/// background, so the glass chips float in the feed, reserve space, and rise above
+/// the keyboard with the input bar — the chat rests above them and scrolls
+/// translucently beneath. Every chip, contextual *or* fixed (Open / Go deeper /
+/// breather / Put it down), pushes the transcript up.
 struct RecommendationDock: View {
     var chips: [ReplyChip]
-    var collapsed: Bool                 // while typing, show only Open
     var onChip: (ChatAction) -> Void
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -143,7 +153,9 @@ struct RecommendationDock: View {
     var body: some View {
         GlassGroup(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                if !collapsed && !contextual.isEmpty { flow }
+                // Stays visible while the field is focused so the chips rise above the
+                // keyboard with the input bar (they used to collapse to Open-only).
+                if !contextual.isEmpty { flow }
                 if let openChip {                                  // pinned bottom-trailing
                     HStack(spacing: 0) { Spacer(minLength: 0); openButton(openChip) }
                 }
