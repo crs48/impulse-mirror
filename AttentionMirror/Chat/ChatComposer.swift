@@ -17,8 +17,8 @@ struct FlowHeightKey: PreferenceKey {
 
 /// The chat input bar (0018, restyled 0021/0023): a glass text field with a
 /// press-and-hold mic / send button. It sits at the very bottom of the dock
-/// (below the recommendations) inside the space-reserving bottom `safeAreaBar`
-/// (0023). Purely presentational — `ReflectionChatView` owns all state.
+/// (below the recommendations) inside the space-reserving bottom `safeAreaInset`
+/// (no bar background, 0023). Purely presentational — `ReflectionChatView` owns all state.
 struct ChatInputBar: View {
     @Binding var draft: String
     var isRecording: Bool
@@ -57,9 +57,10 @@ struct ChatInputBar: View {
                 .onSubmit(onSend)
                 // An `axis: .vertical` field inserts a newline on Return and never
                 // fires `.onSubmit`, so the keyboard's Send key did nothing. Treat a
-                // trailing newline as Send (the field still wraps to 4 lines as text grows).
-                .onChange(of: draft) { _, newValue in
-                    guard newValue.hasSuffix("\n") else { return }
+                // single trailing newline (one char appended = a real Return keystroke,
+                // not a multi-line paste) as Send; the field still wraps to 4 lines.
+                .onChange(of: draft) { oldValue, newValue in
+                    guard newValue.count == oldValue.count + 1, newValue.hasSuffix("\n") else { return }
                     draft = String(newValue.dropLast())
                     onSend()
                 }
@@ -130,16 +131,18 @@ struct ChatInputBar: View {
 /// breather / Put it down), pushes the transcript up.
 struct RecommendationDock: View {
     var chips: [ReplyChip]
+    var compact: Bool = false           // field focused — keep the dock short so it + the keyboard leave room for the transcript
     var onChip: (ChatAction) -> Void
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Cap the flowing chips; past this the flow scrolls internally so Open + the
-    /// input bar stay visible even with a long menu / large Dynamic Type. Sized so
-    /// the normal menu (~5 wrapped rows) shows in full — the cap only bites at
-    /// large accessibility text sizes.
-    private let maxFlowHeight: CGFloat = 280
+    /// input bar stay visible even with a long menu / large Dynamic Type. The normal
+    /// menu (~5 wrapped rows) shows in full; while the field is focused the cap drops
+    /// to ~2 rows so the dock + keyboard don't crowd out the transcript on small phones
+    /// — the chips stay visible (and scroll) rather than collapsing away.
+    private var maxFlowHeight: CGFloat { compact ? 120 : 280 }
     @State private var flowHeight: CGFloat = 0
 
     private func isOpen(_ chip: ReplyChip) -> Bool {

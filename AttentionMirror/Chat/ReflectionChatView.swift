@@ -70,7 +70,7 @@ struct ReflectionChatView: View {
         // underneath the recommendations.
         .floatingBottomBar {
             VStack(spacing: 8) {
-                RecommendationDock(chips: chips, onChip: handleChip)
+                RecommendationDock(chips: chips, compact: fieldFocused, onChip: handleChip)
                 ChatInputBar(
                     draft: $draft,
                     isRecording: recorder.isRecording,
@@ -137,9 +137,9 @@ struct ReflectionChatView: View {
             .onChange(of: messages.count) { _, _ in scrollToEnd(proxy) }
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
             .onChange(of: breatherActive) { _, _ in scrollToEnd(proxy) }
-            // Focus toggles the dock between Open-only and the full flow, which
-            // grows/shrinks the reserved bottom inset — re-pin so the latest turn
-            // stays above it (covers the interactive keyboard-dismiss path).
+            // Showing/hiding the keyboard grows/shrinks the bottom safe area (and the
+            // dock switches to its compact cap) — re-pin so the latest turn stays above
+            // the input (covers the interactive keyboard-dismiss path).
             .onChange(of: fieldFocused) { _, _ in scrollToEnd(proxy) }
         }
     }
