@@ -1,125 +1,42 @@
 import SwiftUI
 
-/// The chat input cluster (0018, restyled in 0021): a **floating Liquid-Glass**
-/// composer. The chat bar (glass text field + glass mic/send) hovers over the
-/// transcript, which scrolls translucently underneath; the auto-suggestions are
-/// **bare glass buttons stacked vertically on the right**; and the **Open <app>**
-/// button is pinned, prominent, and bottom-leading so it's always in the same
-/// easily-reachable spot. Everything sits in one `GlassEffectContainer` so the glass
-/// blends as a system. Purely presentational; `ReflectionChatView` owns all state.
-struct ChatComposer: View {
-    var chips: [ReplyChip]
+/// Reports the input bar's measured height up the view tree (0022) so the
+/// suggestions overlay can sit just above it.
+struct InputBarHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 64
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// The chat input bar (0018, restyled 0021/0022): a glass text field with a
+/// press-and-hold mic / send button. This is the only part that *reserves* space at
+/// the bottom; the suggestions (`ChatSuggestions`) overlay the conversation above it.
+/// Purely presentational — `ReflectionChatView` owns all state.
+struct ChatInputBar: View {
     @Binding var draft: String
     var isRecording: Bool
     var recordHint: String
     @FocusState.Binding var fieldFocused: Bool
-    var onChip: (ChatAction) -> Void
     var onSend: () -> Void
     var onHoldStart: () -> Void
     var onHoldEnd: () -> Void
-
-    private let maxVisibleSuggestions = 4
-    private let suggestionRowHeight: CGFloat = 48
 
     private var draftIsEmpty: Bool {
         draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    // Three roles (0021): the pinned Open action; always-visible secondary actions
-    // (breather, put it down); and the scrollable contextual suggestions (reasons /
-    // replies / go-deeper).
-    private func isOpen(_ chip: ReplyChip) -> Bool {
-        if case .proceed = chip.action { return true } else { return false }
-    }
-    private func isPersistentAction(_ chip: ReplyChip) -> Bool {
-        switch chip.action { case .breather, .leave: return true; default: return false }
-    }
-    private var openChip: ReplyChip? { chips.first(where: isOpen) }
-    private var persistentActions: [ReplyChip] { chips.filter(isPersistentAction) }
-    private var suggestions: [ReplyChip] { chips.filter { !isOpen($0) && !isPersistentAction($0) } }
-    // While typing, collapse the contextual suggestions — you're composing, not tapping.
-    private var showSuggestions: Bool { !fieldFocused && !suggestions.isEmpty }
-    private var hasActionRow: Bool {
-        openChip != nil || !persistentActions.isEmpty || showSuggestions
-    }
-
     var body: some View {
-        GlassGroup(spacing: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                if hasActionRow {
-                    HStack(alignment: .bottom, spacing: 10) {
-                        if let openChip { glassButton(openChip) }   // pinned, bottom-leading
-                        Spacer(minLength: 8)
-                        rightColumn                                  // suggestions + pinned actions
-                    }
-                }
-                inputRow
-            }
-            .padding(.horizontal)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
-        }
-    }
-
-    /// The right-side column: scrollable contextual suggestions on top, then the
-    /// always-visible secondary actions (breather, put it down) pinned beneath them.
-    private var rightColumn: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            if showSuggestions { suggestionStack }
-            ForEach(persistentActions) { chip in glassButton(chip) }
-        }
-    }
-
-    // MARK: Suggestions — vertical stack, capped + scrollable
-
-    private var suggestionStack: some View {
-        Group {
-            if suggestions.count > maxVisibleSuggestions {
-                ScrollView(.vertical, showsIndicators: false) { suggestionList }
-                    .frame(maxHeight: suggestionRowHeight * CGFloat(maxVisibleSuggestions))
-            } else {
-                suggestionList
+        GlassGroup(spacing: 12) {
+            HStack(spacing: 10) {
+                if isRecording { recordingPill } else { field }
+                trailing
             }
         }
-    }
-
-    private var suggestionList: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            ForEach(suggestions) { chip in glassButton(chip) }
-        }
-        .animation(.bouncy, value: suggestions)   // the set morphs as the turn changes
-    }
-
-    // MARK: A bare glass button (plain, or tinted/prominent for Open)
-
-    private func glassButton(_ chip: ReplyChip) -> some View {
-        Button { onChip(chip.action) } label: {
-            GlassControl(shape: Capsule(), tint: chip.prominent ? .accentColor : nil) {
-                HStack(spacing: 5) {
-                    if let symbol = chip.symbol { Image(systemName: symbol) }
-                    Text(chip.label)
-                    if let detail = chip.detail {
-                        Text(detail)
-                            .font(.system(.caption2, design: .rounded))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .font(.system(.subheadline, design: .rounded).weight(chip.prominent ? .semibold : .regular))
-                .foregroundStyle(chip.prominent ? Color.accentColor : Color.primary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)        // ≥44pt touch target (HIG)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: Input row — glass field + glass mic/send
-
-    private var inputRow: some View {
-        HStack(spacing: 10) {
-            if isRecording { recordingPill } else { field }
-            trailing
-        }
+        .padding(.horizontal)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .background(GeometryReader { g in
+            Color.clear.preference(key: InputBarHeightKey.self, value: g.size.height)
+        })
     }
 
     private var field: some View {
@@ -156,7 +73,6 @@ struct ChatComposer: View {
 
     @ViewBuilder private var trailing: some View {
         if draftIsEmpty {
-            // Press-and-hold to record; release to transcribe + send.
             GlassControl(shape: Circle()) {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 17, weight: .semibold))
@@ -184,5 +100,70 @@ struct ChatComposer: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Send")
         }
+    }
+}
+
+/// The suggestion + Open cluster (0022). Everything lives on the **right**: the
+/// **Open <app>** button is pinned at the bottom-right (just above the input bar),
+/// and every other suggestion stacks **going up** above it in a scroll. Rendered as
+/// a bottom-trailing **overlay** so it floats *over* the conversation — Liquid Glass
+/// gives the separation, so there's no extra chrome or gradient. Pills are
+/// single-line and may grow to the full screen width so labels never wrap.
+struct ChatSuggestions: View {
+    var chips: [ReplyChip]
+    var collapsed: Bool                 // while typing, show only Open
+    var onChip: (ChatAction) -> Void
+
+    private func isOpen(_ chip: ReplyChip) -> Bool {
+        if case .proceed = chip.action { return true } else { return false }
+    }
+    private var openChip: ReplyChip? { chips.first(where: isOpen) }
+    /// Most-relevant nearest the bottom (closest to Open / the thumb).
+    private var others: [ReplyChip] { chips.filter { !isOpen($0) }.reversed() }
+
+    var body: some View {
+        GlassGroup(spacing: 12) {
+            VStack(alignment: .trailing, spacing: 8) {
+                if !collapsed && !others.isEmpty {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .trailing, spacing: 8) {
+                            ForEach(others) { pill($0) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .frame(maxHeight: 360)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(.bottom)
+                }
+                if let openChip { pill(openChip) }      // pinned bottom-right
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .animation(.bouncy, value: chips)
+        }
+    }
+
+    /// A single-line glass pill that sizes to its content (and may span the full
+    /// width if the label is long), right-aligned.
+    private func pill(_ chip: ReplyChip) -> some View {
+        Button { onChip(chip.action) } label: {
+            GlassControl(shape: Capsule(), tint: chip.prominent ? .accentColor : nil) {
+                HStack(spacing: 5) {
+                    if let symbol = chip.symbol { Image(systemName: symbol) }
+                    Text(chip.label).lineLimit(1)
+                    if let detail = chip.detail {
+                        Text(detail)
+                            .font(.system(.caption2, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .font(.system(.subheadline, design: .rounded).weight(chip.prominent ? .semibold : .regular))
+                .foregroundStyle(chip.prominent ? Color.accentColor : Color.primary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)   // one line; grow to content width
     }
 }
