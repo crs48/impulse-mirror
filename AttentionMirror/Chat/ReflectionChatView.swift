@@ -37,6 +37,7 @@ struct ReflectionChatView: View {
     @State private var canDeepen = true
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
+    @State private var inputBarHeight: CGFloat = 64   // measured; lifts the suggestions overlay (0022)
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
@@ -63,18 +64,25 @@ struct ReflectionChatView: View {
         }
         .background(Color(.systemBackground))
         .floatingBottomBar {
-            ChatComposer(
-                chips: chips,
+            ChatInputBar(
                 draft: $draft,
                 isRecording: recorder.isRecording,
                 recordHint: recordStatus.isEmpty ? "Recording… release to send" : recordStatus,
                 fieldFocused: $fieldFocused,
-                onChip: handleChip,
                 onSend: send,
                 onHoldStart: startHold,
                 onHoldEnd: endHold
             )
         }
+        // The suggestions + Open float over the conversation (0022) — Liquid Glass
+        // gives the separation, so they overlap rather than reserve space. Lifted to
+        // sit just above the (measured) input bar.
+        .overlay(alignment: .bottomTrailing) {
+            ChatSuggestions(chips: chips, collapsed: fieldFocused, onChip: handleChip)
+                .padding(.horizontal)
+                .padding(.bottom, inputBarHeight + 4)
+        }
+        .onPreferenceChange(InputBarHeightKey.self) { inputBarHeight = $0 }
         .task { await startConversation() }
     }
 
