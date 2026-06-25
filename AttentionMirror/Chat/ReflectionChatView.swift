@@ -70,7 +70,7 @@ struct ReflectionChatView: View {
         // underneath the recommendations.
         .floatingBottomBar {
             VStack(spacing: 8) {
-                RecommendationDock(chips: chips, collapsed: fieldFocused, onChip: handleChip)
+                RecommendationDock(chips: chips, onChip: handleChip)
                 ChatInputBar(
                     draft: $draft,
                     isRecording: recorder.isRecording,
