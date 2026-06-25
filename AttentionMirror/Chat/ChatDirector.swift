@@ -60,7 +60,9 @@ enum ChatDirector {
         default:
             var line = "You've reached for \(target.displayName) \(stats.count) times today."
             if let top = stats.topReasonLabel, top != "Not specified" {
-                line += " Most often: \(top.lowercased())."
+                // Scoped to "today" so it can't be read as the chip ordering, which
+                // ranks over a longer window (0019 review).
+                line += " Today, most often: \(top.lowercased())."
             }
             return line
         }
