@@ -18,6 +18,24 @@
 > [0005 — Visual Design](0005_%5Bx%5D_VISUAL_DESIGN_LIQUID_GLASS_AND_DATA_AESTHETIC.md)
 > (glass = controls, content stays legible).
 
+> **Implemented (v1, this pass):** a custom `ChatWrapLayout` (the SwiftUI `Layout`
+> protocol) flows the message bubbles around the recommendations' bottom-right
+> **exclusion rectangle**: a row in the bottom band is narrowed into the left gutter
+> (**side by side**) when the gutter is usable, else pushed **above** the recs (full
+> width) — one `minUsableWidth` threshold yields both. `BubbleRole`
+> (leading/trailing/fullWidth/anchor) via a `LayoutValueKey` drives alignment; the
+> recs stay a pinned, content-sized overlay measured into the layout
+> (`SuggestionsSizeKey`); a zero-footprint **bottom anchor** keeps the reserved band
+> (and the recs) on-screen so the latest message rests just above them; the layout
+> fills the viewport (`minHeight`) to bottom-align short threads. Hardened against an
+> 18-finding adversarial review (side-by-side threshold, breather scroll target,
+> Reduce Motion, first-paint flash). Verified in the iOS 26 simulator (await +
+> conversing + breather): no overlap; side-by-side fires for narrow clusters; wide
+> clusters push up. **Deferred (v2):** the **widest-at-bottom staircase** (roomier
+> per-row side-by-side — v1 uses the rectangle bounding box, so half-width recs
+> narrow long messages), the lazy/eager tail split (transcript is bounded at 40), and
+> a ~30pt overlay/band offset that errs toward extra gap.
+
 ## Problem Statement
 
 After 0021's revision, the composer is:
@@ -138,16 +156,27 @@ AttentionMirror/
 > The SwiftUI `Layout` specifics are being enriched by a background research pass;
 > the established facts and prior art are below.
 
-### SwiftUI `Layout` protocol (iOS 16+)
+### SwiftUI `Layout` protocol (iOS 16+) — confirmed
 
 - A custom `Layout` implements `sizeThatFits(proposal:subviews:cache:)` and
-  `placeSubviews(in:proposal:subviews:cache:)`; it can read each subview's ideal
-  size via `subview.sizeThatFits(_:)` and per-subview metadata via a
-  `LayoutValueKey`. This is the supported way to do arbitrary placement — including
-  proposing different widths to different subviews and positioning them freely
-  (WWDC22 "Compose custom layouts with SwiftUI", session 10056).
-- **Custom `Layout` is eager** — it measures all subviews up front, so it is **not**
-  a drop-in for `LazyVStack` over a huge list. Fine for small/bounded counts.
+  `placeSubviews(in:proposal:subviews:cache:)`; each `LayoutSubview` exposes
+  `sizeThatFits(_:)`, `place(at:anchor:proposal:)`, and a `LayoutValueKey` subscript
+  for per-subview metadata. Stored properties on the `Layout` struct (our
+  `exclusion` / `minHeight`) drive re-layout when they change; conforming to
+  `Animatable` (`AnimatablePair<CGFloat,CGFloat>`) interpolates them for smooth
+  reflow (WWDC22 "Compose custom layouts with SwiftUI", session 10056;
+  [SwiftUI Lab — Layout protocol](https://swiftui-lab.com/layout-protocol-part-1/),
+  [Swift with Majid — LayoutValueKey](https://swiftwithmajid.com/2022/12/14/building-custom-layout-in-swiftui-layoutvaluekey/)).
+- **Custom `Layout` is eager** — it sizes all subviews and **can't** be lazy
+  (`LazyVStack` is compiler-special); both `sizeThatFits` and `placeSubviews` may run
+  multiple times per pass, so a `makeCache`/`updateCache` of subview sizes is the
+  perf lever. Fine for our bounded transcript (≤40); the hybrid (lazy history +
+  wrap the recent tail) is the scale path. Both methods must agree on the width they
+  compute from.
+- **Scroll vs. viewport:** a content `Layout` can't read scroll offset. We use the
+  bottom-anchored "Option A" (shape the content bottom, which coincides with the
+  viewport bottom at rest); `onScrollGeometryChange` (iOS 18) could drive a
+  scroll-aware exclusion but re-lays-out every frame — not worth it here.
 
 ### The float / `shape-outside` analog
 
@@ -410,52 +439,59 @@ ScrollView {
 
 ## Implementation Checklist
 
-- [ ] Report the rec cluster's **width + height** (a `SuggestionsSizeKey`, replacing
-      the height-only key); keep `ChatSuggestions` the pinned bottom-right overlay.
-- [ ] Add `BubbleRole` + `BubbleRoleKey` (`LayoutValueKey`); tag each `MessageBubble`
-      leading/trailing.
-- [ ] Implement `ChatWrapLayout` (rectangle exclusion): bottom-up placement, in-band
-      reduced width + role-aligned placement, push-up when `gutter < minUsableWidth`,
-      full width above the band; matching `sizeThatFits`.
-- [ ] Swap the transcript's uniform bottom padding for `ChatWrapLayout(exclusion:)`
-      over the recent tail (~12); lazy-stack older messages above; keep
-      `.defaultScrollAnchor(.bottom)` + the soft scroll-edge.
-- [ ] Tune `minUsableWidth`; ensure the input bar clearance is preserved.
+- [x] Report the rec cluster's **width + height** (`SuggestionsSizeKey`); keep
+      `ChatSuggestions` the pinned bottom-right overlay (content-sized so the measure
+      is accurate).
+- [x] Add `BubbleRole` + `BubbleRoleKey` (`LayoutValueKey`); tag each row
+      leading/trailing/fullWidth (+ a bottom `anchor`).
+- [x] Implement `ChatWrapLayout` (rectangle exclusion): bottom-up placement, in-band
+      reduced width, push-up when `gutter < minUsableWidth`, full width above; with a
+      `minHeight` (viewport) so short threads bottom-align; matching `sizeThatFits`.
+- [~] Swap the uniform bottom padding for `ChatWrapLayout(exclusion:)`. _Wraps the
+      whole (bounded ≤40) transcript eagerly; the lazy-history + tail split is the
+      documented scale path, not yet needed._
+- [x] Tune `minUsableWidth` (max(160, width*0.42)) so side-by-side fires for narrow
+      clusters; input-bar clearance preserved (overlay lift + bottom anchor).
 - [ ] **v2:** order rec pills **widest-at-bottom**; report a per-row width profile;
-      make `ChatWrapLayout` consume the staircase profile (`recWidth(atRow)`).
-- [ ] Reduce Motion: no animated relayout on exclusion change; debounce size.
+      make `ChatWrapLayout` consume the staircase (`recWidth(atRow)`) for roomier,
+      per-row side-by-side. _Deferred._
+- [x] Reduce Motion: animation/scroll/relayout gated on `accessibilityReduceMotion`.
 
 ## Validation Checklist
 
-- [ ] **Narrow recs:** the latest messages sit **beside** the recs in the bottom-left
-      (side by side), not pushed above them.
-- [ ] **Wide recs (a long single-line pill):** that row **pushes the chat up** above
-      the recs instead of squeezing it to an unreadable width.
-- [ ] **At rest, no overlap:** the latest turn and the recs don't cover each other.
-- [ ] **Scroll-back:** overlap is at most a small sliver; nothing important is
-      permanently hidden (you can scroll any message clear).
-- [ ] Recs stay **wedged bottom-right**, Open pinned; the feed still scrolls
-      independently and the chat scrolls on the left (0022 touch routing intact).
-- [ ] **v2 wedge:** widest pill is lowest; the exclusion widens downward and the chat
-      fills the roomy upper-right.
-- [ ] Long diary history (40 msgs) scrolls smoothly (wrap capped to the tail; no
-      eager-layout hitch).
-- [ ] User (trailing) bubbles never render *under* the recs; assistant bubbles narrow
-      cleanly.
-- [ ] Reduce Motion: no janky relayout when the rec set changes each turn.
-- [ ] No regressions to actions/logging/deep-link vs. 0018–0021.
+- [x] **Narrow recs:** the latest messages sit **beside** the recs (side by side).
+      _Verified in-sim (conversing): the reflection flows into the left gutter._
+- [x] **Wide recs (reason chips):** the row **pushes the chat up** above the recs
+      instead of squeezing. _Verified (awaitingReason)._
+- [x] **At rest, no overlap:** the latest turn and the recs don't cover each other.
+      _Verified (await: msg ends y≈429 vs recs y≈558; conversing: y≈588 vs y≈608)._
+- [~] **Scroll-back:** narrowed bubbles keep their width when scrolled up — at most a
+      small sliver (the documented Option-A trade); nothing is permanently hidden.
+- [x] Recs stay **wedged bottom-right**, Open pinned; feed scrolls independently, chat
+      scrolls on the left (0022 touch routing intact).
+- [x] **Breather:** the inline breather card sits **above** the recs (no overlap).
+      _Verified (card y[273-530] vs recs y[558+])._
+- [ ] **v2 wedge:** widest pill lowest; chat fills the roomy upper-right. _Deferred._
+- [~] Long diary history (40) — eager wrap of ≤40 is fine; the lazy/tail split is the
+      documented scale path (not runtime-stress-tested beyond 40).
+- [x] User (trailing) bubbles never render under the recs; assistant bubbles narrow
+      via the gutter width + their own `HStack`/`Spacer`.
+- [x] Reduce Motion: animation/scroll/relayout gated. _Code-verified._
+- [x] No regressions to actions/logging/deep-link vs. 0018–0021 (presentation-only).
 
 ## References
 
 - SwiftUI layout: [Apple — `Layout`](https://developer.apple.com/documentation/swiftui/layout) ·
-  [`sizeThatFits`](https://developer.apple.com/documentation/swiftui/layout/sizethatfits(proposal:subviews:cache:)) ·
-  [`placeSubviews`](https://developer.apple.com/documentation/swiftui/layout/placesubviews(in:proposal:subviews:cache:)) ·
   [`LayoutValueKey`](https://developer.apple.com/documentation/swiftui/layoutvaluekey) ·
-  [WWDC22 — Compose custom layouts with SwiftUI](https://developer.apple.com/videos/play/wwdc2022/10056/)
+  [WWDC22 — Compose custom layouts with SwiftUI (10056)](https://developer.apple.com/videos/play/wwdc2022/10056/) ·
+  [SwiftUI Lab — Layout protocol](https://swiftui-lab.com/layout-protocol-part-1/) ·
+  [Swift with Majid — LayoutValueKey](https://swiftwithmajid.com/2022/12/14/building-custom-layout-in-swiftui-layoutvaluekey/) ·
+  [Caching](https://swiftwithmajid.com/2022/11/29/building-custom-layout-in-swiftui-caching/)
 - Float / text-wrap analog: [MDN — `shape-outside`](https://developer.mozilla.org/en-US/docs/Web/CSS/shape-outside) ·
   [Apple — `NSTextContainer.exclusionPaths`](https://developer.apple.com/documentation/uikit/nstextcontainer/exclusionpaths)
-- Scroll geometry: [Apple — `onScrollGeometryChange`](https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:action:)) ·
-  [`scrollPosition`](https://developer.apple.com/documentation/swiftui/view/scrollposition(id:anchor:))
+- Scroll / eager-layout: [Apple — `onScrollGeometryChange`](https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:action:)) ·
+  [Fatbobman — lazy containers](https://fatbobman.com/en/posts/tips-and-considerations-for-using-lazy-containers-in-swiftui/) ·
+  [Stream — SwiftUI message list](https://getstream.io/blog/build-message-list-swiftui/)
 - Internal: [0021 — Glass Composer](0021_%5B_%5D_GLASS_FLOATING_COMPOSER_UI.md) ·
   [0019 — Per-App Reason Ranking](0019_%5B_%5D_PER_APP_REASON_RANKING_AND_INLINE_STATS.md) ·
   [0020 — AI-Guided Introspection](0020_%5B_%5D_AI_GUIDED_INTROSPECTION_AND_SCRIPTED_FLOWS.md) ·
