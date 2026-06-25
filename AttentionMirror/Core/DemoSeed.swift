@@ -30,13 +30,18 @@ enum DemoSeed {
         try? ctx.save()
     }
 
-    /// Seed ~12 weeks of weighted attempts for one target. Idempotent per target.
+    private static let seedSurface = "demoSeed"   // sentinel so we never seed over real attempts
+
+    /// Seed ~12 weeks of weighted attempts for one target. Idempotent per target,
+    /// keyed on the sentinel surface so a real user's early attempts are never
+    /// buried under synthetic data.
     @MainActor
     private static func seed(_ target: Target, profile: [(String, String)], ctx: ModelContext) {
         let id = target.id
-        let existing = (try? ctx.fetch(FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.target?.id == id })))?.count ?? 0
-        guard existing < 5 else { return }   // already seeded
+        let sentinel = seedSurface
+        let alreadySeeded = (try? ctx.fetch(FetchDescriptor<Attempt>(
+            predicate: #Predicate { $0.target?.id == id && $0.surface == sentinel })))?.isEmpty == false
+        guard !alreadySeeded else { return }
 
         let cal = Calendar.current
         var rng = SystemRandomNumberGenerator()
@@ -51,7 +56,7 @@ enum DemoSeed {
                     target: target, reasonId: nil, reasonLabel: r.0, canonicalKey: r.1,
                     outcome: opened ? Outcome.opened : Outcome.attempted,
                     startedAt: started, secondsToDecide: Double.random(in: 1...8, using: &rng),
-                    surface: "appIntent"
+                    surface: seedSurface
                 ))
             }
         }
