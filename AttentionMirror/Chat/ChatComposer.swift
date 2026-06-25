@@ -134,6 +134,9 @@ struct ChatSuggestions: View {
     private var others: [ReplyChip] { chips.filter { !isOpen($0) }.reversed() }
 
     var body: some View {
+        // Size to the pills' content (right side only) so the empty left area isn't
+        // part of the overlay — taps/scrolls there fall through to the chat scroll
+        // view; only the recommendations feed itself scrolls when touched (0022).
         GlassGroup(spacing: 12) {
             VStack(alignment: .trailing, spacing: 8) {
                 if !collapsed && !others.isEmpty {
@@ -141,15 +144,14 @@ struct ChatSuggestions: View {
                         VStack(alignment: .trailing, spacing: 8) {
                             ForEach(others) { suggestionPill($0) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .frame(maxHeight: rowHeight * CGFloat(maxVisible))   // ≤5 visible, scroll the rest
+                    .fixedSize(horizontal: true, vertical: false)        // width = widest pill, not full screen
                     .scrollBounceBehavior(.basedOnSize)
                     .defaultScrollAnchor(.bottom)
                 }
                 if let openChip { openButton(openChip) }      // pinned bottom-right
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
             .animation(.bouncy, value: chips)
         }
         .background(GeometryReader { g in
