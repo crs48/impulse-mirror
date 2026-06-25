@@ -22,6 +22,22 @@
 > [0006 — Monetization](0006_%5B_%5D_MONETIZATION_AND_PAY_GATING.md)
 > (a cloud rung is a later Pro depth).
 
+> **Implemented (v1, this pass):** the `ChatEngine` protocol + `DirectorTurn`; a
+> `ScriptedEngine` (per-canonical deepening sequences in `IntrospectionFlows`) and a
+> `FoundationModelEngine` (iOS-26 `@Generable` guided generation, non-judgmental
+> anti-engagement persona, graceful fallback) selected by `ChatDirector` via
+> `SystemLanguageModel.default.availability` + an `IntrospectionSettings` toggle;
+> the **menu of agency every turn** (Open / Go deeper / inline 60-second breather /
+> Put it down), the inline `BreatherCard`, the celebrated "put it down" resting
+> state (single upserted `Attempt`), an always-cancellable Open, and a `SafetyNet`
+> distress hand-off ahead of both engines. Verified in the iOS 26 simulator (the
+> scripted path + all of the above; the FM path is build-verified — no Apple
+> Intelligence in the simulator). **Deferred refinements:** FM **streaming** +
+> `prewarm()` + a held session (v1 uses non-streaming `respond(to:generating:)`
+> with compact per-turn context), full **branching** scripted trees (v1 deepens
+> linearly), script **variation pools** to fight habituation, and the **cloud Pro
+> rung**.
+
 ## Problem Statement
 
 The chat today (0018, shipped) ends introspection quickly: you name a reason, the
@@ -163,49 +179,88 @@ AttentionMirror/
 > being enriched by a background research pass; the substance below is the
 > established prior art.
 
-### Apple Foundation Models (the AI rung)
+### Apple Foundation Models (the AI rung) — confirmed against the live docs
 
-- **On-device LLM, iOS/macOS 26**: `import FoundationModels`; a
-  `LanguageModelSession` over `SystemLanguageModel.default`, created with
-  `instructions:` (the system prompt). `respond(to:)` for single-shot;
-  the session **retains a `Transcript`** across calls for multi-turn. **Guided
-  generation** via `@Generable` / `@Guide` forces a typed Swift struct; **streaming**
-  via `streamResponse(...)` yields partial snapshots. Fully on-device, **no
-  network**; **gated** to Apple-Intelligence hardware + region + user enablement —
-  always check `SystemLanguageModel.default.availability`
-  ([Apple — Foundation Models](https://developer.apple.com/documentation/foundationmodels),
-  [WWDC25 — Meet the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/286/),
-  [WWDC25 — Deep dive into the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/301/)).
-- **Context window is bounded** (a few thousand tokens) → seed an **ephemeral
-  session per intercept** with *compact* context, not the whole diary; handle the
-  context-exceeded error by trimming. **Guardrails** can refuse content → catch and
-  fall back to a scripted line. **`prewarm()`** reduces first-token latency.
+- **`import FoundationModels`** (iOS/iPadOS/macOS **26+**). `LanguageModelSession`
+  is a **class**, created with `instructions:` (the system prompt); it **retains a
+  `Transcript`** across `respond(to:)` calls (multi-turn is automatic — the
+  `Transcript` is `Codable`, so it can be persisted/restored). The build in this
+  repo **compiles** `session.respond(to: prompt, generating: AssistantTurn.self)`
+  with `response.content` against the iOS 26 SDK — confirming the guided-generation
+  overload ([Apple — LanguageModelSession](https://developer.apple.com/documentation/foundationmodels/languagemodelsession),
+  [Apple — Foundation Models](https://developer.apple.com/documentation/foundationmodels)).
+- **Guided generation**: `@Generable` (a real macro; conformance is synthesized) +
+  `@Guide(description:)` constrain output to a typed struct; enums must be
+  `CaseIterable` and the model can only emit valid cases — so `suggestedReplies` and
+  any `action` arrive typed, never parsed ([Apple — Generable](https://developer.apple.com/documentation/foundationmodels/generable)).
+- **Streaming**: `streamResponse(to:options:) -> ResponseStream<String>` (an
+  `AsyncSequence`); guided streaming yields `PartiallyGenerated<T>` snapshots, with
+  `message` arriving token-by-token and `suggestedReplies` only once complete — show
+  the message live, reveal the chips when they land
+  ([Apple — streamResponse](https://developer.apple.com/documentation/foundationmodels/languagemodelsession/streamresponse(to:options:))).
+- **Availability**: `SystemLanguageModel.default.availability` → `.available` /
+  `.unavailable(reason)` where reason ∈ {`appleIntelligenceNotEnabled`,
+  `deviceNotEligible`, `modelNotReady`} (handle `@unknown default`). Hardware:
+  iPhone **A17 Pro+**, **M-series** iPad/Mac; English-first regions. Standard
+  requests are **on-device**; the OS may transparently offload only beyond-device
+  requests to Private Cloud Compute — short reflective turns stay local.
+- **Context ~4096 tokens** (unofficial but consistent); overflow throws
+  `exceededContextWindowSize`. **Guardrails** throw `guardrailViolation` /
+  `refusal`; **`concurrentRequests`** if two calls race one session. The robust
+  pattern (what v1 does) is a broad `catch` → **fall back to the scripted floor**,
+  plus compact per-turn context to stay well under the window. **`prewarm()`**
+  cuts first-token latency (~1–2s cold → ~300–500ms warm; ~20–40 tok/s)
+  ([WWDC25 286 — Meet](https://developer.apple.com/videos/play/wwdc2025/286/),
+  [WWDC25 301 — Deep dive](https://developer.apple.com/videos/play/wwdc2025/301/),
+  [WWDC25 248 — Prompt design & safety](https://developer.apple.com/videos/play/wwdc2025/248/)).
 
 ### Scripted / rule-based guided conversation (the fallback)
 
-- **Woebot / Wysa** deliver CBT as **decision-tree, mostly-tappable** conversations
-  — bot statement → 2–4 choice chips → branch — feeling conversational with no LLM,
-  and with real evidence ([Fitzpatrick et al. 2017, Woebot RCT, JMIR](https://doi.org/10.2196/mental.7785)).
-  This validates a hand-authored branching flow as the floor.
-- **Motivational Interviewing** (Miller & Rollnick) — **OARS** (Open questions,
-  Affirmations, Reflections, Summaries), evoking "change talk," rolling with
-  resistance, and an autonomy/collaboration *spirit* — maps cleanly onto a branching
-  reflection tree per reason.
-- **Urge surfing / RAIN** (Marlatt; Judson Brewer; Tara Brach) — Recognize, Allow,
-  Investigate, Note/Non-identify — a 60–90s guided micro-script that pairs naturally
-  with the inline timer (0017 already grounds the "sit with it" wave).
-- **CBT Socratic / downward-arrow** questioning and **WOOP / implementation
-  intentions** (Oettingen; Gollwitzer, d ≈ 0.65) give the *second and third* level
-  questions ("bored about what?" → "what would actually help?" → "if X, then I'll…").
+- **Woebot / Wysa** run CBT as a **state machine**: each node is a bot line + 2–4
+  tappable choices that pick the next node; clinical content lives entirely in the
+  script, free text only routes a topic into a branch. It feels conversational via
+  name personalization, empathic phrasing, typing-delay cadence, and *multiple
+  phrasings per node*. Real evidence: the Woebot RCT cut depressive symptoms in two
+  weeks; Wysa shows feasibility/engagement
+  ([Fitzpatrick et al. 2017, JMIR](https://doi.org/10.2196/mental.7785),
+  [Inkster et al. 2018, JMIR Formative](https://doi.org/10.2196/formative.9703)).
+- **Motivational Interviewing** (Miller & Rollnick) — **OARS** + the
+  autonomy/collaboration *spirit (PACE)*; "**evocation**" (the person already holds
+  their reasons) is what makes MI scriptable. The **importance ruler** ("why a 7 and
+  not a 3?") elicits change talk with pure button presses; resistance is met without
+  argument ([Kramer et al. 2023 — scripted-MI chatbot, JMIR Human Factors](https://doi.org/10.2196/43599)).
+- **Urge surfing / RAIN** (Brewer; Brach) — Recognize, Allow, Investigate,
+  Note/Non-identify — a **timer-driven 60–90s** sequence (cravings peak and pass in
+  ~60–90s if unacted-on), pairing naturally with the inline breather
+  ([Brewer et al. 2011, *Drug & Alcohol Dependence*](https://doi.org/10.1016/j.drugalcdep.2011.05.027)).
+- **CBT Socratic / downward-arrow** ("if that were true, what would it mean?" ×2–3)
+  and **WOOP / implementation intentions** give the *second and third* level
+  questions ([Beck 2021, *CBT: Basics & Beyond*]; [Oettingen & Mayer 2002](https://doi.org/10.1037/0022-3514.83.5.1198);
+  [Gollwitzer 1999, d ≈ 0.65](https://doi.org/10.1037/0003-066X.54.7.493)).
+- **Habituation is the real enemy of scripts.** A reflective prompt loses its "felt
+  heard" value on the *second* identical encounter; engagement decays hardest in the
+  first 3–7 days (median app retention ~4 days). Mitigations: **variation pools**
+  (3–5 phrasings/node), technique rotation, recall the user's own labels, and —
+  crucially — **set expectations honestly: call it a "guided reflection," not a
+  "chat,"** to pre-empt the ELIZA bond-then-rupture
+  ([Weizenbaum 1966](https://doi.org/10.1145/365153.365168),
+  [Baumel et al. 2019, JMIR](https://doi.org/10.2196/14567)). v1 ships several
+  questions per reason; variation pools are a noted follow-up.
 
 ### The menu of agency (autonomy, not blocking)
 
-- **Self-Determination Theory** — autonomy-supportive designs that *offer* beat
-  controlling ones that *block*; controlling nudges trigger **reactance**
-  ([Schneider et al. 2018](https://doi.org/10.1145/3213767)). Always-present,
-  clearly-labeled options (continue / pause / reflect / leave) keep the moment a
-  *choice*, which is exactly the mechanism 0017 says does the work — and reframing
+- **Self-Determination Theory** ([Ryan & Deci 2000](https://doi.org/10.1037/0003-066X.55.1.68))
+  — autonomy-supportive designs that *offer* beat controlling ones that *block*;
+  threatening a freedom triggers **reactance** (workarounds, boomerang use,
+  resentment — [Brehm 1981]; [Schneider et al. 2018](https://doi.org/10.1145/3213767)).
+  Always-present, clearly-labeled options (continue / pause / reflect / leave) keep
+  the moment a *choice* — the mechanism 0017 says does the work — and reframing
   **leaving** as a celebrated option (not a failure) is the anti-engagement crux.
+- **Just-in-time / interstitial interventions**: reflection-promoting "in-between"
+  prompts outperform blockers, and a real "continue" option is essential to avoid
+  reactance ([Lyu et al. 2023, CHI — interstitials for mindful phone use](https://doi.org/10.1145/3544548.3581231),
+  [Kim et al. 2021, IMWUT — "Breathe" before unlock](https://doi.org/10.1145/3478087),
+  [Nahum-Shani et al. 2018 — JITAI framework](https://doi.org/10.1007/s12160-016-9830-8)).
 
 ## Key Findings
 
@@ -573,73 +628,86 @@ func coreActions(for target: Target, canDeepen: Bool) -> [ReplyChip] {
 ## Implementation Checklist
 
 **Foundation (both rungs)**
-- [ ] `ChatEngine` protocol + `DirectorTurn`; refactor `ReflectionChatView` to drive
-      off an engine instance (not `ChatDirector` statics directly).
-- [ ] Add `ChatAction.breather` and `ChatAction.leave`; render the **core-actions**
+- [x] `ChatEngine` protocol + `DirectorTurn`; `ReflectionChatView` drives off an
+      engine instance held for the session.
+- [x] Add `ChatAction.breather` / `.leave` (and `.reply`); render the **core-actions**
       chip set (Open / Go deeper / 60s breather / Put it down) on every turn.
-- [ ] `BreatherCard` — inline `SitWithTimer` in the transcript; assistant follow-up
-      on completion. Keep `SitWithFlow` as a fallback presentation.
-- [ ] "Put it down" ends the session (log `attempted`, no deep-link) with the
-      swipe-up/lock reminder; leaving framed positively.
-- [ ] `IntrospectionSettings` (+ Settings toggle "AI-guided reflection", default on
-      when available).
+- [x] `BreatherCard` — inline `SitWithTimer` in the transcript; assistant follow-up
+      on completion. `SitWithFlow` kept for the classic screen.
+- [x] "Put it down" → log `attempted` (no deep-link), affirm, rest with an "Open
+      anyway" change-of-mind; the `Attempt` is upserted so leave→open is one row.
+- [x] `IntrospectionSettings` + Settings toggle "AI-guided reflection" (default on).
 
 **Scripted engine (the floor)**
-- [ ] `IntrospectionFlows` decision trees per canonical reason (bored, anxious,
-      lonely, habit, avoidance, tired, +default), grounded in 0017 (CBT downward-
-      arrow, MI/OARS reflections, a RAIN micro-script, an optional WOOP path).
-- [ ] `ScriptedEngine` traverses the tree from chip/free-text answers (canonical-
-      tagged), always surfaces core actions, and ends gracefully.
+- [x] `IntrospectionFlows` per-canonical **deepening sequences** (bored, anxious,
+      lonely, habit, avoidance, tired, seeking, notification, +default), grounded in
+      0017 (CBT downward-arrow, MI reflections, an urge-surfing beat, WOOP-ish closes).
+      _Linear deepening shipped; full **branching** trees deferred (reuse 0003)._
+- [x] `ScriptedEngine` walks the sequence from chip/free-text answers, prefixes a
+      reflective ack when the user answered, always surfaces core actions, ends
+      gracefully (and acknowledges a final reply once exhausted).
 
 **Foundation Models engine (the AI rung)**
-- [ ] `FoundationModelEngine` (`iOS 26`-guarded): `@Generable AssistantTurn`,
-      `LanguageModelSession(instructions:)` with the persona, **streaming** into the
-      typing indicator, `prewarm()` at intercept start.
-- [ ] Availability gate + **graceful fallback** to scripted on
-      `unavailable` / guardrail refusal / error / context-exceeded.
-- [ ] **Open cancels in-flight generation**; generation never blocks any outcome.
-- [ ] Distress hand-off to crisis resources (both engines).
+- [~] `FoundationModelEngine` (`iOS 26`-guarded): `@Generable AssistantTurn` +
+      `LanguageModelSession(instructions:)` persona; compact per-turn context.
+      _Build-verified against the iOS 26 SDK. **Streaming**, `prewarm()`, and a held
+      warm session are deferred refinements (v1 uses non-streaming `respond`)._
+- [x] Availability gate (`SystemLanguageModel.default.availability`) + **graceful
+      fallback** to scripted on any unavailability / guardrail refusal / error.
+- [x] **Open cancels in-flight generation** (`generationTask.cancel()`); generation
+      never blocks any outcome.
+- [x] `SafetyNet` distress hand-off to crisis resources, ahead of **both** engines.
 
 ## Validation Checklist
 
-- [ ] On an **Apple-Intelligence device**, a reason leads to a genuine multi-turn,
-      reason-specific back-and-forth (bored→bored-about-what; habit→the habit), with
-      replies streaming in.
-- [ ] On a **non-AI device / iOS < 26 / AI disabled / unsupported region**, the same
-      flow runs on the scripted engine — no crash, no network, identical UI.
-- [ ] **Open is instant on every turn**, including mid-generation (the stream is
-      cancelled; no wait), and deep-links + logs `opened`.
-- [ ] **"Put it down"** ends the session without opening, logs `attempted`, and shows
-      the swipe-up/lock reminder; tone is affirming, not scolding.
-- [ ] The **60-second breather** runs inline in the chat and the assistant follows up
-      with the full option set.
-- [ ] The assistant **never nags or pulls for more turns**; it sometimes suggests
-      leaving; there is no turns-in-thread metric anywhere.
-- [ ] A **guardrail refusal or model error** silently falls back to a scripted line
-      (no error surfaced to the user).
-- [ ] Nothing leaves the device for FM (verify no network during generation);
-      `isSensitive` is honored.
-- [ ] A simulated **distress** message triggers the crisis-resources hand-off on both
-      engines.
-- [ ] FM context stays within limits across a long session (no context-exceeded
-      crash; trims gracefully).
+- [~] On an **Apple-Intelligence device**, a reason leads to a genuine multi-turn,
+      reason-specific back-and-forth. _The scripted multi-turn is verified in-sim; the
+      FM path is build-verified only (no Apple Intelligence in the simulator) — needs
+      a device._
+- [x] On a **non-AI device / AI disabled**, the flow runs on the scripted engine —
+      no crash, no network, identical UI. _Verified in-sim (no Apple Intelligence)._
+- [x] **Open is on every turn** (incl. the conversing/resting states) and cancels any
+      in-flight generation; deep-links + logs `opened`.
+- [x] **"Put it down"** ends without opening, logs `attempted`, shows the
+      swipe-up/lock reminder, and rests with "Open anyway"; tone is affirming.
+      _Verified in-sim._
+- [x] The **60-second breather** runs inline in the chat and the assistant follows up
+      with the full option set. _Verified in-sim._
+- [x] The assistant **never nags or pulls for more turns** (Go deeper is bounded and
+      drops when exhausted); no turns-in-thread metric anywhere. _Verified._
+- [~] A **guardrail refusal / model error** falls back to a scripted line — wired
+      (broad `catch` → `ScriptedEngine`), runtime-unverifiable without a device.
+- [~] Nothing leaves the device for FM (on-device by design); `isSensitive` threaded
+      onto every message. Runtime network check needs a device.
+- [x] A typed **distress** phrase triggers the crisis-resources hand-off ahead of the
+      engine. _Verified in-sim ("…want to die" → the 988 hand-off)._
+- [~] FM context stays bounded — compact per-turn context (`history.suffix(8)`) +
+      `catch` on `exceededContextWindowSize`; needs a device to confirm at length.
 
 ## References
 
 - Apple Foundation Models: [Documentation](https://developer.apple.com/documentation/foundationmodels) ·
-  [WWDC25 — Meet the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/286/) ·
-  [WWDC25 — Deep dive into the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/301/) ·
-  [Apple ML — Foundation Models](https://machinelearning.apple.com/research/introducing-apple-foundation-models)
+  [LanguageModelSession](https://developer.apple.com/documentation/foundationmodels/languagemodelsession) ·
+  [Generable](https://developer.apple.com/documentation/foundationmodels/generable) ·
+  [availability](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel/availability-swift.enum) ·
+  WWDC25 [286 — Meet](https://developer.apple.com/videos/play/wwdc2025/286/) ·
+  [301 — Deep dive](https://developer.apple.com/videos/play/wwdc2025/301/) ·
+  [259 — Code-along](https://developer.apple.com/videos/play/wwdc2025/259/) ·
+  [248 — Prompt design & safety](https://developer.apple.com/videos/play/wwdc2025/248/)
 - Rule-based therapy chatbots: [Fitzpatrick et al. 2017 — Woebot RCT (JMIR)](https://doi.org/10.2196/mental.7785) ·
-  Wysa (CBT decision-tree conversations)
-- Motivational Interviewing: Miller & Rollnick, *Motivational Interviewing* (OARS,
-  autonomy/collaboration spirit)
-- Urge surfing / RAIN: [PositivePsychology — Urge Surfing](https://positivepsychology.com/urge-surfing/) ·
-  Brewer, *Craving Mind*; Tara Brach (RAIN)
-- WOOP / implementation intentions: [Gollwitzer 1999 (d ≈ 0.65)](https://doi.org/10.1037/0003-066X.54.7.493) ·
-  Oettingen, [WOOP](https://woopmylife.org)
-- Autonomy / reactance: [Schneider et al. 2018 — Digital Nudging (CACM)](https://doi.org/10.1145/3213767) ·
-  Self-Determination Theory (Ryan & Deci)
+  [Inkster et al. 2018 — Wysa (JMIR Formative)](https://doi.org/10.2196/formative.9703) ·
+  [Kramer et al. 2023 — scripted-MI chatbot (JMIR Human Factors)](https://doi.org/10.2196/43599)
+- Motivational Interviewing: Miller & Rollnick, *Motivational Interviewing* (3rd ed., 2013) — OARS, PACE, evocation
+- Urge surfing / RAIN: [Brewer et al. 2011 (*Drug & Alcohol Dependence*)](https://doi.org/10.1016/j.drugalcdep.2011.05.027) ·
+  [PositivePsychology — Urge Surfing](https://positivepsychology.com/urge-surfing/)
+- CBT / WOOP: Beck 2021, *CBT: Basics & Beyond* (downward arrow) · [Oettingen & Mayer 2002](https://doi.org/10.1037/0022-3514.83.5.1198) ·
+  [Gollwitzer 1999 (d ≈ 0.65)](https://doi.org/10.1037/0003-066X.54.7.493)
+- Autonomy / agency / interstitials: [Ryan & Deci 2000 — SDT](https://doi.org/10.1037/0003-066X.55.1.68) ·
+  [Schneider et al. 2018 — Digital Nudging (CACM)](https://doi.org/10.1145/3213767) ·
+  [Lyu et al. 2023 — interstitial interventions (CHI)](https://doi.org/10.1145/3544548.3581231) ·
+  [Nahum-Shani et al. 2018 — JITAI](https://doi.org/10.1007/s12160-016-9830-8)
+- Scripted-flow risks: [Weizenbaum 1966 — ELIZA (CACM)](https://doi.org/10.1145/365153.365168) ·
+  [Baumel et al. 2019 — objective engagement (JMIR)](https://doi.org/10.2196/14567)
 - Internal: [0018 — Chat Reflection UI](0018_%5B_%5D_CONVERSATIONAL_CHAT_REFLECTION_UI.md) ·
   [0017 — The Science of Reflection](0017_%5B_%5D_THE_SCIENCE_OF_REFLECTION_AND_HABIT_CHANGE.md) ·
   [0003 — Custom Question Paths / FM ladder](0003_%5B_%5D_CUSTOM_QUESTION_PATHS_AND_JOURNEY_MARKETPLACE.md) ·
