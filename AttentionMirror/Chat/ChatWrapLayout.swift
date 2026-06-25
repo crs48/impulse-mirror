@@ -50,8 +50,9 @@ struct ChatWrapLayout: Layout {
     var minHeight: CGFloat = 0
 
     /// Below this left-gutter width, don't squeeze a bubble beside the recs — push it
-    /// above them instead. Scales with the container so it adapts to width.
-    private func minUsableWidth(_ width: CGFloat) -> CGFloat { max(200, width * 0.5) }
+    /// above them instead. Lowered (0022 review) so side-by-side can actually fire for
+    /// narrow clusters on a phone; wide clusters (e.g. the reason chips) still push up.
+    private func minUsableWidth(_ width: CGFloat) -> CGFloat { max(160, width * 0.42) }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width
@@ -91,7 +92,7 @@ struct ChatWrapLayout: Layout {
             if role == .anchor {
                 let h = sub.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
                 items.append(Row(index: i, bottomFromBase: yFromBottom, width: width, height: h))
-                yFromBottom += h + spacing
+                yFromBottom += h          // zero-footprint: no spacing slot
                 continue
             }
             // A row can sit *beside* the recs only if it's not full-width and the
