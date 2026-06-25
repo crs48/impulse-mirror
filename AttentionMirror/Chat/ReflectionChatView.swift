@@ -20,6 +20,7 @@ struct ReflectionChatView: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Reason.sortOrder) private var reasons: [Reason]
 
     private enum Phase { case awaitingReason, conversing, resting }
@@ -83,6 +84,7 @@ struct ReflectionChatView: View {
             ChatSuggestions(chips: chips, collapsed: fieldFocused, onChip: handleChip)
                 .padding(.horizontal)
                 .padding(.bottom, inputBarHeight + 4)
+                .opacity(recSize == .zero ? 0 : 1)   // avoid a 1-frame overlap before the exclusion is measured
         }
         .onPreferenceChange(InputBarHeightKey.self) { inputBarHeight = $0 }
         .onPreferenceChange(SuggestionsSizeKey.self) { recSize = $0 }
@@ -129,7 +131,10 @@ struct ReflectionChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 // Flow the messages AROUND the recommendations' bottom-right rectangle
-                // instead of reserving a uniform full-width band (0022).
+                // instead of reserving a uniform full-width band (0022). The layout is
+                // eager (no LazyVStack), but the transcript is bounded (loadHistory caps
+                // at 40), so wrapping all messages is fine; a lazy/tail split is the
+                // documented optimization if histories ever grow.
                 ChatWrapLayout(exclusion: exclusion, spacing: 8, minHeight: viewportHeight) {
                     ForEach(messages, id: \.id) { msg in
                         MessageBubble(message: msg).id(msg.id)
@@ -156,12 +161,11 @@ struct ReflectionChatView: View {
     }
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        // Scroll to the true content bottom (the reserved band), not the last message,
-        // so the recommendations stay visible and the last message rests above them.
-        withAnimation(.snappy) {
-            if breatherActive { proxy.scrollTo("breather", anchor: .bottom) }
-            else { proxy.scrollTo("bottomAnchor", anchor: .bottom) }
-        }
+        // Always scroll to the true content bottom (the reserved band), never the
+        // last message or the breather — otherwise the band scrolls off and the recs
+        // land on the content (0022 review).
+        let go = { proxy.scrollTo("bottomAnchor", anchor: .bottom) }
+        if reduceMotion { go() } else { withAnimation(.snappy, go) }
     }
 
     // MARK: Chips (the menu of agency, every turn)
@@ -227,7 +231,8 @@ struct ReflectionChatView: View {
                 targetId: target.id, limit: 6,
                 seed: SeedData.reasons.map { (label: $0.0, canonical: $0.1) },
                 container: AppDatabase.shared.container)
-            withAnimation(.snappy) { suggestions = ranked }
+            if reduceMotion { suggestions = ranked }
+            else { withAnimation(.snappy) { suggestions = ranked } }
         }
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.statsCard,
                      text: ChatDirector.openingHeadline(target: target, stats: stats),

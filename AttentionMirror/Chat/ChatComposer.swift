@@ -126,6 +126,7 @@ struct ChatSuggestions: View {
     var onChip: (ChatAction) -> Void
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let maxVisible = 5           // cap the recommendations; scroll beyond
     private let rowHeight: CGFloat = 50
@@ -134,7 +135,9 @@ struct ChatSuggestions: View {
         if case .proceed = chip.action { return true } else { return false }
     }
     private var openChip: ReplyChip? { chips.first(where: isOpen) }
-    /// Most-relevant nearest the bottom (closest to Open / the thumb).
+    /// Most-relevant nearest the bottom (closest to Open / the thumb). The
+    /// widest-at-bottom "staircase" ordering (0022 v2) is deferred — v1 orders by
+    /// relevance and the chat flows around the rectangle bounding box.
     private var others: [ReplyChip] { chips.filter { !isOpen($0) }.reversed() }
 
     var body: some View {
@@ -146,7 +149,7 @@ struct ChatSuggestions: View {
                 if !collapsed && !others.isEmpty { suggestionStack }
                 if let openChip { openButton(openChip) }      // pinned bottom-right
             }
-            .animation(.bouncy, value: chips)
+            .animation(reduceMotion ? nil : .bouncy, value: chips)
         }
         .background(GeometryReader { g in
             Color.clear.preference(key: SuggestionsSizeKey.self, value: g.size)
