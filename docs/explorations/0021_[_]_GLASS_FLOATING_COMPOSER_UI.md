@@ -19,6 +19,20 @@
 > [0020 — AI-Guided Introspection](0020_%5B_%5D_AI_GUIDED_INTROSPECTION_AND_SCRIPTED_FLOWS.md)
 > (the menu of agency — Open / Go deeper / breather / Put it down — that the cluster lays out).
 
+> **Implemented (this pass):** `ChatComposer` rewritten as a `GlassEffectContainer`
+> (`GlassGroup`) cluster — a right-aligned, capped+scrollable vertical stack of bare
+> glass suggestions (reasons / replies / Go deeper), the **secondary actions
+> (breather, Put it down) pinned** always-visible beneath them, **Open** pinned
+> bottom-leading as a tinted/prominent glass button, and a glass text field + glass
+> mic/send. The bar **floats** via `safeAreaBar` (iOS 26) with the transcript
+> scrolling under a soft scroll-edge effect (`safeAreaInset` + material below 26).
+> `GlassControl` gained `tint` + `interactive` knobs; new `GlassGroup`,
+> `floatingBottomBar`, and `softBottomScrollEdge` helpers — all iOS-26-guarded with
+> material fallbacks and Reduce-Transparency aware. Verified in the iOS 26 simulator
+> (awaitingReason + conversing). **Deferred:** `glassEffectID` shape-morphing (v1
+> uses a `.bouncy` set animation), the per-app tint, and on-device tuning of the
+> container `spacing` / scroll cap.
+
 ## Problem Statement
 
 Today the composer
@@ -162,16 +176,25 @@ AttentionMirror/
   animate glass elements merging/splitting as a set changes — exactly the menu of
   agency mutating turn to turn. 0005 already earmarked `glassEffectID` for the
   "sit with it" morph.
-- **Floating bars + scroll-edge effect**: iOS 26 floats toolbars/tab/search bars as
-  glass with content scrolling under; a **scroll-edge effect** fades/condenses
-  content at the glass boundary to preserve legibility. A custom bottom bar gets the
-  same treatment via `.safeAreaInset` + a glass background and the scroll-edge
-  modifier ([Apple HIG — Liquid Glass](https://developer.apple.com/design/human-interface-guidelines/materials),
-  [WWDC25 — Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/),
-  [WWDC25 — Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323/)).
-- **Legibility & a11y**: glass adapts to light/dark and dims busy content behind it,
-  but Apple is explicit that **controls** get glass, not large content areas; always
-  support `accessibilityReduceTransparency` and `reduceMotion`.
+- **Floating bars — `safeAreaBar` is the key API.** iOS 26 adds
+  **`safeAreaBar(edge:alignment:spacing:content:)`** specifically for floating bars:
+  unlike `safeAreaInset`, it **automatically adds the progressive scroll-edge blur**
+  where content scrolls under the bar. (This is exactly what we want; we use it,
+  with `safeAreaInset` + a `.bar` material as the ≤25 fallback.) Pair it with
+  **`scrollEdgeEffectStyle(_:for:)`** on the `ScrollView` — `.soft` (diffuse, good
+  for chat) / `.hard` / `.automatic` — to tune the fade. System toolbars/tab bars
+  float as glass automatically on recompile; `tabBarMinimizeBehavior(.onScrollDown)`
+  hides them on scroll ([Apple — safeAreaBar](https://developer.apple.com/documentation/swiftui/view/safeareabar(edge:alignment:spacing:content:)),
+  [Apple — scrollEdgeEffectStyle](https://developer.apple.com/documentation/swiftui/view/scrolledgeeffectstyle(_:for:))).
+- **`Glass` variants matter.** `.regular` for controls (what we use); **`.clear`
+  must NOT be used over scrolling text** (its lensing warps characters);
+  **`.identity`** is the clean token to disable glass under Reduce Transparency
+  without changing layout. Tint sparingly — only the primary (Open) button.
+- **Legibility & a11y**: glass auto-adapts to Reduce Transparency (frostier),
+  Increase Contrast (borders), and Reduce Motion (cross-fade instead of morph) — but
+  Apple is explicit that **controls** get glass, **not** content areas (so chat
+  bubbles stay opaque — 0005). Watch touch targets: NN/g found iOS-26 glass chips
+  under 44×44pt; enforce the minimum ([NN/g — Liquid Glass usability](https://www.nngroup.com/articles/liquid-glass/)).
 
 ### Prior art
 
@@ -337,6 +360,14 @@ stateDiagram-v2
 
 > Illustrative, not compile-checked. iOS 17+ floor; iOS-26 glass paths guarded.
 > Extends the repo's `GlassControl` idiom.
+>
+> **As-built note:** the shipped composer uses **`safeAreaBar`** (not
+> `safeAreaInset`) on iOS 26 for the automatic scroll-edge blur, hand-rolled
+> **`GlassControl`** (`.glassEffect` with `tint`/`interactive`) rather than
+> `.buttonStyle(.glass)` (for one consistent glass mechanism + the material
+> fallback), and pins **breather + Put it down** beneath the scrollable reasons so
+> they're always visible. `glassEffectID` morphing was deferred in favor of a
+> `.bouncy` set animation.
 
 **Floating the bar — transcript scrolls under (in `ReflectionChatView`):**
 
@@ -442,61 +473,71 @@ struct GlassButton: View {
 
 ## Implementation Checklist
 
-- [ ] Add to `GlassControl.swift`: a `GlassButton` (plain/prominent, 26 ↔ material),
-      a `GlassEffectContainerIfAvailable` group helper, and a `ScrollEdgeIfAvailable`
-      modifier — all `iOS 26`-guarded + Reduce-Transparency-aware.
-- [ ] Rewrite `ChatComposer` as a `GlassEffectContainer` cluster: right-aligned,
-      **capped + scrollable** vertical suggestion stack (bare glass, no chrome);
-      glass input row (field + circular glass mic/send).
-- [ ] Pin **Open** as a single `.glassProminent` button, bottom-leading, always
-      present; split it out of `chips` in `ReflectionChatView` (use `.proceed` /
-      `prominent`).
-- [ ] Remove `.background(.bar)`; float the cluster via `.safeAreaInset(.bottom)`
-      with a glass background; add the **scroll-edge effect** to the transcript so
+- [x] Add to `GlassControl.swift`: `tint` + `interactive` knobs, a **`GlassGroup`**
+      (`GlassEffectContainer`) helper, and **`floatingBottomBar`** +
+      **`softBottomScrollEdge`** modifiers — all `iOS 26`-guarded + Reduce-Transparency-aware.
+- [x] Rewrite `ChatComposer` as a `GlassGroup`/`GlassEffectContainer` cluster:
+      right-aligned, **capped + scrollable** vertical suggestion stack (bare glass,
+      no chrome); glass input row (field + circular glass mic/send).
+- [x] Pin **Open** as a single tinted/prominent glass button, bottom-leading, always
+      present; split out of `chips` (the `.proceed` action).
+- [x] Pin the secondary actions (**breather, Put it down**) always-visible beneath
+      the scrollable suggestions (so they're never scrolled away).
+- [x] Remove `.background(.bar)`; float the cluster via **`safeAreaBar`** (26) /
+      `safeAreaInset` (≤25); add the **scroll-edge effect** to the transcript so
       messages scroll legibly underneath.
-- [ ] Add `glassEffectID(chip.id, in: ns)` morphing for the suggestion set; gate on
-      `reduceMotion`.
-- [ ] Keep behavior identical: same `ReplyChip`s/actions, press-and-hold mic, send
+- [~] _Morphing:_ `.bouncy` set animation on suggestion changes shipped;
+      `glassEffectID(chip.id, in: ns)` shape-morph **deferred**.
+- [x] Keep behavior identical: same `ReplyChip`s/actions, press-and-hold mic, send
       on draft, recording indicator (restyled to glass).
-- [ ] Collapse the suggestion stack while the keyboard is up (verify Open + field
-      stay reachable).
-- [ ] Fallbacks: `.regularMaterial` pills + soft bar ≤ iOS 25; solid under Reduce
-      Transparency; no morph under Reduce Motion.
+- [x] Collapse the suggestion stack while the keyboard is up (Open + pinned actions
+      + field stay reachable).
+- [x] Fallbacks: `.regularMaterial` pills + `.bar` ≤ iOS 25; Reduce-Transparency
+      solid via `GlassControl`; system handles Reduce Motion.
 
 ## Validation Checklist
 
-- [ ] On **iOS 26**, the bar is Liquid Glass and **floats**; chat messages scroll
-      **translucently underneath** it and stay legible (light + dark, long threads).
-- [ ] Suggestion buttons are **bare glass, stacked vertically on the right**, with no
-      surrounding chrome; the set **morphs** smoothly when it changes.
-- [ ] **Open <app>** is glass, **prominent**, in a **fixed** spot, and visible in
-      every state (awaitingReason / conversing / resting) regardless of suggestion
-      count.
-- [ ] The **mic and send** buttons are glass; press-and-hold record and send-on-draft
-      still work.
-- [ ] With **many** suggestions (awaitingReason), the stack caps + scrolls and never
-      covers the transcript or the Open button.
-- [ ] On **iOS < 26**, the composer falls back to materials and remains fully usable
-      (no glass required).
-- [ ] With **Reduce Transparency** on, surfaces are solid and everything stays legible
-      and functional; with **Reduce Motion** on, no morph animation plays.
+- [x] On **iOS 26**, the bar is Liquid Glass and **floats** (`safeAreaBar`); chat
+      messages scroll **translucently underneath** it. _Verified in-sim._
+- [x] Suggestion buttons are **bare glass, stacked vertically on the right**, no
+      surrounding chrome; the set animates (`.bouncy`) when it changes. _Verified;
+      `glassEffectID` shape-morph deferred._
+- [x] **Open <app>** is glass, **tinted/prominent**, in a **fixed** bottom-leading
+      spot, visible in every state regardless of suggestion count. _Verified
+      (awaitingReason + conversing)._
+- [x] The **mic and send** buttons are glass; press-and-hold record and send-on-draft
+      still work. _Verified (mic glass; behavior unchanged)._
+- [x] With **many** suggestions (awaitingReason), the reason stack caps + scrolls and
+      never covers the transcript; **breather + Put it down stay pinned/visible** and
+      Open never moves. _Verified._
+- [~] On **iOS < 26**, the composer falls back to materials + `.bar`. _Code-guarded;
+      not runtime-verified (no <26 simulator on hand)._
+- [~] **Reduce Transparency** → solid surfaces (via `GlassControl`/`.identity`-style
+      fallback); **Reduce Motion** → system cross-fade. _Guarded; spot-check on
+      device recommended._
 - [ ] **Dynamic Type** (XXL) doesn't clip labels or break the layout; VoiceOver reads
-      Open + each suggestion correctly.
-- [ ] No behavior regressions vs. 0018–0020 (same actions logged, same deep-link,
-      same menu of agency).
-- [ ] No **data on glass**: message bubbles and the stats sparkline remain on
-      opaque/material surfaces; only controls are glass.
+      Open + each suggestion correctly. _To validate on device._
+- [x] No behavior regressions vs. 0018–0020 (same actions, deep-link, menu of agency).
+      _Verified: reason→reflection→actions all intact._
+- [x] No **data on glass**: message bubbles + the stats sparkline stay on
+      opaque/material surfaces; only controls are glass (0005). _Verified._
 
 ## References
 
-- Liquid Glass: [Apple HIG — Materials / Liquid Glass](https://developer.apple.com/design/human-interface-guidelines/materials) ·
-  [Apple — Applying Liquid Glass to custom views](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) ·
+- Liquid Glass core: [Apple — Adopting Liquid Glass](https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass) ·
   [`glassEffect(_:in:)`](https://developer.apple.com/documentation/swiftui/view/glasseffect(_:in:)) ·
   [`GlassEffectContainer`](https://developer.apple.com/documentation/swiftui/glasseffectcontainer) ·
-  WWDC25 [219 — Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) ·
+  [`GlassButtonStyle`](https://developer.apple.com/documentation/swiftui/glassbuttonstyle) ·
+  [`GlassProminentButtonStyle`](https://developer.apple.com/documentation/swiftui/glassprominentbuttonstyle)
+- Floating bar + scroll edge: [`safeAreaBar`](https://developer.apple.com/documentation/swiftui/view/safeareabar(edge:alignment:spacing:content:)) ·
+  [`scrollEdgeEffectStyle(_:for:)`](https://developer.apple.com/documentation/swiftui/view/scrolledgeeffectstyle(_:for:)) ·
+  [morphing with `glassEffectID`](https://www.createwithswift.com/morphing-glass-effect-elements-into-one-another-with-glasseffectid/)
+- WWDC25: [219 — Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) ·
   [323 — Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323/) ·
   [356 — Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/)
-- Sample code: Apple "Landmarks" (GlassEffectContainer, glassEffectID, `.buttonStyle(.glass)`)
+- Guidance / prior art: [NN/g — Liquid Glass usability review](https://www.nngroup.com/articles/liquid-glass/) ·
+  [LiquidGlassReference (community)](https://github.com/conorluddy/LiquidGlassReference) ·
+  Messages (iOS 26) compose bar — the reference floating-composer pattern
 - Internal: [0005 — Visual Design / Liquid Glass](0005_%5Bx%5D_VISUAL_DESIGN_LIQUID_GLASS_AND_DATA_AESTHETIC.md) ·
   [0018 — Chat Reflection UI](0018_%5B_%5D_CONVERSATIONAL_CHAT_REFLECTION_UI.md) ·
   [0019 — Per-App Reason Ranking](0019_%5B_%5D_PER_APP_REASON_RANKING_AND_INLINE_STATS.md) ·
