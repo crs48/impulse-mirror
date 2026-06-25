@@ -137,6 +137,10 @@ struct ReflectionChatView: View {
             .onChange(of: messages.count) { _, _ in scrollToEnd(proxy) }
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
             .onChange(of: breatherActive) { _, _ in scrollToEnd(proxy) }
+            // Focus toggles the dock between Open-only and the full flow, which
+            // grows/shrinks the reserved bottom inset — re-pin so the latest turn
+            // stays above it (covers the interactive keyboard-dismiss path).
+            .onChange(of: fieldFocused) { _, _ in scrollToEnd(proxy) }
         }
     }
 
@@ -148,7 +152,7 @@ struct ReflectionChatView: View {
     // MARK: Chips (the menu of agency, every turn)
 
     private var openChip: ReplyChip {
-        ReplyChip(label: "Open \(target.displayName)", action: .proceed, symbol: "arrow.right", prominent: true)
+        ReplyChip(label: "Open \(target.displayName)", action: .proceed, symbol: "arrow.right")
     }
     private var breatherChip: ReplyChip {
         ReplyChip(label: "60-second breather", action: .breather, symbol: "wind")
@@ -174,7 +178,7 @@ struct ReflectionChatView: View {
             return c
         case .resting:
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
-                              symbol: "arrow.right", prominent: true)]
+                              symbol: "arrow.right")]
         }
     }
 
