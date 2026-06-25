@@ -7,11 +7,15 @@ struct InputBarHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// Reports the suggestions overlay's measured height (0022) so the transcript can
-/// reserve enough bottom margin to scroll its messages clear of the recommendations.
-struct SuggestionsHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Reports the suggestions overlay's measured **size** (0022) so the transcript's
+/// `ChatWrapLayout` can flow its messages around the recommendations' bottom-right
+/// rectangle (width + height).
+struct SuggestionsSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
 }
 
 /// The chat input bar (0018, restyled 0021/0022): a glass text field with a
@@ -139,24 +143,32 @@ struct ChatSuggestions: View {
         // view; only the recommendations feed itself scrolls when touched (0022).
         GlassGroup(spacing: 12) {
             VStack(alignment: .trailing, spacing: 8) {
-                if !collapsed && !others.isEmpty {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .trailing, spacing: 8) {
-                            ForEach(others) { suggestionPill($0) }
-                        }
-                    }
-                    .frame(maxHeight: rowHeight * CGFloat(maxVisible))   // ≤5 visible, scroll the rest
-                    .fixedSize(horizontal: true, vertical: false)        // width = widest pill, not full screen
-                    .scrollBounceBehavior(.basedOnSize)
-                    .defaultScrollAnchor(.bottom)
-                }
+                if !collapsed && !others.isEmpty { suggestionStack }
                 if let openChip { openButton(openChip) }      // pinned bottom-right
             }
             .animation(.bouncy, value: chips)
         }
         .background(GeometryReader { g in
-            Color.clear.preference(key: SuggestionsHeightKey.self, value: g.size.height)
+            Color.clear.preference(key: SuggestionsSizeKey.self, value: g.size)
         })
+    }
+
+    /// The reasons/replies stack. Sizes to content when it fits (so the measured
+    /// cluster height is accurate); only becomes a capped scroll when it overflows
+    /// `maxVisible` rows.
+    @ViewBuilder private var suggestionStack: some View {
+        let pills = VStack(alignment: .trailing, spacing: 8) {
+            ForEach(others) { suggestionPill($0) }
+        }
+        if others.count > maxVisible {
+            ScrollView(.vertical, showsIndicators: false) { pills }
+                .frame(maxHeight: rowHeight * CGFloat(maxVisible))
+                .fixedSize(horizontal: true, vertical: false)
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.bottom)
+        } else {
+            pills
+        }
     }
 
     /// A single-line neutral glass pill that sizes to its content (may grow to the
