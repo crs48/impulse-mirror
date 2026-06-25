@@ -38,6 +38,7 @@ struct ReflectionChatView: View {
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
     @State private var inputBarHeight: CGFloat = 64   // measured; lifts the suggestions overlay (0022)
+    @State private var suggestionsHeight: CGFloat = 0 // measured; lets the transcript scroll clear of it (0022)
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
@@ -83,6 +84,7 @@ struct ReflectionChatView: View {
                 .padding(.bottom, inputBarHeight + 4)
         }
         .onPreferenceChange(InputBarHeightKey.self) { inputBarHeight = $0 }
+        .onPreferenceChange(SuggestionsHeightKey.self) { suggestionsHeight = $0 }
         .task { await startConversation() }
     }
 
@@ -117,7 +119,10 @@ struct ReflectionChatView: View {
                     if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
                 }
                 .padding(.horizontal)
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                // Reserve room below the last message for the suggestions overlay so
+                // the transcript can scroll fully clear of the recommendations (0022).
+                .padding(.bottom, suggestionsHeight + 28)
             }
             .defaultScrollAnchor(.bottom)
             .softBottomScrollEdge()

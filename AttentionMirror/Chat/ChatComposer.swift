@@ -7,6 +7,13 @@ struct InputBarHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// Reports the suggestions overlay's measured height (0022) so the transcript can
+/// reserve enough bottom margin to scroll its messages clear of the recommendations.
+struct SuggestionsHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 /// The chat input bar (0018, restyled 0021/0022): a glass text field with a
 /// press-and-hold mic / send button. This is the only part that *reserves* space at
 /// the bottom; the suggestions (`ChatSuggestions`) overlay the conversation above it.
@@ -114,6 +121,11 @@ struct ChatSuggestions: View {
     var collapsed: Bool                 // while typing, show only Open
     var onChip: (ChatAction) -> Void
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private let maxVisible = 5           // cap the recommendations; scroll beyond
+    private let rowHeight: CGFloat = 50
+
     private func isOpen(_ chip: ReplyChip) -> Bool {
         if case .proceed = chip.action { return true } else { return false }
     }
@@ -127,26 +139,29 @@ struct ChatSuggestions: View {
                 if !collapsed && !others.isEmpty {
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .trailing, spacing: 8) {
-                            ForEach(others) { pill($0) }
+                            ForEach(others) { suggestionPill($0) }
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .frame(maxHeight: 360)
+                    .frame(maxHeight: rowHeight * CGFloat(maxVisible))   // ≤5 visible, scroll the rest
                     .scrollBounceBehavior(.basedOnSize)
                     .defaultScrollAnchor(.bottom)
                 }
-                if let openChip { pill(openChip) }      // pinned bottom-right
+                if let openChip { openButton(openChip) }      // pinned bottom-right
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .animation(.bouncy, value: chips)
         }
+        .background(GeometryReader { g in
+            Color.clear.preference(key: SuggestionsHeightKey.self, value: g.size.height)
+        })
     }
 
-    /// A single-line glass pill that sizes to its content (and may span the full
-    /// width if the label is long), right-aligned.
-    private func pill(_ chip: ReplyChip) -> some View {
+    /// A single-line neutral glass pill that sizes to its content (may grow to the
+    /// full width if the label is long), right-aligned.
+    private func suggestionPill(_ chip: ReplyChip) -> some View {
         Button { onChip(chip.action) } label: {
-            GlassControl(shape: Capsule(), tint: chip.prominent ? .accentColor : nil) {
+            GlassControl(shape: Capsule()) {
                 HStack(spacing: 5) {
                     if let symbol = chip.symbol { Image(systemName: symbol) }
                     Text(chip.label).lineLimit(1)
@@ -157,13 +172,41 @@ struct ChatSuggestions: View {
                             .lineLimit(1)
                     }
                 }
-                .font(.system(.subheadline, design: .rounded).weight(chip.prominent ? .semibold : .regular))
-                .foregroundStyle(chip.prominent ? Color.accentColor : Color.primary)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)   // one line; grow to content width
+    }
+
+    /// The pinned **Open** button — a prominent (tinted-fill) glass button with a
+    /// contrasting label, so the text is always legible (the prior accent-on-accent
+    /// version read as a blank blue pill on device).
+    @ViewBuilder private func openButton(_ chip: ReplyChip) -> some View {
+        let content = HStack(spacing: 5) {
+            if let symbol = chip.symbol { Image(systemName: symbol) }
+            Text(chip.label).lineLimit(1)
+        }
+        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+
+        if #available(iOS 26, *), !reduceTransparency {
+            Button { onChip(.proceed) } label: { content }
+                .buttonStyle(.glassProminent)        // frosted accent fill + white label
+                .tint(.accentColor)
+                .fixedSize(horizontal: true, vertical: false)
+        } else {
+            Button { onChip(.proceed) } label: {
+                content
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+            }
+            .background(Color.accentColor, in: Capsule())
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
+        }
     }
 }
