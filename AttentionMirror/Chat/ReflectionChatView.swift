@@ -131,7 +131,10 @@ struct ReflectionChatView: View {
             // from your own history, optionally with an inline "this week" count.
             let personalize = Personalization.shared
             var c: [ReplyChip]
-            if personalize.rankSuggestions && !suggestions.isEmpty {
+            if !isDemo && personalize.rankSuggestions {
+                // While the ranking loads, show no reason chips (rather than the
+                // static order, which would then visibly reorder) — they appear
+                // alongside the assistant's greeting a moment later.
                 c = suggestions.map { s in
                     ReplyChip(label: s.label,
                               action: .reason(label: s.label, canonicalKey: s.canonicalKey),
@@ -159,14 +162,17 @@ struct ReflectionChatView: View {
         started = true
         if !isDemo { loadHistory() }
         let stats = await ChatDirector.todayStats(targetId: target.id, container: AppDatabase.shared.container)
-        // Rank the reason chips per-app from history before the chips are shown, so
-        // they don't visibly reorder after the greeting (0019). Computed once per
-        // conversation and held for the session (stability — Findlater & McGrenere).
-        if Personalization.shared.rankSuggestions {
-            suggestions = await ReasonSuggester.rank(
+        // Rank the reason chips per-app from history (0019). Computed once per
+        // conversation and held for the session — within-session stability avoids
+        // the mid-session churn the HCI literature warns about (Findlater &
+        // McGrenere). Until it returns, no reason chips show (see `chips`), so the
+        // user never sees a static order reshuffle into the ranked one.
+        if !isDemo && Personalization.shared.rankSuggestions {
+            let ranked = await ReasonSuggester.rank(
                 targetId: target.id, limit: 6,
                 seed: SeedData.reasons.map { (label: $0.0, canonical: $0.1) },
                 container: AppDatabase.shared.container)
+            withAnimation(.snappy) { suggestions = ranked }
         }
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.statsCard,
                      text: ChatDirector.openingHeadline(target: target, stats: stats),
@@ -271,7 +277,8 @@ struct ReflectionChatView: View {
         guard let rel = recordingRel else { return }
         recordingRel = nil
         Task {
-            let text = await Transcriber.transcribe(JournalRecorder.url(forRelPath: rel)) ?? ""
+            let text = (await Transcriber.transcribe(JournalRecorder.url(forRelPath: rel)) ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             sendVoice(rel: rel, duration: duration, transcript: text)
         }
     }
