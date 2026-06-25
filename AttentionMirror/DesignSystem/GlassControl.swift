@@ -69,17 +69,16 @@ struct GlassGroup<Content: View>: View {
 }
 
 extension View {
-    /// A bottom bar that **floats** with content scrolling translucently underneath
-    /// (0021). On iOS 26 this uses `safeAreaBar`, which adds the progressive
-    /// scroll-edge blur; below 26 it falls back to `safeAreaInset` with a soft
-    /// material so controls never collide with content.
-    @ViewBuilder
+    /// A bottom region that **reserves space** (so scroll content rests above it by
+    /// default) while letting that content scroll **translucently underneath** it.
+    /// The recommendation chips and input field float directly *in* the chat feed —
+    /// there is intentionally **no bar/panel background** (0023 revision). The glass
+    /// comes from the controls themselves (`GlassControl`), and `softBottomScrollEdge()`
+    /// keeps content legible as it passes under on iOS 26. Uses `safeAreaInset` on
+    /// every version; `safeAreaBar`'s painted bar is avoided so the chips read as part
+    /// of the conversation rather than a separate panel.
     func floatingBottomBar<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View {
-        if #available(iOS 26, *) {
-            self.safeAreaBar(edge: .bottom, content: content)
-        } else {
-            self.safeAreaInset(edge: .bottom) { content().background(.bar) }
-        }
+        self.safeAreaInset(edge: .bottom, content: content)
     }
 
     /// Soft scroll-edge effect at the bottom so messages fade legibly as they pass

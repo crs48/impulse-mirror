@@ -7,7 +7,6 @@ struct ReplyChip: Identifiable, Hashable {
     let action: ChatAction
     var symbol: String? = nil
     var detail: String? = nil          // inline stat, e.g. "· 4 this wk" (0019)
-    var prominent: Bool = false        // styled as the primary path (Open)
     var id: String { "\(label)#\(action)" }
 }
 

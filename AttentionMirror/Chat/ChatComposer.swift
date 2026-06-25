@@ -28,6 +28,8 @@ struct ChatInputBar: View {
     var onHoldStart: () -> Void
     var onHoldEnd: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var draftIsEmpty: Bool {
         draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -63,7 +65,7 @@ struct ChatInputBar: View {
         GlassControl(shape: Capsule(), interactive: false) {
             HStack(spacing: 8) {
                 Image(systemName: "waveform")
-                    .symbolEffect(.pulse, isActive: true)
+                    .symbolEffect(.pulse, isActive: !reduceMotion)
                     .foregroundStyle(.red)
                 Text(recordHint)
                     .font(.system(.callout, design: .rounded))
@@ -84,8 +86,8 @@ struct ChatInputBar: View {
                     .foregroundStyle(isRecording ? Color.red : Color.accentColor)
                     .frame(width: 46, height: 46)
             }
-            .scaleEffect(isRecording ? 1.12 : 1)
-            .animation(.snappy, value: isRecording)
+            .scaleEffect(isRecording && !reduceMotion ? 1.12 : 1)
+            .animation(reduceMotion ? nil : .snappy, value: isRecording)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -164,11 +166,13 @@ struct RecommendationDock: View {
 
         return Group {
             if flowHeight > maxFlowHeight {
-                // Top-anchored so the most-relevant chips (first) stay visible and
-                // the overflow scrolls in from the bottom.
+                // Bottom-anchored so the always-available agency chips (Go deeper /
+                // breather / Put it down — appended last) stay in view; the older
+                // reasons scroll up. Only bites at large Dynamic Type.
                 ScrollView(.vertical, showsIndicators: true) { measured }
                     .frame(height: maxFlowHeight)
                     .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(.bottom)
             } else {
                 measured
             }
@@ -199,15 +203,21 @@ struct RecommendationDock: View {
             }
         }
         .buttonStyle(.plain)
+        // Speak just the label — the inline "· 4 this wk" stat reads as a detached
+        // fragment to VoiceOver otherwise.
+        .accessibilityLabel(chip.label)
     }
 
     /// The pinned **Open** button — a prominent (tinted-fill) glass button with a
     /// contrasting label, so the text is always legible (the prior accent-on-accent
     /// version read as a blank blue pill on device).
     @ViewBuilder private func openButton(_ chip: ReplyChip) -> some View {
+        // No .fixedSize — at large Dynamic Type the label shrinks (minimumScaleFactor)
+        // then truncates within the available width rather than clipping off-screen,
+        // since Open is pinned in a trailing HStack inside the fixed-width dock.
         let content = HStack(spacing: 5) {
             if let symbol = chip.symbol { Image(systemName: symbol) }
-            Text(chip.label).lineLimit(1)
+            Text(chip.label).lineLimit(1).minimumScaleFactor(0.75)
         }
         .font(.system(.subheadline, design: .rounded).weight(.semibold))
 
@@ -215,7 +225,6 @@ struct RecommendationDock: View {
             Button { onChip(.proceed) } label: { content }
                 .buttonStyle(.glassProminent)        // frosted accent fill + white label
                 .tint(.accentColor)
-                .fixedSize(horizontal: true, vertical: false)
         } else {
             Button { onChip(.proceed) } label: {
                 content
@@ -225,7 +234,6 @@ struct RecommendationDock: View {
             }
             .background(Color.accentColor, in: Capsule())
             .buttonStyle(.plain)
-            .fixedSize(horizontal: true, vertical: false)
         }
     }
 }
