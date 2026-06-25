@@ -32,6 +32,15 @@
 > (awaitingReason + conversing). **Deferred:** `glassEffectID` shape-morphing (v1
 > uses a `.bouncy` set animation), the per-app tint, and on-device tuning of the
 > container `spacing` / scroll cap.
+>
+> **Revised (follow-up):** the split layout (Open bottom-leading / suggestions on
+> the right) was dropped in favor of an **all-right overlay**: the composer now
+> splits into `ChatInputBar` (the floating bottom bar) and `ChatSuggestions` (a
+> bottom-trailing **overlay** that floats *over* the conversation). **Open** is
+> pinned **bottom-right** just above the input; every other suggestion stacks
+> **going up** the right side and overlaps the chat (Liquid Glass provides the
+> separation — no gradient). Pills are single-line and size to content (up to full
+> width). The overlay is lifted above the input via a measured `InputBarHeightKey`.
 
 ## Problem Statement
 
