@@ -62,7 +62,7 @@ struct ReflectionChatView: View {
             transcript
         }
         .background(Color(.systemBackground))
-        .safeAreaInset(edge: .bottom) {
+        .floatingBottomBar {
             ChatComposer(
                 chips: chips,
                 draft: $draft,
@@ -112,6 +112,7 @@ struct ReflectionChatView: View {
                 .padding(.vertical, 12)
             }
             .defaultScrollAnchor(.bottom)
+            .softBottomScrollEdge()
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: messages.count) { _, _ in scrollToEnd(proxy) }
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
