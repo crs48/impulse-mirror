@@ -30,14 +30,21 @@ struct ReflectionChatView: View {
     @State private var phase: Phase = .awaitingReason
     @State private var thinking = false
 
-    // The introspection engine + its running state (0020).
-    @State private var engine: (any ChatEngine)?
+    // The introspection engine + its running state. After 0024 there's one engine —
+    // a `DialogueTreeEngine` walking a tree chosen by `DialogueDirector` once the
+    // reason is named (so it's created in `answer`, not at conversation start).
+    @State private var engine: DialogueTreeEngine?
+    @State private var recentAttempts: [Attempt] = []   // last few, to pick the tree from history (0024)
+    @State private var sessionSeed: UInt64 = 0          // per-session: tree shuffle + phrasing variation
     @State private var convoStep = 0
     @State private var convoHistory: [String] = []
     @State private var lastSuggestedReplies: [String] = []
     @State private var canDeepen = true
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
+    @State private var feeling: String?                 // optional mood marked at close (0024)
+    @State private var feelingPromptActive = false
+    @State private var feelingAsked = false
     @State private var viewportHeight: CGFloat = 0    // transcript viewport; bottom-aligns short threads (0023)
 
     @State private var draft = ""
@@ -122,6 +129,7 @@ struct ReflectionChatView: View {
                     }
                     if thinking { TypingIndicator().id("thinking") }
                     if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
+                    if feelingPromptActive { FeelingRow(onPick: pickFeeling, onSkip: skipFeeling).id("feeling") }
                     Color.clear.frame(height: 1).id("bottom")   // scrollTo target
                 }
                 .frame(minHeight: viewportHeight, alignment: .bottom)
@@ -137,6 +145,7 @@ struct ReflectionChatView: View {
             .onChange(of: messages.count) { _, _ in scrollToEnd(proxy) }
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
             .onChange(of: breatherActive) { _, _ in scrollToEnd(proxy) }
+            .onChange(of: feelingPromptActive) { _, _ in scrollToEnd(proxy) }
             // Showing/hiding the keyboard grows/shrinks the bottom safe area (and the
             // dock switches to its compact cap) — re-pin so the latest turn stays above
             // the input (covers the interactive keyboard-dismiss path).
@@ -203,8 +212,14 @@ struct ReflectionChatView: View {
     private func startConversation() async {
         guard !started else { return }
         started = true
-        engine = ChatDirector.engine(isDemo: isDemo)
-        if !isDemo { loadHistory() }
+        // Per-session seed: drives the tree shuffle among ties and the phrasing
+        // variation pool, so the same reason on the same app stays fresh across visits.
+        sessionSeed = UInt64(bitPattern: Int64(startedAt.timeIntervalSinceReferenceDate))
+            &+ UInt64(bitPattern: Int64(target.id.hashValue))
+        if !isDemo {
+            loadHistory()
+            loadRecentAttempts()   // the "look at your last selection" input to the director (0024)
+        }
         let stats = await ChatDirector.todayStats(targetId: target.id, container: AppDatabase.shared.container)
         // Rank the reason chips per-app from history (0019), held for the session.
         if !isDemo && Personalization.shared.rankSuggestions {
@@ -233,6 +248,18 @@ struct ReflectionChatView: View {
         messages = Array(all.suffix(40))
     }
 
+    /// The most recent attempts for this app, newest first — the `DialogueDirector`
+    /// reads the last one or two to pick the next tree (deeper on repeat, a different
+    /// lens than last time).
+    private func loadRecentAttempts() {
+        let id = target.id
+        var descriptor = FetchDescriptor<Attempt>(
+            predicate: #Predicate { $0.target?.id == id },
+            sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        descriptor.fetchLimit = 5
+        recentAttempts = (try? ctx.fetch(descriptor)) ?? []
+    }
+
     private func append(_ message: ChatMessage) {
         messages.append(message)
         guard !isDemo else { return }     // demo never persists
@@ -240,9 +267,9 @@ struct ReflectionChatView: View {
         try? ctx.save()
     }
 
-    private func appendAssistant(_ text: String) {
+    private func appendAssistant(_ text: String, actionKey: String? = nil) {
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.text,
-                     text: text, isSensitive: target.isSensitive))
+                     text: text, actionKey: actionKey, isSensitive: target.isSensitive))
     }
 
     // MARK: Input — reason (first turn) vs. conversational reply (after)
@@ -279,12 +306,19 @@ struct ReflectionChatView: View {
         }
     }
 
-    /// First reason named → record it for the eventual `Attempt`, then open the
-    /// engine-driven back-and-forth.
+    /// First reason named → record it for the eventual `Attempt`, **select the
+    /// dialogue tree** from recent history (0024), then open the tree-driven
+    /// back-and-forth.
     private func answer(reasonText: String? = nil, label: String? = nil, canonicalKey: String? = nil) {
         pendingReasonLabel = label ?? reasonText
-        pendingCanonicalKey = canonicalKey ?? reasonText.map { CanonicalTagger.tag($0) }
+        let key = canonicalKey ?? reasonText.map { CanonicalTagger.tag($0) } ?? "other"
+        pendingCanonicalKey = key
         let reason = (reasonText ?? label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Choose-your-own-adventure: pick the entry tree for this reason on this app,
+        // biased by the last one or two reflections and lightly shuffled.
+        let tree = DialogueDirector.selectTree(appKey: target.appKey, canonicalKey: key,
+                                               recent: recentAttempts, seed: sessionSeed)
+        engine = DialogueTreeEngine(tree: tree, seed: sessionSeed)
         convoStep = 0
         convoHistory = reason.isEmpty ? [] : ["Me: \(reason)"]
         phase = .conversing
@@ -320,8 +354,9 @@ struct ReflectionChatView: View {
     private func goDeeper() { runTurn(userText: nil) }
 
     /// Ask the engine for the next turn. Always cancellable — Open never waits on it.
+    /// The tree engine is instant; the brief delay is just a beat of "typing".
     private func runTurn(userText: String?) {
-        let eng = engine ?? ScriptedEngine()
+        guard let eng = engine else { return }
         let key = pendingCanonicalKey ?? "other"
         let step = convoStep
         let hist = convoHistory
@@ -336,12 +371,15 @@ struct ReflectionChatView: View {
             thinking = false
             guard let turn else {
                 canDeepen = false
-                if userText != nil {     // engine exhausted but the user spoke — close gracefully
+                lastSuggestedReplies = []
+                if userText != nil {     // tree exhausted but the user spoke — close gracefully
                     appendAssistant("Thanks for naming that. Whenever you're ready — open \(tgt.displayName), take a breather, or put it down.")
+                    promptFeeling()
                 }
                 return
             }
-            appendAssistant(turn.message)
+            // Stamp treeId:nodeId so the transcript is replayable per node (0024).
+            appendAssistant(turn.message, actionKey: eng.location)
             lastSuggestedReplies = turn.suggestedReplies
             canDeepen = turn.canDeepen
             convoStep = step + 1
@@ -369,6 +407,24 @@ struct ReflectionChatView: View {
             : "How's that land? We can keep talking, you can open \(target.displayName), or put it down."
         appendAssistant(followUp)
     }
+
+    // MARK: Feeling — the optional mood tap at close (0024)
+
+    /// Offer the one-tap feeling marker once per session, at a natural close.
+    private func promptFeeling() {
+        guard !isDemo, !feelingAsked, feeling == nil else { return }
+        feelingAsked = true
+        feelingPromptActive = true
+    }
+
+    private func pickFeeling(_ emoji: String) {
+        feeling = emoji
+        feelingPromptActive = false
+        if let a = loggedAttempt { a.feeling = emoji; try? ctx.save() }   // backfill if already logged
+        appendAssistant("Noted — \(emoji). Thanks for marking it.")
+    }
+
+    private func skipFeeling() { feelingPromptActive = false }
 
     // MARK: Voice — press-and-hold
 
@@ -449,6 +505,7 @@ struct ReflectionChatView: View {
         appendAssistant("That's a real win — choosing not to open it is the whole point. Lock your phone or swipe up whenever; nothing else to do here. (Or tap ✕ to close.)")
         phase = .resting
         lastSuggestedReplies = []
+        promptFeeling()
     }
 
     /// Close (the ✕) — backed out without confirming an open.
@@ -470,12 +527,17 @@ struct ReflectionChatView: View {
         guard !isDemo else { return }
         if let a = loggedAttempt {
             a.outcome = outcome
+            if a.feeling == nil { a.feeling = feeling }
         } else {
             let a = Attempt(
                 target: target, reasonId: nil,
                 reasonLabel: pendingReasonLabel, canonicalKey: pendingCanonicalKey,
                 outcome: outcome, startedAt: startedAt,
                 secondsToDecide: Date().timeIntervalSince(startedAt), surface: surface)
+            // 0024 — the analysis substrate: which tree ran, the path through it, the feeling.
+            a.treeId = engine?.treeId
+            a.nodePath = engine?.nodePathString
+            a.feeling = feeling
             ctx.insert(a)
             loggedAttempt = a
         }

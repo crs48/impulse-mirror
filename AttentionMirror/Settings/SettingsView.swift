@@ -5,7 +5,6 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var personalization = Personalization.shared
-    @Bindable private var introspection = IntrospectionSettings.shared
 
     var body: some View {
         NavigationStack {
@@ -30,14 +29,6 @@ struct SettingsView: View {
                     Text("Order each app's reasons by how often you pick them — and optionally show the count. Turn off to keep a fixed order.")
                 }
 
-                Section {
-                    Toggle("AI-guided reflection", isOn: $introspection.aiGuided)
-                } header: {
-                    Text("Reflection")
-                } footer: {
-                    Text("On supported devices, Apple Intelligence helps you reflect a little deeper — entirely on your device. Off (or where it's unavailable), a built-in guided flow does the same. Either way you can always open the app, take a breather, or put it down.")
-                }
-
                 Section("Journal") {
                     NavigationLink {
                         JournalsListView()
@@ -55,6 +46,23 @@ struct SettingsView: View {
                     Text("Attention Mirror · prototype v0")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+
+                #if DEBUG
+                // 0024 — see the dialogue trees: prints every tree's Mermaid
+                // diagram + any structural issues to the console, so nuanced trees
+                // stay legible and well-formed as they grow.
+                Section("Developer") {
+                    Button("Print dialogue trees") {
+                        let issues = DialogueCatalog.issues()
+                        print("📋 Dialogue catalog: \(DialogueCatalog.all.count) trees — " +
+                              (issues.isEmpty ? "no issues" : "\(issues.count) issue(s)"))
+                        issues.forEach { print("  ⚠️ \($0)") }
+                        for tree in DialogueCatalog.all {
+                            print("\n```mermaid\n\(tree.mermaid())\n```")
+                        }
+                    }
+                }
+                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
