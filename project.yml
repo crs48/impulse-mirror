@@ -24,6 +24,9 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+    scheme:
+      testTargets:
+        - AttentionMirrorTests
     info:
       path: AttentionMirror/Info.plist
       properties:
@@ -43,3 +46,14 @@ targets:
           - tiktok
           - reddit
           - fb
+  AttentionMirrorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AttentionMirrorTests
+    dependencies:
+      - target: AttentionMirror
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.tests
+        GENERATE_INFOPLIST_FILE: "YES"
