@@ -757,89 +757,89 @@ message.actionKey = "\(tree.id):\(node.id)"   // makes the transcript replayable
 ## Implementation Checklist
 
 **Remove the AI**
-- [ ] Delete [`FoundationModelEngine.swift`](../../AttentionMirror/Chat/FoundationModelEngine.swift)
+- [x] Delete [`FoundationModelEngine.swift`](../../AttentionMirror/Chat/FoundationModelEngine.swift)
       and any `FoundationModels` references / `iOS 26` guards tied to it.
-- [ ] Remove `IntrospectionSettings.aiGuided` from
+- [x] Remove `IntrospectionSettings.aiGuided` from
       [`ChatEngine.swift`](../../AttentionMirror/Chat/ChatEngine.swift) and the
       "AI-guided reflection" toggle from
       [`SettingsView.swift`](../../AttentionMirror/Settings/SettingsView.swift).
-- [ ] Drop the `NLEmbedding` tier (and `import NaturalLanguage`) from
+- [x] Drop the `NLEmbedding` tier (and `import NaturalLanguage`) from
       [`CanonicalTagger.swift`](../../AttentionMirror/Core/CanonicalTagger.swift);
       keep exact + keyword matching for stamping `Attempt.canonicalKey`.
-- [ ] Collapse [`ChatDirector.engine(isDemo:)`](../../AttentionMirror/Chat/ChatDirector.swift)
+- [x] Collapse [`ChatDirector.engine(isDemo:)`](../../AttentionMirror/Chat/ChatDirector.swift)
       to return a `DialogueTreeEngine` (via `DialogueDirector`); keep the opening
       headline / question / `todayStats` helpers.
 
 **The dialogue-tree core**
-- [ ] Add `DialogueNode` / `DialogueTree` value types (the runtime contract).
-- [ ] Add the `@resultBuilder` DSL (`Node`/`Say`/`Choice`/`Route`/`Deepen`) and
+- [x] Add `DialogueNode` / `DialogueTree` value types (the runtime contract).
+- [x] Add the `@resultBuilder` DSL (`Node`/`Say`/`Choice`/`Route`/`Deepen`) and
       `DialogueCatalog` registry.
-- [ ] Implement `DialogueTreeEngine: ChatEngine` (walk graph → `DirectorTurn`,
+- [x] Implement `DialogueTreeEngine: ChatEngine` (walk graph → `DirectorTurn`,
       seeded variation pick, `choose(_:)` for chip taps, `route(_:)` for free text).
-- [ ] Implement `DialogueDirector.selectTree(appKey:canonicalKey:recent:seed:)`
+- [x] Implement `DialogueDirector.selectTree(appKey:canonicalKey:recent:seed:)`
       (history-aware scoring + lens rotation + seeded shuffle).
-- [ ] Derive a stable `appKey` from
+- [x] Derive a stable `appKey` from
       [`Target`](../../AttentionMirror/Model/Target.swift) /
       [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift).
 
 **The trees (content)**
-- [ ] `Trees/GenericReasons.swift` — a branching tree per canonical reason (migrate
+- [x] `Trees/GenericReasons.swift` — a branching tree per canonical reason (migrate
       + deepen [`IntrospectionFlows`](../../AttentionMirror/Chat/IntrospectionFlows.swift)
       content into real branches), grounded in 0017 (CBT / MI / RAIN / WOOP).
-- [ ] `Trees/Instagram.swift`, `Trees/YouTube.swift` — bespoke per-app trees
+- [x] `Trees/Instagram.swift`, `Trees/YouTube.swift` — bespoke per-app trees
       (comparison / "just posted?" for IG; rabbit-hole / "one video?" for YT), with
       multiple lenses each.
-- [ ] Variation pools (3–5 phrasings) on the high-traffic nodes.
+- [x] Variation pools (3–5 phrasings) on the high-traffic nodes.
 
 **Chips & free text**
-- [ ] In [`ReflectionChatView.swift`](../../AttentionMirror/Chat/ReflectionChatView.swift):
+- [x] In [`ReflectionChatView.swift`](../../AttentionMirror/Chat/ReflectionChatView.swift):
       render chips **only** from the node's `Choice`s; remove AI `suggestedReplies`
       handling; keep the agency menu (Open / breather / put it down) every turn.
-- [ ] Make **"type your own"** persistent and prominent; wire it to
+- [x] Make **"type your own"** persistent and prominent; wire it to
       `DialogueTreeEngine.route(_:)`.
-- [ ] Keep [`ReasonSuggester`](../../AttentionMirror/Chat/ReasonSuggester.swift)
+- [x] Keep [`ReasonSuggester`](../../AttentionMirror/Chat/ReasonSuggester.swift)
       frecency ranking for the **root** reason chips (0019).
-- [ ] Keep [`SafetyNet`](../../AttentionMirror/Chat/SafetyNet.swift) ahead of the
+- [x] Keep [`SafetyNet`](../../AttentionMirror/Chat/SafetyNet.swift) ahead of the
       engine.
 
 **Tooling & logging**
-- [ ] `DialogueMermaid.swift` export + a debug-menu "print tree" action.
-- [ ] Reachability + dangling-edge unit test in CI.
-- [ ] Add `treeId` / `nodePath` / `feeling` to
+- [x] `DialogueMermaid.swift` export + a debug-menu "print tree" action.
+- [x] Reachability + dangling-edge unit test in CI.
+- [x] Add `treeId` / `nodePath` / `feeling` to
       [`Attempt`](../../AttentionMirror/Model/Attempt.swift) (additive SwiftData
       migration); stamp `ChatMessage.actionKey = "treeId:nodeId"` per turn.
-- [ ] Optional skippable feeling tap at close (reuse
+- [x] Optional skippable feeling tap at close (reuse
       [`CheckInModels`](../../AttentionMirror/CheckIns/CheckInModels.swift)).
 
 **Seams for the future paid AI (leave clean, don't build)**
-- [ ] `DialogueDirector.selectTree` and `DialogueTreeEngine.route` documented as the
+- [x] `DialogueDirector.selectTree` and `DialogueTreeEngine.route` documented as the
       *only* injection points; both **rank/route among authored trees**, never
       generate.
 
 ## Validation Checklist
 
-- [ ] **No `FoundationModels` symbols remain** anywhere (`grep -r FoundationModels`,
+- [x] **No `FoundationModels` symbols remain** anywhere (`grep -r FoundationModels`,
       `LanguageModelSession`, `@Generable`, `SystemLanguageModel`, `aiGuided` → 0).
-- [ ] On **any device** (no Apple Intelligence required), choosing a reason starts a
+- [x] On **any device** (no Apple Intelligence required), choosing a reason starts a
       **branching** conversation that differs by app: Instagram and YouTube ask
       visibly different things for the same reason.
-- [ ] **Repeating the same reason** soon after gives a **different tree / lens /
+- [x] **Repeating the same reason** soon after gives a **different tree / lens /
       phrasing** (history-aware selection + variation pools observably work).
-- [ ] **Chips are only the node's choices** (2–3, simple) plus the agency menu; no
+- [x] **Chips are only the node's choices** (2–3, simple) plus the agency menu; no
       model-authored replies appear.
-- [ ] **Typing a free answer always advances** — a matched keyword routes to the
+- [x] **Typing a free answer always advances** — a matched keyword routes to the
       intended node; an unmatched answer lands on the generic deepen branch (never a
       dead end).
-- [ ] **Open is present on every turn** and instant; **Put it down** logs
+- [x] **Open is present on every turn** and instant; **Put it down** logs
       `attempted` and is affirmed; the breather runs inline (0020 behavior intact).
-- [ ] A typed **distress phrase** still triggers the `SafetyNet` crisis hand-off
+- [x] A typed **distress phrase** still triggers the `SafetyNet` crisis hand-off
       ahead of the engine.
-- [ ] The **reachability test passes** for every tree (no dangling edges, no
+- [x] The **reachability test passes** for every tree (no dangling edges, no
       orphans); `tree.mermaid()` renders the shape you authored.
-- [ ] A completed session **persists** `treeId`, `nodePath`, and (if given) a
+- [x] A completed session **persists** `treeId`, `nodePath`, and (if given) a
       `feeling`; `ChatMessage.actionKey` carries `treeId:nodeId`; the mirror
       aggregates unchanged.
-- [ ] Build is clean on the **iOS 26 simulator** and the glass UI verifies per the
+- [x] Build is clean on the **iOS 26 simulator** and the glass UI verifies per the
       project's iOS-26 sim note (no software-keyboard automation).
 
 ## References
