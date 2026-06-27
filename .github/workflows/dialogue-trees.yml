@@ -1,0 +1,36 @@
+name: Dialogue trees
+
+# 0024 — reachability + dangling-edge check for the choose-your-own-adventure
+# dialogue trees. The dialogue core is Foundation-only, so this compiles and runs
+# with swiftc alone (no Xcode project, no simulator) — fast and deterministic.
+
+on:
+  pull_request:
+    paths:
+      - "AttentionMirror/Chat/Dialogue/**"
+      - "scripts/dialogue-check/**"
+      - ".github/workflows/dialogue-trees.yml"
+  push:
+    branches: [main]
+    paths:
+      - "AttentionMirror/Chat/Dialogue/**"
+      - "scripts/dialogue-check/**"
+
+jobs:
+  reachability:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run the reachability check
+        run: |
+          swiftc -O \
+            AttentionMirror/Chat/Dialogue/DialogueNode.swift \
+            AttentionMirror/Chat/Dialogue/DialogueBuilder.swift \
+            AttentionMirror/Chat/Dialogue/Trees/GenericReasons.swift \
+            AttentionMirror/Chat/Dialogue/Trees/Instagram.swift \
+            AttentionMirror/Chat/Dialogue/Trees/YouTube.swift \
+            AttentionMirror/Chat/Dialogue/DialogueCatalog.swift \
+            AttentionMirror/Chat/Dialogue/DialogueMermaid.swift \
+            scripts/dialogue-check/main.swift \
+            -o "$RUNNER_TEMP/dialogue-check"
+          "$RUNNER_TEMP/dialogue-check"

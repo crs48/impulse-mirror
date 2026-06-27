@@ -62,6 +62,10 @@ enum CheckInCatalog {
     static func item(id: String) -> CheckInItem? {
         all.flatMap(\.items).first { $0.id == id }
     }
+
+    /// The shared mood-emoji palette (calm → low). Used by the `mood` check-in and,
+    /// since 0024, by the reflection's optional feeling tap at close.
+    static let moodEmojis = ["😌", "🙂", "😐", "😣", "😞"]
 }
 
 /// User-tunable check-in cadence + opt-ins (0004). Default OFF; pausable.

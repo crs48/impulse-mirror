@@ -21,6 +21,13 @@ final class Attempt {
     var secondsToDecide: Double
     var surface: String           // "appIntent" | "preview" — 0002/0004 seam
 
+    // 0024 — the analysis substrate: which dialogue tree ran, the path through it,
+    // and the optional feeling marked at close. All optional + defaulted so the
+    // migration is additive (lightweight) and older rows simply have nil.
+    var treeId: String?           // e.g. "instagram.bored.comparison"
+    var nodePath: String?         // compact breadcrumb, e.g. "root>ofWhat>compare"
+    var feeling: String?          // chosen mood emoji at close, if any
+
     init(target: Target?,
          reasonId: UUID?,
          reasonLabel: String?,

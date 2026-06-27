@@ -21,6 +21,12 @@ struct AttentionMirrorApp: App {
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
                     #if DEBUG
+                    // 0024 — fail fast in debug if any dialogue tree has a dangling
+                    // edge or an unreachable node (the same check the unit test runs).
+                    let dialogueIssues = DialogueCatalog.issues()
+                    assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
+                    #endif
+                    #if DEBUG
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.
                     if ProcessInfo.processInfo.arguments.contains("-previewFirstReflection"),
