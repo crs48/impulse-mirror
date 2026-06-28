@@ -121,14 +121,17 @@ struct ChatInputBar: View {
     }
 }
 
-/// The bottom **recommendation dock** (0023). Every chip wraps into rows
-/// (`FlowLayout`) — multiple per line — with the **Open <app>** button pinned to a
-/// consistent bottom-trailing slot just above the input bar. Hosted *inside* the
-/// bottom space-reserving `safeAreaInset` (see `ReflectionChatView`) with no bar
+/// The bottom **recommendation dock** (0023, reflowed 0025). The contextual chips
+/// wrap into rows (`DockFlowLayout`) with the **Open <app>** button pinned
+/// bottom-**right** as a trailing accessory — and when the last chip row has room,
+/// Open shares it (a suggestion sits to its left) instead of owning a whole row, so
+/// the dock takes less vertical space. There is no fixed every-turn menu: only the
+/// in-the-moment chips (reasons, the dialogue node's own choices, Go deeper, and a
+/// breather / put-it-down only at the close) plus Open. Hosted *inside* the bottom
+/// space-reserving `safeAreaInset` (see `ReflectionChatView`) with no bar
 /// background, so the glass chips float in the feed, reserve space, and rise above
 /// the keyboard with the input bar — the chat rests above them and scrolls
-/// translucently beneath. Every chip, contextual *or* fixed (Open / Go deeper /
-/// breather / Put it down), pushes the transcript up.
+/// translucently beneath.
 struct RecommendationDock: View {
     var chips: [ReplyChip]
     var compact: Bool = false           // field focused — keep the dock short so it + the keyboard leave room for the transcript
@@ -155,35 +158,42 @@ struct RecommendationDock: View {
 
     var body: some View {
         GlassGroup(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                // Stays visible while the field is focused so the chips rise above the
-                // keyboard with the input bar (they used to collapse to Open-only).
-                if !contextual.isEmpty { flow }
-                if let openChip {                                  // pinned bottom-trailing
-                    HStack(spacing: 0) { Spacer(minLength: 0); openButton(openChip) }
-                }
-            }
-            .padding(.horizontal)
-            .animation(reduceMotion ? nil : .bouncy, value: chips)
+            dock
+                .padding(.horizontal)
+                .animation(reduceMotion ? nil : .bouncy, value: chips)
         }
     }
 
-    /// The reasons/replies/Go-deeper/breather/leave chips, wrapped into rows.
-    /// Sizes to content; only becomes a capped internal scroll when the wrapped
-    /// rows would exceed `maxFlowHeight` (measured locally — never fed across views).
-    private var flow: some View {
-        let measured = FlowLayout(spacing: 8, lineSpacing: 8) {
-            ForEach(contextual) { suggestionPill($0) }
+    /// The contextual chips flow into rows with **Open** pinned bottom-right as the
+    /// trailing accessory — sharing the last row when there's space, so a suggestion
+    /// can sit to Open's left rather than Open owning a whole row (0025).
+    @ViewBuilder private var dock: some View {
+        if let openChip {
+            capped {
+                DockFlowLayout(spacing: 8, lineSpacing: 8) {
+                    ForEach(contextual) { suggestionPill($0) }
+                    openButton(openChip)            // LAST subview = the pinned accessory
+                }
+            }
+        } else if !contextual.isEmpty {
+            capped {
+                FlowLayout(spacing: 8, lineSpacing: 8) {
+                    ForEach(contextual) { suggestionPill($0) }
+                }
+            }
         }
-        .background(GeometryReader { g in
+    }
+
+    /// Sizes to content; only becomes a capped internal scroll when the wrapped rows
+    /// exceed `maxFlowHeight` (measured locally). Bottom-anchored so Open (the last,
+    /// bottom-right item) stays visible even when the menu scrolls at large Dynamic
+    /// Type.
+    private func capped<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let measured = content().background(GeometryReader { g in
             Color.clear.preference(key: FlowHeightKey.self, value: g.size.height)
         })
-
         return Group {
             if flowHeight > maxFlowHeight {
-                // Bottom-anchored so the always-available agency chips (Go deeper /
-                // breather / Put it down — appended last) stay in view; the older
-                // reasons scroll up. Only bites at large Dynamic Type.
                 ScrollView(.vertical, showsIndicators: true) { measured }
                     .frame(height: maxFlowHeight)
                     .scrollBounceBehavior(.basedOnSize)

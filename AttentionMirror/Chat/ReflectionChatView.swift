@@ -23,7 +23,7 @@ struct ReflectionChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Reason.sortOrder) private var reasons: [Reason]
 
-    private enum Phase { case awaitingReason, conversing, resting }
+    private enum Phase { case awaitingReason, conversing, closing, resting }
 
     @State private var messages: [ChatMessage] = []
     @State private var suggestions: [ReasonSuggestion] = []   // per-app ranked chips (0019)
@@ -42,6 +42,7 @@ struct ReflectionChatView: View {
     @State private var canDeepen = true
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
+    @State private var breatherUsed = false             // don't re-offer a breather once taken this session
     @State private var feeling: String?                 // optional mood marked at close (0024)
     @State private var feelingPromptActive = false
     @State private var feelingAsked = false
@@ -158,32 +159,34 @@ struct ReflectionChatView: View {
         if reduceMotion { go() } else { withAnimation(.snappy, go) }
     }
 
-    // MARK: Chips (the menu of agency, every turn)
+    // MARK: Chips
 
+    /// Open is the only ever-present action (rendered as the pinned button, bottom
+    /// right). Every *prompt* is contextual: reason chips while naming a reason, the
+    /// current dialogue node's own choices while talking, and a breather / "put it
+    /// down" offer only at the natural close — never a fixed menu on every turn.
     private var openChip: ReplyChip {
         ReplyChip(label: "Open \(target.displayName)", action: .proceed, symbol: "arrow.right")
-    }
-    private var breatherChip: ReplyChip {
-        ReplyChip(label: "60-second breather", action: .breather, symbol: "wind")
-    }
-    private var leaveChip: ReplyChip {
-        ReplyChip(label: "Put it down", action: .leave, symbol: "hand.wave")
     }
 
     private var chips: [ReplyChip] {
         switch phase {
         case .awaitingReason:
-            var c = reasonChips()
-            c.append(openChip)
-            c.append(breatherChip)
-            c.append(leaveChip)
-            return c
+            return reasonChips() + [openChip]
         case .conversing:
             var c = lastSuggestedReplies.map { ReplyChip(label: $0, action: .reply($0)) }
-            c.append(openChip)
             if canDeepen { c.append(ReplyChip(label: "Go deeper", action: .introspect, symbol: "text.bubble")) }
-            c.append(breatherChip)
-            c.append(leaveChip)
+            c.append(openChip)
+            return c
+        case .closing:
+            // The reflection has wound down — *here* a breather and "put it down"
+            // make sense (the closing line invites them); offered once, then gone.
+            var c: [ReplyChip] = []
+            if !breatherUsed {
+                c.append(ReplyChip(label: "60-second breather", action: .breather, symbol: "wind"))
+            }
+            c.append(ReplyChip(label: "Put it down", action: .leave, symbol: "hand.wave"))
+            c.append(openChip)
             return c
         case .resting:
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
@@ -373,6 +376,7 @@ struct ReflectionChatView: View {
                 canDeepen = false
                 lastSuggestedReplies = []
                 if userText != nil {     // tree exhausted but the user spoke — close gracefully
+                    if phase == .conversing { phase = .closing }   // now a breather / put-it-down makes sense
                     appendAssistant("Thanks for naming that. Whenever you're ready — open \(tgt.displayName), take a breather, or put it down.")
                     promptFeeling()
                 }
@@ -397,15 +401,13 @@ struct ReflectionChatView: View {
 
     private func showBreather() {
         fieldFocused = false
+        breatherUsed = true        // it's contextual at the close — don't re-offer it
         breatherActive = true
     }
 
     private func breatherEnded() {
         breatherActive = false
-        let followUp = phase == .awaitingReason
-            ? "Nice. You can tell me what's pulling you, open \(target.displayName), or put it down."
-            : "How's that land? We can keep talking, you can open \(target.displayName), or put it down."
-        appendAssistant(followUp)
+        appendAssistant("How's that land? You can open \(target.displayName) or put it down.")
     }
 
     // MARK: Feeling — the optional mood tap at close (0024)
