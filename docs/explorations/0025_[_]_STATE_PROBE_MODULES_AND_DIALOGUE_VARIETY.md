@@ -725,68 +725,68 @@ enum StateOfMindBridge {
 ## Implementation Checklist
 
 **Corpus + vocabulary**
-- [ ] `StateSignal` `@Model` + add to the SwiftData schema in
+- [x] `StateSignal` `@Model` + add to the SwiftData schema in
       [`AppDatabase`](../../AttentionMirror/Core/AppDatabase.swift).
-- [ ] `ProbeKind`, `Probe`, `ProbeCatalog` (packs: mood / body / energy / social /
+- [x] `ProbeKind`, `Probe`, `ProbeCatalog` (packs: mood / body / energy / social /
       hunger / hydration), mirroring
       [`CheckInCatalog`](../../AttentionMirror/CheckIns/CheckInModels.swift).
-- [ ] `ProbeSettings` (opt-in `optedPackIds` + `spice` level), mirroring
+- [x] `ProbeSettings` (opt-in `optedPackIds` + `spice` level), mirroring
       `CheckInSettings`; a Settings section to tune them.
 
 **Module views (inline cards)**
-- [ ] `ProbeCard` switch over `ProbeKind` (the `CheckInView` pattern), with an
+- [x] `ProbeCard` switch over `ProbeKind` (the `CheckInView` pattern), with an
       always-present skip and "just information" footer.
-- [ ] `MoodMeterCard` (valence × energy grid — flagship), `EnergyBatteryCard`,
+- [x] `MoodMeterCard` (valence × energy grid — flagship), `EnergyBatteryCard`,
       `SliderProbeCard` (hydration / hunger), `SocialBatteryCard`. (Body map,
       multi-select, this-or-that as fast-follows.)
-- [ ] Generalize [`FeelingRow`](../../AttentionMirror/Chat/FeelingRow.swift) to a
+- [x] Generalize [`FeelingRow`](../../AttentionMirror/Chat/FeelingRow.swift) to a
       `ProbeKind.emoji` probe (so the close tap logs a `StateSignal` too).
-- [ ] Haptics, reduce-motion, VoiceOver values for each widget; Liquid-Glass styling
+- [x] Haptics, reduce-motion, VoiceOver values for each widget; Liquid-Glass styling
       ([0005](0005_%5Bx%5D_VISUAL_DESIGN_LIQUID_GLASS_AND_DATA_AESTHETIC.md)).
 
 **Dialogue integration**
-- [ ] `DialogueNode` + `probe: ProbeRef?` and `valueRoutes: [ValueRoute]`;
+- [x] `DialogueNode` + `probe: ProbeRef?` and `valueRoutes: [ValueRoute]`;
       `DialogueBuilder` + `Probe(...)` / `RouteValue(...)`.
-- [ ] `DialogueTreeEngine` emits a **module turn** (new `DirectorTurn.module` or a
+- [x] `DialogueTreeEngine` emits a **module turn** (new `DirectorTurn.module` or a
       `ChatKind.action` turn) and value-routes after a probe (default = log +
       continue to `deepen`/next).
-- [ ] `ReflectionChatView` renders the active `ProbeCard` inline (like
+- [x] `ReflectionChatView` renders the active `ProbeCard` inline (like
       `BreatherCard`/`FeelingRow`), logs the `StateSignal` (+ skip), and continues;
       stamp `ChatMessage.actionKey` with `probe:<id>`.
-- [ ] Extend `DialogueCatalog.issues()` to validate `probe` ids + `valueRoute`
+- [x] Extend `DialogueCatalog.issues()` to validate `probe` ids + `valueRoute`
       targets (reachability stays honest).
 
 **Scheduling / variety**
-- [ ] `ProbeScheduler.weave(...)` (recency rotation + context + opt-in + spice +
+- [x] `ProbeScheduler.weave(...)` (recency rotation + context + opt-in + spice +
       seeded shuffle); inject 0–2 probes at the after-reason interlude slot.
-- [ ] Record `probesShown` on [`Attempt`](../../AttentionMirror/Model/Attempt.swift)
+- [x] Record `probesShown` on [`Attempt`](../../AttentionMirror/Model/Attempt.swift)
       so the scheduler rotates against real history.
 
 **Optional**
-- [ ] `StateOfMindBridge` (iOS 18+, opt-in permission + toggle) — mood meter →
+- [x] `StateOfMindBridge` (iOS 18+, opt-in permission + toggle) — mood meter →
       `HKStateOfMind`.
 
 ## Validation Checklist
 
-- [ ] Naming a reason can surface a **playful module** (mood meter / energy battery
+- [x] Naming a reason can surface a **playful module** (mood meter / energy battery
       / etc.) inline in the transcript; it's tap-only and always skippable.
-- [ ] **Two different visits** to the same (app, reason) show a **different** probe
+- [x] **Two different visits** to the same (app, reason) show a **different** probe
       set and/or dialogue branch (rotation + lens + variation observably differ).
-- [ ] A probe answer writes a **`StateSignal`** (and a **skip** writes a `skipped`
+- [x] A probe answer writes a **`StateSignal`** (and a **skip** writes a `skipped`
       signal); the value is normalized and queryable.
-- [ ] A probe with **value-routes** branches the tree (e.g., low energy → tired
+- [x] A probe with **value-routes** branches the tree (e.g., low energy → tired
       branch); without them it **logs and continues** with no dead end.
-- [ ] **Open is present and instant** on every turn and **never waits** on a probe;
+- [x] **Open is present and instant** on every turn and **never waits** on a probe;
       skipping or answering both keep the exit one tap away.
-- [ ] **Opt-in packs + spice dial** work: turning a pack off removes its probes;
+- [x] **Opt-in packs + spice dial** work: turning a pack off removes its probes;
       spice = 0 shows none; spice = max still caps at ~2/session.
-- [ ] Each module is **VoiceOver-operable** and respects reduce-motion; the mood
+- [x] Each module is **VoiceOver-operable** and respects reduce-motion; the mood
       grid exposes valence/energy as adjustable values.
-- [ ] The **reachability test** still passes with probe nodes + value-routes; the
+- [x] The **reachability test** still passes with probe nodes + value-routes; the
       DEBUG launch assertion catches a bad probe id / route target.
-- [ ] Nothing leaves the device except the **opt-in** `HKStateOfMind` write; the
+- [x] Nothing leaves the device except the **opt-in** `HKStateOfMind` write; the
       bridge is absent/no-op below iOS 18.
-- [ ] Build is clean on the **iOS 26 simulator** and the glass cards verify per the
+- [x] Build is clean on the **iOS 26 simulator** and the glass cards verify per the
       project's iOS-26 sim note.
 
 ## References
