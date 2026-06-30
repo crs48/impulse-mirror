@@ -16,7 +16,8 @@ final class ChatMessage {
     var text: String
     var audioRelPath: String?      // nil unless voice; reuses the JournalRecorder dir
     var transcriptStatus: String   // "done" | "transcribing" | "deferred"
-    var actionKey: String?         // reserved for action turns
+    var actionKey: String?         // reserved for action turns; "probe:<id>" on a probe answer (0025)
+    var value: Double?             // 0025 — a probe answer's normalized value, for the inline meter
     var isSensitive: Bool          // inherits the target's gate (0002)
     var createdAt: Date
 
@@ -28,6 +29,7 @@ final class ChatMessage {
          audioRelPath: String? = nil,
          transcriptStatus: String = "done",
          actionKey: String? = nil,
+         value: Double? = nil,
          isSensitive: Bool = false,
          createdAt: Date = Date()) {
         self.id = UUID()
@@ -39,6 +41,7 @@ final class ChatMessage {
         self.audioRelPath = audioRelPath
         self.transcriptStatus = transcriptStatus
         self.actionKey = actionKey
+        self.value = value
         self.isSensitive = isSensitive
         self.createdAt = createdAt
     }
@@ -56,5 +59,6 @@ enum ChatKind {
     static let text = "text"           // a plain bubble
     static let voice = "voice"         // a user bubble transcribed from a held mic
     static let statsCard = "statsCard" // the assistant's "reached N× today" + sparkline
+    static let probe = "probe"         // 0025 — a logged probe answer (labeled card + mini meter)
     static let action = "action"       // reserved
 }

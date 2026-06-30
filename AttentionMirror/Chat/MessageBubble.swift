@@ -10,14 +10,18 @@ struct MessageBubble: View {
     private var isUser: Bool { message.role == ChatRole.user }
 
     var body: some View {
-        HStack {
-            if isUser { Spacer(minLength: 44) }
-            if message.kind == ChatKind.statsCard {
-                StatsCardBubble(message: message)
-            } else {
-                textBubble
+        if message.kind == ChatKind.probe {
+            AnsweredProbeBubble(message: message)       // 0025 — a labeled card, not a bare number
+        } else {
+            HStack {
+                if isUser { Spacer(minLength: 44) }
+                if message.kind == ChatKind.statsCard {
+                    StatsCardBubble(message: message)
+                } else {
+                    textBubble
+                }
+                if !isUser { Spacer(minLength: 44) }
             }
-            if !isUser { Spacer(minLength: 44) }
         }
     }
 
@@ -39,6 +43,72 @@ struct MessageBubble: View {
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
         .textSelection(.enabled)
+    }
+}
+
+/// A logged probe answer, rendered inline as a clean labeled card (0025) — the
+/// signal's name + icon, the value, and a mini meter — so the transcript shows
+/// *"Energy · 2/5"* with a little bar rather than a bare "2/5". User-side (accent),
+/// since it's your answer; persists in the thread like any other turn.
+private struct AnsweredProbeBubble: View {
+    let message: ChatMessage
+
+    private var probe: Probe? {
+        guard let key = message.actionKey, key.hasPrefix("probe:") else { return nil }
+        return ProbeCatalog.probe(String(key.dropFirst("probe:".count)))
+    }
+
+    private var display: (name: String, symbol: String) {
+        switch probe?.signalKey {
+        case "mood":      return ("Mood", "face.smiling")
+        case "energy":    return ("Energy", "bolt.fill")
+        case "hydration": return ("Hydration", "drop.fill")
+        case "hunger":    return ("Hunger", "fork.knife")
+        case "social":    return ("Socializing", "person.2.fill")
+        default:          return ("Noted", "checkmark.circle")
+        }
+    }
+
+    /// A fill meter only makes sense for the continuous/scale widgets.
+    private var meterValue: Double? {
+        switch probe?.kind {
+        case .energyBattery, .slider, .moodMeter: return message.value
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 44)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    Image(systemName: display.symbol).font(.caption).foregroundStyle(.white.opacity(0.9))
+                    Text(display.name)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.white)
+                    Spacer(minLength: 10)
+                    Text(message.text)
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(1)
+                }
+                if let v = meterValue {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.25))
+                            Capsule().fill(.white).frame(width: max(6, g.size.width * max(0, min(1, v))))
+                        }
+                    }
+                    .frame(height: 6)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: 250, alignment: .leading)
+            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(display.name): \(message.text)")
     }
 }
 
