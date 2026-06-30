@@ -160,7 +160,11 @@ struct RecommendationDock: View {
         GlassGroup(spacing: 12) {
             dock
                 .padding(.horizontal)
-                .animation(reduceMotion ? nil : .bouncy, value: chips)
+                // Quick, non-overshooting settle. A `.bouncy` spring kept chips
+                // moving for ~0.5s after they changed, during which a tap could land
+                // where a chip *was* rather than where it ended up — part of why
+                // suggestions felt like they needed several taps.
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: chips)
         }
     }
 
@@ -226,6 +230,10 @@ struct RecommendationDock: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            // Make the WHOLE capsule tappable — without this, a `.plain` button only
+            // hit-tests the opaque text/icon, so taps on the pill's padding miss and
+            // it feels like you have to tap a suggestion several times before it takes.
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         // Speak just the label — the inline "· 4 this wk" stat reads as a detached
@@ -256,6 +264,7 @@ struct RecommendationDock: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
+                    .contentShape(Capsule())     // whole pill tappable, not just the label glyphs
             }
             .background(Color.accentColor, in: Capsule())
             .buttonStyle(.plain)
