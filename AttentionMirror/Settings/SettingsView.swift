@@ -29,6 +29,16 @@ struct SettingsView: View {
                     Text("Order each app's reasons by how often you pick them — and optionally show the count. Turn off to keep a fixed order.")
                 }
 
+                Section {
+                    NavigationLink {
+                        ProbeSettingsView()
+                    } label: { Label("Little check-ins", systemImage: "sparkles") }
+                } header: {
+                    Text("Check-ins")
+                } footer: {
+                    Text("Quick, tap-only questions about your state — mood, energy, hydration — woven into reflections, a different one each time.")
+                }
+
                 Section("Journal") {
                     NavigationLink {
                         JournalsListView()

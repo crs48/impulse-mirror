@@ -46,6 +46,17 @@ struct ReflectionChatView: View {
     @State private var feeling: String?                 // optional mood marked at close (0024)
     @State private var feelingPromptActive = false
     @State private var feelingAsked = false
+
+    // Probe modules (0025): the active inline card, the scheduled interlude queue,
+    // and the session's captured signals (linked to the Attempt when it resolves).
+    @State private var activeProbe: Probe?
+    @State private var activeProbeIsTreeNode = false
+    @State private var probeQueue: [Probe] = []
+    @State private var probesShown: [String] = []
+    @State private var sessionSignals: [StateSignal] = []
+    @State private var recentSignals: [StateSignal] = []
+    @State private var firstReason: String?             // deferred first tree turn (after interludes)
+
     @State private var viewportHeight: CGFloat = 0    // transcript viewport; bottom-aligns short threads (0023)
 
     @State private var draft = ""
@@ -131,6 +142,9 @@ struct ReflectionChatView: View {
                     if thinking { TypingIndicator().id("thinking") }
                     if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
                     if feelingPromptActive { FeelingRow(onPick: pickFeeling, onSkip: skipFeeling).id("feeling") }
+                    if let probe = activeProbe {
+                        ProbeCard(probe: probe, onAnswer: probeAnswered, onSkip: probeSkipped).id("probe")
+                    }
                     Color.clear.frame(height: 1).id("bottom")   // scrollTo target
                 }
                 .frame(minHeight: viewportHeight, alignment: .bottom)
@@ -147,6 +161,7 @@ struct ReflectionChatView: View {
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
             .onChange(of: breatherActive) { _, _ in scrollToEnd(proxy) }
             .onChange(of: feelingPromptActive) { _, _ in scrollToEnd(proxy) }
+            .onChange(of: activeProbe?.id) { _, _ in scrollToEnd(proxy) }
             // Showing/hiding the keyboard grows/shrinks the bottom safe area (and the
             // dock switches to its compact cap) — re-pin so the latest turn stays above
             // the input (covers the interactive keyboard-dismiss path).
@@ -213,6 +228,7 @@ struct ReflectionChatView: View {
         if !isDemo {
             loadHistory()
             loadRecentAttempts()   // the "look at your last selection" input to the director (0024)
+            loadRecentSignals()    // recent probe answers, for the scheduler's rotation (0025)
         }
         let stats = await ChatDirector.todayStats(targetId: target.id, container: AppDatabase.shared.container)
         // Rank the reason chips per-app from history (0019), held for the session.
@@ -252,6 +268,15 @@ struct ReflectionChatView: View {
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         descriptor.fetchLimit = 5
         recentAttempts = (try? ctx.fetch(descriptor)) ?? []
+    }
+
+    /// Recent probe answers (any app), newest first — the `ProbeScheduler` rotates
+    /// away from what you were just asked (0025).
+    private func loadRecentSignals() {
+        var descriptor = FetchDescriptor<StateSignal>(
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        descriptor.fetchLimit = 12
+        recentSignals = (try? ctx.fetch(descriptor)) ?? []
     }
 
     private func append(_ message: ChatMessage) {
@@ -317,7 +342,98 @@ struct ReflectionChatView: View {
         convoHistory = reason.isEmpty ? [] : ["Me: \(reason)"]
         phase = .conversing
         if handleDistress(reasonText) { return }
-        runTurn(userText: reason.isEmpty ? nil : reason)
+        firstReason = reason.isEmpty ? nil : reason
+        beginProbesThenTree(tree: tree)
+    }
+
+    // MARK: Probe modules (0025) — weave a different little survey in each session
+
+    /// Schedule 0–2 rotated interlude probes (skipping any signal the tree itself
+    /// asks), then run them before the dialogue begins.
+    private func beginProbesThenTree(tree: DialogueTree) {
+        if !isDemo {
+            let settings = ProbeSettings.shared
+            let treeKeys = Set(tree.nodes.values.compactMap(\.probe).compactMap { ProbeCatalog.probe($0)?.signalKey })
+            var picked = ProbeScheduler.weave(
+                recentSignals: recentSignals,
+                hour: Calendar.current.component(.hour, from: Date()),
+                optedPackIds: settings.optedPackIds,
+                spice: settings.spice,
+                seed: sessionSeed)
+            picked.removeAll { treeKeys.contains($0.signalKey) }   // don't double-ask what the tree asks
+            probeQueue = picked
+        }
+        advanceInterludesOrTree()
+    }
+
+    /// Show the next scheduled interlude probe, or — when the queue is empty — start
+    /// the dialogue tree.
+    private func advanceInterludesOrTree() {
+        if !probeQueue.isEmpty {
+            activeProbeIsTreeNode = false
+            activeProbe = probeQueue.removeFirst()
+        } else {
+            activeProbe = nil
+            runTurn(userText: firstReason)
+        }
+    }
+
+    private func probeAnswered(_ answer: ProbeAnswer) {
+        guard let probe = activeProbe else { return }
+        logSignal(probe: probe, answer: answer, skipped: false)
+        if let label = answer.text {     // echo the answer as a user turn so it reads conversationally
+            append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
+                         text: label, actionKey: "probe:\(probe.id)", isSensitive: target.isSensitive))
+        }
+        if ProbeSettings.shared.writeToHealth, probe.signalKey == "mood", let v = answer.value {
+            Task { await StateOfMindBridge.logMood(valence01: v) }
+        }
+        finishProbe(value: answer.value)
+    }
+
+    private func probeSkipped() {
+        guard let probe = activeProbe else { return }
+        logSignal(probe: probe, answer: nil, skipped: true)
+        finishProbe(value: nil)
+    }
+
+    /// After a probe is answered or skipped: a tree-node probe value-routes the engine;
+    /// an interlude advances the queue (or starts the tree).
+    private func finishProbe(value: Double?) {
+        let isTree = activeProbeIsTreeNode
+        activeProbe = nil
+        if isTree { runProbeResolve(value: value) } else { advanceInterludesOrTree() }
+    }
+
+    private func logSignal(probe: Probe, answer: ProbeAnswer?, skipped: Bool) {
+        probesShown.append(probe.id)
+        guard !isDemo else { return }
+        let sig = StateSignal(attemptId: loggedAttempt?.id, key: probe.signalKey,
+                              value: answer?.value, text: answer?.text,
+                              kind: probe.kind.rawValue, packId: probe.packId,
+                              status: skipped ? SignalStatus.skipped : SignalStatus.answered)
+        ctx.insert(sig); sessionSignals.append(sig)
+        for ex in answer?.extras ?? [] {     // e.g. the mood meter's energy dimension
+            let e = StateSignal(attemptId: loggedAttempt?.id, key: ex.key, value: ex.value,
+                                kind: probe.kind.rawValue, packId: probe.packId)
+            ctx.insert(e); sessionSignals.append(e)
+        }
+        try? ctx.save()
+    }
+
+    /// Advance the engine after a tree-node probe — its value picks a value-route.
+    private func runProbeResolve(value: Double?) {
+        guard let eng = engine else { return }
+        let step = convoStep
+        generationTask?.cancel()
+        generationTask = Task {
+            thinking = true
+            try? await Task.sleep(for: .milliseconds(400))
+            let turn = eng.resolveProbe(value: value, step: step)
+            if Task.isCancelled { thinking = false; return }
+            thinking = false
+            deliver(turn, step: step, userSpoke: true)
+        }
     }
 
     /// Engine-independent safety hand-off (0020): if the user's free text reads as
@@ -337,6 +453,8 @@ struct ReflectionChatView: View {
     private func continueConversation(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
+        // If they'd rather type than tap a probe, dismiss it and just continue.
+        if activeProbe != nil { activeProbe = nil; probeQueue = [] }
         append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
                      text: t, isSensitive: target.isSensitive))
         journalIfLong(t)
@@ -363,23 +481,39 @@ struct ReflectionChatView: View {
                                       target: tgt, history: hist)
             if Task.isCancelled { thinking = false; return }
             thinking = false
-            guard let turn else {
-                canDeepen = false
-                lastSuggestedReplies = []
-                if userText != nil {     // tree exhausted but the user spoke — close gracefully
-                    if phase == .conversing { phase = .closing }
-                    appendAssistant("Thanks for naming that. Whenever you're ready, open \(tgt.displayName) — or just lock your phone and you're done.")
-                    promptFeeling()
-                }
-                return
+            deliver(turn, step: step, userSpoke: userText != nil)
+        }
+    }
+
+    /// Render the engine's turn: a plain text turn (bubble + chips), an interactive
+    /// **probe module** (an inline card, 0025), or — when exhausted — a graceful close.
+    private func deliver(_ turn: DirectorTurn?, step: Int, userSpoke: Bool) {
+        guard let turn else {
+            canDeepen = false
+            lastSuggestedReplies = []
+            if userSpoke {     // tree exhausted but the user engaged — close gracefully
+                if phase == .conversing { phase = .closing }
+                appendAssistant("Thanks for naming that. Whenever you're ready, open \(target.displayName) — or just lock your phone and you're done.")
+                promptFeeling()
             }
-            // Stamp treeId:nodeId so the transcript is replayable per node (0024).
-            appendAssistant(turn.message, actionKey: eng.location)
-            lastSuggestedReplies = turn.suggestedReplies
-            canDeepen = turn.canDeepen
+            return
+        }
+        if let pid = turn.module, let probe = ProbeCatalog.probe(pid) {   // a probe node
+            appendAssistant(turn.message, actionKey: "probe:\(pid)")
+            lastSuggestedReplies = []
+            canDeepen = false
             convoStep = step + 1
             convoHistory.append("AM: \(turn.message)")
+            activeProbeIsTreeNode = true
+            activeProbe = probe
+            return
         }
+        // Stamp treeId:nodeId so the transcript is replayable per node (0024).
+        appendAssistant(turn.message, actionKey: engine?.location)
+        lastSuggestedReplies = turn.suggestedReplies
+        canDeepen = turn.canDeepen
+        convoStep = step + 1
+        convoHistory.append("AM: \(turn.message)")
     }
 
     private func journalIfLong(_ text: String) {
@@ -413,8 +547,20 @@ struct ReflectionChatView: View {
     private func pickFeeling(_ emoji: String) {
         feeling = emoji
         feelingPromptActive = false
-        if let a = loggedAttempt { a.feeling = emoji; try? ctx.save() }   // backfill if already logged
+        if let a = loggedAttempt { a.feeling = emoji }
+        logEmojiFeeling(emoji)     // 0025 — the close feeling is also a mood signal in the corpus
+        try? ctx.save()
         appendAssistant("Noted — \(emoji). Thanks for marking it.")
+    }
+
+    /// The close feeling tap, generalized to a `ProbeKind.emoji` mood signal (0025).
+    private func logEmojiFeeling(_ emoji: String) {
+        guard !isDemo else { return }
+        let count = max(CheckInCatalog.moodEmojis.count - 1, 1)
+        let v = Double(CheckInCatalog.moodEmojis.firstIndex(of: emoji) ?? 0) / Double(count)
+        let sig = StateSignal(attemptId: loggedAttempt?.id, key: "mood", value: v, text: emoji,
+                              kind: ProbeKind.emoji.rawValue, packId: "mood")
+        ctx.insert(sig); sessionSignals.append(sig)
     }
 
     private func skipFeeling() { feelingPromptActive = false }
@@ -531,8 +677,12 @@ struct ReflectionChatView: View {
             a.treeId = engine?.treeId
             a.nodePath = engine?.nodePathString
             a.feeling = feeling
+            // 0025 — which probe modules were woven in this session.
+            a.probesShown = probesShown.isEmpty ? nil : probesShown.joined(separator: ",")
             ctx.insert(a)
             loggedAttempt = a
+            // Link any signals captured before the Attempt existed (probes run mid-session).
+            for s in sessionSignals where s.attemptId == nil { s.attemptId = a.id }
         }
         try? ctx.save()
     }
