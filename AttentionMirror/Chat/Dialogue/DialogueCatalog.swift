@@ -22,6 +22,12 @@ enum DialogueCatalog {
         for tree in all {
             if !seenIds.insert(tree.id).inserted { out.append("duplicate tree id '\(tree.id)'") }
             out.append(contentsOf: tree.issues())
+            // 0025 — every probe a node references must exist in the ProbeCatalog.
+            for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
+                if let pid = node.probe, ProbeCatalog.probe(pid) == nil {
+                    out.append("\(tree.id)/\(node.id): probe → unknown '\(pid)'")
+                }
+            }
         }
         return out
     }

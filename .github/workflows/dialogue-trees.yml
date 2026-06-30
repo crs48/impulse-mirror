@@ -8,12 +8,14 @@ on:
   pull_request:
     paths:
       - "AttentionMirror/Chat/Dialogue/**"
+      - "AttentionMirror/Probes/Probe.swift"
       - "scripts/dialogue-check/**"
       - ".github/workflows/dialogue-trees.yml"
   push:
     branches: [main]
     paths:
       - "AttentionMirror/Chat/Dialogue/**"
+      - "AttentionMirror/Probes/Probe.swift"
       - "scripts/dialogue-check/**"
 
 jobs:
@@ -31,6 +33,7 @@ jobs:
             AttentionMirror/Chat/Dialogue/Trees/YouTube.swift \
             AttentionMirror/Chat/Dialogue/DialogueCatalog.swift \
             AttentionMirror/Chat/Dialogue/DialogueMermaid.swift \
+            AttentionMirror/Probes/Probe.swift \
             scripts/dialogue-check/main.swift \
             -o "$RUNNER_TEMP/dialogue-check"
           "$RUNNER_TEMP/dialogue-check"

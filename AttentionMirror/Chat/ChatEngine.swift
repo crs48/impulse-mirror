@@ -10,6 +10,9 @@ struct DirectorTurn {
     var suggestedReplies: [String] = []
     /// Whether the engine has somewhere further to go — drives the "Go deeper" chip.
     var canDeepen: Bool = true
+    /// 0025 — when set, this turn renders an interactive **probe module** (by id)
+    /// inline instead of plain chips; the captured value can value-route the tree.
+    var module: String? = nil
 }
 
 /// The "assistant" behind the chat. After 0024 there is one implementation —

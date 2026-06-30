@@ -27,6 +27,7 @@ final class Attempt {
     var treeId: String?           // e.g. "instagram.bored.comparison"
     var nodePath: String?         // compact breadcrumb, e.g. "root>ofWhat>compare"
     var feeling: String?          // chosen mood emoji at close, if any
+    var probesShown: String?      // 0025 — comma-joined probe ids woven this session
 
     init(target: Target?,
          reasonId: UUID?,

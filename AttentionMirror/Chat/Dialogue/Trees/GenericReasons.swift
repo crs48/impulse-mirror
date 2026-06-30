@@ -162,10 +162,25 @@ enum GenericReasonTrees {
     // MARK: tired — winding down (body angle)
 
     static let tired = Tree(id: "generic.tired", reason: "tired", lens: .body) {
-        Node("root") {
-            Say("Winding down makes sense — a scroll can quietly wake the brain back up, though. Is it rest you're after, or a screen to point your eyes at?")
+        // 0025 — opens with an interactive **energy probe** that branches the tree on
+        // the captured value (the value-route demonstration).
+        Node("energyCheck") {
+            Say("Winding down makes sense — a scroll can quietly wake the brain back up, though. First, a quick read:")
+            Module("energy.batt")
+            RouteValue(0.0...0.4, goTo: "lowEnergy")
+            RouteValue(0.4...1.0, goTo: "okEnergy")
+            Deepen("okEnergy")
+        }
+        Node("lowEnergy") {
+            Say("Running low — and a feed can fake a second wind that costs you later. Rest, or a gentle wind-down?")
             Choice("Rest", goTo: "rest")
-            Choice("Just a screen", goTo: "screen")
+            Choice("Wind-down", goTo: "wind")
+            Deepen("wind")
+        }
+        Node("okEnergy") {
+            Say("Something left in the tank. Is this the screen you want, or just the nearest one?")
+            Choice("The one I want", goTo: nil)
+            Choice("Nearest one", goTo: "screen")
             Deepen("wind")
         }
         Node("rest") {

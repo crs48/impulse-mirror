@@ -34,6 +34,7 @@ targets:
         NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
+        NSHealthUpdateUsageDescription: Attention Mirror can optionally save your mood-meter answers to Apple Health as State of Mind — only if you turn it on.
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app

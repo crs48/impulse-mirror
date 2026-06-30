@@ -72,10 +72,34 @@ final class DialogueTreeEngine: ChatEngine {
         return node.deepen.map { .to($0) } ?? .exhausted
     }
 
+    /// Advance after an interactive **probe module** was answered (0025): the captured
+    /// value picks the first matching value-route, else the node's `deepen`; nil if
+    /// neither (graceful close). Default-routes through `deepen`, so a probe node that
+    /// declares no value-routes simply logs and continues.
+    func resolveProbe(value: Double?, step: Int) -> DirectorTurn? {
+        guard let node = tree.node(current) else { return nil }
+        let next: String? = {
+            if let v = value, let route = node.valueRoutes.first(where: { v >= $0.lo && v <= $0.hi }) {
+                return route.next
+            }
+            return node.deepen
+        }()
+        guard let nextId = next, let nextNode = tree.node(nextId) else { return nil }
+        current = nextId
+        path.append(nextId)
+        return present(nextNode, step: step)
+    }
+
     private func present(_ node: DialogueNode, step: Int) -> DirectorTurn {
-        DirectorTurn(message: phrasing(node, step: step),
-                     suggestedReplies: node.choices.map(\.label),   // the ONLY chips (+ agency menu)
-                     canDeepen: node.deepen != nil)
+        if let probe = node.probe {     // 0025 — render an interactive module instead of chips
+            return DirectorTurn(message: phrasing(node, step: step),
+                                suggestedReplies: [],
+                                canDeepen: false,
+                                module: probe)
+        }
+        return DirectorTurn(message: phrasing(node, step: step),
+                            suggestedReplies: node.choices.map(\.label),   // the ONLY chips (+ agency menu)
+                            canDeepen: node.deepen != nil)
     }
 
     /// Seeded pick from the node's variation pool, so repeats don't read identically.
