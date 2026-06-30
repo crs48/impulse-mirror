@@ -25,6 +25,8 @@ enum DialogueElement {
     case choice(label: String, next: String?)
     case route(keywords: [String], next: String)
     case deepen(String)
+    case probe(String)                                   // 0025
+    case valueRoute(lo: Double, hi: Double, next: String) // 0025
 }
 
 @resultBuilder
@@ -55,6 +57,15 @@ func Route(_ keywords: [String], goTo next: String) -> DialogueElement {
 /// Where "Go deeper" (and an unmatched free answer) lands — the no-dead-end branch.
 func Deepen(_ nodeId: String) -> DialogueElement { .deepen(nodeId) }
 
+/// Render an interactive **probe module** at this node (0025) — `id` is a `ProbeCatalog` id.
+/// (Named `Module` to avoid colliding with the `Probe` value type.)
+func Module(_ probeId: String) -> DialogueElement { .probe(probeId) }
+
+/// Branch on a probe's captured value: value in `range` → `goTo` (0025).
+func RouteValue(_ range: ClosedRange<Double>, goTo next: String) -> DialogueElement {
+    .valueRoute(lo: range.lowerBound, hi: range.upperBound, next: next)
+}
+
 // MARK: - Assemblers
 
 /// Assemble a node from its DSL body.
@@ -63,15 +74,20 @@ func Node(_ id: String, @DialogueNodeBuilder _ body: () -> [DialogueElement]) ->
     var choices: [DialogueNode.Choice] = []
     var routes: [DialogueNode.Route] = []
     var deepen: String?
+    var probe: String?
+    var valueRoutes: [DialogueNode.ValueRoute] = []
     for element in body() {
         switch element {
         case .prompts(let p):       prompts.append(contentsOf: p)
         case .choice(let l, let n): choices.append(.init(label: l, next: n))
         case .route(let k, let n):  routes.append(.init(keywords: k.map { $0.lowercased() }, next: n))
         case .deepen(let n):        deepen = n
+        case .probe(let pid):       probe = pid
+        case .valueRoute(let lo, let hi, let n): valueRoutes.append(.init(lo: lo, hi: hi, next: n))
         }
     }
-    return DialogueNode(id: id, prompts: prompts, choices: choices, routes: routes, deepen: deepen)
+    return DialogueNode(id: id, prompts: prompts, choices: choices, routes: routes,
+                        deepen: deepen, probe: probe, valueRoutes: valueRoutes)
 }
 
 /// Assemble a tree. The **first** node is the entry.

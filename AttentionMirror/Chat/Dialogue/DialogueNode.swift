@@ -17,6 +17,12 @@ struct DialogueNode: Identifiable, Hashable {
     let routes: [Route]
     /// Where an unmatched free answer (or "Go deeper") goes; nil = nowhere further.
     let deepen: String?
+    /// 0025 — an interactive **probe module** id (`ProbeCatalog`). When set, this node
+    /// renders the module instead of plain chips; the captured value drives `valueRoutes`.
+    let probe: String?
+    /// 0025 — numeric routing for a probe answer: the first range that contains the
+    /// captured value picks `next`; otherwise the node falls back to `deepen`.
+    let valueRoutes: [ValueRoute]
 
     /// A tappable reply baked into the tree. `next == nil` is a leaf — tapping it
     /// ends the tree and hands back to the menu of agency.
@@ -29,13 +35,21 @@ struct DialogueNode: Identifiable, Hashable {
         let keywords: [String]   // lowercased substrings, any-match
         let next: String
     }
+    /// A probe value-route: value in `[lo, hi)` → `next`.
+    struct ValueRoute: Hashable {
+        let lo: Double
+        let hi: Double
+        let next: String
+    }
 
     /// A terminal reflection: nothing tappable leads onward and there's no deepen.
-    var isLeaf: Bool { deepen == nil && choices.allSatisfy { $0.next == nil } && routes.isEmpty }
+    var isLeaf: Bool {
+        deepen == nil && choices.allSatisfy { $0.next == nil } && routes.isEmpty && valueRoutes.isEmpty
+    }
 
     /// Every node id this node can reach in a single hop (for reachability analysis).
     var outgoing: [String] {
-        choices.compactMap(\.next) + routes.map(\.next) + (deepen.map { [$0] } ?? [])
+        choices.compactMap(\.next) + routes.map(\.next) + valueRoutes.map(\.next) + (deepen.map { [$0] } ?? [])
     }
 }
 
@@ -92,6 +106,9 @@ struct DialogueTree: Identifiable, Hashable {
             }
             for r in n.routes where !ids.contains(r.next) {
                 out.append("\(id)/\(n.id): route → missing '\(r.next)'")
+            }
+            for v in n.valueRoutes where !ids.contains(v.next) {
+                out.append("\(id)/\(n.id): value-route → missing '\(v.next)'")
             }
             if let d = n.deepen, !ids.contains(d) {
                 out.append("\(id)/\(n.id): deepen → missing '\(d)'")
