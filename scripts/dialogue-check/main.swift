@@ -12,6 +12,7 @@
 //             AttentionMirror/Chat/Dialogue/Trees/*.swift \
 //             AttentionMirror/Chat/Dialogue/DialogueCatalog.swift \
 //             AttentionMirror/Chat/Dialogue/DialogueMermaid.swift \
+//             AttentionMirror/Probes/Probe.swift \
 //             scripts/dialogue-check/main.swift -o /tmp/dialogue-check && /tmp/dialogue-check
 
 import Foundation
