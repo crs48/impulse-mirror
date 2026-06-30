@@ -381,10 +381,12 @@ struct ReflectionChatView: View {
     private func probeAnswered(_ answer: ProbeAnswer) {
         guard let probe = activeProbe else { return }
         logSignal(probe: probe, answer: answer, skipped: false)
-        if let label = answer.text {     // echo the answer as a user turn so it reads conversationally
-            append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
-                         text: label, actionKey: "probe:\(probe.id)", isSensitive: target.isSensitive))
-        }
+        // Persist the answer as a labeled inline card — the transcript shows *what you
+        // logged* ("Energy · 2/5" + a mini meter), not a bare number (0025).
+        let label = answer.text ?? answer.value.map { "\(Int($0 * 100))%" } ?? "logged"
+        append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.probe,
+                     text: label, actionKey: "probe:\(probe.id)", value: answer.value,
+                     isSensitive: target.isSensitive))
         if ProbeSettings.shared.writeToHealth, probe.signalKey == "mood", let v = answer.value {
             Task { await StateOfMindBridge.logMood(valence01: v) }
         }
