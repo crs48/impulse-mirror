@@ -1,13 +1,15 @@
 import SwiftUI
 import SwiftData
 
-/// Curate the **tracked apps** (0016): the set that the in-moment picker
-/// ([`WhichAppView`](../Reflection/WhichAppView.swift)) offers and the mirror charts.
+/// Curate the **tracked apps** (0016/0024): the set the mirror charts and that each
+/// gets its own generated per-app action.
 ///
-/// Tapping a row toggles tracking. Turning an app **off is soft** — its row and all
-/// its history are kept, it just stops being offered; turning it back on restores it
-/// instantly. Common apps come from [`SchemeRegistry`](../Core/SchemeRegistry.swift)
-/// (one tap to start tracking); anything else is added via `AddTargetView`.
+/// Tapping a row tracks the app if needed and routes into its setup card
+/// ([`AppSetupView`](../Help/SetupGuide.swift)) — tracking leads into setup, it isn't
+/// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
+/// just drops from the mirror and its generated action goes away; re-tracking restores
+/// it. Common apps come from [`SchemeRegistry`](../Core/SchemeRegistry.swift); anything
+/// else is added via `AddTargetView`.
 ///
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
@@ -15,12 +17,13 @@ struct TrackedAppsView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var showingAdd = false
+    @State private var setupTarget: Target?
 
     var body: some View {
         Form {
             Section {
                 ForEach(rows) { row in
-                    Button { toggle(row) } label: {
+                    Button { open(row) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: row.symbol)
                                 .frame(width: 28)
@@ -28,16 +31,19 @@ struct TrackedAppsView: View {
                             Text(row.name)
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Image(systemName: row.isTracked ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(row.isTracked ? Color.accentColor : Color.secondary.opacity(0.4))
+                            status(row)
                         }
                     }
-                    .accessibilityAddTraits(row.isTracked ? [.isSelected] : [])
+                    .swipeActions {
+                        if row.isTracked {
+                            Button("Untrack", role: .destructive) { untrack(row) }
+                        }
+                    }
                 }
             } header: {
-                Text("Tap to track or untrack")
+                Text("Tap an app to set it up or test it")
             } footer: {
-                Text("Untracking keeps your history — the app just stops appearing in the picker, and you can turn it back on anytime. Add these same apps to your one Shortcuts automation so they trigger a reflection.")
+                Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
             }
 
             Section {
@@ -52,7 +58,36 @@ struct TrackedAppsView: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
         .sheet(isPresented: $showingAdd) {
-            AddTargetView(nextSortOrder: targets.count)
+            AddTargetView(nextSortOrder: targets.count) { setupTarget = $0 }
+        }
+        .sheet(item: $setupTarget) { target in
+            NavigationStack {
+                AppSetupView(target: target) { setupTarget = nil }
+                    .navigationTitle("Set up \(target.displayName)")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+                    }
+            }
+        }
+    }
+
+    /// Data-driven per-app status (0024): a "Test" chip until the automation fires,
+    /// then "✓ working". Untracked apps show an add affordance.
+    @ViewBuilder
+    private func status(_ row: Row) -> some View {
+        if !row.isTracked {
+            Image(systemName: "plus.circle").foregroundStyle(.secondary)
+        } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
+            Label("Working", systemImage: "checkmark.seal.fill")
+                .labelStyle(.titleAndIcon)
+                .font(.caption).foregroundStyle(.green)
+        } else {
+            Text("Test")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .foregroundStyle(Color.accentColor)
         }
     }
 
@@ -92,17 +127,32 @@ struct TrackedAppsView: View {
         return result
     }
 
-    private func toggle(_ row: Row) {
+    /// Tap: track the app if needed, (re)generate its per-app action, then route into
+    /// its setup card — tracking must lead into setup, not just flip a checkmark (0024).
+    private func open(_ row: Row) {
+        let target: Target
         if let t = row.target {
-            t.isTracked.toggle()                 // soft — keeps history either way
+            if !t.isTracked { t.isTracked = true }
+            target = t
         } else {
             // First time tracking a known app: create its target.
-            let target = Target(displayName: row.name,
-                                urlScheme: row.scheme,
-                                sfSymbol: row.symbol,
-                                sortOrder: targets.count)
+            target = Target(displayName: row.name,
+                            urlScheme: row.scheme,
+                            sfSymbol: row.symbol,
+                            sortOrder: targets.count)
             ctx.insert(target)
         }
         try? ctx.save()
+        AppShortcutsRefresher.refresh()   // generated actions now include this app
+        setupTarget = target
+    }
+
+    /// Soft untrack — keeps the row + history, drops the app from the picker and its
+    /// generated action.
+    private func untrack(_ row: Row) {
+        guard let t = row.target else { return }
+        t.isTracked = false
+        try? ctx.save()
+        AppShortcutsRefresher.refresh()
     }
 }

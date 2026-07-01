@@ -2,24 +2,36 @@ import SwiftUI
 import SwiftData
 
 /// Add a *custom* target app — name + URL scheme + SF Symbol. Common apps live in
-/// `TrackedAppsView` (one-tap tracking); this is the form for anything not listed.
+/// `TrackedAppsView`/onboarding (one-tap to add); this is the form for anything not
+/// listed. The scheme is optional (0024): it only powers the return trip, so an app
+/// without one still reflects — it just can't auto-return. We suggest a scheme from
+/// the typed name and let the user test it before saving.
 struct AddTargetView: View {
     let nextSortOrder: Int
+    /// Handed the created target so the caller can route into its setup (0024).
+    var onSaved: ((Target) -> Void)? = nil
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     @State private var name = ""
     @State private var scheme = ""
     @State private var symbol = "app.dashed"
     @State private var isSensitive = false
 
+    /// A scheme we recognize for the typed name (the hard part of adding a custom app).
+    private var suggestedScheme: String? {
+        guard scheme.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return SchemeRegistry.suggestScheme(forName: name)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("Name", text: $name)
-                    TextField("URL scheme (e.g. instagram://)", text: $scheme)
+                    TextField("URL scheme (optional, e.g. instagram://)", text: $scheme)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     TextField("SF Symbol", text: $symbol)
@@ -28,7 +40,31 @@ struct AddTargetView: View {
                 } header: {
                     Text("Details")
                 } footer: {
-                    Text("The URL scheme is how we send you back to the app after you choose to open it.")
+                    Text("The URL scheme sends you back to the app after you choose to open it. Leave it blank if you don't know it — the reflection still works, you just won't be sent back automatically.")
+                }
+
+                if let suggestion = suggestedScheme {
+                    Section {
+                        Button {
+                            scheme = suggestion
+                        } label: {
+                            Label("Use “\(suggestion)”", systemImage: "wand.and.stars")
+                        }
+                    } footer: {
+                        Text("We recognize \(name.trimmingCharacters(in: .whitespaces)) — tap to fill its known scheme.")
+                    }
+                }
+
+                if !SchemeRegistry.normalize(scheme).isEmpty {
+                    Section {
+                        Button {
+                            if let url = URL(string: SchemeRegistry.normalize(scheme)) { openURL(url) }
+                        } label: {
+                            Label("Test return", systemImage: "arrow.uturn.left")
+                        }
+                    } footer: {
+                        Text("Opens the app now so you can confirm this scheme works. Come back here after.")
+                    }
                 }
 
                 Section {
@@ -56,9 +92,9 @@ struct AddTargetView: View {
         }
     }
 
+    /// A name is enough (0024) — the scheme is optional.
     private var isValid: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !SchemeRegistry.normalize(scheme).isEmpty
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func save() {
@@ -71,6 +107,8 @@ struct AddTargetView: View {
         )
         ctx.insert(target)
         try? ctx.save()
+        AppShortcutsRefresher.refresh()   // regenerate per-app actions to include this app
         dismiss()
+        onSaved?(target)
     }
 }

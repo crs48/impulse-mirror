@@ -34,7 +34,9 @@ final class OnboardingState {
     }
 
     enum Step: Int, CaseIterable {
-        case welcome, demo, pickApp, automation, liveTest, done
+        // One per-app setup step (0024): pick an app, then set up + test its automation
+        // in a single reusable surface (AppSetupView).
+        case welcome, demo, pickApp, setup, done
 
         var progress: Double { Double(rawValue + 1) / Double(Step.allCases.count) }
     }

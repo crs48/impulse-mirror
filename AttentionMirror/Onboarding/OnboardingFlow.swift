@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import UIKit
 
 /// First-run onboarding (0011): demo-first aha → pick an app → guided Shortcuts
 /// setup → live test (return-detected) → celebrate → land on data.
@@ -54,13 +53,10 @@ struct OnboardingFlow: View {
                 onboarding.setupTargetId = target.id
                 onboarding.advance()
             }
-        case .automation:
+        case .setup:
             if let target = setupTarget {
-                AutomationStep(target: target) { onboarding.advance() }
-            } else { missingTarget }
-        case .liveTest:
-            if let target = setupTarget {
-                LiveTestStep(target: target) { onboarding.advance() }
+                // The same per-app setup+test surface used by the add-app-later flow (0024).
+                AppSetupView(target: target) { onboarding.advance() }
             } else { missingTarget }
         case .done:
             DoneStep { onboarding.finish() }
@@ -163,8 +159,13 @@ private struct DemoStep: View {
     static let demoTarget = Target(displayName: "Instagram", urlScheme: "instagram://", sfSymbol: "camera")
 }
 
+/// Connect the first app — the *same* add-app flow used later (0024): pick from the
+/// known list or add a custom app; either way we create its `Target`, regenerate the
+/// per-app actions, and hand it back so the setup step can teach + test it.
 private struct PickAppStep: View {
+    @Environment(\.modelContext) private var ctx
     @Query(sort: \Target.sortOrder) private var targets: [Target]
+    @State private var showingCustom = false
     var onPick: (Target) -> Void
 
     var body: some View {
@@ -176,92 +177,51 @@ private struct PickAppStep: View {
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(.secondary)
 
-            List(targets) { target in
-                Button { onPick(target) } label: {
-                    HStack {
-                        Label(target.displayName, systemImage: target.sfSymbol)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            List {
+                ForEach(SchemeRegistry.grouped, id: \.category) { group in
+                    Section(group.category.title) {
+                        ForEach(group.entries) { entry in
+                            Button { pick(entry) } label: {
+                                HStack {
+                                    Label(entry.name, systemImage: entry.symbol)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button { showingCustom = true } label: {
+                        Label("Add a custom app", systemImage: "plus")
                     }
                 }
             }
             .listStyle(.insetGrouped)
         }
-    }
-}
-
-private struct AutomationStep: View {
-    let target: Target
-    var onDone: () -> Void
-
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(spacing: 0) {
-            List {
-                Section {
-                    Text("One-time setup for \(target.displayName)")
-                        .font(.system(.headline, design: .rounded))
-                    Text("iOS can't create this automation for us, so here are the exact steps. It takes about a minute.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("In the Shortcuts app") {
-                    // Reuses the visual SetupGuide (0014); defaults to the simpler
-                    // one-automation-for-many-apps flow (0013).
-                    SetupGuide(appName: target.displayName)
-                }
-                Section {
-                    Button {
-                        UIPasteboard.general.string = target.displayName
-                    } label: {
-                        Label("Copy “\(target.displayName)”", systemImage: "doc.on.doc")
-                    }
-                    Button {
-                        if let url = URL(string: "shortcuts://") { openURL(url) }
-                    } label: {
-                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
-                    }
-                }
-            }
-            Button(action: onDone) {
-                Text("I created it — let's test it")
-                    .frame(maxWidth: .infinity).padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .padding()
-        }
-    }
-}
-
-private struct LiveTestStep: View {
-    let target: Target
-    var onSuccess: () -> Void
-
-    @Environment(\.scenePhase) private var scenePhase
-
-    var body: some View {
-        OnboardingScaffold(
-            title: "Now open \(target.displayName)",
-            subtitle: "Tap its icon on your Home Screen. Attention Mirror should pop up and ask why you're opening it. Answer, then come back here.",
-            systemImage: "hand.tap"
-        ) {
-            VStack(spacing: 10) {
-                ProgressView()
-                Text("Waiting for your first reflection…")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button("It worked — I see it") { checkFired() }
-                    .font(.subheadline)
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { checkFired() }
+        .sheet(isPresented: $showingCustom) {
+            AddTargetView(nextSortOrder: targets.count) { onPick($0) }
         }
     }
 
-    private func checkFired() {
-        if AutomationVerification.hasFired(targetId: target.id)
-            || AutomationVerification.hasAnyFired() { onSuccess() }
+    /// Create (or reuse) the target for a known app, refresh the generated actions,
+    /// then proceed to its setup.
+    private func pick(_ entry: SchemeRegistry.Entry) {
+        let scheme = SchemeRegistry.normalize(entry.scheme)
+        if let existing = targets.first(where: { $0.urlScheme == scheme }) {
+            existing.isTracked = true
+            try? ctx.save()
+            AppShortcutsRefresher.refresh()
+            onPick(existing)
+            return
+        }
+        let target = Target(displayName: entry.name, urlScheme: scheme,
+                            sfSymbol: entry.symbol, sortOrder: targets.count)
+        ctx.insert(target)
+        try? ctx.save()
+        AppShortcutsRefresher.refresh()
+        onPick(target)
     }
 }
 
@@ -270,7 +230,7 @@ private struct DoneStep: View {
     var body: some View {
         OnboardingScaffold(
             title: "You did it.",
-            subtitle: "Your first reflection is logged. Open your apps like normal — Attention Mirror will quietly build a picture of your attention that you can look back on anytime.",
+            subtitle: "Your first reflection is logged. Add more apps anytime — each takes about 30 seconds to connect. Open your apps like normal and Attention Mirror will quietly build a picture of your attention.",
             systemImage: "checkmark.seal.fill"
         ) {
             Button(action: onFinish) {
