@@ -483,11 +483,11 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
 ## Implementation Checklist
 
 **Phase 1 — widgets & variety (current DSL, ships fun first)**
-- [ ] Extract a `ProbeWidgetRegistry` from the `ProbeCard` switch and the
+- [x] Extract a `ProbeWidgetRegistry` from the `ProbeCard` switch and the
       `AnsweredProbeBubble` display map (one table: kind → card + bubble label/icon).
-- [ ] Add `EmotionWheelCard` (+ `ProbeKind.emotionWheel`, `ProbeCatalog` row) —
+- [x] Add `EmotionWheelCard` (+ `ProbeKind.emotionWheel`, `ProbeCatalog` row) —
       captures valence + arousal + a named feeling.
-- [ ] Add `BodyMapCard`, `ThisOrThatCard`, `BreathPacerCard`, `CommitDialCard`
+- [x] Add `BodyMapCard`, `ThisOrThatCard`, `BreathPacerCard`, `CommitDialCard`
       (each a one-tap μEMA; register each; add catalog rows + packs).
 - [ ] Weighted + avoid-last-seen `Say` variation in `DialogueTreeEngine.phrasing`
       (per-session recent-phrasing memory; keep it seeded/deterministic).
