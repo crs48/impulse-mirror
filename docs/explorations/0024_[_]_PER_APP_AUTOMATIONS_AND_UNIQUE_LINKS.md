@@ -124,7 +124,7 @@ win while crushing the up-front cost.
 | Container | [`ReflectionContainer.swift`](../../AttentionMirror/Reflection/ReflectionContainer.swift) | hosts chooser when `targetId == nil` | Drop the `nil` branch |
 | Cooldown | [`ReflectCooldown.swift`](../../AttentionMirror/Core/ReflectCooldown.swift) | per-app + `…Any()` variants | Drop `shouldReflectAny`/`stampAny` |
 | Verify | [`AutomationVerification.swift`](../../AttentionMirror/Core/AutomationVerification.swift) | per-target + `…Any` variants | Drop `…Any`; per-app is the only mode |
-| Setup guide | [`SetupGuide.swift`](../../AttentionMirror/Help/SetupGuide.swift) | `multiApp` flag toggles two scripts | Remove `multiApp`; per-app only, refreshed steps |
+| Setup guide | [`SetupGuide.swift`](../../AttentionMirror/Help/SetupGuide.swift) | `multiApp` flag toggles two scripts | Drop `SetupGuide`/`SetupStepCard` entirely; `AppSetupView` shows a **one-line instruction** naming the action |
 | Onboarding | [`OnboardingFlow.swift`](../../AttentionMirror/Onboarding/OnboardingFlow.swift) | pickApp → automation → liveTest (one app) | Mostly intact; it's already per-app |
 | Apps list | [`TrackedAppsView.swift`](../../AttentionMirror/Targets/TrackedAppsView.swift) | toggle tracking | Add per-app **setup status + setup entry** (tracking routes into the setup card) |
 | Add custom | [`AddTargetView.swift`](../../AttentionMirror/Targets/AddTargetView.swift) | name + scheme + symbol | Add **scheme-discovery suggestions** + **test-return**; optional scheme |
@@ -306,9 +306,9 @@ flowchart LR
    **"Ask Each Time"**, which iOS resolves with its own picker *before* we run. (An
    in-chat disambiguation was built and then removed: iOS owns the empty-field case, so
    it can't be routed to our UI without dropping the settable field — see below.)
-2. **Rewrite the per-app setup script** in `SetupGuide`: Add Action → search
-   "Reflect Before Opening" → **tap its App field → choose the app** (the step that
-   matters) → Ask Before Running off. With copy-app-name + open-Shortcuts buttons.
+2. **Keep setup minimal.** No step-by-step guide — `AppSetupView` shows a single line
+   ("add an automation for X in Shortcuts, run the **Reflect Before Opening** action,
+   set its App to X"), plus Open Shortcuts, copy-app-name, and the live Test section.
 3. **Make the action's App field settable, and don't publish a fieldless twin.** Add
    a `parameterSummary` (`Summary("Reflect before opening \(\.$target)")`) so the
    optional App parameter shows as an editable field; have
@@ -418,7 +418,7 @@ mental model, no special-casing the first app.
 flowchart LR
     subgraph One["The one add-app flow (onboarding == add-later)"]
         P["Pick from known list / add custom"] --> G["Insert Target (tracked)"]
-        G --> S["AppSetupView: guided steps<br/>+ Open Shortcuts"]
+        G --> S["AppSetupView: one-line instruction<br/>+ Open Shortcuts"]
         S --> T["Test → open app → ✓ working"]
     end
 ```
@@ -426,15 +426,16 @@ flowchart LR
 - **`SeedData` seeds no targets.** Keep the reasons seed; drop `starterTargets`
   entirely. First launch → empty apps list → onboarding drives the first add through
   the shared flow. "Tracked" therefore always means "the user chose it."
-- **Extract a reusable `AppSetupView(target:)`** = `SetupGuide` steps + "Open
+- **Extract a reusable `AppSetupView(target:)`** = a one-line instruction + "Open
   Shortcuts" + the Test/verify affordance. `OnboardingFlow` (its automation+liveTest
   steps) and the add-later flow both embed it — one surface, no drift.
 - **`PickAppStep` shows the known-apps list** (from `SchemeRegistry`) + "add custom",
   not a query of existing targets (there are none). Selecting inserts the `Target`, so
   the app is a choice in the action's App-field picker.
-- **The setup card teaches the App-field step.** `SetupGuide` says: Add Action →
-  "Reflect Before Opening" → **tap its App field → choose the app**. That binding is
-  the whole point (there's no pre-named action, and iOS doesn't pass the trigger app).
+- **The setup card names the action + App-field step in one line.** `AppSetupView`:
+  "add an automation for X, run **Reflect Before Opening**, set its App to X." That
+  binding is the whole point (there's no pre-named action, and iOS doesn't pass the
+  trigger app).
 - **Tracking must lead into setup, not just flip a checkmark.** Today
   `TrackedAppsView.toggle()` inserts a `Target` and stops — in this model that's a
   tracked app with **no automation**, invisible breakage. Route into `AppSetupView`
@@ -550,12 +551,12 @@ enum DeepLinkRouter {
 - [x] **Remove the `AppShortcutsProvider`** (and the `updateAppShortcutParameters`
       refresh calls) — the raw App Intent appears in Add Action; the provider's
       suggestion had no editable field. *(Superseded the parameterized-shortcut plan.)*
-- [x] Rewrite `SetupGuide` to per-app steps whose key step is **tap the action's App
-      field → choose the app**, with copy-name + open-Shortcuts buttons.
+- [x] Drop the step-by-step `SetupGuide`; `AppSetupView` shows a **one-line
+      instruction** naming the action + the set-App step, with copy-name + open-Shortcuts.
 - [x] **`SeedData` seeds no targets** (keep reasons); drop `starterTargets`. Empty
       apps list on first launch → onboarding adds the first app via the shared flow.
-- [x] Extract a reusable **`AppSetupView(target:)`** (`SetupGuide` + open-Shortcuts +
-      Test/verify); onboarding *and* the add-later flow embed the same view.
+- [x] Extract a reusable **`AppSetupView(target:)`** (one-line instruction +
+      open-Shortcuts + Test/verify); onboarding *and* the add-later flow embed the same view.
 - [x] `OnboardingFlow`: `PickAppStep` shows the **known-apps list + add-custom** (no
       target query); selecting inserts a `Target`; the setup card teaches the App-field
       step; `DoneStep` sets the "~30s per app" expectation.
