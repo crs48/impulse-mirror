@@ -27,12 +27,15 @@
 > search "Reflect Before Opening" → set its App**. `suggestedEntities()` (tracked apps)
 > fills that field's picker. Everything else in the recommendation stands.
 >
-> **Final decision on the ambiguous case.** The App parameter is **required**. A
-> per-app automation either sets the App field or leaves it on Shortcuts'
-> **"Ask Each Time"** (which iOS resolves with its own picker before we run). There is
-> **no in-app disambiguation** — an in-chat "which app?" turn was built and then
-> removed, because iOS owns the empty/"Ask Each Time" case and it can't be handed to
-> our UI without giving up the settable App field (the same mechanism does both).
+> **The no-app case.** The App parameter is **optional**, with a **conditional
+> summary** (`hasNoValue` branch) so an untouched field stays `nil` rather than
+> defaulting to Shortcuts' "Ask Each Time" (whether that fully suppresses "Ask Each
+> Time" on a given iOS is device-only). When `perform()` gets `nil`, we foreground a
+> **"Finish setup" picker** — a message that the automation's App isn't set, plus a
+> pick-the-app list so the user can still reflect this time (with Open Shortcuts to fix
+> it). An any-window cooldown guards the deep-link-back re-fire from looping. (Note:
+> if a user *explicitly* selects "Ask Each Time", iOS still shows its own picker — we
+> can't remove that option, only avoid it being the default.)
 
 ## Problem Statement
 
@@ -115,14 +118,14 @@ win while crushing the up-front cost.
 
 | Piece | File | Role today | Change |
 |---|---|---|---|
-| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Make `target` **required** — the App field, or Shortcuts' "Ask Each Time" (iOS resolves it). No in-app no-app case |
+| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep **optional** + conditional summary; `nil` → foreground the **"Finish setup" app picker** |
 | Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | `suggestedEntities()` returns the **tracked** apps → fills the action's **App-field picker** |
 | Action visibility | `ReflectBeforeOpeningIntent.swift` | no `parameterSummary` → App field hidden | **Add `parameterSummary`** ("Reflect before opening \[App]") so the field is settable |
 | App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` provider | **Remove the provider** — its fieldless suggestion was the trap; the raw action already appears in Add Action |
 | Chooser | [`WhichAppView.swift`](../../AttentionMirror/Reflection/WhichAppView.swift) | the screen to delete | **Remove** |
 | Router | [`ReflectionRouter.swift`](../../AttentionMirror/Reflection/ReflectionRouter.swift) | `begin(targetId:)` + `beginUnknown()` | Drop `beginUnknown()` |
 | Container | [`ReflectionContainer.swift`](../../AttentionMirror/Reflection/ReflectionContainer.swift) | hosts chooser when `targetId == nil` | Drop the `nil` branch |
-| Cooldown | [`ReflectCooldown.swift`](../../AttentionMirror/Core/ReflectCooldown.swift) | per-app + `…Any()` variants | Drop `shouldReflectAny`/`stampAny` |
+| Cooldown | [`ReflectCooldown.swift`](../../AttentionMirror/Core/ReflectCooldown.swift) | per-app + `…Any()` variants | Keep per-app; keep `shouldReflectAny`/`stampAny` for the no-app picker loop-guard |
 | Verify | [`AutomationVerification.swift`](../../AttentionMirror/Core/AutomationVerification.swift) | per-target + `…Any` variants | Drop `…Any`; per-app is the only mode |
 | Setup guide | [`SetupGuide.swift`](../../AttentionMirror/Help/SetupGuide.swift) | `multiApp` flag toggles two scripts | Drop `SetupGuide`/`SetupStepCard` entirely; `AppSetupView` shows a **one-line instruction** naming the action |
 | Onboarding | [`OnboardingFlow.swift`](../../AttentionMirror/Onboarding/OnboardingFlow.swift) | pickApp → automation → liveTest (one app) | Mostly intact; it's already per-app |
@@ -299,13 +302,12 @@ flowchart LR
 
 ### Concrete steps
 
-1. **Remove the multi-app layer.** Delete `WhichAppView`, the old `shouldReflectAny`/
-   `stampAny`, `recordAnyFired`/`hasAnyFired`, and `SetupGuide.multiApp`. Make the
-   intent's `target` **required** — there is no in-app ambiguous/no-app case. Either
-   the automation sets the action's App field, or the user leaves it on Shortcuts'
-   **"Ask Each Time"**, which iOS resolves with its own picker *before* we run. (An
-   in-chat disambiguation was built and then removed: iOS owns the empty-field case, so
-   it can't be routed to our UI without dropping the settable field — see below.)
+1. **Remove the multi-app layer.** Delete `WhichAppView`, `recordAnyFired`/
+   `hasAnyFired`, and `SetupGuide.multiApp`. Keep the intent's `target` **optional**
+   with a conditional summary (so an untouched field stays `nil`, not "Ask Each Time").
+   When `perform()` gets `nil`, foreground the **"Finish setup" picker** (`AppPickerView`)
+   — a message that the App isn't set plus a pick-the-app list — guarded by the
+   any-window cooldown so the deep-link-back re-fire doesn't loop.
 2. **Keep setup minimal.** No step-by-step guide — `AppSetupView` shows a single line
    ("add an automation for X in Shortcuts, run the **Reflect Before Opening** action,
    set its App to X"), plus Open Shortcuts, copy-app-name, and the live Test section.
@@ -472,7 +474,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var parameterSummary: some ParameterSummary {
         Summary("Reflect before opening \(\.$target)")
     }
-    // target is REQUIRED — perform() always has a concrete app; no no-app branch.
+    // perform(): guard let target else { foreground AppPickerView }; else reflect.
 }
 
 // suggestedEntities fills the App-field PICKER (not generation) with tracked apps.
@@ -545,12 +547,12 @@ enum DeepLinkRouter {
 - [x] **VERIFIED ON DEVICE:** a per-app "Is Opened" automation with the action's App
       field set fires the reflection with the correct app. (Tap-Open → return-without-
       loop: worth one more eyeball, but the mechanism/cooldown is unchanged.)
-- [x] Remove multi-app layer: `WhichAppView` picker, `shouldReflectAny`/`stampAny`,
-      `recordAnyFired`/`hasAnyFired`, `SetupGuide.multiApp`. (`beginUnknown` →
-      `beginUnknown`/`beginUnlinked` both removed.)
-- [x] Make the intent's `target` **required** — no in-app ambiguous/no-app case. The
-      only "which app?" path is Shortcuts' "Ask Each Time" (iOS resolves it). (An
-      in-chat disambiguation was built then removed — iOS owns the empty-field case.)
+- [x] Remove multi-app layer: `WhichAppView`, `recordAnyFired`/`hasAnyFired`,
+      `SetupGuide.multiApp`, `beginUnknown`. (`ReflectCooldown`'s `…Any()` kept — reused
+      for the no-app picker's loop guard.)
+- [x] Keep the intent's `target` **optional** + conditional summary; `nil` → foreground
+      the **"Finish setup" picker** (`AppPickerView`: incomplete-setup message + pick-the-
+      app list + Open Shortcuts), guarded by the any-window cooldown.
 - [x] Add a **`parameterSummary`** so the action's App field is a visible, settable
       field; point `suggestedEntities()` at the **tracked** targets to fill its picker.
 - [x] **Remove the `AppShortcutsProvider`** (and the `updateAppShortcutParameters`
