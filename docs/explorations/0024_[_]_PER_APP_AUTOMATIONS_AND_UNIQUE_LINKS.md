@@ -357,6 +357,67 @@ flowchart TD
   arbitrary schemes (needs `LSApplicationQueriesSchemes`, capped at 50), hence the
   open-and-confirm test.
 
+### Onboarding & add-app-later flow
+
+The runtime-generation model changes *when* things must happen: an app's action
+only exists **after** its `Target` is inserted **and** `updateAppShortcutParameters()`
+runs. Both flows have to respect that ordering, and "add an app" now implies "set up
+its automation" — a step neither flow does today.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Untracked
+    Untracked --> Tracked: user adds/tracks app → insert Target + refreshAppShortcuts()
+    Tracked --> Verified: automation created + app opened once (hasFired)
+    Tracked --> Tracked: ⚠ "not verified yet — open it once"
+    Verified --> Tracked: untrack (soft; action removed, history kept)
+    note right of Tracked
+        Action "Reflect before opening X" now
+        exists in Shortcuts. Guided setup card
+        + verify is offered right here.
+    end note
+```
+
+**Onboarding (`OnboardingFlow`):**
+
+- **Pick from the user's *real* apps, not the 2 seeded ones.** Reframe `PickAppStep`
+  to show the known-apps list (like `TrackedAppsView`) so the app they connect first
+  is one they actually over-use. Selecting it **tracks it + refreshes shortcuts**, so
+  its generated action exists by the time they reach the automation step.
+- **Generate before teaching.** Call `refreshAppShortcuts()` on pick (and after
+  `SeedData`), so `AutomationStep` can tell them to search for the *ready-made*
+  "Reflect before opening \<app\>" action — which only appears once generated. Keep
+  an M2 line ("or add *Reflect Before Opening* and set the app") in case indexing lags.
+- **`AutomationStep` copy** shifts from "set the action's App to X" (M2) to "add the
+  action **already named for X**" (M1). The copy-app-name button becomes secondary
+  (there's no parameter to type in M1). Match the *actual* generated label once
+  verified on device.
+- `LiveTestStep` is already per-app; just drop its `hasAnyFired()` fallback.
+- **`DoneStep` sets expectations:** "Add more apps anytime — each takes ~30 seconds to
+  connect." That's the honest trade for killing the in-the-moment chooser.
+
+**Add-app-later (`TrackedAppsView` + `AddTargetView`):**
+
+- **Tracking must lead into setup, not just flip a checkmark.** Today `toggle()`
+  inserts a `Target` and stops. In the new model that yields a tracked app with **no
+  automation** — invisible breakage. After tracking, **route into a per-app setup
+  card** (the guided steps + open-Shortcuts + verify), and call `refreshAppShortcuts()`.
+- **Extract a reusable `AppSetupView(target:)`** = `SetupGuide` steps + "Open
+  Shortcuts" + live "✓ working / ⚠ not verified" status. Onboarding's
+  automation+liveTest steps and the add-later flow both use it — one setup surface,
+  no drift.
+- **Per-app status has a genuine ambiguity to phrase honestly.** We can detect
+  *firing* (`AutomationVerification.hasFired`), not *automation existence*. So a
+  freshly tracked app reads ⚠ whether the user hasn't made the automation *or* just
+  hasn't opened the app yet. Phrase ⚠ as **"not verified yet — open it once to
+  confirm,"** not "not set up." (Optional: a per-target "user marked as set up" flag
+  to soften the copy.)
+- **Seeding should not imply working automations.** `SeedData` currently inserts
+  Instagram + YouTube as **tracked**, which in this model advertises two apps as
+  set-up when no automation exists. Prefer seeding them as **available (untracked)
+  suggestions**, and let onboarding's first pick be the first *tracked* app — so
+  "tracked" always means "the user chose it and it has a generated action."
+
 ## Example Code
 
 > Illustrative; not compile-checked.
@@ -463,9 +524,18 @@ enum DeepLinkRouter {
       it from every tracked-set mutation: add-custom, track/untrack, seed, delete.
 - [ ] Rewrite `SetupGuide` to per-app M1-first steps, M2 alternative, with
       copy-name + open-Shortcuts buttons.
-- [ ] `TrackedAppsView`: per-app setup **status** (✓/⚠) + tap-to-set-up (B1).
+- [ ] Extract a reusable **`AppSetupView(target:)`** (`SetupGuide` + open-Shortcuts +
+      live verify); use it from onboarding *and* the add-later flow.
+- [ ] `OnboardingFlow`: `PickAppStep` shows the **known-apps list** (pick a real app);
+      selecting tracks it + `refreshAppShortcuts()`; `AutomationStep` copy → M1-first;
+      `DoneStep` sets the "~30s per app" expectation.
+- [ ] `TrackedAppsView`: tracking an app **routes into `AppSetupView`** (not just a
+      checkmark) and refreshes shortcuts; per-app **status** (✓ working / ⚠ not
+      verified yet) + tap-to-set-up (B1).
 - [ ] `AddTargetView`: scheme-discovery suggestion + **test-return** button + allow
-      no-scheme.
+      no-scheme; refresh shortcuts on save then route into `AppSetupView`.
+- [ ] `SeedData`: seed starter apps as **untracked suggestions** (not tracked), so
+      "tracked" always implies a chosen app with a generated action.
 - [ ] Expand & categorize `SchemeRegistry` (metadata only); add `suggestScheme(forName:)`;
       verify schemes on device.
 - [ ] Add cooldown guard + clarifying comment to `DeepLinkRouter`.
@@ -484,6 +554,11 @@ enum DeepLinkRouter {
 - [ ] A **custom** app set up this way behaves identically in the moment to a built-in;
       with a scheme it auto-returns, without one it degrades cleanly (`canDeepLink`).
 - [ ] The scheme-discovery suggestion and test-return button work in `AddTargetView`.
+- [ ] Tracking an app later **routes into the setup card** (not just a checkmark); a
+      tracked-but-unopened app reads "⚠ not verified yet," and flips to "✓ working"
+      after its first fire.
+- [ ] Onboarding lets the user pick a **real app** (full list), and its generated
+      action is present in Shortcuts by the automation step.
 - [ ] Per-app **status** in the apps list flips to "✓ working" on first fire.
 - [ ] No references remain to the removed multi-app symbols (build clean).
 
