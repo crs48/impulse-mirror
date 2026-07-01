@@ -506,9 +506,9 @@ enum DeepLinkRouter {
   if someone does, it's less catastrophic; keep the App Intent as the only taught path.
 - **Scheme drift / scheme discovery for custom apps.** Mitigation: accept no-scheme,
   crowd-source/refresh schemes, periodic re-verification (already noted in registry).
-- **Migration.** Existing users may have one multi-app automation. On update,
-  detect "fired with no target" history and prompt: "We now set up apps
-  individually — here's how." Don't silently break them.
+- **No migration needed — assume a fresh install for everyone.** The multi-app path
+  and its data can be deleted outright; no compatibility shims, no "fired with no
+  target" history to reconcile. This is why the removals below are hard deletions.
 - **iMessage / Messages and browsers** have weak or no open schemes (`sms://`);
   deep-link-back is best-effort there. Acceptable (`canDeepLink` handles it).
 
@@ -545,7 +545,7 @@ enum DeepLinkRouter {
       verify schemes on device.
 - [ ] Add cooldown guard + clarifying comment to `DeepLinkRouter`.
 - [ ] Onboarding: drop `LiveTestStep`'s `hasAnyFired()` fallback (per-target only).
-- [ ] Migration prompt for users with an existing multi-app automation.
+- [ ] (No migration — fresh install assumed; delete multi-app code/data outright.)
 
 ## Validation Checklist
 
