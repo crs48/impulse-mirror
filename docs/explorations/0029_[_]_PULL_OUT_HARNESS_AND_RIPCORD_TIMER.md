@@ -579,7 +579,7 @@ where it's clearest and reserves the wink for the object itself.
       arming schedules then calls the existing `onOpen` path.
 - [x] Build `DecompressView` reusing `SitWithTimer`; "Go back in" deep‑links via
       `openURL(target.urlScheme)` **and stamps `ReflectCooldown`**.
-- [ ] Wire the two `"A timer"` dialogue branches
+- [x] Wire the two `"A timer"` dialogue branches
       ([youtube tree](../../AttentionMirror/Chat/Dialogue/Trees/youtube.bored.timeSink.dialogue.yaml)
       + `GeneratedTrees.swift`) to open the arm sheet.
 - [x] Add a **"Pull‑out harness"** section to
@@ -590,7 +590,7 @@ where it's clearest and reserves the wink for the object itself.
 - [x] **Fast‑follow:** Widget Extension target + ActivityKit Live Activity with a
       `Text(timerInterval:)` countdown; `NSSupportsLiveActivities` in Info.plist;
       start on arm, end on fire/resolve.
-- [ ] Update dialogue voice guide / copy so "harness" and "Ripcord" are used
+- [x] Update dialogue voice guide / copy so "harness" and "Ripcord" are used
       consistently and stay non‑punitive.
 
 ## Validation Checklist

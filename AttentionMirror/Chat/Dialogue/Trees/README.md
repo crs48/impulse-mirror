@@ -68,6 +68,29 @@ case, a card `View`, a `ProbeWidgetRegistry` row) — then any tree can use it.
 | `breath.three` | breathing pacer (tree-only) |
 | `commit.sure` | commitment dial (tree-only) |
 
+## Action modules (0029)
+
+Besides the μEMA probe widgets above, a node can carry an **action module** — a
+`module:` id that renders an interactive *action* card instead of capturing a
+signal. Today there's one:
+
+| id | card |
+| --- | --- |
+| `harness.arm` | the **pull-out harness** — pick a duration; a self-updating timer later nudges you to come up for air |
+
+Use it to finish a "want a timer?" thread. The YouTube bored/timeSink tree routes
+its `"A timer"` choice to a node with `module: harness.arm`:
+
+```yaml
+  armTimer:
+    say: "Good instinct. Set a harness and I'll pull you back out after a bit — you can always hop back in."
+    module: harness.arm
+```
+
+If the harness is off in Settings the node reads as a gentle close, so it never
+dead-ends. Action-module ids are exempt from the probe-existence lint (registered
+in `DialogueCatalog.actionModuleIds`).
+
 ## Guards (0027)
 
 A `when:` on a choice or route shows it only when a condition holds — the last
@@ -91,6 +114,10 @@ app is standing in for.
 - **One clause for the mechanic.** Read it aloud: does it sound like a friend, or a
   pamphlet? If it lectures, cut it.
 - **No neuro-hype.** Skip "dopamine", "addicted", "rewired".
+- **The harness is a rope you chose, never a cage (0029).** Call it a "harness" in
+  copy; **Ripcord** is its proper noun ("your Ripcord fires in 6:12"). Coming up
+  for air is the win and jumping back in is always allowed — never frame a pull-out
+  as failure, a scold, or a lockout.
 
 ### Tone-lint (enforced)
 
