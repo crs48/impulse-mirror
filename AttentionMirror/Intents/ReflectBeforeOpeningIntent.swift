@@ -35,12 +35,18 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     @Parameter(title: "App")
     var target: TargetAppEntity?
 
-    /// Without this, the optional `App` parameter stays hidden in the Shortcuts action
-    /// editor — so the user has nowhere to pick the app and the action prompts at run
-    /// time instead (0024). The summary surfaces it as an inline, tappable field:
-    /// "Reflect before opening [App]", which the user sets to the automation's app.
+    /// A **conditional** summary (0024). The `otherwise` branch surfaces the App as an
+    /// inline, settable field ("Reflect before opening [App]") for the per-app case.
+    /// The `hasNoValue` branch tells Shortcuts the action is valid with **no app** — so
+    /// an empty field is left `nil` (not defaulted to "Ask Each Time"), and iOS does NOT
+    /// show its own picker. `perform()` then gets `target == nil` and we disambiguate
+    /// inside our own chat instead.
     static var parameterSummary: some ParameterSummary {
-        Summary("Reflect before opening \(\.$target)")
+        When(\.$target, .hasNoValue) {
+            Summary("Reflect before opening an app")
+        } otherwise: {
+            Summary("Reflect before opening \(\.$target)")
+        }
     }
 
     func perform() async throws -> some IntentResult {
