@@ -6,19 +6,44 @@ import SwiftData
 /// "reached N× today" line and embeds a word-sized `Sparkline` (0005).
 struct MessageBubble: View {
     let message: ChatMessage
+    // Rewind (0026): a user answer can be tapped to step the chat back to the
+    // question it answered. `showRewindHint` marks the latest answer with a quiet
+    // "Tap to change" so the gesture is discoverable.
+    var canRewind: Bool = false
+    var showRewindHint: Bool = false
+    var onRewind: () -> Void = {}
 
     private var isUser: Bool { message.role == ChatRole.user }
+    private var rewindable: Bool { canRewind && isUser }
 
     var body: some View {
+        VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
+            bubbleRow
+            if showRewindHint {
+                Button(action: onRewind) {
+                    Label("Tap to change", systemImage: "arrow.uturn.backward")
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+                .accessibilityHint("Rewinds the conversation to re-answer this")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+    }
+
+    @ViewBuilder private var bubbleRow: some View {
         if message.kind == ChatKind.probe {
-            AnsweredProbeBubble(message: message)       // 0025 — a labeled card, not a bare number
+            // 0025 — a labeled card, not a bare number; 0026 — tap to re-open the probe.
+            AnsweredProbeBubble(message: message, rewindable: rewindable, onRewind: onRewind)
         } else {
             HStack {
                 if isUser { Spacer(minLength: 44) }
                 if message.kind == ChatKind.statsCard {
                     StatsCardBubble(message: message)
                 } else {
-                    textBubble
+                    textBubble.rewindTap(rewindable, onRewind)
                 }
                 if !isUser { Spacer(minLength: 44) }
             }
@@ -52,6 +77,8 @@ struct MessageBubble: View {
 /// since it's your answer; persists in the thread like any other turn.
 private struct AnsweredProbeBubble: View {
     let message: ChatMessage
+    var rewindable: Bool = false        // 0026 — tap the card to re-open this probe
+    var onRewind: () -> Void = {}
 
     private var probe: Probe? {
         guard let key = message.actionKey, key.hasPrefix("probe:") else { return nil }
@@ -106,6 +133,7 @@ private struct AnsweredProbeBubble: View {
             .padding(.vertical, 10)
             .frame(maxWidth: 250, alignment: .leading)
             .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .rewindTap(rewindable, onRewind)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(display.name): \(message.text)")
@@ -182,5 +210,19 @@ struct TypingIndicator: View {
             }
         }
         .accessibilityLabel("Composing")
+    }
+}
+
+private extension View {
+    /// Make just the bubble tap-to-rewind when `active` (0026) — a precise hit area
+    /// on the visible bubble, not the full row, so an empty-space tap can't rewind.
+    @ViewBuilder func rewindTap(_ active: Bool, _ action: @escaping () -> Void) -> some View {
+        if active {
+            contentShape(Rectangle())
+                .onTapGesture(perform: action)
+                .accessibilityHint("Double tap to change this answer")
+        } else {
+            self
+        }
     }
 }

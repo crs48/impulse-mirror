@@ -25,6 +25,32 @@ struct ReflectionChatView: View {
 
     private enum Phase { case awaitingReason, conversing, closing, resting }
 
+    /// An immutable snapshot of the chat at a moment it handed control to the user —
+    /// a question with chips, a probe card, or the graceful close (0026). Captured on
+    /// every such yield; `rewind()` pops one to walk the "form" backward. Pure value
+    /// type (ids + counts, no model objects) so it can't drift from the store.
+    private struct Checkpoint: Identifiable {
+        let id = UUID()
+        let boundaryMessageId: UUID     // last message that survives this checkpoint
+        let enginePath: [String]        // DialogueTreeEngine.restore(path:)
+        let hadEngine: Bool             // false at the reason prompt (engine not built yet)
+        let convoStep: Int
+        let convoHistory: [String]
+        let lastSuggestedReplies: [String]
+        let canDeepen: Bool
+        let phase: Phase
+        let pendingReasonLabel: String?
+        let pendingCanonicalKey: String?
+        let activeProbeId: String?      // non-nil ⇒ re-pop this card on return
+        let activeProbeIsTreeNode: Bool
+        let probeQueueIds: [String]     // remaining pre-tree interludes
+        let feeling: String?
+        let feelingAsked: Bool
+        // Unwind anchors — delete rows / truncate arrays past these counts:
+        let signalCount: Int            // sessionSignals.count at this checkpoint
+        let probesShownCount: Int
+    }
+
     @State private var messages: [ChatMessage] = []
     @State private var suggestions: [ReasonSuggestion] = []   // per-app ranked chips (0019)
     @State private var phase: Phase = .awaitingReason
@@ -56,6 +82,12 @@ struct ReflectionChatView: View {
     @State private var sessionSignals: [StateSignal] = []
     @State private var recentSignals: [StateSignal] = []
     @State private var firstReason: String?             // deferred first tree turn (after interludes)
+
+    // Rewind (0026): a checkpoint per user-yield, so Back can walk the chat backward
+    // like a form. `journalEntryByMessage` lets an undo also delete the JournalEntry /
+    // audio a rewound long-text or voice turn created (hard-delete — B1 in 0026).
+    @State private var checkpoints: [Checkpoint] = []
+    @State private var journalEntryByMessage: [UUID: JournalEntry] = [:]
 
     @State private var viewportHeight: CGFloat = 0    // transcript viewport; bottom-aligns short threads (0023)
 
@@ -137,7 +169,12 @@ struct ReflectionChatView: View {
                 // sits just above the dock instead of clinging to the top.
                 LazyVStack(spacing: 8) {
                     ForEach(messages, id: \.id) { msg in
-                        MessageBubble(message: msg).id(msg.id)
+                        MessageBubble(
+                            message: msg,
+                            canRewind: canRewind,
+                            showRewindHint: canRewind && msg.id == latestUserMessageId,
+                            onRewind: { rewind(toAnswer: msg) }
+                        ).id(msg.id)
                     }
                     if thinking { TypingIndicator().id("thinking") }
                     if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
@@ -186,14 +223,33 @@ struct ReflectionChatView: View {
         ReplyChip(label: "Open \(target.displayName)", action: .proceed, symbol: "arrow.right")
     }
 
+    /// Whether there's a previous question to step back to (0026). False in the demo,
+    /// once the phone's been "put down" (an `Attempt` is written then — see `leave`),
+    /// and at the very start (only the reason prompt is on screen).
+    private var canRewind: Bool { checkpoints.count > 1 && !isDemo && phase != .resting }
+
+    /// The most recent user answer — the one that shows the "Tap to change" hint (0026).
+    private var latestUserMessageId: UUID? {
+        messages.last(where: { $0.role == ChatRole.user })?.id
+    }
+
+    /// The quiet leading **⤺ Back** pill — a labeled back, not a clever glyph, per
+    /// the Typeform lesson that unlabeled nav icons get missed (0026).
+    private var backChip: ReplyChip? {
+        canRewind ? ReplyChip(label: "Back", action: .rewind, symbol: "arrow.uturn.backward") : nil
+    }
+
     private var chips: [ReplyChip] {
         switch phase {
         case .awaitingReason:
             return reasonChips() + [openChip]
         case .conversing, .closing:
-            // Only the dialogue node's own choices, plus Open. Once the tree is
-            // exhausted there are no choices, so just Open remains.
-            return lastSuggestedReplies.map { ReplyChip(label: $0, action: .reply($0)) } + [openChip]
+            // The dialogue node's own choices, plus Open — with a leading Back once
+            // there's somewhere to return to. Once the tree is exhausted there are no
+            // choices, so Back (if any) + Open remain.
+            return (backChip.map { [$0] } ?? [])
+                + lastSuggestedReplies.map { ReplyChip(label: $0, action: .reply($0)) }
+                + [openChip]
         case .resting:
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
                               symbol: "arrow.right")]
@@ -246,6 +302,7 @@ struct ReflectionChatView: View {
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.text,
                      text: ChatDirector.openingQuestion(target: target),
                      isSensitive: target.isSensitive))
+        checkpoint()   // 0026 — the reason prompt: the root you can rewind back to
     }
 
     /// Load the recent tail of this app's thread so it reads like a diary.
@@ -301,6 +358,7 @@ struct ReflectionChatView: View {
         case .breather:                   showBreather()
         case .introspect:                 goDeeper()
         case .leave:                      leave()
+        case .rewind:                     rewind()
         }
     }
 
@@ -316,9 +374,10 @@ struct ReflectionChatView: View {
         draft = ""
         fieldFocused = false
         if phase == .awaitingReason {
-            append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
-                         text: text, isSensitive: target.isSensitive))
-            journalIfLong(text)
+            let msg = ChatMessage(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
+                                  text: text, isSensitive: target.isSensitive)
+            append(msg)
+            journalIfLong(text, for: msg)
             answer(reasonText: text)
         } else {
             continueConversation(text)
@@ -372,6 +431,7 @@ struct ReflectionChatView: View {
         if !probeQueue.isEmpty {
             activeProbeIsTreeNode = false
             activeProbe = probeQueue.removeFirst()
+            checkpoint()   // 0026 — a pre-tree interlude card is a rewindable yield
         } else {
             activeProbe = nil
             runTurn(userText: firstReason)
@@ -457,9 +517,10 @@ struct ReflectionChatView: View {
         guard !t.isEmpty else { return }
         // If they'd rather type than tap a probe, dismiss it and just continue.
         if activeProbe != nil { activeProbe = nil; probeQueue = [] }
-        append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
-                     text: t, isSensitive: target.isSensitive))
-        journalIfLong(t)
+        let msg = ChatMessage(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
+                              text: t, isSensitive: target.isSensitive)
+        append(msg)
+        journalIfLong(t, for: msg)
         convoHistory.append("Me: \(t)")
         if handleDistress(t) { return }
         runTurn(userText: t)
@@ -496,6 +557,7 @@ struct ReflectionChatView: View {
             if userSpoke {     // tree exhausted but the user engaged — close gracefully
                 if phase == .conversing { phase = .closing }
                 appendAssistant("Thanks for naming that. Whenever you're ready, open \(target.displayName) — or just lock your phone and you're done.")
+                checkpoint()   // 0026 — the close is a yield too; Back returns to the last question
                 promptFeeling()
             }
             return
@@ -508,6 +570,7 @@ struct ReflectionChatView: View {
             convoHistory.append("AM: \(turn.message)")
             activeProbeIsTreeNode = true
             activeProbe = probe
+            checkpoint()   // 0026 — a tree-node probe card is a rewindable yield
             return
         }
         // Stamp treeId:nodeId so the transcript is replayable per node (0024).
@@ -516,12 +579,118 @@ struct ReflectionChatView: View {
         canDeepen = turn.canDeepen
         convoStep = step + 1
         convoHistory.append("AM: \(turn.message)")
+        checkpoint()   // 0026 — a text turn's chips are a rewindable yield
     }
 
-    private func journalIfLong(_ text: String) {
+    private func journalIfLong(_ text: String, for message: ChatMessage) {
         guard !isDemo, text.count >= 80 else { return }   // 0012 optional depth
         let entry = JournalEntry(kind: "text", transcript: text, isSensitive: target.isSensitive)
         ctx.insert(entry); try? ctx.save()
+        journalEntryByMessage[message.id] = entry   // 0026 — so a rewind can delete it too
+    }
+
+    // MARK: Rewind (0026) — step back through the chat like a form
+
+    /// Snapshot the current user-yield so `rewind()` can return to it. Called right
+    /// after presenting a question (chips), a probe card, the opening reason prompt,
+    /// or the graceful close — never on a distress turn (those never reach `deliver`).
+    private func checkpoint() {
+        guard !isDemo, let boundary = messages.last?.id else { return }
+        checkpoints.append(Checkpoint(
+            boundaryMessageId: boundary,
+            enginePath: engine?.path ?? [],
+            hadEngine: engine != nil,
+            convoStep: convoStep,
+            convoHistory: convoHistory,
+            lastSuggestedReplies: lastSuggestedReplies,
+            canDeepen: canDeepen,
+            phase: phase,
+            pendingReasonLabel: pendingReasonLabel,
+            pendingCanonicalKey: pendingCanonicalKey,
+            activeProbeId: activeProbe?.id,
+            activeProbeIsTreeNode: activeProbeIsTreeNode,
+            probeQueueIds: probeQueue.map(\.id),
+            feeling: feeling,
+            feelingAsked: feelingAsked,
+            signalCount: sessionSignals.count,
+            probesShownCount: probesShown.count))
+    }
+
+    /// **Back** — drop the current yield and restore the previous one: truncate the
+    /// message tail (deleting the rows, their probe `StateSignal`s, and any
+    /// `JournalEntry` / audio they created — hard-delete, B1), rewind the engine, and
+    /// re-present the previous question **including re-popping its custom card**. The
+    /// engine is deterministic, so re-answering simply re-flows the branch.
+    private func rewind() {
+        guard canRewind else { return }
+        generationTask?.cancel()
+        thinking = false
+        breatherActive = false
+        feelingPromptActive = false
+
+        checkpoints.removeLast()                       // drop the current question…
+        let prev = checkpoints[checkpoints.count - 1]  // …land on the previous one
+
+        // 1. Delete the message tail (persisted rows + the in-memory array), cleaning
+        //    up any JournalEntry / audio file a rewound long-text or voice turn made.
+        if let cut = messages.firstIndex(where: { $0.id == prev.boundaryMessageId }) {
+            for stale in messages[(cut + 1)...] {
+                if let entry = journalEntryByMessage.removeValue(forKey: stale.id) {
+                    JournalStore.deleteFile(for: entry)
+                    ctx.delete(entry)
+                }
+                ctx.delete(stale)
+            }
+            messages.removeSubrange((cut + 1)...)
+        }
+        // 2. Unwind probe signals by COUNT (one answer can emit several — e.g. the
+        //    mood meter logs both valence and energy).
+        if sessionSignals.count > prev.signalCount {
+            for sig in sessionSignals[prev.signalCount...] { ctx.delete(sig) }
+            sessionSignals.removeLast(sessionSignals.count - prev.signalCount)
+        }
+        probesShown = Array(probesShown.prefix(prev.probesShownCount))
+        try? ctx.save()
+
+        // 3. Restore the engine + scalar state.
+        if prev.hadEngine { engine?.restore(path: prev.enginePath) } else { engine = nil }
+        convoStep = prev.convoStep
+        convoHistory = prev.convoHistory
+        lastSuggestedReplies = prev.lastSuggestedReplies
+        canDeepen = prev.canDeepen
+        phase = prev.phase
+        pendingReasonLabel = prev.pendingReasonLabel
+        pendingCanonicalKey = prev.pendingCanonicalKey
+        probeQueue = prev.probeQueueIds.compactMap(ProbeCatalog.probe)
+        feeling = prev.feeling
+        feelingAsked = prev.feelingAsked
+
+        // 4. Re-present the input surface — chips OR the custom card re-pops inline.
+        //    (The transcript re-pins to the bottom via the existing message-count /
+        //    activeProbe onChange handlers, which honor Reduce Motion.)
+        if let pid = prev.activeProbeId {
+            activeProbeIsTreeNode = prev.activeProbeIsTreeNode
+            activeProbe = ProbeCatalog.probe(pid)
+        } else {
+            activeProbe = nil
+        }
+    }
+
+    /// **Phase 2 (0026)** — rewind straight to the checkpoint a tapped user answer
+    /// belongs to (the question it answered), by single-stepping until we reach it.
+    private func rewind(toAnswer message: ChatMessage) {
+        guard canRewind,
+              let mi = messages.firstIndex(where: { $0.id == message.id }),
+              // the target is the newest checkpoint whose boundary precedes this answer
+              let target = checkpoints.last(where: { cp in
+                  (messages.firstIndex(where: { $0.id == cp.boundaryMessageId }) ?? Int.max) < mi
+              })
+        else { return }
+        var guardrail = 0
+        while checkpoints.count > 1, checkpoints.last?.id != target.id, guardrail < 64 {
+            rewind()
+            guardrail += 1
+        }
     }
 
     // MARK: Breather (inline 60s)
@@ -597,16 +766,18 @@ struct ReflectionChatView: View {
     private func sendVoice(rel: String, duration: Double, transcript: String) {
         recordStatus = ""
         let display = transcript.isEmpty ? "🎙️ Voice note" : transcript
-        append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.voice,
-                     text: display, audioRelPath: rel,
-                     transcriptStatus: transcript.isEmpty ? "deferred" : "done",
-                     isSensitive: target.isSensitive))
+        let msg = ChatMessage(targetId: target.id, role: ChatRole.user, kind: ChatKind.voice,
+                              text: display, audioRelPath: rel,
+                              transcriptStatus: transcript.isEmpty ? "deferred" : "done",
+                              isSensitive: target.isSensitive)
+        append(msg)
         if !isDemo {
             let entry = JournalEntry(kind: "audio", fileRelPath: rel,
                                      transcript: transcript.isEmpty ? nil : transcript,
                                      durationSec: duration, isSensitive: target.isSensitive)
             entry.transcriptStatus = transcript.isEmpty ? "deferred" : "done"
             ctx.insert(entry); try? ctx.save()
+            journalEntryByMessage[msg.id] = entry   // 0026 — a rewind deletes the entry + audio
         }
         if phase == .awaitingReason {
             answer(reasonText: transcript.isEmpty ? nil : transcript)

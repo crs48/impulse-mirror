@@ -61,6 +61,38 @@ final class DialogueTreeTests: XCTestCase {
         XCTAssertNotNil(DialogueTreeEngine(tree: tree, seed: 1).resolveProbe(value: nil, step: 1))
     }
 
+    // MARK: Rewind (0026)
+
+    /// Rewinding to a captured path restores the position, and re-answering from it
+    /// reproduces the original next turn byte-for-byte (the engine is deterministic).
+    func testRestoreReproducesTheNextTurn() {
+        let tree = GenericReasonTrees.tired
+        let eng = DialogueTreeEngine(tree: tree, seed: 7)
+        let entryPath = eng.path                 // capture the entry position
+        let first = eng.resolveProbe(value: 0.2, step: 1)   // advance one branch
+        let afterPath = eng.path
+        XCTAssertNotEqual(eng.current, tree.entry, "resolveProbe should advance the engine")
+
+        eng.restore(path: entryPath)             // rewind
+        XCTAssertEqual(eng.current, tree.entry)
+        XCTAssertEqual(eng.path, entryPath)
+
+        let replay = eng.resolveProbe(value: 0.2, step: 1)  // re-answer the same way
+        XCTAssertEqual(replay?.message, first?.message, "same answer → identical turn")
+        XCTAssertEqual(eng.path, afterPath, "same answer → identical path")
+    }
+
+    /// A different answer after a rewind walks a *different* branch.
+    func testRewindThenDifferentAnswerBranches() {
+        let tree = GenericReasonTrees.tired
+        let eng = DialogueTreeEngine(tree: tree, seed: 7)
+        let entryPath = eng.path
+        let low = eng.resolveProbe(value: 0.2, step: 1)
+        eng.restore(path: entryPath)
+        let ok = eng.resolveProbe(value: 0.8, step: 1)
+        XCTAssertNotEqual(low?.message, ok?.message, "low vs ok energy → different branches")
+    }
+
     /// The scheduler honors spice (0 = none, cap at 2) and opt-in packs.
     func testSchedulerRespectsSpiceAndOptIn() {
         let allPacks = Set(ProbeCatalog.packIds)
