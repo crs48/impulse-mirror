@@ -18,6 +18,9 @@ targets:
     platform: iOS
     sources:
       - path: AttentionMirror
+    dependencies:
+      - target: HarnessWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
@@ -32,6 +35,7 @@ targets:
       path: AttentionMirror/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
@@ -59,3 +63,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.tests
         GENERATE_INFOPLIST_FILE: "YES"
+
+  # 0029 — the widget extension exists only to host the harness Live Activity
+  # (a Live Activity's ActivityConfiguration can't live in the app target). It
+  # shares HarnessActivityAttributes.swift with the app.
+  HarnessWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HarnessWidget
+      - path: AttentionMirror/Harness/HarnessActivityAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.HarnessWidget
+        INFOPLIST_KEY_CFBundleDisplayName: Harness
+    info:
+      path: HarnessWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Harness
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

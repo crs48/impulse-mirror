@@ -10,12 +10,14 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
+    @Query private var harnessSessions: [HarnessSession]
     @State private var unlocked = false
 
     init(target: Target) {
         self.target = target
         let id = target.id
         _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
+        _harnessSessions = Query(filter: #Predicate { $0.targetId == id })
     }
 
     // MARK: derived
@@ -107,6 +109,12 @@ struct MirrorView: View {
                         .padding(.vertical, 6)
                     Text("Dot size = activity · shade = opens")
                         .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+
+            if !harnessSessions.isEmpty {
+                Section("Pull-out harness") {
+                    HarnessAdherenceCard(sessions: harnessSessions)
                 }
             }
 

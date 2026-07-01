@@ -81,6 +81,16 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        // 0029 — a pull-out harness notification: snooze silently, or present decompress.
+        if let sid = info["harnessSessionId"] as? String, let id = UUID(uuidString: sid) {
+            switch response.actionIdentifier {
+            case HarnessScheduler.snoozeAction:
+                await MainActor.run { HarnessRouter.shared.snooze(sessionId: id) }
+            default:   // default tap or the "Come out" action
+                await MainActor.run { HarnessRouter.shared.present(sessionId: id) }
+            }
+            return
+        }
         if let itemId = info["itemId"] as? String {
             await MainActor.run { CheckInRouter.shared.present(itemId: itemId) }
         }

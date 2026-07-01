@@ -39,6 +39,14 @@ struct SettingsView: View {
                     Text("Quick, tap-only questions about your state — mood, energy, hydration — woven into reflections, a different one each time.")
                 }
 
+                Section {
+                    NavigationLink {
+                        HarnessSettingsView()
+                    } label: { Label("Pull-out harness", systemImage: "figure.climbing") }
+                } footer: {
+                    Text("Set a timer when you open an app, and get a gentle nudge to come up for air. Off until you turn it on.")
+                }
+
                 Section("Journal") {
                     NavigationLink {
                         JournalsListView()

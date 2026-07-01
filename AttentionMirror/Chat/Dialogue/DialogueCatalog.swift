@@ -20,6 +20,12 @@ enum DialogueCatalog {
     static let knownSignals: Set<String> =
         Set(ProbeCatalog.all.map(\.signalKey)).union(["hour", "streak"])
 
+    /// 0029 — `module:` ids that render an **action card** rather than a `ProbeCatalog`
+    /// probe (the pull-out harness). Exempt from the probe-existence check. Kept as a
+    /// literal (not `HarnessScheduler.armModuleId`) so the Foundation-only reachability
+    /// CI lane compiles without the app's harness sources; the two must stay in sync.
+    static let actionModuleIds: Set<String> = ["harness.arm"]
+
     /// 0028 tone-lint: shaming / absolutist phrasings the copy must never use — the
     /// app **redirects, it never judges**. A hit fails the build like any other issue,
     /// so the non-judgmental ethos is enforced, not just intended. A node can opt a
@@ -40,8 +46,10 @@ enum DialogueCatalog {
             if !seenIds.insert(tree.id).inserted { out.append("duplicate tree id '\(tree.id)'") }
             out.append(contentsOf: tree.issues())
             for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
-                // 0025 — every probe a node references must exist in the ProbeCatalog.
-                if let pid = node.probe, ProbeCatalog.probe(pid) == nil {
+                // 0025 — every probe a node references must exist in the ProbeCatalog
+                // (0029 — unless it's a known action module like the harness).
+                if let pid = node.probe, !Self.actionModuleIds.contains(pid),
+                   ProbeCatalog.probe(pid) == nil {
                     out.append("\(tree.id)/\(node.id): probe → unknown '\(pid)'")
                 }
                 // 0027 — every guard must key off a known signal (or hour / streak).

@@ -12,6 +12,8 @@ struct ReflectionStatsView: View {
 
     @State private var todayCount = 0
     @State private var breakdown: [Row] = []
+    @State private var harness = HarnessSettings.shared
+    @State private var showingArm = false
 
     private struct Row: Identifiable { let id = UUID(); let label: String; let count: Int }
 
@@ -62,11 +64,35 @@ struct ReflectionStatsView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(.secondary)
+
+                // 0029 — opt-in pull-out harness: arm a timer, then open. Only shown
+                // when the user has turned the feature on in Settings.
+                if harness.enabled {
+                    Button { showingArm = true } label: {
+                        Label("Open with a harness", systemImage: "figure.climbing")
+                            .font(.system(.subheadline, design: .rounded).weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.secondary)
+                }
             }
             .padding()
         }
         .background(Color(.systemBackground))
         .task { await load() }
+        .sheet(isPresented: $showingArm) {
+            ArmHarnessSheet(
+                appName: target.displayName,
+                suggestedMinutes: harness.suggestedMinutes(for: target.id),
+                onArm: { minutes in
+                    HarnessScheduler.arm(target: target, minutes: minutes)
+                    showingArm = false
+                    onOpen()
+                },
+                onCancel: { showingArm = false })
+        }
     }
 
     /// Count attempts (every reflection, opened or not) since the start of today and
