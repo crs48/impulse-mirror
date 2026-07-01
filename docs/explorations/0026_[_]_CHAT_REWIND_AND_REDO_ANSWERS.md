@@ -538,26 +538,26 @@ whose `boundaryMessageId` precedes that bubble and pop the stack down to it
 
 - [x] Add `restore(path:)` to `DialogueTreeEngine` (and a unit test that
       `restore` then `turn` reproduces the original next turn byte-for-byte).
-- [ ] Add `case rewind` to `ChatAction` and route it in `handleChip`.
-- [ ] Define the `Checkpoint` value type in `ReflectionChatView`.
-- [ ] Add `@State checkpoints` and a `canRewind` computed flag (false in demo).
-- [ ] Call `checkpoint()` at every user-yield point: after the opening question
+- [x] Add `case rewind` to `ChatAction` and route it in `handleChip`.
+- [x] Define the `Checkpoint` value type in `ReflectionChatView`.
+- [x] Add `@State checkpoints` and a `canRewind` computed flag (false in demo).
+- [x] Call `checkpoint()` at every user-yield point: after the opening question
       in `startConversation`, at the tail of `deliver` (both text and probe
       branches), and in `advanceInterludesOrTree` when an interlude card shows.
-- [ ] Implement `rewind()`: truncate `messages` (+ `ctx.delete` the tail), unwind
+- [x] Implement `rewind()`: truncate `messages` (+ `ctx.delete` the tail), unwind
       `sessionSignals`/`probesShown` by count, restore engine + scalars, re-pop
       `activeProbe` or restore chips, `save()`.
-- [ ] Track `messageId → JournalEntry` (+ audio rel-path) for the session so
+- [x] Track `messageId → JournalEntry` (+ audio rel-path) for the session so
       `rewind()` can delete journal entries / clean audio files for removed turns.
-- [ ] Render the `⤺ Back` pill (C1): prepend in `chips` when `canRewind`; choose a
+- [x] Render the `⤺ Back` pill (C1): prepend in `chips` when `canRewind`; choose a
       clearly-back symbol (`arrow.uturn.backward`).
-- [ ] Cancel `generationTask` and clear `thinking`/`breatherActive`/
+- [x] Cancel `generationTask` and clear `thinking`/`breatherActive`/
       `feelingPromptActive` at the top of `rewind()`.
-- [ ] Re-pin scroll to bottom after a rewind; respect `reduceMotion`.
-- [ ] Don't checkpoint a distress turn (no Back out of the SafetyNet copy).
-- [ ] **Phase 2 (C3):** make user bubbles tappable → `rewind(to: checkpoint)`;
+- [x] Re-pin scroll to bottom after a rewind; respect `reduceMotion`.
+- [x] Don't checkpoint a distress turn (no Back out of the SafetyNet copy).
+- [x] **Phase 2 (C3):** make user bubbles tappable → `rewind(to: checkpoint)`;
       add a one-time hint so the gesture is discoverable.
-- [ ] **Decision gate:** confirm B1 (hard-delete) vs B2 (soft-supersede) with
+- [x] **Decision gate:** confirm B1 (hard-delete) vs B2 (soft-supersede) with
       product before wiring deletes; if B2, add `isSuperseded` to `ChatMessage`/
       `StateSignal` and filter in `loadHistory`.
 
