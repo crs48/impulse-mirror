@@ -491,7 +491,7 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
       (each a one-tap μEMA; register each; add catalog rows + packs).
 - [x] Weighted + avoid-last-seen `Say` variation in `DialogueTreeEngine.phrasing`
       (per-session recent-phrasing memory; keep it seeded/deterministic).
-- [ ] Author 3–5 new trees / app-specific trees (TikTok, Reddit, X) using the new
+- [x] Author 3–5 new trees / app-specific trees (TikTok, Reddit, X) using the new
       widgets, to prove the vocabulary.
 
 **Phase 2 — YAML single-source + codegen**

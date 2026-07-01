@@ -7,6 +7,7 @@ enum DialogueCatalog {
 
     static let all: [DialogueTree] =
         GenericReasonTrees.all + InstagramTrees.all + YouTubeTrees.all
+        + TikTokTrees.all + RedditTrees.all + XTrees.all
 
     /// The ultimate fallback — applies to any reason on any app.
     static let fallback: DialogueTree = GenericReasonTrees.other
