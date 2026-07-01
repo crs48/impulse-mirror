@@ -10,6 +10,15 @@
 > "automatic which-app" mechanisms; both fallbacks are designed so the feature ships
 > either way.
 
+> **On-device update (post-implementation).** The VERIFY question resolved to the
+> *unfavorable* branch: a parameterized phrase (`\(\.$target)`) does **not** create
+> distinct "Reflect before opening Instagram" actions in the Shortcuts *automation*
+> picker — it shows one action that **prompts for the app at run time** (a foreground
+> popup). So M1-as-imagined isn't available; the shipped path is **M2**: add the
+> generic **Reflect Before Opening** action and **set its App field** to the app.
+> `suggestedEntities()` (tracked apps) populates that field's picker. Everything else
+> in the recommendation stands.
+
 ## Problem Statement
 
 Today's interception is a **single multi-app automation** (0013). One Shortcuts
@@ -514,9 +523,10 @@ enum DeepLinkRouter {
 
 ## Implementation Checklist
 
-- [ ] **VERIFY ON DEVICE:** runtime-generated variations surface as addable actions
-      in the Automation action picker (decides M1-clean vs M1-as-M2), and the
-      variation count isn't clamped for a heavy user.
+- [x] **VERIFIED ON DEVICE (negative):** parameterized variations do **not** surface
+      as distinct actions in the Automation picker — they prompt for the app at run
+      time. Shipped path is **M2** (set the action's App field); phrase reverted to
+      generic.
 - [ ] **VERIFY ON DEVICE:** per-app "Is Opened" + Reflect action fires with the
       correct `target`, and deep-link-back does **not** loop (cooldown holds).
 - [x] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
