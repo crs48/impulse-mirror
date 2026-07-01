@@ -40,6 +40,22 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
                         OnboardingState.shared.restart()
                     }
+                    // Open the ambiguous-app disambiguation chat (0024) with a couple
+                    // of tracked apps seeded so the "which app?" chips show.
+                    if ProcessInfo.processInfo.arguments.contains("-previewDisambiguation") {
+                        OnboardingState.shared.completed = true
+                        let ctx = AppDatabase.shared.context
+                        if TargetStore.shared.tracked().isEmpty {
+                            for (i, name) in ["Instagram", "YouTube", "TikTok"].enumerated() {
+                                if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
+                                    ctx.insert(Target(displayName: e.name, urlScheme: e.scheme,
+                                                      sfSymbol: e.symbol, sortOrder: i))
+                                }
+                            }
+                            try? ctx.save()
+                        }
+                        ReflectionRouter.shared.beginUnlinked()
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
                         OnboardingState.shared.completed = true   // skip onboarding so the mirror shows
                         DemoSeed.seedMirror(AppDatabase.shared.context)

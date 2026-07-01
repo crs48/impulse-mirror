@@ -19,6 +19,7 @@ enum ChatAction: Hashable {
     case breather                                     // inline 60-second breather (0020)
     case introspect                                   // Go deeper
     case leave                                        // Put it down (0020)
+    case pickApp(UUID)                                // disambiguation: which app (0024)
 }
 
 /// Today's reflection stats for one target — the same figures `ReflectionStatsView`
