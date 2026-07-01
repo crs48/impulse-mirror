@@ -13,14 +13,13 @@ struct DecompressView: View {
     @State private var showingReArm = false
 
     private var target: Target? { TargetStore.shared.target(id: pending.targetId) }
-    private var minutes: Int { max(1, pending.plannedSeconds / 60) }
 
     var body: some View {
         VStack(spacing: 24) {
             VStack(spacing: 8) {
                 Text("Come up for air 🌊")
                     .font(.system(.title, design: .rounded).weight(.bold))
-                Text("Your \(minutes)-min harness on \(pending.targetName) is up. No rush — you can always jump back in.")
+                Text("Your harness on \(pending.targetName) is up. No rush — you can always jump back in.")
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

@@ -49,7 +49,7 @@ enum HarnessScheduler {
     @MainActor
     static func arm(target: Target, minutes: Int) {
         let session = HarnessSession(targetId: target.id, targetName: target.displayName,
-                                     plannedSeconds: minutes * 60)
+                                     plannedSeconds: effectiveSeconds(requested: minutes * 60))
         AppDatabase.shared.context.insert(session)
         try? AppDatabase.shared.context.save()
         HarnessSettings.shared.rememberMinutes(minutes, for: target.id)
@@ -96,12 +96,26 @@ enum HarnessScheduler {
         HarnessLiveActivity.end(sessionId: old.id)
 
         let next = HarnessSession(targetId: old.targetId, targetName: old.targetName,
-                                  plannedSeconds: snoozeMinutes * 60)
+                                  plannedSeconds: effectiveSeconds(requested: snoozeMinutes * 60))
         next.snoozeCount = old.snoozeCount + 1
         ctx.insert(next)
         try? ctx.save()
         schedule(sessionId: next.id, name: next.targetName, seconds: next.plannedSeconds)
         HarnessLiveActivity.start(for: next)
+    }
+
+    /// Honor the opt-in quiet-hours preference: if the user asked to be left alone
+    /// overnight and it's quiet hours right now, extend the box so the pull-out lands
+    /// at 8am instead of buzzing in the small hours. Never *shortens* the box.
+    @MainActor
+    static func effectiveSeconds(requested seconds: Int, now: Date = Date()) -> Int {
+        guard HarnessSettings.shared.respectQuietHours, QuietHours.isNow else { return seconds }
+        let cal = Calendar.current
+        var comps = cal.dateComponents([.year, .month, .day], from: now)
+        comps.hour = 8; comps.minute = 0; comps.second = 0
+        guard var eight = cal.date(from: comps) else { return seconds }
+        if eight <= now { eight = cal.date(byAdding: .day, value: 1, to: eight) ?? eight }
+        return max(seconds, Int(eight.timeIntervalSince(now)))
     }
 
     // MARK: Reconciliation

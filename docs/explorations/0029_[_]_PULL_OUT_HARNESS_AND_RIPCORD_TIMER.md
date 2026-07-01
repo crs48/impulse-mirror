@@ -582,10 +582,10 @@ where it's clearest and reserves the wink for the object itself.
 - [ ] Wire the two `"A timer"` dialogue branches
       ([youtube tree](../../AttentionMirror/Chat/Dialogue/Trees/youtube.bored.timeSink.dialogue.yaml)
       + `GeneratedTrees.swift`) to open the arm sheet.
-- [ ] Add a **"Pull‑out harness"** section to
+- [x] Add a **"Pull‑out harness"** section to
       [`SettingsView`](../../AttentionMirror/Settings/SettingsView.swift) (enable,
       presets, time‑sensitive, quiet‑hours toggle).
-- [ ] Add a harness strip to the mirror (adherence: on‑time / snoozed / ignored)
+- [x] Add a harness strip to the mirror (adherence: on‑time / snoozed / ignored)
       alongside the existing per‑app stats.
 - [x] **Fast‑follow:** Widget Extension target + ActivityKit Live Activity with a
       `Text(timerInterval:)` countdown; `NSSupportsLiveActivities` in Info.plist;
