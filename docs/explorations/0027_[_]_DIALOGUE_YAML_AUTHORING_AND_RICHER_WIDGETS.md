@@ -495,16 +495,16 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
       widgets, to prove the vocabulary.
 
 **Phase 2 — YAML single-source + codegen**
-- [ ] Define the `*.dialogue.yaml` schema (tree/node/choice/route/valueRoute/module)
+- [x] Define the `*.dialogue.yaml` schema (tree/node/choice/route/valueRoute/module)
       + a JSON-Schema for editor validation.
-- [ ] Write `scripts/dialogue-gen` (YAML → `GeneratedTrees.swift`, canonical
+- [x] Write `scripts/dialogue-gen` (YAML → `GeneratedTrees.swift`, canonical
       ordering) with a `--check` mode.
-- [ ] Port `GenericReasons` / `Instagram` / `YouTube` trees to `.dialogue.yaml`
+- [x] Port `GenericReasons` / `Instagram` / `YouTube` trees to `.dialogue.yaml`
       (verify byte-identical `DialogueTree`s via a golden test).
-- [ ] Point `DialogueCatalog.all` at `GeneratedTrees.all`; delete the ported Swift.
-- [ ] Extend `DialogueCatalog.issues()` (already checks unknown `probe` id) with
+- [x] Point `DialogueCatalog.all` at `GeneratedTrees.all`; delete the ported Swift.
+- [x] Extend `DialogueCatalog.issues()` (already checks unknown `probe` id) with
       guard-references-known-signal and every-node-has-an-unguarded-exit.
-- [ ] Update `dialogue-trees.yml` to (a) run `dialogue-gen --check` (stale-gen
+- [x] Update `dialogue-trees.yml` to (a) run `dialogue-gen --check` (stale-gen
       guard) and (b) compile `GeneratedTrees.swift` in the existing `swiftc` step.
 - [ ] Add the **DEBUG Dialogue Playground**: load bundled YAML via Yams (`#if
       DEBUG`), list trees, tap to walk one interactively with live widgets;

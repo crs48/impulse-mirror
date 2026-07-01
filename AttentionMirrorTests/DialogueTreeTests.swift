@@ -43,7 +43,7 @@ final class DialogueTreeTests: XCTestCase {
 
     /// The tired tree opens with an interactive energy probe that can branch the tree.
     func testTiredTreeOpensWithAProbe() {
-        let tree = GenericReasonTrees.tired
+        let tree = DialogueCatalog.tree(id: "generic.tired")!
         let entry = tree.node(tree.entry)
         XCTAssertEqual(entry?.probe, "energy.batt")
         XCTAssertFalse(entry?.valueRoutes.isEmpty ?? true)
@@ -52,7 +52,7 @@ final class DialogueTreeTests: XCTestCase {
 
     /// A probe's captured value value-routes the engine to a different branch.
     func testProbeValueRoutesBranchTheTree() {
-        let tree = GenericReasonTrees.tired   // entry "energyCheck" starts as `current`
+        let tree = DialogueCatalog.tree(id: "generic.tired")!   // entry "energyCheck" starts as `current`
         let low = DialogueTreeEngine(tree: tree, seed: 1).resolveProbe(value: 0.2, step: 1)
         XCTAssertTrue(low?.message.contains("Running low") ?? false, "low energy → lowEnergy branch")
         let ok = DialogueTreeEngine(tree: tree, seed: 1).resolveProbe(value: 0.8, step: 1)
@@ -66,7 +66,7 @@ final class DialogueTreeTests: XCTestCase {
     /// Rewinding to a captured path restores the position, and re-answering from it
     /// reproduces the original next turn byte-for-byte (the engine is deterministic).
     func testRestoreReproducesTheNextTurn() {
-        let tree = GenericReasonTrees.tired
+        let tree = DialogueCatalog.tree(id: "generic.tired")!
         let eng = DialogueTreeEngine(tree: tree, seed: 7)
         let entryPath = eng.path                 // capture the entry position
         let first = eng.resolveProbe(value: 0.2, step: 1)   // advance one branch
@@ -84,7 +84,7 @@ final class DialogueTreeTests: XCTestCase {
 
     /// A different answer after a rewind walks a *different* branch.
     func testRewindThenDifferentAnswerBranches() {
-        let tree = GenericReasonTrees.tired
+        let tree = DialogueCatalog.tree(id: "generic.tired")!
         let eng = DialogueTreeEngine(tree: tree, seed: 7)
         let entryPath = eng.path
         let low = eng.resolveProbe(value: 0.2, step: 1)

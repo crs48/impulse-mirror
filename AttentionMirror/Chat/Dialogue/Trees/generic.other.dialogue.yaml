@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.other — reason: other, lens: generic
+id: generic.other
+reason: other
+lens: generic
+entry: root
+nodes:
+  root:
+    say: "Thanks for naming it — noticing the why is the whole point, no judgment either way. If this feeling passed in a minute, would you still want to open it?"
+    choices:
+      - { label: "Probably not", goTo: pass }
+      - { label: "Yeah, I would", goTo: want }
+    deepen: pass
+  pass:
+    say: "What were you hoping you'd feel after a little while on it?"
+    choices:
+      - { label: "Better", goTo: null }
+      - { label: "Not sure", goTo: null }
+  want:
+    say: "Fair enough — going in on purpose beats autopilot. Anything you want to keep in mind while you're there?"
+    choices:
+      - { label: "Yeah", goTo: null }
+      - { label: "Nope", goTo: null }

@@ -5,14 +5,20 @@ import Foundation
 /// the guaranteed tree when nothing else matches.
 enum DialogueCatalog {
 
-    static let all: [DialogueTree] =
-        GenericReasonTrees.all + InstagramTrees.all + YouTubeTrees.all
-        + TikTokTrees.all + RedditTrees.all + XTrees.all
+    /// Every tree — now **generated from the `*.dialogue.yaml` source** (0027) by
+    /// `scripts/dialogue-gen`. The compiled `GeneratedTrees.all` keeps the runtime
+    /// zero-dependency and type-checked; the copy lives in readable YAML.
+    static let all: [DialogueTree] = GeneratedTrees.all
 
     /// The ultimate fallback — applies to any reason on any app.
-    static let fallback: DialogueTree = GenericReasonTrees.other
+    static let fallback: DialogueTree = GeneratedTrees.tree_generic_other
 
     static func tree(id: String) -> DialogueTree? { all.first { $0.id == id } }
+
+    /// Signals a guard may reference (0027) — every probe's signal key plus the two
+    /// reserved runtime signals. Used by `issues()` to reject typos at build time.
+    static let knownSignals: Set<String> =
+        Set(ProbeCatalog.all.map(\.signalKey)).union(["hour", "streak"])
 
     /// All structural problems across the catalog: per-tree dangling edges /
     /// orphans, plus duplicate tree ids. Empty means the whole catalog is
@@ -23,10 +29,15 @@ enum DialogueCatalog {
         for tree in all {
             if !seenIds.insert(tree.id).inserted { out.append("duplicate tree id '\(tree.id)'") }
             out.append(contentsOf: tree.issues())
-            // 0025 — every probe a node references must exist in the ProbeCatalog.
             for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
+                // 0025 — every probe a node references must exist in the ProbeCatalog.
                 if let pid = node.probe, ProbeCatalog.probe(pid) == nil {
                     out.append("\(tree.id)/\(node.id): probe → unknown '\(pid)'")
+                }
+                // 0027 — every guard must key off a known signal (or hour / streak).
+                for (key, g) in node.guards.sorted(by: { $0.key < $1.key })
+                where !Self.knownSignals.contains(g.signal) {
+                    out.append("\(tree.id)/\(node.id): guard '\(key)' → unknown signal '\(g.signal)'")
                 }
             }
         }

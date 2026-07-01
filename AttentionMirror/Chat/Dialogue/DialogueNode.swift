@@ -26,10 +26,23 @@ struct DialogueNode: Identifiable, Hashable {
     /// 0027 — optional per-prompt weights (parallel to `prompts`). Empty or mismatched
     /// ⇒ uniform. Lets the YAML author bias the variation pool toward a favourite line.
     let promptWeights: [Double]
+    /// 0027 — optional **guards** gating a choice/route on momentary state. Keyed
+    /// `"choice:<label>"` or `"route:<nextId>"`; a key absent ⇒ always available. The
+    /// engine drops a guarded edge whose condition is false (never dead-ends: `deepen`
+    /// remains the unguarded floor).
+    let guards: [String: Guard]
+
+    /// A condition on a captured signal, the hour, or a streak (0027). e.g. the last
+    /// `energy` reading `< 0.4`, or `hour >= 22`.
+    struct Guard: Hashable {
+        let signal: String   // a StateSignal key, or the reserved "hour" / "streak"
+        let op: String       // ">=" | ">" | "<=" | "<" | "=="
+        let value: Double
+    }
 
     init(id: String, prompts: [String], choices: [Choice] = [], routes: [Route] = [],
          deepen: String? = nil, probe: String? = nil, valueRoutes: [ValueRoute] = [],
-         promptWeights: [Double] = []) {
+         promptWeights: [Double] = [], guards: [String: Guard] = [:]) {
         self.id = id
         self.prompts = prompts
         self.choices = choices
@@ -38,6 +51,7 @@ struct DialogueNode: Identifiable, Hashable {
         self.probe = probe
         self.valueRoutes = valueRoutes
         self.promptWeights = promptWeights
+        self.guards = guards
     }
 
     /// Weights aligned to `prompts` — the authored weights when they match, else uniform.
@@ -134,6 +148,11 @@ struct DialogueTree: Identifiable, Hashable {
             }
             if let d = n.deepen, !ids.contains(d) {
                 out.append("\(id)/\(n.id): deepen → missing '\(d)'")
+            }
+            // 0027 — a node with any guarded edge must keep an unguarded floor
+            // (`deepen`) so it can never dead-end when every guard is false.
+            if !n.guards.isEmpty, n.deepen == nil {
+                out.append("\(id)/\(n.id): has guarded edges but no unguarded `deepen` fallback")
             }
         }
         let orphans = ids.subtracting(reachable)

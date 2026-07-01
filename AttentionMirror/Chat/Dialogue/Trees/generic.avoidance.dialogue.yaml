@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.avoidance — reason: avoidance, lens: values
+id: generic.avoidance
+reason: avoidance
+lens: values
+entry: root
+nodes:
+  root:
+    say: "Sounds like there's something you're stepping away from. Want to name it, or just notice it for now?"
+    choices:
+      - { label: "Name it", goTo: what }
+      - { label: "Just notice", goTo: notice }
+    routes:
+      - { keywords: ["work", "email", "study", "chore", "call", "task"], goTo: what }
+    deepen: trade
+  notice:
+    say: "Okay to just notice it without fixing it this second. Knowing that, do you still want to open the app?"
+    choices:
+      - { label: "Yeah", goTo: null }
+      - { label: "Maybe not", goTo: null }
+  trade:
+    say: "How would two honest minutes on the real thing feel, compared to opening this?"
+    choices:
+      - { label: "Harder but better", goTo: null }
+      - { label: "About the same", goTo: null }
+  what:
+    say: "What makes it feel hard to face right now?"
+    choices:
+      - { label: "It's a lot", goTo: trade }
+      - { label: "Not sure", goTo: trade }
+    deepen: trade

@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://attention-mirror/dialogue.schema.json",
+  "title": "Attention Mirror dialogue tree (0027)",
+  "description": "A choose-your-own-adventure introspection tree. Author in YAML; scripts/dialogue-gen compiles it to GeneratedTrees.swift. Point your editor at this schema for autocomplete + validation (e.g. `# yaml-language-server: $schema=./dialogue.schema.json`).",
+  "type": "object",
+  "required": ["id", "nodes"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "description": "Unique tree id, e.g. generic.bored" },
+    "app": { "type": ["string", "null"], "description": "App key (instagram, tiktok, …); omit for any app" },
+    "reason": { "type": ["string", "null"], "description": "Canonical reason (bored, anxious, …); omit for any reason" },
+    "lens": {
+      "type": "string",
+      "enum": ["comparison", "body", "values", "timeSink", "autopilot", "connection", "generic"]
+    },
+    "entry": { "type": "string", "description": "Entry node id; defaults to the first node" },
+    "include": { "type": "array", "items": { "type": "string" }, "description": "Shared scene ids to merge in" },
+    "nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/definitions/node" }
+    }
+  },
+  "definitions": {
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "say": {
+          "description": "One prompt, or a variation pool (strings, or {text, weight})",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "object", "required": ["text"], "additionalProperties": false,
+                    "properties": { "text": { "type": "string" }, "weight": { "type": "number", "exclusiveMinimum": 0 } } }
+                ] } }
+          ]
+        },
+        "module": { "type": "string", "description": "An interactive widget id from ProbeCatalog (energy.batt, emotion.wheel, …)" },
+        "deepen": { "type": "string", "description": "Where 'Go deeper' / an unmatched answer lands (the unguarded floor)" },
+        "choices": { "type": "array", "items": { "$ref": "#/definitions/choice" } },
+        "routes": { "type": "array", "items": { "$ref": "#/definitions/route" } },
+        "value_routes": { "type": "array", "items": { "$ref": "#/definitions/valueRoute" } }
+      }
+    },
+    "choice": {
+      "type": "object", "required": ["label"], "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "goTo": { "type": ["string", "null"], "description": "Next node id, or null for a leaf" },
+        "when": { "$ref": "#/definitions/guard" }
+      }
+    },
+    "route": {
+      "type": "object", "required": ["keywords", "goTo"], "additionalProperties": false,
+      "properties": {
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "goTo": { "type": "string" },
+        "when": { "$ref": "#/definitions/guard" }
+      }
+    },
+    "valueRoute": {
+      "type": "object", "required": ["range", "goTo"], "additionalProperties": false,
+      "properties": {
+        "range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "goTo": { "type": "string" }
+      }
+    },
+    "guard": {
+      "type": "object", "required": ["signal"], "additionalProperties": false,
+      "description": "Show this edge only when the condition holds (0027)",
+      "properties": {
+        "signal": { "type": "string", "description": "A signal key (energy, mood, …) or the reserved hour / streak" },
+        "op": { "type": "string", "enum": [">=", ">", "<=", "<", "=="] },
+        "value": { "type": "number" }
+      }
+    }
+  }
+}

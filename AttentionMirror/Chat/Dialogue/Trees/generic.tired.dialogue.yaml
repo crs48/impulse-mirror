@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.tired — reason: tired, lens: body
+id: generic.tired
+reason: tired
+lens: body
+entry: energyCheck
+nodes:
+  energyCheck:
+    say: "Winding down makes sense — a scroll can quietly wake the brain back up, though. First, a quick read:"
+    module: energy.batt
+    value_routes:
+      - { range: [0.0, 0.4], goTo: lowEnergy }
+      - { range: [0.4, 1.0], goTo: okEnergy }
+    deepen: okEnergy
+  lowEnergy:
+    say: "Running low — and a feed can fake a second wind that costs you later. Rest, or a gentle wind-down?"
+    choices:
+      - { label: "Rest", goTo: rest }
+      - { label: "Wind-down", goTo: wind }
+    deepen: wind
+  okEnergy:
+    say: "Something left in the tank. Is this the screen you want, or just the nearest one?"
+    choices:
+      - { label: "The one I want", goTo: null }
+      - { label: "Nearest one", goTo: screen }
+    deepen: wind
+  rest:
+    say: "What would actually help your body wind down right now?"
+    choices:
+      - { label: "Not the phone", goTo: null }
+      - { label: "Not sure", goTo: null }
+  screen:
+    say: "Restlessness peaks and passes like a wave. Could you ride 30 seconds of it instead?"
+    choices:
+      - { label: "I'll try", goTo: null }
+      - { label: "Probably not", goTo: null }
+  wind:
+    say: "Honestly — will this app wind you down, or wind you up?"
+    choices:
+      - { label: "Up, probably", goTo: null }
+      - { label: "Down", goTo: null }

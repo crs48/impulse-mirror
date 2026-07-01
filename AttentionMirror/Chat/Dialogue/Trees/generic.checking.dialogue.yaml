@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.checking — reason: checking, lens: timeSink
+id: generic.checking
+reason: checking
+lens: timeSink
+entry: root
+nodes:
+  root:
+    say: "A quick check can be exactly that, or the start of a long scroll. Which is this — a check, or a scroll?"
+    choices:
+      - { label: "Just a check", goTo: check }
+      - { label: "Could go long", goTo: long }
+    deepen: check
+  check:
+    say: "Want to keep it to the one thing and put it down after?"
+    choices:
+      - { label: "Yeah", goTo: null }
+      - { label: "We'll see", goTo: null }
+  long:
+    say: "If it tends to go long, is now a good time for that?"
+    choices:
+      - { label: "Not really", goTo: null }
+      - { label: "It's fine", goTo: null }
