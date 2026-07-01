@@ -15,10 +15,10 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The app parameter is **required** (0024): every per-app automation sets the
-/// action's App field. If the user leaves it on Shortcuts' "Ask Each Time", iOS
-/// resolves it (its own picker) *before* we run — so `perform()` always receives a
-/// concrete app. There is no in-app "ambiguous" / no-app case to handle.
+/// The app parameter is **optional** (0024): a per-app automation sets the action's
+/// App field. If it's left unconfigured, we do **nothing** — no reflection, no
+/// foreground, and (thanks to the conditional summary below) no iOS "Ask Each Time"
+/// picker. The user just opens their app normally.
 struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
@@ -32,16 +32,24 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
     @Parameter(title: "App")
-    var target: TargetAppEntity
+    var target: TargetAppEntity?
 
-    /// Surfaces the App as an inline, settable field in the Shortcuts action editor:
-    /// "Reflect before opening [App]". Required, so leaving it empty falls back to
-    /// Shortcuts' own "Ask Each Time" resolution rather than an in-app case.
+    /// The `hasNoValue` branch declares the action **valid with no app**, so an empty
+    /// field is left `nil` rather than defaulting to Shortcuts' "Ask Each Time" — iOS
+    /// shows no picker, and `perform()` below simply returns. The `otherwise` branch
+    /// surfaces the settable field ("Reflect before opening [App]") for the per-app case.
     static var parameterSummary: some ParameterSummary {
-        Summary("Reflect before opening \(\.$target)")
+        When(\.$target, .hasNoValue) {
+            Summary("Reflect before opening an app")
+        } otherwise: {
+            Summary("Reflect before opening \(\.$target)")
+        }
     }
 
     func perform() async throws -> some IntentResult {
+        // No app configured on the action → do nothing (background no-op): no reflection,
+        // no foreground, no picker. The user simply opens the app they opened.
+        guard let target else { return .result() }
         // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
         // Returning here in the background means the app is NOT foregrounded — the
         // user stays in the app they opened. This is the loop-breaker.
