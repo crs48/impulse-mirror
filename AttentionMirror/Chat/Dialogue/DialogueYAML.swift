@@ -36,8 +36,13 @@ enum DialogueYAML {
         }
         let entry = v["entry"]?.string ?? nodesVal.mapKeys.first ?? ""
         let lens = DialogueTree.Lens(rawValue: v["lens"]?.string ?? "generic") ?? .generic
+        var research: DialogueTree.Research? = nil
+        if let r = v["research"], let m = r["mechanic"]?.string,
+           let mv = r["move"]?.string, let src = r["source"]?.string {
+            research = .init(mechanic: m, move: mv, source: src)
+        }
         return DialogueTree(id: id, appKey: v["app"]?.string, canonicalKey: v["reason"]?.string,
-                            lens: lens, entry: entry, nodes: nodes)
+                            lens: lens, entry: entry, nodes: nodes, research: research)
     }
 
     private static func node(id: String, _ v: YAMLValue) -> DialogueNode {

@@ -35,6 +35,7 @@ struct GTree {
     let entry: String
     var nodes: [GNode]
     var includes: [String] = []
+    var research: (mechanic: String, move: String, source: String)? = nil   // 0028
 }
 
 // MARK: YAML → model
@@ -114,8 +115,14 @@ func mapTree(_ v: YAMLValue, file: String) throws -> GTree {
     for nid in nodeIds { if let nv = nodesVal[nid] { nodes.append(mapNode(id: nid, nv)) } }
     let entry = string(v["entry"]) ?? nodeIds.first ?? ""
     let includes = (v["include"]?.array ?? []).compactMap { string($0) }
+    var research: (mechanic: String, move: String, source: String)? = nil
+    if let r = v["research"], case .map = r,
+       let m = string(r["mechanic"]), let mv = string(r["move"]), let src = string(r["source"]) {
+        research = (m, mv, src)
+    }
     return GTree(id: id, app: string(v["app"]), reason: string(v["reason"]),
-                 lens: string(v["lens"]) ?? "generic", entry: entry, nodes: nodes, includes: includes)
+                 lens: string(v["lens"]) ?? "generic", entry: entry, nodes: nodes,
+                 includes: includes, research: research)
 }
 
 struct Err: Error, CustomStringConvertible { let m: String; init(_ m: String) { self.m = m }; var description: String { m } }
@@ -153,13 +160,16 @@ func emitNode(_ n: GNode) -> String {
 func emitTree(_ t: GTree) -> String {
     let varName = "tree_" + t.id.replacingOccurrences(of: ".", with: "_").replacingOccurrences(of: "-", with: "_")
     let nodes = t.nodes.sorted { $0.id < $1.id }.map(emitNode).joined(separator: ",\n")
+    let research = t.research.map {
+        ",\n            research: .init(mechanic: \(esc($0.mechanic)), move: \(esc($0.move)), source: \(esc($0.source)))"
+    } ?? ""
     return """
         static let \(varName) = DialogueTree(
             id: \(esc(t.id)), appKey: \(swiftNext(t.app)), canonicalKey: \(swiftNext(t.reason)), lens: .\(t.lens),
             entry: \(esc(t.entry)),
             nodes: [
     \(nodes)
-            ])
+            ]\(research))
     """
 }
 

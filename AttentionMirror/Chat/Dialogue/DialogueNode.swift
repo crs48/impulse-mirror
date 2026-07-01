@@ -99,6 +99,19 @@ struct DialogueTree: Identifiable, Hashable {
     let lens: Lens             // the introspection angle (rotated for freshness)
     let entry: String          // entry node id
     let nodes: [String: DialogueNode]
+    /// 0028 — optional research grounding: the app's named attention-mechanic and the
+    /// habit-change move behind this tree, plus a citation. Surfaced only as a quiet
+    /// "why we ask" the user can tap on the opening turn — never shown unprompted. Does
+    /// not affect turn text or routing (determinism preserved).
+    var research: Research? = nil
+
+    /// One plain-language line about **the machine**, one about **the redirect**, and
+    /// a **source** — links a tree to the research without lecturing in-chat (0028).
+    struct Research: Hashable {
+        let mechanic: String
+        let move: String
+        let source: String
+    }
 
     /// "Introspect in different ways" — each tree carries one angle; the director
     /// rotates lenses across visits so repeats explore a different direction.

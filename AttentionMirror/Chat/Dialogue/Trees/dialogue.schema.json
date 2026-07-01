@@ -16,6 +16,17 @@
     },
     "entry": { "type": "string", "description": "Entry node id; defaults to the first node" },
     "include": { "type": "array", "items": { "type": "string" }, "description": "Shared scene ids to merge in" },
+    "research": {
+      "type": "object",
+      "description": "Optional research grounding (0028) — surfaced only as a tap-to-reveal 'why we ask'",
+      "required": ["mechanic", "move", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "mechanic": { "type": "string", "description": "One plain-language line on how the app captures attention" },
+        "move": { "type": "string", "description": "The habit-change redirect this tree makes" },
+        "source": { "type": "string", "description": "A citation URL" }
+      }
+    },
     "nodes": {
       "type": "object",
       "minProperties": 1,
