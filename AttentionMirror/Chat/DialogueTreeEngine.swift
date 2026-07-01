@@ -22,6 +22,16 @@ final class DialogueTreeEngine: ChatEngine {
         self.path = tree.entry.isEmpty ? [] : [tree.entry]
     }
 
+    /// Restore a previously captured position (rewind / undo — 0026). The `path` is
+    /// the authoritative breadcrumb; `current` is its last node. Safe because the
+    /// tree and seed are immutable for the session, so a restored position
+    /// reproduces the *same* turns it produced the first time through — re-answering
+    /// simply re-walks the deterministic branch.
+    func restore(path: [String]) {
+        self.path = path
+        self.current = path.last ?? tree.entry
+    }
+
     /// `treeId:nodeId` — stamped onto each assistant `ChatMessage.actionKey` so the
     /// transcript is replayable per node, and read for the terminal `Attempt`.
     var treeId: String { tree.id }

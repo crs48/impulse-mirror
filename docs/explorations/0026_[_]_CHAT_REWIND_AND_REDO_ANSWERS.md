@@ -536,7 +536,7 @@ whose `boundaryMessageId` precedes that bubble and pop the stack down to it
 
 ## Implementation Checklist
 
-- [ ] Add `restore(path:)` to `DialogueTreeEngine` (and a unit test that
+- [x] Add `restore(path:)` to `DialogueTreeEngine` (and a unit test that
       `restore` then `turn` reproduces the original next turn byte-for-byte).
 - [ ] Add `case rewind` to `ChatAction` and route it in `handleChip`.
 - [ ] Define the `Checkpoint` value type in `ReflectionChatView`.
