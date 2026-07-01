@@ -5,7 +5,6 @@ import UserNotifications
 @main
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
-    @State private var onboarding = OnboardingState.shared
     @State private var checkInRouter = CheckInRouter.shared
     #if DEBUG
     @State private var debugMirror = false
@@ -47,23 +46,14 @@ struct AttentionMirrorApp: App {
                     }
                     #endif
                 }
-                // Reflection cover for normal use. While onboarding is active, the
-                // onboarding flow presents its own cover (above it), so gate this one.
-                .fullScreenCover(item: Binding(
-                    get: { onboarding.completed ? router.pending : nil },
-                    set: { if $0 == nil { router.pending = nil } }
-                )) { pending in
+                // Onboarding is disabled for now (internal tool) — the app drops
+                // straight onto the home view (empty state until apps are added).
+                .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
                         targetId: pending.targetId,
                         startedAt: pending.startedAt,
                         surface: pending.surface
                     )
-                }
-                .fullScreenCover(isPresented: Binding(
-                    get: { !onboarding.completed },
-                    set: { if $0 == false { onboarding.completed = true } }
-                )) {
-                    OnboardingFlow()
                 }
                 .sheet(item: $checkInRouter.pending) { pending in
                     CheckInView(item: pending.item) { checkInRouter.clear() }

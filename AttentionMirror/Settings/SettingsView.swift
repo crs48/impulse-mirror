@@ -44,13 +44,6 @@ struct SettingsView: View {
                     } label: { Label("Your journal entries", systemImage: "text.book.closed") }
                 }
 
-                Section("Help") {
-                    Button("Replay the intro") {
-                        OnboardingState.shared.restart()
-                        dismiss()
-                    }
-                }
-
                 Section {
                     Text("Attention Mirror · prototype v0")
                         .font(.footnote).foregroundStyle(.secondary)
