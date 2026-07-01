@@ -35,6 +35,14 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     @Parameter(title: "App")
     var target: TargetAppEntity?
 
+    /// Without this, the optional `App` parameter stays hidden in the Shortcuts action
+    /// editor — so the user has nowhere to pick the app and the action prompts at run
+    /// time instead (0024). The summary surfaces it as an inline, tappable field:
+    /// "Reflect before opening [App]", which the user sets to the automation's app.
+    static var parameterSummary: some ParameterSummary {
+        Summary("Reflect before opening \(\.$target)")
+    }
+
     func perform() async throws -> some IntentResult {
         if let target {
             // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
