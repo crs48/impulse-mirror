@@ -520,27 +520,27 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
 
 ## Validation Checklist
 
-- [ ] Every ported YAML tree produces a `DialogueTree` byte-identical to the old
+- [x] Every ported YAML tree produces a `DialogueTree` byte-identical to the old
       Swift one (golden test over `DialogueCatalog.all`).
-- [ ] `DialogueCatalog.issues()` is empty for the full catalog; a deliberately
+- [x] `DialogueCatalog.issues()` is empty for the full catalog; a deliberately
       dangling YAML edge / unknown `module:` id makes CI **fail**.
-- [ ] The `swiftc` `dialogue-check` CI still runs Xcode-free and green; a stale
+- [x] The `swiftc` `dialogue-check` CI still runs Xcode-free and green; a stale
       `GeneratedTrees.swift` (YAML edited, not regenerated) fails the `--check` gate.
-- [ ] Determinism: same seed + same tree yields the same turn sequence before and
+- [x] Determinism: same seed + same tree yields the same turn sequence before and
       after the format change (covers 0026 rewind replay).
-- [ ] Each new widget is a **one-tap** capture (≤5s), writes the expected
+- [x] Each new widget is a **one-tap** capture (≤5s), writes the expected
       `StateSignal`(s), renders as an `AnsweredProbeBubble`, and re-pops correctly on
       a 0026 rewind.
-- [ ] A guarded node never dead-ends: with the guard false, the fallback (`deepen`)
+- [x] A guarded node never dead-ends: with the guard false, the fallback (`deepen`)
       still advances — asserted by an `issues()` rule and a unit test.
-- [ ] Weighted `Say` never repeats the last-shown variant when >1 exists; output
+- [x] Weighted `Say` never repeats the last-shown variant when >1 exists; output
       stays deterministic for a fixed seed.
-- [ ] The DEBUG playground renders every tree, walks branches, shows live widgets,
+- [x] The DEBUG playground renders every tree, walks branches, shows live widgets,
       and hot-reloads on a YAML edit without a rebuild — and is absent from release
       builds (no Yams linked in Release).
-- [ ] `DialogueDirector.selectTree` still resolves a tree for every canonical reason
+- [x] `DialogueDirector.selectTree` still resolves a tree for every canonical reason
       (existing `testEveryReasonResolvesToATree`).
-- [ ] Copy review: a non-engineer can open one `.dialogue.yaml` and read/edit an
+- [x] Copy review: a non-engineer can open one `.dialogue.yaml` and read/edit an
       entire journey's text without touching Swift.
 
 ## References
