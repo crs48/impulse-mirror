@@ -519,33 +519,33 @@ enum DeepLinkRouter {
       variation count isn't clamped for a heavy user.
 - [ ] **VERIFY ON DEVICE:** per-app "Is Opened" + Reflect action fires with the
       correct `target`, and deep-link-back does **not** loop (cooldown holds).
-- [ ] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
+- [x] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
       branch, `shouldReflectAny`/`stampAny`, `recordAnyFired`/`hasAnyFired`,
       `SetupGuide.multiApp`.
-- [ ] Treat intent `target == nil` as a graceful "not linked yet" message (no chooser).
-- [ ] Make the single `AppShortcut` **parameterized over `TargetAppEntity`**; point
+- [x] Treat intent `target == nil` as a graceful "not linked yet" message (no chooser).
+- [x] Make the single `AppShortcut` **parameterized over `TargetAppEntity`**; point
       `suggestedEntities()` at the **tracked** targets.
-- [ ] Add a `refreshAppShortcuts()` helper (`updateAppShortcutParameters()`) and call
+- [x] Add a `refreshAppShortcuts()` helper (`updateAppShortcutParameters()`) and call
       it from every tracked-set mutation: add-custom, track/untrack, delete.
-- [ ] Rewrite `SetupGuide` to per-app M1-first steps, M2 alternative, with
+- [x] Rewrite `SetupGuide` to per-app M1-first steps, M2 alternative, with
       copy-name + open-Shortcuts buttons.
-- [ ] **`SeedData` seeds no targets** (keep reasons); drop `starterTargets`. Empty
+- [x] **`SeedData` seeds no targets** (keep reasons); drop `starterTargets`. Empty
       apps list on first launch → onboarding adds the first app via the shared flow.
-- [ ] Extract a reusable **`AppSetupView(target:)`** (`SetupGuide` + open-Shortcuts +
+- [x] Extract a reusable **`AppSetupView(target:)`** (`SetupGuide` + open-Shortcuts +
       Test/verify); onboarding *and* the add-later flow embed the same view.
-- [ ] `OnboardingFlow`: `PickAppStep` shows the **known-apps list + add-custom** (no
+- [x] `OnboardingFlow`: `PickAppStep` shows the **known-apps list + add-custom** (no
       target query); selecting inserts a `Target` + `refreshAppShortcuts()`;
       `AutomationStep` copy → M1-first; `DoneStep` sets the "~30s per app" expectation.
-- [ ] `TrackedAppsView`: tracking an app **routes into `AppSetupView`** (not just a
+- [x] `TrackedAppsView`: tracking an app **routes into `AppSetupView`** (not just a
       checkmark) and refreshes shortcuts; per-app **status is data-driven** — a
       **"Test" button** when the app has no attempts, **✓ working** once it does.
-- [ ] `AddTargetView`: scheme-discovery suggestion + **test-return** button + allow
+- [x] `AddTargetView`: scheme-discovery suggestion + **test-return** button + allow
       no-scheme; refresh shortcuts on save then route into `AppSetupView`.
-- [ ] Expand & categorize `SchemeRegistry` (metadata only); add `suggestScheme(forName:)`;
+- [x] Expand & categorize `SchemeRegistry` (metadata only); add `suggestScheme(forName:)`;
       verify schemes on device.
-- [ ] Add cooldown guard + clarifying comment to `DeepLinkRouter`.
-- [ ] Onboarding: drop `LiveTestStep`'s `hasAnyFired()` fallback (per-target only).
-- [ ] (No migration — fresh install assumed; delete multi-app code/data outright.)
+- [x] Add cooldown guard + clarifying comment to `DeepLinkRouter`.
+- [x] Onboarding: drop `LiveTestStep`'s `hasAnyFired()` fallback (per-target only).
+- [x] (No migration — fresh install assumed; delete multi-app code/data outright.)
 
 ## Validation Checklist
 
@@ -559,7 +559,7 @@ enum DeepLinkRouter {
 - [ ] A **custom** app set up this way behaves identically in the moment to a built-in;
       with a scheme it auto-returns, without one it degrades cleanly (`canDeepLink`).
 - [ ] The scheme-discovery suggestion and test-return button work in `AddTargetView`.
-- [ ] **First launch has zero tracked apps** (nothing seeded); onboarding adds the
+- [x] **First launch has zero tracked apps** (nothing seeded); onboarding adds the
       first app through the same flow as any later app.
 - [ ] Tracking an app **routes into the setup card** (not just a checkmark); an app
       with no attempts shows a **"Test" button**, which flips to **✓ working** after
@@ -567,7 +567,7 @@ enum DeepLinkRouter {
 - [ ] Onboarding lets the user pick a **real app** (full known list + custom), and its
       generated action is present in Shortcuts by the automation step.
 - [ ] Per-app **status** in the apps list flips to "✓ working" on first fire.
-- [ ] No references remain to the removed multi-app symbols (build clean).
+- [x] No references remain to the removed multi-app symbols (build clean).
 
 ## References
 
