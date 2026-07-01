@@ -16,9 +16,9 @@ final class ReflectionRouter {
         pending = PendingReflection(targetId: targetId, startedAt: startedAt, surface: surface)
     }
 
-    /// Quick-mode (0013): one multi-app automation fired but didn't tell us which
-    /// app — the container shows a "which app?" chooser first.
-    func beginUnknown(startedAt: Date = Date(), surface: String = "appIntentMulti") {
+    /// The generic action fired without an app set (0024) — nothing to reflect on,
+    /// so the container shows a graceful "not linked yet" hint (never a chooser).
+    func beginUnlinked(startedAt: Date = Date(), surface: String = "appIntentUnlinked") {
         pending = PendingReflection(targetId: nil, startedAt: startedAt, surface: surface)
     }
 
@@ -27,7 +27,7 @@ final class ReflectionRouter {
 
 struct PendingReflection: Identifiable, Equatable {
     let id = UUID()
-    let targetId: UUID?       // nil = quick-mode, ask which app
+    let targetId: UUID?       // nil = unlinked automation → "not linked yet" hint
     let startedAt: Date
     let surface: String
 }

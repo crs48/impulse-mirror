@@ -24,8 +24,10 @@ struct TargetAppQuery: EntityQuery {
             .map { TargetAppEntity(id: $0.id, displayName: $0.displayName) }
     }
 
+    /// Drives which per-app actions iOS generates (0024): only the apps the user
+    /// tracks, so the generated "Reflect before opening X" set == the user's chosen apps.
     @MainActor
     func suggestedEntities() async throws -> [TargetAppEntity] {
-        TargetStore.shared.all().map { TargetAppEntity(id: $0.id, displayName: $0.displayName) }
+        TargetStore.shared.tracked().map { TargetAppEntity(id: $0.id, displayName: $0.displayName) }
     }
 }

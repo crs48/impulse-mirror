@@ -2,9 +2,9 @@ import SwiftUI
 import SwiftData
 
 /// Resolves a target id (from the App Intent / deep link / preview route) into a
-/// `Target` and presents `ReflectionView`. In quick mode (0013) the id may be nil,
-/// so it shows a "which app?" chooser first. Falls back gracefully if the target
-/// no longer exists.
+/// `Target` and presents `ReflectionView`. If the id is nil the automation wasn't
+/// linked to an app (0024) — we show a graceful hint, never a chooser. Falls back
+/// gracefully if the target no longer exists.
 struct ReflectionContainer: View {
     let targetId: UUID?
     let startedAt: Date
@@ -12,18 +12,13 @@ struct ReflectionContainer: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
-    @State private var chosen: Target?
 
     var body: some View {
         Group {
             if let target = resolvedTarget {
                 reflection(for: target)
             } else if targetId == nil {
-                WhichAppView(onPick: { chosen = $0 }, onOther: {
-                    // Unlisted app: grace window so re-opening it doesn't re-intercept (0013), then get out of the way.
-                    ReflectCooldown.stampAny()
-                    finish()
-                })
+                unlinked
             } else {
                 missing
             }
@@ -43,11 +38,25 @@ struct ReflectionContainer: View {
     }
 
     private var resolvedTarget: Target? {
-        if let chosen { return chosen }
         guard let id = targetId else { return nil }
         var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
         d.fetchLimit = 1
         return try? ctx.fetch(d).first
+    }
+
+    /// The automation fired with no app set — tell the user how to fix it, don't guess.
+    private var unlinked: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "link.badge.plus").font(.largeTitle).foregroundStyle(.secondary)
+            Text("This automation isn't linked to an app yet.")
+                .font(.system(.headline, design: .rounded))
+                .multilineTextAlignment(.center)
+            Text("Open Attention Mirror to set up the app, or set the action's App in Shortcuts.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Close") { finish() }.buttonStyle(.borderedProminent)
+        }
+        .padding()
     }
 
     private var missing: some View {

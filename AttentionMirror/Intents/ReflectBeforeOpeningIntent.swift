@@ -15,8 +15,11 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The app parameter is **optional** (0013): a per-app automation sets it; a single
-/// multi-app automation may leave it unset, in which case the app asks which app.
+/// The app parameter is **optional** (0024): a per-app automation always sets it —
+/// either via the runtime-generated per-app action ("Reflect before opening X") or
+/// by setting the generic action's App field. `nil` only happens when someone wires
+/// the generic action without picking an app; we surface a graceful "not linked yet"
+/// message rather than a chooser.
 struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
@@ -56,13 +59,12 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
                 CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
             }
         } else {
-            // Multi-app automation didn't pass the app → ask in-app which one.
-            guard ReflectCooldown.shouldReflectAny() else { return .result() }
-            AutomationVerification.recordAnyFired()   // record the fire before escalation (may throw)
+            // No app on the action (someone wired the generic action without picking
+            // an app). There's nothing to reflect on or deep-link back to, so we don't
+            // present a chooser (0024) — just surface a graceful "not linked yet" hint.
             try await escalateToForeground()
-            ReflectCooldown.stampAny()                // stamp only after escalation succeeds
             await MainActor.run {
-                ReflectionRouter.shared.beginUnknown()
+                ReflectionRouter.shared.beginUnlinked()
             }
         }
         return .result()
@@ -89,13 +91,30 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
 }
 
 /// App Shortcuts so the action is discoverable in Shortcuts without extra setup.
+///
+/// **Runtime-generated per-app actions (0024).** The single shortcut's phrase is
+/// parameterized over `\(\.$target)`, so iOS generates one *pre-bound* variation per
+/// entity that `TargetAppQuery.suggestedEntities()` returns (the tracked apps) —
+/// "Reflect before opening Instagram", "…Letterboxd", etc. Each carries its app, so a
+/// per-app automation needs no parameter step. We keep the set in sync by calling
+/// `updateAppShortcutParameters()` whenever the tracked set changes (see
+/// `AppShortcutsRefresher`). No fixed `AppEnum`, no 10-app cap on which apps qualify.
 struct AttentionMirrorShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ReflectBeforeOpeningIntent(),
-            phrases: ["Reflect before opening with \(.applicationName)"],
-            shortTitle: "Reflect Before Opening",
+            phrases: ["Reflect before opening \(\.$target) with \(.applicationName)"],
+            shortTitle: "Reflect before opening",
             systemImageName: "sparkles"
         )
+    }
+}
+
+/// Re-syncs the runtime-generated per-app actions with the user's tracked apps (0024).
+/// Call after any tracked-set mutation — add custom, track/untrack — so the generated
+/// "Reflect before opening X" actions match exactly the apps the user wants.
+enum AppShortcutsRefresher {
+    static func refresh() {
+        AttentionMirrorShortcuts.updateAppShortcutParameters()
     }
 }
