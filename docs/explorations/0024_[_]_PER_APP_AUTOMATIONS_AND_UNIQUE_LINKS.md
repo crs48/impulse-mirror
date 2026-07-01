@@ -108,7 +108,7 @@ win while crushing the up-front cost.
 
 | Piece | File | Role today | Change |
 |---|---|---|---|
-| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep optional for safety, but `nil` becomes a "not set up" hint, not a chooser |
+| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep optional; `nil` opens the **chat on a "which app?" turn** (in-chat disambiguation, not a picker screen) |
 | Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | `suggestedEntities()` returns the **tracked** apps → fills the action's **App-field picker** |
 | Action visibility | `ReflectBeforeOpeningIntent.swift` | no `parameterSummary` → App field hidden | **Add `parameterSummary`** ("Reflect before opening \[App]") so the field is settable |
 | App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` provider | **Remove the provider** — its fieldless suggestion was the trap; the raw action already appears in Add Action |
@@ -292,11 +292,12 @@ flowchart LR
 
 ### Concrete steps
 
-1. **Remove the multi-app layer.** Delete `WhichAppView`, `beginUnknown()`,
-   `ReflectionContainer`'s `targetId == nil` branch, `shouldReflectAny`/`stampAny`,
-   `recordAnyFired`/`hasAnyFired`, and `SetupGuide.multiApp`. Keep the intent's
-   `target` optional but treat `nil` as a graceful "this automation isn't linked to
-   an app yet — re-check setup" message, not a chooser.
+1. **Remove the multi-app layer.** Delete `WhichAppView`, the old `shouldReflectAny`/
+   `stampAny`, `recordAnyFired`/`hasAnyFired`, and `SetupGuide.multiApp`. Keep the
+   intent's `target` optional; when `nil` (multi-app automation, or generic action with
+   no App set), open the **chat on a "Which app were you reaching for?" turn** — the
+   tracked apps are the reply chips, and picking one hands the real chat its `Target`.
+   In-chat disambiguation, **not** a separate picker screen (`AppDisambiguationView`).
 2. **Rewrite the per-app setup script** in `SetupGuide`: Add Action → search
    "Reflect Before Opening" → **tap its App field → choose the app** (the step that
    matters) → Ask Before Running off. With copy-app-name + open-Shortcuts buttons.
@@ -457,7 +458,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var parameterSummary: some ParameterSummary {
         Summary("Reflect before opening \(\.$target)")
     }
-    // perform(): if let target { … } else { graceful "not linked yet" }
+    // perform(): if let target { reflect } else { beginUnlinked → chat "which app?" }
 }
 
 // suggestedEntities fills the App-field PICKER (not generation) with tracked apps.
@@ -530,10 +531,11 @@ enum DeepLinkRouter {
 - [x] **VERIFIED ON DEVICE:** a per-app "Is Opened" automation with the action's App
       field set fires the reflection with the correct app. (Tap-Open → return-without-
       loop: worth one more eyeball, but the mechanism/cooldown is unchanged.)
-- [x] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
-      branch, `shouldReflectAny`/`stampAny`, `recordAnyFired`/`hasAnyFired`,
-      `SetupGuide.multiApp`.
-- [x] Treat intent `target == nil` as a graceful "not linked yet" message (no chooser).
+- [x] Remove multi-app layer: `WhichAppView` picker, `shouldReflectAny`/`stampAny`,
+      `recordAnyFired`/`hasAnyFired`, `SetupGuide.multiApp`. (`beginUnknown` →
+      `beginUnlinked`; the container `nil` branch now hosts in-chat disambiguation.)
+- [x] Treat intent `target == nil` by opening the **chat on a "which app?" turn**
+      (`AppDisambiguationView`, in-chat reply chips) — not a picker screen.
 - [x] Add a **`parameterSummary`** so the action's App field is a visible, settable
       field; point `suggestedEntities()` at the **tracked** targets to fill its picker.
 - [x] **Remove the `AppShortcutsProvider`** (and the `updateAppShortcutParameters`
