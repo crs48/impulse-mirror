@@ -456,50 +456,50 @@ for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
 
 ## Implementation Checklist
 
-- [ ] Author the priority app trees in `Trees/*.dialogue.yaml`, each with a
+- [x] Author the priority app trees in `Trees/*.dialogue.yaml`, each with a
       lens-matched redirect and one gently-named mechanic:
-  - [ ] `snapchat.streaks.connection` (+ a `snapchat.bored` feed tree)
-  - [ ] `netflix.autoplay.values`
-  - [ ] `twitch.parasocial.connection`
-  - [ ] `linkedin.comparison` (careful, balanced wording)
-  - [ ] `facebook.lonely.connection` + `facebook.bored.comparison`
-  - [ ] a shared **messaging** checking tree covering `whatsapp` / `messenger` /
+  - [x] `snapchat.streaks.connection` (+ a `snapchat.bored` feed tree)
+  - [x] `netflix.autoplay.values`
+  - [x] `twitch.parasocial.connection`
+  - [x] `linkedin.comparison` (careful, balanced wording)
+  - [x] `facebook.lonely.connection` + `facebook.bored.comparison`
+  - [x] a shared **messaging** checking tree covering `whatsapp` / `messenger` /
         `telegram` / `imessage` (one tree per app id, or a reusable scene via 0027
         `include`)
-  - [ ] `discord.connection` (server-FOMO twist)
-  - [ ] `pinterest.values` (planning-as-procrastination)
-- [ ] Add the optional `research` block to the schema
+  - [x] `discord.connection` (server-FOMO twist)
+  - [x] `pinterest.values` (planning-as-procrastination)
+- [x] Add the optional `research` block to the schema
       (`dialogue.schema.json`), the generator (`dialogue-gen`), the loader
       (`DialogueYAML`), and a `DialogueTree.research` value type; regenerate
       `GeneratedTrees.swift`.
-- [ ] Add the **"ⓘ why we ask"** affordance on the mechanic node's bubble
+- [x] Add the **"ⓘ why we ask"** affordance on the mechanic node's bubble
       (`MessageBubble` / `ReflectionChatView`), off by default, one sentence + a
       "learn more" link.
-- [ ] Add the **tone-lint** to `DialogueCatalog.issues()` (+ the `dialogue-check`
+- [x] Add the **tone-lint** to `DialogueCatalog.issues()` (+ the `dialogue-check`
       CI); start as a warning, with an allowlist for intentional reframes.
-- [ ] Update `Trees/README.md` with the **voice guide** ("name the machine,
+- [x] Update `Trees/README.md` with the **voice guide** ("name the machine,
       redirect to the hard thing, never judge") and the `research`/lint rules.
-- [ ] Walk each new tree in the DEBUG **Dialogue Playground**; confirm reachability
+- [x] Walk each new tree in the DEBUG **Dialogue Playground**; confirm reachability
       + tone-lint are green.
 
 ## Validation Checklist
 
-- [ ] `DialogueCatalog.issues()` is empty for the full catalog (reachability +
+- [x] `DialogueCatalog.issues()` is empty for the full catalog (reachability +
       probe/guard + **tone-lint**); a deliberately judgmental line makes CI fail.
-- [ ] `DialogueDirector.selectTree` picks the new app tree for its
+- [x] `DialogueDirector.selectTree` picks the new app tree for its
       `(appKey, reason)` and still resolves a tree for every canonical reason
       (existing `testEveryReasonResolvesToATree`).
-- [ ] Round-trip / stale-gen guard stays green after regeneration (0027 CI).
-- [ ] Each new tree: no dead ends; every mechanic clause is **one sentence**; a
+- [x] Round-trip / stale-gen guard stays green after regeneration (0027 CI).
+- [x] Each new tree: no dead ends; every mechanic clause is **one sentence**; a
       read-aloud check says "friend, not pamphlet."
-- [ ] The `research` note renders only on tap, shows `mechanic` + `move` + a
+- [x] The `research` note renders only on tap, shows `mechanic` + `move` + a
       working `source` link, and is absent unless the user opens it.
-- [ ] Copy review against the brief: for each tree, the redirect points at a
+- [x] Copy review against the brief: for each tree, the redirect points at a
       **feeling/need** ("lonely", "tired", "comparing"), not at usage ("stop", "cut
       down"); no shaming or absolutist language survives the lint.
-- [ ] Sensitive-app handling: any dating/intimate app tree inherits the
+- [x] Sensitive-app handling: any dating/intimate app tree inherits the
       `isSensitive` gate (0002) and stays especially non-judgmental.
-- [ ] Determinism unaffected (0026 rewind replay): adding `research` metadata does
+- [x] Determinism unaffected (0026 rewind replay): adding `research` metadata does
       not change turn text or routing.
 
 ## References

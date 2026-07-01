@@ -73,3 +73,44 @@ case, a card `View`, a `ProbeWidgetRegistry` row) — then any tree can use it.
 A `when:` on a choice or route shows it only when a condition holds — the last
 value of a signal (`energy`, `mood`, …), the `hour`, or a `streak`. A guarded node
 must keep an unguarded `deepen` so it can never dead-end.
+
+## Voice guide — redirect, never judge (0028)
+
+Every line follows one shape: **name the machine gently → redirect attention to the
+thing that's hard to look at → offer a lighter next step.** The goal is never to
+shame or to tell someone to stop — only to turn attention toward the real need the
+app is standing in for.
+
+- **Name the machine, don't blame the person.** "Streaks are built to feel like an
+  obligation — that's the design, not you." Externalize the pull; it isn't a
+  character flaw.
+- **Redirect to a feeling or need, not to usage.** Point at "lonely", "tired",
+  "comparing" — never "cut down", "stop", "too much".
+- **Ask, don't assert** — especially where evidence is mixed (LinkedIn). "Whose
+  ladder are you measuring against?" beats "this is making you anxious."
+- **One clause for the mechanic.** Read it aloud: does it sound like a friend, or a
+  pamphlet? If it lectures, cut it.
+- **No neuro-hype.** Skip "dopamine", "addicted", "rewired".
+
+### Tone-lint (enforced)
+
+`DialogueCatalog.issues()` fails the build on shaming/absolutist phrasings
+(`you should`, `waste`, `addicted`, `too much`, `just stop`, `willpower`, …). A
+deliberate reframe that must quote a harsh word can opt out with a trailing
+`[tone-ok]` marker in the prompt.
+
+## Research links (0028)
+
+A tree may carry an optional `research:` block — one plain-language line on the
+**mechanic**, one on the **move**, and a **source** URL:
+
+```yaml
+research:
+  mechanic: "Autoplay picks the next episode before you decide; turning it off cuts session length and regret."
+  move: "Name a stopping point up front — make the choice yours again."
+  source: "https://dl.acm.org/doi/10.1145/3710928"
+```
+
+It is surfaced only as a quiet **"Why we ask"** the user can tap on the tree's
+opening turn — **never** shown unprompted, never lectured. It also documents the
+grounding for authors and can later feed the public research write-ups (0008).
