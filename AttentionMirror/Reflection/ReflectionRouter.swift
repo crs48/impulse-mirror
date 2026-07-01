@@ -16,12 +16,18 @@ final class ReflectionRouter {
         pending = PendingReflection(targetId: targetId, startedAt: startedAt, surface: surface)
     }
 
+    /// The automation fired with no App set (incomplete setup, 0024) — the container
+    /// shows a picker that explains and lets the user pick the app they opened.
+    func beginAppPicker(startedAt: Date = Date(), surface: String = "appIntentNoApp") {
+        pending = PendingReflection(targetId: nil, startedAt: startedAt, surface: surface)
+    }
+
     func clear() { pending = nil }
 }
 
 struct PendingReflection: Identifiable, Equatable {
     let id = UUID()
-    let targetId: UUID?       // always set in practice (0024); nil only via a stale route → "couldn't find" fallback
+    let targetId: UUID?       // nil = no App set (incomplete setup) → the app picker (0024)
     let startedAt: Date
     let surface: String
 }

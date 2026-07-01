@@ -16,9 +16,10 @@ import Foundation
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
 /// The app parameter is **optional** (0024): a per-app automation sets the action's
-/// App field. If it's left unconfigured, we do **nothing** — no reflection, no
-/// foreground, and (thanks to the conditional summary below) no iOS "Ask Each Time"
-/// picker. The user just opens their app normally.
+/// App field. If it's left unconfigured (`nil`), we foreground an **app picker** that
+/// explains the setup is incomplete and lets the user pick the app they opened. The
+/// conditional summary below keeps an empty field `nil` rather than defaulting to iOS's
+/// "Ask Each Time".
 struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
@@ -47,9 +48,15 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        // No app configured on the action → do nothing (background no-op): no reflection,
-        // no foreground, no picker. The user simply opens the app they opened.
-        guard let target else { return .result() }
+        // No app configured on the action → foreground the "finish setup" app picker.
+        // Guarded by the any-window so the deep-link-back re-fire doesn't loop.
+        guard let target else {
+            guard ReflectCooldown.shouldReflectAny() else { return .result() }
+            try await escalateToForeground()
+            ReflectCooldown.stampAny()
+            await MainActor.run { ReflectionRouter.shared.beginAppPicker() }
+            return .result()
+        }
         // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
         // Returning here in the background means the app is NOT foregrounded — the
         // user stays in the app they opened. This is the loop-breaker.

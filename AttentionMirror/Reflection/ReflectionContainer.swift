@@ -2,9 +2,10 @@ import SwiftUI
 import SwiftData
 
 /// Resolves a target id (from the App Intent / deep link / preview route) into a
-/// `Target` and presents the reflection. The App Intent always supplies a concrete
-/// app (0024) — there's no ambiguous/no-app case — so a missing target only happens
-/// if the app was deleted, which falls back gracefully.
+/// `Target` and presents the reflection. If the id is nil the automation's App field
+/// wasn't set (incomplete setup, 0024) — we show a picker that explains and lets the
+/// user pick the app they opened, then reflect for it. A resolvable-but-missing target
+/// (deleted app) falls back gracefully.
 struct ReflectionContainer: View {
     let targetId: UUID?
     let startedAt: Date
@@ -12,11 +13,14 @@ struct ReflectionContainer: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Target?     // set once the user picks in the incomplete-setup case
 
     var body: some View {
         Group {
             if let target = resolvedTarget {
                 reflection(for: target)
+            } else if targetId == nil {
+                AppPickerView(onPick: { chosen = $0 }, onCancel: finish)
             } else {
                 missing
             }
@@ -36,6 +40,7 @@ struct ReflectionContainer: View {
     }
 
     private var resolvedTarget: Target? {
+        if let chosen { return chosen }
         guard let id = targetId else { return nil }
         var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
         d.fetchLimit = 1
@@ -54,5 +59,58 @@ struct ReflectionContainer: View {
     private func finish() {
         ReflectionRouter.shared.clear()
         dismiss()
+    }
+}
+
+/// Shown when an automation fires without its App set (0024): a message that the
+/// Shortcuts setup is incomplete, plus a pick-the-app list so the user can still
+/// reflect this time, and a shortcut to Shortcuts to fix it properly.
+private struct AppPickerView: View {
+    var onPick: (Target) -> Void
+    var onCancel: () -> Void
+
+    @Environment(\.openURL) private var openURL
+    @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+    private var apps: [Target]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("This automation isn't finished — its **App** isn't set in Shortcuts, so we don't know which app you opened. Pick it below, or set the action's App in Shortcuts to skip this next time.")
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+
+                if apps.isEmpty {
+                    Section {
+                        Text("No apps added yet — add one in Attention Mirror first.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Section("Which app did you open?") {
+                        ForEach(apps) { app in
+                            Button { onPick(app) } label: {
+                                Label(app.displayName, systemImage: app.sfSymbol)
+                                    .foregroundStyle(.primary)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    Button {
+                        if let url = URL(string: "shortcuts://automations") { openURL(url) }
+                    } label: {
+                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                    }
+                }
+            }
+            .navigationTitle("Finish setup")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { onCancel() } }
+            }
+        }
     }
 }

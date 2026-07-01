@@ -13,6 +13,7 @@ import Foundation
 enum ReflectCooldown {
     static let window: TimeInterval = 20
     private static let store = UserDefaults.standard
+    private static let anyKey = "reflectCooldown.lastAny"
     private static func key(_ id: UUID) -> String { "reflectCooldown.app.\(id.uuidString)" }
 
     /// Per-app automation: skip if we reflected for *this* app within the window.
@@ -20,8 +21,20 @@ enum ReflectCooldown {
         !within(key(id), now)
     }
 
+    /// No-app / incomplete-setup case (0024): skip if *any* reflection or picker just
+    /// happened — the deep-link back re-fires the unconfigured automation, still a loop.
+    static func shouldReflectAny(now: Date = Date()) -> Bool {
+        !within(anyKey, now)
+    }
+
     static func stamp(_ id: UUID, at: Date = Date()) {
         store.set(at.timeIntervalSince1970, forKey: key(id))
+        store.set(at.timeIntervalSince1970, forKey: anyKey)
+    }
+
+    /// Stamp only the any-window (used when no specific app is known).
+    static func stampAny(at: Date = Date()) {
+        store.set(at.timeIntervalSince1970, forKey: anyKey)
     }
 
     private static func within(_ key: String, _ now: Date) -> Bool {
