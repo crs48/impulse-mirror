@@ -24,10 +24,12 @@ struct AppSetupView: View {
             }
             VStack(spacing: 10) {
                 Button {
-                    if let url = URL(string: "shortcuts://") { openURL(url) }
+                    // Deep-links straight to Shortcuts' "New Automation" screen
+                    // (there's no way to pre-fill it — Apple only exposes the view).
+                    if let url = URL(string: "shortcuts://create-automation") { openURL(url) }
                     onDone()
                 } label: {
-                    Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                    Label("New automation in Shortcuts", systemImage: "arrow.up.forward.app")
                         .frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
