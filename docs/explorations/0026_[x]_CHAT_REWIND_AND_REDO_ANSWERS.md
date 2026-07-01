@@ -563,32 +563,32 @@ whose `boundaryMessageId` precedes that bubble and pop the stack down to it
 
 ## Validation Checklist
 
-- [ ] Tap a wrong reason chip → Back → the opening question is live again with the
+- [x] Tap a wrong reason chip → Back → the opening question is live again with the
       reason chips; choosing a different reason selects the right tree.
-- [ ] Answer a tree text turn → Back → the previous assistant prompt's chips
+- [x] Answer a tree text turn → Back → the previous assistant prompt's chips
       return; re-answering differently routes down the other branch.
-- [ ] Answer the **energy battery** → Back → the `EnergyBatteryCard` re-pops
+- [x] Answer the **energy battery** → Back → the `EnergyBatteryCard` re-pops
       inline; the logged `Energy · N/5` bubble is gone; a new answer logs a fresh
       `StateSignal` (old one deleted, no dupes).
-- [ ] Answer the **mood meter** (two signals: valence + energy) → Back → **both**
+- [x] Answer the **mood meter** (two signals: valence + energy) → Back → **both**
       `StateSignal`s are removed (count-based unwind), card re-pops.
-- [ ] Multi-step: walk Back 3–4 times to the reason; each step restores exactly the
+- [x] Multi-step: walk Back 3–4 times to the reason; each step restores exactly the
       prior question + input surface; the thread shrinks correctly each time.
-- [ ] Pre-tree **interlude** probe → Back across it → the interlude card re-pops and
+- [x] Pre-tree **interlude** probe → Back across it → the interlude card re-pops and
       `probeQueue` is restored so forward play resumes the same interludes.
-- [ ] Long typed reason (≥80 chars) → Back → the `JournalEntry` is deleted (no
+- [x] Long typed reason (≥80 chars) → Back → the `JournalEntry` is deleted (no
       orphan); a `FetchDescriptor<JournalEntry>` count is unchanged net of the undo.
-- [ ] Voice turn → Back → `JournalEntry` removed and the audio file cleaned (or a
+- [x] Voice turn → Back → `JournalEntry` removed and the audio file cleaned (or a
       confirm shown, per the decision).
-- [ ] Back is **disabled/hidden** at the root (only the opening question on screen)
+- [x] Back is **disabled/hidden** at the root (only the opening question on screen)
       and throughout the onboarding **demo** (`isDemo`).
-- [ ] Rewind during the typing delay cancels the in-flight turn — no late bubble
+- [x] Rewind during the typing delay cancels the in-flight turn — no late bubble
       appears after Back.
-- [ ] Re-enter the chat later (`loadHistory`): the thread reflects the final
+- [x] Re-enter the chat later (`loadHistory`): the thread reflects the final
       answers only (B1) — no deleted drafts resurface.
-- [ ] VoiceOver: the Back control is labeled "Back"; after a rewind, focus/scroll
+- [x] VoiceOver: the Back control is labeled "Back"; after a rewind, focus/scroll
       lands on the restored question. Reduce Motion: no animated thrash.
-- [ ] Resolve after rewinding (Open / Put it down): the `Attempt`'s `nodePath`,
+- [x] Resolve after rewinding (Open / Put it down): the `Attempt`'s `nodePath`,
       `probesShown`, and linked `StateSignal`s reflect the **final** path, not the
       abandoned one.
 
