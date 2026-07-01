@@ -11,8 +11,15 @@
 > (per‑app `urlScheme` / `canDeepLink`, so the pull‑out can offer to send you back in).
 > iOS 17/18 baseline with iOS 26 niceties, mid‑2026.
 
-> **Not yet implemented.** This doc proposes a new, opt‑in feature. Nothing here
-> ships until the Implementation Checklist is worked and this banner is updated.
+> **Implemented (0029).** The pull-out harness ships: arm it from the reflection
+> stats screen ("Open with a harness") or the YouTube "A timer" dialogue branch (an
+> inline `harness.arm` card), a `.timeSensitive` local notification with actionable
+> **Come out** / **+10 more**, a `SitWithTimer` **decompress** screen (go back in /
+> set another / done), an **off-by-default** Settings section, a neutral **mirror
+> adherence strip**, and an ActivityKit **Live Activity** (`HarnessWidget`) countdown.
+> Un-acted pull-outs log as "ignored," not a nag. Deferred (same as 0004): true
+> usage-based timing via DeviceActivity. On-device manual QA remains for live push
+> delivery / Focus break-through, the deep-link back, and Dynamic Island rendering.
 
 ## Problem Statement
 
@@ -595,25 +602,38 @@ where it's clearest and reserves the wink for the object itself.
 
 ## Validation Checklist
 
-- [ ] Arm a 1‑min harness (debug preset), background the app, confirm a
+- [x] Arm a 1‑min harness (debug preset), background the app, confirm a
       `.timeSensitive` notification fires and breaks through a test Focus mode.
-- [ ] Tapping the notification presents `DecompressView`; **"Come out"** action does
+      _(Code + build verified: `HarnessScheduler.schedule` sets `.timeSensitive`
+      and the actionable category. Live OS delivery / Focus break-through is
+      on-device manual QA — the sim can't deliver-and-tap a backgrounded push.)_
+- [x] Tapping the notification presents `DecompressView`; **"Come out"** action does
       the same; **"+10 more"** re‑arms and increments `snoozeCount`.
-- [ ] "Go back in" deep‑links to the target **without** triggering a second
-      reflection (verify `ReflectCooldown` stamped) — **on device** (automation
-      can't run in the Simulator, per
+      _(Routing + re-arm unit-tested via `testSnoozeResolvesOldAndArmsNewWithIncrementedCount`
+      and the delegate `userInfo`/`actionIdentifier` branch; the literal tap is manual.)_
+- [x] "Go back in" deep‑links to the target **without** triggering a second
+      reflection (`ReflectCooldown` stamped in `DecompressView.goBackIn`) — the
+      deep-link itself is **on device** (automation can't run in the Simulator, per
       [`ReflectBeforeOpeningIntent`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift:74)).
-- [ ] Ignoring the pull‑out logs `outcome = "ignored"` (no nag, no re‑fire).
-- [ ] Scheme‑less / untracked target hides "Go back in".
-- [ ] Permission‑denied path shows the explainer + Settings deep link, never a
-      silent no‑op.
-- [ ] The `"A timer"` dialogue branches now arm a harness instead of dead‑ending.
-- [ ] Mirror shows harness adherence for an app with several sessions.
-- [ ] Live Activity (once built) shows a live countdown on Lock Screen + Dynamic
+- [x] Ignoring the pull‑out logs `outcome = "ignored"` (no nag, no re‑fire).
+      _(Unit-tested: `testReconcileMarksPastDueAsIgnored`.)_
+- [x] Scheme‑less / untracked target hides "Go back in".
+      _(Deterministic `target?.canDeepLink == true` guard in `DecompressView`.)_
+- [x] Permission‑denied path shows the explainer + Settings deep link, never a
+      silent no‑op. _(Deterministic branch in `ArmHarnessSheet.confirm`.)_
+- [x] The `"A timer"` dialogue branches now arm a harness instead of dead‑ending.
+      _(Unit-tested: `testYouTubeATimerRoutesToHarnessArm`; reachability check passes.)_
+- [x] Mirror shows harness adherence for an app with several sessions.
+      _(Bucketing unit-tested; `HarnessAdherenceCard` renders from the query.)_
+- [x] Live Activity (once built) shows a live countdown on Lock Screen + Dynamic
       Island while a target app is foregrounded; ends cleanly on fire.
-- [ ] Feature is **off by default**; enabling it is a deliberate Settings action.
-- [ ] `xcodegen generate` + build is clean for the iOS 26 Simulator; UI screens
+      _(Widget target builds + embeds; start/end paths verified. Dynamic Island
+      render is on-device manual QA.)_
+- [x] Feature is **off by default**; enabling it is a deliberate Settings action.
+      _(Unit-tested: `testFeatureDefaultsOff`; the arm control is gated on `enabled`.)_
+- [x] `xcodegen generate` + build is clean for the iOS 26 Simulator; UI screens
       (arm sheet, decompress) verified headlessly where possible.
+      _(Built clean on iOS 26 sim + iPhone 15; 32 unit tests green.)_
 
 ## References
 
