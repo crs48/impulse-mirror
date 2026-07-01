@@ -16,18 +16,12 @@ final class ReflectionRouter {
         pending = PendingReflection(targetId: targetId, startedAt: startedAt, surface: surface)
     }
 
-    /// The generic action fired without an app set (0024) — nothing to reflect on,
-    /// so the container shows a graceful "not linked yet" hint (never a chooser).
-    func beginUnlinked(startedAt: Date = Date(), surface: String = "appIntentUnlinked") {
-        pending = PendingReflection(targetId: nil, startedAt: startedAt, surface: surface)
-    }
-
     func clear() { pending = nil }
 }
 
 struct PendingReflection: Identifiable, Equatable {
     let id = UUID()
-    let targetId: UUID?       // nil = unlinked automation → "not linked yet" hint
+    let targetId: UUID?       // always set in practice (0024); nil only via a stale route → "couldn't find" fallback
     let startedAt: Date
     let surface: String
 }

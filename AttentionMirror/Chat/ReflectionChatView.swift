@@ -255,7 +255,6 @@ struct ReflectionChatView: View {
         case .breather:                   showBreather()
         case .introspect:                 goDeeper()
         case .leave:                      leave()
-        case .pickApp:                    break   // only used by the disambiguation step (0024)
         }
     }
 
