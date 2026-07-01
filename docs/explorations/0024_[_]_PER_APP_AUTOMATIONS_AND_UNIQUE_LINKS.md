@@ -26,6 +26,13 @@
 > the app fires the reflection correctly. Setup step that matters: **Add Action →
 > search "Reflect Before Opening" → set its App**. `suggestedEntities()` (tracked apps)
 > fills that field's picker. Everything else in the recommendation stands.
+>
+> **Final decision on the ambiguous case.** The App parameter is **required**. A
+> per-app automation either sets the App field or leaves it on Shortcuts'
+> **"Ask Each Time"** (which iOS resolves with its own picker before we run). There is
+> **no in-app disambiguation** — an in-chat "which app?" turn was built and then
+> removed, because iOS owns the empty/"Ask Each Time" case and it can't be handed to
+> our UI without giving up the settable App field (the same mechanism does both).
 
 ## Problem Statement
 
@@ -108,7 +115,7 @@ win while crushing the up-front cost.
 
 | Piece | File | Role today | Change |
 |---|---|---|---|
-| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep optional; `nil` opens the **chat on a "which app?" turn** (in-chat disambiguation, not a picker screen) |
+| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Make `target` **required** — the App field, or Shortcuts' "Ask Each Time" (iOS resolves it). No in-app no-app case |
 | Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | `suggestedEntities()` returns the **tracked** apps → fills the action's **App-field picker** |
 | Action visibility | `ReflectBeforeOpeningIntent.swift` | no `parameterSummary` → App field hidden | **Add `parameterSummary`** ("Reflect before opening \[App]") so the field is settable |
 | App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` provider | **Remove the provider** — its fieldless suggestion was the trap; the raw action already appears in Add Action |
@@ -293,11 +300,12 @@ flowchart LR
 ### Concrete steps
 
 1. **Remove the multi-app layer.** Delete `WhichAppView`, the old `shouldReflectAny`/
-   `stampAny`, `recordAnyFired`/`hasAnyFired`, and `SetupGuide.multiApp`. Keep the
-   intent's `target` optional; when `nil` (multi-app automation, or generic action with
-   no App set), open the **chat on a "Which app were you reaching for?" turn** — the
-   tracked apps are the reply chips, and picking one hands the real chat its `Target`.
-   In-chat disambiguation, **not** a separate picker screen (`AppDisambiguationView`).
+   `stampAny`, `recordAnyFired`/`hasAnyFired`, and `SetupGuide.multiApp`. Make the
+   intent's `target` **required** — there is no in-app ambiguous/no-app case. Either
+   the automation sets the action's App field, or the user leaves it on Shortcuts'
+   **"Ask Each Time"**, which iOS resolves with its own picker *before* we run. (An
+   in-chat disambiguation was built and then removed: iOS owns the empty-field case, so
+   it can't be routed to our UI without dropping the settable field — see below.)
 2. **Rewrite the per-app setup script** in `SetupGuide`: Add Action → search
    "Reflect Before Opening" → **tap its App field → choose the app** (the step that
    matters) → Ask Before Running off. With copy-app-name + open-Shortcuts buttons.
@@ -458,7 +466,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var parameterSummary: some ParameterSummary {
         Summary("Reflect before opening \(\.$target)")
     }
-    // perform(): if let target { reflect } else { beginUnlinked → chat "which app?" }
+    // target is REQUIRED — perform() always has a concrete app; no no-app branch.
 }
 
 // suggestedEntities fills the App-field PICKER (not generation) with tracked apps.
@@ -533,9 +541,10 @@ enum DeepLinkRouter {
       loop: worth one more eyeball, but the mechanism/cooldown is unchanged.)
 - [x] Remove multi-app layer: `WhichAppView` picker, `shouldReflectAny`/`stampAny`,
       `recordAnyFired`/`hasAnyFired`, `SetupGuide.multiApp`. (`beginUnknown` →
-      `beginUnlinked`; the container `nil` branch now hosts in-chat disambiguation.)
-- [x] Treat intent `target == nil` by opening the **chat on a "which app?" turn**
-      (`AppDisambiguationView`, in-chat reply chips) — not a picker screen.
+      `beginUnknown`/`beginUnlinked` both removed.)
+- [x] Make the intent's `target` **required** — no in-app ambiguous/no-app case. The
+      only "which app?" path is Shortcuts' "Ask Each Time" (iOS resolves it). (An
+      in-chat disambiguation was built then removed — iOS owns the empty-field case.)
 - [x] Add a **`parameterSummary`** so the action's App field is a visible, settable
       field; point `suggestedEntities()` at the **tracked** targets to fill its picker.
 - [x] **Remove the `AppShortcutsProvider`** (and the `updateAppShortcutParameters`
