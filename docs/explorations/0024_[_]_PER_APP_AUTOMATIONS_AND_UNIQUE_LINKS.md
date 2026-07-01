@@ -10,14 +10,22 @@
 > "automatic which-app" mechanisms; both fallbacks are designed so the feature ships
 > either way.
 
-> **On-device update (post-implementation).** The VERIFY question resolved to the
-> *unfavorable* branch: a parameterized phrase (`\(\.$target)`) does **not** create
-> distinct "Reflect before opening Instagram" actions in the Shortcuts *automation*
-> picker — it shows one action that **prompts for the app at run time** (a foreground
-> popup). So M1-as-imagined isn't available; the shipped path is **M2**: add the
-> generic **Reflect Before Opening** action and **set its App field** to the app.
-> `suggestedEntities()` (tracked apps) populates that field's picker. Everything else
-> in the recommendation stands.
+> **On-device resolution (post-implementation).** M1-as-imagined isn't available: a
+> parameterized phrase does **not** create distinct "Reflect before opening Instagram"
+> actions. The shipped path is **M2** — add the **Reflect Before Opening** action and
+> **set its App field** — and getting there took two device-only fixes:
+> 1. **`parameterSummary`** — without it the optional `App` parameter is *hidden* in
+>    the action editor, so there was nowhere to set the app and it prompted at run
+>    time. The summary surfaces "Reflect before opening [App]" as a settable field.
+> 2. **Removed the `AppShortcutsProvider`** — it added a *second*, pre-configured
+>    suggestion of the action with **no editable field**; users bound that one and got
+>    a "which app?" popup. App Intents appear in Shortcuts' *Add Action* by default, so
+>    the provider was pure downside. Now there's exactly one action, always settable.
+>
+> Confirmed on device: a per-app "Is Opened" automation with the action's App set to
+> the app fires the reflection correctly. Setup step that matters: **Add Action →
+> search "Reflect Before Opening" → set its App**. `suggestedEntities()` (tracked apps)
+> fills that field's picker. Everything else in the recommendation stands.
 
 ## Problem Statement
 
@@ -527,8 +535,9 @@ enum DeepLinkRouter {
       as distinct actions in the Automation picker — they prompt for the app at run
       time. Shipped path is **M2** (set the action's App field); phrase reverted to
       generic.
-- [ ] **VERIFY ON DEVICE:** per-app "Is Opened" + Reflect action fires with the
-      correct `target`, and deep-link-back does **not** loop (cooldown holds).
+- [x] **VERIFIED ON DEVICE:** a per-app "Is Opened" automation with the action's App
+      field set fires the reflection with the correct app. (Tap-Open → return-without-
+      loop: worth one more eyeball, but the mechanism/cooldown is unchanged.)
 - [x] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
       branch, `shouldReflectAny`/`stampAny`, `recordAnyFired`/`hasAnyFired`,
       `SetupGuide.multiApp`.
@@ -559,7 +568,7 @@ enum DeepLinkRouter {
 
 ## Validation Checklist
 
-- [ ] Opening any set-up app launches its reflection **with the right app name and
+- [x] Opening any set-up app launches its reflection **with the right app name and
       no "which app?" tap**.
 - [ ] Choosing **Open** deep-links back and **does not loop** (verified on device).
 - [ ] Adding an app (listed **or** custom) makes a **"Reflect before opening \<app\>"**
