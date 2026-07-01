@@ -18,20 +18,24 @@ struct AppSetupView: View {
                 Section {
                     Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening” action and set its App to \(target.displayName).")
                         .font(.system(.body, design: .rounded))
-                    Button {
-                        if let url = URL(string: "shortcuts://") { openURL(url) }
-                    } label: {
-                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
-                    }
                 } header: {
                     Text("Set up \(target.displayName)")
                 }
             }
-            Button(action: onDone) {
-                Text("Done")
-                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+            VStack(spacing: 10) {
+                Button {
+                    if let url = URL(string: "shortcuts://") { openURL(url) }
+                    onDone()
+                } label: {
+                    Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button("Set up later") { onDone() }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderedProminent)
             .padding()
         }
     }
