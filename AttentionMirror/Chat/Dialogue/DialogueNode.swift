@@ -23,6 +23,28 @@ struct DialogueNode: Identifiable, Hashable {
     /// 0025 — numeric routing for a probe answer: the first range that contains the
     /// captured value picks `next`; otherwise the node falls back to `deepen`.
     let valueRoutes: [ValueRoute]
+    /// 0027 — optional per-prompt weights (parallel to `prompts`). Empty or mismatched
+    /// ⇒ uniform. Lets the YAML author bias the variation pool toward a favourite line.
+    let promptWeights: [Double]
+
+    init(id: String, prompts: [String], choices: [Choice] = [], routes: [Route] = [],
+         deepen: String? = nil, probe: String? = nil, valueRoutes: [ValueRoute] = [],
+         promptWeights: [Double] = []) {
+        self.id = id
+        self.prompts = prompts
+        self.choices = choices
+        self.routes = routes
+        self.deepen = deepen
+        self.probe = probe
+        self.valueRoutes = valueRoutes
+        self.promptWeights = promptWeights
+    }
+
+    /// Weights aligned to `prompts` — the authored weights when they match, else uniform.
+    var effectiveWeights: [Double] {
+        promptWeights.count == prompts.count && !prompts.isEmpty
+            ? promptWeights : Array(repeating: 1, count: prompts.count)
+    }
 
     /// A tappable reply baked into the tree. `next == nil` is a leaf — tapping it
     /// ends the tree and hands back to the menu of agency.

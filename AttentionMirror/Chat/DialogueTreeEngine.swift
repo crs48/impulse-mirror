@@ -12,12 +12,14 @@ import Foundation
 final class DialogueTreeEngine: ChatEngine {
     let tree: DialogueTree
     private let seed: UInt64
+    private let memory: PhrasingMemory?     // 0027 — avoid repeating the last-seen wording
     private(set) var current: String
     private(set) var path: [String]
 
-    init(tree: DialogueTree, seed: UInt64) {
+    init(tree: DialogueTree, seed: UInt64, memory: PhrasingMemory? = nil) {
         self.tree = tree
         self.seed = seed
+        self.memory = memory
         self.current = tree.entry
         self.path = tree.entry.isEmpty ? [] : [tree.entry]
     }
@@ -112,10 +114,41 @@ final class DialogueTreeEngine: ChatEngine {
                             canDeepen: node.deepen != nil)
     }
 
-    /// Seeded pick from the node's variation pool, so repeats don't read identically.
+    /// Seeded, **weighted** pick from the node's variation pool, biased away from the
+    /// **last-seen** wording (0027) so repeats stay fresh. Deterministic given
+    /// `(seed, step, node)` and the memory state — with no memory it's a pure function,
+    /// which keeps the tests and the standalone dialogue-check reproducible.
     private func phrasing(_ node: DialogueNode, step: Int) -> String {
-        guard !node.prompts.isEmpty else { return "" }
-        let index = Int((seed &+ UInt64(step)) % UInt64(node.prompts.count))
-        return node.prompts[index]
+        let prompts = node.prompts
+        guard !prompts.isEmpty else { return "" }
+        guard prompts.count > 1 else { return prompts[0] }
+        let avoid = memory?.lastPromptIndex(tree: tree.id, node: node.id)
+        let index = Self.pickVariant(count: prompts.count, weights: node.effectiveWeights,
+                                     seed: seed &+ UInt64(step) &+ Self.salt(node.id), avoid: avoid)
+        memory?.recordPromptIndex(tree: tree.id, node: node.id, index: index)
+        return prompts[index]
+    }
+
+    /// Deterministic weighted choice over `[0, count)`. If it lands on `avoid` (the
+    /// last-shown variant) and there's an alternative, rotate one step so a repeat
+    /// visit doesn't echo the previous wording.
+    static func pickVariant(count: Int, weights: [Double], seed: UInt64, avoid: Int?) -> Int {
+        guard count > 1 else { return 0 }
+        let w = (weights.count == count && weights.allSatisfy { $0 > 0 })
+            ? weights : Array(repeating: 1.0, count: count)
+        let total = w.reduce(0, +)
+        let r = Double(seed % 1_000_000) / 1_000_000 * total
+        var acc = 0.0, index = count - 1
+        for i in 0..<count { acc += w[i]; if r < acc { index = i; break } }
+        if let avoid, avoid == index { index = (index + 1) % count }
+        return index
+    }
+
+    /// A stable per-node salt (FNV-1a) so different nodes vary independently within a
+    /// session rather than all keying off the same `seed &+ step`.
+    private static func salt(_ nodeId: String) -> UInt64 {
+        var h: UInt64 = 14695981039346656037
+        for b in nodeId.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        return h
     }
 }

@@ -396,7 +396,10 @@ struct ReflectionChatView: View {
         // biased by the last one or two reflections and lightly shuffled.
         let tree = DialogueDirector.selectTree(appKey: target.appKey, canonicalKey: key,
                                                recent: recentAttempts, seed: sessionSeed)
-        engine = DialogueTreeEngine(tree: tree, seed: sessionSeed)
+        // 0027 — pass the phrasing memory so repeats avoid the last-seen wording
+        // (skipped in the demo so it can't pollute persisted preferences).
+        engine = DialogueTreeEngine(tree: tree, seed: sessionSeed,
+                                    memory: isDemo ? nil : DefaultPhrasingMemory.shared)
         convoStep = 0
         convoHistory = reason.isEmpty ? [] : ["Me: \(reason)"]
         phase = .conversing

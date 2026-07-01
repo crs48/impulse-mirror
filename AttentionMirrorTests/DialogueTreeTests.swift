@@ -93,6 +93,58 @@ final class DialogueTreeTests: XCTestCase {
         XCTAssertNotEqual(low?.message, ok?.message, "low vs ok energy → different branches")
     }
 
+    // MARK: Weighted / avoid-last-seen phrasing (0027)
+
+    /// A fixed seed yields a fixed variant (deterministic — protects 0026 replay).
+    func testPickVariantIsDeterministic() {
+        let a = DialogueTreeEngine.pickVariant(count: 4, weights: [], seed: 12345, avoid: nil)
+        let b = DialogueTreeEngine.pickVariant(count: 4, weights: [], seed: 12345, avoid: nil)
+        XCTAssertEqual(a, b)
+        XCTAssertTrue((0..<4).contains(a))
+    }
+
+    /// Weight biases the pick — a near-zero-weight variant is essentially never chosen.
+    func testPickVariantRespectsWeights() {
+        var heavyHits = 0
+        for s in 0..<200 {
+            let i = DialogueTreeEngine.pickVariant(count: 2, weights: [0.001, 999],
+                                                   seed: UInt64(s) &* 2654435761, avoid: nil)
+            if i == 1 { heavyHits += 1 }
+        }
+        XCTAssertGreaterThan(heavyHits, 190, "the heavily-weighted variant should dominate")
+    }
+
+    /// When the pick lands on the last-seen variant, it rotates off it (freshness).
+    func testPickVariantAvoidsLastSeen() {
+        for s in 0..<50 {
+            let seed = UInt64(s) &* 40503
+            let first = DialogueTreeEngine.pickVariant(count: 3, weights: [], seed: seed, avoid: nil)
+            let second = DialogueTreeEngine.pickVariant(count: 3, weights: [], seed: seed, avoid: first)
+            XCTAssertNotEqual(second, first, "avoid should never return the last-seen index")
+        }
+    }
+
+    // MARK: New widgets (0027)
+
+    /// Every new widget kind has a catalog probe, and each referenced module resolves.
+    func testNewProbeWidgetsExist() {
+        for id in ["emotion.wheel", "body.map", "wired.tired", "breath.three", "commit.sure"] {
+            XCTAssertNotNil(ProbeCatalog.probe(id), "missing probe \(id)")
+        }
+        XCTAssertEqual(ProbeCatalog.probe("wired.tired")?.options, ["Wired", "Tired"])
+    }
+
+    /// Tree-only widgets (breath, commitment) never weave as random interludes.
+    func testTreeOnlyWidgetsAreNotInterludes() {
+        XCTAssertEqual(ProbeCatalog.probe("breath.three")?.interludeEligible, false)
+        XCTAssertEqual(ProbeCatalog.probe("commit.sure")?.interludeEligible, false)
+        let allPacks = Set(ProbeCatalog.packIds)
+        let woven = ProbeScheduler.weave(recentSignals: [], hour: 23, optedPackIds: allPacks,
+                                         spice: 2, seed: 7)
+        XCTAssertFalse(woven.contains { !$0.interludeEligible },
+                       "the scheduler must never weave a tree-only widget")
+    }
+
     /// The scheduler honors spice (0 = none, cap at 2) and opt-in packs.
     func testSchedulerRespectsSpiceAndOptIn() {
         let allPacks = Set(ProbeCatalog.packIds)

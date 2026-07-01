@@ -489,7 +489,7 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
       captures valence + arousal + a named feeling.
 - [x] Add `BodyMapCard`, `ThisOrThatCard`, `BreathPacerCard`, `CommitDialCard`
       (each a one-tap μEMA; register each; add catalog rows + packs).
-- [ ] Weighted + avoid-last-seen `Say` variation in `DialogueTreeEngine.phrasing`
+- [x] Weighted + avoid-last-seen `Say` variation in `DialogueTreeEngine.phrasing`
       (per-session recent-phrasing memory; keep it seeded/deterministic).
 - [ ] Author 3–5 new trees / app-specific trees (TikTok, Reddit, X) using the new
       widgets, to prove the vocabulary.
