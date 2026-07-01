@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# snapchat.streaks.connection — reason: habit, lens: connection (0028)
+id: snapchat.streaks.connection
+app: snapchat
+reason: habit
+lens: connection
+entry: streakCheck
+research:
+  mechanic: "Streaks lean on loss aversion and reciprocity — the pull to not be the one who 'breaks' it, more than real urgency."
+  move: "Name the obligation, then turn toward whether this is connection or scorekeeping."
+  source: "https://ceur-ws.org/Vol-2637/paper13.pdf"
+nodes:
+  streakCheck:
+    say:
+      - "Reaching for Snapchat — is this to keep a streak alive, or is there someone you actually want to talk to?"
+      - "Snapchat, on habit. Streak upkeep, or a real hello to someone?"
+    choices:
+      - { label: "Keep a streak", goTo: obligation }
+      - { label: "Someone specific", goTo: oneReal }
+    deepen: obligation
+  obligation:
+    say: "Streaks are built to feel like an obligation — that's the design, not you. If it quietly ended tonight, would you miss the person, or the number?"
+    choices:
+      - { label: "The person", goTo: oneReal }
+      - { label: "Honestly, the number", goTo: null }
+    deepen: oneReal
+  oneReal:
+    say: "Would a real message to that one person land better than a snap sent just to keep the count?"
+    choices:
+      - { label: "Maybe", goTo: null }
+      - { label: "Not right now", goTo: null }

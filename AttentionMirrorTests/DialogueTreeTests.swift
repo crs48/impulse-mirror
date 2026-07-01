@@ -183,6 +183,57 @@ final class DialogueTreeTests: XCTestCase {
         XCTAssertTrue(tree.issues().isEmpty)
     }
 
+    // MARK: App trees, research links + tone-lint (0028)
+
+    /// The new bespoke app trees are picked for their (app, reason).
+    @MainActor
+    func testNewAppTreesAreSelected() {
+        let cases = [("snapchat", "habit"), ("netflix", "break"), ("twitch", "lonely"),
+                     ("linkedin", "anxious"), ("whatsapp", "checking"), ("pinterest", "seeking"),
+                     ("discord", "connect")]
+        for (app, reason) in cases {
+            let tree = DialogueDirector.selectTree(appKey: app, canonicalKey: reason, recent: [], seed: 0)
+            XCTAssertEqual(tree.appKey, app, "expected an app-specific \(app) tree for reason \(reason)")
+        }
+    }
+
+    /// Research metadata loads onto the tree that declares it, and stays nil elsewhere.
+    func testResearchMetadataIsLoaded() {
+        let snap = DialogueCatalog.tree(id: "snapchat.streaks.connection")
+        XCTAssertNotNil(snap?.research)
+        XCTAssertTrue(snap?.research?.source.hasPrefix("http") ?? false)
+        XCTAssertFalse(snap?.research?.mechanic.isEmpty ?? true)
+        XCTAssertNil(DialogueCatalog.tree(id: "snapchat.bored.comparison")?.research,
+                     "a plain feed tree carries no research block")
+    }
+
+    /// A messaging tree pulled its shared closer in from the checking.reciprocity scene.
+    func testMessagingTreesShareCheckingScene() {
+        for id in ["whatsapp.checking.autopilot", "imessage.checking.autopilot"] {
+            let tree = DialogueCatalog.tree(id: id)
+            XCTAssertNotNil(tree?.node("hit"), "\(id) should merge the shared 'hit' node")
+            XCTAssertTrue(tree?.issues().isEmpty ?? false)
+        }
+    }
+
+    /// The tone-lint fails the build on judgmental phrasing; `[tone-ok]` exempts a
+    /// deliberate reframe.
+    func testToneLintFlagsJudgment() {
+        let judge = DialogueTree(id: "t.judge", appKey: nil, canonicalKey: nil, lens: .generic,
+            entry: "n", nodes: ["n": DialogueNode(id: "n", prompts: ["You should just stop wasting time."])])
+        XCTAssertTrue(DialogueCatalog.issues([judge]).contains { $0.contains("judgmental") })
+
+        let ok = DialogueTree(id: "t.ok", appKey: nil, canonicalKey: nil, lens: .generic,
+            entry: "n", nodes: ["n": DialogueNode(id: "n", prompts: ["You're not lazy — it's the design. [tone-ok]"])])
+        XCTAssertFalse(DialogueCatalog.issues([ok]).contains { $0.contains("judgmental") },
+                       "[tone-ok] should exempt a deliberate reframe")
+    }
+
+    /// The full catalog stays non-judgmental (guards the new copy).
+    func testCatalogCopyIsNonJudgmental() {
+        XCTAssertFalse(DialogueCatalog.issues().contains { $0.contains("judgmental") })
+    }
+
     /// The scheduler honors spice (0 = none, cap at 2) and opt-in packs.
     func testSchedulerRespectsSpiceAndOptIn() {
         let allPacks = Set(ProbeCatalog.packIds)
