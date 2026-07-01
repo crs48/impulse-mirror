@@ -127,8 +127,8 @@ struct TrackedAppsView: View {
         return result
     }
 
-    /// Tap: track the app if needed, (re)generate its per-app action, then route into
-    /// its setup card — tracking must lead into setup, not just flip a checkmark (0024).
+    /// Tap: track the app if needed, then route into its setup card — tracking must
+    /// lead into setup, not just flip a checkmark (0024).
     private func open(_ row: Row) {
         let target: Target
         if let t = row.target {
@@ -143,16 +143,14 @@ struct TrackedAppsView: View {
             ctx.insert(target)
         }
         try? ctx.save()
-        AppShortcutsRefresher.refresh()   // generated actions now include this app
         setupTarget = target
     }
 
-    /// Soft untrack — keeps the row + history, drops the app from the picker and its
-    /// generated action.
+    /// Soft untrack — keeps the row + history, drops the app from the picker (and from
+    /// the action's App-field suggestions).
     private func untrack(_ row: Row) {
         guard let t = row.target else { return }
         t.isTracked = false
         try? ctx.save()
-        AppShortcutsRefresher.refresh()
     }
 }

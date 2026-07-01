@@ -205,14 +205,12 @@ private struct PickAppStep: View {
         }
     }
 
-    /// Create (or reuse) the target for a known app, refresh the generated actions,
-    /// then proceed to its setup.
+    /// Create (or reuse) the target for a known app, then proceed to its setup.
     private func pick(_ entry: SchemeRegistry.Entry) {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         if let existing = targets.first(where: { $0.urlScheme == scheme }) {
             existing.isTracked = true
             try? ctx.save()
-            AppShortcutsRefresher.refresh()
             onPick(existing)
             return
         }
@@ -220,7 +218,6 @@ private struct PickAppStep: View {
                             sfSymbol: entry.symbol, sortOrder: targets.count)
         ctx.insert(target)
         try? ctx.save()
-        AppShortcutsRefresher.refresh()
         onPick(target)
     }
 }

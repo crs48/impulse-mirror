@@ -98,32 +98,11 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     }
 }
 
-/// App Shortcuts so the action is discoverable in Shortcuts without extra setup.
-///
-/// **Per-app via the action's App field (0024).** On-device testing showed that a
-/// *parameterized* phrase (`\(\.$target)`) does NOT produce distinct pre-bound
-/// "Reflect before opening Instagram" actions in the Shortcuts automation picker — it
-/// shows one action that *prompts* for the app at run time (a foreground popup),
-/// which is exactly what we don't want. So the phrase stays generic and each per-app
-/// automation carries its app by **setting this action's App field** to that app.
-/// `TargetAppQuery.suggestedEntities()` (the tracked apps) populates that field's
-/// picker; `AppShortcutsRefresher` keeps those suggestions fresh.
-struct AttentionMirrorShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: ReflectBeforeOpeningIntent(),
-            phrases: ["Reflect before opening with \(.applicationName)"],
-            shortTitle: "Reflect Before Opening",
-            systemImageName: "sparkles"
-        )
-    }
-}
-
-/// Refreshes the entities that populate the action's App-field picker (0024) — call
-/// after any tracked-set change (add custom, track/untrack) so the picker offers
-/// exactly the apps the user tracks.
-enum AppShortcutsRefresher {
-    static func refresh() {
-        AttentionMirrorShortcuts.updateAppShortcutParameters()
-    }
-}
+// NOTE (0024): intentionally **no** `AppShortcutsProvider`. An App Intent already
+// appears in the Shortcuts "Add Action" list by default, where our `parameterSummary`
+// gives it a settable **App** field. An AppShortcutsProvider would add a *second*,
+// pre-configured "Reflect Before Opening" suggestion with **no editable field** — the
+// exact thing that made users bind the wrong one and get a run-time "which app?"
+// popup. So we omit it: one action, always settable. (We lose the Siri phrase, which
+// the per-app automation flow doesn't need.) `TargetAppQuery.suggestedEntities()`
+// still populates the App field's picker with the user's tracked apps.

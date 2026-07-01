@@ -107,7 +107,6 @@ struct AddTargetView: View {
         )
         ctx.insert(target)
         try? ctx.save()
-        AppShortcutsRefresher.refresh()   // regenerate per-app actions to include this app
         dismiss()
         onSaved?(target)
     }
