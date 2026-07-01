@@ -31,10 +31,10 @@ struct SetupStepCard: View {
 }
 
 /// The visual setup walkthrough, reused by onboarding and the add-app-later flow.
-/// One automation **per app** (0024): the user adds the ready-made
-/// “Reflect before opening \<app\>” action — generated for each app they add — so it
-/// knows which app automatically, with no parameter step. The last card is the
-/// fallback for when that generated action isn't found in the picker.
+/// One automation **per app** (0024): the user adds the “Reflect Before Opening”
+/// action and **sets its App field** to this app — that binding is how it knows which
+/// app, with no run-time pop-up. (A parameterized phrase to pre-bake the app didn't
+/// produce distinct actions on-device, so setting the field is the reliable path.)
 struct SetupGuide: View {
     var appName: String = "your app"
 
@@ -43,9 +43,9 @@ struct SetupGuide: View {
             ("In the Shortcuts app, open the Automation tab and tap +, then “New Automation”.", "setup_new_automation"),
             ("Choose “App”, set it to “Is Opened”, and pick \(appName).", "setup_choose_apps"),
             ("Turn on “Run Immediately” (so there's no banner), then Next.", "setup_run_immediately"),
-            ("Add Action → search “Reflect before opening \(appName)” and add it — it's already set to \(appName).", "setup_add_action"),
+            ("Add Action → search “Reflect Before Opening” and add it.", "setup_add_action"),
+            ("Tap the action's “App” field and choose \(appName). This step matters — it's how the reflection knows it's \(appName), with no pop-up asking which app.", "setup_add_action"),
             ("Make sure “Ask Before Running” is OFF, then tap Done.", "setup_ask_off"),
-            ("Don't see “Reflect before opening \(appName)”? Add “Reflect Before Opening” instead and set its App to \(appName).", "setup_add_action"),
         ]
     }
 

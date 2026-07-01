@@ -92,27 +92,28 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
 
 /// App Shortcuts so the action is discoverable in Shortcuts without extra setup.
 ///
-/// **Runtime-generated per-app actions (0024).** The single shortcut's phrase is
-/// parameterized over `\(\.$target)`, so iOS generates one *pre-bound* variation per
-/// entity that `TargetAppQuery.suggestedEntities()` returns (the tracked apps) —
-/// "Reflect before opening Instagram", "…Letterboxd", etc. Each carries its app, so a
-/// per-app automation needs no parameter step. We keep the set in sync by calling
-/// `updateAppShortcutParameters()` whenever the tracked set changes (see
-/// `AppShortcutsRefresher`). No fixed `AppEnum`, no 10-app cap on which apps qualify.
+/// **Per-app via the action's App field (0024).** On-device testing showed that a
+/// *parameterized* phrase (`\(\.$target)`) does NOT produce distinct pre-bound
+/// "Reflect before opening Instagram" actions in the Shortcuts automation picker — it
+/// shows one action that *prompts* for the app at run time (a foreground popup),
+/// which is exactly what we don't want. So the phrase stays generic and each per-app
+/// automation carries its app by **setting this action's App field** to that app.
+/// `TargetAppQuery.suggestedEntities()` (the tracked apps) populates that field's
+/// picker; `AppShortcutsRefresher` keeps those suggestions fresh.
 struct AttentionMirrorShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ReflectBeforeOpeningIntent(),
-            phrases: ["Reflect before opening \(\.$target) with \(.applicationName)"],
-            shortTitle: "Reflect before opening",
+            phrases: ["Reflect before opening with \(.applicationName)"],
+            shortTitle: "Reflect Before Opening",
             systemImageName: "sparkles"
         )
     }
 }
 
-/// Re-syncs the runtime-generated per-app actions with the user's tracked apps (0024).
-/// Call after any tracked-set mutation — add custom, track/untrack — so the generated
-/// "Reflect before opening X" actions match exactly the apps the user wants.
+/// Refreshes the entities that populate the action's App-field picker (0024) — call
+/// after any tracked-set change (add custom, track/untrack) so the picker offers
+/// exactly the apps the user tracks.
 enum AppShortcutsRefresher {
     static func refresh() {
         AttentionMirrorShortcuts.updateAppShortcutParameters()
