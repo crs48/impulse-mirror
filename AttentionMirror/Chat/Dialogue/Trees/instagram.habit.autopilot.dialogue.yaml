@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# instagram.habit.autopilot — reason: habit, lens: autopilot
+id: instagram.habit.autopilot
+app: instagram
+reason: habit
+lens: autopilot
+entry: root
+nodes:
+  root:
+    say: "Instagram on autopilot. Honestly — are you checking for something (a like, a reply), or is your thumb just moving?"
+    choices:
+      - { label: "Checking something", goTo: checking }
+      - { label: "Thumb just moving", goTo: reflex }
+    deepen: reflex
+  checking:
+    say: "If there's nothing new waiting, does the pull go away — or would you scroll anyway?"
+    choices:
+      - { label: "Scroll anyway", goTo: null }
+      - { label: "It'd go away", goTo: null }
+  reflex:
+    say: "What was the rest of you wanting when your hand reached for the icon?"
+    choices:
+      - { label: "A break", goTo: null }
+      - { label: "To not feel bored", goTo: null }

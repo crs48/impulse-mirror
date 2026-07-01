@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.lonely — reason: lonely, lens: connection
+id: generic.lonely
+reason: lonely
+lens: connection
+entry: root
+nodes:
+  root:
+    say:
+      - "Wanting connection is human. Is there a specific person you're hoping to feel closer to?"
+      - "Lonely is worth a beat. Someone specific on your mind, or more of a general lonely?"
+    choices:
+      - { label: "Someone specific", goTo: who }
+      - { label: "Just lonely", goTo: shape }
+    routes:
+      - { keywords: ["miss", "friend", "family", "ex", "partner", "them"], goTo: who }
+    deepen: shape
+  shape:
+    say: "Would a scroll give you connection, or just the shape of it?"
+    choices:
+      - { label: "The shape of it", goTo: null }
+      - { label: "Real enough", goTo: null }
+  who:
+    say: "Would messaging that one real person beat the feed right now — even a short hello?"
+    choices:
+      - { label: "Maybe", goTo: null }
+      - { label: "Not really", goTo: null }

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.desire — reason: desire, lens: values
+id: generic.desire
+reason: desire
+lens: values
+entry: root
+nodes:
+  root:
+    say: "Genuinely wanting it is a fine reason — going in on purpose tends to feel better than on autopilot. What do you want to do once you're in?"
+    choices:
+      - { label: "Something specific", goTo: plan }
+      - { label: "Just enjoy it", goTo: enjoy }
+    deepen: plan
+  enjoy:
+    say: "Fair — choosing it on purpose is the whole point. Set a soft stopping point first?"
+    choices:
+      - { label: "Sure", goTo: null }
+      - { label: "Nah", goTo: null }
+  plan:
+    say: "Want to hold that one thing in mind so the feed doesn't swallow it?"
+    choices:
+      - { label: "Yeah", goTo: null }
+      - { label: "It's fine", goTo: null }

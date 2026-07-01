@@ -9,6 +9,12 @@ enum ProbeKind: String, CaseIterable, Hashable {
     case energyBattery  // a tappable battery meter
     case slider         // 0…1 — hydration / hunger / generic
     case socialBattery  // alone ↔ surrounded (segments)
+    // 0027 — the richer widget wave. Each stays a one-tap μEMA.
+    case emotionWheel   // Plutchik-lite ring — a *named* feeling + valence/arousal
+    case bodyMap        // tap where you feel it → a region tag
+    case thisOrThat     // a playful A/B fork (uses `Probe.options`)
+    case breathPacer    // a 3-breath pacing ring (a mini breather)
+    case commitDial     // "how sure are you?" 0…1 — a close-of-session dial
 }
 
 /// A probe = a kind of widget + the prompt + the signal it writes + its pack. Packs
@@ -21,6 +27,12 @@ struct Probe: Identifiable, Hashable {
     let packId: String
     var weight: Double = 1
     var contextHints: Set<Context> = []
+    /// 0027 — the two labels a `thisOrThat` widget offers (ignored by other kinds).
+    var options: [String] = []
+    /// 0027 — may the scheduler weave this as a random *interlude*? Some widgets
+    /// (the breath pacer, the commitment dial) only make sense as authored tree
+    /// nodes, not a surprise mid-session — those set this false.
+    var interludeEligible: Bool = true
 
     enum Context: Hashable { case lateNight, mealtime, longGap }
 }
@@ -39,6 +51,18 @@ enum ProbeCatalog {
               signalKey: "hunger",    packId: "hunger",    contextHints: [.mealtime]),
         Probe(id: "social.now",  kind: .socialBattery, prompt: "Around people right now, or solo?",
               signalKey: "social",    packId: "social"),
+        // 0027 — the richer widget wave.
+        Probe(id: "emotion.wheel", kind: .emotionWheel, prompt: "If you had to name it — what's the feeling?",
+              signalKey: "mood",       packId: "mood"),
+        Probe(id: "body.map",      kind: .bodyMap,      prompt: "Where do you feel it right now?",
+              signalKey: "body",       packId: "body"),
+        Probe(id: "wired.tired",   kind: .thisOrThat,   prompt: "Honestly, which is it right now?",
+              signalKey: "wiredtired", packId: "energy", contextHints: [.lateNight],
+              options: ["Wired", "Tired"]),
+        Probe(id: "breath.three",  kind: .breathPacer,  prompt: "Three slow breaths before you decide?",
+              signalKey: "breath",     packId: "breath", interludeEligible: false),
+        Probe(id: "commit.sure",   kind: .commitDial,   prompt: "How sure are you about opening it?",
+              signalKey: "commitment", packId: "commitment", interludeEligible: false),
     ]
 
     /// Every distinct pack id, in catalog order.

@@ -12,12 +12,18 @@ import Foundation
 final class DialogueTreeEngine: ChatEngine {
     let tree: DialogueTree
     private let seed: UInt64
+    private let memory: PhrasingMemory?     // 0027 — avoid repeating the last-seen wording
+    /// 0027 — momentary state guards are evaluated against; set by the view before each
+    /// turn. `nil` ⇒ no guard filtering (every edge shown), which keeps tests + the
+    /// dialogue-check pure.
+    var guardContext: GuardContext?
     private(set) var current: String
     private(set) var path: [String]
 
-    init(tree: DialogueTree, seed: UInt64) {
+    init(tree: DialogueTree, seed: UInt64, memory: PhrasingMemory? = nil) {
         self.tree = tree
         self.seed = seed
+        self.memory = memory
         self.current = tree.entry
         self.path = tree.entry.isEmpty ? [] : [tree.entry]
     }
@@ -70,12 +76,17 @@ final class DialogueTreeEngine: ChatEngine {
             return node.deepen.map { .to($0) } ?? .exhausted        // "Go deeper"
         }
         let lower = raw.lowercased()
-        // 1) exact tapped-choice label (a leaf choice ends the tree).
-        if let choice = node.choices.first(where: { $0.label.lowercased() == lower }) {
+        // 1) exact tapped-choice label (a leaf choice ends the tree); guarded-off
+        //    choices aren't offered, so they can't be matched (0027).
+        if let choice = node.choices.first(where: {
+            $0.label.lowercased() == lower && passesGuard(node, "choice:\($0.label)")
+        }) {
             return choice.next.map { .to($0) } ?? .exhausted
         }
         // 2) free-text keyword routing  ← the paid-AI seam (rank our nodes for `raw`).
-        if let route = node.routes.first(where: { r in r.keywords.contains { lower.contains($0) } }) {
+        if let route = node.routes.first(where: { r in
+            passesGuard(node, "route:\(r.next)") && r.keywords.contains { lower.contains($0) }
+        }) {
             return .to(route.next)
         }
         // 3) generic deepen fallback — no dead ends.
@@ -108,14 +119,64 @@ final class DialogueTreeEngine: ChatEngine {
                                 module: probe)
         }
         return DirectorTurn(message: phrasing(node, step: step),
-                            suggestedReplies: node.choices.map(\.label),   // the ONLY chips (+ agency menu)
+                            suggestedReplies: offeredChoiceLabels(at: node),   // guarded-off choices hidden
                             canDeepen: node.deepen != nil)
     }
 
-    /// Seeded pick from the node's variation pool, so repeats don't read identically.
+    /// The choices a node currently offers, with guards applied (0027). Exposed for
+    /// tests; `present` uses it so a night-only or low-energy-only choice appears only
+    /// when its condition holds.
+    func offeredChoiceLabels(at nodeId: String) -> [String] {
+        guard let node = tree.node(nodeId) else { return [] }
+        return offeredChoiceLabels(at: node)
+    }
+    private func offeredChoiceLabels(at node: DialogueNode) -> [String] {
+        node.choices.filter { passesGuard(node, "choice:\($0.label)") }.map(\.label)
+    }
+
+    /// A guard passes when there's no guard for the edge, no context to judge with, or
+    /// the condition holds.
+    private func passesGuard(_ node: DialogueNode, _ key: String) -> Bool {
+        guard let g = node.guards[key] else { return true }
+        guard let ctx = guardContext else { return true }
+        return ctx.passes(g)
+    }
+
+    /// Seeded, **weighted** pick from the node's variation pool, biased away from the
+    /// **last-seen** wording (0027) so repeats stay fresh. Deterministic given
+    /// `(seed, step, node)` and the memory state — with no memory it's a pure function,
+    /// which keeps the tests and the standalone dialogue-check reproducible.
     private func phrasing(_ node: DialogueNode, step: Int) -> String {
-        guard !node.prompts.isEmpty else { return "" }
-        let index = Int((seed &+ UInt64(step)) % UInt64(node.prompts.count))
-        return node.prompts[index]
+        let prompts = node.prompts
+        guard !prompts.isEmpty else { return "" }
+        guard prompts.count > 1 else { return prompts[0] }
+        let avoid = memory?.lastPromptIndex(tree: tree.id, node: node.id)
+        let index = Self.pickVariant(count: prompts.count, weights: node.effectiveWeights,
+                                     seed: seed &+ UInt64(step) &+ Self.salt(node.id), avoid: avoid)
+        memory?.recordPromptIndex(tree: tree.id, node: node.id, index: index)
+        return prompts[index]
+    }
+
+    /// Deterministic weighted choice over `[0, count)`. If it lands on `avoid` (the
+    /// last-shown variant) and there's an alternative, rotate one step so a repeat
+    /// visit doesn't echo the previous wording.
+    static func pickVariant(count: Int, weights: [Double], seed: UInt64, avoid: Int?) -> Int {
+        guard count > 1 else { return 0 }
+        let w = (weights.count == count && weights.allSatisfy { $0 > 0 })
+            ? weights : Array(repeating: 1.0, count: count)
+        let total = w.reduce(0, +)
+        let r = Double(seed % 1_000_000) / 1_000_000 * total
+        var acc = 0.0, index = count - 1
+        for i in 0..<count { acc += w[i]; if r < acc { index = i; break } }
+        if let avoid, avoid == index { index = (index + 1) % count }
+        return index
+    }
+
+    /// A stable per-node salt (FNV-1a) so different nodes vary independently within a
+    /// session rather than all keying off the same `seed &+ step`.
+    private static func salt(_ nodeId: String) -> UInt64 {
+        var h: UInt64 = 14695981039346656037
+        for b in nodeId.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        return h
     }
 }

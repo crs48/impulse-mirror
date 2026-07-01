@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.habit — reason: habit, lens: autopilot
+id: generic.habit
+reason: habit
+lens: autopilot
+entry: root
+nodes:
+  root:
+    say:
+      - "Autopilot is the strongest pull of all — and you just interrupted it, which is the hard part. Did anything prompt this, or was it pure reflex?"
+      - "Habit, huh — and you caught it mid-reach. Was there a trigger, or did your hand just move?"
+    choices:
+      - { label: "Pure reflex", goTo: reflex }
+      - { label: "Something did", goTo: prompt }
+    deepen: want
+  prompt:
+    say: "What was the prompt — a notification, a lull, a feeling?"
+    choices:
+      - { label: "A lull", goTo: want }
+      - { label: "A feeling", goTo: want }
+    deepen: want
+  reflex:
+    say: "What were you doing in the ten seconds before you reached for it?"
+    choices:
+      - { label: "Nothing much", goTo: want }
+      - { label: "Between things", goTo: want }
+    deepen: want
+  want:
+    say: "If your hand just moved on its own — what was the rest of you actually wanting?"
+    choices:
+      - { label: "A break", goTo: null }
+      - { label: "Not sure", goTo: null }

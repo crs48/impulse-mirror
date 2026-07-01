@@ -20,6 +20,7 @@ enum ProbeScheduler {
         let ctx = contexts(hour: hour)
 
         func score(_ p: Probe) -> Double {
+            guard p.interludeEligible else { return -1 }               // 0027 — tree-only widgets never weave
             guard optedPackIds.contains(p.packId) else { return -1 }   // opt-in only
             var s = p.weight
             if recentKeys.contains(p.signalKey) { s -= 1 }             // freshness

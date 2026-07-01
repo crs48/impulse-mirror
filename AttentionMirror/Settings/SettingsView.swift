@@ -62,6 +62,8 @@ struct SettingsView: View {
                 // diagram + any structural issues to the console, so nuanced trees
                 // stay legible and well-formed as they grow.
                 Section("Developer") {
+                    // 0027 — walk any YAML tree interactively; hot-reloads on edit.
+                    NavigationLink("Dialogue Playground") { DialoguePlayground() }
                     Button("Print dialogue trees") {
                         let issues = DialogueCatalog.issues()
                         print("📋 Dialogue catalog: \(DialogueCatalog.all.count) trees — " +

@@ -85,23 +85,15 @@ private struct AnsweredProbeBubble: View {
         return ProbeCatalog.probe(String(key.dropFirst("probe:".count)))
     }
 
+    // 0027 — label/icon + meter live in `ProbeWidgetRegistry` (one wiring table).
     private var display: (name: String, symbol: String) {
-        switch probe?.signalKey {
-        case "mood":      return ("Mood", "face.smiling")
-        case "energy":    return ("Energy", "bolt.fill")
-        case "hydration": return ("Hydration", "drop.fill")
-        case "hunger":    return ("Hunger", "fork.knife")
-        case "social":    return ("Socializing", "person.2.fill")
-        default:          return ("Noted", "checkmark.circle")
-        }
+        ProbeWidgetRegistry.display(signalKey: probe?.signalKey ?? "")
     }
 
     /// A fill meter only makes sense for the continuous/scale widgets.
     private var meterValue: Double? {
-        switch probe?.kind {
-        case .energyBattery, .slider, .moodMeter: return message.value
-        default: return nil
-        }
+        guard let kind = probe?.kind, ProbeWidgetRegistry.showsMeter(kind) else { return nil }
+        return message.value
     }
 
     var body: some View {

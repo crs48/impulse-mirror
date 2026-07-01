@@ -42,14 +42,10 @@ struct ProbeCard: View {
         .accessibilityElement(children: .contain)
     }
 
+    // 0027 — the render switch now lives in `ProbeWidgetRegistry` so adding a widget
+    // touches one table, not this view.
     @ViewBuilder private var widget: some View {
-        switch probe.kind {
-        case .moodMeter:     MoodMeterCard(onAnswer: onAnswer)
-        case .energyBattery: EnergyBatteryCard(onAnswer: onAnswer)
-        case .slider:        SliderProbeCard(signalKey: probe.signalKey, onAnswer: onAnswer)
-        case .socialBattery: SocialBatteryCard(onAnswer: onAnswer)
-        case .emoji:         EmojiProbe(onAnswer: onAnswer)
-        }
+        ProbeWidgetRegistry.card(for: probe, onAnswer: onAnswer, onSkip: onSkip)
     }
 }
 

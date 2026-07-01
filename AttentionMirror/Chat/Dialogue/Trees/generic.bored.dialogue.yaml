@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.bored — reason: bored, lens: generic
+id: generic.bored
+reason: bored
+lens: generic
+entry: root
+nodes:
+  root:
+    say:
+      - "Boredom is restless — it usually passes faster than it feels like it will. Bored *of* something, or just understimulated?"
+      - "Bored, huh. Of something in particular, or just restless and understimulated?"
+      - "Okay, bored. Is it boredom *with* something, or just a flat, restless kind?"
+    choices:
+      - { label: "Of something", goTo: ofWhat }
+      - { label: "Just restless", goTo: surf }
+    routes:
+      - { keywords: ["everything", "life", "work", "school", "day"], goTo: ofWhat }
+    deepen: hoped
+  hoped:
+    say: "If this exact feeling passed in a minute, would you still want to open it?"
+    choices:
+      - { label: "Probably not", goTo: null }
+      - { label: "Yeah, I would", goTo: null }
+  ofWhat:
+    say: "What were you hoping a scroll would give you — a spark, a rest, a distraction?"
+    choices:
+      - { label: "A spark", goTo: null }
+      - { label: "Honestly not sure", goTo: hoped }
+    deepen: hoped
+  surf:
+    say: "Restlessness peaks and passes like a wave. If you couldn't touch your phone for 60 seconds of it, what would you do with them?"
+    choices:
+      - { label: "Sit with it", goTo: null }
+      - { label: "No idea", goTo: hoped }
+    deepen: hoped

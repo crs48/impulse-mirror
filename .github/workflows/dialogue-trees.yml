@@ -1,38 +1,50 @@
 name: Dialogue trees
 
-# 0024 — reachability + dangling-edge check for the choose-your-own-adventure
-# dialogue trees. The dialogue core is Foundation-only, so this compiles and runs
-# with swiftc alone (no Xcode project, no simulator) — fast and deterministic.
+# 0024/0027 — the choose-your-own-adventure gate. Trees are authored in
+# `*.dialogue.yaml` and compiled to `GeneratedTrees.swift` by `dialogue-gen`. This
+# lane (a) fails if the committed generated file is **stale**, then (b) runs the
+# reachability + dangling-edge + probe/guard check on the generated graph. All
+# Foundation-only, so it builds and runs with `swiftc` alone — no Xcode, no simulator.
 
 on:
   pull_request:
     paths:
       - "AttentionMirror/Chat/Dialogue/**"
+      - "AttentionMirror/Core/YAMLLite.swift"
       - "AttentionMirror/Probes/Probe.swift"
       - "scripts/dialogue-check/**"
+      - "scripts/dialogue-gen/**"
       - ".github/workflows/dialogue-trees.yml"
   push:
     branches: [main]
     paths:
       - "AttentionMirror/Chat/Dialogue/**"
+      - "AttentionMirror/Core/YAMLLite.swift"
       - "AttentionMirror/Probes/Probe.swift"
       - "scripts/dialogue-check/**"
+      - "scripts/dialogue-gen/**"
 
 jobs:
   reachability:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fail if GeneratedTrees.swift is stale (YAML edited, not regenerated)
+        run: |
+          swiftc -O \
+            AttentionMirror/Core/YAMLLite.swift \
+            scripts/dialogue-gen/main.swift \
+            -o "$RUNNER_TEMP/dialogue-gen"
+          "$RUNNER_TEMP/dialogue-gen" --check \
+            AttentionMirror/Chat/Dialogue/Trees \
+            AttentionMirror/Chat/Dialogue/Generated/GeneratedTrees.swift
       - name: Compile and run the reachability check
         run: |
           swiftc -O \
             AttentionMirror/Chat/Dialogue/DialogueNode.swift \
-            AttentionMirror/Chat/Dialogue/DialogueBuilder.swift \
-            AttentionMirror/Chat/Dialogue/Trees/GenericReasons.swift \
-            AttentionMirror/Chat/Dialogue/Trees/Instagram.swift \
-            AttentionMirror/Chat/Dialogue/Trees/YouTube.swift \
             AttentionMirror/Chat/Dialogue/DialogueCatalog.swift \
             AttentionMirror/Chat/Dialogue/DialogueMermaid.swift \
+            AttentionMirror/Chat/Dialogue/Generated/GeneratedTrees.swift \
             AttentionMirror/Probes/Probe.swift \
             scripts/dialogue-check/main.swift \
             -o "$RUNNER_TEMP/dialogue-check"
