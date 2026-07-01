@@ -89,8 +89,8 @@ enum HarnessScheduler {
     /// the same app, carrying the snooze depth forward. Each session keeps exactly one
     /// terminal outcome, so an episode is a readable chain in the mirror.
     @MainActor
-    static func snooze(sessionId: UUID) {
-        let ctx = AppDatabase.shared.context
+    static func snooze(sessionId: UUID, context: ModelContext? = nil) {
+        let ctx = context ?? AppDatabase.shared.context
         var d = FetchDescriptor<HarnessSession>(predicate: #Predicate { $0.id == sessionId })
         d.fetchLimit = 1
         guard let old = try? ctx.fetch(d).first else { return }
@@ -127,8 +127,8 @@ enum HarnessScheduler {
     /// acted on as `ignored` — data, not a nag. We can't run code at fire time while
     /// backgrounded, so this is where "let it pass" gets recorded.
     @MainActor
-    static func reconcileExpired(now: Date = Date()) {
-        let ctx = AppDatabase.shared.context
+    static func reconcileExpired(now: Date = Date(), context: ModelContext? = nil) {
+        let ctx = context ?? AppDatabase.shared.context
         let armed = HarnessOutcome.armed
         guard let sessions = try? ctx.fetch(FetchDescriptor<HarnessSession>(
             predicate: #Predicate { $0.outcome == armed })) else { return }
