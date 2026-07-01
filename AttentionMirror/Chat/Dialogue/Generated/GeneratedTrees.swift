@@ -12,6 +12,7 @@ enum GeneratedTrees {
         tree_generic_connect,
         tree_generic_desire,
         tree_generic_habit,
+        tree_generic_latenight,
         tree_generic_lonely,
         tree_generic_notification,
         tree_generic_other,
@@ -105,6 +106,16 @@ enum GeneratedTrees {
             "reflex": DialogueNode(id: "reflex", prompts: ["What were you doing in the ten seconds before you reached for it?"], choices: [.init(label: "Nothing much", next: "want"), .init(label: "Between things", next: "want")], routes: [], deepen: "want", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "root": DialogueNode(id: "root", prompts: ["Autopilot is the strongest pull of all — and you just interrupted it, which is the hard part. Did anything prompt this, or was it pure reflex?", "Habit, huh — and you caught it mid-reach. Was there a trigger, or did your hand just move?"], choices: [.init(label: "Pure reflex", next: "reflex"), .init(label: "Something did", next: "prompt")], routes: [], deepen: "want", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "want": DialogueNode(id: "want", prompts: ["If your hand just moved on its own — what was the rest of you actually wanting?"], choices: [.init(label: "A break", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ])
+
+    static let tree_generic_latenight = DialogueTree(
+        id: "generic.latenight", appKey: nil, canonicalKey: "tired", lens: .body,
+        entry: "check",
+        nodes: [
+            "check": DialogueNode(id: "check", prompts: ["It's getting late and you're reaching for a screen. Quick read on your energy first:"], choices: [], routes: [], deepen: "wired", probe: "energy.batt", valueRoutes: [.init(lo: 0.0, hi: 0.4, next: "spent"), .init(lo: 0.4, hi: 1.0, next: "wired")], promptWeights: [], guards: [:]),
+            "close.reflect": DialogueNode(id: "close.reflect", prompts: ["Fair enough. Before you go in — what would 'enough' look like tonight, so it doesn't quietly become 1am?"], choices: [.init(label: "A quick thing", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "spent": DialogueNode(id: "spent", prompts: ["Running on empty — a feed will fake a second wind and borrow it from tomorrow. What would actually help right now?"], choices: [.init(label: "Sleep, honestly", next: nil), .init(label: "Wind down offline", next: "close.reflect"), .init(label: "It's late — just five minutes", next: "close.reflect")], routes: [], deepen: "close.reflect", probe: nil, valueRoutes: [], promptWeights: [], guards: ["choice:It's late — just five minutes": .init(signal: "hour", op: ">=", value: 22.0)]),
+            "wired": DialogueNode(id: "wired", prompts: ["Some charge left — but late scrolling is a classic way to burn it and still not sleep. Is this the screen you want, or just the nearest one?"], choices: [.init(label: "The one I want", next: nil), .init(label: "Nearest one", next: "close.reflect")], routes: [], deepen: "close.reflect", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])
 
     static let tree_generic_lonely = DialogueTree(

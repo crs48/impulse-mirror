@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# close.windDown — a shared wind-down closer scene (0027). Any tree can `include` it;
+# its nodes (namespaced `close.*` by convention) merge in without being re-authored.
+id: close.windDown
+nodes:
+  close.reflect:
+    say: "Fair enough. Before you go in — what would 'enough' look like tonight, so it doesn't quietly become 1am?"
+    choices:
+      - { label: "A quick thing", goTo: null }
+      - { label: "Not sure", goTo: null }

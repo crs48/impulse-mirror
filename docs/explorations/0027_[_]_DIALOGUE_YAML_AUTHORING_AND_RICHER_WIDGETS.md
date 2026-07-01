@@ -506,16 +506,16 @@ Then any YAML tree uses it with a single line: `module: emotion.wheel`.
       guard-references-known-signal and every-node-has-an-unguarded-exit.
 - [x] Update `dialogue-trees.yml` to (a) run `dialogue-gen --check` (stale-gen
       guard) and (b) compile `GeneratedTrees.swift` in the existing `swiftc` step.
-- [ ] Add the **DEBUG Dialogue Playground**: load bundled YAML via Yams (`#if
+- [x] Add the **DEBUG Dialogue Playground**: load bundled YAML via Yams (`#if
       DEBUG`), list trees, tap to walk one interactively with live widgets;
       hot-reload on file change. Replaces the console-Mermaid button.
 
 **Phase 3 — guards & includes**
-- [ ] Add a `Guard` condition type (last-probe-value band | hour range | streak |
+- [x] Add a `Guard` condition type (last-probe-value band | hour range | streak |
       prior-answer) + evaluator in the engine; extend `Choice`/`Route`.
-- [ ] Add `include`/`Scene` shared sub-trees with node-id namespacing; de-duplicate
+- [x] Add `include`/`Scene` shared sub-trees with node-id namespacing; de-duplicate
       the generic closers into a shared scene library.
-- [ ] Author a flagship state-aware journey (e.g. a late-night tree that branches on
+- [x] Author a flagship state-aware journey (e.g. a late-night tree that branches on
       hour + energy) end-to-end in YAML as the showcase.
 
 ## Validation Checklist

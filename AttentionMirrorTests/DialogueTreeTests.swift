@@ -145,6 +145,44 @@ final class DialogueTreeTests: XCTestCase {
                        "the scheduler must never weave a tree-only widget")
     }
 
+    // MARK: Guards + includes (0027)
+
+    /// The guard operators evaluate correctly; a missing signal passes (never hide).
+    func testGuardContextComparisons() {
+        let ctx = GuardContext(hour: 23, signals: ["energy": 0.2])
+        XCTAssertTrue(ctx.passes(.init(signal: "hour", op: ">=", value: 22)))
+        XCTAssertFalse(ctx.passes(.init(signal: "hour", op: "<", value: 22)))
+        XCTAssertTrue(ctx.passes(.init(signal: "energy", op: "<", value: 0.4)))
+        XCTAssertTrue(ctx.passes(.init(signal: "unknown", op: ">=", value: 1)))
+    }
+
+    /// The engine hides a guarded choice until its condition holds; with no context,
+    /// every choice is offered (pure — protects tests / the dialogue-check).
+    func testEngineAppliesHourGuard() {
+        let tree = DialogueCatalog.tree(id: "generic.latenight")!
+        let day = DialogueTreeEngine(tree: tree, seed: 1); day.guardContext = GuardContext(hour: 12)
+        XCTAssertFalse(day.offeredChoiceLabels(at: "spent").contains { $0.contains("five minutes") })
+        let night = DialogueTreeEngine(tree: tree, seed: 1); night.guardContext = GuardContext(hour: 23)
+        XCTAssertTrue(night.offeredChoiceLabels(at: "spent").contains { $0.contains("five minutes") })
+        XCTAssertEqual(DialogueTreeEngine(tree: tree, seed: 1).offeredChoiceLabels(at: "spent").count, 3)
+    }
+
+    /// A guarded node with no unguarded `deepen` floor is a structural issue.
+    func testGuardedNodeWithoutDeepenIsFlagged() {
+        let bad = DialogueNode(id: "n", prompts: ["p"], choices: [.init(label: "Night", next: "n")],
+                               guards: ["choice:Night": .init(signal: "hour", op: ">=", value: 22)])
+        let tree = DialogueTree(id: "t.bad", appKey: nil, canonicalKey: nil, lens: .generic,
+                                entry: "n", nodes: ["n": bad])
+        XCTAssertFalse(tree.issues().isEmpty)
+    }
+
+    /// The flagship late-night tree pulled its closer in from a shared scene (`include`).
+    func testIncludeMergesSharedScene() {
+        let tree = DialogueCatalog.tree(id: "generic.latenight")!
+        XCTAssertNotNil(tree.node("close.reflect"), "close.reflect should be merged from close.windDown")
+        XCTAssertTrue(tree.issues().isEmpty)
+    }
+
     /// The scheduler honors spice (0 = none, cap at 2) and opt-in packs.
     func testSchedulerRespectsSpiceAndOptIn() {
         let allPacks = Set(ProbeCatalog.packIds)

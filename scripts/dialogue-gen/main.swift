@@ -198,13 +198,31 @@ let dir = positional[0], outFile = positional[1]
 
 do {
     let fm = FileManager.default
-    let files = (try fm.contentsOfDirectory(atPath: dir)).filter { $0.hasSuffix(".dialogue.yaml") }.sorted()
+    let entries = try fm.contentsOfDirectory(atPath: dir).sorted()
+    // Shared scenes (`*.scene.yaml`) — reusable node sets a tree can `include` (0027).
+    var scenes: [String: [GNode]] = [:]
+    for f in entries where f.hasSuffix(".scene.yaml") {
+        let yaml = try YAMLLite.parse(try String(contentsOfFile: "\(dir)/\(f)", encoding: .utf8))
+        guard let sid = string(yaml["id"]), let nodesVal = yaml["nodes"], case .map = nodesVal else { continue }
+        scenes[sid] = nodesVal.mapKeys.compactMap { nid in nodesVal[nid].map { mapNode(id: nid, $0) } }
+    }
+    let files = entries.filter { $0.hasSuffix(".dialogue.yaml") }
     guard !files.isEmpty else { throw Err("no *.dialogue.yaml files in \(dir)") }
     var trees: [GTree] = []
     for f in files {
         let text = try String(contentsOfFile: "\(dir)/\(f)", encoding: .utf8)
         let yaml = try YAMLLite.parse(text)
         trees.append(try mapTree(yaml, file: f))
+    }
+    // Resolve includes: merge each scene's nodes in (a tree's own nodes win on id).
+    trees = try trees.map { t in
+        var merged = t
+        var have = Set(t.nodes.map(\.id))
+        for sid in t.includes {
+            guard let sceneNodes = scenes[sid] else { throw Err("\(t.id): include → unknown scene '\(sid)'") }
+            for n in sceneNodes where !have.contains(n.id) { merged.nodes.append(n); have.insert(n.id) }
+        }
+        return merged
     }
     let generated = generate(trees)
     if check {

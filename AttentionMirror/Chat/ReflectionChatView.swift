@@ -336,6 +336,15 @@ struct ReflectionChatView: View {
         recentSignals = (try? ctx.fetch(descriptor)) ?? []
     }
 
+    /// The momentary state a tree's guards branch on (0027) — the current hour plus the
+    /// latest value of each signal (this session's captures override recent history).
+    private func currentGuardContext() -> GuardContext {
+        var signals: [String: Double] = [:]
+        for s in recentSignals.reversed() where s.value != nil { signals[s.key] = s.value }
+        for s in sessionSignals where s.value != nil { signals[s.key] = s.value }
+        return GuardContext(hour: Calendar.current.component(.hour, from: Date()), signals: signals)
+    }
+
     private func append(_ message: ChatMessage) {
         messages.append(message)
         guard !isDemo else { return }     // demo never persists
@@ -489,6 +498,7 @@ struct ReflectionChatView: View {
     /// Advance the engine after a tree-node probe — its value picks a value-route.
     private func runProbeResolve(value: Double?) {
         guard let eng = engine else { return }
+        eng.guardContext = currentGuardContext()   // 0027 — night/low-energy branches
         let step = convoStep
         generationTask?.cancel()
         generationTask = Task {
@@ -535,6 +545,7 @@ struct ReflectionChatView: View {
     /// The tree engine is instant; the brief delay is just a beat of "typing".
     private func runTurn(userText: String?) {
         guard let eng = engine else { return }
+        eng.guardContext = currentGuardContext()   // 0027 — night/low-energy branches
         let key = pendingCanonicalKey ?? "other"
         let step = convoStep
         let hist = convoHistory

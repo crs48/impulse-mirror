@@ -13,6 +13,10 @@ final class DialogueTreeEngine: ChatEngine {
     let tree: DialogueTree
     private let seed: UInt64
     private let memory: PhrasingMemory?     // 0027 — avoid repeating the last-seen wording
+    /// 0027 — momentary state guards are evaluated against; set by the view before each
+    /// turn. `nil` ⇒ no guard filtering (every edge shown), which keeps tests + the
+    /// dialogue-check pure.
+    var guardContext: GuardContext?
     private(set) var current: String
     private(set) var path: [String]
 
@@ -72,12 +76,17 @@ final class DialogueTreeEngine: ChatEngine {
             return node.deepen.map { .to($0) } ?? .exhausted        // "Go deeper"
         }
         let lower = raw.lowercased()
-        // 1) exact tapped-choice label (a leaf choice ends the tree).
-        if let choice = node.choices.first(where: { $0.label.lowercased() == lower }) {
+        // 1) exact tapped-choice label (a leaf choice ends the tree); guarded-off
+        //    choices aren't offered, so they can't be matched (0027).
+        if let choice = node.choices.first(where: {
+            $0.label.lowercased() == lower && passesGuard(node, "choice:\($0.label)")
+        }) {
             return choice.next.map { .to($0) } ?? .exhausted
         }
         // 2) free-text keyword routing  ← the paid-AI seam (rank our nodes for `raw`).
-        if let route = node.routes.first(where: { r in r.keywords.contains { lower.contains($0) } }) {
+        if let route = node.routes.first(where: { r in
+            passesGuard(node, "route:\(r.next)") && r.keywords.contains { lower.contains($0) }
+        }) {
             return .to(route.next)
         }
         // 3) generic deepen fallback — no dead ends.
@@ -110,8 +119,27 @@ final class DialogueTreeEngine: ChatEngine {
                                 module: probe)
         }
         return DirectorTurn(message: phrasing(node, step: step),
-                            suggestedReplies: node.choices.map(\.label),   // the ONLY chips (+ agency menu)
+                            suggestedReplies: offeredChoiceLabels(at: node),   // guarded-off choices hidden
                             canDeepen: node.deepen != nil)
+    }
+
+    /// The choices a node currently offers, with guards applied (0027). Exposed for
+    /// tests; `present` uses it so a night-only or low-energy-only choice appears only
+    /// when its condition holds.
+    func offeredChoiceLabels(at nodeId: String) -> [String] {
+        guard let node = tree.node(nodeId) else { return [] }
+        return offeredChoiceLabels(at: node)
+    }
+    private func offeredChoiceLabels(at node: DialogueNode) -> [String] {
+        node.choices.filter { passesGuard(node, "choice:\($0.label)") }.map(\.label)
+    }
+
+    /// A guard passes when there's no guard for the edge, no context to judge with, or
+    /// the condition holds.
+    private func passesGuard(_ node: DialogueNode, _ key: String) -> Bool {
+        guard let g = node.guards[key] else { return true }
+        guard let ctx = guardContext else { return true }
+        return ctx.passes(g)
     }
 
     /// Seeded, **weighted** pick from the node's variation pool, biased away from the
