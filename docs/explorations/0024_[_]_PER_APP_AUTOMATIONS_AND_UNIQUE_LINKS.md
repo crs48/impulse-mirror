@@ -50,33 +50,49 @@ win while crushing the up-front cost.
   Intent's bound `target` runs in the *background* and only foregrounds when it
   decides to reflect — that is what breaks the loop.** So "unique link per app"
   should mean *a per-app pre-bound action*, **not** a per-app URL.
-- **Best case (VERIFY ON DEVICE): pre-bound per-app App Shortcuts.** If we model
-  built-in apps as an `AppEnum` and emit one parameterized App Shortcut per value,
-  iOS surfaces ready-made actions like **"Reflect before opening Instagram"** with
-  the app *already baked in*. Per-app setup becomes: pick the trigger app → add that
-  one action → done. **No parameter step.** Caveat: Apple caps App Shortcuts at **10**
-  per app, so this covers a curated top-10, with the generic action behind it.
-- **Worst case still ships:** the proven path is today's generic **"Reflect Before
-  Opening"** action with its **App** parameter set to the same app as the trigger.
-  One extra tap at setup, zero taps in the moment.
+- **The mechanism: one *runtime-generated* action per app the user adds.** App
+  Intents generates a **pre-bound App Shortcut per *entity*** returned by an
+  `EntityQuery`, refreshed whenever we call `updateAppShortcutParameters()`. We
+  already have that entity — [`TargetAppEntity`](../../AttentionMirror/Intents/TargetAppEntity.swift),
+  backed by the user's store. So the flow is: **user adds an app → we refresh → iOS
+  surfaces a ready-made action "Reflect before opening \<app\>" with the app baked
+  in → the user adds that action to their automation.** No fixed `AppEnum`, no
+  10-app cap, no compile-time list of blessed apps — **only the apps the user
+  actually wants** get an action, generated on demand.
+- **This unifies built-in and custom apps under one loop-safe path.** A custom app
+  the user types in gets the *same* pre-bound action as Instagram, because both are
+  just `TargetAppEntity` rows. The built-in list stops being "which apps get good
+  treatment" and becomes only "which apps we pre-fill name/icon/scheme for."
+- **The generic action is the automatic fallback.** Any App Intent is already
+  addable as a plain action in Shortcuts (with an **App** field to set), even with no
+  generated shortcut — so if the device check on generated actions disappoints, users
+  degrade to "add *Reflect Before Opening*, set App = X." One extra tap, same
+  in-the-moment behavior.
+- **The URL scheme's only job is the return trip.** It is *not* how we identify the
+  app or generate the action (the entity does that) — it's how the **"Open"** button
+  sends the user back afterward. Apps with a scheme auto-return; scheme-less apps
+  still reflect and just can't auto-return (today's [`canDeepLink`](../../AttentionMirror/Model/Target.swift)
+  path). A scheme-derived *Open-URL action* remains the loop-unsafe path and is never
+  the trigger.
 - **Kill the chooser, keep setup cheap with *just-in-time* onboarding.** Onboard
   **one** app end-to-end; every other app gets a tight, **per-app verified** setup
   card you complete when you decide to track it — with a live "✓ working / ⚠ not set
   up" status in the apps list so progress is visible.
-- **Built-in list:** ship ~24 high-pull apps grouped by category (social, video,
-  messaging, news, shopping, dating) with verified schemes + SF Symbols. **Apps not
-  in the list still work** — the iOS trigger picker lists *every* installed app, so
-  triggering is universal; our list only pre-fills name/icon/scheme and (for the
-  top-10) the pre-bound action. Scheme-less custom apps reflect fine; they just
-  can't auto-return (already handled via [`Target.canDeepLink`](../../AttentionMirror/Model/Target.swift)).
+- **Built-in list = a metadata head-start, nothing more.** Ship ~24 high-pull apps
+  (social, video, messaging, news, shopping, dating) with verified schemes + SF
+  Symbols so common apps are one tap to add with a nice icon and a working return
+  scheme. But **every** added app — listed or custom — gets a generated action, so
+  the list no longer gates capability. For custom apps we add a **scheme-discovery
+  helper** (suggest `barcelona://` when you type "Threads") and a **test-return**
+  button, since finding the scheme is the only real friction left.
 
 ## Current State In The Repository
 
 | Piece | File | Role today | Change |
 |---|---|---|---|
 | Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep optional for safety, but `nil` becomes a "not set up" hint, not a chooser |
-| Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | Unchanged; optionally add an `AppEnum` for pre-bound shortcuts |
-| App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` | Add per-app parameterized shortcuts (top-10) |
+| Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | `suggestedEntities()` returns the **tracked** apps → drives runtime shortcut generation |
+| App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` | **One parameterized** `AppShortcut` over `TargetAppEntity` + `updateAppShortcutParameters()` on every tracked-set change |
 | Chooser | [`WhichAppView.swift`](../../AttentionMirror/Reflection/WhichAppView.swift) | the screen to delete | **Remove** |
 | Router | [`ReflectionRouter.swift`](../../AttentionMirror/Reflection/ReflectionRouter.swift) | `begin(targetId:)` + `beginUnknown()` | Drop `beginUnknown()` |
 | Container | [`ReflectionContainer.swift`](../../AttentionMirror/Reflection/ReflectionContainer.swift) | hosts chooser when `targetId == nil` | Drop the `nil` branch |
@@ -84,8 +100,9 @@ win while crushing the up-front cost.
 | Verify | [`AutomationVerification.swift`](../../AttentionMirror/Core/AutomationVerification.swift) | per-target + `…Any` variants | Drop `…Any`; per-app is the only mode |
 | Setup guide | [`SetupGuide.swift`](../../AttentionMirror/Help/SetupGuide.swift) | `multiApp` flag toggles two scripts | Remove `multiApp`; per-app only, refreshed steps |
 | Onboarding | [`OnboardingFlow.swift`](../../AttentionMirror/Onboarding/OnboardingFlow.swift) | pickApp → automation → liveTest (one app) | Mostly intact; it's already per-app |
-| Apps list | [`TrackedAppsView.swift`](../../AttentionMirror/Targets/TrackedAppsView.swift) | toggle tracking | Add per-app **setup status + setup entry** |
-| Registry | [`SchemeRegistry.swift`](../../AttentionMirror/Core/SchemeRegistry.swift) | 20 known apps | Expand + categorize; mark top-10 |
+| Apps list | [`TrackedAppsView.swift`](../../AttentionMirror/Targets/TrackedAppsView.swift) | toggle tracking | Add per-app **setup status + setup entry**; call `updateAppShortcutParameters()` on add/track/untrack |
+| Add custom | [`AddTargetView.swift`](../../AttentionMirror/Targets/AddTargetView.swift) | name + scheme + symbol | Add **scheme-discovery suggestions** + **test-return**; refresh shortcuts on save |
+| Registry | [`SchemeRegistry.swift`](../../AttentionMirror/Core/SchemeRegistry.swift) | 20 known apps | Expand + categorize (metadata pre-fill only); back a name→scheme suggestion lookup |
 | Deep link | [`DeepLinkRouter.swift`](../../AttentionMirror/App/DeepLinkRouter.swift) | `attentionmirror://reflect?target=` route | **Add a cooldown guard** if we keep it; document it is *not* the automation path |
 
 Crucially, the per-app primitives already exist and are battle-tested:
@@ -103,14 +120,18 @@ layer plus a **setup-UX investment** — not a rebuild.
 - **App Intent parameters pass straight into `perform()`.** A per-app automation
   that sets the action's **App** parameter hands us the app deterministically — no
   guessing ([App Intents overview](https://developer.apple.com/documentation/appintents/app-shortcuts)).
-- **Parameterized App Shortcuts can pre-bake values — within limits.** An `AppEnum`
-  parameter lets you emit one preconfigured shortcut **per value** (add multiple
-  single-phrase `AppShortcut`s rather than one multi-phrase shortcut). But values
-  must be a **fixed, well-known set** (no open-ended String), and Apple caps it at
-  **10 App Shortcuts per app** ([WWDC22 — Implement App Shortcuts](https://developer.apple.com/videos/play/wwdc2022/10170/),
-  [Apple Developer Forums — parameterized phrases](https://developer.apple.com/forums/thread/713178)).
-  → A pre-bound action per app works for a curated **top-10**; everything else uses
-  the generic action.
+- **App Shortcuts can be generated at *runtime* from live app data — not just a
+  fixed `AppEnum`.** When a shortcut's phrase is parameterized over an **`AppEntity`**,
+  "the system creates a variation of our App Shortcut for each of the suggested
+  entities provided in our `EntityQuery`," and you re-sync by calling
+  **`updateAppShortcutParameters()`** every time that list changes
+  ([createwithswift — App Shortcuts Provider](https://www.createwithswift.com/performing-your-app-actions-with-siri-through-app-shortcuts-provider/),
+  [WWDC23 — Explore enhancements to App Intents](https://developer.apple.com/videos/play/wwdc2023/10103/)).
+  → We parameterize over `TargetAppEntity` (already store-backed) and generate one
+  action **per app the user adds**, listed or custom — no fixed list, no 10-app cap on
+  *which apps qualify*. (Static `AppEnum` shortcuts remain the fixed-set alternative;
+  the ~10-shortcut / ~1000-phrase budgets still bound *total generated variations* —
+  a VERIFY item for very heavy users, not a per-app gate.)
 - **Does the App-opened trigger expose *which* app to the actions (Shortcut Input)?**
   Still the decisive unknown from 0013 — **VERIFY ON DEVICE**. For *per-app*
   automations it barely matters (the trigger app is the only app), but if it's
@@ -130,16 +151,22 @@ layer plus a **setup-UX investment** — not a rebuild.
 2. **"Unique link" must mean a pre-bound *action*, not a *URL*.** Open-URL deep
    links foreground us unconditionally and reintroduce the 0013 loop. The bound App
    Intent (background-first) is the only loop-safe per-app mechanism.
-3. **Pre-bound per-app App Shortcuts are the ideal setup**, capped at a top-10 by
-   Apple. Generic-action-with-param is the universal fallback.
-4. **The real cost of per-app is N automations.** Mitigate with just-in-time setup,
+3. **Actions are generated at runtime, per app the user adds** — not from a fixed
+   `AppEnum`. One parameterized `AppShortcut` over `TargetAppEntity` +
+   `updateAppShortcutParameters()` means the set of pre-bound actions is exactly the
+   user's tracked apps, listed *and* custom. The generic action (any App Intent is
+   addable in Shortcuts) is the automatic fallback.
+4. **This dissolves the built-in/custom divide.** Built-in apps are just rows with
+   pre-filled metadata; a custom app the user types in gets the identical generated
+   action. The list gates *convenience*, never *capability*.
+5. **The real cost of per-app is N automations.** Mitigate with just-in-time setup,
    per-app verified status, and a polished 30-second card — not by reviving the
    chooser.
-5. **Triggering is already universal.** iOS lists every installed app in the trigger
-   picker; our built-in list is about *pre-fill + deep-link-back + pre-bound action*,
-   not about *what can be tracked*.
-6. **Scheme-less apps already degrade gracefully** (`canDeepLink`), so "apps not in
-   our list" is a solved problem for reflection; only auto-return needs a scheme.
+6. **Triggering is already universal.** iOS lists every installed app in the trigger
+   picker; our list is about *pre-fill + return scheme*, not about *what can be tracked*.
+7. **The scheme is for the return trip only.** Identification comes from the entity;
+   scheme-less apps reflect fine and just skip auto-return (`canDeepLink`). Finding
+   the scheme is the sole remaining friction → scheme-discovery + test-return helpers.
 
 ## Options And Tradeoffs
 
@@ -148,30 +175,32 @@ layer plus a **setup-UX investment** — not a rebuild.
 ```mermaid
 flowchart TD
     Q{"How does a per-app automation tell us the app?"}
-    Q --> M1["M1 · Pre-bound App Shortcut<br/>(AppEnum, top-10)"]
-    Q --> M2["M2 · Generic action + App param<br/>(today's per-app path)"]
+    Q --> M1["M1 · Runtime-generated per-app action<br/>(parameterized over TargetAppEntity)"]
+    Q --> M2["M2 · Generic action + App param<br/>(any App Intent, set the field)"]
     Q --> M3["M3 · Open URL: unique deep link<br/>(attentionmirror://…target=)"]
 
-    M1 --> M1a["Add one ready-made action.<br/>App baked in. Zero param step."]
-    M2 --> M2a["Add action, set App = trigger app.<br/>One extra tap at setup."]
+    M1 --> M1a["Add app in our app → updateAppShortcutParameters()<br/>→ 'Reflect before opening X' appears, baked in.<br/>Zero param step. Any app, no cap."]
+    M2 --> M2a["Add action, set App = trigger app.<br/>One extra tap. Always available fallback."]
     M3 --> M3a["Paste a link into Open URL.<br/>Easiest setup…"]
     M3a --> M3b["💥 Foregrounds us unconditionally →<br/>0013 loop returns. Reject as primary."]
 
     style M1a fill:#d6f5d6,stroke:#2e7d32
-    style M2a fill:#d6f5d6,stroke:#2e7d32
+    style M2a fill:#e2f0d9,stroke:#2e7d32
     style M3b fill:#f8d7da,stroke:#c62828
 ```
 
 | Mechanism | Setup taps | In-moment taps | Loop-safe? | Coverage | Verdict |
 |---|---|---|---|---|---|
-| **M1 · Pre-bound App Shortcut** | trigger + add action | 0 | ✅ (App Intent, background-first) | top-10 (Apple cap) | **Best — VERIFY ON DEVICE** |
-| **M2 · Generic action + App param** | trigger + add action + set app | 0 | ✅ | unlimited | **Universal fallback** |
+| **M1 · Runtime-generated per-app action** | trigger + add action | 0 | ✅ (App Intent, background-first) | **every added app** (listed + custom) | **Primary — VERIFY ON DEVICE** |
+| **M2 · Generic action + App param** | trigger + add action + set app | 0 | ✅ | unlimited | **Automatic fallback** |
 | M3 · Unique Open-URL link | trigger + add Open URL + paste | 0 | ❌ **foregrounds unconditionally** | unlimited | **Reject** as primary; doc-only fallback w/ cooldown |
 
 The honest headline for the owner: **the "unique link" instinct is right about
-*identity* (each app needs its own trigger) but wrong about *transport* (a URL).**
-Use a per-app **pre-bound action** as the "link." M1 where Apple lets us (top-10),
-M2 everywhere else.
+*identity* (each app needs its own action) but wrong about *transport* (a URL).**
+The "link" is a **runtime-generated per-app action** — one parameterized shortcut
+that iOS expands into "Reflect before opening \<app\>" for each app the user adds.
+M2 is the same App Intent with the field set by hand, always available if the
+generated actions don't surface in the automation picker.
 
 #### Why M3 (Open URL) is a trap — the loop, concretely
 
@@ -209,21 +238,24 @@ tracking an app in `TrackedAppsView` is exactly when you'd set up its automation
 
 ## Recommendation
 
-**Go per-app. Delete the chooser. Make each app's identity a *pre-bound action*, not
-a URL. Use M1 (pre-bound App Shortcut) for a curated top-10 and M2 (generic action +
-App param) for everything else. Onboard one app, set up the rest just-in-time with
-per-app verified status. Keep the Open-URL deep link only as a documented power-user
-fallback, and add a cooldown guard to it.**
+**Go per-app. Delete the chooser. Make each app's identity a *runtime-generated
+action*, not a URL: one parameterized `AppShortcut` over `TargetAppEntity`, refreshed
+via `updateAppShortcutParameters()` whenever the user adds/tracks an app — so only the
+apps the user wants get an action, listed or custom. Keep the generic action + App
+param as the automatic fallback. Onboard one app, set up the rest just-in-time with
+per-app verified status. The URL scheme powers the return trip only; keep the Open-URL
+deep link solely as a documented website/Safari seam, cooldown-guarded.**
 
 ### Target end-to-end flow
 
 ```mermaid
 flowchart LR
     subgraph Setup["One-time, per app (~30s)"]
-        T1["Pick app in app list / onboarding"] --> T2{"In top-10?"}
-        T2 -->|yes| T3["Add pre-bound action<br/>'Reflect before opening X'"]
-        T2 -->|no| T4["Add 'Reflect Before Opening'<br/>set App = X"]
-        T3 --> T5["Verify: open X once → ✓ working"]
+        T1["Add app in our app (list or custom)"] --> T2["We call updateAppShortcutParameters()<br/>→ 'Reflect before opening X' now exists"]
+        T2 --> T3{"Generated action in<br/>automation picker? (VERIFY)"}
+        T3 -->|yes| T3a["Add that action — app baked in"]
+        T3 -->|no| T4["Add 'Reflect Before Opening', set App = X"]
+        T3a --> T5["Verify: open X once → ✓ working"]
         T4 --> T5
     end
     subgraph Runtime["Every open, forever"]
@@ -246,96 +278,128 @@ flowchart LR
 2. **Refresh the per-app setup script** in `SetupGuide` to the M1 path (preferred)
    with the M2 path as the labeled alternative, with copy-app-name + open-Shortcuts
    buttons (already in `AutomationStep`).
-3. **Add per-app App Shortcuts (M1).** Introduce a `BuiltInApp` `AppEnum` for the
-   top-10 and emit one parameterized `AppShortcut` each ("Reflect before opening
-   \(app)"). **VERIFY ON DEVICE** that each surfaces as a distinct, pre-bound action
-   in the Automation action picker. If it doesn't, fall back to M2 silently — no UX
-   change for the user, the setup card just keeps the "set App = X" step.
+3. **Generate per-app actions at runtime.** Make the single `AppShortcut`
+   parameterized over `TargetAppEntity` ("Reflect before opening \(app)"), have
+   `TargetAppQuery.suggestedEntities()` return the **tracked** targets, and call
+   `AttentionMirrorShortcuts.updateAppShortcutParameters()` whenever the tracked set
+   changes (add custom, toggle tracking, seed, delete). **VERIFY ON DEVICE** that each
+   generated variation surfaces as an addable action in the Automation action picker;
+   if it only shows as one action with an app picker, that *is* M2 with a nicer
+   picker — still fine, the setup card just keeps the "set App = X" step.
 4. **Per-app status in `TrackedAppsView`.** For each tracked app show ✓ working /
    ⚠ not set up (from `AutomationVerification.hasFired(targetId:)`), with a row tap
    into its setup card. This is the just-in-time surface (B1).
-5. **Expand + categorize `SchemeRegistry`** (below), flagging the top-10 that get
-   pre-bound shortcuts; **VERIFY schemes ON DEVICE**.
-6. **Harden the deep-link route.** Add a `ReflectCooldown` check to `DeepLinkRouter`
+5. **Custom-app helpers in `AddTargetView`.** (a) **Scheme discovery** — suggest a
+   scheme from a name lookup as the user types ("Threads" → `barcelona://`); (b)
+   **test-return** — a button that `openURL`s the scheme so the user can confirm their
+   app launches (we can't silently validate — `canOpenURL` needs the scheme
+   pre-declared in `LSApplicationQueriesSchemes`, capped at 50); (c) allow **no
+   scheme** — the generated action still works, only auto-return is skipped.
+6. **Expand + categorize `SchemeRegistry`** (below) as metadata-only pre-fill, and
+   back a `suggestScheme(forName:)` lookup for (5a); **VERIFY schemes ON DEVICE**.
+7. **Harden the deep-link route.** Add a `ReflectCooldown` check to `DeepLinkRouter`
    and a comment that it is a website/Safari-extension seam (0002), **not** the
    automation transport (because Open-URL foregrounds).
-7. **Onboarding copy** stays one-app; `LiveTestStep` already verifies per-target —
+8. **Onboarding copy** stays one-app; `LiveTestStep` already verifies per-target —
    drop its `hasAnyFired()` fallback.
 
 ### Built-in apps (recommend shipping)
 
-Curate for *attention pull*, grouped so the picker scans fast. **★ = top-10 pre-bound
-(M1)**; the rest use M2. Verify every scheme on device (Apple doesn't publish these;
+Curate for *attention pull*, grouped so the picker scans fast. This is **metadata
+pre-fill only** — every one of these (and any custom app) gets the same generated
+per-app action; the list just makes common apps one tap to add with a right icon and
+a working return scheme. Verify every scheme on device (Apple doesn't publish these;
 they drift — see `SchemeRegistry` comments).
 
 | Category | Apps |
 |---|---|
-| Social / feed | ★Instagram, ★TikTok, ★X (twitter://), ★Reddit, Facebook (fb://), Threads (barcelona://), Snapchat, Pinterest, LinkedIn, Tumblr, BeReal |
-| Video | ★YouTube, Netflix (nflx://), Twitch, Disney+, Hulu |
-| Messaging | ★WhatsApp, Messenger (fb-messenger://), Telegram, Discord, Messages (sms://), Slack |
+| Social / feed | Instagram, TikTok, X (twitter://), Reddit, Facebook (fb://), Threads (barcelona://), Snapchat, Pinterest, LinkedIn, Tumblr, BeReal |
+| Video | YouTube, Netflix (nflx://), Twitch, Disney+, Hulu |
+| Messaging | WhatsApp, Messenger (fb-messenger://), Telegram, Discord, Messages (sms://), Slack |
 | News / read | Apple News, Substack, Medium |
-| Shopping | ★Amazon, eBay, Temu, Shein |
-| Dating | ★Tinder, Hinge, Bumble |
+| Shopping | Amazon, eBay, Temu, Shein |
+| Dating | Tinder, Hinge, Bumble |
 | Games / misc | Roblox, Candy Crush, Spotify, Chrome/Safari (browsing) |
 
 Existing 20 in `SchemeRegistry` are a solid base; add Amazon, Tinder/Hinge/Bumble,
 BeReal, Temu/Shein, Disney+/Hulu, Apple News/Substack to cover the modern
-attention-pull set. Top-10 chosen by likely usage × loop-iness.
+attention-pull set.
 
 ### Apps not in our list
 
+Because actions are generated from `TargetAppEntity` rows, a custom app is a
+**first-class citizen** — adding it generates "Reflect before opening \<app\>" just
+like a built-in. The scheme only affects the return trip.
+
 ```mermaid
 flowchart TD
-    A["User wants app not in list"] --> B["Trigger: iOS picker lists ALL installed apps ✅"]
-    B --> C["Identity: add custom Target (name + optional scheme + symbol)"]
-    C --> D{"Knows URL scheme?"}
-    D -->|yes| E["Full: reflect + deep-link back"]
+    A["User wants app not in list"] --> C["Add custom Target (name + symbol,<br/>scheme optional)"]
+    C --> C2["updateAppShortcutParameters()<br/>→ generates its per-app action ✅"]
+    C2 --> D{"Has a URL scheme?"}
+    D -->|yes| E["Full: reflect + auto-return"]
     D -->|no| F["Reflect only; 'Open' dismisses,<br/>user re-taps app (canDeepLink=false)"]
-    F --> G["Optional: crowd-sourced scheme list<br/>+ 'help me find my scheme' tips"]
+    subgraph Help["Ease the scheme (the only friction)"]
+        H1["Suggest scheme from name lookup"]
+        H2["Test-return button (openURL + confirm)"]
+        H3["'How to find your app's link' tip"]
+    end
+    C -.-> Help
 ```
 
-- **Triggering is never blocked** — the iOS trigger picker is the source of truth for
-  *what can fire*; our list only pre-fills metadata.
-- **`AddTargetView` already** captures name + scheme + symbol; custom apps use the
-  **M2** generic action (they can't be in the `AppEnum`).
-- **Scheme discovery is the only real friction.** Mitigate with: (a) a short
-  "how to find your app's link" tip, (b) optionally a bundled/remote
-  community scheme list keyed by app name, (c) accepting **no scheme** — reflection
-  still works; only auto-return is lost (already the `canDeepLink == false` path).
+- **Custom apps get a generated action too** — they aren't second-class. The only
+  thing the built-in list buys is pre-filled name/icon/scheme.
+- **Triggering is never blocked** — the iOS trigger picker lists every installed app;
+  our list is convenience, not gating.
+- **Scheme discovery is the only real friction.** Mitigate with: (a) a name→scheme
+  suggestion as they type, (b) a **test-return** button (`openURL` + user confirms),
+  (c) accepting **no scheme** — reflection still works, only auto-return is lost
+  (already the `canDeepLink == false` path). `canOpenURL` can't silently validate
+  arbitrary schemes (needs `LSApplicationQueriesSchemes`, capped at 50), hence the
+  open-and-confirm test.
 
 ## Example Code
 
 > Illustrative; not compile-checked.
 
-**Per-app pre-bound App Shortcuts (M1), with the generic action as fallback:**
+**Runtime-generated per-app actions (M1) — one parameterized shortcut, expanded per
+tracked app the user adds:**
 
 ```swift
-// A fixed, well-known set — required for parameterized App Shortcuts (AppEnum).
-enum BuiltInApp: String, AppEnum {
-    case instagram, tiktok, youtube, x, reddit, whatsapp, amazon, tinder, netflix, snapchat
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "App"
-    static var caseDisplayRepresentations: [BuiltInApp: DisplayRepresentation] = [
-        .instagram: "Instagram", .tiktok: "TikTok", .youtube: "YouTube", .x: "X",
-        .reddit: "Reddit", .whatsapp: "WhatsApp", .amazon: "Amazon",
-        .tinder: "Tinder", .netflix: "Netflix", .snapchat: "Snapchat",
-    ]
+// suggestedEntities drives which per-app actions iOS generates — return exactly
+// the apps the user tracks, so the generated set == the user's chosen apps.
+struct TargetAppQuery: EntityQuery {
+    @MainActor func suggestedEntities() async throws -> [TargetAppEntity] {
+        TargetStore.shared.tracked()   // only what the user wants
+            .map { TargetAppEntity(id: $0.id, displayName: $0.displayName) }
+    }
+    // entities(for:) unchanged
 }
 
 struct AttentionMirrorShortcuts: AppShortcutsProvider {
-    // Apple caps this at 10 App Shortcuts — one pre-bound action per top app,
-    // each carrying its app so the automation needs no parameter step.
+    // ONE parameterized shortcut. iOS generates a variation per suggested entity:
+    // "Reflect before opening Instagram", "…Letterboxd", etc. No AppEnum, no top-10.
     static var appShortcuts: [AppShortcut] {
-        for app in BuiltInApp.allCases {   // @AppShortcutsBuilder
-            AppShortcut(
-                intent: ReflectBeforeOpeningIntent(builtIn: app),
-                phrases: ["Reflect before opening \(app.rawValue) with \(.applicationName)"],
-                shortTitle: "Reflect before opening",
-                systemImageName: "sparkles"
-            )
-        }
+        AppShortcut(
+            intent: ReflectBeforeOpeningIntent(),
+            phrases: ["Reflect before opening \(\.$target) with \(.applicationName)"],
+            shortTitle: "Reflect before opening",
+            systemImageName: "sparkles"
+        )
     }
 }
+
+// Call this whenever the tracked set changes so the generated actions stay in sync:
+@MainActor func refreshAppShortcuts() {
+    AttentionMirrorShortcuts.updateAppShortcutParameters()
+}
+// → on add-custom (AddTargetView.save), track/untrack (TrackedAppsView.toggle),
+//   seed (SeedData.installIfNeeded), and delete.
 ```
+
+> **VERIFY ON DEVICE:** whether each generated variation is individually addable in
+> the *Automation action picker* (ideal), or shows as one action with an app picker
+> (that's M2 with a nicer picker — still fine). Also confirm the generated-variation
+> count isn't clamped by the ~10-App-Shortcut / ~1000-phrase budgets for a heavy user.
 
 **Loop-safe deep-link guard (if we keep the URL route at all):**
 
@@ -355,12 +419,18 @@ enum DeepLinkRouter {
 
 ## Risks And Open Questions
 
-- **VERIFY ON DEVICE — do parameterized App Shortcuts appear as distinct pre-bound
-  *actions* in the Automation action picker (M1)?** If not, M1 silently degrades to
-  M2; ship M2-ready copy so nothing breaks.
-- **Apple's 10-App-Shortcut cap** bounds M1 to a top-10. Mitigation: pick the 10
-  loopiest apps; everyone else gets M2. `log`/document the cut so it isn't mistaken
-  for "unsupported."
+- **VERIFY ON DEVICE — do runtime-generated variations appear as distinct actions in
+  the Automation action picker (M1)?** If they only show as one action with an app
+  picker, that's M2 with a nicer picker — still fine. Ship M2-ready copy so nothing
+  breaks either way.
+- **Phrase-budget clamp for very heavy users.** The generation is per-entity but the
+  ~10-shortcut / ~1000-phrase budgets bound *total* variations. With one parameterized
+  shortcut and a couple phrases, that's ~hundreds of apps of headroom — but confirm the
+  ceiling and, if hit, cap generation to the most-recently-tracked N (the rest use M2)
+  and `log`/surface the cut so it isn't mistaken for "unsupported."
+- **Keep `updateAppShortcutParameters()` calls in sync** with the tracked set (add,
+  toggle, seed, delete). A missed call = a stale or missing generated action.
+  Mitigation: one `refreshAppShortcuts()` helper called from every mutation site.
 - **N-automations friction is the headline regression vs 0013.** Mitigation: B1
   just-in-time + per-app status + 30-second card. Open question: do we keep *any*
   multi-app escape hatch for power users, or fully delete it? (Recommend delete — the
@@ -378,20 +448,26 @@ enum DeepLinkRouter {
 
 ## Implementation Checklist
 
-- [ ] **VERIFY ON DEVICE:** parameterized per-app App Shortcuts surface as pre-bound
-      actions in the Automation action picker (decides M1 vs M2).
+- [ ] **VERIFY ON DEVICE:** runtime-generated variations surface as addable actions
+      in the Automation action picker (decides M1-clean vs M1-as-M2), and the
+      variation count isn't clamped for a heavy user.
 - [ ] **VERIFY ON DEVICE:** per-app "Is Opened" + Reflect action fires with the
       correct `target`, and deep-link-back does **not** loop (cooldown holds).
 - [ ] Remove multi-app layer: `WhichAppView`, `beginUnknown()`, container `nil`
       branch, `shouldReflectAny`/`stampAny`, `recordAnyFired`/`hasAnyFired`,
       `SetupGuide.multiApp`.
 - [ ] Treat intent `target == nil` as a graceful "not linked yet" message (no chooser).
-- [ ] Add `BuiltInApp` `AppEnum` + per-app `AppShortcut`s (M1) for the top-10;
-      keep the generic action for M2.
+- [ ] Make the single `AppShortcut` **parameterized over `TargetAppEntity`**; point
+      `suggestedEntities()` at the **tracked** targets.
+- [ ] Add a `refreshAppShortcuts()` helper (`updateAppShortcutParameters()`) and call
+      it from every tracked-set mutation: add-custom, track/untrack, seed, delete.
 - [ ] Rewrite `SetupGuide` to per-app M1-first steps, M2 alternative, with
       copy-name + open-Shortcuts buttons.
 - [ ] `TrackedAppsView`: per-app setup **status** (✓/⚠) + tap-to-set-up (B1).
-- [ ] Expand & categorize `SchemeRegistry`; flag the top-10; verify schemes.
+- [ ] `AddTargetView`: scheme-discovery suggestion + **test-return** button + allow
+      no-scheme.
+- [ ] Expand & categorize `SchemeRegistry` (metadata only); add `suggestScheme(forName:)`;
+      verify schemes on device.
 - [ ] Add cooldown guard + clarifying comment to `DeepLinkRouter`.
 - [ ] Onboarding: drop `LiveTestStep`'s `hasAnyFired()` fallback (per-target only).
 - [ ] Migration prompt for users with an existing multi-app automation.
@@ -401,12 +477,13 @@ enum DeepLinkRouter {
 - [ ] Opening any set-up app launches its reflection **with the right app name and
       no "which app?" tap**.
 - [ ] Choosing **Open** deep-links back and **does not loop** (verified on device).
-- [ ] A top-10 app sets up via a **single pre-bound action** (M1) — no param step —
-      *or* M2 gracefully if the device check fails.
-- [ ] A non-top-10 app sets up via the generic action + App param (M2) and works
-      identically in the moment.
-- [ ] An app **not in our list** can be triggered (iOS picker) and reflected on;
-      with a scheme it auto-returns, without one it degrades cleanly.
+- [ ] Adding an app (listed **or** custom) makes a **"Reflect before opening \<app\>"**
+      action appear in Shortcuts — no param step — *or* M2 gracefully if the device
+      check fails.
+- [ ] Untracking an app removes its generated action; re-tracking restores it.
+- [ ] A **custom** app set up this way behaves identically in the moment to a built-in;
+      with a scheme it auto-returns, without one it degrades cleanly (`canDeepLink`).
+- [ ] The scheme-discovery suggestion and test-return button work in `AddTargetView`.
 - [ ] Per-app **status** in the apps list flips to "✓ working" on first fire.
 - [ ] No references remain to the removed multi-app symbols (build clean).
 
@@ -414,9 +491,12 @@ enum DeepLinkRouter {
 
 - Apple — [Setting triggers in Shortcuts](https://support.apple.com/guide/shortcuts/setting-triggers-apde31e9638b/ios) ·
   [App Shortcuts](https://developer.apple.com/documentation/appintents/app-shortcuts) ·
-  [WWDC22 — Implement App Shortcuts with App Intents](https://developer.apple.com/videos/play/wwdc2022/10170/)
+  [WWDC22 — Implement App Shortcuts](https://developer.apple.com/videos/play/wwdc2022/10170/) ·
+  [WWDC23 — Explore enhancements to App Intents](https://developer.apple.com/videos/play/wwdc2023/10103/)
+- [createwithswift — App Shortcuts Provider (runtime generation via `updateAppShortcutParameters`)](https://www.createwithswift.com/performing-your-app-actions-with-siri-through-app-shortcuts-provider/)
 - Apple Developer Forums — [App Shortcuts with parameterized phrases](https://developer.apple.com/forums/thread/713178)
-- HomeKitUK — [Trigger when an app is opened or closed](https://homekituk.framer.website/articles/trigger-when-an-app-is-opened-or-closed)
+- HomeKitUK — [Trigger when an app is opened or closed](https://homekituk.framer.website/articles/trigger-when-an-app-is-opened-or-closed) ·
+  community app URL-scheme lists ([gist](https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170))
 - Internal: [0001 — Interception & shield limits](0001_%5Bx%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md) ·
   [0013 — Multi-app automation (the path this reverses)](0013_%5B_%5D_SIMPLER_MULTI_APP_AUTOMATION_SETUP.md) ·
   [0014 — Setup help & troubleshooting](0014_%5B_%5D_SETUP_HELP_AND_TROUBLESHOOTING.md) ·
