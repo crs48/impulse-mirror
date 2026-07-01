@@ -391,7 +391,8 @@ enum GeneratedTrees {
         id: "youtube.bored.timeSink", appKey: "youtube", canonicalKey: "bored", lens: .timeSink,
         entry: "root",
         nodes: [
-            "quick": DialogueNode(id: "quick", prompts: ["If you wanted to keep it to one video, what would help — picking it before you open, or a timer?"], choices: [.init(label: "Pick it first", next: nil), .init(label: "A timer", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "armTimer": DialogueNode(id: "armTimer", prompts: ["Good instinct. Set a harness and I'll pull you back out after a bit — you can always hop back in."], choices: [], routes: [], deepen: nil, probe: "harness.arm", valueRoutes: [], promptWeights: [], guards: [:]),
+            "quick": DialogueNode(id: "quick", prompts: ["If you wanted to keep it to one video, what would help — picking it before you open, or a timer?"], choices: [.init(label: "Pick it first", next: nil), .init(label: "A timer", next: "armTimer")], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "root": DialogueNode(id: "root", prompts: ["Bored, and reaching for YouTube. The next-video machine is very good at turning 5 minutes into 50. Want a quick lift, or to sink in for a while?", "YouTube for the boredom. Quick hit, or settling in for a stretch?"], choices: [.init(label: "Quick lift", next: "quick"), .init(label: "Sink in", next: "sink")], routes: [], deepen: "quick", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "sink": DialogueNode(id: "sink", prompts: ["Sinking in on purpose is allowed. Roughly when would you want to be done?"], choices: [.init(label: "Soon-ish", next: nil), .init(label: "No idea", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])

@@ -69,6 +69,8 @@ struct ReflectionChatView: View {
     @State private var generationTask: Task<Void, Never>?
     @State private var breatherActive = false
     @State private var breatherUsed = false             // don't re-offer a breather once taken this session
+    @State private var harnessArmActive = false         // 0029 — inline pull-out offer from a harness.arm node
+    @State private var showHarnessArmSheet = false
     @State private var feeling: String?                 // optional mood marked at close (0024)
     @State private var feelingPromptActive = false
     @State private var feelingAsked = false
@@ -135,6 +137,14 @@ struct ReflectionChatView: View {
         }
         .onPreferenceChange(TranscriptHeightKey.self) { viewportHeight = $0 }
         .task { await startConversation() }
+        .sheet(isPresented: $showHarnessArmSheet) {
+            ArmHarnessSheet(
+                appName: target.displayName,
+                suggestedMinutes: HarnessSettings.shared.suggestedMinutes(for: target.id),
+                opensApp: false,
+                onArm: { minutes in harnessArmed(minutes) },
+                onCancel: { showHarnessArmSheet = false })
+        }
     }
 
     // MARK: Layout
@@ -178,6 +188,10 @@ struct ReflectionChatView: View {
                     }
                     if thinking { TypingIndicator().id("thinking") }
                     if breatherActive { BreatherCard(onEnd: breatherEnded).id("breather") }
+                    if harnessArmActive {
+                        HarnessArmCard(onSet: { showHarnessArmSheet = true }, onDismiss: harnessArmDismissed)
+                            .id("harnessArm")
+                    }
                     if feelingPromptActive { FeelingRow(onPick: pickFeeling, onSkip: skipFeeling).id("feeling") }
                     if let probe = activeProbe {
                         ProbeCard(probe: probe, onAnswer: probeAnswered, onSkip: probeSkipped).id("probe")
@@ -197,6 +211,7 @@ struct ReflectionChatView: View {
             .onChange(of: messages.count) { _, _ in scrollToEnd(proxy) }
             .onChange(of: thinking) { _, _ in scrollToEnd(proxy) }
             .onChange(of: breatherActive) { _, _ in scrollToEnd(proxy) }
+            .onChange(of: harnessArmActive) { _, _ in scrollToEnd(proxy) }
             .onChange(of: feelingPromptActive) { _, _ in scrollToEnd(proxy) }
             .onChange(of: activeProbe?.id) { _, _ in scrollToEnd(proxy) }
             // Showing/hiding the keyboard grows/shrinks the bottom safe area (and the
@@ -576,6 +591,22 @@ struct ReflectionChatView: View {
             }
             return
         }
+        // 0029 — a harness-arm module node: offer the pull-out inline (if the feature is
+        // on), else treat it as a gentle close. Finishes the old "A timer" dead ends.
+        if turn.module == HarnessScheduler.armModuleId {
+            appendAssistant(turn.message, actionKey: engine?.location)
+            lastSuggestedReplies = []
+            canDeepen = false
+            convoStep = step + 1
+            convoHistory.append("AM: \(turn.message)")
+            if HarnessSettings.shared.enabled {
+                harnessArmActive = true
+            } else if userSpoke {
+                appendAssistant("Whenever you're ready, open \(target.displayName) — or just put it down.")
+            }
+            checkpoint()
+            return
+        }
         if let pid = turn.module, let probe = ProbeCatalog.probe(pid) {   // a probe node
             appendAssistant(turn.message, actionKey: "probe:\(pid)")
             lastSuggestedReplies = []
@@ -718,6 +749,20 @@ struct ReflectionChatView: View {
     private func breatherEnded() {
         breatherActive = false
         appendAssistant("How's that land? You can open \(target.displayName) or put it down.")
+    }
+
+    // MARK: Harness (0029) — arm a pull-out inline from a harness.arm node
+
+    private func harnessArmDismissed() {
+        harnessArmActive = false
+        appendAssistant("No timer, then. Whenever you're ready, open \(target.displayName) — or put it down.")
+    }
+
+    private func harnessArmed(_ minutes: Int) {
+        showHarnessArmSheet = false
+        harnessArmActive = false
+        if !isDemo { HarnessScheduler.arm(target: target, minutes: minutes) }
+        appendAssistant("Harness set — I'll nudge you to come up for air in about \(minutes) minutes. Enjoy \(target.displayName).")
     }
 
     // MARK: Feeling — the optional mood tap at close (0024)

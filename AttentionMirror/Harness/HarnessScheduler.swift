@@ -14,6 +14,9 @@ enum HarnessScheduler {
     static let comeOutAction = "harness.comeOut"
     static let snoozeAction  = "harness.snooze"
     static let snoozeMinutes = 10
+    /// The dialogue `module:` id (0029) a tree uses to offer a harness inline — the
+    /// hook that finishes the old dead-end "A timer" branches (e.g. the YouTube tree).
+    static let armModuleId = "harness.arm"
 
     private static func requestId(_ sessionId: UUID) -> String { "harness-\(sessionId.uuidString)" }
 
