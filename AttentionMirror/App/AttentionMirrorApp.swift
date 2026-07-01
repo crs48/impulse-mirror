@@ -7,6 +7,8 @@ struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @State private var onboarding = OnboardingState.shared
     @State private var checkInRouter = CheckInRouter.shared
+    @State private var harnessRouter = HarnessRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
     #endif
@@ -16,6 +18,8 @@ struct AttentionMirrorApp: App {
             TargetsListView()
                 .task {
                     UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
+                    HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
+                    HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
                     SeedData.installIfNeeded(AppDatabase.shared.context)
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
@@ -74,6 +78,17 @@ struct AttentionMirrorApp: App {
                 .sheet(item: $checkInRouter.pending) { pending in
                     CheckInView(item: pending.item) { checkInRouter.clear() }
                         .presentationDetents([.medium])
+                }
+                // 0029 — a tapped pull-out lands on the decompress screen. Gated on
+                // onboarding so it never overlaps the intro cover.
+                .fullScreenCover(item: Binding(
+                    get: { onboarding.completed ? harnessRouter.pending : nil },
+                    set: { if $0 == nil { harnessRouter.pending = nil } }
+                )) { pending in
+                    DecompressView(pending: pending) { harnessRouter.clear() }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { HarnessScheduler.reconcileExpired() }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 #if DEBUG

@@ -561,23 +561,23 @@ where it's clearest and reserves the wink for the object itself.
 
 ## Implementation Checklist
 
-- [ ] Add `HarnessSession` `@Model` and register it in
+- [x] Add `HarnessSession` `@Model` and register it in
       [`AppDatabase`](../../AttentionMirror/Core/AppDatabase.swift) schema.
-- [ ] Add `HarnessSettings` (opt‑in, presets, per‑app last‑used, `timeSensitive`,
+- [x] Add `HarnessSettings` (opt‑in, presets, per‑app last‑used, `timeSensitive`,
       `respectQuietHours`), defaulting **off**.
-- [ ] Add `HarnessScheduler` (`registerCategory`, `arm`, `schedule`, `cancel`)
+- [x] Add `HarnessScheduler` (`registerCategory`, `arm`, `schedule`, `cancel`)
       modeled on [`CheckInScheduler`](../../AttentionMirror/CheckIns/CheckInScheduler.swift).
-- [ ] Call `HarnessScheduler.registerCategory()` at launch beside the existing
+- [x] Call `HarnessScheduler.registerCategory()` at launch beside the existing
       delegate wiring in [`AttentionMirrorApp`](../../AttentionMirror/App/AttentionMirrorApp.swift:18).
-- [ ] Extend `CheckInNotificationDelegate.didReceive` to branch on `sessionId` and
+- [x] Extend `CheckInNotificationDelegate.didReceive` to branch on `sessionId` and
       `actionIdentifier` (`comeOut` / `snooze10` / default).
-- [ ] Add `HarnessRouter` (`present`, `snooze`) mirroring `CheckInRouter`; present a
+- [x] Add `HarnessRouter` (`present`, `snooze`) mirroring `CheckInRouter`; present a
       `DecompressView` cover/sheet from
       [`AttentionMirrorApp`](../../AttentionMirror/App/AttentionMirrorApp.swift).
-- [ ] Add the **"Open with a harness"** control + duration sheet to
+- [x] Add the **"Open with a harness"** control + duration sheet to
       [`ReflectionStatsView`](../../AttentionMirror/Reflection/ReflectionStatsView.swift);
       arming schedules then calls the existing `onOpen` path.
-- [ ] Build `DecompressView` reusing `SitWithTimer`; "Go back in" deep‑links via
+- [x] Build `DecompressView` reusing `SitWithTimer`; "Go back in" deep‑links via
       `openURL(target.urlScheme)` **and stamps `ReflectCooldown`**.
 - [ ] Wire the two `"A timer"` dialogue branches
       ([youtube tree](../../AttentionMirror/Chat/Dialogue/Trees/youtube.bored.timeSink.dialogue.yaml)
@@ -587,7 +587,7 @@ where it's clearest and reserves the wink for the object itself.
       presets, time‑sensitive, quiet‑hours toggle).
 - [ ] Add a harness strip to the mirror (adherence: on‑time / snoozed / ignored)
       alongside the existing per‑app stats.
-- [ ] **Fast‑follow:** Widget Extension target + ActivityKit Live Activity with a
+- [x] **Fast‑follow:** Widget Extension target + ActivityKit Live Activity with a
       `Text(timerInterval:)` countdown; `NSSupportsLiveActivities` in Info.plist;
       start on arm, end on fire/resolve.
 - [ ] Update dialogue voice guide / copy so "harness" and "Ripcord" are used
