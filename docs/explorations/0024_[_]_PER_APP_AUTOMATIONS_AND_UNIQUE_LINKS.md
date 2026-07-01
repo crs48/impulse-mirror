@@ -391,6 +391,11 @@ flowchart TD
 
 ### Onboarding & add-app-later flow
 
+> **Currently disabled (internal tool).** The onboarding flow is not presented for now —
+> a fresh launch lands directly on the home "No apps yet" empty state (Add an app →
+> `TrackedAppsView` → `AppSetupView`). `OnboardingFlow`/`OnboardingState` are kept in the
+> tree so it's easy to re-enable. The design below is retained for that.
+
 Adding an app inserts its `Target` (which makes it a choice in the action's App-field
 picker via `suggestedEntities`) and "add an app" now implies "set up its automation" —
 a step neither flow does today.
