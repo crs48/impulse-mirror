@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# checking.reciprocity — shared closer for message-checking trees (0028). The chat
+# apps run the same machine (intermittent-reinforcement checking + reciprocity), so
+# they share this redirect; each app tree adds its own opener and `include`s this.
+id: checking.reciprocity
+nodes:
+  hit:
+    say: "Checking has a slot-machine rhythm — you never quite know which check pays out. Is there a message you want to send, or a reply you're hoping to get?"
+    choices:
+      - { label: "Something to send", goTo: send }
+      - { label: "Hoping to hear back", goTo: waiting }
+    deepen: waiting
+  send:
+    say: "Then maybe send that and set it down — the rest of the app isn't the point right now."
+    choices:
+      - { label: "I can do that", goTo: null }
+      - { label: "We'll see", goTo: null }
+  waiting:
+    say: "Waiting on one particular person, or just any ping at all? If it's someone specific, would reaching out beat refreshing?"
+    choices:
+      - { label: "Someone specific", goTo: null }
+      - { label: "Just any ping", goTo: null }

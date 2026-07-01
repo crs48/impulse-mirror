@@ -20,13 +20,23 @@ enum DialogueCatalog {
     static let knownSignals: Set<String> =
         Set(ProbeCatalog.all.map(\.signalKey)).union(["hour", "streak"])
 
+    /// 0028 tone-lint: shaming / absolutist phrasings the copy must never use — the
+    /// app **redirects, it never judges**. A hit fails the build like any other issue,
+    /// so the non-judgmental ethos is enforced, not just intended. A node can opt a
+    /// deliberate reframe out with a trailing `[tone-ok]` marker (stripped at runtime).
+    static let judgmentalTerms = [
+        "you should", "shouldn't", " waste", "wasting", "addicted", "addiction",
+        "too much", "just stop", "willpower", "bad habit", "pathetic", "lazy",
+        "no excuse", "pull yourself",
+    ]
+
     /// All structural problems across the catalog: per-tree dangling edges /
     /// orphans, plus duplicate tree ids. Empty means the whole catalog is
     /// well-formed. Backs the reachability unit test and the DEBUG launch assertion.
-    static func issues() -> [String] {
+    static func issues(_ trees: [DialogueTree] = all) -> [String] {
         var out: [String] = []
         var seenIds: Set<String> = []
-        for tree in all {
+        for tree in trees {
             if !seenIds.insert(tree.id).inserted { out.append("duplicate tree id '\(tree.id)'") }
             out.append(contentsOf: tree.issues())
             for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
@@ -38,6 +48,13 @@ enum DialogueCatalog {
                 for (key, g) in node.guards.sorted(by: { $0.key < $1.key })
                 where !Self.knownSignals.contains(g.signal) {
                     out.append("\(tree.id)/\(node.id): guard '\(key)' → unknown signal '\(g.signal)'")
+                }
+                // 0028 — tone-lint: keep the copy non-judgmental (redirect, don't judge).
+                let text = node.prompts.joined(separator: " ").lowercased()
+                if !text.contains("[tone-ok]") {
+                    for term in Self.judgmentalTerms where text.contains(term) {
+                        out.append("\(tree.id)/\(node.id): judgmental phrasing '\(term.trimmingCharacters(in: .whitespaces))' — redirect, don't judge (0028)")
+                    }
                 }
             }
         }

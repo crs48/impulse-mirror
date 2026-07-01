@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# messenger.checking.autopilot — reason: checking, lens: autopilot (0028)
+id: messenger.checking.autopilot
+app: messenger
+reason: checking
+lens: autopilot
+entry: open
+include: [checking.reciprocity]
+research:
+  mechanic: "Message-checking runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus the tug of read receipts and replies owed."
+  move: "Split a real reason to message from the reflex to check, and name who you're actually waiting on."
+  source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"
+nodes:
+  open:
+    say: "Opening Messenger — something you meant to say, or just checking in case?"
+    choices:
+      - { label: "Something to say", goTo: hit }
+      - { label: "Just in case", goTo: hit }
+    deepen: hit

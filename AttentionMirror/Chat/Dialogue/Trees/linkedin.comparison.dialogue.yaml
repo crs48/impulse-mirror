@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# linkedin.comparison — reason: anxious, lens: comparison (0028)
+# Evidence here is mixed (LinkedIn can also raise career self-efficacy), so the copy
+# asks rather than asserts — no claim that the app is harmful.
+id: linkedin.comparison
+app: linkedin
+reason: anxious
+lens: comparison
+entry: root
+research:
+  mechanic: "LinkedIn is a wall of polished highlights and public metrics; comparison can feed career anxiety — though for some it also builds confidence."
+  move: "Ask whose ladder you're measuring against, and what you're actually here to do."
+  source: "https://emerald.com/insight/content/doi/10.1108/shr-01-2025-0006/full/html"
+nodes:
+  root:
+    say: "Opening LinkedIn while it feels tense — here to do one thing, or scrolling to see how you measure up?"
+    choices:
+      - { label: "One thing", goTo: task }
+      - { label: "Seeing where I stand", goTo: ladder }
+    routes:
+      - { keywords: ["everyone", "behind", "ahead", "promotion", "they", "career"], goTo: ladder }
+    deepen: ladder
+  task:
+    say: "Nice — a clear task tends to go better than an open scroll here. Want to keep it to that and step off after?"
+    choices:
+      - { label: "I'll try", goTo: null }
+      - { label: "We'll see", goTo: null }
+  ladder:
+    say: "The feed shows everyone's wins and almost none of the in-between, so it can make 'behind' feel closer than it is. Whose ladder are you measuring against right now?"
+    choices:
+      - { label: "Not sure, honestly", goTo: null }
+      - { label: "Someone in particular", goTo: null }

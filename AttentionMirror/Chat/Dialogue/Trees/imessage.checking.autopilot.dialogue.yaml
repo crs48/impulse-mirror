@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# imessage.checking.autopilot — reason: checking, lens: autopilot (0028)
+id: imessage.checking.autopilot
+app: imessage
+reason: checking
+lens: autopilot
+entry: open
+include: [checking.reciprocity]
+research:
+  mechanic: "Checking messages runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus typing dots and read receipts that keep you looking."
+  move: "Split a real reason to text from the reflex to check, and name who you're actually waiting on."
+  source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"
+nodes:
+  open:
+    say: "Opening Messages — a text you want to send, or checking to see if a light's on?"
+    choices:
+      - { label: "Something to send", goTo: hit }
+      - { label: "Checking for a light", goTo: hit }
+    deepen: hit

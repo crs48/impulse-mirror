@@ -16,6 +16,8 @@ struct MessageBubble: View {
     private var isUser: Bool { message.role == ChatRole.user }
     private var rewindable: Bool { canRewind && isUser }
 
+    @State private var showResearch = false
+
     var body: some View {
         VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
             bubbleRow
@@ -29,8 +31,47 @@ struct MessageBubble: View {
                 .padding(.horizontal, 6)
                 .accessibilityHint("Rewinds the conversation to re-answer this")
             }
+            if let research { researchAffordance(research) }   // 0028 — quiet "why we ask"
         }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+    }
+
+    /// The tree's research grounding, but only on its **opening** assistant turn and
+    /// only if it has any (0028) — so the "why we ask" appears once, gently.
+    private var research: DialogueTree.Research? {
+        guard message.role == ChatRole.assistant, let key = message.actionKey,
+              !key.hasPrefix("probe:"), let colon = key.firstIndex(of: ":") else { return nil }
+        let treeId = String(key[..<colon]), nodeId = String(key[key.index(after: colon)...])
+        guard let tree = DialogueCatalog.tree(id: treeId), let r = tree.research,
+              nodeId == tree.entry else { return nil }
+        return r
+    }
+
+    /// A small ⓘ that reveals the mechanic + redirect + a "Learn more" link on tap.
+    /// Off by default; never expands itself — the research is linked, not lectured.
+    @ViewBuilder private func researchAffordance(_ r: DialogueTree.Research) -> some View {
+        Button { withAnimation(.snappy) { showResearch.toggle() } } label: {
+            Label(showResearch ? "Hide" : "Why we ask", systemImage: "info.circle")
+                .font(.system(.caption2, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        if showResearch {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(r.mechanic)
+                Text(r.move)
+                if let url = URL(string: r.source) {
+                    Link("Learn more", destination: url).font(.system(.caption2, design: .rounded))
+                }
+            }
+            .font(.system(.caption, design: .rounded))
+            .foregroundStyle(.secondary)
+            .padding(12)
+            .frame(maxWidth: 300, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityElement(children: .combine)
+        }
     }
 
     @ViewBuilder private var bubbleRow: some View {

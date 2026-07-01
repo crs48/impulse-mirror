@@ -4,6 +4,9 @@ import Foundation
 
 enum GeneratedTrees {
     static let all: [DialogueTree] = [
+        tree_discord_connect_connection,
+        tree_facebook_bored_comparison,
+        tree_facebook_lonely_connection,
         tree_generic_anxious,
         tree_generic_avoidance,
         tree_generic_bored,
@@ -18,18 +21,57 @@ enum GeneratedTrees {
         tree_generic_other,
         tree_generic_seeking,
         tree_generic_tired,
+        tree_imessage_checking_autopilot,
         tree_instagram_bored_comparison,
         tree_instagram_habit_autopilot,
         tree_instagram_lonely_comparison,
+        tree_linkedin_comparison,
+        tree_messenger_checking_autopilot,
+        tree_netflix_autoplay_values,
+        tree_pinterest_seeking_values,
         tree_reddit_bored_timesink,
         tree_reddit_seeking_timesink,
+        tree_snapchat_bored_comparison,
+        tree_snapchat_streaks_connection,
+        tree_telegram_checking_autopilot,
         tree_tiktok_bored_timesink,
         tree_tiktok_habit_autopilot,
+        tree_twitch_parasocial_connection,
+        tree_whatsapp_checking_autopilot,
         tree_x_anxious_body,
         tree_youtube_bored_timeSink,
         tree_youtube_habit_autopilot,
         tree_youtube_seeking_timeSink
     ]
+
+    static let tree_discord_connect_connection = DialogueTree(
+        id: "discord.connect.connection", appKey: "discord", canonicalKey: "connect", lens: .connection,
+        entry: "root",
+        nodes: [
+            "fomo": DialogueNode(id: "fomo", prompts: ["Servers are built so the scroll-back never quite ends — there's always more that was said. If nothing urgent was waiting, would the pull ease off?"], choices: [.init(label: "It'd ease", next: nil), .init(label: "I'd still dip in", next: "real")], routes: [], deepen: "real", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "real": DialogueNode(id: "real", prompts: ["Is there one person or channel you actually want to talk in — or is it the hum of the place you're after?"], choices: [.init(label: "One place", next: nil), .init(label: "The hum", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Opening Discord to connect — is there a conversation you want to be in, or a pull to see what you missed?"], choices: [.init(label: "A conversation", next: "real"), .init(label: "What I missed", next: "fomo")], routes: [], deepen: "fomo", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Discord runs on always-on presence and the fear of missing what the server said while you were gone.", move: "Separate the pull of the server from the wish for the quiet or for one real conversation.", source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"))
+
+    static let tree_facebook_bored_comparison = DialogueTree(
+        id: "facebook.bored.comparison", appKey: "facebook", canonicalKey: "bored", lens: .comparison,
+        entry: "root",
+        nodes: [
+            "compare": DialogueNode(id: "compare", prompts: ["A lot of the feed is other people's good news, side by side — easy for 'enough' to feel far away. Will it lift the boredom, or trade it for comparison?"], choices: [.init(label: "Trade it", next: nil), .init(label: "Lift it", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "quick": DialogueNode(id: "quick", prompts: ["If you wanted to keep it quick, what would help — one thing you're checking, then off?"], choices: [.init(label: "Yeah, one thing", next: nil), .init(label: "It'll drift", next: "compare")], routes: [], deepen: "compare", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Bored, and reaching for Facebook. The feed's a photo-and-update loop built to keep pulling — a quick look, or sinking in?"], choices: [.init(label: "Quick look", next: "quick"), .init(label: "Sinking in", next: "compare")], routes: [], deepen: "compare", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ])
+
+    static let tree_facebook_lonely_connection = DialogueTree(
+        id: "facebook.lonely.connection", appKey: "facebook", canonicalKey: "lonely", lens: .connection,
+        entry: "root",
+        nodes: [
+            "root": DialogueNode(id: "root", prompts: ["Lonely, and opening Facebook. Someone particular on your mind, or more of a general lonely?"], choices: [.init(label: "Someone particular", next: "who"), .init(label: "Just lonely", next: "shape")], routes: [.init(keywords: ["miss", "friend", "family", "old", "them", "everyone"], next: "who")], deepen: "shape", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "shape": DialogueNode(id: "shape", prompts: ["The feed can hand you the shape of connection without the thing itself. Would a scroll ease the lonely, or mostly pass the time?"], choices: [.init(label: "Pass the time", next: nil), .init(label: "Ease it a little", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "who": DialogueNode(id: "who", prompts: ["Would a short, real note to that person do more than scrolling their profile from a distance?"], choices: [.init(label: "Probably", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Facebook mixes a scroll-and-photo loop with the promise of reconnection — good at looking like closeness while staying at arm's length.", move: "Turn toward who you actually miss, and whether a real note beats the feed.", source: "https://ihpi.umich.edu/news/social-media-copies-gambling-methods-create-psychological-cravings"))
 
     static let tree_generic_anxious = DialogueTree(
         id: "generic.anxious", appKey: nil, canonicalKey: "anxious", lens: .body,
@@ -166,6 +208,17 @@ enum GeneratedTrees {
             "wind": DialogueNode(id: "wind", prompts: ["Honestly — will this app wind you down, or wind you up?"], choices: [.init(label: "Up, probably", next: nil), .init(label: "Down", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])
 
+    static let tree_imessage_checking_autopilot = DialogueTree(
+        id: "imessage.checking.autopilot", appKey: "imessage", canonicalKey: "checking", lens: .autopilot,
+        entry: "open",
+        nodes: [
+            "hit": DialogueNode(id: "hit", prompts: ["Checking has a slot-machine rhythm — you never quite know which check pays out. Is there a message you want to send, or a reply you're hoping to get?"], choices: [.init(label: "Something to send", next: "send"), .init(label: "Hoping to hear back", next: "waiting")], routes: [], deepen: "waiting", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "open": DialogueNode(id: "open", prompts: ["Opening Messages — a text you want to send, or checking to see if a light's on?"], choices: [.init(label: "Something to send", next: "hit"), .init(label: "Checking for a light", next: "hit")], routes: [], deepen: "hit", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "send": DialogueNode(id: "send", prompts: ["Then maybe send that and set it down — the rest of the app isn't the point right now."], choices: [.init(label: "I can do that", next: nil), .init(label: "We'll see", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "waiting": DialogueNode(id: "waiting", prompts: ["Waiting on one particular person, or just any ping at all? If it's someone specific, would reaching out beat refreshing?"], choices: [.init(label: "Someone specific", next: nil), .init(label: "Just any ping", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Checking messages runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus typing dots and read receipts that keep you looking.", move: "Split a real reason to text from the reflex to check, and name who you're actually waiting on.", source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"))
+
     static let tree_instagram_bored_comparison = DialogueTree(
         id: "instagram.bored.comparison", appKey: "instagram", canonicalKey: "bored", lens: .comparison,
         entry: "root",
@@ -193,6 +246,47 @@ enum GeneratedTrees {
             "who": DialogueNode(id: "who", prompts: ["Would a direct message to that one person do more than the feed would?"], choices: [.init(label: "Probably", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])
 
+    static let tree_linkedin_comparison = DialogueTree(
+        id: "linkedin.comparison", appKey: "linkedin", canonicalKey: "anxious", lens: .comparison,
+        entry: "root",
+        nodes: [
+            "ladder": DialogueNode(id: "ladder", prompts: ["The feed shows everyone's wins and almost none of the in-between, so it can make 'behind' feel closer than it is. Whose ladder are you measuring against right now?"], choices: [.init(label: "Not sure, honestly", next: nil), .init(label: "Someone in particular", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Opening LinkedIn while it feels tense — here to do one thing, or scrolling to see how you measure up?"], choices: [.init(label: "One thing", next: "task"), .init(label: "Seeing where I stand", next: "ladder")], routes: [.init(keywords: ["everyone", "behind", "ahead", "promotion", "they", "career"], next: "ladder")], deepen: "ladder", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "task": DialogueNode(id: "task", prompts: ["Nice — a clear task tends to go better than an open scroll here. Want to keep it to that and step off after?"], choices: [.init(label: "I'll try", next: nil), .init(label: "We'll see", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "LinkedIn is a wall of polished highlights and public metrics; comparison can feed career anxiety — though for some it also builds confidence.", move: "Ask whose ladder you're measuring against, and what you're actually here to do.", source: "https://emerald.com/insight/content/doi/10.1108/shr-01-2025-0006/full/html"))
+
+    static let tree_messenger_checking_autopilot = DialogueTree(
+        id: "messenger.checking.autopilot", appKey: "messenger", canonicalKey: "checking", lens: .autopilot,
+        entry: "open",
+        nodes: [
+            "hit": DialogueNode(id: "hit", prompts: ["Checking has a slot-machine rhythm — you never quite know which check pays out. Is there a message you want to send, or a reply you're hoping to get?"], choices: [.init(label: "Something to send", next: "send"), .init(label: "Hoping to hear back", next: "waiting")], routes: [], deepen: "waiting", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "open": DialogueNode(id: "open", prompts: ["Opening Messenger — something you meant to say, or just checking in case?"], choices: [.init(label: "Something to say", next: "hit"), .init(label: "Just in case", next: "hit")], routes: [], deepen: "hit", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "send": DialogueNode(id: "send", prompts: ["Then maybe send that and set it down — the rest of the app isn't the point right now."], choices: [.init(label: "I can do that", next: nil), .init(label: "We'll see", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "waiting": DialogueNode(id: "waiting", prompts: ["Waiting on one particular person, or just any ping at all? If it's someone specific, would reaching out beat refreshing?"], choices: [.init(label: "Someone specific", next: nil), .init(label: "Just any ping", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Message-checking runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus the tug of read receipts and replies owed.", move: "Split a real reason to message from the reflex to check, and name who you're actually waiting on.", source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"))
+
+    static let tree_netflix_autoplay_values = DialogueTree(
+        id: "netflix.autoplay.values", appKey: "netflix", canonicalKey: "break", lens: .values,
+        entry: "root",
+        nodes: [
+            "one": DialogueNode(id: "one", prompts: ["Want to pick it before you press play, so the countdown doesn't pick for you?"], choices: [.init(label: "Good idea", next: nil), .init(label: "I'll wing it", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["A break can be genuinely restorative — the catch with Netflix is that autoplay decides the next episode for you. One thing, or settling in for a while?", "Netflix for the break. Quick watch, or a longer sit?"], choices: [.init(label: "One thing", next: "one"), .init(label: "Settling in", next: "settle")], routes: [], deepen: "settle", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "settle": DialogueNode(id: "settle", prompts: ["Settling in on purpose is allowed. Roughly when would you like to be done — so it's your call, not autoplay's?"], choices: [.init(label: "An episode or two", next: nil), .init(label: "No idea", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Autoplay picks the next episode before you decide; in a controlled study, turning it off cut session length and regret.", move: "Make the choice yours again — name a stopping point up front (an implementation intention).", source: "https://dl.acm.org/doi/10.1145/3710928"))
+
+    static let tree_pinterest_seeking_values = DialogueTree(
+        id: "pinterest.seeking.values", appKey: "pinterest", canonicalKey: "seeking", lens: .values,
+        entry: "root",
+        nodes: [
+            "after": DialogueNode(id: "after", prompts: ["Once you've found it, do you tend to leave — or do the related pins keep the board growing?"], choices: [.init(label: "Board keeps growing", next: nil), .init(label: "I leave", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "moodboard": DialogueNode(id: "moodboard", prompts: ["Pinning the life can feel like progress toward it. Is this building the thing, or building the picture of it — and is that what you want right now?"], choices: [.init(label: "The picture, mostly", next: nil), .init(label: "It moves it forward", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Opening Pinterest to find something — got one specific thing in mind, or here to gather ideas for later?"], choices: [.init(label: "One specific thing", next: "after"), .init(label: "Gathering ideas", next: "moodboard")], routes: [], deepen: "after", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Pinterest sells an idealized future self — pinning the life can quietly become a stand-in for living it (planning as procrastination).", move: "Ask whether this is building the thing, or building the mood board of it.", source: "https://stacks.stanford.edu/file/druid:rq188wb9000/Masters_Thesis_Devangi_Vivrekar_2018.pdf"))
+
     static let tree_reddit_bored_timesink = DialogueTree(
         id: "reddit.bored.timesink", appKey: "reddit", canonicalKey: "bored", lens: .generic,
         entry: "name",
@@ -209,6 +303,36 @@ enum GeneratedTrees {
             "browse": DialogueNode(id: "browse", prompts: ["If it's browsing more than finding, is now the time — or would later be better?"], choices: [.init(label: "Now's fine", next: nil), .init(label: "Later", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "root": DialogueNode(id: "root", prompts: ["Reddit for a specific answer is a clear intention — the related threads are the trap. What's the one thing you're going in to find?"], choices: [.init(label: "Got it in mind", next: "after"), .init(label: "Just browsing", next: "browse")], routes: [], deepen: "after", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])
+
+    static let tree_snapchat_bored_comparison = DialogueTree(
+        id: "snapchat.bored.comparison", appKey: "snapchat", canonicalKey: "bored", lens: .comparison,
+        entry: "root",
+        nodes: [
+            "reach": DialogueNode(id: "reach", prompts: ["If it's people you're after, would a quick message to one of them beat watching everyone's day from the outside?"], choices: [.init(label: "Probably", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "reel": DialogueNode(id: "reel", prompts: ["Stories are everyone's edited highlight — good at making an ordinary afternoon feel like the one you're missing. Will a scroll lift the boredom, or tilt it toward comparison?"], choices: [.init(label: "Tilt it", next: nil), .init(label: "Worth a look", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Bored, and opening Snapchat. Chasing Stories and Discover, or hoping to catch someone around?"], choices: [.init(label: "Stories / Discover", next: "reel"), .init(label: "Catch someone", next: "reach")], routes: [], deepen: "reel", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ])
+
+    static let tree_snapchat_streaks_connection = DialogueTree(
+        id: "snapchat.streaks.connection", appKey: "snapchat", canonicalKey: "habit", lens: .connection,
+        entry: "streakCheck",
+        nodes: [
+            "obligation": DialogueNode(id: "obligation", prompts: ["Streaks are built to feel like an obligation — that's the design, not you. If it quietly ended tonight, would you miss the person, or the number?"], choices: [.init(label: "The person", next: "oneReal"), .init(label: "Honestly, the number", next: nil)], routes: [], deepen: "oneReal", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "oneReal": DialogueNode(id: "oneReal", prompts: ["Would a real message to that one person land better than a snap sent just to keep the count?"], choices: [.init(label: "Maybe", next: nil), .init(label: "Not right now", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "streakCheck": DialogueNode(id: "streakCheck", prompts: ["Reaching for Snapchat — is this to keep a streak alive, or is there someone you actually want to talk to?", "Snapchat, on habit. Streak upkeep, or a real hello to someone?"], choices: [.init(label: "Keep a streak", next: "obligation"), .init(label: "Someone specific", next: "oneReal")], routes: [], deepen: "obligation", probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Streaks lean on loss aversion and reciprocity — the pull to not be the one who 'breaks' it, more than real urgency.", move: "Name the obligation, then turn toward whether this is connection or scorekeeping.", source: "https://ceur-ws.org/Vol-2637/paper13.pdf"))
+
+    static let tree_telegram_checking_autopilot = DialogueTree(
+        id: "telegram.checking.autopilot", appKey: "telegram", canonicalKey: "checking", lens: .autopilot,
+        entry: "open",
+        nodes: [
+            "hit": DialogueNode(id: "hit", prompts: ["Checking has a slot-machine rhythm — you never quite know which check pays out. Is there a message you want to send, or a reply you're hoping to get?"], choices: [.init(label: "Something to send", next: "send"), .init(label: "Hoping to hear back", next: "waiting")], routes: [], deepen: "waiting", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "open": DialogueNode(id: "open", prompts: ["Opening Telegram — a chat you're picking up, or a channel-refresh reflex?"], choices: [.init(label: "A chat", next: "hit"), .init(label: "Refresh reflex", next: "hit")], routes: [], deepen: "hit", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "send": DialogueNode(id: "send", prompts: ["Then maybe send that and set it down — the rest of the app isn't the point right now."], choices: [.init(label: "I can do that", next: nil), .init(label: "We'll see", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "waiting": DialogueNode(id: "waiting", prompts: ["Waiting on one particular person, or just any ping at all? If it's someone specific, would reaching out beat refreshing?"], choices: [.init(label: "Someone specific", next: nil), .init(label: "Just any ping", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Message-checking runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus channels that refill faster than you can keep up.", move: "Split a real reason to open from the reflex to check, and name who or what you're actually after.", source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"))
 
     static let tree_tiktok_bored_timesink = DialogueTree(
         id: "tiktok.bored.timesink", appKey: "tiktok", canonicalKey: "bored", lens: .timeSink,
@@ -231,6 +355,28 @@ enum GeneratedTrees {
             "trigger": DialogueNode(id: "trigger", prompts: ["What was it — a lull, a feeling, a notification?"], choices: [.init(label: "A lull", next: "want"), .init(label: "A feeling", next: "want")], routes: [], deepen: "want", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
             "want": DialogueNode(id: "want", prompts: ["If your hand just moved on its own, what was the rest of you actually after?"], choices: [.init(label: "A break", next: nil), .init(label: "Not sure", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
         ])
+
+    static let tree_twitch_parasocial_connection = DialogueTree(
+        id: "twitch.parasocial.connection", appKey: "twitch", canonicalKey: "lonely", lens: .connection,
+        entry: "root",
+        nodes: [
+            "company": DialogueNode(id: "company", prompts: ["That warmth is real, even if the stream can't quite know you back. Would it ease the lonely, or mostly cover it for a bit?"], choices: [.init(label: "Cover it", next: "reachOut"), .init(label: "Ease it", next: nil)], routes: [], deepen: "reachOut", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "reachOut": DialogueNode(id: "reachOut", prompts: ["Is there one actual person you could message, who'd know you back?"], choices: [.init(label: "There is", next: nil), .init(label: "Not tonight", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "root": DialogueNode(id: "root", prompts: ["Lonely, and opening Twitch. A stream can feel like company in the room — is that what you're after, or is there something specific to catch?"], choices: [.init(label: "The company", next: "company"), .init(label: "Something specific", next: "specific")], routes: [], deepen: "company", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "specific": DialogueNode(id: "specific", prompts: ["If there's a moment you want to catch, is now the time for it — or would later suit you better?"], choices: [.init(label: "Now's good", next: nil), .init(label: "Later", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Livestreams build a one-sided bond — it can feel like hanging out with a friend, but the closeness only runs one way.", move: "Notice the loneliness under it, and ask whether this is company or the feeling of it.", source: "https://csuepress.columbusstate.edu/theses_dissertations/520/"))
+
+    static let tree_whatsapp_checking_autopilot = DialogueTree(
+        id: "whatsapp.checking.autopilot", appKey: "whatsapp", canonicalKey: "checking", lens: .autopilot,
+        entry: "open",
+        nodes: [
+            "hit": DialogueNode(id: "hit", prompts: ["Checking has a slot-machine rhythm — you never quite know which check pays out. Is there a message you want to send, or a reply you're hoping to get?"], choices: [.init(label: "Something to send", next: "send"), .init(label: "Hoping to hear back", next: "waiting")], routes: [], deepen: "waiting", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "open": DialogueNode(id: "open", prompts: ["Opening WhatsApp — a real check, or did your thumb get there before you did?"], choices: [.init(label: "A real check", next: "hit"), .init(label: "Thumb got there first", next: "hit")], routes: [], deepen: "hit", probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "send": DialogueNode(id: "send", prompts: ["Then maybe send that and set it down — the rest of the app isn't the point right now."], choices: [.init(label: "I can do that", next: nil), .init(label: "We'll see", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:]),
+            "waiting": DialogueNode(id: "waiting", prompts: ["Waiting on one particular person, or just any ping at all? If it's someone specific, would reaching out beat refreshing?"], choices: [.init(label: "Someone specific", next: nil), .init(label: "Just any ping", next: nil)], routes: [], deepen: nil, probe: nil, valueRoutes: [], promptWeights: [], guards: [:])
+        ],
+            research: .init(mechanic: "Message-checking runs on intermittent reinforcement — the unpredictable 'maybe there's something' — plus the tug of read receipts and replies owed.", move: "Split a real reason to message from the reflex to check, and name who you're actually waiting on.", source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"))
 
     static let tree_x_anxious_body = DialogueTree(
         id: "x.anxious.body", appKey: "x", canonicalKey: "anxious", lens: .body,
