@@ -107,7 +107,9 @@ struct AddTargetView: View {
         )
         ctx.insert(target)
         try? ctx.save()
-        dismiss()
+        // Hand the target back BEFORE dismissing, so the caller can stage its follow-up
+        // (e.g. TrackedAppsView's pendingSetup) ahead of the sheet's onDismiss firing.
         onSaved?(target)
+        dismiss()
     }
 }
