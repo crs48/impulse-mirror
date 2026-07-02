@@ -18,6 +18,9 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var showingAdd = false
     @State private var setupTarget: Target?
+    // A just-added custom app waiting for the add sheet to finish dismissing before we
+    // present its setup sheet — presenting both in one tick makes SwiftUI drop the second.
+    @State private var pendingSetup: Target?
 
     var body: some View {
         Form {
@@ -57,8 +60,11 @@ struct TrackedAppsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
-        .sheet(isPresented: $showingAdd) {
-            AddTargetView(nextSortOrder: targets.count) { setupTarget = $0 }
+        .sheet(isPresented: $showingAdd, onDismiss: {
+            // Present setup only once the add sheet is fully dismissed.
+            if let t = pendingSetup { pendingSetup = nil; setupTarget = t }
+        }) {
+            AddTargetView(nextSortOrder: targets.count) { pendingSetup = $0 }
         }
         .sheet(item: $setupTarget) { target in
             NavigationStack {

@@ -20,6 +20,20 @@ struct AttentionMirrorApp: App {
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
                     #if DEBUG
+                    // Preview affordances need targets to exist; seeding no longer
+                    // creates any (0024), so seed a couple here for the preview args.
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror"]
+                    if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
+                       TargetStore.shared.all().isEmpty {
+                        let ctx = AppDatabase.shared.context
+                        for (i, name) in ["Instagram", "YouTube"].enumerated() {
+                            if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
+                                ctx.insert(Target(displayName: e.name, urlScheme: e.scheme,
+                                                  sfSymbol: e.symbol, sortOrder: i))
+                            }
+                        }
+                        try? ctx.save()
+                    }
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.
                     if ProcessInfo.processInfo.arguments.contains("-previewFirstReflection"),
@@ -36,11 +50,7 @@ struct AttentionMirrorApp: App {
                             ReflectionRouter.shared.begin(targetId: all[1].id, surface: "preview")
                         }
                     }
-                    if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
-                        OnboardingState.shared.restart()
-                    }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
-                        OnboardingState.shared.completed = true   // skip onboarding so the mirror shows
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
                     }
