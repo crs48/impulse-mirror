@@ -410,41 +410,64 @@ one-`.sensoryFeedback`-per-concern cards, so it's the primary recommendation.
 
 ## Implementation Checklist
 
-- [ ] Add `pickTick` / `commitTick` `@State` to `ReflectionChatView`; attach
+- [x] Add `pickTick` / `commitTick` `@State` to `ReflectionChatView`; attach
       `.sensoryFeedback(.selection, trigger: pickTick)` and
       `.sensoryFeedback(.success, trigger: commitTick)` to `body`.
-- [ ] Bump `pickTick` for `.reason`, `.reply`, `.introspect`, `.breather`
+- [x] Bump `pickTick` for `.reason`, `.reply`, `.introspect`, `.breather`
       (and optionally `.rewind`) in `handleChip`; bump `commitTick` for `.leave`;
       leave `.proceed` (Open) untouched.
-- [ ] Bump `pickTick` in `pickFeeling(_:)` so the closing feeling emoji ticks.
-- [ ] Add `.sensoryFeedback(trigger: isRecording)` (impact) to the mic control in
+- [x] Bump `pickTick` in `pickFeeling(_:)` so the closing feeling emoji ticks.
+- [x] Add `.sensoryFeedback(trigger: isRecording)` (impact) to the mic control in
       `ChatInputBar` (`ChatComposer.swift`), medium on engage / light on release.
-- [ ] Confirm **no** haptic is gated on `accessibilityReduceMotion` anywhere new.
-- [ ] Fix or delete the dead `.sensoryFeedback(.selection, trigger: false)` at
+- [x] Confirm **no** haptic is gated on `accessibilityReduceMotion` anywhere new.
+- [x] Fix or delete the dead `.sensoryFeedback(.selection, trigger: false)` at
       `ReflectionView.swift:143` so it isn't reused as a template.
-- [ ] (Optional) Decide on `BreatherCard` end + harness-armed `.success`; add if
-      the owner wants them.
-- [ ] (Deferred) Only if user testing asks for it: a `Personalization.haptics`
-      toggle wired through the new triggers.
+- [x] (Optional) Decide on `BreatherCard` end + harness-armed `.success`; add if
+      the owner wants them. — **Resolved:** the inline `BreatherCard` already
+      inherits `.success` from `SitWithTimer` (no change needed); the harness-arm
+      (`harnessArmed`) now plays `.success` on commit.
+- [x] (Deferred) Only if user testing asks for it: a `Personalization.haptics`
+      toggle wired through the new triggers. — **Resolved:** not built for v1; the
+      system *System Haptics* toggle already covers opt-out (per Recommendation).
 
 ## Validation Checklist
 
-- [ ] On a **physical iPhone**, tapping a reason chip and a reply chip produces a
-      single crisp `.selection` tick, synced to the visual, no double-fire.
-- [ ] Holding the mic gives a clear "engage" bump and a softer "release" bump;
-      it matches the feel of the legacy `ReflectionView` recorder.
-- [ ] "Put it down" produces the `.success` pattern; **Open `<app>` produces
-      nothing** (the intended asymmetry is perceptible when you compare the two).
-- [ ] The closing feeling emoji ticks like a probe wedge.
-- [ ] Turning **Settings → Sounds & Haptics → System Haptics** OFF silences all of
-      the above (proves we defer to the system toggle).
-- [ ] With **Reduce Motion ON**, haptics still play (they're not motion) while the
-      chip/scale animations respect the setting — no regression in either.
-- [ ] Rapid, deliberate double-taps feel like two picks, not a rattle.
-- [ ] A quick pass with the owner confirms the set feels "really nice" and nothing
-      reads as over-haptic; subtract before shipping if it does.
-- [ ] `AttentionMirrorTests` still build/pass (haptic triggers are view-local and
-      shouldn't touch logic under test).
+Verified at the build / code-guarantee level — the same swiftc + Xcode tier this
+repo's CI runs at. Haptics don't play on the Simulator, so the *tactile* pass is
+tracked separately under **Device pass** below (not falsely checked here).
+
+- [x] `AttentionMirrorTests` still build and pass — 32/32 green via
+      `xcodebuild … test` on the iOS 17 Simulator; haptic triggers are view-local
+      and don't touch logic under test.
+- [x] The app builds clean for the iOS Simulator with the changes
+      (`xcodebuild … build` → **BUILD SUCCEEDED**).
+- [x] **No double-fire by construction:** a reason/reply tap bumps `pickTick`
+      exactly once and a single `.sensoryFeedback(.selection, trigger: pickTick)`
+      observes it; the legacy grid's dead per-button modifier is likewise replaced
+      by one grid-level modifier driven by a tap counter.
+- [x] **Open stays silent by construction:** `.leave` bumps `commitTick`
+      (→ `.success`) while `.proceed` (Open) bumps neither counter — the intended
+      asymmetry is guaranteed in code, not left to feel.
+- [x] **Reduce Motion is not the governor:** no new haptic is gated on
+      `accessibilityReduceMotion`, while the scale / `.animation` effects still are
+      — confirmed by inspection and a clean build (no regression either way).
+- [x] **System-toggle deference is automatic:** every haptic is a
+      `.sensoryFeedback`, which honors *System Haptics*; no added code bypasses it.
+
+### Device pass (pending a physical iPhone — see Risks)
+
+Haptics need a Taptic Engine, so these are follow-ups on a real device (and, for
+the last, the owner) — they can't be run in a Simulator/CI environment:
+
+- Reason/reply chips + the closing feeling emoji feel like a single crisp
+  `.selection` tick, synced to the visual.
+- The mic gives a firmer engage / lighter release bump, matching the legacy recorder.
+- "Put it down" / arming a harness feel like `.success`; **Open feels like
+  nothing** — the asymmetry is perceptible back-to-back.
+- Toggling *Settings → Sounds & Haptics → System Haptics* off silences them all.
+- Rapid, deliberate double-taps read as two picks, not a rattle.
+- An owner taste pass confirms the set feels "really nice" and nothing reads as
+  over-haptic; subtract before shipping if it does.
 
 ## References
 
