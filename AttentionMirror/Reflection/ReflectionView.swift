@@ -29,6 +29,7 @@ struct ReflectionView: View {
     @State private var showingStats = false
     @State private var showingSitWith = false
     @State private var resolved = false   // guards against logging the same reach twice
+    @State private var reasonPickTick = 0 // 0030 — bumps on a reason tap so the .selection haptic fires
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -131,7 +132,10 @@ struct ReflectionView: View {
         LazyVGrid(columns: columns, spacing: 10) {
             // Fast path stays capped (0003 choice-overload caution).
             ForEach(Array(reasons.prefix(6))) { reason in
-                Button { chooseReason(reason) } label: {
+                // 0030 — bump the tick on the tap; the single grid-level `.sensoryFeedback`
+                // below fires the tick. (A per-button modifier on a shared trigger would
+                // fire once per button; the previous `trigger: false` never fired at all.)
+                Button { reasonPickTick &+= 1; chooseReason(reason) } label: {
                     GlassControl(shape: RoundedRectangle(cornerRadius: Theme.corner)) {
                         Text(reason.label)
                             .font(.system(.callout, design: .rounded).weight(.medium))
@@ -140,7 +144,6 @@ struct ReflectionView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .sensoryFeedback(.selection, trigger: false)
             }
 
             // Inline quick-add (0003): type → canonical-tagged → saved → selected.
@@ -159,6 +162,8 @@ struct ReflectionView: View {
                 .buttonStyle(.plain)
             }
         }
+        // 0030 — one grid-level tick (not per-button), fired by the reason-tap counter.
+        .sensoryFeedback(.selection, trigger: reasonPickTick)
     }
 
     // MARK: Recording

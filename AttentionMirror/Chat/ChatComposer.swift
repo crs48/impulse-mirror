@@ -97,6 +97,12 @@ struct ChatInputBar: View {
             }
             .scaleEffect(isRecording && !reduceMotion ? 1.12 : 1)
             .animation(reduceMotion ? nil : .snappy, value: isRecording)
+            // 0030 — push-to-talk feel: a firmer bump when recording engages, a lighter
+            // one on release. Matches the legacy full-screen recorder, which the chat
+            // composer had been missing.
+            .sensoryFeedback(trigger: isRecording) { _, recording in
+                recording ? .impact(weight: .medium) : .impact(weight: .light, intensity: 0.6)
+            }
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)

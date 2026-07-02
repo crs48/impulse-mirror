@@ -93,6 +93,14 @@ struct ReflectionChatView: View {
 
     @State private var viewportHeight: CGFloat = 0    // transcript viewport; bottom-aligns short threads (0023)
 
+    // Haptics (0030). `.sensoryFeedback` fires only when its trigger *changes*, so we
+    // bump a counter per event rather than binding to a state flag — a chip replaces
+    // itself the instant you tap (no lingering selection to observe), and a constant
+    // trigger silently never fires. Not gated on Reduce Motion (haptics ≠ motion); the
+    // system's *System Haptics* setting governs, honored by `.sensoryFeedback` for free.
+    @State private var pickTick = 0     // .selection — a light "picked from the menu" tick
+    @State private var commitTick = 0   // .success   — the celebrated "put it down" / commit
+
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
 
@@ -136,6 +144,10 @@ struct ReflectionChatView: View {
             }
         }
         .onPreferenceChange(TranscriptHeightKey.self) { viewportHeight = $0 }
+        // 0030 — a light tick when you pick from the menu; the success pattern reserved
+        // for a commit (put it down). Open deliberately triggers neither (see handleChip).
+        .sensoryFeedback(.selection, trigger: pickTick)
+        .sensoryFeedback(.success, trigger: commitTick)
         .task { await startConversation() }
         .sheet(isPresented: $showHarnessArmSheet) {
             ArmHarnessSheet(
@@ -375,14 +387,17 @@ struct ReflectionChatView: View {
     // MARK: Input — reason (first turn) vs. conversational reply (after)
 
     private func handleChip(_ action: ChatAction) {
+        // Haptics (0030): a light pick-tick for choosing from the menu, the success
+        // pattern for the celebrated "put it down" — and, deliberately, nothing for
+        // Open (rewarding the open would train the reflex we're here to loosen).
         switch action {
-        case .reason(let label, let key): chooseReason(label: label, canonicalKey: key)
-        case .reply(let text):            continueConversation(text)
+        case .reason(let label, let key): pickTick &+= 1;   chooseReason(label: label, canonicalKey: key)
+        case .reply(let text):            pickTick &+= 1;   continueConversation(text)
+        case .introspect:                 pickTick &+= 1;   goDeeper()
+        case .breather:                   pickTick &+= 1;   showBreather()
+        case .rewind:                     pickTick &+= 1;   rewind()
+        case .leave:                      commitTick &+= 1; leave()
         case .proceed:                    proceed()
-        case .breather:                   showBreather()
-        case .introspect:                 goDeeper()
-        case .leave:                      leave()
-        case .rewind:                     rewind()
         }
     }
 
@@ -759,6 +774,7 @@ struct ReflectionChatView: View {
     }
 
     private func harnessArmed(_ minutes: Int) {
+        commitTick &+= 1               // 0030 — "locked in": the same success pattern as put-it-down
         showHarnessArmSheet = false
         harnessArmActive = false
         if !isDemo { HarnessScheduler.arm(target: target, minutes: minutes) }
@@ -775,6 +791,7 @@ struct ReflectionChatView: View {
     }
 
     private func pickFeeling(_ emoji: String) {
+        pickTick &+= 1                 // 0030 — the closing feeling is a pick, like a probe wedge
         feeling = emoji
         feelingPromptActive = false
         if let a = loggedAttempt { a.feeling = emoji }
