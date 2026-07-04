@@ -221,6 +221,23 @@ struct ReflectionChatView: View {
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.text,
                      text: ChatDirector.openingQuestion(target: target),
                      isSensitive: target.isSensitive))
+        // Log the reach NOW — an intercept is an attempt even if the user never taps
+        // anything (locks the phone, swipes home). resolve() upgrades this same row.
+        // Inserted AFTER todayStats above so the headline excludes the current reach.
+        logAttemptEagerly()
+    }
+
+    /// Insert the session's Attempt the moment the reflection shows, outcome
+    /// "attempted" with no reason yet; resolve() fills in the rest.
+    private func logAttemptEagerly() {
+        guard !isDemo, loggedAttempt == nil else { return }
+        let a = Attempt(
+            target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+            outcome: Outcome.attempted, startedAt: startedAt,
+            secondsToDecide: 0, surface: surface)
+        ctx.insert(a)
+        loggedAttempt = a
+        try? ctx.save()
     }
 
     /// Load the recent tail of this app's thread so it reads like a diary.
@@ -464,12 +481,17 @@ struct ReflectionChatView: View {
         recordingRel = nil
     }
 
-    /// Upsert the single `Attempt` for this reach, so "put it down" then "open anyway"
-    /// updates one row rather than logging twice.
+    /// Upsert the single `Attempt` for this reach (eagerly created when the reflection
+    /// showed), so "put it down" then "open anyway" updates one row rather than
+    /// logging twice. Fills in the outcome, the reason (named after creation), and the
+    /// real decision time.
     private func resolve(outcome: String) {
         guard !isDemo else { return }
         if let a = loggedAttempt {
             a.outcome = outcome
+            a.reasonLabel = pendingReasonLabel
+            a.canonicalKey = pendingCanonicalKey
+            a.secondsToDecide = Date().timeIntervalSince(startedAt)
         } else {
             let a = Attempt(
                 target: target, reasonId: nil,
