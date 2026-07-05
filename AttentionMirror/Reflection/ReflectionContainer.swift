@@ -112,7 +112,7 @@ private struct AskAppView: View {
                         Label("Skip this step next time", systemImage: "lightbulb")
                             .font(.system(.subheadline, design: .rounded).weight(.semibold))
                             .foregroundStyle(Color.accentColor)
-                        Text("Set up an automation for each app using the “Reflect Before Opening (Per App)” action, with the app selected on it. Reflections will then know the app automatically.")
+                        Text("Set up an automation for each app using the “Reflect Before Opening (Per App)” action. Reflections will then know the app automatically.")
                             .font(.system(.footnote, design: .rounded))
                             .foregroundStyle(.secondary)
                         Button {
