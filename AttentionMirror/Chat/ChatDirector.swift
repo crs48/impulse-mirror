@@ -19,6 +19,7 @@ enum ChatAction: Hashable {
     case breather                                     // inline 60-second breather (0020)
     case introspect                                   // Go deeper
     case leave                                        // Put it down (0020)
+    case dismiss                                      // just close (e.g. "I'll open it myself")
 }
 
 /// Today's reflection stats for one target — the same figures `ReflectionStatsView`

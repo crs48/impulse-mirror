@@ -23,7 +23,9 @@ struct ReflectionChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Reason.sortOrder) private var reasons: [Reason]
 
-    private enum Phase { case awaitingReason, conversing, resting }
+    // awaitingScheme: a custom app with no URL scheme was "opened" — the chat offers
+    // to take a pasted scheme, save it, and launch the app with it (0024).
+    private enum Phase { case awaitingReason, conversing, resting, awaitingScheme }
 
     @State private var messages: [ChatMessage] = []
     @State private var suggestions: [ReasonSuggestion] = []   // per-app ranked chips (0019)
@@ -177,11 +179,13 @@ struct ReflectionChatView: View {
             c.append(leaveChip)
             return c
         case .resting:
-            // No scheme → we can't open it for them (the resting message already told
-            // them to tap the icon), so offer nothing rather than a dead chip.
+            // No scheme → we can't open it for them, so offer nothing rather than a
+            // dead chip (tapping the app's icon sails through on the cooldown).
             guard target.canDeepLink else { return [] }
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
                               symbol: "arrow.right")]
+        case .awaitingScheme:
+            return [ReplyChip(label: "I'll open it myself", action: .dismiss, symbol: "hand.tap")]
         }
     }
 
@@ -280,6 +284,7 @@ struct ReflectionChatView: View {
         case .breather:                   showBreather()
         case .introspect:                 goDeeper()
         case .leave:                      leave()
+        case .dismiss:                    finish()
         }
     }
 
@@ -299,8 +304,31 @@ struct ReflectionChatView: View {
                          text: text, isSensitive: target.isSensitive))
             journalIfLong(text)
             answer(reasonText: text)
+        } else if phase == .awaitingScheme {
+            submitScheme(text)
         } else {
             continueConversation(text)
+        }
+    }
+
+    /// The user pasted a URL scheme for a custom app (0024): try it, and only persist
+    /// it if it actually launches something.
+    private func submitScheme(_ text: String) {
+        append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
+                     text: text, isSensitive: target.isSensitive))
+        let scheme = SchemeRegistry.normalize(text)
+        guard !scheme.isEmpty, let url = URL(string: scheme) else {
+            appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
+            return
+        }
+        openURL(url) { accepted in
+            if accepted {
+                target.urlScheme = scheme
+                try? ctx.save()
+                finish()
+            } else {
+                appendAssistant("That didn't launch anything, so I didn't save it. Double-check the scheme and try again, or open \(target.displayName) yourself.")
+            }
         }
     }
 
@@ -463,8 +491,8 @@ struct ReflectionChatView: View {
                 openURL(url) { _ in finish() }
                 return
             }
-            appendAssistant("Go ahead — tap \(target.displayName)'s icon to open it. I can't launch it for you because it has no URL scheme; add one in Apps you track to make this automatic. You won't be interrupted again for a bit.")
-            phase = .resting
+            appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now. Either way, you won't be interrupted again for a bit.")
+            phase = .awaitingScheme
             lastSuggestedReplies = []
             return
         }
@@ -484,11 +512,15 @@ struct ReflectionChatView: View {
         lastSuggestedReplies = []
     }
 
-    /// Close (the ✕) — backed out without confirming an open.
+    /// Close (the ✕) — backed out without confirming an open. If they already
+    /// confirmed an open (e.g. a scheme-less app waiting on a pasted scheme), keep
+    /// that outcome rather than downgrading it to "attempted".
     private func closeChat() {
         generationTask?.cancel()
         stopRecordingIfNeeded()
-        resolve(outcome: Outcome.attempted)
+        if loggedAttempt?.outcome != Outcome.opened {
+            resolve(outcome: Outcome.attempted)
+        }
         finish()
     }
 
