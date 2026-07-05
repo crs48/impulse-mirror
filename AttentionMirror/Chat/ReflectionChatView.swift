@@ -311,11 +311,16 @@ struct ReflectionChatView: View {
         }
     }
 
-    /// The user pasted a URL scheme for a custom app (0024): try it, and only persist
-    /// it if it actually launches something.
+    /// The user pasted a URL scheme for a custom app (0024): echo it, then try it.
     private func submitScheme(_ text: String) {
         append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
                      text: text, isSensitive: target.isSensitive))
+        attemptScheme(text)
+    }
+
+    /// Try a candidate scheme, and only persist it if it actually launches something.
+    /// (Also the voice path's entry — the voice bubble is already appended there.)
+    private func attemptScheme(_ text: String) {
         let scheme = SchemeRegistry.normalize(text)
         guard !scheme.isEmpty, let url = URL(string: scheme) else {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
@@ -466,6 +471,10 @@ struct ReflectionChatView: View {
         }
         if phase == .awaitingReason {
             answer(reasonText: transcript.isEmpty ? nil : transcript)
+        } else if phase == .awaitingScheme {
+            // Spoken scheme attempt ("instagram" normalizes to instagram://) — never
+            // route this into the introspection engine.
+            if !transcript.isEmpty { attemptScheme(transcript) }
         } else if !transcript.isEmpty {
             convoHistory.append("Me: \(transcript)")
             if handleDistress(transcript) { return }
@@ -492,6 +501,7 @@ struct ReflectionChatView: View {
                 return
             }
             appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now.")
+            breatherActive = false   // a running breather's follow-up doesn't fit this phase
             phase = .awaitingScheme
             lastSuggestedReplies = []
             return
