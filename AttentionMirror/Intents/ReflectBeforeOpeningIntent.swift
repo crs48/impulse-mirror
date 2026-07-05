@@ -32,18 +32,22 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
-    @Parameter(title: "App")
+    /// The title doubles as the unset-field placeholder in the Shortcuts editor, so it
+    /// carries the warning (the One Sec pattern): the user sees
+    /// "…reaching for [App (must be selected ⚠️)]…" until they set it.
+    @Parameter(title: "App (must be selected ⚠️)")
     var target: TargetAppEntity?
 
-    /// The `hasNoValue` branch declares the action **valid with no app**, so an empty
-    /// field is left `nil` rather than defaulting to Shortcuts' "Ask Each Time" — iOS
-    /// shows no picker, and `perform()` below simply returns. The `otherwise` branch
-    /// surfaces the settable field ("Reflect before opening [App]") for the per-app case.
+    /// The action's body in the Shortcuts editor: says what it does, and makes the
+    /// unset App field impossible to miss. The `hasNoValue` branch also declares the
+    /// action **valid with no app**, so an empty field is left `nil` rather than
+    /// defaulting to Shortcuts' "Ask Each Time" — `perform()` then shows the
+    /// finish-setup picker instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Reflect before opening an app")
+            Summary("Opens Attention Mirror to ask why you're reaching for \(\.$target) before it opens. Select the same app as this automation's trigger — the reflection won't know which app without it.")
         } otherwise: {
-            Summary("Reflect before opening \(\.$target)")
+            Summary("Opens Attention Mirror to ask why you're reaching for \(\.$target) before it opens, then sends you on — or lets you put it down.")
         }
     }
 
