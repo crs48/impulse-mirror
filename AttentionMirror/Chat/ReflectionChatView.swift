@@ -215,9 +215,10 @@ struct ReflectionChatView: View {
             if reduceMotion { suggestions = ranked }
             else { withAnimation(.snappy) { suggestions = ranked } }
         }
-        // The awaits above outlive a dismissed view (todayStats/rank are detached, so
-        // cancellation doesn't interrupt them) — don't write messages or an attempt
-        // for a session that's already gone.
+        // The awaits above can outlive a dismissed view: todayStats/rank run their work
+        // in Task.detached internally, and awaiting a detached task's value ignores
+        // this task's cancellation. So on resume, skip the writes (messages + eager
+        // attempt) if the session is already gone.
         if Task.isCancelled { return }
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.statsCard,
                      text: ChatDirector.openingHeadline(target: target, stats: stats),
