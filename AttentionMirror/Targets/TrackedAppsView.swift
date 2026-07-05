@@ -5,7 +5,7 @@ import SwiftData
 /// gets its own generated per-app action.
 ///
 /// Tapping a row tracks the app if needed and routes into its setup card
-/// ([`AppSetupView`](../Help/SetupGuide.swift)) — tracking leads into setup, it isn't
+/// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
 /// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
 /// just drops from the mirror and its generated action goes away; re-tracking restores
 /// it. Common apps come from [`SchemeRegistry`](../Core/SchemeRegistry.swift); anything

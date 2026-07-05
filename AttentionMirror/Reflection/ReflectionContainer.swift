@@ -116,7 +116,7 @@ private struct AskAppView: View {
                             .font(.system(.footnote, design: .rounded))
                             .foregroundStyle(.secondary)
                         Button {
-                            if let url = URL(string: "shortcuts://automations") { openURL(url) }
+                            if let url = ShortcutsApp.automationsTab { openURL(url) }
                         } label: {
                             Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
                                 .font(.subheadline.weight(.medium))
@@ -158,7 +158,7 @@ private struct SetupIncompleteView: View {
                     Text("In Shortcuts, tap the action and select the app this automation opens.")
                         .font(.system(.body, design: .rounded))
                     Button {
-                        if let url = URL(string: "shortcuts://automations") { openURL(url) }
+                        if let url = ShortcutsApp.automationsTab { openURL(url) }
                     } label: {
                         Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
                     }

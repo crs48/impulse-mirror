@@ -28,7 +28,7 @@ struct AppSetupView: View {
                 Button {
                     // Deep-links to Shortcuts' Automations tab (the safe, stable path;
                     // create-automation exists but is undocumented).
-                    if let url = URL(string: "shortcuts://automations") { openURL(url) }
+                    if let url = ShortcutsApp.automationsTab { openURL(url) }
                     onDone()
                 } label: {
                     Label("Open Shortcuts", systemImage: "arrow.up.forward.app")

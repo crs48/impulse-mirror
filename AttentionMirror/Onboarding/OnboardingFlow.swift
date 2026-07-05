@@ -16,7 +16,7 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.snappy, value: onboarding.step)
         }
-        .task { SeedData.installIfNeeded(ctx) }   // ensure reasons + starter targets exist
+        .task { SeedData.installIfNeeded(ctx) }   // ensure the seed reasons exist (no targets are seeded, 0024)
         // The live-test reflection (fired by the real automation) must appear
         // ABOVE onboarding, so present it here rather than from the app root.
         .fullScreenCover(item: $router.pending) { pending in
