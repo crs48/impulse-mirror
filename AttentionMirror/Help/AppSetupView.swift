@@ -6,9 +6,12 @@ import SwiftUI
 /// "Open Shortcuts" shortcut.
 ///
 /// `onDone` is the host's continue/dismiss — advance onboarding, or dismiss the sheet.
+/// `onUntrack` (optional) renders a visible untrack row — the discoverable counterpart
+/// to the row swipe in `TrackedAppsView`; hosts that can't untrack (onboarding) omit it.
 struct AppSetupView: View {
     let target: Target
     var onDone: () -> Void
+    var onUntrack: (() -> Void)? = nil
 
     @Environment(\.openURL) private var openURL
 
@@ -22,6 +25,16 @@ struct AppSetupView: View {
                     Text("Set up \(target.displayName)")
                 } footer: {
                     Text("Prefer one automation for all your apps? Use “Reflect Before Opening (All Apps)” instead. It asks which app you opened each time.")
+                }
+
+                if let onUntrack {
+                    Section {
+                        Button(role: .destructive) { onUntrack() } label: {
+                            Label("Untrack \(target.displayName)", systemImage: "minus.circle")
+                        }
+                    } footer: {
+                        Text("Keeps your history. The app just stops appearing here and in reflections; track it again anytime.")
+                    }
                 }
             }
             VStack(spacing: 10) {

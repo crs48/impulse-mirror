@@ -68,7 +68,13 @@ struct TrackedAppsView: View {
         }
         .sheet(item: $setupTarget) { target in
             NavigationStack {
-                AppSetupView(target: target) { setupTarget = nil }
+                AppSetupView(target: target,
+                             onDone: { setupTarget = nil },
+                             onUntrack: {
+                                 target.isTracked = false
+                                 try? ctx.save()
+                                 setupTarget = nil
+                             })
                     .navigationTitle("Set up \(target.displayName)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

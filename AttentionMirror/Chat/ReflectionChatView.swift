@@ -177,6 +177,9 @@ struct ReflectionChatView: View {
             c.append(leaveChip)
             return c
         case .resting:
+            // No scheme → we can't open it for them (the resting message already told
+            // them to tap the icon), so offer nothing rather than a dead chip.
+            guard target.canDeepLink else { return [] }
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
                               symbol: "arrow.right")]
         }
@@ -446,6 +449,10 @@ struct ReflectionChatView: View {
 
     /// Open — a confirmed open. Cancels any in-flight generation so the model never
     /// delays the user; deep-links back (0016) + stamps the cooldown (0013).
+    ///
+    /// Without a URL scheme we can't launch the app — dismissing silently here read
+    /// as "it's broken", so instead we say so and rest: the cooldown is stamped, the
+    /// user re-taps the app's icon and sails through.
     private func proceed() {
         generationTask?.cancel()
         stopRecordingIfNeeded()
@@ -456,6 +463,10 @@ struct ReflectionChatView: View {
                 openURL(url) { _ in finish() }
                 return
             }
+            appendAssistant("Go ahead — tap \(target.displayName)'s icon to open it. I can't launch it for you because it has no URL scheme; add one in Apps you track to make this automatic. You won't be interrupted again for a bit.")
+            phase = .resting
+            lastSuggestedReplies = []
+            return
         }
         finish()
     }
