@@ -27,15 +27,20 @@
 > search "Reflect Before Opening" → set its App**. `suggestedEntities()` (tracked apps)
 > fills that field's picker. Everything else in the recommendation stands.
 >
-> **The no-app case.** The App parameter is **optional**, with a **conditional
-> summary** (`hasNoValue` branch) so an untouched field stays `nil` rather than
-> defaulting to Shortcuts' "Ask Each Time" (whether that fully suppresses "Ask Each
-> Time" on a given iOS is device-only). When `perform()` gets `nil`, we foreground a
-> **"Finish setup" picker** — a message that the automation's App isn't set, plus a
-> pick-the-app list so the user can still reflect this time (with Open Shortcuts to fix
-> it). An any-window cooldown guards the deep-link-back re-fire from looping. (Note:
-> if a user *explicitly* selects "Ask Each Time", iOS still shows its own picker — we
-> can't remove that option, only avoid it being the default.)
+> **Final shape: two first-class actions.** The overloaded single action split into:
+> - **"Reflect Before Opening (Per App)"** — keeps the App field (+ conditional summary
+>   so an untouched field stays `nil`, not "Ask Each Time"). `nil` now unambiguously
+>   means **incomplete setup**: a repair screen (fix steps + Open Shortcuts, with an
+>   All Apps cross-sell). No app list there.
+> - **"Reflect Before Opening (All Apps)"** — parameterless, for one automation that
+>   covers many apps: asks **"Which app did you open?"** first, with a "Skip this step"
+>   tip card (per-app instructions + Open Shortcuts) below. Picking records per-app
+>   verification so the ✓ chip works in both modes.
+>
+> Per-app remains the taught/recommended path (setup card teaches it; the All Apps
+> screen upsells it every visit). Any-window cooldown guards both no-app paths. (If a
+> user *explicitly* selects "Ask Each Time" on the Per App action, iOS still shows its
+> own picker — that option can't be removed, only avoided as the default.)
 
 ## Problem Statement
 
