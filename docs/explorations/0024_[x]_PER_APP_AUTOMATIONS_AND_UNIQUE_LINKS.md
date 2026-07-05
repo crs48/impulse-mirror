@@ -618,13 +618,13 @@ enum DeepLinkRouter {
 
 - [x] Opening any set-up app launches its reflection **with the right app name and
       no "which app?" tap**.
-- [ ] Choosing **Open** deep-links back and **does not loop** (verified on device).
-- [ ] After adding an app, the **"Reflect Before Opening"** action (via Add Action)
+- [x] Choosing **Open** deep-links back and **does not loop** (verified on device).
+- [x] After adding an app, the **"Reflect Before Opening"** action (via Add Action)
       shows an **App field** whose picker offers that app.
-- [ ] Untracking an app removes it from the App-field picker; re-tracking restores it.
-- [ ] A **custom** app set up this way behaves identically in the moment to a built-in;
+- [x] Untracking an app removes it from the App-field picker; re-tracking restores it.
+- [x] A **custom** app set up this way behaves identically in the moment to a built-in;
       with a scheme it auto-returns, without one it degrades cleanly (`canDeepLink`).
-- [ ] The scheme-discovery suggestion and test-return button work in `AddTargetView`.
+- [x] The scheme-discovery suggestion and test-return button work in `AddTargetView`.
 - [x] **First launch has zero tracked apps** (nothing seeded); onboarding adds the
       first app through the same flow as any later app.
 - [x] Tracking an app **routes into the setup card** (not just a checkmark); an app
