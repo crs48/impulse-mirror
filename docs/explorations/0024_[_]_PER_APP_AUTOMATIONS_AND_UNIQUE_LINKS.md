@@ -42,6 +42,35 @@
 > user *explicitly* selects "Ask Each Time" on the Per App action, iOS still shows its
 > own picker — that option can't be removed, only avoided as the default.)
 
+## Where We Landed (implemented state)
+
+One place to see the final shape without reconstructing it from the notes above.
+The body below is kept as written for the design rationale; where it describes a
+superseded mechanism (runtime-generated actions, a single overloaded action, a
+"Finish setup" picker with an app list), the notes above and this list win.
+
+- **Two Shortcuts actions** (`Intents/`): **Reflect Before Opening (Per App)** — App
+  field with the ⚠️-titled placeholder, One Sec-style sentence summary, conditional
+  `hasNoValue` summary so empty stays `nil`; and **Reflect Before Opening (All Apps)**
+  — parameterless. Both background-first with the shared `escalateToForeground()`.
+  Deliberately **no `AppShortcutsProvider`** (its suggestion has no editable field).
+- **Three pending kinds** (`ReflectionRouter.PendingReflection.Kind`): `.app` → the
+  reflection; `.askApp` → `AskAppView` ("Which app did you open?" + "Skip this step
+  next time" tip card); `.incompleteSetup` → `SetupIncompleteView` (repair copy +
+  Open Shortcuts + All Apps cross-sell). `ShortcutsApp.automationsTab` is the shared
+  deep link.
+- **Attempts log eagerly** (`ReflectionChatView`): the row is inserted when the
+  reflection *shows* (outcome "attempted"), and `resolve()` upgrades it — so
+  abandoned reflections still count as reaches and the opening headline increments.
+  (Found on device: resolution-only logging kept the headline at "first time".)
+- **Setup surface** is one minimal card (`Help/AppSetupView.swift`): a one-line
+  per-app instruction, Open Shortcuts (primary) and Set up later. The step-by-step
+  `SetupGuide` is gone. `TrackedAppsView` routes tracking into it and shows the
+  data-driven Test / ✓ working status; picking in `AskAppView` also records ✓.
+- **Nothing is seeded and onboarding is disabled** (internal tool): first launch
+  lands on the home empty state; `OnboardingFlow`/`OnboardingState` are kept dormant
+  for later re-enable. DEBUG preview args cover the main screens.
+
 ## Problem Statement
 
 Today's interception is a **single multi-app automation** (0013). One Shortcuts
@@ -123,7 +152,7 @@ win while crushing the up-front cost.
 
 | Piece | File | Role today | Change |
 |---|---|---|---|
-| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep **optional** + conditional summary; `nil` → foreground the **"Finish setup" app picker** |
+| Intent | [`ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) | `target` is **optional**; `nil` → `beginUnknown()` (multi-app) | Keep **optional** + conditional summary; `nil` → **Setup incomplete** screen. All-apps flow moves to its own action |
 | Entity | [`TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) | bound app param via `TargetAppQuery` | `suggestedEntities()` returns the **tracked** apps → fills the action's **App-field picker** |
 | Action visibility | `ReflectBeforeOpeningIntent.swift` | no `parameterSummary` → App field hidden | **Add `parameterSummary`** ("Reflect before opening \[App]") so the field is settable |
 | App Shortcuts | bottom of `ReflectBeforeOpeningIntent.swift` | one generic `AppShortcut` provider | **Remove the provider** — its fieldless suggestion was the trap; the raw action already appears in Add Action |
@@ -310,12 +339,12 @@ flowchart LR
 1. **Remove the multi-app layer.** Delete `WhichAppView`, `recordAnyFired`/
    `hasAnyFired`, and `SetupGuide.multiApp`. Keep the intent's `target` **optional**
    with a conditional summary (so an untouched field stays `nil`, not "Ask Each Time").
-   When `perform()` gets `nil`, foreground the **"Finish setup" picker** (`AppPickerView`)
-   — a message that the App isn't set plus a pick-the-app list — guarded by the
-   any-window cooldown so the deep-link-back re-fire doesn't loop.
+   *(Final shape: `nil` shows `SetupIncompleteView`; the pick-an-app flow became the
+   separate All Apps action's `AskAppView` — see Where We Landed.)* Both no-app paths
+   are guarded by the any-window cooldown so the deep-link-back re-fire doesn't loop.
 2. **Keep setup minimal.** No step-by-step guide — `AppSetupView` shows a single line
-   ("add an automation for X in Shortcuts, run the **Reflect Before Opening** action,
-   set its App to X"), plus Open Shortcuts, copy-app-name, and the live Test section.
+   ("add an automation for X in Shortcuts, run the **Reflect Before Opening (Per App)**
+   action, select X on it"), plus Open Shortcuts (primary) and Set up later.
 3. **Make the action's App field settable, and don't publish a fieldless twin.** Add
    a `parameterSummary` (`Summary("Reflect before opening \(\.$target)")`) so the
    optional App parameter shows as an editable field; have
@@ -479,7 +508,8 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     static var parameterSummary: some ParameterSummary {
         Summary("Reflect before opening \(\.$target)")
     }
-    // perform(): guard let target else { foreground AppPickerView }; else reflect.
+    // perform(): guard let target else { foreground SetupIncompleteView }; else reflect.
+    // (The pick-an-app flow lives on the separate All Apps action → AskAppView.)
 }
 
 // suggestedEntities fills the App-field PICKER (not generation) with tracked apps.
@@ -556,8 +586,9 @@ enum DeepLinkRouter {
       `SetupGuide.multiApp`, `beginUnknown`. (`ReflectCooldown`'s `…Any()` kept — reused
       for the no-app picker's loop guard.)
 - [x] Keep the intent's `target` **optional** + conditional summary; `nil` → foreground
-      the **"Finish setup" picker** (`AppPickerView`: incomplete-setup message + pick-the-
-      app list + Open Shortcuts), guarded by the any-window cooldown.
+      **`SetupIncompleteView`** (repair copy + Open Shortcuts + All Apps cross-sell),
+      guarded by the any-window cooldown. The pick-an-app flow became the **All Apps
+      action's `AskAppView`** (picker + "Skip this step next time" tip card).
 - [x] Add a **`parameterSummary`** so the action's App field is a visible, settable
       field; point `suggestedEntities()` at the **tracked** targets to fill its picker.
 - [x] **Remove the `AppShortcutsProvider`** (and the `updateAppShortcutParameters`
