@@ -630,8 +630,10 @@ enum DeepLinkRouter {
 - [x] Tracking an app **routes into the setup card** (not just a checkmark); an app
       with no attempts shows a **"Test" button**, which flips to **✓ working** after
       its first fire.
-- [ ] Onboarding lets the user pick a **real app** (full known list + custom), and the
-      action's App-field picker offers it.
+- [x] ~~Onboarding lets the user pick a **real app** (full known list + custom), and
+      the action's App-field picker offers it.~~ N/A — onboarding is disabled for the
+      internal tool (see Where We Landed); the picker code is dormant. Re-validate if
+      onboarding is re-enabled.
 - [x] Per-app **status** in the apps list flips to "✓ working" on first fire.
 - [x] No references remain to the removed multi-app symbols (build clean).
 
