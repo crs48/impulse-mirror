@@ -491,7 +491,7 @@ struct ReflectionChatView: View {
                 openURL(url) { _ in finish() }
                 return
             }
-            appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now. Either way, you won't be interrupted again for a bit.")
+            appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now.")
             phase = .awaitingScheme
             lastSuggestedReplies = []
             return
