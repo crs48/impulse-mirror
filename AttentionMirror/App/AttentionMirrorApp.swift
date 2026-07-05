@@ -22,7 +22,7 @@ struct AttentionMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any (0024), so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -54,13 +54,21 @@ struct AttentionMirrorApp: App {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
                     }
+                    // The two no-app screens (0024): the all-apps ask and the per-app
+                    // incomplete-setup notice.
+                    if ProcessInfo.processInfo.arguments.contains("-previewAskApp") {
+                        ReflectionRouter.shared.beginAskApp()
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
+                        ReflectionRouter.shared.beginIncompleteSetup()
+                    }
                     #endif
                 }
                 // Onboarding is disabled for now (internal tool) — the app drops
                 // straight onto the home view (empty state until apps are added).
                 .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
-                        targetId: pending.targetId,
+                        kind: pending.kind,
                         startedAt: pending.startedAt,
                         surface: pending.surface
                     )

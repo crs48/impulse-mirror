@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// Drives presentation of the reflection screen from outside the view tree —
-/// the App Intent (0001) and the deep-link router both call `begin(...)`, and
-/// the root view presents a full-screen cover bound to `pending`.
+/// the App Intents (0001/0024) and the deep-link router call the begin methods,
+/// and the root view presents a full-screen cover bound to `pending`.
 @MainActor
 @Observable
 final class ReflectionRouter {
@@ -12,22 +12,35 @@ final class ReflectionRouter {
 
     var pending: PendingReflection?
 
+    /// Per-app: the action knew its app.
     func begin(targetId: UUID, startedAt: Date = Date(), surface: String = "appIntent") {
-        pending = PendingReflection(targetId: targetId, startedAt: startedAt, surface: surface)
+        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
-    /// The automation fired with no App set (incomplete setup, 0024) — the container
-    /// shows a picker that explains and lets the user pick the app they opened.
-    func beginAppPicker(startedAt: Date = Date(), surface: String = "appIntentNoApp") {
-        pending = PendingReflection(targetId: nil, startedAt: startedAt, surface: surface)
+    /// All-apps action (0024): one automation for many apps — ask which app was opened,
+    /// then reflect for it.
+    func beginAskApp(startedAt: Date = Date(), surface: String = "appIntentAllApps") {
+        pending = PendingReflection(kind: .askApp, startedAt: startedAt, surface: surface)
+    }
+
+    /// Per-app action fired with no App selected (0024): incomplete setup — show how
+    /// to fix it (no reflection).
+    func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
+        pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
     }
 
     func clear() { pending = nil }
 }
 
 struct PendingReflection: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case app(UUID)         // normal per-app reflection
+        case askApp            // all-apps action: ask which app was opened (0024)
+        case incompleteSetup   // per-app action with no App selected (0024)
+    }
+
     let id = UUID()
-    let targetId: UUID?       // nil = no App set (incomplete setup) → the app picker (0024)
+    let kind: Kind
     let startedAt: Date
     let surface: String
 }

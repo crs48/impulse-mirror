@@ -20,7 +20,7 @@ struct OnboardingFlow: View {
         // The live-test reflection (fired by the real automation) must appear
         // ABOVE onboarding, so present it here rather than from the app root.
         .fullScreenCover(item: $router.pending) { pending in
-            ReflectionContainer(targetId: pending.targetId,
+            ReflectionContainer(kind: pending.kind,
                                 startedAt: pending.startedAt,
                                 surface: pending.surface)
         }

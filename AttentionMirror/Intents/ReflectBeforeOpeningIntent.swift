@@ -15,13 +15,15 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The app parameter is **optional** (0024): a per-app automation sets the action's
-/// App field. If it's left unconfigured (`nil`), we foreground an **app picker** that
-/// explains the setup is incomplete and lets the user pick the app they opened. The
-/// conditional summary below keeps an empty field `nil` rather than defaulting to iOS's
-/// "Ask Each Time".
+/// The **per-app** action (0024): each automation sets the action's App field, so the
+/// reflection knows the app with no in-the-moment question. Its sibling,
+/// `ReflectAllAppsIntent`, is the parameterless all-apps flavor that asks instead.
+/// If this action's App is left unconfigured (`nil`), that's an incomplete setup — we
+/// foreground a screen that says so and how to fix it (the all-apps action is the
+/// right tool for a no-configuration automation). The conditional summary below keeps
+/// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
 struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
-    static var title: LocalizedStringResource = "Reflect Before Opening"
+    static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
     static var description = IntentDescription(
         "Pause and reflect before opening an app, then continue or back out."
     )
@@ -42,7 +44,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     /// unset App field impossible to miss. The `hasNoValue` branch also declares the
     /// action **valid with no app**, so an empty field is left `nil` rather than
     /// defaulting to Shortcuts' "Ask Each Time" — `perform()` then shows the
-    /// finish-setup picker instead of iOS prompting.
+    /// setup-incomplete screen instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
             Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Select the same app as this automation's trigger.")
@@ -52,13 +54,13 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        // No app configured on the action → foreground the "finish setup" app picker.
-        // Guarded by the any-window so the deep-link-back re-fire doesn't loop.
+        // No app configured on the per-app action → incomplete setup. Foreground the
+        // screen that says so (guarded by the any-window so a re-fire doesn't loop).
         guard let target else {
             guard ReflectCooldown.shouldReflectAny() else { return .result() }
             try await escalateToForeground()
             ReflectCooldown.stampAny()
-            await MainActor.run { ReflectionRouter.shared.beginAppPicker() }
+            await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
         // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
@@ -85,18 +87,22 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
         return .result()
     }
 
-    /// Bring Attention Mirror forward to host the reflection. iOS 26 can do this
-    /// seamlessly (no confirmation tap); earlier versions require the user to confirm.
-    ///
-    /// ⚠️ TEST ON DEVICE — BOTH BRANCHES BEHAVE DIFFERENTLY PER iOS VERSION.
-    /// Shortcuts automations don't run in the simulator, so neither path can be
-    /// verified here. Confirm separately:
-    ///   • iOS 26+: `continueInForeground(alwaysConfirm: false)` should foreground
-    ///     with NO extra tap when the automation fires (verify it's truly seamless).
-    ///   • iOS 17–25: `requestToContinueInForeground()` — verify the reflection still
-    ///     appears (it may require a one-tap "continue" confirmation) and that the
-    ///     cooldown skip path stays in the background (loop stays broken).
-    private func escalateToForeground() async throws {
+}
+
+/// Bring Attention Mirror forward to host the reflection — shared by the per-app and
+/// all-apps actions. iOS 26 can do this seamlessly (no confirmation tap); earlier
+/// versions require the user to confirm.
+///
+/// ⚠️ TEST ON DEVICE — BOTH BRANCHES BEHAVE DIFFERENTLY PER iOS VERSION.
+/// Shortcuts automations don't run in the simulator, so neither path can be
+/// verified here. Confirm separately:
+///   • iOS 26+: `continueInForeground(alwaysConfirm: false)` should foreground
+///     with NO extra tap when the automation fires (verify it's truly seamless).
+///   • iOS 17–25: `requestToContinueInForeground()` — verify the reflection still
+///     appears (it may require a one-tap "continue" confirmation) and that the
+///     cooldown skip path stays in the background (loop stays broken).
+extension ForegroundContinuableIntent {
+    func escalateToForeground() async throws {
         if #available(iOS 26.0, *) {
             try await continueInForeground(alwaysConfirm: false)
         } else {
