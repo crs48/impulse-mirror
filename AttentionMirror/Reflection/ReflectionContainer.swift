@@ -105,16 +105,32 @@ private struct AskAppView: View {
                     }
                 }
 
+                // A pro-tip callout, deliberately styled unlike the picker section
+                // above: accent-tinted card, description first, then the button.
                 Section {
-                    Button {
-                        if let url = URL(string: "shortcuts://automations") { openURL(url) }
-                    } label: {
-                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Skip this step next time", systemImage: "lightbulb")
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                        Text("Set up an automation for each app using the “Reflect Before Opening (Per App)” action, with the app selected on it. Reflections will then know the app automatically.")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(.secondary)
+                        Button {
+                            if let url = URL(string: "shortcuts://automations") { openURL(url) }
+                        } label: {
+                            Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
                     }
-                } header: {
-                    Text("Skip this step")
-                } footer: {
-                    Text("Set up an automation for each app using the “Reflect Before Opening (Per App)” action, with the app selected on it. Reflections will then know the app automatically.")
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.12))
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             }
             .navigationTitle("Reflect")
