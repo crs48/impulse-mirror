@@ -45,9 +45,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     /// finish-setup picker instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Opens Attention Mirror to ask why you're reaching for \(\.$target) before it opens. Select the same app as this automation's trigger — the reflection won't know which app without it.")
+            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Select the same app as this automation's trigger.")
         } otherwise: {
-            Summary("Opens Attention Mirror to ask why you're reaching for \(\.$target) before it opens, then sends you on — or lets you put it down.")
+            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Continue to the app when you're done, or put it down.")
         }
     }
 
