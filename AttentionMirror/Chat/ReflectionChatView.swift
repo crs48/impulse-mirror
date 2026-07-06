@@ -126,7 +126,7 @@ struct ReflectionChatView: View {
             Divider()
             transcript
         }
-        .background(Color(.systemBackground))
+        .background(Color.platformBackground)
         // The recommendation dock + input bar share one space-reserving bottom bar
         // (0023): every chip — including the "fixed" ones — pushes the transcript
         // up, and the chat scrolls translucently beneath rather than rendering
@@ -917,6 +917,13 @@ struct ReflectionChatView: View {
                 openURL(url) { _ in finish() }
                 return
             }
+            #if os(macOS)
+            // Mac interception is reactive (0034): the app is already open and
+            // frontmost *behind* the panel. Proceeding is just getting out of
+            // the way — no deep link, no scheme to collect.
+            finish()
+            return
+            #endif
             appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now.")
             breatherActive = false   // a running breather's follow-up doesn't fit this phase
             activeProbe = nil        // nor a half-answered probe card
@@ -961,7 +968,15 @@ struct ReflectionChatView: View {
         stopRecordingIfNeeded()
         breatherActive = false
         resolve(outcome: Outcome.attempted)
+        #if os(macOS)
+        // The Mac can't quit the app for you (sandbox), and it opened before we
+        // could ask (reactive interception, 0034) — own that honestly, and move
+        // the user's focus to the mirror instead of the feed behind the panel.
+        appendAssistant("That's a real win — \(target.displayName) is still open behind this window, but you don't have to go back to it. I'll bring your mirror forward; close \(target.displayName) whenever you like. (Tap ✕ to finish here.)")
+        MacFocus.showMirror()
+        #else
         appendAssistant("That's a real win — choosing not to open it is the whole point. Lock your phone or swipe up whenever; nothing else to do here. (Or tap ✕ to close.)")
+        #endif
         phase = .resting
         lastSuggestedReplies = []
         promptFeeling()

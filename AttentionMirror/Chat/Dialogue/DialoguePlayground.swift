@@ -62,7 +62,7 @@ private struct DialogueWalker: View {
                         .font(.system(.body, design: .rounded))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                        .background(Color.platformSecondaryBackground, in: RoundedRectangle(cornerRadius: 14))
 
                     if let pid = node.probe, let probe = ProbeCatalog.probe(pid) {
                         ProbeCard(probe: probe,

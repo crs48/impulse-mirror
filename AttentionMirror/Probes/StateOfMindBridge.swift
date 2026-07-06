@@ -14,7 +14,10 @@ enum StateOfMindBridge {
     /// HealthKit's −1…1. No-ops below iOS 18 or without HealthKit.
     static func logMood(valence01: Double) async {
         #if canImport(HealthKit)
-        guard #available(iOS 18.0, *), HKHealthStore.isHealthDataAvailable() else { return }
+        // HealthKit's *headers* exist on macOS too (0034) — the availability gate
+        // needs the macOS floor, and `isHealthDataAvailable()` is what actually
+        // returns false there, turning the whole call into the intended no-op.
+        guard #available(iOS 18.0, macOS 15.0, *), HKHealthStore.isHealthDataAvailable() else { return }
         let store = HKHealthStore()
         let type = HKObjectType.stateOfMindType()
         do {

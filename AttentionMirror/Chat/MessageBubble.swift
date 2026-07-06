@@ -69,7 +69,7 @@ struct MessageBubble: View {
             .foregroundStyle(.secondary)
             .padding(12)
             .frame(maxWidth: 300, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.platformSecondaryBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .accessibilityElement(children: .combine)
         }
     }
@@ -105,7 +105,7 @@ struct MessageBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(
-            isUser ? Color.accentColor : Color(.secondarySystemBackground),
+            isUser ? Color.accentColor : Color.platformSecondaryBackground,
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
         .textSelection(.enabled)
@@ -194,7 +194,7 @@ private struct StatsCardBubble: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color.platformSecondaryBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .task { await load() }
     }
 
@@ -233,7 +233,7 @@ struct TypingIndicator: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
-            .background(Color(.secondarySystemBackground), in: Capsule())
+            .background(Color.platformSecondaryBackground, in: Capsule())
             Spacer(minLength: 44)
         }
         .task {

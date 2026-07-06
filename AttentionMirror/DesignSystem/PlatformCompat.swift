@@ -59,6 +59,15 @@ extension View {
         #endif
     }
 
+    /// `.keyboardType(.URL)` — no software keyboard on the Mac.
+    func urlKeyboard() -> some View {
+        #if os(iOS)
+        return keyboardType(.URL)
+        #else
+        return self
+        #endif
+    }
+
     /// `.listStyle(.insetGrouped)` — macOS falls back to `.inset`.
     func compatInsetGroupedListStyle() -> some View {
         #if os(iOS)
@@ -84,6 +93,35 @@ extension ToolbarItemPlacement {
         .topBarTrailing
         #else
         .primaryAction
+        #endif
+    }
+
+    /// `.bottomBar` is iOS-only; macOS puts the action in the toolbar proper.
+    static var compatBottomBar: ToolbarItemPlacement {
+        #if os(iOS)
+        .bottomBar
+        #else
+        .automatic
+        #endif
+    }
+}
+
+extension Color {
+    /// `Color(.systemBackground)` — UIColor-backed, so it needs a Mac twin.
+    static var platformBackground: Color {
+        #if os(iOS)
+        Color(.systemBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+
+    /// `Color(.secondarySystemBackground)` — the card/bubble fill.
+    static var platformSecondaryBackground: Color {
+        #if os(iOS)
+        Color(.secondarySystemBackground)
+        #else
+        Color(nsColor: .controlBackgroundColor)
         #endif
     }
 }

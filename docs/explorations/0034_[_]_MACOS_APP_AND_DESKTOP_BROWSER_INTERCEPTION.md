@@ -731,17 +731,17 @@ Phase 0 — shared-code groundwork (unblocks everything):
       [`Model/Target.swift`](../../AttentionMirror/Model/Target.swift) (nil on iOS).
 
 Phase 1 — the Mac app with app interception (the core ask):
-- [ ] Add a macOS target to [`project.yml`](../../project.yml) (native
+- [x] Add a macOS target to [`project.yml`](../../project.yml) (native
       SwiftUI, macOS 14 floor, sandboxed, App Group).
-- [ ] Redesign reflection presentation for macOS: `ReflectionPanel`
+- [x] Redesign reflection presentation for macOS: `ReflectionPanel`
       (non-activating floating NSPanel) hosting `ReflectionContainer`;
       `fullScreenCover` stays iOS-only.
-- [ ] Implement `MacActivationObserver` (NSWorkspace) → `ReflectCooldown` →
+- [x] Implement `MacActivationObserver` (NSWorkspace) → `ReflectCooldown` →
       panel; new `Attempt.surface` value `"macAppOpen"`.
-- [ ] Mac add-target picker: enumerate `/Applications` (name, bundle id,
+- [x] Mac add-target picker: enumerate `/Applications` (name, bundle id,
       icon) instead of URL schemes.
-- [ ] Menu-bar presence + `SMAppService` login item + observer on/off state.
-- [ ] "Proceed"/"Never mind" semantics for Mac (dismiss vs move focus away);
+- [x] Menu-bar presence + `SMAppService` login item + observer on/off state.
+- [x] "Proceed"/"Never mind" semantics for Mac (dismiss vs move focus away);
       copy that owns the reactive (post-open) framing.
 
 Phase 2 — Safari on Mac (re-bundle the shipped 0033 extension; ~~design and

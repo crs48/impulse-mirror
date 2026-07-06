@@ -61,7 +61,7 @@ struct ArmHarnessSheet: View {
                     .buttonStyle(.plain)
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(minutes == m ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground)))
+                            .fill(minutes == m ? Color.accentColor.opacity(0.18) : Color.platformSecondaryBackground))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(minutes == m ? Color.accentColor : .clear, lineWidth: 1.5))

@@ -3,6 +3,9 @@ options:
   bundleIdPrefix: com.attentionmirror
   deploymentTarget:
     iOS: "17.0"
+    # 0034 — the Mac floor: SwiftData needs 14; cooperative-activation semantics
+    # (which the ReflectionPanel design assumes) begin at 14; glass on 26.
+    macOS: "14.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 settings:
@@ -146,6 +149,79 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
     info:
       path: AttentionMirrorWebExt/Info.plist
+      properties:
+        CFBundleDisplayName: Attention Mirror
+        # Must match the app's version strings exactly (ITMS-90473).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+
+  # 0034 — the native macOS app: same shared SwiftData store + reflection views,
+  # but the transport is NSWorkspace activation observation (no Shortcuts) and
+  # the reflection presents in a non-activating floating panel. Excludes only
+  # the iOS @main (the Mac entry lives in AttentionMirrorMac/).
+  AttentionMirrorMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: AttentionMirror
+        excludes:
+          - "App/AttentionMirrorApp.swift"
+      - path: AttentionMirrorMac
+        excludes:
+          - "*.entitlements"
+    dependencies:
+      - target: AttentionMirrorWebExtMac
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
+        CODE_SIGN_ENTITLEMENTS: AttentionMirrorMac/AttentionMirrorMac.entitlements
+        ENABLE_HARDENED_RUNTIME: "YES"
+    info:
+      path: AttentionMirrorMac/Info.plist
+      properties:
+        CFBundleDisplayName: Attention Mirror
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
+        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.attentionmirror.app
+            CFBundleURLSchemes:
+              - attentionmirror
+
+  # 0034 — the same 0033 Safari Web Extension, re-bundled for Mac Safari: the
+  # entire Resources/ (manifest, content.js interstitial, background relay,
+  # popup) and the handler are shared with the iOS extension verbatim; only the
+  # entitlements differ (macOS appexes declare the sandbox explicitly).
+  AttentionMirrorWebExtMac:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: AttentionMirrorWebExt
+        excludes:
+          - "*.entitlements"
+          - "Resources/**"
+      - path: AttentionMirrorWebExt/Resources
+        buildPhase: resources
+      - path: AttentionMirror/Web/AppGroup.swift
+      - path: AttentionMirror/Web/WebMatchScope.swift
+      - path: AttentionMirror/Web/WebGrace.swift
+      - path: AttentionMirror/Web/WebCaptureInbox.swift
+      - path: AttentionMirror/Web/WebVisitOutbox.swift
+      - path: AttentionMirror/Web/WebExtensionVerification.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt
+        CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExtMac.entitlements
+        ENABLE_HARDENED_RUNTIME: "YES"
+    info:
+      path: AttentionMirrorWebExt/InfoMac.plist
       properties:
         CFBundleDisplayName: Attention Mirror
         # Must match the app's version strings exactly (ITMS-90473).

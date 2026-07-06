@@ -26,14 +26,14 @@ struct GlassControl<Content: View>: View {
     }
 
     var body: some View {
-        if #available(iOS 26, *), !reduceTransparency {
+        if #available(iOS 26, macOS 26, *), !reduceTransparency {
             content().glassEffect(glassValue, in: shape)
         } else {
             content().background(fallbackStyle, in: shape)
         }
     }
 
-    @available(iOS 26, *)
+    @available(iOS 26, macOS 26, *)
     private var glassValue: Glass {
         var g: Glass = .regular
         if let tint { g = g.tint(tint) }
@@ -60,7 +60,7 @@ struct GlassGroup<Content: View>: View {
     }
 
     var body: some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             GlassEffectContainer(spacing: spacing) { content() }
         } else {
             content()
@@ -85,7 +85,7 @@ extension View {
     /// under the floating glass bar (0021). No-op below iOS 26.
     @ViewBuilder
     func softBottomScrollEdge() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             self.scrollEdgeEffectStyle(.soft, for: .bottom)
         } else {
             self

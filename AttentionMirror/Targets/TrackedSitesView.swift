@@ -139,7 +139,7 @@ private struct AddWebTargetView: View {
                     TextField("reddit.com or a full link", text: $input)
                         .noAutocapitalization()
                         .autocorrectionDisabled()
-                        .keyboardType(.URL)
+                        .urlKeyboard()
                         .focused($focused)
                 } footer: {
                     Text("Paste a link or type a domain.")

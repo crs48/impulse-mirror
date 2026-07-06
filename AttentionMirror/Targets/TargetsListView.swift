@@ -34,7 +34,7 @@ struct TargetsListView: View {
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
                 }
-                ToolbarItem(placement: .bottomBar) {
+                ToolbarItem(placement: .compatBottomBar) {
                     Button {
                         if let url = AttemptsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
                     } label: {
@@ -45,7 +45,14 @@ struct TargetsListView: View {
             .sheet(isPresented: $showingAdd) {
                 // Same screen as Settings → "Apps you track": toggle known apps or
                 // add a custom one, so adding and managing are one consistent surface.
+                // macOS (0034): the catalog of URL schemes is meaningless there —
+                // pick from what's actually installed, keyed by bundle id.
+                #if os(macOS)
+                NavigationStack { MacAppPicker() }
+                    .frame(minWidth: 440, minHeight: 480)
+                #else
                 NavigationStack { TrackedAppsView() }
+                #endif
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(item: $exportItem) { item in

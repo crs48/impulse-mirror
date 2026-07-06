@@ -80,7 +80,7 @@ struct ReflectionStatsView: View {
             }
             .padding()
         }
-        .background(Color(.systemBackground))
+        .background(Color.platformBackground)
         .task { await load() }
         .sheet(isPresented: $showingArm) {
             ArmHarnessSheet(
