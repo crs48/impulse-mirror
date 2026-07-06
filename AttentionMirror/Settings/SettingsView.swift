@@ -13,10 +13,16 @@ struct SettingsView: View {
                     NavigationLink {
                         TrackedAppsView()
                     } label: { Label("Apps you track", systemImage: "square.grid.2x2") }
+                    NavigationLink {
+                        TrackedSitesView()
+                    } label: { Label("Sites you track", systemImage: "globe") }
+                    NavigationLink {
+                        SafariSetupView()
+                    } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
                 } header: {
                     Text("Tracking")
                 } footer: {
-                    Text("Choose which apps the picker offers and the mirror charts. Untracking keeps your history.")
+                    Text("Choose which apps and websites prompt a reflection. Untracking keeps your history.")
                 }
 
                 Section {

@@ -29,6 +29,15 @@ final class ReflectionRouter {
         pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
     }
 
+    /// Web target (0033): the user tapped "Reflect in Attention Mirror" on the
+    /// Safari interstitial. `returnURL` is the page they were opening, so
+    /// "continue" can hand them back to Safari exactly where they left.
+    func beginWeb(targetId: UUID, returnURL: URL? = nil,
+                  startedAt: Date = Date(), surface: String = "safariExt") {
+        pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
+                                    startedAt: startedAt, surface: surface)
+    }
+
     func clear() { pending = nil }
 }
 
@@ -37,6 +46,7 @@ struct PendingReflection: Identifiable, Equatable {
         case app(UUID)         // normal per-app reflection
         case askApp            // all-apps action: ask which app was opened (0031)
         case incompleteSetup   // per-app action with no App selected (0031)
+        case web(UUID, returnURL: URL?)   // Safari-extension interstitial hand-off (0033)
     }
 
     let id = UUID()

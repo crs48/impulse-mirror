@@ -20,6 +20,7 @@ struct AttentionMirrorApp: App {
                     HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
                     HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
                     SeedData.installIfNeeded(AppDatabase.shared.context)
+                    WebIngest.run()                              // 0033 — captures, visit slices, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
@@ -70,6 +71,26 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
                     }
+                    // 0033 — seed a tracked web rule (domain + a page-scoped one) and
+                    // publish to the App Group, so the Safari-extension flow can be
+                    // exercised in the Simulator without tapping through capture first.
+                    if ProcessInfo.processInfo.arguments.contains("-previewWebTracking") {
+                        let ctx = AppDatabase.shared.context
+                        if WebTargetStore.shared.all().isEmpty {
+                            ctx.insert(WebTarget(host: "example.com", displayName: "example.com"))
+                            ctx.insert(WebTarget(host: "example.org", displayName: "example.org",
+                                                 matchScope: WebMatchScope.page, path: "/tracked",
+                                                 sortOrder: 1))
+                            try? ctx.save()
+                        }
+                        WebRulesPublisher.publish()
+                        if ProcessInfo.processInfo.arguments.contains("-previewWebReflection"),
+                           let first = WebTargetStore.shared.all().first {
+                            ReflectionRouter.shared.beginWeb(targetId: first.id,
+                                                             returnURL: URL(string: "https://\(first.host)/feed"),
+                                                             surface: "preview")
+                        }
+                    }
                     #endif
                 }
                 // Onboarding is disabled for now (internal tool) — the app drops
@@ -91,7 +112,12 @@ struct AttentionMirrorApp: App {
                     DecompressView(pending: pending) { harnessRouter.clear() }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { HarnessScheduler.reconcileExpired() }
+                    if phase == .active {
+                        HarnessScheduler.reconcileExpired()
+                        // 0033 — fold the extensions' App Group droppings into
+                        // SwiftData: share-sheet captures and Safari visit slices.
+                        WebIngest.run()
+                    }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 #if DEBUG

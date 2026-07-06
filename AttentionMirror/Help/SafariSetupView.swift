@@ -1,0 +1,86 @@
+import SwiftUI
+import SwiftData
+
+/// The Safari-extension enablement walkthrough (0033), the web sibling of
+/// `AppSetupView`. Enabling lives in Settings (a place we can't deep-link into
+/// precisely) and iOS offers **no API to ask whether the extension is on** —
+/// so the guide ends in a live check: visit a tracked site in Safari, come
+/// back, and the handler's contact stamp flips this screen to "✓ working"
+/// (`WebExtensionVerification`, mirroring `AutomationVerification`).
+struct SafariSetupView: View {
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(filter: #Predicate<WebTarget> { $0.isTracked }, sort: \WebTarget.sortOrder)
+    private var sites: [WebTarget]
+
+    @State private var lastContact = WebExtensionVerification.lastContact()
+
+    var body: some View {
+        List {
+            Section {
+                step(1, "Open **Settings → Apps → Safari → Extensions** (on older iOS: Settings → Safari → Extensions).")
+                step(2, "Tap **Attention Mirror** and allow the extension.")
+                step(3, "Visit a site you track. When Safari asks, choose **Always Allow** for that site — the reflection prompt only runs where you allow it.")
+            } header: {
+                Text("Turn it on once")
+            } footer: {
+                Text("Attention Mirror only acts on sites you track, and nothing about your browsing ever leaves this device.")
+            }
+
+            Section {
+                statusRow
+                if let first = sites.first, let url = URL(string: "https://\(first.host)") {
+                    Button {
+                        openURL(url)
+                    } label: {
+                        Label("Test with \(first.displayName)", systemImage: "safari")
+                    }
+                }
+            } header: {
+                Text("Check it works")
+            } footer: {
+                Text(sites.isEmpty
+                     ? "Track a site first (Settings → Sites you track, or share a page from Safari)."
+                     : "Open a tracked site in Safari — you should see “why are you opening this?” — then come back here.")
+            }
+        }
+        .navigationTitle("Safari extension")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { lastContact = WebExtensionVerification.lastContact() }
+        }
+    }
+
+    @ViewBuilder
+    private var statusRow: some View {
+        if let lastContact {
+            Label {
+                Text("Working — Safari checked in \(lastContact.formatted(.relative(presentation: .named)))")
+            } icon: {
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+            }
+            .font(.system(.subheadline, design: .rounded))
+        } else {
+            Label {
+                Text("Waiting for Safari's first check-in…")
+            } icon: {
+                ProgressView()
+            }
+            .font(.system(.subheadline, design: .rounded))
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(n)")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                .foregroundStyle(Color.accentColor)
+            Text(.init(text))
+                .font(.system(.subheadline, design: .rounded))
+        }
+        .padding(.vertical, 2)
+    }
+}
