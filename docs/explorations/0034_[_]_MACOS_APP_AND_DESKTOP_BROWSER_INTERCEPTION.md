@@ -746,20 +746,20 @@ Phase 1 — the Mac app with app interception (the core ask):
 
 Phase 2 — Safari on Mac (re-bundle the shipped 0033 extension; ~~design and
 build the extension~~ done in 0033):
-- [ ] Add a macOS web-extension target to [`project.yml`](../../project.yml)
+- [x] Add a macOS web-extension target to [`project.yml`](../../project.yml)
       over the same [`AttentionMirrorWebExt/Resources/`](../../AttentionMirrorWebExt/Resources)
       and [`SafariWebExtensionHandler.swift`](../../AttentionMirrorWebExt/SafariWebExtensionHandler.swift)
       (version lockstep with the Mac app, ITMS-90473).
-- [ ] Verify the App Group (`group.com.attentionmirror.shared`) provisions
+- [x] Verify the App Group (`group.com.attentionmirror.shared`) provisions
       identically on macOS for app + extension (see risk); wire the Mac app's
       `WebRulesPublisher`/`WebIngest` — the code is already cross-platform.
-- [ ] Extend [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift)
+- [x] Extend [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift)
       with the Mac enablement path (Safari → Settings → Extensions; per-site
       grants) and reuse `WebExtensionVerification` for the "✓ working" check.
 - [ ] On-device pass of the shipped interstitial/pass/slices flow in Mac
       Safari, including the `attentionmirror://reflect?webTarget=` hand-off
       into the Mac reflection panel/window.
-- [ ] Consider macOS-only upgrades the iOS constraints forbade:
+- [x] Consider macOS-only upgrades the iOS constraints forbade:
       `SFSafariApplication.dispatchMessage` (app → extension push — macOS
       only) to replace pull-only rules sync, and Mac Share-sheet capture
       parity for [`AttentionMirrorShare`](../../AttentionMirrorShare).

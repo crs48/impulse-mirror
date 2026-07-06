@@ -13,6 +13,7 @@ struct AttentionMirrorMacApp: App {
     @State private var checkInRouter = CheckInRouter.shared
     @State private var harnessRouter = HarnessRouter.shared
     @State private var interception = MacInterception.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -28,6 +29,12 @@ struct AttentionMirrorMacApp: App {
                     DecompressView(pending: pending) { harnessRouter.clear() }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active {
+                        HarnessScheduler.reconcileExpired()
+                        WebIngest.run()   // 0033 — fold extension droppings into SwiftData
+                    }
+                }
         }
         .modelContainer(AppDatabase.shared.container)
 
@@ -45,10 +52,27 @@ struct AttentionMirrorMacApp: App {
         HarnessScheduler.registerCategory()
         HarnessScheduler.reconcileExpired()
         SeedData.installIfNeeded(AppDatabase.shared.context)
+        // macOS-only upgrade (0034): push a "rules changed" nudge to the running
+        // extension whenever the app republishes — iOS can only be pulled from.
+        WebRulesPublisher.onPublish = { MacExtensionMessenger.nudgeRulesChanged() }
         WebIngest.run()               // 0033 — captures, visit slices, fresh rules
         WebRulesPublisher.publish()   // keep the (Mac) Safari extension's rules fresh
         MacReflectionPresenter.shared.start()
         MacInterception.shared.reconcile()
+        #if DEBUG
+        // Validation affordance (0034), same pattern as the iOS preview args:
+        // seed TextEdit as a tracked Mac app so the NSWorkspace → panel flow can
+        // be exercised end-to-end without clicking through the picker.
+        if ProcessInfo.processInfo.arguments.contains("-previewMacTracking"),
+           TargetStore.shared.tracked(bundleId: "com.apple.TextEdit") == nil {
+            let ctx = AppDatabase.shared.context
+            let maxOrder = TargetStore.shared.all().map(\.sortOrder).max() ?? -1
+            ctx.insert(Target(displayName: "TextEdit", urlScheme: "",
+                              sfSymbol: "macwindow", sortOrder: maxOrder + 1,
+                              bundleIdentifier: "com.apple.TextEdit"))
+            try? ctx.save()
+        }
+        #endif
     }
 }
 

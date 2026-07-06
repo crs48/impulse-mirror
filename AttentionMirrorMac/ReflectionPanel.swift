@@ -92,6 +92,7 @@ final class MacReflectionPresenter {
 
     private func sync() {
         if let pending = ReflectionRouter.shared.pending {
+            NSLog("[0034] presenting reflection panel: surface=%@", pending.surface)
             ReflectionPanel.shared.present(pending)
         } else {
             ReflectionPanel.shared.dismissReflection()

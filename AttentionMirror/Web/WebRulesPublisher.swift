@@ -10,6 +10,12 @@ import Foundation
 /// content script to skip duration slices entirely (0002 privacy stance).
 @MainActor
 enum WebRulesPublisher {
+    /// macOS-only upgrade seam (0034): iOS extensions can only *pull*, but the
+    /// Mac app can push a "rules changed" nudge to a running extension
+    /// (`SFSafariApplication.dispatchMessage`). The Mac entry point installs
+    /// the hook; on iOS it stays nil and pull-on-wake remains the transport.
+    static var onPublish: (() -> Void)?
+
     static func publish(suite: UserDefaults = AppGroup.defaults) {
         let rules = WebTargetStore.shared.tracked().map { t -> [String: Any] in
             [
@@ -22,5 +28,6 @@ enum WebRulesPublisher {
             ]
         }
         suite.set(rules, forKey: AppGroup.webRulesKey)
+        onPublish?()
     }
 }
