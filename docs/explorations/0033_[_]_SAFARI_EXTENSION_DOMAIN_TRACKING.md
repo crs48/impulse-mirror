@@ -675,7 +675,7 @@ Foundations
 - [x] Add `WebVisit` model (`webTarget`, `startedAt`, `seconds`, `sliceCount`,
       `endedReason`) and an optional `webTarget` relationship (or parallel
       handling) for `Attempt`.
-- [ ] `WebTargetStore` + Tracked Sites management screen (add/edit/untrack,
+- [x] `WebTargetStore` + Tracked Sites management screen (add/edit/untrack,
       domain vs page badge).
 - [x] `WebRulesPublisher`: serialize tracked rules (+ pass config) to
       `rules.json` in the App Group on every change.
