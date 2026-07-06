@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# instagram.bored.comparison — reason: bored, lens: comparison
+id: instagram.bored.comparison
+app: instagram
+reason: bored
+lens: comparison
+entry: root
+nodes:
+  root:
+    say:
+      - "Bored, and reaching for Instagram. Bored *of* something, or just want the feed?"
+      - "Instagram for the boredom. Is there something behind it, or just the pull of the feed?"
+    choices:
+      - { label: "Of something", goTo: ofWhat }
+      - { label: "Just the feed", goTo: compare }
+    routes:
+      - { keywords: ["everyone", "posts", "fomo", "missing", "their", "they"], goTo: compare }
+    deepen: ofWhat
+  compare:
+    say: "Comparison is the feed's whole engine — it's built to make 'enough' feel far away. Will scrolling make that lighter, or louder?"
+    choices:
+      - { label: "Louder, probably", goTo: null }
+      - { label: "Worth a look anyway", goTo: null }
+  ofWhat:
+    say: "What were you hoping a scroll would hand you — a spark, a rest, a distraction?"
+    choices:
+      - { label: "A spark", goTo: compare }
+      - { label: "Not sure", goTo: compare }
+    deepen: compare

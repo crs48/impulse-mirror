@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# youtube.bored.timeSink — reason: bored, lens: timeSink
+id: youtube.bored.timeSink
+app: youtube
+reason: bored
+lens: timeSink
+entry: root
+nodes:
+  root:
+    say:
+      - "Bored, and reaching for YouTube. The next-video machine is very good at turning 5 minutes into 50. Want a quick lift, or to sink in for a while?"
+      - "YouTube for the boredom. Quick hit, or settling in for a stretch?"
+    choices:
+      - { label: "Quick lift", goTo: quick }
+      - { label: "Sink in", goTo: sink }
+    deepen: quick
+  quick:
+    say: "If you wanted to keep it to one video, what would help — picking it before you open, or a timer?"
+    choices:
+      - { label: "Pick it first", goTo: null }
+      - { label: "A timer", goTo: armTimer }
+  armTimer:
+    # 0029 — the harness.arm module renders the inline pull-out card (finishing the
+    # old dead-end "A timer" branch). If the harness feature is off, it reads as a
+    # gentle close.
+    say: "Good instinct. Set a harness and I'll pull you back out after a bit — you can always hop back in."
+    module: harness.arm
+  sink:
+    say: "Sinking in on purpose is allowed. Roughly when would you want to be done?"
+    choices:
+      - { label: "Soon-ish", goTo: null }
+      - { label: "No idea", goTo: null }

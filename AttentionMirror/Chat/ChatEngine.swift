@@ -1,21 +1,25 @@
 import Foundation
-import Observation
 
-/// One assistant turn, engine-agnostic (0020). The scripted floor and the
-/// Foundation Models rung both produce this shape, so `ReflectionChatView` renders
-/// them identically.
+/// One assistant turn, engine-agnostic (0020). The kept seam: the engine produces
+/// this shape and `ReflectionChatView` renders it, so the engine can change without
+/// the UI changing. After 0024 there's a single engine — `DialogueTreeEngine`.
 struct DirectorTurn {
     let message: String
-    /// Tappable suggested replies the user can pick to continue (mostly the AI rung;
-    /// the scripted floor leans on free-text + "Go deeper").
+    /// Tappable suggested replies — after 0024, the current dialogue node's simple
+    /// `Choice`s (the *only* chips besides the menu of agency).
     var suggestedReplies: [String] = []
     /// Whether the engine has somewhere further to go — drives the "Go deeper" chip.
     var canDeepen: Bool = true
+    /// 0025 — when set, this turn renders an interactive **probe module** (by id)
+    /// inline instead of plain chips; the captured value can value-route the tree.
+    var module: String? = nil
 }
 
-/// The "assistant" behind the chat (0020). Two implementations — `ScriptedEngine`
-/// (deterministic, always available) and `FoundationModelEngine` (on-device Apple
-/// Intelligence, iOS 26) — share this protocol so the UI is engine-agnostic.
+/// The "assistant" behind the chat. After 0024 there is one implementation —
+/// `DialogueTreeEngine`, which walks a pre-authored `DialogueNode` graph. The
+/// protocol is kept so the UI stays engine-agnostic and a future *paid* AI rung
+/// could slot in behind the same shape (ranking/routing among authored trees,
+/// never generating text).
 protocol ChatEngine {
     /// Produce the assistant's next turn.
     /// - `userText`: the latest user message — the reason on the first turn, a reply
@@ -29,18 +33,4 @@ protocol ChatEngine {
     /// the caller then drops "Go deeper".
     func turn(userText: String?, canonicalKey: String, step: Int,
               target: Target, history: [String]) async -> DirectorTurn?
-}
-
-/// User-tunable introspection settings (0020). `aiGuided` lets the on-device
-/// Apple-Intelligence rung drive the conversation when the device supports it;
-/// off (or unsupported) falls back to the scripted flows. Default ON.
-@MainActor
-@Observable
-final class IntrospectionSettings {
-    static let shared = IntrospectionSettings()
-    private let aiKey = "introspection.aiGuided"
-    var aiGuided: Bool { didSet { UserDefaults.standard.set(aiGuided, forKey: aiKey) } }
-    private init() {
-        aiGuided = (UserDefaults.standard.object(forKey: aiKey) as? Bool) ?? true
-    }
 }

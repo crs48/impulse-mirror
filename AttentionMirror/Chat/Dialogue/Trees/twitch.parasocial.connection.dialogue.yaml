@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# twitch.parasocial.connection — reason: lonely, lens: connection (0028)
+id: twitch.parasocial.connection
+app: twitch
+reason: lonely
+lens: connection
+entry: root
+research:
+  mechanic: "Livestreams build a one-sided bond — it can feel like hanging out with a friend, but the closeness only runs one way."
+  move: "Notice the loneliness under it, and ask whether this is company or the feeling of it."
+  source: "https://csuepress.columbusstate.edu/theses_dissertations/520/"
+nodes:
+  root:
+    say: "Lonely, and opening Twitch. A stream can feel like company in the room — is that what you're after, or is there something specific to catch?"
+    choices:
+      - { label: "The company", goTo: company }
+      - { label: "Something specific", goTo: specific }
+    deepen: company
+  company:
+    say: "That warmth is real, even if the stream can't quite know you back. Would it ease the lonely, or mostly cover it for a bit?"
+    choices:
+      - { label: "Cover it", goTo: reachOut }
+      - { label: "Ease it", goTo: null }
+    deepen: reachOut
+  specific:
+    say: "If there's a moment you want to catch, is now the time for it — or would later suit you better?"
+    choices:
+      - { label: "Now's good", goTo: null }
+      - { label: "Later", goTo: null }
+  reachOut:
+    say: "Is there one actual person you could message, who'd know you back?"
+    choices:
+      - { label: "There is", goTo: null }
+      - { label: "Not tonight", goTo: null }

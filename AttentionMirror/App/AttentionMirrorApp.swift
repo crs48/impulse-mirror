@@ -6,6 +6,8 @@ import UserNotifications
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @State private var checkInRouter = CheckInRouter.shared
+    @State private var harnessRouter = HarnessRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
     #endif
@@ -15,13 +17,19 @@ struct AttentionMirrorApp: App {
             TargetsListView()
                 .task {
                     UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
+                    HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
+                    HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
                     SeedData.installIfNeeded(AppDatabase.shared.context)
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
                     #if DEBUG
+                    // Fail fast in debug if any dialogue tree has a dangling
+                    // edge or an unreachable node (the same check the unit test runs).
+                    let dialogueIssues = DialogueCatalog.issues()
+                    assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
                     // Preview affordances need targets to exist; seeding no longer
-                    // creates any (0024), so seed a couple here for the preview args.
+                    // creates any, so seed a couple here for the preview args.
                     let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
@@ -76,6 +84,14 @@ struct AttentionMirrorApp: App {
                 .sheet(item: $checkInRouter.pending) { pending in
                     CheckInView(item: pending.item) { checkInRouter.clear() }
                         .presentationDetents([.medium])
+                }
+                // 0029 — a tapped pull-out lands on the decompress screen. (Onboarding
+                // is disabled on this branch, so no intro-cover gating is needed.)
+                .fullScreenCover(item: $harnessRouter.pending) { pending in
+                    DecompressView(pending: pending) { harnessRouter.clear() }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { HarnessScheduler.reconcileExpired() }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 #if DEBUG

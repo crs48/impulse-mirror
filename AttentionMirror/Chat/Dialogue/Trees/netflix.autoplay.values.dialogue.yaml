@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# netflix.autoplay.values — reason: break, lens: values (0028)
+id: netflix.autoplay.values
+app: netflix
+reason: break
+lens: values
+entry: root
+research:
+  mechanic: "Autoplay picks the next episode before you decide; in a controlled study, turning it off cut session length and regret."
+  move: "Make the choice yours again — name a stopping point up front (an implementation intention)."
+  source: "https://dl.acm.org/doi/10.1145/3710928"
+nodes:
+  root:
+    say:
+      - "A break can be genuinely restorative — the catch with Netflix is that autoplay decides the next episode for you. One thing, or settling in for a while?"
+      - "Netflix for the break. Quick watch, or a longer sit?"
+    choices:
+      - { label: "One thing", goTo: one }
+      - { label: "Settling in", goTo: settle }
+    deepen: settle
+  one:
+    say: "Want to pick it before you press play, so the countdown doesn't pick for you?"
+    choices:
+      - { label: "Good idea", goTo: null }
+      - { label: "I'll wing it", goTo: null }
+  settle:
+    say: "Settling in on purpose is allowed. Roughly when would you like to be done — so it's your call, not autoplay's?"
+    choices:
+      - { label: "An episode or two", goTo: null }
+      - { label: "No idea", goTo: null }

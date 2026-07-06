@@ -11,6 +11,7 @@ xcuserdata/
 # XcodeGen generates these from project.yml — run `xcodegen generate`
 AttentionMirror.xcodeproj/
 AttentionMirror/Info.plist
+HarnessWidget/Info.plist
 
 # Swift Package Manager
 .swiftpm/

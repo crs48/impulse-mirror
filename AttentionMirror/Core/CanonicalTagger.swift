@@ -1,10 +1,11 @@
 import Foundation
-import NaturalLanguage
 
 /// Maps free-text reasons / journal snippets to a canonical reason key — entirely
-/// on-device (0003's tagging ladder). The MVP uses keyword heuristics + on-device
-/// word embeddings (`NaturalLanguage`); a Foundation Models rung (iOS 26) can be
-/// added later without changing call sites.
+/// on-device, **no AI** (0024). An exact-label match, then keyword heuristics. (The
+/// old on-device word-embedding tier was dropped with the AI removal; per-node
+/// keyword routing in the dialogue trees does the finer-grained work now, and is the
+/// seam where a future *paid* AI could route free text.) This still runs to stamp
+/// `Attempt.canonicalKey` so the mirror aggregates.
 enum CanonicalTagger {
 
     private static let keywords: [String: [String]] = [
@@ -31,16 +32,6 @@ enum CanonicalTagger {
         // 2. keyword heuristics.
         for (key, words) in keywords where words.contains(where: { lower.contains($0) }) {
             return key
-        }
-        // 3. on-device embedding nearest-neighbor (best effort).
-        if let emb = NLEmbedding.wordEmbedding(for: .english) {
-            let token = lower.split(separator: " ").first.map(String.init) ?? lower
-            var best: (key: String, dist: Double)?
-            for c in CanonicalReason.catalog where c.key != "other" {
-                let d = emb.distance(between: token, and: c.key)
-                if d > 0, best == nil || d < best!.dist { best = (c.key, d) }
-            }
-            if let best, best.dist < 1.1 { return best.key }
         }
         return "other"
     }

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# snapchat.bored.comparison — reason: bored, lens: comparison (0028)
+id: snapchat.bored.comparison
+app: snapchat
+reason: bored
+lens: comparison
+entry: root
+nodes:
+  root:
+    say: "Bored, and opening Snapchat. Chasing Stories and Discover, or hoping to catch someone around?"
+    choices:
+      - { label: "Stories / Discover", goTo: reel }
+      - { label: "Catch someone", goTo: reach }
+    deepen: reel
+  reel:
+    say: "Stories are everyone's edited highlight — good at making an ordinary afternoon feel like the one you're missing. Will a scroll lift the boredom, or tilt it toward comparison?"
+    choices:
+      - { label: "Tilt it", goTo: null }
+      - { label: "Worth a look", goTo: null }
+  reach:
+    say: "If it's people you're after, would a quick message to one of them beat watching everyone's day from the outside?"
+    choices:
+      - { label: "Probably", goTo: null }
+      - { label: "Not sure", goTo: null }

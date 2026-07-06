@@ -14,11 +14,12 @@ struct ReplyChip: Identifiable, Hashable {
 /// `Attempt` aggregates correctly in the mirror (0003).
 enum ChatAction: Hashable {
     case reason(label: String, canonicalKey: String)  // the first reason named
-    case reply(String)                                // a conversational reply (0020)
+    case reply(String)                                // a dialogue-node Choice / conversational reply
     case proceed                                      // Open <app>
     case breather                                     // inline 60-second breather (0020)
     case introspect                                   // Go deeper
     case leave                                        // Put it down (0020)
+    case rewind                                       // ⤺ Back — step to the previous question (0026)
     case dismiss                                      // just close (e.g. "I'll open it myself")
 }
 
@@ -29,27 +30,12 @@ struct TodayStats {
     var topReasonLabel: String?
 }
 
-/// The chat's front matter + **engine selector** (0018/0020). The opening stats turn
-/// is deterministic; the back-and-forth that follows is delegated to a `ChatEngine`
-/// — Apple Intelligence when available, the scripted floor otherwise.
+/// The chat's front matter (0018). The opening stats turn is deterministic; the
+/// back-and-forth that follows is delegated to the `DialogueTreeEngine`, whose
+/// **tree** is chosen by `DialogueDirector` once the reason is named (0024). The AI
+/// engine selector that used to live here was removed when Apple Intelligence was
+/// dropped.
 enum ChatDirector {
-
-    // MARK: Engine selection (the 0018 ladder, made real in 0020)
-
-    /// Pick the introspection engine: on-device Apple Intelligence when it's
-    /// available and enabled, else the always-on scripted floor. The demo and the
-    /// "AI-guided reflection" opt-out both force scripted.
-    @MainActor
-    static func engine(isDemo: Bool) -> any ChatEngine {
-        guard !isDemo, IntrospectionSettings.shared.aiGuided else { return ScriptedEngine() }
-        if #available(iOS 26, *), FoundationModelEngine.isAvailable {
-            return FoundationModelEngine()       // on-device Apple Intelligence (0020)
-        }
-        return ScriptedEngine()                  // the always-on floor
-    }
-    // FoundationModelEngine (the iOS-26 rung) is defined in FoundationModelEngine.swift;
-    // it self-reports availability and falls back to ScriptedEngine when the model is
-    // unavailable, so this selector stays simple.
 
     // MARK: Today's stats (mirrors ReflectionStatsView.load, off the main actor)
 

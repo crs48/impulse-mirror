@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# facebook.bored.comparison — reason: bored, lens: comparison (0028)
+id: facebook.bored.comparison
+app: facebook
+reason: bored
+lens: comparison
+entry: root
+nodes:
+  root:
+    say: "Bored, and reaching for Facebook. The feed's a photo-and-update loop built to keep pulling — a quick look, or sinking in?"
+    choices:
+      - { label: "Quick look", goTo: quick }
+      - { label: "Sinking in", goTo: compare }
+    deepen: compare
+  quick:
+    say: "If you wanted to keep it quick, what would help — one thing you're checking, then off?"
+    choices:
+      - { label: "Yeah, one thing", goTo: null }
+      - { label: "It'll drift", goTo: compare }
+    deepen: compare
+  compare:
+    say: "A lot of the feed is other people's good news, side by side — easy for 'enough' to feel far away. Will it lift the boredom, or trade it for comparison?"
+    choices:
+      - { label: "Trade it", goTo: null }
+      - { label: "Lift it", goTo: null }

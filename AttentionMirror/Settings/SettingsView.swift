@@ -5,7 +5,6 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var personalization = Personalization.shared
-    @Bindable private var introspection = IntrospectionSettings.shared
 
     var body: some View {
         NavigationStack {
@@ -31,11 +30,21 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("AI-guided reflection", isOn: $introspection.aiGuided)
+                    NavigationLink {
+                        ProbeSettingsView()
+                    } label: { Label("Little check-ins", systemImage: "sparkles") }
                 } header: {
-                    Text("Reflection")
+                    Text("Check-ins")
                 } footer: {
-                    Text("On supported devices, Apple Intelligence helps you reflect a little deeper — entirely on your device. Off (or where it's unavailable), a built-in guided flow does the same. Either way you can always open the app, take a breather, or put it down.")
+                    Text("Quick, tap-only questions about your state — mood, energy, hydration — woven into reflections, a different one each time.")
+                }
+
+                Section {
+                    NavigationLink {
+                        HarnessSettingsView()
+                    } label: { Label("Pull-out harness", systemImage: "figure.climbing") }
+                } footer: {
+                    Text("Set a timer when you open an app, and get a gentle nudge to come up for air. Off until you turn it on.")
                 }
 
                 Section("Journal") {
@@ -48,6 +57,25 @@ struct SettingsView: View {
                     Text("Attention Mirror · prototype v0")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+
+                #if DEBUG
+                // 0024 — see the dialogue trees: prints every tree's Mermaid
+                // diagram + any structural issues to the console, so nuanced trees
+                // stay legible and well-formed as they grow.
+                Section("Developer") {
+                    // 0027 — walk any YAML tree interactively; hot-reloads on edit.
+                    NavigationLink("Dialogue Playground") { DialoguePlayground() }
+                    Button("Print dialogue trees") {
+                        let issues = DialogueCatalog.issues()
+                        print("📋 Dialogue catalog: \(DialogueCatalog.all.count) trees — " +
+                              (issues.isEmpty ? "no issues" : "\(issues.count) issue(s)"))
+                        issues.forEach { print("  ⚠️ \($0)") }
+                        for tree in DialogueCatalog.all {
+                            print("\n```mermaid\n\(tree.mermaid())\n```")
+                        }
+                    }
+                }
+                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

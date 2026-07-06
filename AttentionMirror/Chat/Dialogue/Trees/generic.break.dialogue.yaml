@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# generic.break — reason: break, lens: generic
+id: generic.break
+reason: break
+lens: generic
+entry: root
+nodes:
+  root:
+    say: "A real break can be restorative — the trick is choosing it rather than defaulting to it. Is this the break you want, or the easiest one to reach for?"
+    choices:
+      - { label: "The one I want", goTo: want }
+      - { label: "The easiest", goTo: easy }
+    deepen: want
+  easy:
+    say: "If you had ten free minutes and no phone, what would you actually want to do?"
+    choices:
+      - { label: "Something else", goTo: null }
+      - { label: "Honestly, this", goTo: null }
+  want:
+    say: "What would make this feel like a real break when you look back on it?"
+    choices:
+      - { label: "Knowing when to stop", goTo: null }
+      - { label: "Not sure", goTo: null }

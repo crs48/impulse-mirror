@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# discord.connect.connection — reason: connect, lens: connection (0028)
+id: discord.connect.connection
+app: discord
+reason: connect
+lens: connection
+entry: root
+research:
+  mechanic: "Discord runs on always-on presence and the fear of missing what the server said while you were gone."
+  move: "Separate the pull of the server from the wish for the quiet or for one real conversation."
+  source: "https://medium.com/@gitikanaik12345r/the-psychology-of-notifications-how-apps-control-your-mind-without-you-realizing-4379e08c8548"
+nodes:
+  root:
+    say: "Opening Discord to connect — is there a conversation you want to be in, or a pull to see what you missed?"
+    choices:
+      - { label: "A conversation", goTo: real }
+      - { label: "What I missed", goTo: fomo }
+    deepen: fomo
+  fomo:
+    say: "Servers are built so the scroll-back never quite ends — there's always more that was said. If nothing urgent was waiting, would the pull ease off?"
+    choices:
+      - { label: "It'd ease", goTo: null }
+      - { label: "I'd still dip in", goTo: real }
+    deepen: real
+  real:
+    say: "Is there one person or channel you actually want to talk in — or is it the hum of the place you're after?"
+    choices:
+      - { label: "One place", goTo: null }
+      - { label: "The hum", goTo: null }

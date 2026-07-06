@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./dialogue.schema.json
+# instagram.lonely.comparison — reason: lonely, lens: comparison
+id: instagram.lonely.comparison
+app: instagram
+reason: lonely
+lens: comparison
+entry: root
+nodes:
+  root:
+    say: "Lonely, and opening Instagram. Other people's highlight reels can deepen that as much as ease it. Hoping to feel closer to someone, or just less alone?"
+    choices:
+      - { label: "Closer to someone", goTo: who }
+      - { label: "Less alone", goTo: reel }
+    routes:
+      - { keywords: ["everyone", "party", "fun", "without", "left out", "they"], goTo: reel }
+    deepen: reel
+  reel:
+    say: "Highlight reels are everyone's best one percent. Will that make the lonely lighter, or heavier?"
+    choices:
+      - { label: "Heavier", goTo: null }
+      - { label: "Lighter", goTo: null }
+  who:
+    say: "Would a direct message to that one person do more than the feed would?"
+    choices:
+      - { label: "Probably", goTo: null }
+      - { label: "Not sure", goTo: null }
