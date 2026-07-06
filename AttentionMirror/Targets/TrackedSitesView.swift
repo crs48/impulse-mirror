@@ -49,7 +49,7 @@ struct TrackedSitesView: View {
             }
         }
         .navigationTitle("Sites you track")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .sheet(isPresented: $showingAdd) {
             AddWebTargetView(nextSortOrder: sites.count) { publish() }
         }
@@ -137,7 +137,7 @@ private struct AddWebTargetView: View {
             Form {
                 Section {
                     TextField("reddit.com or a full link", text: $input)
-                        .textInputAutocapitalization(.never)
+                        .noAutocapitalization()
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .focused($focused)
@@ -159,7 +159,7 @@ private struct AddWebTargetView: View {
                 }
             }
             .navigationTitle("Add a site")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

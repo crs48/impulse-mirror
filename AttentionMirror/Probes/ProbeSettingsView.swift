@@ -45,6 +45,6 @@ struct ProbeSettingsView: View {
             }
         }
         .navigationTitle("Check-ins")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 }

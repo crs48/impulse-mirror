@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 import ActivityKit
 
@@ -18,3 +19,4 @@ struct HarnessActivityAttributes: ActivityAttributes {
     var armedAt: Date
     var fireDate: Date
 }
+#endif

@@ -56,7 +56,7 @@ struct TrackedAppsView: View {
             }
         }
         .navigationTitle("Apps you track")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
@@ -76,7 +76,7 @@ struct TrackedAppsView: View {
                                  setupTarget = nil
                              })
                     .navigationTitle("Set up \(target.displayName)")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .inlineNavigationTitle()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
                     }

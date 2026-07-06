@@ -32,10 +32,10 @@ struct AddTargetView: View {
                 Section {
                     TextField("Name", text: $name)
                     TextField("URL scheme (optional, e.g. instagram://)", text: $scheme)
-                        .textInputAutocapitalization(.never)
+                        .noAutocapitalization()
                         .autocorrectionDisabled()
                     TextField("SF Symbol", text: $symbol)
-                        .textInputAutocapitalization(.never)
+                        .noAutocapitalization()
                         .autocorrectionDisabled()
                 } header: {
                     Text("Details")
@@ -80,7 +80,7 @@ struct AddTargetView: View {
                 }
             }
             .navigationTitle("Add app")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

@@ -26,11 +26,11 @@ struct TargetsListView: View {
             }
             .navigationTitle("Attention Mirror")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .compatTopBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .compatTopBarTrailing) {
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
                 }
@@ -53,7 +53,7 @@ struct TargetsListView: View {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
                 }
                 .padding()
-                .presentationDetents([.medium])
+                .compatDetents([.medium])
             }
         }
     }

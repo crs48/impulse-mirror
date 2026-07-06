@@ -714,20 +714,20 @@ async function toNative(msg) {
 ## Implementation Checklist
 
 Phase 0 — shared-code groundwork (unblocks everything):
-- [ ] Fix the `#if canImport(MetricKit)` guard in
+- [x] Fix the `#if canImport(MetricKit)` guard in
       [`Core/CrashDiagnostics.swift`](../../AttentionMirror/Core/CrashDiagnostics.swift) → `#if os(iOS)`.
-- [ ] Compile out ActivityKit for non-iOS
+- [x] Compile out ActivityKit for non-iOS
       ([`Harness/HarnessLiveActivity.swift`](../../AttentionMirror/Harness/HarnessLiveActivity.swift),
       [`HarnessActivityAttributes.swift`](../../AttentionMirror/Harness/HarnessActivityAttributes.swift)).
-- [ ] Guard `AVAudioSession`/`AVAudioApplication` in
+- [x] Guard `AVAudioSession`/`AVAudioApplication` in
       [`Journal/JournalStore.swift`](../../AttentionMirror/Journal/JournalStore.swift); add the macOS mic path.
-- [ ] Shim the ~15 iOS-only modifier sites (`navigationBarTitleDisplayMode`,
+- [x] Shim the ~15 iOS-only modifier sites (`navigationBarTitleDisplayMode`,
       `presentationDetents`, `topBar*`, `textInputAutocapitalization`,
       `insetGrouped`) behind small cross-platform extensions.
-- [ ] Replace the one UIKit import
+- [x] Replace the one UIKit import
       ([`Harness/ArmHarnessSheet.swift`](../../AttentionMirror/Harness/ArmHarnessSheet.swift))
       with a platform-neutral settings-URL helper.
-- [ ] Add `bundleIdentifier: String?` to
+- [x] Add `bundleIdentifier: String?` to
       [`Model/Target.swift`](../../AttentionMirror/Model/Target.swift) (nil on iOS).
 
 Phase 1 — the Mac app with app interception (the core ask):

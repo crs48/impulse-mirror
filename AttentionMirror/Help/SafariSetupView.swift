@@ -45,7 +45,7 @@ struct SafariSetupView: View {
             }
         }
         .navigationTitle("Safari extension")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { lastContact = WebExtensionVerification.lastContact() }
         }

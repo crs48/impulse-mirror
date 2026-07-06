@@ -71,7 +71,7 @@ struct MirrorView: View {
             }
         }
         .navigationTitle("\(target.displayName) mirror")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 
     private var lockScreen: some View {
@@ -143,7 +143,7 @@ struct MirrorView: View {
             }
         }
         .navigationTitle("\(target.displayName) mirror")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 
     private func statCard(_ label: String, _ value: Int, _ symbol: String) -> some View {

@@ -59,7 +59,7 @@ struct ReflectionView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
-        .fullScreenCover(isPresented: $showingSitWith) {
+        .compatFullScreenCover(isPresented: $showingSitWith) {
             // Ending the pause (tap or timer-complete) returns to the stats screen
             // underneath — it does NOT close the reflection.
             SitWithFlow(onLeave: { showingSitWith = false })

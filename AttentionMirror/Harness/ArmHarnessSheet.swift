@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// The one-tap duration picker for arming a pull-out harness (0029). Owns the
 /// notification-permission UX in one place: it asks (or explains + links to Settings
@@ -34,7 +33,7 @@ struct ArmHarnessSheet: View {
             if denied { deniedBody } else { pickerBody }
         }
         .padding(24)
-        .presentationDetents([.height(denied ? 300 : 380)])
+        .compatDetents([.height(denied ? 300 : 380)])
         .presentationDragIndicator(.visible)
     }
 
@@ -100,7 +99,7 @@ struct ArmHarnessSheet: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                if let url = SystemSettingsLink.notificationSettingsURL { openURL(url) }
             } label: {
                 Text("Open Settings").frame(maxWidth: .infinity).padding(.vertical, 10)
             }

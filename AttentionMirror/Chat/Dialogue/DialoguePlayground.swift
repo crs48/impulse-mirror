@@ -101,7 +101,7 @@ private struct DialogueWalker: View {
             .padding()
         }
         .navigationTitle(treeId)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .toolbar { Button("Restart") { restart() } }
         .onAppear(perform: reload)
         .onReceive(tick) { _ in reload() }

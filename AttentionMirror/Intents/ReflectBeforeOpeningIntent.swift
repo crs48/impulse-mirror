@@ -22,17 +22,19 @@ import Foundation
 /// foreground a screen that says so and how to fix it (the all-apps action is the
 /// right tool for a no-configuration automation). The conditional summary below keeps
 /// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
-struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
+struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
     static var description = IntentDescription(
         "Pause and reflect before opening an app, then continue or back out."
     )
 
+    #if os(iOS)
     /// iOS 26 lets us declare background-first with on-demand foreground escalation,
     /// so the cooldown skip path never foregrounds. Earlier versions get the same
     /// background-first behavior from `ForegroundContinuableIntent` itself.
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+    #endif
 
     /// The title doubles as the unset-field placeholder in the Shortcuts editor, so it
     /// carries the warning (the One Sec pattern): the user sees
@@ -89,27 +91,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
 
 }
 
-/// Bring Attention Mirror forward to host the reflection — shared by the per-app and
-/// all-apps actions. iOS 26 can do this seamlessly (no confirmation tap); earlier
-/// versions require the user to confirm.
-///
-/// ⚠️ TEST ON DEVICE — BOTH BRANCHES BEHAVE DIFFERENTLY PER iOS VERSION.
-/// Shortcuts automations don't run in the simulator, so neither path can be
-/// verified here. Confirm separately:
-///   • iOS 26+: `continueInForeground(alwaysConfirm: false)` should foreground
-///     with NO extra tap when the automation fires (verify it's truly seamless).
-///   • iOS 17–25: `requestToContinueInForeground()` — verify the reflection still
-///     appears (it may require a one-tap "continue" confirmation) and that the
-///     cooldown skip path stays in the background (loop stays broken).
-extension ForegroundContinuableIntent {
-    func escalateToForeground() async throws {
-        if #available(iOS 26.0, *) {
-            try await continueInForeground(alwaysConfirm: false)
-        } else {
-            try await requestToContinueInForeground()
-        }
-    }
-}
+// `escalateToForeground()` lives in `PlatformContinuableIntent.swift` (0034):
+// the real ForegroundContinuableIntent escalation on iOS, a best-effort
+// activation next to the non-activating ReflectionPanel on macOS.
 
 // NOTE (0031): intentionally **no** `AppShortcutsProvider`. An App Intent already
 // appears in the Shortcuts "Add Action" list by default, where our `parameterSummary`
