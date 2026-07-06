@@ -12,7 +12,7 @@
 
 > **Implemented (this pass):** the optional intent target, the in-app 'which app?' chooser, the cooldown loop-guard, and quick-mode setup/verification. Pending on hardware: the two on-device checks (does a multi-app automation pass the app? does deep-linking re-trigger?).
 >
-> **Superseded by [0024](0024_%5B_%5D_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md):** the
+> **Superseded by [0031](0031_%5Bx%5D_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md):** the
 > single-action quick mode built here was removed, then the idea returned in final
 > form as a separate parameterless **"Reflect Before Opening (All Apps)"** action
 > (one automation, in-app "which app?" ask), alongside the per-app action. On-device

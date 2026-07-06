@@ -4,7 +4,7 @@ import Foundation
 /// back after they choose to proceed (0001). Users can also enter a custom
 /// scheme when adding a target.
 enum SchemeRegistry {
-    /// Grouping for the add-app pickers (0024) — metadata only; every app gets the
+    /// Grouping for the add-app pickers (0031) — metadata only; every app gets the
     /// same runtime-generated per-app action regardless of category.
     enum Category: String, CaseIterable {
         case social, video, messaging, news, shopping, dating, other
@@ -30,10 +30,10 @@ enum SchemeRegistry {
     }
 
     /// Well-known custom URL schemes for common apps, used to deep-link the user
-    /// back after they choose to proceed (0001) — a metadata head-start only (0024).
+    /// back after they choose to proceed (0001) — a metadata head-start only (0031).
     /// These aren't published by Apple and can drift between app versions — `openURL`
     /// just no-ops if a scheme is wrong, so they're worth re-verifying occasionally.
-    /// Any app not listed can still be added with a custom or empty scheme (0016/0024).
+    /// Any app not listed can still be added with a custom or empty scheme (0016/0031).
     static let known: [Entry] = [
         // Social & feed
         Entry(name: "Instagram", scheme: "instagram://",   symbol: "camera", category: .social),
@@ -84,7 +84,7 @@ enum SchemeRegistry {
         }
     }
 
-    /// Suggest a known scheme from a typed app name (0024) — the hardest part of
+    /// Suggest a known scheme from a typed app name (0031) — the hardest part of
     /// adding a custom app is finding its scheme, so offer one when the name matches.
     static func suggestScheme(forName raw: String) -> String? {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

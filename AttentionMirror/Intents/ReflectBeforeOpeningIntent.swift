@@ -15,7 +15,7 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The **per-app** action (0024): each automation sets the action's App field, so the
+/// The **per-app** action (0031): each automation sets the action's App field, so the
 /// reflection knows the app with no in-the-moment question. Its sibling,
 /// `ReflectAllAppsIntent`, is the parameterless all-apps flavor that asks instead.
 /// If this action's App is left unconfigured (`nil`), that's an incomplete setup — we
@@ -111,7 +111,7 @@ extension ForegroundContinuableIntent {
     }
 }
 
-// NOTE (0024): intentionally **no** `AppShortcutsProvider`. An App Intent already
+// NOTE (0031): intentionally **no** `AppShortcutsProvider`. An App Intent already
 // appears in the Shortcuts "Add Action" list by default, where our `parameterSummary`
 // gives it a settable **App** field. An AppShortcutsProvider would add a *second*,
 // pre-configured "Reflect Before Opening" suggestion with **no editable field** — the

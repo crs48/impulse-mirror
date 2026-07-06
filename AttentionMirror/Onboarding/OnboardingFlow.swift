@@ -16,7 +16,7 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.snappy, value: onboarding.step)
         }
-        .task { SeedData.installIfNeeded(ctx) }   // ensure the seed reasons exist (no targets are seeded, 0024)
+        .task { SeedData.installIfNeeded(ctx) }   // ensure the seed reasons exist (no targets are seeded, 0031)
         // The live-test reflection (fired by the real automation) must appear
         // ABOVE onboarding, so present it here rather than from the app root.
         .fullScreenCover(item: $router.pending) { pending in
@@ -55,7 +55,7 @@ struct OnboardingFlow: View {
             }
         case .setup:
             if let target = setupTarget {
-                // The same per-app setup+test surface used by the add-app-later flow (0024).
+                // The same per-app setup+test surface used by the add-app-later flow (0031).
                 AppSetupView(target: target) { onboarding.advance() }
             } else { missingTarget }
         case .done:
@@ -159,7 +159,7 @@ private struct DemoStep: View {
     static let demoTarget = Target(displayName: "Instagram", urlScheme: "instagram://", sfSymbol: "camera")
 }
 
-/// Connect the first app — the *same* add-app flow used later (0024): pick from the
+/// Connect the first app — the *same* add-app flow used later (0031): pick from the
 /// known list or add a custom app; either way we create its `Target`, regenerate the
 /// per-app actions, and hand it back so the setup step can teach + test it.
 private struct PickAppStep: View {

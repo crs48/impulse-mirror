@@ -21,7 +21,7 @@ enum ReflectCooldown {
         !within(key(id), now)
     }
 
-    /// No-app / incomplete-setup case (0024): skip if *any* reflection or picker just
+    /// No-app / incomplete-setup case (0031): skip if *any* reflection or picker just
     /// happened — the deep-link back re-fires the unconfigured automation, still a loop.
     static func shouldReflectAny(now: Date = Date()) -> Bool {
         !within(anyKey, now)

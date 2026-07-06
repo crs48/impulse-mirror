@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Presents whatever the pending reflection calls for (0024):
+/// Presents whatever the pending reflection calls for (0031):
 /// - `.app` — resolve the id into a `Target` and show its reflection (falls back
 ///   gracefully if the app was deleted).
 /// - `.askApp` — the all-apps action fired: ask which app was opened, then reflect
@@ -76,7 +76,7 @@ struct ReflectionContainer: View {
     }
 }
 
-/// The all-apps flow's first screen (0024): pick the app you opened to start the
+/// The all-apps flow's first screen (0031): pick the app you opened to start the
 /// reflection. The tip card below offers the per-app setup that skips this question.
 private struct AskAppView: View {
     var onPick: (Target) -> Void
@@ -142,7 +142,7 @@ private struct AskAppView: View {
     }
 }
 
-/// The per-app action fired with no App selected (0024): the setup is incomplete, so
+/// The per-app action fired with no App selected (0031): the setup is incomplete, so
 /// say so and point at the fix. No reflection and no guessing.
 private struct SetupIncompleteView: View {
     var onClose: () -> Void

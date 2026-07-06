@@ -3,12 +3,12 @@ import SwiftData
 
 /// Add a *custom* target app — name + URL scheme + SF Symbol. Common apps live in
 /// `TrackedAppsView`/onboarding (one-tap to add); this is the form for anything not
-/// listed. The scheme is optional (0024): it only powers the return trip, so an app
+/// listed. The scheme is optional (0031): it only powers the return trip, so an app
 /// without one still reflects — it just can't auto-return. We suggest a scheme from
 /// the typed name and let the user test it before saving.
 struct AddTargetView: View {
     let nextSortOrder: Int
-    /// Handed the created target so the caller can route into its setup (0024).
+    /// Handed the created target so the caller can route into its setup (0031).
     var onSaved: ((Target) -> Void)? = nil
 
     @Environment(\.modelContext) private var ctx
@@ -92,7 +92,7 @@ struct AddTargetView: View {
         }
     }
 
-    /// A name is enough (0024) — the scheme is optional.
+    /// A name is enough (0031) — the scheme is optional.
     private var isValid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
     }

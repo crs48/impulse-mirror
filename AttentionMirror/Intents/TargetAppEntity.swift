@@ -24,7 +24,7 @@ struct TargetAppQuery: EntityQuery {
             .map { TargetAppEntity(id: $0.id, displayName: $0.displayName) }
     }
 
-    /// Populates the App-field picker on the "Reflect Before Opening" action (0024)
+    /// Populates the App-field picker on the "Reflect Before Opening" action (0031)
     /// with only the apps the user tracks, so setting the action's app is a quick pick.
     @MainActor
     func suggestedEntities() async throws -> [TargetAppEntity] {

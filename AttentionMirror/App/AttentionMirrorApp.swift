@@ -62,7 +62,7 @@ struct AttentionMirrorApp: App {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
                     }
-                    // The two no-app screens (0024): the all-apps ask and the per-app
+                    // The two no-app screens (0031): the all-apps ask and the per-app
                     // incomplete-setup notice.
                     if ProcessInfo.processInfo.arguments.contains("-previewAskApp") {
                         ReflectionRouter.shared.beginAskApp()

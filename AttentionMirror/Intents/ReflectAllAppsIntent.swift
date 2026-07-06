@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// The **all-apps** interception action (0024): one automation covers many apps, and
+/// The **all-apps** interception action (0031): one automation covers many apps, and
 /// the reflection asks which app you opened. It takes no parameters, so there is
 /// nothing to configure on the action and no "Ask Each Time" state to mis-set.
 ///

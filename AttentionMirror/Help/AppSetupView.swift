@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one per-app setup surface (0024), reused by onboarding **and** the
+/// The one per-app setup surface (0031), reused by onboarding **and** the
 /// add-app-later flow so they can't drift. Deliberately minimal: a single line
 /// telling the user to add an automation and naming the action to use, plus an
 /// "Open Shortcuts" shortcut.

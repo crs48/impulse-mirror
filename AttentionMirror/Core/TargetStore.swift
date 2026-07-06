@@ -16,7 +16,7 @@ final class TargetStore {
         return (try? ctx.fetch(descriptor)) ?? []
     }
 
-    /// The apps the user actively tracks (0016/0024) — drives runtime per-app action
+    /// The apps the user actively tracks (0016/0031) — drives runtime per-app action
     /// generation (`TargetAppQuery.suggestedEntities`).
     func tracked() -> [Target] {
         var descriptor = FetchDescriptor<Target>(

@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Curate the **tracked apps** (0016/0024): the set the mirror charts and that each
+/// Curate the **tracked apps** (0016/0031): the set the mirror charts and that each
 /// gets its own generated per-app action.
 ///
 /// Tapping a row tracks the app if needed and routes into its setup card
@@ -84,7 +84,7 @@ struct TrackedAppsView: View {
         }
     }
 
-    /// Data-driven per-app status (0024): a "Test" chip until the automation fires,
+    /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
     /// then "✓ working". Untracked apps show an add affordance.
     @ViewBuilder
     private func status(_ row: Row) -> some View {
@@ -140,7 +140,7 @@ struct TrackedAppsView: View {
     }
 
     /// Tap: track the app if needed, then route into its setup card — tracking must
-    /// lead into setup, not just flip a checkmark (0024).
+    /// lead into setup, not just flip a checkmark (0031).
     private func open(_ row: Row) {
         let target: Target
         if let t = row.target {

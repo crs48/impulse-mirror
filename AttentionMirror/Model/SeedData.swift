@@ -14,7 +14,7 @@ enum SeedData {
         ("Idk", "other"),
     ]
 
-    /// No starter targets (0024): nothing is set up from the get-go, so "tracked"
+    /// No starter targets (0031): nothing is set up from the get-go, so "tracked"
     /// always means an app the user deliberately added (which then has a generated
     /// per-app action). Onboarding adds the first app through the same flow as any
     /// later app. Only the reasons are seeded.
