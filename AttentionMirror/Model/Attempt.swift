@@ -13,6 +13,10 @@ import SwiftData
 final class Attempt {
     @Attribute(.unique) var id: UUID
     var target: Target?
+    /// The website this reflection was for (0033) — set instead of `target` when
+    /// the Safari extension triggered it (`surface == "safariExt"`). Optional +
+    /// defaulted so older rows migrate lightweight.
+    var webTarget: WebTarget? = nil
     var reasonId: UUID?            // nil = no reason picked
     var reasonLabel: String?
     var canonicalKey: String?      // 0003 seam (mirror aggregates on this later)
@@ -30,6 +34,7 @@ final class Attempt {
     var probesShown: String?      // 0025 — comma-joined probe ids woven this session
 
     init(target: Target?,
+         webTarget: WebTarget? = nil,
          reasonId: UUID?,
          reasonLabel: String?,
          canonicalKey: String?,
@@ -39,6 +44,7 @@ final class Attempt {
          surface: String = "appIntent") {
         self.id = UUID()
         self.target = target
+        self.webTarget = webTarget
         self.reasonId = reasonId
         self.reasonLabel = reasonLabel
         self.canonicalKey = canonicalKey

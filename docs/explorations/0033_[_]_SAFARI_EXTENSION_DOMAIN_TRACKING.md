@@ -670,16 +670,16 @@ final class ShareViewController: UIViewController {
 Foundations
 - [ ] Add `group.com.attentionmirror.shared` to a new shared entitlements setup
       (app + both new extensions); first App Group in the project.
-- [ ] Evolve `WebTarget`: `matchScope` (`domain|page`), `path`, `isTracked`,
+- [x] Evolve `WebTarget`: `matchScope` (`domain|page`), `path`, `isTracked`,
       `sortOrder` (additive, lightweight migration).
-- [ ] Add `WebVisit` model (`webTarget`, `startedAt`, `seconds`, `sliceCount`,
+- [x] Add `WebVisit` model (`webTarget`, `startedAt`, `seconds`, `sliceCount`,
       `endedReason`) and an optional `webTarget` relationship (or parallel
       handling) for `Attempt`.
 - [ ] `WebTargetStore` + Tracked Sites management screen (add/edit/untrack,
       domain vs page badge).
-- [ ] `WebRulesPublisher`: serialize tracked rules (+ pass config) to
+- [x] `WebRulesPublisher`: serialize tracked rules (+ pass config) to
       `rules.json` in the App Group on every change.
-- [ ] `WebGrace`: suite-backed pass/bounce store (app side), granting a pass on
+- [x] `WebGrace`: suite-backed pass/bounce store (app side), granting a pass on
       web-reflection resolve.
 
 Capture

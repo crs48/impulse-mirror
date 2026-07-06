@@ -1,0 +1,23 @@
+import Foundation
+
+/// The shared App Group (0033) — the first in the project, forced by the Safari
+/// and Share extensions: they run in separate processes and can't see the app's
+/// `UserDefaults.standard` or SwiftData store. Everything the extensions read or
+/// write (tracked web rules, grace passes, the capture inbox, the visits outbox)
+/// lives in this suite / container; SwiftData stays app-only and the app
+/// reconciles on foreground.
+///
+/// Compiled into the app AND both extension targets — keep it dependency-free.
+enum AppGroup {
+    static let id = "group.com.attentionmirror.shared"
+
+    /// Falls back to `.standard` so unit tests (and a misconfigured dev build)
+    /// degrade to same-process behavior instead of crashing.
+    static var defaults: UserDefaults {
+        UserDefaults(suiteName: id) ?? .standard
+    }
+
+    static var containerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+    }
+}
