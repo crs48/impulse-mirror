@@ -50,7 +50,7 @@ struct JournalsListView: View {
             .onDelete(perform: delete)
         }
         .navigationTitle("Journal")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 
     private func play(_ entry: JournalEntry) {

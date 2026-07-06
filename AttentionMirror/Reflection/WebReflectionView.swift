@@ -65,7 +65,7 @@ struct WebReflectionView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
-            .background(Color(.systemBackground))
+            .background(Color.platformBackground)
 
             VStack(spacing: 12) {
                 Text("Pick a reason")
@@ -81,7 +81,7 @@ struct WebReflectionView: View {
                 }
             }
             .padding()
-            .background(Color(.systemBackground))
+            .background(Color.platformBackground)
         }
     }
 
@@ -146,7 +146,7 @@ struct WebReflectionView: View {
             .padding(.horizontal)
         }
         .padding()
-        .background(Color(.systemBackground))
+        .background(Color.platformBackground)
     }
 
     /// "3rd time today" — the same honest count the app reflection shows.

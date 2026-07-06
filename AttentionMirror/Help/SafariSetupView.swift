@@ -18,9 +18,21 @@ struct SafariSetupView: View {
     var body: some View {
         List {
             Section {
+                #if os(macOS)
+                // Mac Safari (0034): no Settings-app scavenger hunt — the app can
+                // open Safari's extension preferences directly.
+                step(1, "Click the button below, then turn on **Attention Mirror** in Safari's extension list.")
+                step(2, "Visit a site you track. When Safari asks, choose **Always Allow** for that site — the reflection prompt only runs where you allow it.")
+                Button {
+                    MacExtensionMessenger.openSafariExtensionPreferences()
+                } label: {
+                    Label("Open Safari extension settings", systemImage: "safari")
+                }
+                #else
                 step(1, "Open **Settings → Apps → Safari → Extensions** (on older iOS: Settings → Safari → Extensions).")
                 step(2, "Tap **Attention Mirror** and allow the extension.")
                 step(3, "Visit a site you track. When Safari asks, choose **Always Allow** for that site — the reflection prompt only runs where you allow it.")
+                #endif
             } header: {
                 Text("Turn it on once")
             } footer: {
@@ -45,7 +57,7 @@ struct SafariSetupView: View {
             }
         }
         .navigationTitle("Safari extension")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { lastContact = WebExtensionVerification.lastContact() }
         }

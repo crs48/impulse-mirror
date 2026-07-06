@@ -20,6 +20,6 @@ extension View {
     func contentCard() -> some View {
         self
             .padding()
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(Color.platformSecondaryBackground, in: RoundedRectangle(cornerRadius: Theme.corner))
     }
 }

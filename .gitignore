@@ -28,3 +28,4 @@ site/.astro/
 # Playwright MCP scratch + local screenshots
 .playwright-mcp/
 am-*.png
+dist/

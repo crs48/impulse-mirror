@@ -31,6 +31,6 @@ struct HarnessSettingsView: View {
             }
         }
         .navigationTitle("Pull-out harness")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 }

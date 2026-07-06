@@ -59,7 +59,7 @@ struct ReflectionView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
-        .fullScreenCover(isPresented: $showingSitWith) {
+        .compatFullScreenCover(isPresented: $showingSitWith) {
             // Ending the pause (tap or timer-complete) returns to the stats screen
             // underneath — it does NOT close the reflection.
             SitWithFlow(onLeave: { showingSitWith = false })
@@ -78,7 +78,7 @@ struct ReflectionView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
-            .background(Color(.systemBackground))
+            .background(Color.platformBackground)
 
             // Bottom — pick a reason instead (thumb zone)
             VStack(spacing: 12) {
@@ -95,7 +95,7 @@ struct ReflectionView: View {
                 }
             }
             .padding()
-            .background(Color(.systemBackground))
+            .background(Color.platformBackground)
         }
     }
 

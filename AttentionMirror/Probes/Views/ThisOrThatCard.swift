@@ -35,7 +35,7 @@ struct ThisOrThatCard: View {
                 .foregroundStyle(isPicked ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 22)
-                .background(isPicked ? Color.accentColor : Color(.secondarySystemBackground),
+                .background(isPicked ? Color.accentColor : Color.platformSecondaryBackground,
                             in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(.primary.opacity(isPicked ? 0 : 0.08), lineWidth: 1))

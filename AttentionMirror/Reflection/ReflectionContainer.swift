@@ -148,7 +148,7 @@ private struct AskAppView: View {
                 }
             }
             .navigationTitle("Reflect")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { onCancel() } }
             }
@@ -181,7 +181,7 @@ private struct SetupIncompleteView: View {
                 }
             }
             .navigationTitle("Setup incomplete")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { onClose() } }
             }

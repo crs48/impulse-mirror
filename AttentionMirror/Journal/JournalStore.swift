@@ -22,14 +22,22 @@ final class JournalRecorder {
     nonisolated static func url(forRelPath rel: String) -> URL { directory.appending(path: rel) }
 
     func requestPermission() async -> Bool {
-        await AVAudioApplication.requestRecordPermission()
+        #if os(iOS)
+        return await AVAudioApplication.requestRecordPermission()
+        #else
+        // AVAudioApplication/AVAudioSession are iOS-only (0034); on macOS the
+        // capture-device prompt is the microphone permission.
+        return await AVCaptureDevice.requestAccess(for: .audio)
+        #endif
     }
 
     /// Begins recording; returns the relative file name.
     func start() throws -> String {
+        #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default)
         try session.setActive(true)
+        #endif
 
         let name = "\(UUID().uuidString).m4a"
         let url = Self.url(forRelPath: name)
@@ -54,7 +62,9 @@ final class JournalRecorder {
         recorder = nil
         startedAt = nil
         isRecording = false
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false)
+        #endif
         return duration
     }
 }

@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(MetricKit)
+#if os(iOS) && canImport(MetricKit)
 import MetricKit
 #endif
 
@@ -27,7 +27,7 @@ final class CrashDiagnostics: NSObject {
     /// Register for MetricKit diagnostics. Safe to call once at launch; no-op on
     /// platforms/builds without MetricKit (it never delivers in the Simulator).
     func start() {
-        #if canImport(MetricKit)
+        #if os(iOS) && canImport(MetricKit)
         MXMetricManager.shared.add(self)
         #endif
     }
@@ -44,7 +44,7 @@ final class CrashDiagnostics: NSObject {
     }
 }
 
-#if canImport(MetricKit)
+#if os(iOS) && canImport(MetricKit)
 extension CrashDiagnostics: MXMetricManagerSubscriber {
     // Aggregate performance metrics are not used — diagnostics only.
     nonisolated func didReceive(_ payloads: [MXMetricPayload]) {}

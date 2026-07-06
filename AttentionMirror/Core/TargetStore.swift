@@ -32,4 +32,11 @@ final class TargetStore {
         descriptor.fetchLimit = 1
         return try? ctx.fetch(descriptor).first
     }
+
+    /// macOS (0034): the activation observer matches by the activated app's
+    /// bundle id. Linear over the tracked set — it's tiny, and it dodges
+    /// #Predicate's optional-String comparison edge cases.
+    func tracked(bundleId: String) -> Target? {
+        tracked().first { $0.bundleIdentifier == bundleId }
+    }
 }

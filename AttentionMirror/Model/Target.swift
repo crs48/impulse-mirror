@@ -19,6 +19,10 @@ final class Target {
     var isTracked: Bool = true
     var sortOrder: Int
     var createdAt: Date
+    /// macOS identity (0034): the Mac has no `instagram://`-style schemes — targets
+    /// are matched by the activated app's bundle id (NSWorkspace). `nil` on iOS and
+    /// for iOS-only targets; optional so existing stores migrate untouched.
+    var bundleIdentifier: String?
 
     @Relationship(deleteRule: .cascade, inverse: \Attempt.target)
     var attempts: [Attempt] = []
@@ -32,7 +36,8 @@ final class Target {
          isSensitive: Bool = false,
          isPro: Bool = false,
          isTracked: Bool = true,
-         sortOrder: Int = 0) {
+         sortOrder: Int = 0,
+         bundleIdentifier: String? = nil) {
         self.id = UUID()
         self.displayName = displayName
         self.urlScheme = urlScheme
@@ -42,5 +47,6 @@ final class Target {
         self.isTracked = isTracked
         self.sortOrder = sortOrder
         self.createdAt = Date()
+        self.bundleIdentifier = bundleIdentifier
     }
 }

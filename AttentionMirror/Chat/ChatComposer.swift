@@ -260,7 +260,7 @@ struct RecommendationDock: View {
         }
         .font(.system(.subheadline, design: .rounded).weight(.semibold))
 
-        if #available(iOS 26, *), !reduceTransparency {
+        if #available(iOS 26, macOS 26, *), !reduceTransparency {
             Button { onChip(.proceed) } label: { content }
                 .buttonStyle(.glassProminent)        // frosted accent fill + white label
                 .tint(.accentColor)
