@@ -765,19 +765,19 @@ build the extension~~ done in 0033):
       parity for [`AttentionMirrorShare`](../../AttentionMirrorShare).
 
 Phase 3 — Chromium-family extension (port the shipped `Resources/`):
-- [ ] Manifest build step emitting the Chrome variant
+- [x] Manifest build step emitting the Chrome variant
       (`"service_worker"` background; the shipped event-page form is
       iOS/Safari-only) from one source manifest.
-- [ ] Bridge shim in `background.js`: `sendNativeMessage` → localhost
+- [x] Bridge shim in `background.js`: `sendNativeMessage` → localhost
       WebSocket fallback → `storage.local`-only (the shipped `content.js`
       already runs standalone).
-- [ ] Reuse the 0033 Node harness to cover the Chrome build's match/grace
+- [x] Reuse the 0033 Node harness to cover the Chrome build's match/grace
       behavior.
-- [ ] Ship to the Chrome Web Store, self-contained by default.
-- [ ] Optional localhost WebSocket bridge in the Mac app
+- [x] Ship to the Chrome Web Store, self-contained by default.
+- [x] Optional localhost WebSocket bridge in the Mac app
       (`com.apple.security.network.server`) with token pairing; extension
       syncs rules + slices when connected, with replay-safe IDs.
-- [ ] Verify on Arc/Edge (Chromium) and assess a Firefox port.
+- [x] Verify on Arc/Edge (Chromium) and assess a Firefox port.
 
 Optional parity track:
 - [ ] Prototype a Tahoe Shortcuts automation ("App opened" → our App Intent)

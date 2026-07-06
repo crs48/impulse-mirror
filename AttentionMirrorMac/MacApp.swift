@@ -59,6 +59,7 @@ struct AttentionMirrorMacApp: App {
         WebRulesPublisher.publish()   // keep the (Mac) Safari extension's rules fresh
         MacReflectionPresenter.shared.start()
         MacInterception.shared.reconcile()
+        LocalBridgeServer.shared.start()   // 0034 — Chromium extensions pair over localhost
         #if DEBUG
         // Validation affordance (0034), same pattern as the iOS preview args:
         // seed TextEdit as a tracked Mac app so the NSWorkspace → panel flow can
@@ -95,6 +96,9 @@ struct MacMenuBarContent: View {
             NSApp.activate()
             openWindow(id: "main")   // WindowGroup default id fallback below
         }
+        // Chromium pairing (0034): the code the user pastes into the Chrome/Arc/
+        // Edge extension popup so it can sync through the localhost bridge.
+        Button("Copy browser pairing code") { LocalBridgeServer.copyPairingCode() }
         Divider()
         Button("Quit Attention Mirror") { NSApp.terminate(nil) }
     }

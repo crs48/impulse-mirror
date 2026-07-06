@@ -142,6 +142,7 @@ targets:
       - path: AttentionMirror/Web/WebCaptureInbox.swift
       - path: AttentionMirror/Web/WebVisitOutbox.swift
       - path: AttentionMirror/Web/WebExtensionVerification.swift
+      - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt
@@ -215,6 +216,7 @@ targets:
       - path: AttentionMirror/Web/WebCaptureInbox.swift
       - path: AttentionMirror/Web/WebVisitOutbox.swift
       - path: AttentionMirror/Web/WebExtensionVerification.swift
+      - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt

@@ -25,10 +25,19 @@
 </head>
 <body>
   <h1 id="title">Track this site</h1>
-  <p>Safari will ask “why are you opening this?” before you browse it.</p>
+  <p id="tagline">Safari will ask “why are you opening this?” before you browse it.</p>
   <button id="domain">Track the whole domain</button>
   <button id="page">Just this page</button>
   <div id="status" class="hidden"></div>
+  <!-- Chromium only (0034): pair with the Mac app's localhost bridge. Hidden
+       on Safari, where the bundled native handler needs no pairing. -->
+  <div id="pairing" class="hidden">
+    <p style="margin-top:16px">Connect to the Mac app to sync your tracked
+      sites and attempts (menu bar → “Copy browser pairing code”).</p>
+    <input id="pairCode" type="text" placeholder="Paste pairing code"
+           style="width:100%;box-sizing:border-box;border:1px solid rgba(120,120,128,0.3);border-radius:10px;padding:10px 12px;font-size:14px" />
+    <button id="pair" style="background:#5e5ce6;color:#fff">Connect</button>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>
