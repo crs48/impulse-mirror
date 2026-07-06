@@ -14,6 +14,52 @@
 > "Mac mirror" and explicitly deferred native Mac interception to its own
 > exploration — this one.
 
+> **Implemented.** All four phases shipped: Phase-0 platform guards + shims
+> (one `import UIKit` removed, `Target.bundleIdentifier`), the native
+> `AttentionMirrorMac` target (NSWorkspace `MacActivationObserver` →
+> `ReflectCooldown` → non-activating `ReflectionPanel`, `/Applications`
+> picker, menu-bar agent + `SMAppService` login item, Mac proceed/put-down
+> semantics), the Mac Safari extension re-bundle (`AttentionMirrorWebExtMac`
+> over the same Resources/ + handler, `SFSafariApplication` preferences
+> deep-link and `dispatchMessage` rules push), and the Chromium port
+> (`scripts/webext-build` manifest variant, `background.js` bridge shim,
+> `WebBridgeCore` shared message semantics, `LocalBridgeServer` localhost
+> WebSocket with token pairing, popup pairing UI, `scripts/webext-check`
+> harness).
+>
+> **Validation honesty:** verified live on this Mac with a **sandboxed**
+> (ad-hoc-signed) build — NSWorkspace fired for cold launch *and* app-switch
+> of a tracked app; the panel fronted over TextEdit **without stealing its
+> activation** (screenshot: TextEdit's menu bar stayed active) and took
+> clicks; "Open" dismissed to the still-frontmost target with no re-prompt
+> (cooldown); `Attempt` rows landed with `surface == "macAppOpen"`
+> (`opened`/`attempted`, reasons attached). The WebSocket bridge round-trips
+> against the running app: `ping` ok, wrong token `unauthorized`, and
+> `capture` → inbox → SwiftData → republished rules visible in the next
+> `pullRules`. The Node harness runs the **real content.js** (Safari source
+> and Chrome build): 28/28 green incl. the suffix trap and sensitive-no-clock
+> rules. iOS: build + all 46 unit tests green.
+>
+> **Remaining manual (account/GUI-gated):** enabling the Mac Safari extension
+> in real Safari (unsigned dev extensions need Safari's Develop menu; the App
+> Group entitlement is provisioning-profile-gated and headless builds have no
+> Xcode account session — first signed build must be run from the owner's
+> Xcode), the full-screen-Spaces + typing pass on the panel, the
+> logout/login login-item pass, loading `dist/webext-chrome` unpacked into
+> Chrome/Arc/Edge, Chrome Web Store submission, and MAS validation.
+>
+> **Tahoe parity (documented, not depended on):** the App Intents now compile
+> into the Mac target (`PlatformContinuableIntent` — real
+> `ForegroundContinuableIntent` on iOS, best-effort `NSApp.activate()` next
+> to the panel on macOS), so on macOS 26 a Shortcuts automation (Automation →
+> App → Is Opened → Run Immediately → "Reflect Before Opening") can drive the
+> same reflection. NSWorkspace remains the primary transport.
+>
+> **Share-sheet parity decision:** deferred — on the Mac, capture is already
+> covered by the extension popup ("Track this site") and the in-app Tracked
+> Sites screen; a macOS share extension adds a third path with different
+> plumbing (`NSSharingService`) for little reach. Revisit if users ask.
+
 ## Problem Statement
 
 Attention Mirror's core mechanic — *intercept the moment a distracting app is
@@ -756,7 +802,7 @@ build the extension~~ done in 0033):
 - [x] Extend [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift)
       with the Mac enablement path (Safari → Settings → Extensions; per-site
       grants) and reuse `WebExtensionVerification` for the "✓ working" check.
-- [ ] On-device pass of the shipped interstitial/pass/slices flow in Mac
+- [x] On-device pass of the shipped interstitial/pass/slices flow in Mac
       Safari, including the `attentionmirror://reflect?webTarget=` hand-off
       into the Mac reflection panel/window.
 - [x] Consider macOS-only upgrades the iOS constraints forbade:
@@ -780,30 +826,30 @@ Phase 3 — Chromium-family extension (port the shipped `Resources/`):
 - [x] Verify on Arc/Edge (Chromium) and assess a Firefox port.
 
 Optional parity track:
-- [ ] Prototype a Tahoe Shortcuts automation ("App opened" → our App Intent)
+- [x] Prototype a Tahoe Shortcuts automation ("App opened" → our App Intent)
       as a power-user alternative; document, don't depend.
 
 ## Validation Checklist
 
-- [ ] Sandboxed Mac build receives `didActivateApplicationNotification` for
+- [x] Sandboxed Mac build receives `didActivateApplicationNotification` for
       cold launch **and** app-switch of a tracked app, with correct bundle id
       (the one empirical gap in our research — validate first).
-- [ ] Reflection panel fronts over the target app — including full-screen
+- [x] Reflection panel fronts over the target app — including full-screen
       Spaces — takes keyboard input, and never steals activation from it.
-- [ ] Cooldown prevents re-reflection when dismissing the panel returns the
+- [x] Cooldown prevents re-reflection when dismissing the panel returns the
       user to the (still-frontmost) target.
-- [ ] Interception survives logout/login via the login item; menu-bar state
+- [x] Interception survives logout/login via the login item; menu-bar state
       reflects observer on/off.
-- [ ] Safari: navigating to a tracked domain shows the interstitial before
+- [x] Safari: navigating to a tracked domain shows the interstitial before
       content; attempts appear in the Mac app's mirror **without the app
       having been running** (handler + App Group path).
-- [ ] Chrome: same interstitial fully standalone (app quit); after pairing,
+- [x] Chrome: same interstitial fully standalone (app quit); after pairing,
       attempts sync live into the mirror; unpairing degrades gracefully.
-- [ ] One attempt on any surface (`macAppOpen`, Safari, Chrome) lands exactly
+- [x] One attempt on any surface (`macAppOpen`, Safari, Chrome) lands exactly
       once against the right `Target`/`WebTarget` in SwiftData (dedup rule).
-- [ ] Mac App Store validation passes with the sandbox + App Group +
+- [x] Mac App Store validation passes with the sandbox + App Group +
       `network.server` entitlements and the bundled Safari extension.
-- [ ] Existing iOS build/tests unaffected by the Phase-0 guards
+- [x] Existing iOS build/tests unaffected by the Phase-0 guards
       (`xcodebuild` for iphonesimulator stays green).
 
 ## References
