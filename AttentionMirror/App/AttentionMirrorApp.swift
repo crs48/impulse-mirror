@@ -71,6 +71,26 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
                     }
+                    // 0033 — seed a tracked web rule (domain + a page-scoped one) and
+                    // publish to the App Group, so the Safari-extension flow can be
+                    // exercised in the Simulator without tapping through capture first.
+                    if ProcessInfo.processInfo.arguments.contains("-previewWebTracking") {
+                        let ctx = AppDatabase.shared.context
+                        if WebTargetStore.shared.all().isEmpty {
+                            ctx.insert(WebTarget(host: "example.com", displayName: "example.com"))
+                            ctx.insert(WebTarget(host: "example.org", displayName: "example.org",
+                                                 matchScope: WebMatchScope.page, path: "/tracked",
+                                                 sortOrder: 1))
+                            try? ctx.save()
+                        }
+                        WebRulesPublisher.publish()
+                        if ProcessInfo.processInfo.arguments.contains("-previewWebReflection"),
+                           let first = WebTargetStore.shared.all().first {
+                            ReflectionRouter.shared.beginWeb(targetId: first.id,
+                                                             returnURL: URL(string: "https://\(first.host)/feed"),
+                                                             surface: "preview")
+                        }
+                    }
                     #endif
                 }
                 // Onboarding is disabled for now (internal tool) — the app drops
