@@ -13,8 +13,29 @@ enum DeepLinkRouter {
     static func handle(_ url: URL) {
         guard url.scheme == "attentionmirror",
               url.host == "reflect",
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let targetParam = components.queryItems?.first(where: { $0.name == "target" })?.value,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return }
+
+        // 0033 — the Safari-extension seam: `?webTarget=<uuid>&url=<page>`. Only
+        // ever fired by an explicit user tap on the interstitial, so unconditional
+        // foregrounding is correct here (no automation loop to break). The web
+        // grace store is the cooldown: an active pass/bounce swallows a re-entry.
+        if let webParam = components.queryItems?.first(where: { $0.name == "webTarget" })?.value {
+            guard let webId = UUID(uuidString: webParam),
+                  WebTargetStore.shared.target(id: webId) != nil,
+                  WebGrace.shouldReflect(webId)
+            else { return }
+            WebGrace.stampBounce(webId)   // a second tap within the minute is a re-entry, not a new reach
+            let returnURL = components.queryItems?
+                .first(where: { $0.name == "url" })?.value
+                .flatMap(URL.init(string:))
+                .flatMap { $0.scheme == "https" || $0.scheme == "http" ? $0 : nil }
+            ReflectionRouter.shared.beginWeb(targetId: webId, returnURL: returnURL,
+                                             startedAt: Date(), surface: "safariExt")
+            return
+        }
+
+        guard let targetParam = components.queryItems?.first(where: { $0.name == "target" })?.value,
               let targetId = UUID(uuidString: targetParam),
               TargetStore.shared.target(id: targetId) != nil,
               ReflectCooldown.shouldReflect(targetId)   // skip a re-entry within the window
