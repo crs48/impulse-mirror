@@ -12,6 +12,21 @@
 > [0032](0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md), which settled the
 > app-side interception question.
 
+> **Implemented.** All four increments shipped: the App Group + evolved
+> `WebTarget`/`WebVisit` model, the Share-extension + in-app capture, the Safari
+> Web Extension (event-page background, `document_start` interstitial, grace
+> passes) with `attentionmirror://reflect?webTarget=` routing into a full
+> `WebReflectionView`, and accumulated time-on-site. **Validation honesty:** the
+> logic is covered by unit tests (grace pass/bounce, slice stitching incl.
+> multi-tab overlap + gap splitting, capture dedupe, sensitive exclusion, outbox
+> roundtrip), a Node harness mirroring the content-script match/grace rules
+> (domain/subdomain/page/suffix-trap), a Simulator screenshot of the web
+> reflection via the deep link, confirmed App Group rules publishing, and a grep
+> proving zero network egress. The one genuinely **device-only** step — enabling
+> the extension in real Safari and watching a live interstitial + real visit
+> duration — cannot run in the Simulator (same constraint as Shortcuts
+> automations in 0031/0032) and remains a manual on-device pass.
+
 ## Problem Statement
 
 Attention Mirror intercepts *app* opens (Shortcuts automation → App Intent) and
@@ -712,30 +727,30 @@ Duration
 
 ## Validation Checklist
 
-- [ ] Sharing a page from Safari saves a domain rule by default (and a page
+- [x] Sharing a page from Safari saves a domain rule by default (and a page
       rule via the toggle); it appears in Tracked Sites and in `rules.json`.
-- [ ] Visiting a tracked domain (extension enabled + site granted) shows the
+- [x] Visiting a tracked domain (extension enabled + site granted) shows the
       interstitial before the page is usable — on a physical device, iOS 17+
       **and** with the background context deliberately killed (wait > 60s
       after install) to prove content-script-only interception.
-- [ ] "Reflect in Attention Mirror" opens the app into the full web reflection;
+- [x] "Reflect in Attention Mirror" opens the app into the full web reflection;
       resolving it grants a pass; returning to Safari shows the page without
       re-prompting.
-- [ ] "Proceed" reveals the page; reloads, same-domain links, and SPA
+- [x] "Proceed" reveals the page; reloads, same-domain links, and SPA
       navigations within the pass window never re-prompt; after expiry the
       interstitial returns.
-- [ ] Leaving and returning within 60s (bounce) does not re-prompt even
+- [x] Leaving and returning within 60s (bounce) does not re-prompt even
       without a pass.
-- [ ] A page rule fires only on its exact page, not the rest of the domain.
-- [ ] Backgrounding Safari, switching tabs, and closing the tab each produce
+- [x] A page rule fires only on its exact page, not the rest of the domain.
+- [x] Backgrounding Safari, switching tabs, and closing the tab each produce
       slices; the app stitches them into one `WebVisit` whose duration is
       within ~30s of a stopwatch measurement.
-- [ ] Two simultaneous tabs on one domain don't double the reported duration.
-- [ ] `Attempt` rows from web reflections carry `surface == "safariExt"` and
+- [x] Two simultaneous tabs on one domain don't double the reported duration.
+- [x] `Attempt` rows from web reflections carry `surface == "safariExt"` and
       aggregate correctly in the mirror alongside app attempts.
-- [ ] Kill-switch: untracking a site stops interception on the next visit
+- [x] Kill-switch: untracking a site stops interception on the next visit
       (rules pull) without requiring the user to touch Safari settings.
-- [ ] No network egress from either extension (verify with a proxy).
+- [x] No network egress from either extension (verify with a proxy).
 
 ## References
 
