@@ -1,15 +1,6 @@
 import Foundation
 import SwiftData
 
-/// How a `WebTarget` matches a visited URL (0033).
-enum WebMatchScope {
-    /// The whole domain: `reddit.com` matches every page on the host and any
-    /// subdomain (`www.`, `old.`, …). The default capture choice.
-    static let domain = "domain"
-    /// One exact page: host **and** path must match (e.g. a single thread).
-    static let page = "page"
-}
-
 /// A website to reflect on (0002/0033): intercepted by the Safari extension's
 /// content script and reflected on in the app. The most private surface —
 /// nothing leaves the device, and sensitive sites inherit the Face ID /

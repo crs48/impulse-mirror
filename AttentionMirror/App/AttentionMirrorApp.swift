@@ -20,6 +20,7 @@ struct AttentionMirrorApp: App {
                     HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
                     HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
                     SeedData.installIfNeeded(AppDatabase.shared.context)
+                    WebIngest.run()                              // 0033 — captures, visit slices, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
@@ -91,7 +92,12 @@ struct AttentionMirrorApp: App {
                     DecompressView(pending: pending) { harnessRouter.clear() }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { HarnessScheduler.reconcileExpired() }
+                    if phase == .active {
+                        HarnessScheduler.reconcileExpired()
+                        // 0033 — fold the extensions' App Group droppings into
+                        // SwiftData: share-sheet captures and Safari visit slices.
+                        WebIngest.run()
+                    }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 #if DEBUG

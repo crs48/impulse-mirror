@@ -26,6 +26,8 @@ targets:
     dependencies:
       - target: HarnessWidget
         embed: true
+      - target: AttentionMirrorShare
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
@@ -82,6 +84,38 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.tests
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1"
+
+  # 0033 — the share-sheet capture path ("Track in Attention Mirror"): saves the
+  # shared page's domain (or exact page) to the App Group inbox; the app ingests
+  # on foreground. Shares the SwiftData-free Web/ plumbing files with the app.
+  AttentionMirrorShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AttentionMirrorShare
+        excludes:
+          - "*.entitlements"
+      - path: AttentionMirror/Web/AppGroup.swift
+      - path: AttentionMirror/Web/WebCaptureInbox.swift
+      - path: AttentionMirror/Web/WebMatchScope.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.Share
+        CODE_SIGN_ENTITLEMENTS: AttentionMirrorShare/Share.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: AttentionMirrorShare/Info.plist
+      properties:
+        CFBundleDisplayName: Attention Mirror
+        # Must match the app's version strings exactly (ITMS-90473).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
 
   # 0029 — the widget extension exists only to host the harness Live Activity
   # (a Live Activity's ActivityConfiguration can't live in the app target). It

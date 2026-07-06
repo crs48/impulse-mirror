@@ -683,9 +683,9 @@ Foundations
       web-reflection resolve.
 
 Capture
-- [ ] `AttentionMirrorShare` target: share-sheet UI with "Track domain"
+- [x] `AttentionMirrorShare` target: share-sheet UI with "Track domain"
       (default) / "Just this page", writing to the capture inbox.
-- [ ] App-side inbox ingestion on foreground → `WebTarget` rows (dedupe by
+- [x] App-side inbox ingestion on foreground → `WebTarget` rows (dedupe by
       host+path+scope).
 
 Intercept + reflect
