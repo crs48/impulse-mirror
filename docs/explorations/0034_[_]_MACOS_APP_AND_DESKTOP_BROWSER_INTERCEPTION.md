@@ -4,9 +4,12 @@
 > specifically whether macOS supports the Shortcuts-style app tracking the iOS
 > product is built on, and what a Mac version needs, including Safari and
 > Chrome extensions that intercept opening a given web page or domain.
-> Companion to the concurrent **iOS Safari extension** exploration (web
-> interception on iPhone) and successor to the unmerged multiplatform draft
-> on branch `claude/loving-ardinghelli-f4b01d`
+> Builds directly on
+> [0033 — Safari extension domain tracking](0033_[x]_SAFARI_EXTENSION_DOMAIN_TRACKING.md)
+> (**shipped**: the iOS Safari Web Extension, the project's first App Group,
+> and the whole web-tracking pipeline now exist in the repo — the Mac browser
+> story below is a port of that code, not a greenfield build), and succeeds
+> the unmerged multiplatform draft on branch `claude/loving-ardinghelli-f4b01d`
 > (`0030_[_]_MULTIPLATFORM_IPAD_AND_MAC.md`), which scoped iPad + a
 > "Mac mirror" and explicitly deferred native Mac interception to its own
 > exploration — this one.
@@ -24,7 +27,9 @@ offers exactly two seams and no more). The ask now:
 2. On the Mac, much of the "distracting app" surface is really the
    **browser** — so the Mac product also wants **Safari and Chrome
    extensions** that notice when you open a given web page or domain and
-   interpose the same reflection.
+   interpose the same reflection. Since 0033 shipped, this half has a running
+   start: the extension (interstitial, grace passes, time-on-site slices) and
+   the app-side ingestion pipeline already exist for iOS Safari.
 
 ## Executive Summary
 
@@ -55,15 +60,22 @@ trigger with Run Immediately**, and our App Intents layer already compiles on
 macOS 13+. But it's strictly optional on Mac — NSWorkspace observation is
 older, more reliable, and setup-free.
 
-For the browser: **one shared WebExtension codebase** covers both browsers,
-with two different native bridges. Safari's extension ships *inside* the Mac
-app (Mac App Store only — which forces the distribution decision),
-exchanging messages with a bundled native handler over an App Group. Chrome
-(and Arc/Edge/Firefox) can't cleanly use native messaging from a sandboxed
-MAS app, so the Chromium extension runs **self-contained** (interstitial +
-its own storage, the LeechBlock/Intention model) and syncs to the Mac app via
-an optional **localhost WebSocket bridge** — degrading gracefully to
-extension-only when the app isn't running.
+For the browser: **the shared WebExtension already exists.** 0033 shipped
+[`AttentionMirrorWebExt/`](../../AttentionMirrorWebExt) — a content-script
+interstitial at `document_start`, pass/bounce grace logic, visible-time
+slices, an event-page background relay, and a `SafariWebExtensionHandler`
+bridging the App Group. Its design choices (interception in the content
+script, never in background listeners; accumulate-and-flush durations;
+extension pulls rules, app owns SwiftData) were forced by iOS but happen to
+be exactly what Chrome portability and Mac Safari want too. The Mac work is
+**re-bundling, not rebuilding**: Safari-on-Mac gets the same extension inside
+the Mac app (Mac App Store only — which forces the distribution decision),
+same handler, same App Group. Chrome (and Arc/Edge/Firefox) can't cleanly use
+native messaging from a sandboxed MAS app, so the Chromium port runs
+**self-contained** (the interstitial + `storage.local` already work that way,
+the LeechBlock/Intention model) and syncs to the Mac app via an optional
+**localhost WebSocket bridge** — degrading gracefully to extension-only when
+the app isn't running.
 
 Codebase-wise the port is real but bounded: the audit found **~78 of 100
 Swift files are pure SwiftUI/SwiftData/Foundation and compile on macOS
@@ -88,19 +100,58 @@ Live Activity to compile out.
   meaningless there (those apps don't exist on Mac); the Mac equivalent of
   "Open" is *dismiss the overlay* (the app is already running behind it).
 - [`AttentionMirror/App/DeepLinkRouter.swift`](../../AttentionMirror/App/DeepLinkRouter.swift)
-  — `attentionmirror://reflect?target=…`; explicitly the website/extension
-  seam. Custom URL schemes work on macOS via `CFBundleURLTypes`, and this is
-  also how a Safari extension handler *launches* the Mac app.
+  — `attentionmirror://reflect?target=…` **and, since 0033,
+  `?webTarget=<uuid>&url=…`** (routing into `WebReflectionView` with
+  `surface: "safariExt"`). Custom URL schemes work on macOS via
+  `CFBundleURLTypes`, and this is also how a Safari extension handler
+  *launches* the Mac app.
 - [`AttentionMirror/Core/TargetStore.swift`](../../AttentionMirror/Core/TargetStore.swift)
   + [`AttentionMirror/Model/`](../../AttentionMirror/Model) — `Target` is
   keyed by name + `urlScheme`; a Mac target needs a **`bundleIdentifier`**
-  field. Crucially, [`Model/WebTarget.swift`](../../AttentionMirror/Model/WebTarget.swift)
-  is already **host-based** — it is the natural shared key for both browser
-  extensions and the iOS mindful browser.
+  field.
 - [`AttentionMirror/Reflection/`](../../AttentionMirror/Reflection) +
   [`AttentionMirror/Chat/`](../../AttentionMirror/Chat) — the full reflection
   experience. All SwiftUI, all portable; what changes on Mac is the
   *container* (panel/window instead of `fullScreenCover`).
+
+### The shipped web-interception stack (0033) — what the Mac port inherits
+
+0033 landed the entire browser half of this exploration for iOS Safari; every
+piece below was written under constraints (dead background contexts, no
+cross-process SwiftData, pull-based rules) that make it Mac- and
+Chrome-portable by construction:
+
+- [`AttentionMirrorWebExt/`](../../AttentionMirrorWebExt) — the Safari Web
+  Extension target: MV3 manifest (event-page `"scripts"` background, **not**
+  `service_worker`), [`content.js`](../../AttentionMirrorWebExt/Resources/content.js)
+  (~210 lines: rule matching, pass/bounce grace, full-viewport interstitial at
+  `document_start`, visible-time slices), a stateless
+  [`background.js`](../../AttentionMirrorWebExt/Resources/background.js)
+  relay, a popup ("track this site"), and
+  [`SafariWebExtensionHandler.swift`](../../AttentionMirrorWebExt/SafariWebExtensionHandler.swift)
+  (pullRules / proceed / slice → App Group).
+- [`AttentionMirrorShare/`](../../AttentionMirrorShare) — share-sheet capture
+  ("track domain / just this page") into the App Group inbox.
+- [`AttentionMirror/Web/`](../../AttentionMirror/Web) — the app-side pipeline:
+  [`AppGroup.swift`](../../AttentionMirror/Web/AppGroup.swift)
+  (`group.com.attentionmirror.shared` — the project's first App Group),
+  `WebRulesPublisher` (rules.json out), `WebVisitOutbox` + `WebIngest`
+  (slices in → stitched `WebVisit` rows, multi-tab overlap merged),
+  `WebCaptureInbox`, `WebGrace` (pass/bounce, suite-backed), `WebTargetStore`,
+  `WebMatchScope`, `WebExtensionVerification` (the "✓ working" check).
+- Model layer: `WebTarget` grew `matchScope` (domain|page), `path`,
+  `isTracked`, `sortOrder`; new [`WebVisit`](../../AttentionMirror/Model/WebVisit.swift);
+  `Attempt.surface = "safariExt"`. UI:
+  [`TrackedSitesView`](../../AttentionMirror/Targets/TrackedSitesView.swift),
+  [`WebReflectionView`](../../AttentionMirror/Reflection/WebReflectionView.swift),
+  [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift).
+- Tests: unit coverage for grace/stitching/dedupe **plus a Node harness
+  mirroring the content-script match/grace rules** — reusable as-is for the
+  Chromium port.
+
+What this means for this doc: the browser phases below shrink from "design
+and build an extension" to "**bundle the shipped extension into the Mac app,
+and port its Resources/ to Chromium with a different bridge**".
 
 ### Portability audit (verified by grep + reading call sites)
 
@@ -120,6 +171,12 @@ Live Activity to compile out.
   transport question (Shortcuts or Screen Time shield; nothing else). Its
   iOS-only "no foreground-app visibility" finding is precisely what flips on
   macOS.
+- [0033](0033_[x]_SAFARI_EXTENSION_DOMAIN_TRACKING.md) (**shipped**) built the
+  iOS Safari extension + web pipeline this doc's browser phases extend to
+  desktop. Its four platform facts (no auto-launch without a gesture, dead
+  service workers, best-effort close events, App-Group-only sharing) were
+  iOS-specific, but the architecture they forced is what we want on desktop
+  anyway.
 - The unmerged `0030_[_]_MULTIPLATFORM_IPAD_AND_MAC.md` (branch
   `claude/loving-ardinghelli-f4b01d`) laddered iPad → "Designed for iPad" Mac
   mirror → native Mac interception, and identified the ActivityKit-on-Mac
@@ -263,9 +320,17 @@ Live Activity to compile out.
   installer; Freedom bypasses extensions with a local proxy (non-MAS);
   LeechBlock/Intention are pure extensions. **Nobody fights the MAS+Chrome
   native-messaging fight.**
-- **Shared codebase:** `xcrun safari-web-extension-converter` wraps a
-  standard MV3 extension for Safari; keep call sites shared and branch only
-  on (a) interstitial transport and (b) native bridge
+- **Shared codebase:** confirmed in practice by 0033 — the shipped
+  extension is a standard MV3 WebExtension. Its content-script interstitial
+  (chosen on iOS because background contexts die) conveniently sidesteps the
+  Safari-vs-Chrome interstitial divergence entirely: it needs no DNR
+  redirect and no `tabs.update`, so the same `content.js` runs everywhere.
+  The remaining per-browser branches are just (a) the **background
+  declaration** — the shipped manifest uses the event-page `"scripts"` form
+  (required on iOS, fine on Mac Safari), while Chrome MV3 mandates
+  `"service_worker"`, so the Chromium build needs a manifest variant — and
+  (b) the **native bridge** (`sendNativeMessage` → handler on Safari;
+  localhost/extension-only on Chromium)
   ([packaging](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari)).
 
 ## Key Findings
@@ -290,8 +355,10 @@ Live Activity to compile out.
    as a power-user extra at most.
 5. **On the Mac, domains matter more than apps.** Instagram/TikTok/X have no
    Mac apps — the distraction surface is the browser. The browser extensions
-   aren't an add-on to the Mac product; they're **half of it**. `WebTarget`
-   (host-based) is already the right shared key.
+   aren't an add-on to the Mac product; they're **half of it** — and since
+   0033 shipped, that half already exists as code: `WebTarget`
+   (`matchScope`/`path`) is the shared rule key, and the extension +
+   ingestion pipeline just need a second platform to run on.
 6. **Safari's extension model forces Mac App Store distribution** (Safari Web
    Extensions can't ship Developer-ID), and MAS sandboxing in turn forces the
    Chromium bridge to be localhost-WebSocket (or extension-only) rather than
@@ -355,10 +422,10 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    subgraph EXT["Shared WebExtension (MV3)"]
-      BG["background.js<br/>webNavigation.onCommitted<br/>domain match"]
-      INT["interstitial.html<br/>reflect UI (self-contained)"]
-      BG --> INT
+    subgraph EXT["Shared WebExtension (shipped in 0033)"]
+      CS["content.js (document_start)<br/>rule match · pass/bounce ·<br/>interstitial overlay · visit slices"]
+      BG["background.js<br/>stateless relay + rules pull"]
+      CS --> BG
     end
 
     subgraph SAFARI["Safari path (bundled in MAS app)"]
@@ -369,13 +436,13 @@ flowchart LR
 
     subgraph CHROME["Chromium path (Web Store)"]
       WS["localhost WebSocket<br/>127.0.0.1 + pairing token"]
-      LOCAL[("extension storage<br/>works offline from app")]
+      LOCAL[("storage.local<br/>rules + passes + slices<br/>(already how 0033 works)")]
     end
 
     APP["Attention Mirror.app<br/>(menu-bar agent, SwiftData)"]
 
     BG -->|"sendNativeMessage"| H
-    H -->|"attentionmirror:// wake"| APP
+    CS -->|"'Reflect' tap →<br/>attentionmirror://reflect?webTarget=…"| APP
     AG --- APP
     BG -.->|"if app running"| WS
     WS --- APP
@@ -392,7 +459,10 @@ flowchart LR
 The graceful-degradation rule that falls out: **the Chromium extension must
 deliver the full interstitial reflection standalone** (local storage of
 targets + attempt log), and *sync* attempts/config to the Mac app whenever
-the WebSocket is up. Safari gets the richer wiring for free because the
+the WebSocket is up. The shipped `content.js` already operates this way — it
+prompts from `storage.local` alone and treats the background/native side as
+an eventually-reachable outbox — so the Chromium port is mostly a bridge
+swap in `background.js`. Safari gets the richer wiring for free because the
 handler and App Group always exist.
 
 ### Distribution
@@ -430,34 +500,34 @@ sequenceDiagram
     end
 ```
 
-Browser flow (Safari shown; Chromium identical until the bridge):
+Browser flow — this is the **shipped 0033 flow**, unchanged on Mac Safari;
+Chromium differs only at the bridge (dashed step):
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant B as Safari
-    participant E as Extension background script
-    participant I as interstitial.html
-    participant H as SafariWebExtensionHandler
+    participant CS as content.js (document_start)
+    participant BG as background.js
+    participant H as SafariWebExtensionHandler<br/>(Chromium: WS bridge / storage-only)
     participant AM as Attention Mirror.app
 
-    U->>B: navigates to instagram.com
-    B->>E: webNavigation.onCommitted
-    E->>E: host matches WebTarget? cooldown?
-    E->>B: tabs.update → interstitial.html?target=…
-    I->>U: reflect (reasons, breather) — self-contained
-    alt Proceed
-        U->>I: "Continue to instagram.com"
-        I->>E: allow host for N minutes (session grant)
-        E->>B: tabs.update → original URL
-    else Never mind
-        U->>I: "Never mind"
-        I->>B: close tab / back
+    U->>CS: navigates to reddit.com (tracked)
+    CS->>CS: rules + passes from storage.local<br/>no pass → interstitial overlay covers page
+    alt taps "Reflect in Attention Mirror"
+        U->>AM: attentionmirror://reflect?webTarget=… (the user gesture)
+        AM->>AM: WebReflectionView; on resolve grant pass via WebGrace
+        U->>CS: returns — pass active, page reveals
+    else taps "Proceed"
+        CS->>BG: proceed(rule) → pass = now + 10m
+        CS->>CS: remove overlay, start visible-time clock
     end
-    E->>H: sendNativeMessage(attempt log)
-    H->>H: write to App Group store
-    H-->>AM: attentionmirror:// wake (only if deep reflection requested)
-    AM->>AM: reconcile App Group → SwiftData mirror
+    loop while browsing
+        CS->>BG: flush slice (hidden / pagehide / 30s heartbeat)
+        BG->>H: sendNativeMessage(slice) — Chromium: WS if paired, else storage
+        H->>H: append to App Group visits outbox
+    end
+    U->>AM: later opens the app
+    AM->>AM: WebIngest stitches slices → WebVisit rows → mirror
 ```
 
 **Components:**
@@ -473,14 +543,18 @@ sequenceDiagram
 3. **`ReflectionPanel`** — non-activating floating NSPanel hosting the
    existing `ReflectionContainer` SwiftUI tree (replaces `fullScreenCover`
    on macOS).
-4. **Shared WebExtension** (one MV3 codebase): domain matching against the
-   `WebTarget` list, self-contained interstitial, per-host session grants
-   mirroring `ReflectCooldown`.
-5. **Safari packaging**: extension target bundled in the Mac app,
-   `SafariWebExtensionHandler` + App Group for config/attempt exchange.
-6. **Chromium packaging**: Web Store listing, extension-only by default,
-   optional localhost WebSocket pairing to the Mac app for config push +
-   live attempt sync.
+4. **Shared WebExtension** — the shipped
+   [`AttentionMirrorWebExt/Resources/`](../../AttentionMirrorWebExt/Resources)
+   as-is: content-script interstitial, pass/bounce grace, visit slices.
+5. **Safari packaging** — a second (macOS) web-extension target over the
+   same `Resources/` + the same
+   [`SafariWebExtensionHandler`](../../AttentionMirrorWebExt/SafariWebExtensionHandler.swift)
+   and App Group; [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift)
+   grows Mac enablement copy (Safari → Settings → Extensions).
+6. **Chromium packaging**: Web Store listing built from the same
+   `Resources/` with a manifest variant (`service_worker` background),
+   extension-only by default, optional localhost WebSocket pairing to the
+   Mac app for rules push + live slice sync.
 
 ## Example Code
 
@@ -556,52 +630,35 @@ final class ReflectionPanel: NSPanel {
 #endif
 ```
 
-**3. Shared extension background script** — one file for Safari and Chrome;
-only the interstitial transport is identical, the bridge branches:
+**3. The browser side is already written** — see the shipped
+[`content.js`](../../AttentionMirrorWebExt/Resources/content.js) (interstitial,
+grace, slices), [`background.js`](../../AttentionMirrorWebExt/Resources/background.js)
+(stateless relay + rules pull), and
+[`SafariWebExtensionHandler.swift`](../../AttentionMirrorWebExt/SafariWebExtensionHandler.swift)
+(pullRules / proceed / slice → App Group). On Mac Safari they run unchanged;
+this doc adds no new extension code for that path.
 
-```javascript
-// background.js (MV3; declared as both "scripts" and "service_worker")
-const b = globalThis.browser ?? globalThis.chrome;
+**4. The Chromium port** is a manifest variant plus a bridge swap in
+`background.js` — `content.js` doesn't change:
 
-b.webNavigation.onCommitted.addListener(async ({ tabId, url, frameId }) => {
-  if (frameId !== 0) return;
-  const host = new URL(url).hostname.replace(/^www\./, "");
-  const { targets = [], grants = {} } = await b.storage.local.get(["targets", "grants"]);
-  if (!targets.includes(host)) return;
-  if ((grants[host] ?? 0) > Date.now()) return;          // session grant = cooldown
-
-  // Safari blocks DNR redirects to extension pages — tabs.update works in both.
-  const interstitial = b.runtime.getURL(
-    `interstitial.html?to=${encodeURIComponent(url)}&host=${host}`);
-  b.tabs.update(tabId, { url: interstitial });
-});
-
-// Attempt logging: Safari → bundled native handler; Chromium → WS if paired.
-async function logAttempt(attempt) {
-  try {
-    await b.runtime.sendNativeMessage("app.attentionmirror", attempt); // Safari
-  } catch {
-    sendOverLocalSocketIfPaired(attempt);                              // Chromium
-  }
-}
+```jsonc
+// manifest.chrome.json — same fields as the shipped manifest except:
+// Chrome MV3 rejects the event-page "scripts" form Safari/iOS requires,
+// so a small build step emits both variants from one source manifest.
+"background": { "service_worker": "background.js" }
 ```
 
-**4. Safari's native handler** — spawned on demand, no running app required:
-
-```swift
-import SafariServices
-
-final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
-    func beginRequest(with context: NSExtensionContext) {
-        let item = context.inputItems.first as? NSExtensionItem
-        let message = item?.userInfo?[SFExtensionMessageKey]
-        // Persist to the App Group store; the main app reconciles into SwiftData.
-        AppGroupStore.appendAttempt(message)
-
-        let response = NSExtensionItem()
-        response.userInfo = [SFExtensionMessageKey: ["ok": true]]
-        context.completeRequest(returningItems: [response])
-    }
+```javascript
+// background.js — bridge shim: Safari has sendNativeMessage to the bundled
+// handler; Chromium falls back to the paired localhost bridge, and failing
+// that leaves everything in storage.local (extension-only mode — the shipped
+// content.js already prompts from storage.local alone, so nothing degrades).
+async function toNative(msg) {
+  try {
+    return await browser.runtime.sendNativeMessage("app", msg);   // Safari
+  } catch {
+    return await overLocalSocketIfPaired(msg);                    // Chromium, may no-op
+  }
 }
 ```
 
@@ -622,10 +679,23 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
   hand-off (app shows code → extension options page). Any local process can
   attempt the socket — design the protocol so the extension only *sends*
   attempts and *receives* the target list, never secrets.
-- **Two attempt stores to reconcile.** Extension-local logs (Chromium
-  offline case) and App Group logs (Safari) must merge into SwiftData
-  without double-counting — `Attempt.surface` plus a client-generated UUID
-  per attempt should be enough, but the dedup rule needs writing.
+- **Chromium's offline store still needs a merge path.** 0033 already solved
+  Safari-side reconciliation (`WebVisitOutbox` → `WebIngest` stitching with
+  multi-tab overlap handling and capture dedupe) — the open piece is only the
+  Chromium extension-local backlog syncing over the WebSocket later:
+  slices/attempts need client-generated IDs so a reconnect replay can't
+  double-count against what Safari or the app already logged.
+- **App Group identity on macOS.** 0033's `group.com.attentionmirror.shared`
+  is the iOS convention; macOS App Groups have historically required a
+  Team-ID prefix, and Xcode 15+/notarization rules around `group.*`
+  identifiers on macOS have shifted. Verify early that the *same* group ID
+  can be provisioned for the Mac app + its Safari extension — if not, the
+  suite name in [`Web/AppGroup.swift`](../../AttentionMirror/Web/AppGroup.swift)
+  needs a per-platform switch.
+- **Manifest divergence needs a build step.** The shipped manifest's
+  event-page background (required on iOS) is rejected by Chrome MV3, which
+  mandates `service_worker`. One source manifest → two emitted variants; do
+  it in `scripts/` at build time rather than hand-maintaining two files.
 - **Data continuity across devices.** A Mac app makes CloudKit sync (README:
   deferred) near-mandatory — the mirror's whole point is one coherent
   picture of your attention. Scope it with, not after, the Mac MVP.
@@ -636,8 +706,6 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 - **Menu-bar agent lifecycle.** Login-item (`SMAppService`) + user expectation
   management: the observer only runs while the agent does; quitting the app
   silently disables interception. Needs a menu-bar state glyph.
-- **Numbering collision:** a concurrent exploration (iOS Safari extension) is
-  in flight; if it also claims 0033, renumber per repo convention.
 - **Review risk is low but non-zero.** one sec and Jomo prove the category on
   MAS; our overlay panel is milder than their blocking. Still, first
   submission of an app that draws over other apps may draw reviewer
@@ -676,23 +744,39 @@ Phase 1 — the Mac app with app interception (the core ask):
 - [ ] "Proceed"/"Never mind" semantics for Mac (dismiss vs move focus away);
       copy that owns the reactive (post-open) framing.
 
-Phase 2 — Safari extension (coordinate with the concurrent iOS Safari
-exploration; share the WebExtension source):
-- [ ] Create the shared MV3 WebExtension (background script, interstitial,
-      options page) with dual `"scripts"`/`"service_worker"` background.
-- [ ] Bundle as a Safari Web Extension target in the Mac app;
-      `SafariWebExtensionHandler` + App Group attempt store.
-- [ ] Sync `WebTarget` list app → extension (dispatchMessage / App Group
-      poll); attempts extension → app.
-- [ ] Interstitial = `tabs.update` (no DNR redirect on Safari); per-host
-      session grants mirroring `ReflectCooldown`.
+Phase 2 — Safari on Mac (re-bundle the shipped 0033 extension; ~~design and
+build the extension~~ done in 0033):
+- [ ] Add a macOS web-extension target to [`project.yml`](../../project.yml)
+      over the same [`AttentionMirrorWebExt/Resources/`](../../AttentionMirrorWebExt/Resources)
+      and [`SafariWebExtensionHandler.swift`](../../AttentionMirrorWebExt/SafariWebExtensionHandler.swift)
+      (version lockstep with the Mac app, ITMS-90473).
+- [ ] Verify the App Group (`group.com.attentionmirror.shared`) provisions
+      identically on macOS for app + extension (see risk); wire the Mac app's
+      `WebRulesPublisher`/`WebIngest` — the code is already cross-platform.
+- [ ] Extend [`SafariSetupView`](../../AttentionMirror/Help/SafariSetupView.swift)
+      with the Mac enablement path (Safari → Settings → Extensions; per-site
+      grants) and reuse `WebExtensionVerification` for the "✓ working" check.
+- [ ] On-device pass of the shipped interstitial/pass/slices flow in Mac
+      Safari, including the `attentionmirror://reflect?webTarget=` hand-off
+      into the Mac reflection panel/window.
+- [ ] Consider macOS-only upgrades the iOS constraints forbade:
+      `SFSafariApplication.dispatchMessage` (app → extension push — macOS
+      only) to replace pull-only rules sync, and Mac Share-sheet capture
+      parity for [`AttentionMirrorShare`](../../AttentionMirrorShare).
 
-Phase 3 — Chromium-family extension:
-- [ ] Ship the same extension to the Chrome Web Store, self-contained
-      (local targets + attempt log, LeechBlock-style interstitial).
+Phase 3 — Chromium-family extension (port the shipped `Resources/`):
+- [ ] Manifest build step emitting the Chrome variant
+      (`"service_worker"` background; the shipped event-page form is
+      iOS/Safari-only) from one source manifest.
+- [ ] Bridge shim in `background.js`: `sendNativeMessage` → localhost
+      WebSocket fallback → `storage.local`-only (the shipped `content.js`
+      already runs standalone).
+- [ ] Reuse the 0033 Node harness to cover the Chrome build's match/grace
+      behavior.
+- [ ] Ship to the Chrome Web Store, self-contained by default.
 - [ ] Optional localhost WebSocket bridge in the Mac app
       (`com.apple.security.network.server`) with token pairing; extension
-      syncs config + attempts when connected.
+      syncs rules + slices when connected, with replay-safe IDs.
 - [ ] Verify on Arc/Edge (Chromium) and assess a Firefox port.
 
 Optional parity track:
@@ -728,9 +812,11 @@ Optional parity track:
 - [`project.yml`](../../project.yml) — iOS-only target definition today
 - [`AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) — iOS interception intent
 - [`AttentionMirror/Core/ReflectCooldown.swift`](../../AttentionMirror/Core/ReflectCooldown.swift) — transport-agnostic loop-breaker
-- [`AttentionMirror/Model/WebTarget.swift`](../../AttentionMirror/Model/WebTarget.swift) — host-based web targets (the extension key)
-- [`AttentionMirror/App/DeepLinkRouter.swift`](../../AttentionMirror/App/DeepLinkRouter.swift) — `attentionmirror://` seam
-- Prior explorations: [0032 — App-open interception architectures](0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md);
+- [`AttentionMirror/Model/WebTarget.swift`](../../AttentionMirror/Model/WebTarget.swift) — web rules (`matchScope`/`path`, the extension key)
+- [`AttentionMirror/App/DeepLinkRouter.swift`](../../AttentionMirror/App/DeepLinkRouter.swift) — `attentionmirror://` seam (`target=` and `webTarget=`)
+- [`AttentionMirrorWebExt/`](../../AttentionMirrorWebExt) + [`AttentionMirror/Web/`](../../AttentionMirror/Web) — the shipped 0033 extension + pipeline this doc re-bundles
+- Prior explorations: [0033 — Safari extension domain tracking](0033_[x]_SAFARI_EXTENSION_DOMAIN_TRACKING.md) (**shipped**; the browser half's foundation);
+  [0032 — App-open interception architectures](0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md);
   unmerged `0030_[_]_MULTIPLATFORM_IPAD_AND_MAC.md` on `claude/loving-ardinghelli-f4b01d` (iPad ladder, ActivityKit crash, Mac-mirror phasing)
 
 ### Apple — macOS app observation & UI
