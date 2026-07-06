@@ -14,10 +14,10 @@ enum SeedData {
         ("Idk", "other"),
     ]
 
-    /// A couple of starter targets so the first run isn't empty (0009: seed 1–2
-    /// targets to keep onboarding fast). Users can delete or add more.
-    static let starterTargets = ["Instagram", "YouTube"]
-
+    /// No starter targets (0031): nothing is set up from the get-go, so "tracked"
+    /// always means an app the user deliberately added (which then has a generated
+    /// per-app action). Onboarding adds the first app through the same flow as any
+    /// later app. Only the reasons are seeded.
     @MainActor
     static func installIfNeeded(_ ctx: ModelContext) {
         let reasonsEmpty = ((try? ctx.fetch(FetchDescriptor<Reason>()))?.isEmpty) ?? true
@@ -25,20 +25,7 @@ enum SeedData {
             for (i, r) in reasons.enumerated() {
                 ctx.insert(Reason(label: r.0, canonicalKey: r.1, sortOrder: i))
             }
+            try? ctx.save()
         }
-
-        let targetsEmpty = ((try? ctx.fetch(FetchDescriptor<Target>()))?.isEmpty) ?? true
-        if targetsEmpty {
-            for (i, name) in starterTargets.enumerated() {
-                if let entry = SchemeRegistry.known.first(where: { $0.name == name }) {
-                    ctx.insert(Target(displayName: entry.name,
-                                      urlScheme: entry.scheme,
-                                      sfSymbol: entry.symbol,
-                                      sortOrder: i))
-                }
-            }
-        }
-
-        try? ctx.save()
     }
 }

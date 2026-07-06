@@ -5,7 +5,6 @@ import UserNotifications
 @main
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
-    @State private var onboarding = OnboardingState.shared
     @State private var checkInRouter = CheckInRouter.shared
     @State private var harnessRouter = HarnessRouter.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -25,12 +24,24 @@ struct AttentionMirrorApp: App {
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
                     #if DEBUG
-                    // 0024 — fail fast in debug if any dialogue tree has a dangling
+                    // Fail fast in debug if any dialogue tree has a dangling
                     // edge or an unreachable node (the same check the unit test runs).
                     let dialogueIssues = DialogueCatalog.issues()
                     assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
-                    #endif
-                    #if DEBUG
+                    // Preview affordances need targets to exist; seeding no longer
+                    // creates any, so seed a couple here for the preview args.
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp"]
+                    if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
+                       TargetStore.shared.all().isEmpty {
+                        let ctx = AppDatabase.shared.context
+                        for (i, name) in ["Instagram", "YouTube"].enumerated() {
+                            if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
+                                ctx.insert(Target(displayName: e.name, urlScheme: e.scheme,
+                                                  sfSymbol: e.symbol, sortOrder: i))
+                            }
+                        }
+                        try? ctx.save()
+                    }
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.
                     if ProcessInfo.processInfo.arguments.contains("-previewFirstReflection"),
@@ -47,44 +58,36 @@ struct AttentionMirrorApp: App {
                             ReflectionRouter.shared.begin(targetId: all[1].id, surface: "preview")
                         }
                     }
-                    if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
-                        OnboardingState.shared.restart()
-                    }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
-                        OnboardingState.shared.completed = true   // skip onboarding so the mirror shows
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
                     }
+                    // The two no-app screens (0031): the all-apps ask and the per-app
+                    // incomplete-setup notice.
+                    if ProcessInfo.processInfo.arguments.contains("-previewAskApp") {
+                        ReflectionRouter.shared.beginAskApp()
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
+                        ReflectionRouter.shared.beginIncompleteSetup()
+                    }
                     #endif
                 }
-                // Reflection cover for normal use. While onboarding is active, the
-                // onboarding flow presents its own cover (above it), so gate this one.
-                .fullScreenCover(item: Binding(
-                    get: { onboarding.completed ? router.pending : nil },
-                    set: { if $0 == nil { router.pending = nil } }
-                )) { pending in
+                // Onboarding is disabled for now (internal tool) — the app drops
+                // straight onto the home view (empty state until apps are added).
+                .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
-                        targetId: pending.targetId,
+                        kind: pending.kind,
                         startedAt: pending.startedAt,
                         surface: pending.surface
                     )
-                }
-                .fullScreenCover(isPresented: Binding(
-                    get: { !onboarding.completed },
-                    set: { if $0 == false { onboarding.completed = true } }
-                )) {
-                    OnboardingFlow()
                 }
                 .sheet(item: $checkInRouter.pending) { pending in
                     CheckInView(item: pending.item) { checkInRouter.clear() }
                         .presentationDetents([.medium])
                 }
-                // 0029 — a tapped pull-out lands on the decompress screen. Gated on
-                // onboarding so it never overlaps the intro cover.
-                .fullScreenCover(item: Binding(
-                    get: { onboarding.completed ? harnessRouter.pending : nil },
-                    set: { if $0 == nil { harnessRouter.pending = nil } }
-                )) { pending in
+                // 0029 — a tapped pull-out lands on the decompress screen. (Onboarding
+                // is disabled on this branch, so no intro-cover gating is needed.)
+                .fullScreenCover(item: $harnessRouter.pending) { pending in
                     DecompressView(pending: pending) { harnessRouter.clear() }
                 }
                 .onChange(of: scenePhase) { _, phase in

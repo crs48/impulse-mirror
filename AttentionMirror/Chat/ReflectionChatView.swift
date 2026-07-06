@@ -23,7 +23,9 @@ struct ReflectionChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Reason.sortOrder) private var reasons: [Reason]
 
-    private enum Phase { case awaitingReason, conversing, closing, resting }
+    // awaitingScheme: a custom app with no URL scheme was "opened" — the chat offers
+    // to take a pasted scheme, save it, and launch the app with it.
+    private enum Phase { case awaitingReason, conversing, closing, resting, awaitingScheme }
 
     /// An immutable snapshot of the chat at a moment it handed control to the user —
     /// a question with chips, a probe card, or the graceful close (0026). Captured on
@@ -278,8 +280,13 @@ struct ReflectionChatView: View {
                 + lastSuggestedReplies.map { ReplyChip(label: $0, action: .reply($0)) }
                 + [openChip]
         case .resting:
+            // No scheme → we can't open it for them, so offer nothing rather than a
+            // dead chip (tapping the app's icon sails through on the cooldown).
+            guard target.canDeepLink else { return [] }
             return [ReplyChip(label: "Open \(target.displayName) anyway", action: .proceed,
                               symbol: "arrow.right")]
+        case .awaitingScheme:
+            return [ReplyChip(label: "I'll open it myself", action: .dismiss, symbol: "hand.tap")]
         }
     }
 
@@ -323,6 +330,11 @@ struct ReflectionChatView: View {
             if reduceMotion { suggestions = ranked }
             else { withAnimation(.snappy) { suggestions = ranked } }
         }
+        // The awaits above can outlive a dismissed view: todayStats/rank run their work
+        // in Task.detached internally, and awaiting a detached task's value ignores
+        // this task's cancellation. So on resume, skip the writes (messages + eager
+        // attempt) if the session is already gone.
+        if Task.isCancelled { return }
         append(.init(targetId: target.id, role: ChatRole.assistant, kind: ChatKind.statsCard,
                      text: ChatDirector.openingHeadline(target: target, stats: stats),
                      isSensitive: target.isSensitive))
@@ -330,6 +342,23 @@ struct ReflectionChatView: View {
                      text: ChatDirector.openingQuestion(target: target),
                      isSensitive: target.isSensitive))
         checkpoint()   // 0026 — the reason prompt: the root you can rewind back to
+        // Log the reach NOW — an intercept is an attempt even if the user never taps
+        // anything (locks the phone, swipes home). resolve() upgrades this same row.
+        // Inserted AFTER todayStats above so the headline excludes the current reach.
+        logAttemptEagerly()
+    }
+
+    /// Insert the session's Attempt the moment the reflection shows, outcome
+    /// "attempted" with no reason yet; resolve() fills in the rest.
+    private func logAttemptEagerly() {
+        guard !isDemo, loggedAttempt == nil else { return }
+        let a = Attempt(
+            target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+            outcome: Outcome.attempted, startedAt: startedAt,
+            secondsToDecide: 0, surface: surface)
+        ctx.insert(a)
+        loggedAttempt = a
+        try? ctx.save()
     }
 
     /// Load the recent tail of this app's thread so it reads like a diary.
@@ -398,6 +427,7 @@ struct ReflectionChatView: View {
         case .rewind:                     pickTick &+= 1;   rewind()
         case .leave:                      commitTick &+= 1; leave()
         case .proceed:                    proceed()
+        case .dismiss:                    finish()
         }
     }
 
@@ -418,6 +448,8 @@ struct ReflectionChatView: View {
             append(msg)
             journalIfLong(text, for: msg)
             answer(reasonText: text)
+        } else if phase == .awaitingScheme {
+            submitScheme(text)
         } else {
             continueConversation(text)
         }
@@ -857,6 +889,10 @@ struct ReflectionChatView: View {
         }
         if phase == .awaitingReason {
             answer(reasonText: transcript.isEmpty ? nil : transcript)
+        } else if phase == .awaitingScheme {
+            // Spoken scheme attempt ("instagram" normalizes to instagram://) — never
+            // route this into the dialogue engine.
+            if !transcript.isEmpty { attemptScheme(transcript) }
         } else if !transcript.isEmpty {
             convoHistory.append("Me: \(transcript)")
             if handleDistress(transcript) { return }
@@ -868,6 +904,9 @@ struct ReflectionChatView: View {
 
     /// Open — a confirmed open. Cancels any in-flight generation so the model never
     /// delays the user; deep-links back (0016) + stamps the cooldown (0013).
+    ///
+    /// Without a URL scheme we can't launch the app — dismissing silently here read
+    /// as "it's broken", so instead we explain and offer to take a pasted scheme.
     private func proceed() {
         generationTask?.cancel()
         stopRecordingIfNeeded()
@@ -878,8 +917,40 @@ struct ReflectionChatView: View {
                 openURL(url) { _ in finish() }
                 return
             }
+            appendAssistant("\(target.displayName) is a custom app you added, and I can't open it for you because it doesn't have a URL scheme. If you know it, paste it here (like instagram://) and I'll open the app and save it for next time. Searching the web for \"\(target.displayName) URL scheme\" usually finds it. Or just open it from your Home Screen now.")
+            breatherActive = false   // a running breather's follow-up doesn't fit this phase
+            activeProbe = nil        // nor a half-answered probe card
+            phase = .awaitingScheme
+            lastSuggestedReplies = []
+            return
         }
         finish()
+    }
+
+    /// The user pasted a URL scheme for a custom app: echo it, then try it.
+    private func submitScheme(_ text: String) {
+        append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
+                     text: text, isSensitive: target.isSensitive))
+        attemptScheme(text)
+    }
+
+    /// Try a candidate scheme, and only persist it if it actually launches something.
+    /// (Also the voice path's entry — the voice bubble is already appended there.)
+    private func attemptScheme(_ text: String) {
+        let scheme = SchemeRegistry.normalize(text)
+        guard !scheme.isEmpty, let url = URL(string: scheme) else {
+            appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
+            return
+        }
+        openURL(url) { accepted in
+            if accepted {
+                target.urlScheme = scheme
+                try? ctx.save()
+                finish()
+            } else {
+                appendAssistant("That didn't launch anything, so I didn't save it. Double-check the scheme and try again, or open \(target.displayName) yourself.")
+            }
+        }
     }
 
     /// Put it down — a deliberate non-open, the celebrated option (0020). Logs an
@@ -896,11 +967,15 @@ struct ReflectionChatView: View {
         promptFeeling()
     }
 
-    /// Close (the ✕) — backed out without confirming an open.
+    /// Close (the ✕) — backed out without confirming an open. If they already
+    /// confirmed an open (e.g. a scheme-less app waiting on a pasted scheme), keep
+    /// that outcome rather than downgrading it to "attempted".
     private func closeChat() {
         generationTask?.cancel()
         stopRecordingIfNeeded()
-        resolve(outcome: Outcome.attempted)
+        if loggedAttempt?.outcome != Outcome.opened {
+            resolve(outcome: Outcome.attempted)
+        }
         finish()
     }
 
@@ -909,30 +984,37 @@ struct ReflectionChatView: View {
         recordingRel = nil
     }
 
-    /// Upsert the single `Attempt` for this reach, so "put it down" then "open anyway"
-    /// updates one row rather than logging twice.
+    /// Upsert the single `Attempt` for this reach (eagerly created when the reflection
+    /// showed), so "put it down" then "open anyway" updates one row rather than
+    /// logging twice. Every resolution refreshes the full row — outcome, the reason
+    /// (named after creation), the real decision time, and the analysis substrate
+    /// (tree, path, feeling, probes) that only exists once the dialogue has run.
     private func resolve(outcome: String) {
         guard !isDemo else { return }
-        if let a = loggedAttempt {
-            a.outcome = outcome
-            if a.feeling == nil { a.feeling = feeling }
+        let a: Attempt
+        if let existing = loggedAttempt {
+            a = existing
         } else {
-            let a = Attempt(
+            a = Attempt(
                 target: target, reasonId: nil,
                 reasonLabel: pendingReasonLabel, canonicalKey: pendingCanonicalKey,
                 outcome: outcome, startedAt: startedAt,
                 secondsToDecide: Date().timeIntervalSince(startedAt), surface: surface)
-            // 0024 — the analysis substrate: which tree ran, the path through it, the feeling.
-            a.treeId = engine?.treeId
-            a.nodePath = engine?.nodePathString
-            a.feeling = feeling
-            // 0025 — which probe modules were woven in this session.
-            a.probesShown = probesShown.isEmpty ? nil : probesShown.joined(separator: ",")
             ctx.insert(a)
             loggedAttempt = a
-            // Link any signals captured before the Attempt existed (probes run mid-session).
-            for s in sessionSignals where s.attemptId == nil { s.attemptId = a.id }
         }
+        a.outcome = outcome
+        a.reasonLabel = pendingReasonLabel
+        a.canonicalKey = pendingCanonicalKey
+        a.secondsToDecide = Date().timeIntervalSince(startedAt)
+        // 0024 — the analysis substrate: which tree ran, the path through it, the feeling.
+        a.treeId = engine?.treeId
+        a.nodePath = engine?.nodePathString
+        if a.feeling == nil { a.feeling = feeling }
+        // 0025 — which probe modules were woven in this session.
+        a.probesShown = probesShown.isEmpty ? nil : probesShown.joined(separator: ",")
+        // Link any signals captured before the Attempt existed (probes run mid-session).
+        for s in sessionSignals where s.attemptId == nil { s.attemptId = a.id }
         try? ctx.save()
     }
 

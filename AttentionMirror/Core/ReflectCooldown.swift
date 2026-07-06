@@ -21,8 +21,8 @@ enum ReflectCooldown {
         !within(key(id), now)
     }
 
-    /// Multi-app quick mode (0013), where we don't know which app fired:
-    /// skip if *any* reflection just happened (still a re-trigger loop).
+    /// No-app / incomplete-setup case (0031): skip if *any* reflection or picker just
+    /// happened — the deep-link back re-fires the unconfigured automation, still a loop.
     static func shouldReflectAny(now: Date = Date()) -> Bool {
         !within(anyKey, now)
     }
@@ -32,7 +32,7 @@ enum ReflectCooldown {
         store.set(at.timeIntervalSince1970, forKey: anyKey)
     }
 
-    /// Quick mode: stamp only the any-app window when no specific app is known.
+    /// Stamp only the any-window (used when no specific app is known).
     static func stampAny(at: Date = Date()) {
         store.set(at.timeIntervalSince1970, forKey: anyKey)
     }

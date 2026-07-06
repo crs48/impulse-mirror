@@ -20,6 +20,7 @@ enum ChatAction: Hashable {
     case introspect                                   // Go deeper
     case leave                                        // Put it down (0020)
     case rewind                                       // ⤺ Back — step to the previous question (0026)
+    case dismiss                                      // just close (e.g. "I'll open it myself")
 }
 
 /// Today's reflection stats for one target — the same figures `ReflectionStatsView`

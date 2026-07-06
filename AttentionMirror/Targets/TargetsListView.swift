@@ -31,15 +31,8 @@ struct TargetsListView: View {
                         .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { showingAdd = true } label: { Label("Add app", systemImage: "plus") }
-                        Button {
-                            OnboardingState.shared.restart()
-                        } label: { Label("Replay intro", systemImage: "sparkles") }
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Add app or replay intro")
+                    Button { showingAdd = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add app")
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button {

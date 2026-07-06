@@ -16,6 +16,17 @@ final class TargetStore {
         return (try? ctx.fetch(descriptor)) ?? []
     }
 
+    /// The apps the user actively tracks (0016/0031) — drives runtime per-app action
+    /// generation (`TargetAppQuery.suggestedEntities`).
+    func tracked() -> [Target] {
+        var descriptor = FetchDescriptor<Target>(
+            predicate: #Predicate { $0.isTracked },
+            sortBy: [SortDescriptor(\.sortOrder)]
+        )
+        descriptor.fetchLimit = nil
+        return (try? ctx.fetch(descriptor)) ?? []
+    }
+
     func target(id: UUID) -> Target? {
         var descriptor = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1

@@ -1,31 +1,35 @@
 import SwiftUI
 import SwiftData
 
-/// Resolves a target id (from the App Intent / deep link / preview route) into a
-/// `Target` and presents `ReflectionView`. In quick mode (0013) the id may be nil,
-/// so it shows a "which app?" chooser first. Falls back gracefully if the target
-/// no longer exists.
+/// Presents whatever the pending reflection calls for (0031):
+/// - `.app` — resolve the id into a `Target` and show its reflection (falls back
+///   gracefully if the app was deleted).
+/// - `.askApp` — the all-apps action fired: ask which app was opened, then reflect
+///   for it. A tip card offers the per-app setup that skips the question.
+/// - `.incompleteSetup` — the per-app action fired with no App selected: explain and
+///   point at the fix (no reflection).
 struct ReflectionContainer: View {
-    let targetId: UUID?
+    let kind: PendingReflection.Kind
     let startedAt: Date
     var surface: String = "appIntent"
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
-    @State private var chosen: Target?
+    @State private var chosen: Target?     // set once the user answers "which app?"
 
     var body: some View {
         Group {
             if let target = resolvedTarget {
                 reflection(for: target)
-            } else if targetId == nil {
-                WhichAppView(onPick: { chosen = $0 }, onOther: {
-                    // Unlisted app: grace window so re-opening it doesn't re-intercept (0013), then get out of the way.
-                    ReflectCooldown.stampAny()
-                    finish()
-                })
             } else {
-                missing
+                switch kind {
+                case .askApp:
+                    AskAppView(onPick: pick, onCancel: finish)
+                case .incompleteSetup:
+                    SetupIncompleteView(onClose: finish)
+                case .app:
+                    missing
+                }
             }
         }
     }
@@ -44,10 +48,17 @@ struct ReflectionContainer: View {
 
     private var resolvedTarget: Target? {
         if let chosen { return chosen }
-        guard let id = targetId else { return nil }
+        guard case .app(let id) = kind else { return nil }
         var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
         d.fetchLimit = 1
         return try? ctx.fetch(d).first
+    }
+
+    private func pick(_ target: Target) {
+        // A pick proves the automation fired and this app triggered it — count it
+        // toward the app's "✓ working" status like a per-app fire would.
+        AutomationVerification.recordFired(targetId: target.id)
+        chosen = target
     }
 
     private var missing: some View {
@@ -62,5 +73,104 @@ struct ReflectionContainer: View {
     private func finish() {
         ReflectionRouter.shared.clear()
         dismiss()
+    }
+}
+
+/// The all-apps flow's first screen (0031): pick the app you opened to start the
+/// reflection. The tip card below offers the per-app setup that skips this question.
+private struct AskAppView: View {
+    var onPick: (Target) -> Void
+    var onCancel: () -> Void
+
+    @Environment(\.openURL) private var openURL
+    @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
+    private var apps: [Target]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if apps.isEmpty {
+                    Section {
+                        Text("No apps added yet. Add one in Attention Mirror first.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Section("Which app did you open?") {
+                        ForEach(apps) { app in
+                            Button { onPick(app) } label: {
+                                Label(app.displayName, systemImage: app.sfSymbol)
+                                    .foregroundStyle(.primary)
+                            }
+                        }
+                    }
+                }
+
+                // A pro-tip callout, deliberately styled unlike the picker section
+                // above: accent-tinted card, description first, then the button.
+                Section {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Skip this step next time", systemImage: "lightbulb")
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                        Text("Set up an automation for each app individually using the “Reflect Before Opening (Per App)” action. Reflections will then know the app automatically.")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(.secondary)
+                        Button {
+                            if let url = ShortcutsApp.automationsTab { openURL(url) }
+                        } label: {
+                            Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.12))
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+            }
+            .navigationTitle("Reflect")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { onCancel() } }
+            }
+        }
+    }
+}
+
+/// The per-app action fired with no App selected (0031): the setup is incomplete, so
+/// say so and point at the fix. No reflection and no guessing.
+private struct SetupIncompleteView: View {
+    var onClose: () -> Void
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("This automation's “Reflect Before Opening (Per App)” action has no app selected, so the reflection can't start.")
+                        .font(.system(.body, design: .rounded))
+                    Text("In Shortcuts, tap the action and select the app this automation opens.")
+                        .font(.system(.body, design: .rounded))
+                    Button {
+                        if let url = ShortcutsApp.automationsTab { openURL(url) }
+                    } label: {
+                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
+                    }
+                } footer: {
+                    Text("Prefer one automation for all your apps? Use the “Reflect Before Opening (All Apps)” action instead. It asks which app you opened each time.")
+                }
+            }
+            .navigationTitle("Setup incomplete")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { onClose() } }
+            }
+        }
     }
 }
