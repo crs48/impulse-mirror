@@ -55,6 +55,9 @@ targets:
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
         NSHealthUpdateUsageDescription: Attention Mirror can optionally save your mood-meter answers to Apple Health as State of Mind — only if you turn it on.
+        # Required by App Store validation whenever HealthKit is referenced, even
+        # though the app never reads Health data (write-only State of Mind).
+        NSHealthShareUsageDescription: Attention Mirror does not read your Health data. iOS requires this notice because the app can save State of Mind entries you choose to log.
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app
