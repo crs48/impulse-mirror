@@ -70,6 +70,11 @@ struct TrackedSitesView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+                if let stats = todayLine(site) {
+                    Text(stats)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Text(site.matchScope == WebMatchScope.page ? "Page" : "Domain")
@@ -78,6 +83,30 @@ struct TrackedSitesView: View {
                 .background(Capsule().fill(Color.secondary.opacity(0.15)))
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// Today's mirror line per site: reaches (attempts via the interstitial
+    /// hand-off) and time on the site (stitched visit slices). Sensitive sites
+    /// never have visits (excluded end to end), so they show reaches only.
+    private func todayLine(_ site: WebTarget) -> String? {
+        let startOfDay = Calendar.current.startOfDay(for: Date())
+        let id = site.id
+        let reaches = (try? ctx.fetchCount(FetchDescriptor<Attempt>(
+            predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }
+        ))) ?? 0
+        let visits = (try? ctx.fetch(FetchDescriptor<WebVisit>(
+            predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }
+        ))) ?? []
+        let seconds = visits.reduce(0) { $0 + $1.seconds }
+
+        var parts: [String] = []
+        if reaches > 0 { parts.append(reaches == 1 ? "1 reach today" : "\(reaches) reaches today") }
+        if seconds >= 60 {
+            parts.append("\(Int(seconds / 60)) min on the site")
+        } else if seconds >= 1 {
+            parts.append("under a minute on the site")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func setTracked(_ site: WebTarget, _ tracked: Bool) {

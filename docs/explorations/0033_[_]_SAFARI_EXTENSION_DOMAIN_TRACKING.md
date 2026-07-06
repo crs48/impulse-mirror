@@ -702,12 +702,12 @@ Intercept + reflect
 - [x] Version-string lockstep for both new targets (ITMS-90473).
 
 Duration
-- [ ] Visible-time clock + slice flushing in `content.js` (hidden / pagehide /
+- [x] Visible-time clock + slice flushing in `content.js` (hidden / pagehide /
       30s heartbeat, per-tab nonce).
-- [ ] `VisitOutbox` JSONL append in the handler (coordinated writes).
-- [ ] App-side ingestion: stitch slices (same rule, gap < 60s) → `WebVisit`;
+- [x] `VisitOutbox` JSONL append in the handler (coordinated writes).
+- [x] App-side ingestion: stitch slices (same rule, gap < 60s) → `WebVisit`;
       surface time-on-site + attempts in the mirror per domain.
-- [ ] Exclude `isSensitive` rules from duration logging (until 0002 privacy
+- [x] Exclude `isSensitive` rules from duration logging (until 0002 privacy
       modes land).
 
 ## Validation Checklist
