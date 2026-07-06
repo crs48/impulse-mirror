@@ -10,7 +10,12 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: 3FKX973QVA
+    # NOTE: XcodeGen's per-target defaults emit TARGETED_DEVICE_FAMILY "1,2",
+    # which OVERRIDES this project-level value — so it's repeated in every
+    # target's settings below. iPhone-only matters for TestFlight: an iPad-
+    # capable bundle with portrait-only orientations fails validation
+    # (ITMS-90474, "iPad Multitasking support requires these orientations…").
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   AttentionMirror:
@@ -25,6 +30,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: AttentionMirror/AttentionMirror.entitlements
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
@@ -35,6 +42,14 @@ targets:
       path: AttentionMirror/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        # Wire versions to the build settings so TestFlight build bumps are one
+        # edit (CURRENT_PROJECT_VERSION) instead of two hardcoded plists — which
+        # must also stay in lockstep with the widget's (ITMS-90473 otherwise).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # No custom crypto — answers TestFlight's export-compliance question up
+        # front so every build doesn't prompt for it.
+        ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
@@ -63,6 +78,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.tests
         GENERATE_INFOPLIST_FILE: "YES"
+        TARGETED_DEVICE_FAMILY: "1"
 
   # 0029 — the widget extension exists only to host the harness Live Activity
   # (a Live Activity's ActivityConfiguration can't live in the app target). It
@@ -77,9 +93,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.HarnessWidget
         INFOPLIST_KEY_CFBundleDisplayName: Harness
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: HarnessWidget/Info.plist
       properties:
         CFBundleDisplayName: Harness
+        # Must match the app's version strings exactly (ITMS-90473).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
