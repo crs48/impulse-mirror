@@ -28,6 +28,8 @@ targets:
         embed: true
       - target: AttentionMirrorShare
         embed: true
+      - target: AttentionMirrorWebExt
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
@@ -116,6 +118,42 @@ targets:
           NSExtensionAttributes:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
+
+  # 0033 — the Safari Web Extension: content-script interstitial on tracked
+  # sites, grace passes, visit slices. The JS in Resources/ is copied flat into
+  # the appex root (where Safari expects manifest.json); the handler shares the
+  # SwiftData-free Web/ plumbing with the app.
+  AttentionMirrorWebExt:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AttentionMirrorWebExt
+        excludes:
+          - "*.entitlements"
+          - "Resources/**"
+      - path: AttentionMirrorWebExt/Resources
+        buildPhase: resources
+      - path: AttentionMirror/Web/AppGroup.swift
+      - path: AttentionMirror/Web/WebMatchScope.swift
+      - path: AttentionMirror/Web/WebGrace.swift
+      - path: AttentionMirror/Web/WebCaptureInbox.swift
+      - path: AttentionMirror/Web/WebVisitOutbox.swift
+      - path: AttentionMirror/Web/WebExtensionVerification.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt
+        CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExt.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: AttentionMirrorWebExt/Info.plist
+      properties:
+        CFBundleDisplayName: Attention Mirror
+        # Must match the app's version strings exactly (ITMS-90473).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
 
   # 0029 — the widget extension exists only to host the harness Live Activity
   # (a Live Activity's ActivityConfiguration can't live in the app target). It

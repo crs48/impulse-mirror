@@ -668,7 +668,7 @@ final class ShareViewController: UIViewController {
 ## Implementation Checklist
 
 Foundations
-- [ ] Add `group.com.attentionmirror.shared` to a new shared entitlements setup
+- [x] Add `group.com.attentionmirror.shared` to a new shared entitlements setup
       (app + both new extensions); first App Group in the project.
 - [x] Evolve `WebTarget`: `matchScope` (`domain|page`), `path`, `isTracked`,
       `sortOrder` (additive, lightweight migration).
@@ -689,17 +689,17 @@ Capture
       host+path+scope).
 
 Intercept + reflect
-- [ ] `AttentionMirrorWebExt` target: manifest (event-page background, **not**
+- [x] `AttentionMirrorWebExt` target: manifest (event-page background, **not**
       `service_worker`), `content.js`, `background.js`, popup with "Track this
       site," `SafariWebExtensionHandler` bridging the App Group.
-- [ ] Interstitial (shadow-root overlay): question, Reflect / Proceed / Put it
+- [x] Interstitial (shadow-root overlay): question, Reflect / Proceed / Put it
       down; pass + bounce logic in `storage.local`.
-- [ ] `DeepLinkRouter`: handle `webTarget=` param; `ReflectionRouter.beginWeb`
+- [x] `DeepLinkRouter`: handle `webTarget=` param; `ReflectionRouter.beginWeb`
       + `.web` kind; `ReflectionContainer`/chat copy for web targets;
       `Attempt.surface = "safariExt"`.
-- [ ] Safari-extension `SetupGuide` chapter with a live "✓ working" check
+- [x] Safari-extension `SetupGuide` chapter with a live "✓ working" check
       (observed visit, since enablement is unqueryable).
-- [ ] Version-string lockstep for both new targets (ITMS-90473).
+- [x] Version-string lockstep for both new targets (ITMS-90473).
 
 Duration
 - [ ] Visible-time clock + slice flushing in `content.js` (hidden / pagehide /

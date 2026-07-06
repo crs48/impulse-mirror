@@ -10,8 +10,6 @@ import Foundation
 /// content script to skip duration slices entirely (0002 privacy stance).
 @MainActor
 enum WebRulesPublisher {
-    static let rulesKey = "web.rules"
-
     static func publish(suite: UserDefaults = AppGroup.defaults) {
         let rules = WebTargetStore.shared.tracked().map { t -> [String: Any] in
             [
@@ -23,6 +21,6 @@ enum WebRulesPublisher {
                 "sensitive": t.isSensitive,
             ]
         }
-        suite.set(rules, forKey: rulesKey)
+        suite.set(rules, forKey: AppGroup.webRulesKey)
     }
 }

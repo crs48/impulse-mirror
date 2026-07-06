@@ -20,4 +20,10 @@ enum AppGroup {
     static var containerURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
     }
+
+    /// Suite key for the published tracked-rules array — written by the app
+    /// (`WebRulesPublisher`), read by the extension handler. Lives here (not on
+    /// the publisher) because the publisher is app-only while both sides need
+    /// the key.
+    static let webRulesKey = "web.rules"
 }

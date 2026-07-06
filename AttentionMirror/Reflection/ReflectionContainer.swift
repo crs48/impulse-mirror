@@ -27,6 +27,14 @@ struct ReflectionContainer: View {
                     AskAppView(onPick: pick, onCancel: finish)
                 case .incompleteSetup:
                     SetupIncompleteView(onClose: finish)
+                case .web(let id, let returnURL):
+                    // 0033 — Safari-extension hand-off: reflect on the site.
+                    if let web = resolvedWebTarget(id) {
+                        WebReflectionView(target: web, returnURL: returnURL,
+                                          startedAt: startedAt, surface: surface) { finish() }
+                    } else {
+                        missing
+                    }
                 case .app:
                     missing
                 }
@@ -50,6 +58,12 @@ struct ReflectionContainer: View {
         if let chosen { return chosen }
         guard case .app(let id) = kind else { return nil }
         var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? ctx.fetch(d).first
+    }
+
+    private func resolvedWebTarget(_ id: UUID) -> WebTarget? {
+        var d = FetchDescriptor<WebTarget>(predicate: #Predicate { $0.id == id })
         d.fetchLimit = 1
         return try? ctx.fetch(d).first
     }

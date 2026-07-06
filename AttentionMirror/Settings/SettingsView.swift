@@ -16,6 +16,9 @@ struct SettingsView: View {
                     NavigationLink {
                         TrackedSitesView()
                     } label: { Label("Sites you track", systemImage: "globe") }
+                    NavigationLink {
+                        SafariSetupView()
+                    } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
                 } header: {
                     Text("Tracking")
                 } footer: {
