@@ -20,6 +20,7 @@ struct TargetsListView: View {
     // refreshed on appear / re-activation / any control that changes it, so an
     // expired pause drops the banner without a relaunch.
     @State private var pausedUntil: Date?
+    @State private var showPauseSheet = false
 
     var body: some View {
         NavigationStack {
@@ -47,18 +48,9 @@ struct TargetsListView: View {
                 }
                 ToolbarItemGroup(placement: .compatTopBarTrailing) {
                     // 0035 — pre-pause without triggering an interception first
-                    // ("meeting in five minutes"). Same presets as the chat's zzz.
-                    Menu {
-                        Section("Pause Attention Mirror for") {
-                            ForEach(PausePreset.menuCases, id: \.self) { preset in
-                                Button(preset.label) {
-                                    InterceptionPause.pause(until: preset.endDate())
-                                    refreshPause()
-                                }
-                            }
-                        }
-                    } label: { Image(systemName: "zzz") }
-                    .accessibilityLabel("Pause reflections")
+                    // ("meeting in five minutes"). Same drawer as the chat's zzz.
+                    Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
+                        .accessibilityLabel("Pause Attention Mirror")
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
                 }
@@ -83,6 +75,12 @@ struct TargetsListView: View {
                 #endif
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showPauseSheet) {
+                PauseOptionsSheet { preset in
+                    InterceptionPause.pause(until: preset.endDate())
+                    refreshPause()
+                }
+            }
             .sheet(item: $exportItem) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")

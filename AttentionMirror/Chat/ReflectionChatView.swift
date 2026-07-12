@@ -110,6 +110,8 @@ struct ReflectionChatView: View {
     @State private var recordingRel: String?
     @State private var recordStatus = ""
 
+    @State private var showPauseSheet = false   // 0035 — the header's zzz drawer
+
     @State private var pendingReasonLabel: String?
     @State private var pendingCanonicalKey: String?
     @State private var loggedAttempt: Attempt?   // upserted as the session resolves
@@ -171,16 +173,8 @@ struct ReflectionChatView: View {
             Spacer()
             // 0035 — snooze: pause interceptions for a while. Hidden in the demo,
             // where arming a real pause would silently disable the actual product.
-            // A Menu, not a confirmationDialog: one tap to open, and it renders as
-            // the standard pull-down instead of the arrowed anchor popover.
             if !isDemo {
-                Menu {
-                    Section("Pause Attention Mirror for") {
-                        ForEach(PausePreset.menuCases, id: \.self) { preset in
-                            Button(preset.label) { snooze(preset) }
-                        }
-                    }
-                } label: {
+                Button { showPauseSheet = true } label: {
                     Image(systemName: "zzz")
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -188,7 +182,10 @@ struct ReflectionChatView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Pause reflections")
+                .accessibilityLabel("Pause Attention Mirror")
+                .sheet(isPresented: $showPauseSheet) {
+                    PauseOptionsSheet { snooze($0) }
+                }
             }
             Button { closeChat() } label: {
                 Image(systemName: "xmark")

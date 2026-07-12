@@ -9,6 +9,7 @@ struct SettingsView: View {
     // 0035 — mirror of the home screen's pause control (UserDefaults isn't
     // observable, so the state is re-read on appear).
     @State private var pausedUntil: Date?
+    @State private var showPauseSheet = false
 
     var body: some View {
         NavigationStack {
@@ -67,14 +68,15 @@ struct SettingsView: View {
                             pausedUntil = nil
                         }
                     } else {
-                        Menu {
-                            ForEach(PausePreset.menuCases, id: \.self) { preset in
-                                Button(preset.label) {
-                                    InterceptionPause.pause(until: preset.endDate())
-                                    pausedUntil = InterceptionPause.until()
-                                }
+                        Button {
+                            showPauseSheet = true
+                        } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
+                        .sheet(isPresented: $showPauseSheet) {
+                            PauseOptionsSheet { preset in
+                                InterceptionPause.pause(until: preset.endDate())
+                                pausedUntil = InterceptionPause.until()
                             }
-                        } label: { Label("Pause reflections", systemImage: "zzz") }
+                        }
                     }
                 } header: {
                     Text("Pause")
