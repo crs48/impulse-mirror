@@ -422,6 +422,16 @@ if let until = InterceptionPause.until {
   key is the clean alternative if custom long durations ever appear.
 - **Copy: "Pause" vs "Snooze".** The icon is `zzz` (snooze-coded); the copy says
   "Pause reflections" (matches the user's mental model and Settings phrasing).
+- **Snoozing a custom app with no URL scheme.** `proceed()` can't deep-link a
+  scheme-less app — it keeps the chat open in `awaitingScheme` asking for one.
+  After a snooze that's wrong (they asked to be left alone). Snooze should special-
+  case it: arm pause, resolve `"opened"`, and `finish()` with no scheme prompt —
+  the user opens the app from the Home Screen, which the pause now lets through.
+- **Paused counts are a floor, not an exact tally.** The cooldown window dedupes
+  re-fires, so opens within 20 s log once — and for the **all-apps** automation the
+  shared any-window means rapid switching *between different apps* inside 20 s also
+  logs once. This matches un-paused behavior exactly (consistency is the point),
+  but "count app opens while paused" should be read as "count distinct reaches".
 
 ## Implementation Checklist
 
