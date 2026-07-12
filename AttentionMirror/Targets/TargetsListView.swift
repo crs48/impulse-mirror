@@ -49,7 +49,7 @@ struct TargetsListView: View {
                     // 0035 — pre-pause without triggering an interception first
                     // ("meeting in five minutes"). Same presets as the chat's zzz.
                     Menu {
-                        Section("Pause reflections") {
+                        Section("Pause Attention Mirror for") {
                             ForEach(PausePreset.menuCases, id: \.self) { preset in
                                 Button(preset.label) {
                                     InterceptionPause.pause(until: preset.endDate())

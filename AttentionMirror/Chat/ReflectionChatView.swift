@@ -175,7 +175,7 @@ struct ReflectionChatView: View {
             // the standard pull-down instead of the arrowed anchor popover.
             if !isDemo {
                 Menu {
-                    Section("Pause and continue to \(target.displayName)") {
+                    Section("Pause Attention Mirror for") {
                         ForEach(PausePreset.menuCases, id: \.self) { preset in
                             Button(preset.label) { snooze(preset) }
                         }
