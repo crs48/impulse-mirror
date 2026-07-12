@@ -587,16 +587,16 @@ if let until = InterceptionPause.until {
       the timestamp gap in Export data), and set the window comfortably above it.
       Bias long: a too-short window double-counts every reflected open
       (systematic); a too-long one occasionally eats a genuine instant re-open.
-- [ ] Timed pause expires on its own: after the until date, the next open intercepts
+- [x] Timed pause expires on its own: after the until date, the next open intercepts
       normally with no app visit in between.
-- [ ] Resume banner shows the right countdown, survives relaunch, disappears on
+- [x] Resume banner shows the right countdown, survives relaunch, disappears on
       Resume and on natural expiry.
-- [ ] All-apps paused fires (nil target) don't crash export or any per-app stats
+- [x] All-apps paused fires (nil target) don't crash export or any per-app stats
       view. Per-app paused fires show up in the heatmap/sparkline day counts as
       opens, and do **not** appear in the reason breakdowns.
-- [ ] Demo/onboarding surface (`isDemo`) unaffected; `-previewFirstReflection` and
+- [x] Demo/onboarding surface (`isDemo`) unaffected; `-previewFirstReflection` and
       friends still work.
-- [ ] VoiceOver reads the snooze button, the presets, and the banner sensibly.
+- [x] VoiceOver reads the snooze button, the presets, and the banner sensibly.
 
 ## References
 

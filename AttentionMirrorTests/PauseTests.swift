@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import AttentionMirror
 
 /// The pause + counting guards (0033): expiry math, preset boundaries, the echo
@@ -135,6 +136,41 @@ final class PauseTests: XCTestCase {
         let phrase = PausePhrase.describe(end, now: now, calendar: cal)
         XCTAssertTrue(phrase.hasPrefix("until "), "got: \(phrase)")
         XCTAssertFalse(phrase.contains("tomorrow"))
+    }
+
+    // MARK: - Silent opens in the stats (0033: day counts include them, reason charts don't)
+
+    @MainActor
+    func testDailySeriesCountsSilentOpensAndReasonChartsIgnoreThem() {
+        let schema = Schema([Target.self, Attempt.self])
+        let container = try! ModelContainer(
+            for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let ctx = ModelContext(container)
+        let app = Target(displayName: "Instagram", urlScheme: "instagram://")
+        ctx.insert(app)
+
+        func insert(_ outcome: String, reason: String? = nil, target: Target? = nil) {
+            ctx.insert(Attempt(target: target, reasonId: nil, reasonLabel: reason,
+                               canonicalKey: nil, outcome: outcome, startedAt: Date(),
+                               secondsToDecide: 0))
+        }
+        insert(Outcome.opened, reason: "bored", target: app)
+        insert(Outcome.paused, target: app)
+        insert(Outcome.cooldown, target: app)
+        insert(Outcome.attempted, target: app)
+        insert(Outcome.paused, target: nil)   // all-apps paused fire: unknown app
+        try? ctx.save()
+
+        let today = MirrorStats.dailySeries(for: app, days: 1, in: ctx).last!
+        XCTAssertEqual(today.opens, 3, "opened + paused + cooldown all count as opens")
+        XCTAssertEqual(today.unconfirmed, 1)
+
+        let reasons = MirrorStats.byReason(for: app, in: ctx)
+        XCTAssertEqual(reasons.map(\.opens).reduce(0, +), 1,
+                       "reason charts stay opened-only; reasonless silent opens don't inflate a “—” bucket")
+
+        // The nil-target row is invisible to every per-app view by construction.
+        XCTAssertEqual(MirrorStats.dailySeries(for: app, days: 1, in: ctx).last!.opens, 3)
     }
 
     // MARK: - Helpers
