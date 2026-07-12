@@ -9,11 +9,13 @@ import SwiftData
 /// sizing — is the doc's on-device validation list.)
 final class PauseTests: XCTestCase {
 
+    private let echoId = UUID()
+
     override func tearDown() {
         // These enums share the app's real UserDefaults; leave them unarmed.
         // A .distantPast stamp stores a negative epoch, which reads as "never".
         InterceptionPause.resume()
-        DeepLinkEcho.stamp(at: .distantPast)
+        DeepLinkEcho.stamp(echoId, at: .distantPast)
         super.tearDown()
     }
 
@@ -87,19 +89,66 @@ final class PauseTests: XCTestCase {
         XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour], [2026, 3, 8, 8])
     }
 
-    // MARK: - DeepLinkEcho — suppress only the immediate re-fire
+    // MARK: - DeepLinkEcho — per-target, suppress only the immediate re-fire
 
     func testEchoWindowCoversJustUnderItsWidthAndNoMore() {
         let t = Date()
-        DeepLinkEcho.stamp(at: t)
-        XCTAssertTrue(DeepLinkEcho.isRecent(now: t.addingTimeInterval(DeepLinkEcho.window - 0.1)))
-        XCTAssertFalse(DeepLinkEcho.isRecent(now: t.addingTimeInterval(DeepLinkEcho.window)),
+        DeepLinkEcho.stamp(echoId, at: t)
+        XCTAssertTrue(DeepLinkEcho.isRecent(echoId, now: t.addingTimeInterval(DeepLinkEcho.window - 0.1)))
+        XCTAssertFalse(DeepLinkEcho.isRecent(echoId, now: t.addingTimeInterval(DeepLinkEcho.window)),
                        "a fire past the window is a genuine open and must be logged")
     }
 
     func testEchoNeverStampedReadsNotRecent() {
-        DeepLinkEcho.stamp(at: .distantPast)   // negative epoch == never stamped
-        XCTAssertFalse(DeepLinkEcho.isRecent())
+        XCTAssertFalse(DeepLinkEcho.isRecent(UUID()), "an app we never deep-linked to is not an echo")
+    }
+
+    /// Deep-linking to one app must not swallow a different app's genuine open.
+    func testEchoIsPerTargetNotGlobal() {
+        let instagram = UUID(), tiktok = UUID()
+        DeepLinkEcho.stamp(instagram)
+        XCTAssertTrue(DeepLinkEcho.isRecent(instagram), "the app we deep-linked to is an echo")
+        XCTAssertFalse(DeepLinkEcho.isRecent(tiktok),
+                       "a different app opened within the window is a real reach, not our echo")
+        // The all-apps action (nil target) rides the shared any-window, which the
+        // per-app stamp also arms — mirroring RetriggerGuard.
+        XCTAssertTrue(DeepLinkEcho.isRecent(nil))
+    }
+
+    /// The echo must cover the whole re-trigger window, or a re-fire arriving in the
+    /// gap between the two would log a phantom cooldown open.
+    func testEchoWindowMatchesRetriggerWindow() {
+        XCTAssertEqual(DeepLinkEcho.window, RetriggerGuard.window)
+    }
+
+    // MARK: - InterceptionGate — the one decision every seam shares
+
+    func testGatePausePreemptsCooldown() {
+        let id = UUID()
+        RetriggerGuard.stamp(id)   // cooldown window active
+        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
+        InterceptionPause.pause(until: Date().addingTimeInterval(600))
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.paused))
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.paused))
+    }
+
+    func testGateCooldownWhenGuardArmedAndNotPaused() {
+        let id = UUID()
+        RetriggerGuard.stamp(id)
+        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.cooldown))
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.cooldown))
+    }
+
+    func testGatePresentsWhenClear() {
+        let id = UUID()
+        RetriggerGuard.stamp(id, at: .distantPast)   // window not armed
+        RetriggerGuard.stampAny(at: .distantPast)
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .present)
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .present)
     }
 
     // MARK: - Guard coexistence (the intents check pause FIRST)

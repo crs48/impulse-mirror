@@ -89,7 +89,7 @@ struct DecompressView: View {
         // (0013 loop-breaker) — exactly like ReflectionView.proceed().
         RetriggerGuard.stamp(pending.targetId)
         if let target, let url = URL(string: target.urlScheme) {
-            DeepLinkEcho.stamp()   // the re-fire we cause resumes an already-counted session (0035)
+            DeepLinkEcho.stamp(pending.targetId)   // the re-fire we cause resumes an already-counted session (0035)
             openURL(url) { _ in onClose() }
         } else {
             onClose()

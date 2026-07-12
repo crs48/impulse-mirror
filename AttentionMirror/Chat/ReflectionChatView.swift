@@ -391,11 +391,14 @@ struct ReflectionChatView: View {
 
     /// The most recent attempts for this app, newest first — the `DialogueDirector`
     /// reads the last one or two to pick the next tree (deeper on repeat, a different
-    /// lens than last time).
+    /// lens than last time). Excludes the silent pass-throughs (paused / cooldown,
+    /// 0035): they carry no reason or tree, so counting them as "recent reflections"
+    /// would erase the not-just-used / different-lens rotation the director depends on.
     private func loadRecentAttempts() {
         let id = target.id
+        let paused = Outcome.paused, cooldown = Outcome.cooldown
         var descriptor = FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.target?.id == id },
+            predicate: #Predicate { $0.target?.id == id && $0.outcome != paused && $0.outcome != cooldown },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         descriptor.fetchLimit = 5
         recentAttempts = (try? ctx.fetch(descriptor)) ?? []
@@ -932,7 +935,7 @@ struct ReflectionChatView: View {
         if !isDemo {
             RetriggerGuard.stamp(target.id)
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
-                DeepLinkEcho.stamp()   // the re-fire we cause is this same reach (0035)
+                DeepLinkEcho.stamp(target.id)   // the re-fire we cause is this same reach (0035)
                 openURL(url) { _ in finish() }
                 return
             }
@@ -956,25 +959,30 @@ struct ReflectionChatView: View {
     /// Snooze (0035): arm the pause, then continue on to the app they were reaching
     /// for via the normal open path — `proceed()` resolves the attempt as a confirmed
     /// open, stamps the re-trigger + echo guards (so the deep-link re-fire is neither
-    /// shown nor double-counted), and deep-links out. A scheme-less custom app can't
-    /// be deep-linked, and `proceed()`'s pasted-scheme prompt is the opposite of
-    /// "leave me alone" — so confirm the snooze took effect and rest instead.
+    /// shown nor double-counted), and either deep-links out (iOS) or just dismisses
+    /// the panel (macOS, where the app is already frontmost behind it).
     private func snooze(_ preset: PausePreset) {
         let until = preset.endDate()
         InterceptionPause.pause(until: until)
-        if target.canDeepLink {
-            proceed()
+        #if os(iOS)
+        // iOS scheme-less custom app: it can't be deep-linked, and `proceed()`'s
+        // pasted-scheme prompt is the opposite of "leave me alone" — so confirm the
+        // snooze took effect and rest instead. (On macOS every target is scheme-less
+        // but reactive, so this branch is compiled out and proceed() handles it.)
+        if !target.canDeepLink {
+            generationTask?.cancel()
+            stopRecordingIfNeeded()
+            resolve(outcome: Outcome.opened)
+            RetriggerGuard.stamp(target.id)
+            appendAssistant("Paused \(PausePhrase.describe(until)). Open \(target.displayName) from your Home Screen whenever you're ready.")
+            breatherActive = false
+            activeProbe = nil
+            phase = .resting
+            lastSuggestedReplies = []
             return
         }
-        generationTask?.cancel()
-        stopRecordingIfNeeded()
-        resolve(outcome: Outcome.opened)
-        RetriggerGuard.stamp(target.id)
-        appendAssistant("Paused \(PausePhrase.describe(until)). Open \(target.displayName) from your Home Screen whenever you're ready.")
-        breatherActive = false
-        activeProbe = nil
-        phase = .resting
-        lastSuggestedReplies = []
+        #endif
+        proceed()
     }
 
     /// The user pasted a URL scheme for a custom app: echo it, then try it.
@@ -992,7 +1000,7 @@ struct ReflectionChatView: View {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
             return
         }
-        DeepLinkEcho.stamp()   // a successful launch re-fires the automation (0035)
+        DeepLinkEcho.stamp(target.id)   // a successful launch re-fires the automation (0035)
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme

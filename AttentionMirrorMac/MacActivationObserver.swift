@@ -43,24 +43,20 @@ final class MacActivationObserver {
               ReflectionRouter.shared.pending == nil,
               let target = TargetStore.shared.tracked(bundleId: bundleId)
         else { return }
-        // Paused (0035): count the activation, present nothing — the panel never
-        // appears. Same silent-open semantics as the iOS intents.
-        if InterceptionPause.isPaused() {
-            SilentOpen.log(Outcome.paused, targetId: target.id, surface: "macAppOpen")
-            return
+        // 0035 — the shared decision (pause, then the re-trigger guard, else present),
+        // identical to the iOS seams. A silent activation is counted, never shown, so
+        // the panel never appears during a paused screen-share.
+        switch InterceptionGate.decide(targetId: target.id) {
+        case .silent(let outcome):
+            SilentOpen.log(outcome, targetId: target.id, surface: "macAppOpen")
+        case .present:
+            // Stamp BEFORE presenting: dismissing the panel hands focus straight back
+            // to the (still-frontmost) target, which does NOT re-post an activation —
+            // but a quick Cmd-Tab away and back would, and that bounce shouldn't
+            // re-prompt (same loop-breaker job as the iOS deep-link stamp, 0013).
+            RetriggerGuard.stamp(target.id)
+            ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "macAppOpen")
         }
-        // The guard gates the UI, not the counting (0035): an activation inside
-        // the window logs as "cooldown" instead of vanishing.
-        guard RetriggerGuard.shouldReflect(target.id) else {
-            SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: "macAppOpen")
-            return
-        }
-        // Stamp BEFORE presenting: dismissing the panel hands focus straight back
-        // to the (still-frontmost) target, which does NOT re-post an activation —
-        // but a quick Cmd-Tab away and back would, and that bounce shouldn't
-        // re-prompt (same loop-breaker job as the iOS deep-link stamp, 0013).
-        RetriggerGuard.stamp(target.id)
-        ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "macAppOpen")
     }
 }
 #endif

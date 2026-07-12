@@ -255,7 +255,7 @@ struct ReflectionView: View {
             // Deep-link back only when we know the app's scheme (0016); a tracked but
             // scheme-less app still stamps the cooldown above, then just gets out of the way.
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
-                DeepLinkEcho.stamp()   // the re-fire we cause is this same reach (0035)
+                DeepLinkEcho.stamp(target.id)   // the re-fire we cause is this same reach (0035)
                 openURL(url) { _ in onFinish() }
                 return
             }

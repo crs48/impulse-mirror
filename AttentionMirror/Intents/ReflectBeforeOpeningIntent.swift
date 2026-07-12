@@ -57,54 +57,48 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        // Paused (0035): count the open, never foreground. This guard sits before
-        // everything else so a screen share stays clean — the skip path is
-        // background-only. A paused fire IS a confirmed open: nothing interposed,
-        // the app simply opened. Verification still counts it as proof the
-        // automation works. (The unconfigured no-target case stays unlogged, like
-        // its shown-screen path — it never logged an Attempt to begin with.)
-        if InterceptionPause.isPaused() {
-            if let target {
-                AutomationVerification.recordFired(targetId: target.id)
-                await SilentOpen.log(Outcome.paused, targetId: target.id, surface: "appIntent")
-            }
-            return .result()
-        }
-        // No app configured on the per-app action → incomplete setup. Foreground the
-        // screen that says so (guarded by the any-window so a re-fire doesn't loop).
+        // No app configured on the per-app action → incomplete setup (0031): foreground
+        // the screen that says so (any-window guarded so a re-fire doesn't loop). While
+        // paused, present nothing at all — a paused fire is silent, and with no target
+        // there is no Attempt to log (the no-target path never logged one).
         guard let target else {
+            if InterceptionPause.isPaused() { return .result() }
             guard RetriggerGuard.shouldReflectAny() else { return .result() }
             try await escalateToForeground()
             RetriggerGuard.stampAny()
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
-        // Just reflected for this app (deep-link re-trigger loop, 0013): the guard
-        // gates the UI, not the counting (0035) — log the pass-through open unless
-        // it's the echo of our own deep-link-out, and stay in the background so the
-        // user remains in the app they opened. This is the loop-breaker.
-        guard RetriggerGuard.shouldReflect(target.id) else {
-            await SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: "appIntent")
+        // 0035 — the shared decision (pause, then the re-trigger guard, else present).
+        // The guard gates the UI, never the counting: a paused fire keeps the screen
+        // clean during a share, a cooldown-window fire stays in the background so the
+        // user remains in the app they opened (the 0013 loop-breaker), and both are
+        // logged as confirmed opens unless it's the echo of our own deep-link-out.
+        switch InterceptionGate.decide(targetId: target.id) {
+        case .silent(let outcome):
+            AutomationVerification.recordFired(targetId: target.id)
+            await SilentOpen.log(outcome, targetId: target.id, surface: "appIntent")
+            return .result()
+        case .present:
+            // Record the fire BEFORE escalating: the automation fired regardless of
+            // whether foregrounding succeeds, so verification must not hinge on it
+            // (else the troubleshooter reports "never fired" after a declined prompt).
+            AutomationVerification.recordFired(targetId: target.id)
+            try await escalateToForeground()
+            // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
+            // continue-confirmation on iOS 17–25), arming the guard here would
+            // silently swallow opens for the window with no reflection ever shown.
+            RetriggerGuard.stamp(target.id)
+            await MainActor.run {
+                // Present the reflection first; scheduleNext (a small SwiftData fetch)
+                // is deferred to its own hop so the UI isn't waiting on it.
+                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
+            }
+            await MainActor.run {
+                CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
+            }
             return .result()
         }
-        // Record the fire BEFORE escalating: the automation fired regardless of
-        // whether foregrounding succeeds, so verification must not hinge on it
-        // (else the troubleshooter reports "never fired" after a declined prompt).
-        AutomationVerification.recordFired(targetId: target.id)
-        try await escalateToForeground()
-        // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
-        // continue-confirmation on iOS 17–25), arming the cooldown here would
-        // silently swallow opens for the window with no reflection ever shown.
-        RetriggerGuard.stamp(target.id)
-        await MainActor.run {
-            // Present the reflection first; scheduleNext (a small SwiftData fetch)
-            // is deferred to its own hop so the UI isn't waiting on it.
-            ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
-        }
-        await MainActor.run {
-            CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
-        }
-        return .result()
     }
 
 }

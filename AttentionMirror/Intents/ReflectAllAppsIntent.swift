@@ -23,22 +23,20 @@ struct ReflectAllAppsIntent: AppIntent, PlatformContinuableIntent {
     #endif
 
     func perform() async throws -> some IntentResult {
-        // Paused (0035): count the open, never foreground — and since this action
-        // learns the app by *asking* (an interactable surface), a paused fire can't
-        // know the app: the Attempt is logged with no target. Accepted trade.
-        if InterceptionPause.isPaused() {
-            await SilentOpen.log(Outcome.paused, targetId: nil, surface: "appIntentAllApps")
+        // 0035 — the shared decision, any-app flavor (this action learns the app by
+        // *asking*, so it has no target yet and consults the shared any-window). A
+        // silent fire is logged with no target and never foregrounds: paused keeps a
+        // screen-share clean, cooldown is the loop-breaker. Accepted trade: a paused
+        // all-apps open can't know which app, so its Attempt has no target.
+        switch InterceptionGate.decideAnyApp() {
+        case .silent(let outcome):
+            await SilentOpen.log(outcome, targetId: nil, surface: "appIntentAllApps")
+            return .result()
+        case .present:
+            try await escalateToForeground()
+            RetriggerGuard.stampAny()
+            await MainActor.run { ReflectionRouter.shared.beginAskApp() }
             return .result()
         }
-        // The guard gates the UI, not the counting (0035): a pass-through open in
-        // the window logs as "cooldown" (unless it's our own deep-link echo).
-        guard RetriggerGuard.shouldReflectAny() else {
-            await SilentOpen.log(Outcome.cooldown, targetId: nil, surface: "appIntentAllApps")
-            return .result()
-        }
-        try await escalateToForeground()
-        RetriggerGuard.stampAny()
-        await MainActor.run { ReflectionRouter.shared.beginAskApp() }
-        return .result()
     }
 }

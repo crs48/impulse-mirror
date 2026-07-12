@@ -39,15 +39,16 @@ enum DeepLinkRouter {
               let targetId = UUID(uuidString: targetParam),
               TargetStore.shared.target(id: targetId) != nil
         else { return }
-        // Paused (0035): count the reach, present nothing. Caveat: a URL open
-        // inherently foregrounds the app (iOS behavior), so this seam can only
-        // withhold the reflection surface, not the foregrounding itself.
-        if InterceptionPause.isPaused() {
-            SilentOpen.log(Outcome.paused, targetId: targetId, surface: "deepLink")
-            return
+        // 0035 — one shared decision (pause, then the re-trigger guard, else present)
+        // so this seam counts silent opens exactly like the intents and the Mac
+        // observer. Caveat: a URL open inherently foregrounds the app (iOS behavior),
+        // so a silent decision here withholds the reflection surface, not the app.
+        switch InterceptionGate.decide(targetId: targetId) {
+        case .silent(let outcome):
+            SilentOpen.log(outcome, targetId: targetId, surface: "deepLink")
+        case .present:
+            RetriggerGuard.stamp(targetId)
+            ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: "deepLink")
         }
-        guard RetriggerGuard.shouldReflect(targetId) else { return }   // skip a re-entry within the window
-        RetriggerGuard.stamp(targetId)
-        ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: "deepLink")
     }
 }
