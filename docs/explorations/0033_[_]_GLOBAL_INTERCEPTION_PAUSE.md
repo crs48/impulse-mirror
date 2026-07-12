@@ -31,6 +31,10 @@ router, **before** any foreground escalation. A paused fire records a silent
 returns while still in the background, so the phone's screen never changes. Since
 nothing interposes while paused, a paused fire is a **confirmed open** — day counts
 treat it as one; reason breakdowns skip it (it carries no reason by design).
+More broadly, cooldowns and pause now gate the **UI only, never the counting**:
+every automation fire logs a row (a `"cooldown"` outcome covers un-paused
+pass-throughs), with the sole exception of the echo re-fire caused by our own
+deep-link back to the target.
 
 Pause is entered from a `zzz` button in the chat header (and, for completeness, from
 Settings) via a four-option sheet: **30 minutes · 1 hour · Until tomorrow · Until I
@@ -175,11 +179,24 @@ it must land in open counts. Two honest encodings:
 | **B′1. Distinct outcome `"paused"` + one-line `MirrorStats.dailySeries` change (`opened OR paused` → opens)** ✅ | Reason breakdowns (`byCanonical`/`byReason`) stay clean automatically — they filter `"opened"` and paused opens carry no reason; the inclusion decision is explicit and greppable in one place; trivially queryable for a future "N opens while paused" line | One deliberate stats edit |
 | B′2. Outcome `"opened"` + a paused-flavored `surface` (e.g. `"appIntentPaused"`) | Zero stats changes — counted as opens everywhere for free | Reasonless rows flood the reason charts' "—"/"other" buckets during a long pause; distinguishing paused opens later means matching surface strings across both intents |
 
-The paused branch also runs the **same `ReflectCooldown` guards** as the normal
-branch (check before logging, stamp after). This keeps counting semantics identical
-to un-paused operation (re-fires within the 20 s window are one open, not two) and
-— crucially — swallows the deep-link re-fire from the snooze flow itself, so
-snoozing out of a chat doesn't double-log the same reach.
+**Gate the UI, not the logging** (decided). `ReflectCooldown` keeps its 0013 job —
+deciding whether a *reflection surface* appears — but no longer suppresses
+counting. Every automation fire logs a row, in every mode, with one exception: the
+**echo** of our own deep-link-out. When the chat opens the target app (Open or
+snooze), the automation re-fires within a couple of seconds; that is the same
+reach, already logged as `"opened"` by `proceed()`. A small `DeepLinkEcho` guard —
+stamped *only* when the app itself deep-links out, checked before logging in the
+silent branches — suppresses exactly that duplicate and nothing else. So:
+
+- **Paused fire** → log `"paused"` (unless echo), no UI. Rapid switching logs every
+  distinct open.
+- **Un-paused fire inside the cooldown window** → log a new `"cooldown"` outcome
+  (unless echo), no UI — e.g. put it down, then open the app anyway 15 s later:
+  the pass-through open is now honest data instead of invisible.
+- **Un-paused fire outside the window** → the normal reflection; outcome as today.
+
+All three of `"opened" | "paused" | "cooldown"` count as opens in `dailySeries`;
+only `"opened"` rows carry reasons, so the reason breakdowns stay `"opened"`-only.
 
 ### C. What happens to the current chat when snooze is tapped
 
@@ -239,13 +256,17 @@ stateDiagram-v2
    record verification + a `"paused"` `Attempt`, return without foregrounding.
 3. `zzz` button in `ReflectionChatView.header` (left of the ✕) → `PauseOptionsSheet`
    → on pick: arm pause, resolve current attempt, continue to the target app.
-4. `PausedBanner` above the list/empty-state in `TargetsListView`, with Resume.
-   A mirror of the same control in `SettingsView` (pause *and* resume, for users
-   who want to pre-pause before a meeting without triggering an interception first).
-5. New `Outcome.paused = "paused"` constant — semantically a **confirmed open that
-   happened while paused** — and a one-line `MirrorStats.dailySeries` change so day
-   counts treat it as an open. Reason breakdowns stay `"opened"`-only (paused opens
-   carry no reason).
+4. A `zzz` toolbar button on the home screen (`TargetsListView`, next to **+**)
+   opening the same `PauseOptionsSheet` — the pre-pause path for "meeting in five
+   minutes", no interception required. While paused, `PausedBanner` sits above the
+   list/empty-state with the countdown and **Resume**. A mirror row in
+   `SettingsView` is cheap and optional.
+5. New outcome constants `Outcome.paused = "paused"` and
+   `Outcome.cooldown = "cooldown"` — both semantically **confirmed opens** that
+   passed through silently (pause vs cooldown window) — plus `DeepLinkEcho` (the
+   only log suppressor) and a one-line `MirrorStats.dailySeries` change counting
+   all three outcome values as opens. Reason breakdowns stay `"opened"`-only
+   (silent opens carry no reason).
 
 Out of scope for v1 (future explorations): per-app pause, custom durations,
 schedule-based quiet hours (One Sec's model), pause Live Activity, surfacing
@@ -314,38 +335,75 @@ enum PausePreset: CaseIterable {
 Paused branch in `ReflectBeforeOpeningIntent.perform()` (before the cooldown guard;
 mirrored with `target: nil` in `ReflectAllAppsIntent`):
 
+`Core/DeepLinkEcho.swift` — the only thing that suppresses a log:
+
 ```swift
-// Paused (0033): count the open, never foreground. The guard sits before
-// everything else so a screen share stays clean — the skip path is background-only.
-// A paused fire IS a confirmed open: nothing interposed, so the app just opened.
-// The usual cooldown still applies so re-fires within the window (including the
-// deep-link re-fire right after snoozing out of a chat) log one open, not two.
-if InterceptionPause.isPaused() {
-    if let target {
-        AutomationVerification.recordFired(targetId: target.id)
-        guard ReflectCooldown.shouldReflect(target.id) else { return .result() }
-        ReflectCooldown.stamp(target.id)
-    } else {
-        guard ReflectCooldown.shouldReflectAny() else { return .result() }
-        ReflectCooldown.stampAny()
+/// Suppresses double-counting the automation re-fire caused by our own
+/// deep-link-out (Open / snooze / pasted scheme). Stamped ONLY at those moments;
+/// checked before logging a silent (paused/cooldown) open. Short on purpose: a
+/// missed echo costs one phantom row, an over-long window eats a real open.
+enum DeepLinkEcho {
+    static let window: TimeInterval = 10   // ⚠️ tune on device (Shortcuts fire latency)
+    private static let key = "deepLinkEcho.last"
+    static func stamp(at: Date = Date()) {
+        UserDefaults.standard.set(at.timeIntervalSince1970, forKey: key)
     }
-    await MainActor.run {
-        let ctx = AppDatabase.shared.context
-        ctx.insert(Attempt(target: target.flatMap { TargetStore.shared.target(id: $0.id) },
-                           reasonId: nil, reasonLabel: nil, canonicalKey: nil,
-                           outcome: Outcome.paused, startedAt: Date(),
-                           secondsToDecide: 0, surface: "appIntent"))
-        try? ctx.save()
+    static func isRecent(now: Date = Date()) -> Bool {
+        let last = UserDefaults.standard.double(forKey: key)
+        return last > 0 && now.timeIntervalSince1970 - last < window
     }
-    return .result()
 }
 ```
 
-`MirrorStats.dailySeries`, line 44 — the one deliberate stats change (paused fires
+The intents' silent branches (shown for the per-app intent; all-apps mirrors it
+with `shouldReflectAny` and `target: nil`):
+
+```swift
+// Silent logging helper — every fire counts (0033); only our own echo doesn't.
+@MainActor
+private func logSilentOpen(_ outcome: String, targetId: UUID?) {
+    guard !DeepLinkEcho.isRecent() else { return }   // same reach, already logged
+    let ctx = AppDatabase.shared.context
+    ctx.insert(Attempt(target: targetId.flatMap { TargetStore.shared.target(id: $0) },
+                       reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+                       outcome: outcome, startedAt: Date(),
+                       secondsToDecide: 0, surface: "appIntent"))
+    try? ctx.save()
+}
+
+func perform() async throws -> some IntentResult {
+    ...
+    // Paused (0033): count the open, never foreground. The guard sits before
+    // everything else so a screen share stays clean — background-only skip path.
+    // A paused fire IS a confirmed open: nothing interposed, the app just opened.
+    if InterceptionPause.isPaused() {
+        if let target { AutomationVerification.recordFired(targetId: target.id) }
+        await logSilentOpen(Outcome.paused, targetId: target?.id)
+        return .result()
+    }
+    // Cooldown still gates the UI (0013), but no longer the counting (0033): a
+    // pass-through open inside the window logs as "cooldown" instead of vanishing.
+    guard ReflectCooldown.shouldReflect(target.id) else {
+        await logSilentOpen(Outcome.cooldown, targetId: target.id)
+        return .result()
+    }
+    ...  // normal reflect path, unchanged
+}
+```
+
+`proceed()` (and the pasted-scheme launch) additionally stamp the echo guard next
+to the existing cooldown stamp:
+
+```swift
+ReflectCooldown.stamp(target.id)
+DeepLinkEcho.stamp()
+```
+
+`MirrorStats.dailySeries`, line 44 — the one deliberate stats change (silent fires
 are confirmed opens; see B′1):
 
 ```swift
-opens: items.filter { $0.outcome == Outcome.opened || $0.outcome == Outcome.paused }.count,
+opens: items.filter { [Outcome.opened, Outcome.paused, Outcome.cooldown].contains($0.outcome) }.count,
 ```
 
 Header button + sheet wiring in `ReflectionChatView`:
@@ -379,8 +437,9 @@ private var header: some View {
 
 /// Snooze (0033): arm the pause, then continue on to the app they were reaching
 /// for via the normal open path — `proceed()` already resolves the attempt as a
-/// confirmed open, stamps the cooldown (so the deep-link re-fire is swallowed in
-/// the paused branch — no loop, no double count), and deep-links out.
+/// confirmed open, stamps the cooldown + echo guard (so the deep-link re-fire is
+/// neither shown nor double-counted), and deep-links out. Scheme-less custom apps
+/// skip `proceed()`'s pasted-scheme prompt: resolve "opened" and finish().
 private func snooze(_ preset: PausePreset) {
     InterceptionPause.pause(until: preset.endDate())
     proceed()
@@ -427,37 +486,48 @@ if let until = InterceptionPause.until {
   After a snooze that's wrong (they asked to be left alone). Snooze should special-
   case it: arm pause, resolve `"opened"`, and `finish()` with no scheme prompt —
   the user opens the app from the Home Screen, which the pause now lets through.
-- **Paused counts are a floor, not an exact tally.** The cooldown window dedupes
-  re-fires, so opens within 20 s log once — and for the **all-apps** automation the
-  shared any-window means rapid switching *between different apps* inside 20 s also
-  logs once. This matches un-paused behavior exactly (consistency is the point),
-  but "count app opens while paused" should be read as "count distinct reaches".
+- **The echo window is the one counting heuristic.** Every fire logs except within
+  `DeepLinkEcho.window` of our own deep-link-out. Too short and slow Shortcuts
+  latency lets the echo through (+1 phantom open per reflected open — systematic,
+  so it matters); too long and a genuine re-open right after continuing is eaten
+  (occasional, random). Start at ~10 s, tune on device, and bias toward not
+  double-counting.
 
 ## Implementation Checklist
 
 - [ ] Add `Core/InterceptionPause.swift` (`isPaused` / `pause(until:)` / `resume()` /
       `until`, plus `PausePreset` with the four durations).
-- [ ] Add `Outcome.paused = "paused"` to `Model/Attempt.swift`, documented as a
-      *confirmed open that happened while paused* (nothing interposed).
-- [ ] Guard `ReflectBeforeOpeningIntent.perform()`: paused → `recordFired`, apply
-      the usual `ReflectCooldown` check/stamp, insert `"paused"` `Attempt` (with
-      target) on `MainActor` → `return .result()` before any foreground escalation.
-- [ ] Guard `ReflectAllAppsIntent.perform()`: same shape with `shouldReflectAny` /
-      `stampAny`, `Attempt` with `target: nil`, surface `"appIntentAllApps"`.
+- [ ] Add `Outcome.paused = "paused"` and `Outcome.cooldown = "cooldown"` to
+      `Model/Attempt.swift`, documented as *confirmed opens that passed through
+      silently* (nothing interposed).
+- [ ] Add `Core/DeepLinkEcho.swift` (short stamp/isRecent window); stamp it in
+      `proceed()` and the pasted-scheme launch, next to the `ReflectCooldown` stamp.
+- [ ] Guard `ReflectBeforeOpeningIntent.perform()`: paused → `recordFired` +
+      `logSilentOpen("paused")` (echo-checked, with target) on `MainActor` →
+      `return .result()` before any foreground escalation.
+- [ ] Same intent, cooldown branch: the existing `shouldReflect` guard now logs
+      `"cooldown"` (echo-checked) instead of returning silently — UI gated, count
+      kept.
+- [ ] Guard `ReflectAllAppsIntent.perform()`: both branches mirrored with
+      `shouldReflectAny`, `Attempt` with `target: nil`, surface `"appIntentAllApps"`.
 - [ ] Guard `DeepLinkRouter.handle`: paused → log + return (no `begin`).
-- [ ] `MirrorStats.dailySeries`: count `"paused"` rows as opens (one-line change);
-      leave `byCanonical` / `byReason` on `"opened"` only.
+- [ ] `MirrorStats.dailySeries`: count `"opened" | "paused" | "cooldown"` as opens
+      (one-line change); leave `byCanonical` / `byReason` on `"opened"` only.
 - [ ] Add the `zzz` button to `ReflectionChatView.header` (left of ✕) with
       `accessibilityLabel("Pause reflections")`.
 - [ ] Add the pause options menu (confirmationDialog or small sheet) with the four
       presets; on pick: arm pause → `proceed()` (the existing open path: resolves
-      `"opened"`, stamps cooldown, deep-links to the target app).
+      `"opened"`, stamps cooldown + echo guard, deep-links to the target app).
+      Special-case scheme-less custom apps: resolve `"opened"` and `finish()`
+      without the pasted-scheme prompt.
+- [ ] Add a `zzz` toolbar button to `TargetsListView` (next to **+**) opening the
+      same pause options — the pre-pause path (no interception needed before a
+      meeting).
 - [ ] Add `PausedBanner` (accent-tinted card: "Paused until 3:42 PM" / "Paused until
       you turn it off" + **Resume**) above the list and empty state in
       `TargetsListView`; re-evaluate on `scenePhase == .active` so an expired pause
       disappears without relaunch.
-- [ ] Add a Pause row to `SettingsView` (arm or resume without needing an
-      interception first).
+- [ ] (Optional) Mirror the pause control as a `SettingsView` row.
 - [ ] Unit tests: `InterceptionPause` expiry math, `PausePreset.untilTomorrow`
       around midnight/DST, and intent-guard ordering (pause before cooldown).
 - [ ] `#if DEBUG` preview arg (e.g. `-previewPaused`) seeding an armed pause so the
@@ -474,6 +544,10 @@ if let until = InterceptionPause.until {
 - [ ] Snoozing from the chat continues to the target app, the deep-link re-fire is
       swallowed silently (no loop, no flash of the app), and the reach is logged
       **once** — one `"opened"` row, no extra `"paused"` row from the re-fire.
+- [ ] **On device:** every distinct open counts — rapid switching between tracked
+      apps while paused logs one `"paused"` row per open (no cooldown swallowing),
+      and an un-paused re-open inside the 20 s window logs a `"cooldown"` row with
+      no UI shown.
 - [ ] Timed pause expires on its own: after the until date, the next open intercepts
       normally with no app visit in between.
 - [ ] Resume banner shows the right countdown, survives relaunch, disappears on
