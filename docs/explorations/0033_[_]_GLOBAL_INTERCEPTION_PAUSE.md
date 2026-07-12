@@ -198,6 +198,19 @@ silent branches — suppresses exactly that duplicate and nothing else. So:
 All three of `"opened" | "paused" | "cooldown"` count as opens in `dailySeries`;
 only `"opened"` rows carry reasons, so the reason breakdowns stay `"opened"`-only.
 
+With two guards in play, their distinct purposes must be **self-documenting**:
+
+| Guard | Window | Gates | Exists because |
+|---|---|---|---|
+| `ReflectCooldown` | 20 s | **UI only** — don't re-present a reflection | our deep-link back re-fires the automation; without this the loop is unbreakable (0013) |
+| `DeepLinkEcho` | ~10 s | **counting only** — don't log the next fire | the re-fire caused by our own reroute is the *same reach*, already logged as `"opened"` |
+
+Implementation should make this impossible to confuse — at minimum rewrite
+`ReflectCooldown`'s header comment to say "gates UI re-presentation only; never
+counting (0033)", and preferably rename it (e.g. `RetriggerGuard` or
+`ReflectionUIGate`) since "cooldown" no longer describes a counting effect. The
+rename is mechanical (~8 call sites).
+
 ### C. What happens to the current chat when snooze is tapped
 
 | Option | Pros | Cons |
@@ -483,9 +496,10 @@ if let until = InterceptionPause.until {
   "Pause reflections" (matches the user's mental model and Settings phrasing).
 - **Snoozing a custom app with no URL scheme.** `proceed()` can't deep-link a
   scheme-less app — it keeps the chat open in `awaitingScheme` asking for one.
-  After a snooze that's wrong (they asked to be left alone). Snooze should special-
-  case it: arm pause, resolve `"opened"`, and `finish()` with no scheme prompt —
-  the user opens the app from the Home Screen, which the pause now lets through.
+  After a snooze that's wrong (they asked to be left alone). Snooze special-cases
+  it: arm pause, resolve `"opened"`, and confirm success instead of prompting —
+  e.g. a closing line "Paused until 3:42 PM — open <app> from your Home Screen"
+  (the pause now lets it through silently), then `finish()`.
 - **The echo window is the one counting heuristic.** Every fire logs except within
   `DeepLinkEcho.window` of our own deep-link-out. Too short and slow Shortcuts
   latency lets the echo through (+1 phantom open per reflected open — systematic,
@@ -502,6 +516,9 @@ if let until = InterceptionPause.until {
       silently* (nothing interposed).
 - [ ] Add `Core/DeepLinkEcho.swift` (short stamp/isRecent window); stamp it in
       `proceed()` and the pasted-scheme launch, next to the `ReflectCooldown` stamp.
+- [ ] Make the two guards' purposes self-documenting: rename `ReflectCooldown`
+      (e.g. `RetriggerGuard`) or, at minimum, rewrite its header comment — it gates
+      UI re-presentation only, never counting; `DeepLinkEcho` gates counting only.
 - [ ] Guard `ReflectBeforeOpeningIntent.perform()`: paused → `recordFired` +
       `logSilentOpen("paused")` (echo-checked, with target) on `MainActor` →
       `return .result()` before any foreground escalation.
@@ -518,8 +535,9 @@ if let until = InterceptionPause.until {
 - [ ] Add the pause options menu (confirmationDialog or small sheet) with the four
       presets; on pick: arm pause → `proceed()` (the existing open path: resolves
       `"opened"`, stamps cooldown + echo guard, deep-links to the target app).
-      Special-case scheme-less custom apps: resolve `"opened"` and `finish()`
-      without the pasted-scheme prompt.
+      Special-case scheme-less custom apps: resolve `"opened"`, confirm the snooze
+      took effect ("Paused until … — open it from your Home Screen"), and
+      `finish()` — no pasted-scheme prompt.
 - [ ] Add a `zzz` toolbar button to `TargetsListView` (next to **+**) opening the
       same pause options — the pre-pause path (no interception needed before a
       meeting).
