@@ -42,7 +42,7 @@ struct AttentionMirrorApp: App {
                     assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context

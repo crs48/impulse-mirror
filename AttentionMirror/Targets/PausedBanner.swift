@@ -28,6 +28,7 @@ struct PausedBanner: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color.accentColor.opacity(0.12))
         )
-        .padding(.horizontal)
+        // No outer padding here: the list section supplies its own margins, and
+        // the empty-state call site adds horizontal padding itself.
     }
 }

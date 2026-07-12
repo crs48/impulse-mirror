@@ -23,20 +23,20 @@ struct TargetsListView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if let until = pausedUntil {
-                    PausedBanner(until: until) {
-                        InterceptionPause.resume()
-                        refreshPause()
-                    }
-                    .padding(.top, 8)
-                }
-                Group {
-                    if targets.isEmpty {
+            Group {
+                if targets.isEmpty {
+                    // No list to blend into here, so the banner just stacks above
+                    // the empty state on the plain background.
+                    VStack(spacing: 0) {
+                        if let until = pausedUntil {
+                            pausedBanner(until: until)
+                                .padding(.horizontal)
+                                .padding(.top, 8)
+                        }
                         emptyState
-                    } else {
-                        list
                     }
+                } else {
+                    list
                 }
             }
             .navigationTitle("Attention Mirror")
@@ -103,8 +103,25 @@ struct TargetsListView: View {
 
     private func refreshPause() { pausedUntil = InterceptionPause.until() }
 
+    private func pausedBanner(until: Date) -> some View {
+        PausedBanner(until: until) {
+            InterceptionPause.resume()
+            refreshPause()
+        }
+    }
+
     private var list: some View {
         List {
+            // The paused card rides inside the list as a chromeless section (the
+            // AskAppView tip-card pattern), so it shares the grouped background,
+            // aligns with the cards, and scrolls with them.
+            if let until = pausedUntil {
+                Section {
+                    pausedBanner(until: until)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
             Section {
                 ForEach(targets) { target in
                     NavigationLink {
