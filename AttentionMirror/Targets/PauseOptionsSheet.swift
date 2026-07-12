@@ -27,9 +27,10 @@ struct PauseOptionsSheet: View {
             }
             .padding(.top, 16)
 
-            Text("You won't be prompted to reflect while paused. App opens are still counted, silently. If you use the simple all-apps setup, paused opens show as unknown apps.")
+            Text("You won't be prompted to reflect while paused. App opens will still be counted in the background.")
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
                 .background(
