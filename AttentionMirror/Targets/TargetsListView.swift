@@ -6,6 +6,7 @@ import SwiftData
 /// their data is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var scenePhase
     // Only tracked apps show here; untracking hides the row but keeps the Target +
     // its history (manage in Settings → Apps you track) (0016).
     @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
@@ -15,13 +16,28 @@ struct TargetsListView: View {
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
 
+    // 0033 — mirrored from InterceptionPause (UserDefaults isn't observable);
+    // refreshed on appear / re-activation / any control that changes it, so an
+    // expired pause drops the banner without a relaunch.
+    @State private var pausedUntil: Date?
+    @State private var showPauseOptions = false
+
     var body: some View {
         NavigationStack {
-            Group {
-                if targets.isEmpty {
-                    emptyState
-                } else {
-                    list
+            VStack(spacing: 0) {
+                if let until = pausedUntil {
+                    PausedBanner(until: until) {
+                        InterceptionPause.resume()
+                        refreshPause()
+                    }
+                    .padding(.top, 8)
+                }
+                Group {
+                    if targets.isEmpty {
+                        emptyState
+                    } else {
+                        list
+                    }
                 }
             }
             .navigationTitle("Attention Mirror")
@@ -30,7 +46,20 @@ struct TargetsListView: View {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    // 0033 — pre-pause without triggering an interception first
+                    // ("meeting in five minutes"). Same presets as the chat's zzz.
+                    Button { showPauseOptions = true } label: { Image(systemName: "zzz") }
+                        .accessibilityLabel("Pause reflections")
+                        .confirmationDialog("Pause reflections?",
+                                            isPresented: $showPauseOptions, titleVisibility: .visible) {
+                            ForEach(PausePreset.allCases, id: \.self) { preset in
+                                Button(preset.label) {
+                                    InterceptionPause.pause(until: preset.endDate())
+                                    refreshPause()
+                                }
+                            }
+                        }
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
                 }
@@ -55,8 +84,18 @@ struct TargetsListView: View {
                 .padding()
                 .presentationDetents([.medium])
             }
+            .onAppear { refreshPause() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { refreshPause() }
+            }
+            // Settings hosts its own pause row (0033) — re-read when it closes.
+            .onChange(of: showingSettings) { _, showing in
+                if !showing { refreshPause() }
+            }
         }
     }
+
+    private func refreshPause() { pausedUntil = InterceptionPause.until() }
 
     private var list: some View {
         List {

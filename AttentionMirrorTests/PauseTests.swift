@@ -1,0 +1,151 @@
+import XCTest
+@testable import AttentionMirror
+
+/// The pause + counting guards (0033): expiry math, preset boundaries, the echo
+/// window, and the phrasing helper — everything that doesn't need a Shortcuts
+/// automation to fire. (What CAN'T be tested here — no foregrounding while
+/// paused, silent-open persistence from a background intent run, echo-window
+/// sizing — is the doc's on-device validation list.)
+final class PauseTests: XCTestCase {
+
+    override func tearDown() {
+        // These enums share the app's real UserDefaults; leave them unarmed.
+        // A .distantPast stamp stores a negative epoch, which reads as "never".
+        InterceptionPause.resume()
+        DeepLinkEcho.stamp(at: .distantPast)
+        super.tearDown()
+    }
+
+    // MARK: - InterceptionPause — lazy expiry, no timers
+
+    func testPauseIsActiveUntilItsEndDateAndNotAfter() {
+        let now = Date()
+        let end = now.addingTimeInterval(60)
+        InterceptionPause.pause(until: end)
+
+        XCTAssertTrue(InterceptionPause.isPaused(now: now))
+        XCTAssertEqual(InterceptionPause.until(now: now)!.timeIntervalSince1970,
+                       end.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertFalse(InterceptionPause.isPaused(now: now.addingTimeInterval(61)),
+                       "expiry is a pure date comparison — no timer, no cleanup pass")
+        XCTAssertNil(InterceptionPause.until(now: now.addingTimeInterval(61)))
+    }
+
+    func testResumeClearsAnArmedPause() {
+        InterceptionPause.pause(until: Date().addingTimeInterval(3600))
+        XCTAssertTrue(InterceptionPause.isPaused())
+
+        InterceptionPause.resume()
+        XCTAssertFalse(InterceptionPause.isPaused())
+        XCTAssertNil(InterceptionPause.until())
+    }
+
+    func testIndefinitePauseRoundTripsDistantFuture() {
+        InterceptionPause.pause(until: .distantFuture)
+        XCTAssertTrue(InterceptionPause.isPaused())
+        XCTAssertTrue(InterceptionPause.isIndefinite(),
+                      ".distantFuture must survive the epoch-seconds round trip exactly")
+
+        InterceptionPause.pause(until: Date().addingTimeInterval(3600))
+        XCTAssertFalse(InterceptionPause.isIndefinite())
+    }
+
+    // MARK: - PausePreset boundaries
+
+    func testShortPresetsAddTheirIntervals() {
+        let now = Date()
+        XCTAssertEqual(PausePreset.thirtyMinutes.endDate(from: now), now.addingTimeInterval(30 * 60))
+        XCTAssertEqual(PausePreset.oneHour.endDate(from: now), now.addingTimeInterval(60 * 60))
+        XCTAssertEqual(PausePreset.untilTurnedOff.endDate(from: now), .distantFuture)
+    }
+
+    func testUntilTomorrowFromTheEveningIsNextMorningEight() {
+        let cal = laCalendar()
+        let evening = date(cal, y: 2026, m: 7, d: 11, h: 21)
+        XCTAssertEqual(PausePreset.untilTomorrow.endDate(from: evening, calendar: cal),
+                       date(cal, y: 2026, m: 7, d: 12, h: 8))
+    }
+
+    func testUntilTomorrowJustAfterMidnightIsTheComingEight() {
+        // Armed at 1 AM, "tomorrow" colloquially means the morning a few hours
+        // away — the do-not-disturb convention — not 31 hours out.
+        let cal = laCalendar()
+        let lateNight = date(cal, y: 2026, m: 7, d: 12, h: 1)
+        XCTAssertEqual(PausePreset.untilTomorrow.endDate(from: lateNight, calendar: cal),
+                       date(cal, y: 2026, m: 7, d: 12, h: 8))
+    }
+
+    func testUntilTomorrowAcrossSpringForwardStillLandsOnEightLocal() {
+        // US DST starts 2026-03-08 (02:00 → 03:00). The end must be 8 AM local
+        // wall-clock, not "N hours later".
+        let cal = laCalendar()
+        let beforeChange = date(cal, y: 2026, m: 3, d: 7, h: 22)
+        let end = PausePreset.untilTomorrow.endDate(from: beforeChange, calendar: cal)
+        let parts = cal.dateComponents([.year, .month, .day, .hour], from: end)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour], [2026, 3, 8, 8])
+    }
+
+    // MARK: - DeepLinkEcho — suppress only the immediate re-fire
+
+    func testEchoWindowCoversJustUnderItsWidthAndNoMore() {
+        let t = Date()
+        DeepLinkEcho.stamp(at: t)
+        XCTAssertTrue(DeepLinkEcho.isRecent(now: t.addingTimeInterval(DeepLinkEcho.window - 0.1)))
+        XCTAssertFalse(DeepLinkEcho.isRecent(now: t.addingTimeInterval(DeepLinkEcho.window)),
+                       "a fire past the window is a genuine open and must be logged")
+    }
+
+    func testEchoNeverStampedReadsNotRecent() {
+        DeepLinkEcho.stamp(at: .distantPast)   // negative epoch == never stamped
+        XCTAssertFalse(DeepLinkEcho.isRecent())
+    }
+
+    // MARK: - Guard coexistence (the intents check pause FIRST)
+
+    func testPauseAndRetriggerWindowsCoexistIndependently() {
+        // While paused, the intents log "paused" without consulting the re-trigger
+        // guard — its armed state must not disturb the pause's, or vice versa.
+        let id = UUID()
+        RetriggerGuard.stamp(id)
+        defer { RetriggerGuard.stamp(id, at: .distantPast) }   // read as unarmed
+        InterceptionPause.pause(until: Date().addingTimeInterval(600))
+
+        XCTAssertTrue(InterceptionPause.isPaused())
+        XCTAssertFalse(RetriggerGuard.shouldReflect(id))
+    }
+
+    // MARK: - PausePhrase (copy: no em dashes, sensible day boundaries)
+
+    func testPhraseForIndefinitePause() {
+        XCTAssertEqual(PausePhrase.describe(.distantFuture), "until you turn it off")
+    }
+
+    func testPhraseMentionsTomorrowAcrossADayBoundary() {
+        let cal = laCalendar()
+        let evening = date(cal, y: 2026, m: 7, d: 11, h: 21)
+        let end = date(cal, y: 2026, m: 7, d: 12, h: 8)
+        let phrase = PausePhrase.describe(end, now: evening, calendar: cal)
+        XCTAssertTrue(phrase.hasPrefix("until tomorrow at "), "got: \(phrase)")
+    }
+
+    func testPhraseOmitsTheDayWithinToday() {
+        let cal = laCalendar()
+        let now = date(cal, y: 2026, m: 7, d: 11, h: 14)
+        let end = date(cal, y: 2026, m: 7, d: 11, h: 15)
+        let phrase = PausePhrase.describe(end, now: now, calendar: cal)
+        XCTAssertTrue(phrase.hasPrefix("until "), "got: \(phrase)")
+        XCTAssertFalse(phrase.contains("tomorrow"))
+    }
+
+    // MARK: - Helpers
+
+    private func laCalendar() -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return cal
+    }
+
+    private func date(_ cal: Calendar, y: Int, m: Int, d: Int, h: Int, min: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+}

@@ -31,6 +31,19 @@ enum InterceptionPause {
     static func resume() { store.removeObject(forKey: untilKey) }
 }
 
+/// Human phrasing for a pause's end — shared by the chat confirmation, the home
+/// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
+enum PausePhrase {
+    static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        if until == .distantFuture { return "until you turn it off" }
+        let time = until.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(until, inSameDayAs: now) { return "until \(time)" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+           calendar.isDate(until, inSameDayAs: tomorrow) { return "until tomorrow at \(time)" }
+        return "until \(until.formatted(date: .abbreviated, time: .shortened))"
+    }
+}
+
 /// The snooze menu's presets — the group-chat mute skeleton (0033): short, medium,
 /// natural boundary, indefinite. No free-form picker in v1.
 enum PausePreset: CaseIterable {

@@ -543,26 +543,26 @@ if let until = InterceptionPause.until {
       seam can only withhold the reflection surface, not the foregrounding itself.
 - [x] `MirrorStats.dailySeries`: count `"opened" | "paused" | "cooldown"` as opens
       (one-line change); leave `byCanonical` / `byReason` on `"opened"` only.
-- [ ] Add the `zzz` button to `ReflectionChatView.header` (left of ✕) with
+- [x] Add the `zzz` button to `ReflectionChatView.header` (left of ✕) with
       `accessibilityLabel("Pause reflections")`.
-- [ ] Add the pause options menu (confirmationDialog or small sheet) with the four
+- [x] Add the pause options menu (confirmationDialog or small sheet) with the four
       presets; on pick: arm pause → `proceed()` (the existing open path: resolves
       `"opened"`, stamps cooldown + echo guard, deep-links to the target app).
       Special-case scheme-less custom apps: resolve `"opened"`, post "Paused until
       3:42 PM. Open <app> from your Home Screen." and rest (chat stays up, like
       `leave()`); no pasted-scheme prompt, no auto-close.
-- [ ] Add a `zzz` toolbar button to `TargetsListView` (next to **+**) opening the
+- [x] Add a `zzz` toolbar button to `TargetsListView` (next to **+**) opening the
       same pause options — the pre-pause path (no interception needed before a
       meeting).
-- [ ] Add `PausedBanner` (accent-tinted card: "Paused until 3:42 PM" / "Paused until
+- [x] Add `PausedBanner` (accent-tinted card: "Paused until 3:42 PM" / "Paused until
       you turn it off" + **Resume**) above the list and empty state in
       `TargetsListView`; re-evaluate on `scenePhase == .active` so an expired pause
       disappears without relaunch.
-- [ ] (Optional) Mirror the pause control as a `SettingsView` row.
-- [ ] Unit tests: `InterceptionPause` expiry math, `PausePreset.untilTomorrow`
+- [x] (Optional) Mirror the pause control as a `SettingsView` row.
+- [x] Unit tests: `InterceptionPause` expiry math, `PausePreset.untilTomorrow`
       around midnight/DST, `DeepLinkEcho` window edges, and intent-guard ordering
       (pause before cooldown; echo checked only in the silent branches).
-- [ ] `#if DEBUG` preview arg (e.g. `-previewPaused`) seeding an armed pause so the
+- [x] `#if DEBUG` preview arg (e.g. `-previewPaused`) seeding an armed pause so the
       banner and sheet are screenshot-testable in the simulator.
 
 ## Validation Checklist
