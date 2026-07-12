@@ -13,7 +13,7 @@ struct PausedBanner: View {
             Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .foregroundStyle(Color.accentColor)
-            Text("App opens are still counted. No reflections will appear.")
+            Text(PausePhrase.stillCountedNote)
                 .font(.system(.footnote, design: .rounded))
                 .foregroundStyle(.secondary)
             Button { onResume() } label: {

@@ -111,6 +111,7 @@ struct ReflectionChatView: View {
     @State private var recordStatus = ""
 
     @State private var showPauseSheet = false   // 0035 — the header's zzz drawer
+    @State private var pendingSnooze: PausePreset?   // picked in the sheet, run on its dismiss
 
     @State private var pendingReasonLabel: String?
     @State private var pendingCanonicalKey: String?
@@ -183,8 +184,13 @@ struct ReflectionChatView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Pause Attention Mirror")
-                .sheet(isPresented: $showPauseSheet) {
-                    PauseOptionsSheet { snooze($0) }
+                // Run the pick in onDismiss, after the sheet is fully gone: snooze
+                // may deep-link out and tear down this whole reflection cover, which
+                // must not race the sheet's own dismissal.
+                .sheet(isPresented: $showPauseSheet, onDismiss: {
+                    if let preset = pendingSnooze { pendingSnooze = nil; snooze(preset) }
+                }) {
+                    PauseOptionsSheet { pendingSnooze = $0 }
                 }
             }
             Button { closeChat() } label: {
@@ -963,7 +969,7 @@ struct ReflectionChatView: View {
     /// the panel (macOS, where the app is already frontmost behind it).
     private func snooze(_ preset: PausePreset) {
         let until = preset.endDate()
-        InterceptionPause.pause(until: until)
+        PauseState.shared.pause(until: until)   // arms + updates the home banner's observers
         #if os(iOS)
         // iOS scheme-less custom app: it can't be deep-linked, and `proceed()`'s
         // pasted-scheme prompt is the opposite of "leave me alone" — so confirm the

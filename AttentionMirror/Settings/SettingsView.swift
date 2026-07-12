@@ -6,9 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var personalization = Personalization.shared
 
-    // 0035 — mirror of the home screen's pause control (UserDefaults isn't
-    // observable, so the state is re-read on appear).
-    @State private var pausedUntil: Date?
+    // 0035 — the same observable pause source the home screen uses.
+    @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 
     var body: some View {
@@ -61,27 +60,21 @@ struct SettingsView: View {
                 // 0035 — pause interceptions globally; same presets as the zzz
                 // buttons in the chat header and home toolbar.
                 Section {
-                    if let until = pausedUntil {
+                    if let until = pause.until {
                         Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
-                        Button("Resume reflections") {
-                            InterceptionPause.resume()
-                            pausedUntil = nil
-                        }
+                        Button("Resume reflections") { pause.resume() }
                     } else {
                         Button {
                             showPauseSheet = true
                         } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
-                            PauseOptionsSheet { preset in
-                                InterceptionPause.pause(until: preset.endDate())
-                                pausedUntil = InterceptionPause.until()
-                            }
+                            PauseOptionsSheet { pause.pause($0) }
                         }
                     }
                 } header: {
                     Text("Pause")
                 } footer: {
-                    Text("App opens are still counted while paused. No reflections will appear.")
+                    Text(PausePhrase.stillCountedNote)
                 }
 
                 Section("Journal") {
@@ -116,7 +109,6 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .inlineNavigationTitle()
-            .onAppear { pausedUntil = InterceptionPause.until() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

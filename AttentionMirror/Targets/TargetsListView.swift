@@ -16,10 +16,9 @@ struct TargetsListView: View {
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
 
-    // 0035 — mirrored from InterceptionPause (UserDefaults isn't observable);
-    // refreshed on appear / re-activation / any control that changes it, so an
-    // expired pause drops the banner without a relaunch.
-    @State private var pausedUntil: Date?
+    // 0035 — the observable pause source; the banner updates on its own when a pause
+    // is armed anywhere (including from the chat header while this view is off-screen).
+    @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 
     var body: some View {
@@ -29,7 +28,7 @@ struct TargetsListView: View {
                     // No list to blend into here, so the banner just stacks above
                     // the empty state on the plain background.
                     VStack(spacing: 0) {
-                        if let until = pausedUntil {
+                        if let until = pause.until {
                             pausedBanner(until: until)
                                 .padding(.horizontal)
                                 .padding(.top, 8)
@@ -76,10 +75,7 @@ struct TargetsListView: View {
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showPauseSheet) {
-                PauseOptionsSheet { preset in
-                    InterceptionPause.pause(until: preset.endDate())
-                    refreshPause()
-                }
+                PauseOptionsSheet { pause.pause($0) }
             }
             .sheet(item: $exportItem) { item in
                 ShareLink(item: item.url) {
@@ -88,24 +84,15 @@ struct TargetsListView: View {
                 .padding()
                 .compatDetents([.medium])
             }
-            .onAppear { refreshPause() }
+            // Lazy expiry: an expired timed pause drops out when the app reactivates.
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { refreshPause() }
-            }
-            // Settings hosts its own pause row (0035) — re-read when it closes.
-            .onChange(of: showingSettings) { _, showing in
-                if !showing { refreshPause() }
+                if phase == .active { pause.refresh() }
             }
         }
     }
 
-    private func refreshPause() { pausedUntil = InterceptionPause.until() }
-
     private func pausedBanner(until: Date) -> some View {
-        PausedBanner(until: until) {
-            InterceptionPause.resume()
-            refreshPause()
-        }
+        PausedBanner(until: until) { pause.resume() }
     }
 
     private var list: some View {
@@ -113,7 +100,7 @@ struct TargetsListView: View {
             // The paused card rides inside the list as a chromeless section (the
             // AskAppView tip-card pattern), so it shares the grouped background,
             // aligns with the cards, and scrolls with them.
-            if let until = pausedUntil {
+            if let until = pause.until {
                 Section {
                     pausedBanner(until: until)
                         .listRowBackground(Color.clear)

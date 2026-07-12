@@ -46,11 +46,10 @@ final class PauseTests: XCTestCase {
     func testIndefinitePauseRoundTripsDistantFuture() {
         InterceptionPause.pause(until: .distantFuture)
         XCTAssertTrue(InterceptionPause.isPaused())
-        XCTAssertTrue(InterceptionPause.isIndefinite(),
-                      ".distantFuture must survive the epoch-seconds round trip exactly")
-
-        InterceptionPause.pause(until: Date().addingTimeInterval(3600))
-        XCTAssertFalse(InterceptionPause.isIndefinite())
+        // .distantFuture must survive the epoch-seconds round trip exactly, so the
+        // "until I unpause" phrasing keys off it.
+        XCTAssertEqual(InterceptionPause.until(), .distantFuture)
+        XCTAssertEqual(PausePhrase.describe(InterceptionPause.until()!), "until you unpause")
     }
 
     // MARK: - PausePreset boundaries

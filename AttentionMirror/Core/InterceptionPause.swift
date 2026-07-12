@@ -23,17 +23,51 @@ enum InterceptionPause {
 
     static func isPaused(now: Date = Date()) -> Bool { until(now: now) != nil }
 
-    /// True for "until I unpause" (stored as `.distantFuture`, which round-trips
-    /// exactly through its epoch seconds).
-    static func isIndefinite(now: Date = Date()) -> Bool { until(now: now) == .distantFuture }
-
     static func pause(until date: Date) { store.set(date.timeIntervalSince1970, forKey: untilKey) }
     static func resume() { store.removeObject(forKey: untilKey) }
+}
+
+/// The observable face of the pause for SwiftUI (0035), following the repo's
+/// `TelemetryConsent` pattern. `InterceptionPause` stays a plain UserDefaults enum
+/// because the background App Intents read it outside any view; this singleton is
+/// the one source every pause-aware view watches, so the banner and rows update
+/// without hand-wired refresh hooks (arming from the chat header updates the home
+/// banner even though it was off-screen under the reflection cover).
+@MainActor
+@Observable
+final class PauseState {
+    static let shared = PauseState()
+
+    /// The armed pause end, or nil. `nil` also once a timed pause has expired —
+    /// call `refresh()` (on scene activation) to re-read for lazy expiry.
+    private(set) var until: Date?
+
+    private init() { until = InterceptionPause.until() }
+
+    func pause(until date: Date) {
+        InterceptionPause.pause(until: date)
+        until = date
+    }
+
+    func pause(_ preset: PausePreset) { pause(until: preset.endDate()) }
+
+    func resume() {
+        InterceptionPause.resume()
+        until = nil
+    }
+
+    /// Re-read the store so an expired timed pause drops out of the UI without a
+    /// relaunch (lazy expiry has no timer to fire).
+    func refresh() { until = InterceptionPause.until() }
 }
 
 /// Human phrasing for a pause's end — shared by the chat confirmation, the home
 /// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
 enum PausePhrase {
+    /// The one "what pausing does" sentence, shared by the home banner and the
+    /// Settings footer so they can't drift apart.
+    static let stillCountedNote = "App opens are still counted. No reflections will appear."
+
     static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         if until == .distantFuture { return "until you unpause" }
         let time = until.formatted(date: .omitted, time: .shortened)
