@@ -47,10 +47,21 @@ enum PausePhrase {
 /// The snooze menu's presets — the group-chat mute skeleton (0035): short, medium,
 /// natural boundary, indefinite. No free-form picker in v1.
 enum PausePreset: CaseIterable {
-    case thirtyMinutes, oneHour, untilTomorrow, untilTurnedOff
+    case oneMinute, thirtyMinutes, oneHour, untilTomorrow, untilTurnedOff
+
+    /// What the zzz menus offer. The 1-minute flavor is a DEBUG-only testing
+    /// affordance (fast expiry loops on device); release menus skip it.
+    static var menuCases: [PausePreset] {
+        #if DEBUG
+        return allCases
+        #else
+        return [.thirtyMinutes, .oneHour, .untilTomorrow, .untilTurnedOff]
+        #endif
+    }
 
     var label: String {
         switch self {
+        case .oneMinute:      return "1 minute (testing)"
         case .thirtyMinutes:  return "30 minutes"
         case .oneHour:        return "1 hour"
         case .untilTomorrow:  return "Until tomorrow"
@@ -61,6 +72,7 @@ enum PausePreset: CaseIterable {
     /// "Until tomorrow" means the next 8:00 AM, whether armed at 9 PM or 1 AM.
     func endDate(from now: Date = Date(), calendar: Calendar = .current) -> Date {
         switch self {
+        case .oneMinute:      return now.addingTimeInterval(60)
         case .thirtyMinutes:  return now.addingTimeInterval(30 * 60)
         case .oneHour:        return now.addingTimeInterval(60 * 60)
         case .untilTomorrow:  return calendar.nextDate(

@@ -55,6 +55,7 @@ final class PauseTests: XCTestCase {
 
     func testShortPresetsAddTheirIntervals() {
         let now = Date()
+        XCTAssertEqual(PausePreset.oneMinute.endDate(from: now), now.addingTimeInterval(60))
         XCTAssertEqual(PausePreset.thirtyMinutes.endDate(from: now), now.addingTimeInterval(30 * 60))
         XCTAssertEqual(PausePreset.oneHour.endDate(from: now), now.addingTimeInterval(60 * 60))
         XCTAssertEqual(PausePreset.untilTurnedOff.endDate(from: now), .distantFuture)

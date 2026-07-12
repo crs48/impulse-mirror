@@ -110,8 +110,6 @@ struct ReflectionChatView: View {
     @State private var recordingRel: String?
     @State private var recordStatus = ""
 
-    @State private var showPauseOptions = false   // 0035 — the header's zzz menu
-
     @State private var pendingReasonLabel: String?
     @State private var pendingCanonicalKey: String?
     @State private var loggedAttempt: Attempt?   // upserted as the session resolves
@@ -173,22 +171,24 @@ struct ReflectionChatView: View {
             Spacer()
             // 0035 — snooze: pause interceptions for a while. Hidden in the demo,
             // where arming a real pause would silently disable the actual product.
+            // A Menu, not a confirmationDialog: one tap to open, and it renders as
+            // the standard pull-down instead of the arrowed anchor popover.
             if !isDemo {
-                Button { showPauseOptions = true } label: {
+                Menu {
+                    Section("Pause and continue to \(target.displayName)") {
+                        ForEach(PausePreset.menuCases, id: \.self) { preset in
+                            Button(preset.label) { snooze(preset) }
+                        }
+                    }
+                } label: {
                     Image(systemName: "zzz")
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .padding(6)
+                        .frame(width: 44, height: 44)   // a full-size hit target
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Pause reflections")
-                .confirmationDialog("Pause reflections and continue to \(target.displayName)?",
-                                    isPresented: $showPauseOptions, titleVisibility: .visible) {
-                    ForEach(PausePreset.allCases, id: \.self) { preset in
-                        Button(preset.label) { snooze(preset) }
-                    }
-                }
             }
             Button { closeChat() } label: {
                 Image(systemName: "xmark")

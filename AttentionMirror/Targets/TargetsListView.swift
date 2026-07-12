@@ -20,7 +20,6 @@ struct TargetsListView: View {
     // refreshed on appear / re-activation / any control that changes it, so an
     // expired pause drops the banner without a relaunch.
     @State private var pausedUntil: Date?
-    @State private var showPauseOptions = false
 
     var body: some View {
         NavigationStack {
@@ -49,17 +48,17 @@ struct TargetsListView: View {
                 ToolbarItemGroup(placement: .compatTopBarTrailing) {
                     // 0035 — pre-pause without triggering an interception first
                     // ("meeting in five minutes"). Same presets as the chat's zzz.
-                    Button { showPauseOptions = true } label: { Image(systemName: "zzz") }
-                        .accessibilityLabel("Pause reflections")
-                        .confirmationDialog("Pause reflections?",
-                                            isPresented: $showPauseOptions, titleVisibility: .visible) {
-                            ForEach(PausePreset.allCases, id: \.self) { preset in
+                    Menu {
+                        Section("Pause reflections") {
+                            ForEach(PausePreset.menuCases, id: \.self) { preset in
                                 Button(preset.label) {
                                     InterceptionPause.pause(until: preset.endDate())
                                     refreshPause()
                                 }
                             }
                         }
+                    } label: { Image(systemName: "zzz") }
+                    .accessibilityLabel("Pause reflections")
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
                 }
