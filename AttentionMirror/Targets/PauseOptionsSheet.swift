@@ -10,6 +10,19 @@ struct PauseOptionsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // Scrollable so nothing ever clips (the fixed VStack overflowed the medium
+        // detent and cut off both ends); bounce only engages if content overflows.
+        ScrollView {
+            content
+                .padding(.horizontal)
+                .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .drawerChrome()
+        .compatDetents([.fraction(0.72), .large])
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack {
                 Text("Pause Attention Mirror")
@@ -64,12 +77,7 @@ struct PauseOptionsSheet: View {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(cardFill)
             )
-
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal)
-        .drawerChrome()
-        .compatDetents([.medium, .large])
     }
 
     /// The card surface: white over the grouped-gray sheet on iOS, the window
