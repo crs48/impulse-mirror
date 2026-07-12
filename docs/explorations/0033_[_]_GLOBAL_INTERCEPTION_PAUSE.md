@@ -366,10 +366,10 @@ if let until = InterceptionPause.until {
   swapping is contained.
 - **`UserDefaults` staleness in a long-lived background process.** `ReflectCooldown`
   already depends on the same read-across-contexts behavior and works; low risk.
-- **Should pause also mute check-ins (0004) and harness pull-outs (0029)?** They're
-  notifications, not interceptions — but during a screen share a check-in banner is
-  the same leak. Leaning *yes* for a follow-up: have `CheckInScheduler` /
-  `HarnessScheduler` consult `InterceptionPause` before presenting. Not in v1.
+- **Scope: pause pauses interceptions only** (decided). Check-ins (0004) and harness
+  pull-outs (0029) are unaffected — they're separately-armed commitments, not
+  interceptions, and iOS's own Focus/DND already covers hiding notifications during
+  a screen share.
 - **Does the classic `ReflectionView` (legacy, `-legacyReflection`) get the button?**
   The pause *guard* protects both experiences for free; only the entry affordance is
   chat-only. Acceptable for an internal tool; note it in the code.
