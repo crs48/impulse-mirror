@@ -110,6 +110,8 @@ struct ReflectionChatView: View {
     @State private var recordingRel: String?
     @State private var recordStatus = ""
 
+    @State private var showPauseOptions = false   // 0035 — the header's zzz menu
+
     @State private var pendingReasonLabel: String?
     @State private var pendingCanonicalKey: String?
     @State private var loggedAttempt: Attempt?   // upserted as the session resolves
@@ -169,6 +171,25 @@ struct ReflectionChatView: View {
             Text(target.displayName)
                 .font(.system(.headline, design: .rounded).weight(.semibold))
             Spacer()
+            // 0035 — snooze: pause interceptions for a while. Hidden in the demo,
+            // where arming a real pause would silently disable the actual product.
+            if !isDemo {
+                Button { showPauseOptions = true } label: {
+                    Image(systemName: "zzz")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pause reflections")
+                .confirmationDialog("Pause reflections and continue to \(target.displayName)?",
+                                    isPresented: $showPauseOptions, titleVisibility: .visible) {
+                    ForEach(PausePreset.allCases, id: \.self) { preset in
+                        Button(preset.label) { snooze(preset) }
+                    }
+                }
+            }
             Button { closeChat() } label: {
                 Image(systemName: "xmark")
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -912,8 +933,9 @@ struct ReflectionChatView: View {
         stopRecordingIfNeeded()
         resolve(outcome: Outcome.opened)
         if !isDemo {
-            ReflectCooldown.stamp(target.id)
+            RetriggerGuard.stamp(target.id)
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                DeepLinkEcho.stamp()   // the re-fire we cause is this same reach (0035)
                 openURL(url) { _ in finish() }
                 return
             }
@@ -934,6 +956,30 @@ struct ReflectionChatView: View {
         finish()
     }
 
+    /// Snooze (0035): arm the pause, then continue on to the app they were reaching
+    /// for via the normal open path — `proceed()` resolves the attempt as a confirmed
+    /// open, stamps the re-trigger + echo guards (so the deep-link re-fire is neither
+    /// shown nor double-counted), and deep-links out. A scheme-less custom app can't
+    /// be deep-linked, and `proceed()`'s pasted-scheme prompt is the opposite of
+    /// "leave me alone" — so confirm the snooze took effect and rest instead.
+    private func snooze(_ preset: PausePreset) {
+        let until = preset.endDate()
+        InterceptionPause.pause(until: until)
+        if target.canDeepLink {
+            proceed()
+            return
+        }
+        generationTask?.cancel()
+        stopRecordingIfNeeded()
+        resolve(outcome: Outcome.opened)
+        RetriggerGuard.stamp(target.id)
+        appendAssistant("Paused \(PausePhrase.describe(until)). Open \(target.displayName) from your Home Screen whenever you're ready.")
+        breatherActive = false
+        activeProbe = nil
+        phase = .resting
+        lastSuggestedReplies = []
+    }
+
     /// The user pasted a URL scheme for a custom app: echo it, then try it.
     private func submitScheme(_ text: String) {
         append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
@@ -949,6 +995,7 @@ struct ReflectionChatView: View {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
             return
         }
+        DeepLinkEcho.stamp()   // a successful launch re-fires the automation (0035)
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme

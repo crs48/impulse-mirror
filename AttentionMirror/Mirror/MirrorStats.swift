@@ -40,8 +40,12 @@ enum MirrorStats {
         return (0..<days).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let items = byDay[day] ?? []
+            // 0035 — silent pass-throughs (paused / cooldown-window) are confirmed
+            // opens: nothing interposed, the app simply opened. Day counts include
+            // them; the reason breakdowns above stay "opened"-only (silent opens
+            // carry no reason and would just inflate a "—" bucket).
             return DayCount(day: day,
-                            opens: items.filter { $0.outcome == Outcome.opened }.count,
+                            opens: items.filter { [Outcome.opened, Outcome.paused, Outcome.cooldown].contains($0.outcome) }.count,
                             unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }

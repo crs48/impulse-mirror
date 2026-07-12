@@ -12,6 +12,17 @@ struct AttentionMirrorApp: App {
     @State private var debugMirror = false
     #endif
 
+    init() {
+        #if DEBUG
+        // 0035 — arm a 30-minute pause so the home banner (and the Settings row's
+        // paused state) can be validated in the Simulator. In init, not the .task
+        // below: the home view reads the pause state in onAppear, which runs first.
+        if ProcessInfo.processInfo.arguments.contains("-previewPaused") {
+            InterceptionPause.pause(until: PausePreset.thirtyMinutes.endDate())
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             TargetsListView()

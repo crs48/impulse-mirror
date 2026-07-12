@@ -58,4 +58,10 @@ final class Attempt {
 enum Outcome {
     static let opened = "opened"         // confirmed: the user tapped Open
     static let attempted = "attempted"   // unconfirmed: reached for it, open not confirmed
+    // 0035 — confirmed opens that passed through *silently* (nothing interposed, so
+    // the app simply opened): no reason, no dialogue, secondsToDecide 0. Distinct
+    // values so reason breakdowns can keep grouping "opened" rows only, while day
+    // counts treat all three as opens (MirrorStats.dailySeries).
+    static let paused = "paused"         // confirmed open while interceptions were paused
+    static let cooldown = "cooldown"     // confirmed open inside the re-trigger guard window
 }
