@@ -36,14 +36,16 @@ every automation fire logs a row (a `"cooldown"` outcome covers un-paused
 pass-throughs), with the sole exception of the echo re-fire caused by our own
 deep-link back to the target.
 
-Pause is entered from a `zzz` button in the chat header (and, for completeness, from
-Settings) via a four-option sheet: **30 minutes · 1 hour · Until tomorrow · Until I
-turn it off**. It ends by expiry or by tapping **Resume** on a banner that sits at
-the top of the home screen whenever a pause is active — "come back to the app to
-turn it off."
+Pause is entered from a `zzz` button in two places — the chat header (snooze the
+interception you're looking at, then continue to the app) and the home-screen
+toolbar (pre-pause before a meeting, no interception needed) — via a four-option
+sheet: **30 minutes · 1 hour · Until tomorrow · Until I turn it off**. It ends by
+expiry or by tapping **Resume** on a banner that sits at the top of the home screen
+whenever a pause is active — "come back to the app to turn it off."
 
-Estimated size: one new ~60-line state enum, a guard block in each of the two
-intents + deep-link router, a sheet, a header button, and a home-screen banner.
+Estimated size: two new ~40-line state enums (`InterceptionPause`, `DeepLinkEcho`),
+guard blocks in the two intents + deep-link router, a sheet, two `zzz` buttons, a
+home-screen banner, and a mechanical `ReflectCooldown` rename.
 
 ## Current State In The Repository
 
@@ -86,11 +88,14 @@ sequenceDiagram
     S->>I: perform()
     I->>P: isPaused()?
     alt paused
-        I->>D: insert Attempt(outcome: "paused")  — MainActor hop
+        I->>D: insert Attempt(outcome: "paused")  — MainActor hop, unless echo
         I-->>S: .result()  (no foreground, screen unchanged)
         Note over U: stays in Instagram, sees nothing
+    else active, inside cooldown window
+        I->>D: insert Attempt(outcome: "cooldown")  — unless echo
+        I-->>S: .result()  (no foreground — UI gated, count kept)
     else active
-        I->>I: ReflectCooldown check → escalateToForeground()
+        I->>I: escalateToForeground()
         I->>U: reflection chat appears
     end
 ```
@@ -219,9 +224,9 @@ rename is mechanical (~8 call sites).
 | C2. Pick duration → close chat, stay wherever iOS leaves you | No assumption | User must re-open the target manually — friction at the exact moment they asked for less friction |
 | C3. Pause future interceptions but keep this chat open | "Pause" literally applies to *future* fires | Confusing: you asked to be left alone and the surface stays up |
 
-C1's deep-link back to the target re-fires the automation; the new pause guard
-swallows the re-fire in the background, so no loop (same shape as the 0013 cooldown
-loop-breaker).
+C1's deep-link back to the target re-fires the automation; the pause guard keeps
+the re-fire from foregrounding (no loop, same shape as the 0013 loop-breaker) and
+the echo guard keeps it from being logged (no double count).
 
 ### D. Resume affordances
 
@@ -266,7 +271,9 @@ stateDiagram-v2
    `pausedUntil` (with `.distantFuture` for indefinite), `isPaused()`, `pause(until:)`,
    `resume()`.
 2. Guard at the top of both intents' `perform()` and `DeepLinkRouter.handle`:
-   record verification + a `"paused"` `Attempt`, return without foregrounding.
+   record verification + an echo-checked `"paused"` `Attempt`, return without
+   foregrounding. The existing cooldown guards likewise log an echo-checked
+   `"cooldown"` `Attempt` instead of returning silently.
 3. `zzz` button in `ReflectionChatView.header` (left of the ✕) → `PauseOptionsSheet`
    → on pick: arm pause, resolve current attempt, continue to the target app.
 4. A `zzz` toolbar button on the home screen (`TargetsListView`, next to **+**)
@@ -452,7 +459,8 @@ private var header: some View {
 /// for via the normal open path — `proceed()` already resolves the attempt as a
 /// confirmed open, stamps the cooldown + echo guard (so the deep-link re-fire is
 /// neither shown nor double-counted), and deep-links out. Scheme-less custom apps
-/// skip `proceed()`'s pasted-scheme prompt: resolve "opened" and finish().
+/// skip `proceed()`'s pasted-scheme prompt: resolve "opened", post a confirmation
+/// line, and rest with the chat up (like leave()).
 private func snooze(_ preset: PausePreset) {
     InterceptionPause.pause(until: preset.endDate())
     proceed()
@@ -494,12 +502,15 @@ if let until = InterceptionPause.until {
   key is the clean alternative if custom long durations ever appear.
 - **Copy: "Pause" vs "Snooze".** The icon is `zzz` (snooze-coded); the copy says
   "Pause reflections" (matches the user's mental model and Settings phrasing).
+  **No em dashes in any user-facing copy** (owner preference): use periods or
+  commas in banner text, chat lines, and dialog titles.
 - **Snoozing a custom app with no URL scheme.** `proceed()` can't deep-link a
   scheme-less app — it keeps the chat open in `awaitingScheme` asking for one.
   After a snooze that's wrong (they asked to be left alone). Snooze special-cases
-  it: arm pause, resolve `"opened"`, and confirm success instead of prompting —
-  e.g. a closing line "Paused until 3:42 PM — open <app> from your Home Screen"
-  (the pause now lets it through silently), then `finish()`.
+  it: arm pause, resolve `"opened"`, and post a confirmation line instead of
+  prompting — "Paused until 3:42 PM. Open <app> from your Home Screen." (the pause
+  now lets it through silently). The chat stays up in the resting phase, like
+  `leave()` — lock the phone or ✕ to close; no auto-dismiss.
 - **The echo window is the one counting heuristic.** Every fire logs except within
   `DeepLinkEcho.window` of our own deep-link-out. Too short and slow Shortcuts
   latency lets the echo through (+1 phantom open per reflected open — systematic,
@@ -527,7 +538,9 @@ if let until = InterceptionPause.until {
       kept.
 - [ ] Guard `ReflectAllAppsIntent.perform()`: both branches mirrored with
       `shouldReflectAny`, `Attempt` with `target: nil`, surface `"appIntentAllApps"`.
-- [ ] Guard `DeepLinkRouter.handle`: paused → log + return (no `begin`).
+- [ ] Guard `DeepLinkRouter.handle`: paused → log + return (no `begin`). Note the
+      caveat: a URL open inherently foregrounds the app (iOS behavior), so this
+      seam can only withhold the reflection surface, not the foregrounding itself.
 - [ ] `MirrorStats.dailySeries`: count `"opened" | "paused" | "cooldown"` as opens
       (one-line change); leave `byCanonical` / `byReason` on `"opened"` only.
 - [ ] Add the `zzz` button to `ReflectionChatView.header` (left of ✕) with
@@ -535,9 +548,9 @@ if let until = InterceptionPause.until {
 - [ ] Add the pause options menu (confirmationDialog or small sheet) with the four
       presets; on pick: arm pause → `proceed()` (the existing open path: resolves
       `"opened"`, stamps cooldown + echo guard, deep-links to the target app).
-      Special-case scheme-less custom apps: resolve `"opened"`, confirm the snooze
-      took effect ("Paused until … — open it from your Home Screen"), and
-      `finish()` — no pasted-scheme prompt.
+      Special-case scheme-less custom apps: resolve `"opened"`, post "Paused until
+      3:42 PM. Open <app> from your Home Screen." and rest (chat stays up, like
+      `leave()`); no pasted-scheme prompt, no auto-close.
 - [ ] Add a `zzz` toolbar button to `TargetsListView` (next to **+**) opening the
       same pause options — the pre-pause path (no interception needed before a
       meeting).
@@ -547,7 +560,8 @@ if let until = InterceptionPause.until {
       disappears without relaunch.
 - [ ] (Optional) Mirror the pause control as a `SettingsView` row.
 - [ ] Unit tests: `InterceptionPause` expiry math, `PausePreset.untilTomorrow`
-      around midnight/DST, and intent-guard ordering (pause before cooldown).
+      around midnight/DST, `DeepLinkEcho` window edges, and intent-guard ordering
+      (pause before cooldown; echo checked only in the silent branches).
 - [ ] `#if DEBUG` preview arg (e.g. `-previewPaused`) seeding an armed pause so the
       banner and sheet are screenshot-testable in the simulator.
 
@@ -566,6 +580,8 @@ if let until = InterceptionPause.until {
       apps while paused logs one `"paused"` row per open (no cooldown swallowing),
       and an un-paused re-open inside the 20 s window logs a `"cooldown"` row with
       no UI shown.
+- [ ] Snoozing a scheme-less custom app arms the pause, posts the confirmation line
+      (no em dash), and leaves the chat up; no pasted-scheme prompt appears.
 - [ ] Timed pause expires on its own: after the until date, the next open intercepts
       normally with no app visit in between.
 - [ ] Resume banner shows the right countdown, survives relaunch, disappears on
