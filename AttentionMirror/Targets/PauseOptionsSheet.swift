@@ -64,7 +64,7 @@ struct PauseOptionsSheet: View {
                 )
 
             VStack(spacing: 0) {
-                ForEach(Array(PausePreset.allCases.enumerated()), id: \.element) { index, preset in
+                ForEach(Array(PausePreset.offered.enumerated()), id: \.element) { index, preset in
                     Button {
                         onPick(preset)
                         dismiss()
@@ -77,7 +77,7 @@ struct PauseOptionsSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    if index < PausePreset.allCases.count - 1 {
+                    if index < PausePreset.offered.count - 1 {
                         Divider().padding(.leading, 16)
                     }
                 }

@@ -47,28 +47,39 @@ enum PausePhrase {
 /// The snooze menu's presets — the group-chat mute skeleton (0035): short, medium,
 /// natural boundary, indefinite. No free-form picker in v1.
 enum PausePreset: CaseIterable {
-    case oneMinute, oneHour, eightHours, untilTomorrow, untilUnpaused
+    case debugTwoMinutes, oneHour, eightHours, untilTomorrow, untilUnpaused
+
+    /// What the pause drawer offers. The 2-minute flavor is a DEBUG-only testing
+    /// affordance (fast expiry loops on device via Xcode builds); Release builds
+    /// (TestFlight, App Store) never show it.
+    static var offered: [PausePreset] {
+        #if DEBUG
+        return allCases
+        #else
+        return [.oneHour, .eightHours, .untilTomorrow, .untilUnpaused]
+        #endif
+    }
 
     var label: String {
         switch self {
-        case .oneMinute:     return "1 minute"
-        case .oneHour:       return "1 hour"
-        case .eightHours:    return "8 hours"
-        case .untilTomorrow: return "Until tomorrow"
-        case .untilUnpaused: return "Until I unpause"
+        case .debugTwoMinutes: return "DEBUG: 2 minutes"
+        case .oneHour:         return "1 hour"
+        case .eightHours:      return "8 hours"
+        case .untilTomorrow:   return "Until tomorrow"
+        case .untilUnpaused:   return "Until I unpause"
         }
     }
 
     /// "Until tomorrow" means the next 8:00 AM, whether armed at 9 PM or 1 AM.
     func endDate(from now: Date = Date(), calendar: Calendar = .current) -> Date {
         switch self {
-        case .oneMinute:     return now.addingTimeInterval(60)
-        case .oneHour:       return now.addingTimeInterval(60 * 60)
-        case .eightHours:    return now.addingTimeInterval(8 * 60 * 60)
-        case .untilTomorrow: return calendar.nextDate(
-                                 after: now, matching: DateComponents(hour: 8),
-                                 matchingPolicy: .nextTime) ?? now.addingTimeInterval(16 * 3_600)
-        case .untilUnpaused: return .distantFuture
+        case .debugTwoMinutes: return now.addingTimeInterval(2 * 60)
+        case .oneHour:         return now.addingTimeInterval(60 * 60)
+        case .eightHours:      return now.addingTimeInterval(8 * 60 * 60)
+        case .untilTomorrow:   return calendar.nextDate(
+                                   after: now, matching: DateComponents(hour: 8),
+                                   matchingPolicy: .nextTime) ?? now.addingTimeInterval(16 * 3_600)
+        case .untilUnpaused:   return .distantFuture
         }
     }
 }
