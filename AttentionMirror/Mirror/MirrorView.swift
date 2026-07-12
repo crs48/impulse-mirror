@@ -22,8 +22,9 @@ struct MirrorView: View {
 
     // MARK: derived
 
-    private var opened: Int { allAttempts.filter { $0.outcome == Outcome.opened }.count }
-    private var attempts: Int { allAttempts.count }   // every reflection is an attempt
+    // A confirmed open is opened OR a silent pass-through (paused/cooldown) — 0035.
+    private var opened: Int { allAttempts.filter { Outcome.allOpens.contains($0.outcome) }.count }
+    private var attempts: Int { allAttempts.count }   // every reach for the app is an attempt
 
     /// Per-canonical-reason opened counts, descending.
     private var byCanonical: [MirrorStats.ReasonCount] {
@@ -41,7 +42,7 @@ struct MirrorView: View {
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let items = byDay[day] ?? []
             return MirrorStats.DayCount(day: day,
-                                        opens: items.filter { $0.outcome == Outcome.opened }.count,
+                                        opens: items.filter { Outcome.allOpens.contains($0.outcome) }.count,
                                         unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }

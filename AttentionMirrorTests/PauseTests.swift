@@ -141,6 +141,16 @@ final class PauseTests: XCTestCase {
 
     // MARK: - Silent opens in the stats (0035: day counts include them, reason charts don't)
 
+    /// The single source of truth both MirrorView and MirrorStats read, so the
+    /// live dashboard and the helper can't disagree about what an open is.
+    func testAllOpensMembership() {
+        XCTAssertTrue(Outcome.allOpens.contains(Outcome.opened))
+        XCTAssertTrue(Outcome.allOpens.contains(Outcome.paused))
+        XCTAssertTrue(Outcome.allOpens.contains(Outcome.cooldown))
+        XCTAssertFalse(Outcome.allOpens.contains(Outcome.attempted),
+                       "a put-down (attempted) is NOT an open")
+    }
+
     @MainActor
     func testDailySeriesCountsSilentOpensAndReasonChartsIgnoreThem() {
         let schema = Schema([Target.self, Attempt.self])

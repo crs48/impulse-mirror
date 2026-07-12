@@ -61,7 +61,14 @@ enum Outcome {
     // 0035 — confirmed opens that passed through *silently* (nothing interposed, so
     // the app simply opened): no reason, no dialogue, secondsToDecide 0. Distinct
     // values so reason breakdowns can keep grouping "opened" rows only, while day
-    // counts treat all three as opens (MirrorStats.dailySeries).
+    // counts treat all three as opens (see `allOpens`).
     static let paused = "paused"         // confirmed open while interceptions were paused
     static let cooldown = "cooldown"     // confirmed open inside the re-trigger guard window
+
+    /// Every outcome that is a confirmed open (0035): a reflected-then-opened row
+    /// plus the two silent pass-throughs. The single source of truth for "counts
+    /// as an open" — day counts and the Opened stat use this so the dashboard and
+    /// `MirrorStats` can't disagree. Reason breakdowns deliberately stay `opened`-
+    /// only (silent opens carry no reason).
+    static let allOpens: Set<String> = [opened, paused, cooldown]
 }
