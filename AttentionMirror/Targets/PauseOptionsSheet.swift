@@ -9,17 +9,26 @@ struct PauseOptionsSheet: View {
     var onPick: (PausePreset) -> Void
     @Environment(\.dismiss) private var dismiss
 
+    /// Measured content height drives the detent, so the sheet hugs the content
+    /// exactly: no clipping, no dead space. The initial value only matters for
+    /// the first frame before measurement lands.
+    @State private var contentHeight: CGFloat = 480
+
     var body: some View {
-        // Scrollable so nothing ever clips (the fixed VStack overflowed the medium
-        // detent and cut off both ends); bounce only engages if content overflows.
+        // The ScrollView is a safety net for large accessibility text on small
+        // screens; at the measured detent it never actually scrolls or bounces.
         ScrollView {
             content
                 .padding(.horizontal)
                 .padding(.bottom, 16)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    contentHeight = $0
+                }
         }
         .scrollBounceBehavior(.basedOnSize)
         .drawerChrome()
-        .compatDetents([.fraction(0.72), .large])
+        .compatDetents([.height(contentHeight)])
+        .macSheetFrame()
     }
 
     private var content: some View {
@@ -99,6 +108,16 @@ private extension View {
         return self
             .presentationBackground(Color(.systemGroupedBackground))
             .presentationDragIndicator(.hidden)
+        #else
+        return self
+        #endif
+    }
+
+    /// macOS sheets size to their content's ideal size, and a ScrollView has
+    /// none — give the Mac a sensible fixed frame; a no-op on iOS.
+    func macSheetFrame() -> some View {
+        #if os(macOS)
+        return frame(width: 420, height: 540)
         #else
         return self
         #endif
