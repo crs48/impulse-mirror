@@ -912,8 +912,9 @@ struct ReflectionChatView: View {
         stopRecordingIfNeeded()
         resolve(outcome: Outcome.opened)
         if !isDemo {
-            ReflectCooldown.stamp(target.id)
+            RetriggerGuard.stamp(target.id)
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                DeepLinkEcho.stamp()   // the re-fire we cause is this same reach (0033)
                 openURL(url) { _ in finish() }
                 return
             }
@@ -942,6 +943,7 @@ struct ReflectionChatView: View {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
             return
         }
+        DeepLinkEcho.stamp()   // a successful launch re-fires the automation (0033)
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme

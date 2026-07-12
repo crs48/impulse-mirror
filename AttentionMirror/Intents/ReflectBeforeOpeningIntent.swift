@@ -7,11 +7,12 @@ import Foundation
 /// starts a reflection.
 ///
 /// **Background-first to break the loop (0013).** This intent does *not* set
-/// `openAppWhenRun` — instead it runs in the background, checks the cooldown, and
-/// only escalates to the foreground when it actually wants to reflect. When the
-/// user taps "Open" we deep-link back to the target app, which re-fires the
-/// automation; that re-fire lands in the cooldown branch below, returns silently,
-/// and the app never comes forward — so the user stays in the app they opened.
+/// `openAppWhenRun` — instead it runs in the background, checks the pause and
+/// re-trigger guards, and only escalates to the foreground when it actually wants
+/// to reflect. When the user taps "Open" we deep-link back to the target app, which
+/// re-fires the automation; that re-fire lands in the guard branch below, logs
+/// nothing (it's the echo of our own deep-link, see `DeepLinkEcho`), and the app
+/// never comes forward — so the user stays in the app they opened.
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
@@ -54,19 +55,36 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
     }
 
     func perform() async throws -> some IntentResult {
+        // Paused (0033): count the open, never foreground. This guard sits before
+        // everything else so a screen share stays clean — the skip path is
+        // background-only. A paused fire IS a confirmed open: nothing interposed,
+        // the app simply opened. Verification still counts it as proof the
+        // automation works. (The unconfigured no-target case stays unlogged, like
+        // its shown-screen path — it never logged an Attempt to begin with.)
+        if InterceptionPause.isPaused() {
+            if let target {
+                AutomationVerification.recordFired(targetId: target.id)
+                await SilentOpen.log(Outcome.paused, targetId: target.id, surface: "appIntent")
+            }
+            return .result()
+        }
         // No app configured on the per-app action → incomplete setup. Foreground the
         // screen that says so (guarded by the any-window so a re-fire doesn't loop).
         guard let target else {
-            guard ReflectCooldown.shouldReflectAny() else { return .result() }
+            guard RetriggerGuard.shouldReflectAny() else { return .result() }
             try await escalateToForeground()
-            ReflectCooldown.stampAny()
+            RetriggerGuard.stampAny()
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
-        // Skip if we just reflected for this app (deep-link re-trigger loop, 0013).
-        // Returning here in the background means the app is NOT foregrounded — the
-        // user stays in the app they opened. This is the loop-breaker.
-        guard ReflectCooldown.shouldReflect(target.id) else { return .result() }
+        // Just reflected for this app (deep-link re-trigger loop, 0013): the guard
+        // gates the UI, not the counting (0033) — log the pass-through open unless
+        // it's the echo of our own deep-link-out, and stay in the background so the
+        // user remains in the app they opened. This is the loop-breaker.
+        guard RetriggerGuard.shouldReflect(target.id) else {
+            await SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: "appIntent")
+            return .result()
+        }
         // Record the fire BEFORE escalating: the automation fired regardless of
         // whether foregrounding succeeds, so verification must not hinge on it
         // (else the troubleshooter reports "never fired" after a declined prompt).
@@ -75,7 +93,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, ForegroundContinuableIntent {
         // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
         // continue-confirmation on iOS 17–25), arming the cooldown here would
         // silently swallow opens for the window with no reflection ever shown.
-        ReflectCooldown.stamp(target.id)
+        RetriggerGuard.stamp(target.id)
         await MainActor.run {
             // Present the reflection first; scheduleNext (a small SwiftData fetch)
             // is deferred to its own hop so the UI isn't waiting on it.

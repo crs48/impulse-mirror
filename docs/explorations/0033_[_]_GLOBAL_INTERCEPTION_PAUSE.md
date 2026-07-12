@@ -520,28 +520,28 @@ if let until = InterceptionPause.until {
 
 ## Implementation Checklist
 
-- [ ] Add `Core/InterceptionPause.swift` (`isPaused` / `pause(until:)` / `resume()` /
+- [x] Add `Core/InterceptionPause.swift` (`isPaused` / `pause(until:)` / `resume()` /
       `until`, plus `PausePreset` with the four durations).
-- [ ] Add `Outcome.paused = "paused"` and `Outcome.cooldown = "cooldown"` to
+- [x] Add `Outcome.paused = "paused"` and `Outcome.cooldown = "cooldown"` to
       `Model/Attempt.swift`, documented as *confirmed opens that passed through
       silently* (nothing interposed).
-- [ ] Add `Core/DeepLinkEcho.swift` (short stamp/isRecent window); stamp it in
+- [x] Add `Core/DeepLinkEcho.swift` (short stamp/isRecent window); stamp it in
       `proceed()` and the pasted-scheme launch, next to the `ReflectCooldown` stamp.
-- [ ] Make the two guards' purposes self-documenting: rename `ReflectCooldown`
+- [x] Make the two guards' purposes self-documenting: rename `ReflectCooldown`
       (e.g. `RetriggerGuard`) or, at minimum, rewrite its header comment — it gates
       UI re-presentation only, never counting; `DeepLinkEcho` gates counting only.
-- [ ] Guard `ReflectBeforeOpeningIntent.perform()`: paused → `recordFired` +
+- [x] Guard `ReflectBeforeOpeningIntent.perform()`: paused → `recordFired` +
       `logSilentOpen("paused")` (echo-checked, with target) on `MainActor` →
       `return .result()` before any foreground escalation.
-- [ ] Same intent, cooldown branch: the existing `shouldReflect` guard now logs
+- [x] Same intent, cooldown branch: the existing `shouldReflect` guard now logs
       `"cooldown"` (echo-checked) instead of returning silently — UI gated, count
       kept.
-- [ ] Guard `ReflectAllAppsIntent.perform()`: both branches mirrored with
+- [x] Guard `ReflectAllAppsIntent.perform()`: both branches mirrored with
       `shouldReflectAny`, `Attempt` with `target: nil`, surface `"appIntentAllApps"`.
-- [ ] Guard `DeepLinkRouter.handle`: paused → log + return (no `begin`). Note the
+- [x] Guard `DeepLinkRouter.handle`: paused → log + return (no `begin`). Note the
       caveat: a URL open inherently foregrounds the app (iOS behavior), so this
       seam can only withhold the reflection surface, not the foregrounding itself.
-- [ ] `MirrorStats.dailySeries`: count `"opened" | "paused" | "cooldown"` as opens
+- [x] `MirrorStats.dailySeries`: count `"opened" | "paused" | "cooldown"` as opens
       (one-line change); leave `byCanonical` / `byReason` on `"opened"` only.
 - [ ] Add the `zzz` button to `ReflectionChatView.header` (left of ✕) with
       `accessibilityLabel("Pause reflections")`.

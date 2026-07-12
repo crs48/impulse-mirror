@@ -21,9 +21,21 @@ struct ReflectAllAppsIntent: AppIntent, ForegroundContinuableIntent {
     static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
     func perform() async throws -> some IntentResult {
-        guard ReflectCooldown.shouldReflectAny() else { return .result() }
+        // Paused (0033): count the open, never foreground — and since this action
+        // learns the app by *asking* (an interactable surface), a paused fire can't
+        // know the app: the Attempt is logged with no target. Accepted trade.
+        if InterceptionPause.isPaused() {
+            await SilentOpen.log(Outcome.paused, targetId: nil, surface: "appIntentAllApps")
+            return .result()
+        }
+        // The guard gates the UI, not the counting (0033): a pass-through open in
+        // the window logs as "cooldown" (unless it's our own deep-link echo).
+        guard RetriggerGuard.shouldReflectAny() else {
+            await SilentOpen.log(Outcome.cooldown, targetId: nil, surface: "appIntentAllApps")
+            return .result()
+        }
         try await escalateToForeground()
-        ReflectCooldown.stampAny()
+        RetriggerGuard.stampAny()
         await MainActor.run { ReflectionRouter.shared.beginAskApp() }
         return .result()
     }

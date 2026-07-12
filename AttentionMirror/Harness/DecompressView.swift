@@ -87,8 +87,9 @@ struct DecompressView: View {
         HarnessRouter.shared.resolveWentBackIn(sessionId: pending.sessionId)
         // Stamp the cooldown so the re-fired Shortcuts automation doesn't double-reflect
         // (0013 loop-breaker) — exactly like ReflectionView.proceed().
-        ReflectCooldown.stamp(pending.targetId)
+        RetriggerGuard.stamp(pending.targetId)
         if let target, let url = URL(string: target.urlScheme) {
+            DeepLinkEcho.stamp()   // the re-fire we cause resumes an already-counted session (0033)
             openURL(url) { _ in onClose() }
         } else {
             onClose()
