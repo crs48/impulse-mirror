@@ -582,6 +582,11 @@ if let until = InterceptionPause.until {
       no UI shown.
 - [ ] Snoozing a scheme-less custom app arms the pause, posts the confirmation line
       (no em dash), and leaves the chat up; no pasted-scheme prompt appears.
+- [ ] **On device: tune `DeepLinkEcho.window`.** Measure how long after our
+      deep-link-out the automation re-fire actually arrives (tap Open, then check
+      the timestamp gap in Export data), and set the window comfortably above it.
+      Bias long: a too-short window double-counts every reflected open
+      (systematic); a too-long one occasionally eats a genuine instant re-open.
 - [ ] Timed pause expires on its own: after the until date, the next open intercepts
       normally with no app visit in between.
 - [ ] Resume banner shows the right countdown, survives relaunch, disappears on
