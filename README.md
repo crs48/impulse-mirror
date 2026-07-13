@@ -67,20 +67,44 @@ Use **`scripts/gen.sh`, not bare `xcodegen generate`** — it also renders the
 
 ### Signing (two developers, no shared team)
 
-Team, bundle-ID prefix, and App Group come from `Signing.xcconfig`. The committed
-defaults are the **ship identity (Ananta)**, so if that's you there's nothing to
-configure — just run `scripts/gen.sh`. These values are globally unique per Apple
-team and can't be shared, so a second developer overrides them locally:
+Team, bundle-ID prefix, and App Group come from `Signing.xcconfig`. These values
+are globally unique per Apple team and **can't be shared** between two individual
+Developer accounts, so each developer signs with their own. `scripts/gen.sh`
+prints which identity it is about to use, so you always know where you stand.
+
+**Shipping developer (Ananta):** the committed defaults are already yours —
+nothing to configure. Just `./scripts/gen.sh`.
+
+**Everyone else — one-time setup:**
 
 ```sh
 cp Signing.local.xcconfig.example Signing.local.xcconfig   # git-ignored
-# edit DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / APP_GROUP_ID to your own account's
-./scripts/gen.sh
+$EDITOR Signing.local.xcconfig    # set DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / APP_GROUP_ID
+./scripts/gen.sh                  # confirms it now signs as YOUR team
 ```
 
-Nothing you build carries your personal signing values into git — entitlements
-are generated and `Signing.local.xcconfig` is ignored. See
+- **`DEVELOPMENT_TEAM`** — your 10-char Team ID (Xcode ▸ Settings ▸ Accounts).
+- **`BUNDLE_ID_PREFIX`** — your own reverse-domain prefix (e.g.
+  `com.you.attentionmirror`); it can't be `com.attentionmirror` (that's Ananta's).
+- **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
+  Capabilities** with automatic signing usually creates it on **Try Again**; if
+  not, register it at developer.apple.com ▸ Identifiers ▸ **App Groups**, then
+  regenerate. The three App-Group targets (app, Share, WebExtension) pick it up
+  automatically once it exists.
+
+Nothing you build ever reaches git: `Signing.local.xcconfig` and the generated
+`*.entitlements` are git-ignored, so you and your collaborator never overwrite
+each other. Always regenerate with **`scripts/gen.sh`**, not bare
+`xcodegen generate`. Full rationale:
 [docs/explorations/0036](docs/explorations/0036_%5B_%5D_PER_DEVELOPER_SIGNING_WITHOUT_A_SHARED_TEAM.md).
+
+**Reset to a clean state** (stale build errors, switching identities):
+
+```sh
+# quit Xcode first
+rm -rf ~/Library/Developer/Xcode/DerivedData/AttentionMirror-*
+./scripts/gen.sh
+```
 
 Or build from the CLI:
 

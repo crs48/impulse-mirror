@@ -14,22 +14,48 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-# Resolve APP_GROUP_ID: the local override wins over the committed default.
-# xcconfig assignment is "last wins", and we read local first so its value is
-# the one we keep.
-app_group=""
-for cfg in Signing.local.xcconfig Signing.xcconfig; do
-	[ -f "$cfg" ] || continue
-	val=$(sed -n 's/^[[:space:]]*APP_GROUP_ID[[:space:]]*=[[:space:]]*\([^/]*\).*/\1/p' "$cfg" \
-		| head -1 | sed 's/[[:space:]]*$//')
-	if [ -n "$val" ]; then app_group="$val"; break; fi
-done
+# resolve KEY — echo the effective value of an xcconfig key. A key set in the
+# git-ignored local override wins over the committed default (mirrors xcconfig
+# "last assignment wins", since Signing.xcconfig includes the local file last).
+resolve() {
+	for cfg in Signing.local.xcconfig Signing.xcconfig; do
+		[ -f "$cfg" ] || continue
+		val=$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\\([^/]*\\).*/\\1/p" "$cfg" \
+			| head -1 | sed 's/[[:space:]]*$//')
+		if [ -n "$val" ]; then printf '%s' "$val"; return 0; fi
+	done
+	return 1
+}
 
-if [ -z "$app_group" ]; then
-	echo "gen.sh: could not resolve APP_GROUP_ID from Signing.xcconfig" >&2
+team=$(resolve DEVELOPMENT_TEAM || true)
+prefix=$(resolve BUNDLE_ID_PREFIX || true)
+app_group=$(resolve APP_GROUP_ID || true)
+
+if [ -z "$app_group" ] || [ -z "$team" ] || [ -z "$prefix" ]; then
+	echo "gen.sh: could not resolve signing values from Signing.xcconfig" >&2
 	exit 1
 fi
-echo "gen.sh: APP_GROUP_ID = $app_group"
+
+# Tell the developer exactly whose identity this build will use, so a
+# collaborator running on the committed ship defaults notices immediately.
+echo "gen.sh: signing identity"
+echo "        DEVELOPMENT_TEAM = $team"
+echo "        BUNDLE_ID_PREFIX = $prefix"
+echo "        APP_GROUP_ID     = $app_group"
+if [ -f Signing.local.xcconfig ]; then
+	echo "        (from your Signing.local.xcconfig override)"
+else
+	echo "        (committed ship defaults — no Signing.local.xcconfig)"
+	echo ""
+	echo "  If this is NOT your Apple Developer team, set up your own signing:"
+	echo "    cp Signing.local.xcconfig.example Signing.local.xcconfig"
+	echo "    \$EDITOR Signing.local.xcconfig   # your team / prefix / app group"
+	echo "    ./scripts/gen.sh"
+	echo "  Then register your App Group under your team (Xcode > Signing &"
+	echo "  Capabilities > Try Again, or developer.apple.com > Identifiers >"
+	echo "  App Groups). See README > Signing."
+	echo ""
+fi
 
 # The 5 entitlements wired via CODE_SIGN_ENTITLEMENTS in project.yml.
 for t in \
