@@ -8,12 +8,20 @@ options:
     macOS: "14.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+# 0036 — per-developer signing. DEVELOPMENT_TEAM, BUNDLE_ID_PREFIX and
+# APP_GROUP_ID come from Signing.xcconfig (committed ship defaults) plus an
+# optional git-ignored Signing.local.xcconfig override. Regenerate with
+# `scripts/gen.sh` (NOT bare `xcodegen generate` — it also renders the
+# entitlements with the resolved App Group). See docs/explorations/0036.
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "2"
-    DEVELOPMENT_TEAM: 3FKX973QVA
+    # DEVELOPMENT_TEAM now comes from Signing.xcconfig (see configFiles above).
     # NOTE: XcodeGen's per-target defaults emit TARGETED_DEVICE_FAMILY "1,2",
     # which OVERRIDES this project-level value — so it's repeated in every
     # target's settings below. iPhone-only matters for TestFlight: an iPad-
@@ -35,7 +43,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_ENTITLEMENTS: AttentionMirror/AttentionMirror.entitlements
@@ -49,6 +57,9 @@ targets:
       path: AttentionMirror/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        # 0036 — App Group id for the code side (AppGroup.swift reads this key)
+        # so the Swift constant and the entitlement share one source of truth.
+        AppGroupID: $(APP_GROUP_ID)
         # Wire versions to the build settings so TestFlight build bumps are one
         # edit (CURRENT_PROJECT_VERSION) instead of two hardcoded plists — which
         # must also stay in lockstep with the widget's (ITMS-90473 otherwise).
@@ -86,7 +97,7 @@ targets:
       - target: AttentionMirror
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.tests
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).tests
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1"
 
@@ -105,13 +116,14 @@ targets:
       - path: AttentionMirror/Web/WebMatchScope.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.Share
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.Share
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorShare/Share.entitlements
         TARGETED_DEVICE_FAMILY: "1"
     info:
       path: AttentionMirrorShare/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        AppGroupID: $(APP_GROUP_ID)   # 0036 — see AppGroup.swift
         # Must match the app's version strings exactly (ITMS-90473).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -145,13 +157,14 @@ targets:
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExt
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExt.entitlements
         TARGETED_DEVICE_FAMILY: "1"
     info:
       path: AttentionMirrorWebExt/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        AppGroupID: $(APP_GROUP_ID)   # 0036 — see AppGroup.swift
         # Must match the app's version strings exactly (ITMS-90473).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -178,13 +191,14 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorMac/AttentionMirrorMac.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
     info:
       path: AttentionMirrorMac/Info.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        AppGroupID: $(APP_GROUP_ID)   # 0036 — see AppGroup.swift
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -219,13 +233,14 @@ targets:
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.WebExt
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExt
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExtMac.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
     info:
       path: AttentionMirrorWebExt/InfoMac.plist
       properties:
         CFBundleDisplayName: Attention Mirror
+        AppGroupID: $(APP_GROUP_ID)   # 0036 — see AppGroup.swift
         # Must match the app's version strings exactly (ITMS-90473).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -244,7 +259,7 @@ targets:
       - path: AttentionMirror/Harness/HarnessActivityAttributes.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.attentionmirror.app.HarnessWidget
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.HarnessWidget
         INFOPLIST_KEY_CFBundleDisplayName: Harness
         TARGETED_DEVICE_FAMILY: "1"
     info:
