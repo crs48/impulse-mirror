@@ -58,9 +58,29 @@ The Xcode project is generated from [`project.yml`](project.yml) with
 
 ```sh
 brew install xcodegen        # if needed
-xcodegen generate            # writes AttentionMirror.xcodeproj
+./scripts/gen.sh             # renders entitlements + writes AttentionMirror.xcodeproj
 open AttentionMirror.xcodeproj
 ```
+
+Use **`scripts/gen.sh`, not bare `xcodegen generate`** — it also renders the
+`*.entitlements` (which are gitignored) with your resolved App Group.
+
+### Signing (two developers, no shared team)
+
+Team, bundle-ID prefix, and App Group come from `Signing.xcconfig`. The committed
+defaults are the **ship identity (Ananta)**, so if that's you there's nothing to
+configure — just run `scripts/gen.sh`. These values are globally unique per Apple
+team and can't be shared, so a second developer overrides them locally:
+
+```sh
+cp Signing.local.xcconfig.example Signing.local.xcconfig   # git-ignored
+# edit DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / APP_GROUP_ID to your own account's
+./scripts/gen.sh
+```
+
+Nothing you build carries your personal signing values into git — entitlements
+are generated and `Signing.local.xcconfig` is ignored. See
+[docs/explorations/0036](docs/explorations/0036_%5B_%5D_PER_DEVELOPER_SIGNING_WITHOUT_A_SHARED_TEAM.md).
 
 Or build from the CLI:
 
