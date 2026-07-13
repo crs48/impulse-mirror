@@ -30,16 +30,36 @@ person again — while the committed repo stays buildable and unambiguous.
 
 ## Decisions Locked
 
-Two constraints are now settled, and they simplify the design:
+Three constraints are now settled, and they shape the design:
 
 - **No Organization account.** A shared team (old Option D) is off the table
   permanently. Per-developer signing is the *permanent* model, not a stopgap.
-- **Ananta (`3FKX973QVA`, `com.attentionmirror.*`,
-  `group.com.attentionmirror.shared`) is the sole ship identity.** So the
-  **committed defaults are the ship/release values.** Consequence: Ananta needs
-  **no local file at all** — a clean clone builds and ships as-is. **Chris is
-  the only one who adds a git-ignored override.** This makes the whole scheme
-  asymmetric-by-design and keeps the release path identical to today's.
+- **Ananta is the sole ship identity** — team `3FKX973QVA`, bundle prefix
+  `com.attentionmirror`. So the **committed defaults are the ship/release
+  values**, Ananta needs **no local file at all** (a clean clone builds and
+  ships as-is), and **Chris is the only one who adds a git-ignored override**.
+  Asymmetric by design; the release path stays identical to today's.
+- **The committed App Group must change.** An audit of the machine (see below)
+  found the current default, `group.com.attentionmirror.shared`, is **not
+  registered under Ananta's team** and was authored by Chris — so it is almost
+  certainly registered under *Chris's* team, and since App Group IDs are
+  globally unique, Ananta cannot re-register it. The new ship default is
+  **`group.com.attentionmirror.app`** (Ananta's namespace, distinct from
+  Chris's). Chris keeps `group.com.attentionmirror.shared` via his override.
+
+### Signing audit (from the local machine + git history)
+
+| Value | Owner | How we know |
+|---|---|---|
+| `DEVELOPMENT_TEAM 3FKX973QVA` | **Ananta** | Only team/identity on the machine: `Apple Development: Ananta Pandey`; profiles read `TeamName: Ananta Pandey`. Set by Ananta in `047fd9f`. |
+| `com.attentionmirror.app` / `.Share` / `.HarnessWidget` | **Ananta** | Explicit App IDs exist under `3FKX973QVA`. |
+| `group.com.attentionmirror.shared` | **Chris (assumed)** | Authored by Chris (`8ddd34d`, `018a1b8`); appears in **none** of Ananta's profiles (all show `groups=[]`). Ananta reports she cannot re-register it → globally owned elsewhere. This is the standing "App Group entitlements blocker." |
+| `com.attentionmirror.app.WebExt` | mismatch | Ananta's registered App ID is `...app.WebExtension` (plus a stray `...adev.WebExt`); the committed `.WebExt` matches neither. Reconcile during implementation. |
+
+Because App Groups are not always auto-created by Xcode's automatic signing,
+the new `group.com.attentionmirror.app` may need a one-time manual add under
+team `3FKX973QVA` (developer portal → Identifiers → App Groups) if the first
+build doesn't register it.
 
 ## Executive Summary
 
@@ -265,7 +285,7 @@ Concretely:
 
 1. Commit `Signing.xcconfig` holding the **ship defaults** —
    `DEVELOPMENT_TEAM = 3FKX973QVA`, `BUNDLE_ID_PREFIX = com.attentionmirror`,
-   `APP_GROUP_ID = group.com.attentionmirror.shared` — ending with
+   `APP_GROUP_ID = group.com.attentionmirror.app` — ending with
    `#include? "Signing.local.xcconfig"`. The `?` makes the include optional, so
    **Ananta's clean clone builds with the ship identity and no local file**.
 2. Add a committed `Signing.local.xcconfig.example`; **Chris** copies it to the
@@ -314,7 +334,7 @@ sequenceDiagram
 // git-ignored Signing.local.xcconfig (copy Signing.local.xcconfig.example).
 DEVELOPMENT_TEAM = 3FKX973QVA
 BUNDLE_ID_PREFIX = com.attentionmirror
-APP_GROUP_ID = group.com.attentionmirror.shared
+APP_GROUP_ID = group.com.attentionmirror.app   // Ananta's group (.shared is Chris's)
 
 #include? "Signing.local.xcconfig"
 ```
@@ -324,9 +344,10 @@ APP_GROUP_ID = group.com.attentionmirror.shared
 ```
 // Copy to Signing.local.xcconfig and fill in YOUR values, then run scripts/gen.sh.
 // This file is git-ignored — it is never committed and never overwrites your collaborator.
-DEVELOPMENT_TEAM = ABCDE12345
-BUNDLE_ID_PREFIX = com.yourname.attentionmirror
-APP_GROUP_ID = group.com.yourname.attentionmirror.shared
+// (Chris's known values shown; swap the team/prefix for whatever his account uses.)
+DEVELOPMENT_TEAM = <CHRIS_TEAM_ID>
+BUNDLE_ID_PREFIX = com.smothers.attentionmirror
+APP_GROUP_ID = group.com.attentionmirror.shared   // the group Chris already owns
 ```
 
 **`.gitignore`** additions:
@@ -400,7 +421,7 @@ enum AppGroup {
     /// group without editing this file.
     static let id: String =
         Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String
-        ?? "group.com.attentionmirror.shared"   // fallback for tests
+        ?? "group.com.attentionmirror.app"   // fallback for tests
     // ...
 }
 ```
@@ -446,7 +467,7 @@ static let extensionBundleId =
 ## Implementation Checklist
 
 - [ ] Add `Signing.xcconfig` (committed) with the **ship defaults**
-      (`3FKX973QVA` / `com.attentionmirror` / `group.com.attentionmirror.shared`)
+      (`3FKX973QVA` / `com.attentionmirror` / `group.com.attentionmirror.app`)
       + `#include? "Signing.local.xcconfig"`.
 - [ ] Add `Signing.local.xcconfig.example` (committed template, Chris fills it).
 - [ ] Add `Signing.local.xcconfig` and the **five** generated `*.entitlements`
@@ -480,6 +501,10 @@ static let extensionBundleId =
       no manual capability fixes.
 - [ ] After either runs `scripts/gen.sh`, `git status` is **clean** — no
       committed file carries a personal value (entitlements are git-ignored).
+- [ ] **`group.com.attentionmirror.app` exists under team `3FKX973QVA`** —
+      confirmed either by a clean automatic-signing build or by a one-time manual
+      add in the portal (App Groups). The old blocker (`.shared`, Chris's) is
+      gone from Ananta's entitlements.
 - [ ] App ↔ Share ↔ WebExt IPC works on each dev's build (shared
       `UserDefaults(suiteName:)` and container resolve — i.e. `AppGroup.defaults`
       is *not* falling back to `.standard`).
