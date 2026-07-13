@@ -472,23 +472,23 @@ static let extensionBundleId =
 - [x] Add `Signing.local.xcconfig.example` (committed template, Chris fills it).
 - [x] Add `Signing.local.xcconfig` and the **five** generated `*.entitlements`
       to `.gitignore`.
-- [ ] Convert the five referenced `*.entitlements` to `*.entitlements.template`
+- [x] Convert the five referenced `*.entitlements` to `*.entitlements.template`
       with an `__APP_GROUP_ID__` placeholder; `git rm --cached` the concrete
       files.
-- [ ] In `project.yml`: add project-level `configFiles`, drop the literal
+- [x] In `project.yml`: add project-level `configFiles`, drop the literal
       `DEVELOPMENT_TEAM`, and change all five `PRODUCT_BUNDLE_IDENTIFIER` values
       to `$(BUNDLE_ID_PREFIX)`-based ones.
-- [ ] Add `AppGroupID: $(APP_GROUP_ID)` to each app/extension target's Info.plist
+- [x] Add `AppGroupID: $(APP_GROUP_ID)` to each app/extension target's Info.plist
       `properties` in `project.yml`.
-- [ ] Write `scripts/gen.sh` (render entitlements from templates → `xcodegen
+- [x] Write `scripts/gen.sh` (render entitlements from templates → `xcodegen
       generate`); `chmod +x`.
-- [ ] Update `AppGroup.swift` to read `AppGroupID` from `Bundle.main` with the
+- [x] Update `AppGroup.swift` to read `AppGroupID` from `Bundle.main` with the
       test fallback.
-- [ ] Change `MacExtensionMessenger.extensionBundleId` to
+- [x] Change `MacExtensionMessenger.extensionBundleId` to
       `(Bundle.main.bundleIdentifier ?? "com.attentionmirror.app") + ".WebExt"`.
-- [ ] Document setup in `README.md`: Ananta just runs `scripts/gen.sh`; Chris
+- [x] Document setup in `README.md`: Ananta just runs `scripts/gen.sh`; Chris
       copies the example, fills three values, then runs `scripts/gen.sh`.
-- [ ] (Optional) make `gen.sh` the default `make` target / fail loudly if a
+- [x] (Optional) make `gen.sh` the default `make` target / fail loudly if a
       template is missing, so nobody runs bare `xcodegen generate` by mistake.
 
 ## Validation Checklist
@@ -499,7 +499,7 @@ static let extensionBundleId =
 - [ ] **Chris:** copies the example, fills his three values → `scripts/gen.sh` →
       Xcode automatic signing resolves his team, bundle IDs, and App Group with
       no manual capability fixes.
-- [ ] After either runs `scripts/gen.sh`, `git status` is **clean** — no
+- [x] After either runs `scripts/gen.sh`, `git status` is **clean** — no
       committed file carries a personal value (entitlements are git-ignored).
 - [ ] **`group.com.attentionmirror.app` exists under team `3FKX973QVA`** —
       confirmed either by a clean automatic-signing build or by a one-time manual
