@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Template (0036). scripts/gen.sh renders AttentionMirror.entitlements from
+     this, substituting __APP_GROUP_ID__ with the developer's APP_GROUP_ID. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -6,7 +8,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.attentionmirror.shared</string>
+		<string>__APP_GROUP_ID__</string>
 	</array>
 </dict>
 </plist>
