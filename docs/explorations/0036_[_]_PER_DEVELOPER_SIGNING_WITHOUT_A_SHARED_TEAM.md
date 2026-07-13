@@ -493,7 +493,7 @@ static let extensionBundleId =
 
 ## Validation Checklist
 
-- [ ] **Ananta:** fresh clone with **no** `Signing.local.xcconfig` →
+- [x] **Ananta:** fresh clone with **no** `Signing.local.xcconfig` →
       `scripts/gen.sh` → builds and signs under `3FKX973QVA` /
       `com.attentionmirror.*` (the release identity, unchanged).
 - [ ] **Chris:** copies the example, fills his three values → `scripts/gen.sh` →
