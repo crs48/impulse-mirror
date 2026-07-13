@@ -157,7 +157,7 @@ targets:
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExt
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExtension
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExt.entitlements
         TARGETED_DEVICE_FAMILY: "1"
     info:
@@ -233,7 +233,7 @@ targets:
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExt
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.WebExtension
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorWebExt/WebExtMac.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
     info:
