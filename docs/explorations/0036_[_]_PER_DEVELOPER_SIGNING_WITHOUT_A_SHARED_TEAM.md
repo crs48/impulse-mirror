@@ -28,37 +28,42 @@ this thrash.
 git-ignored local file, is entered once, and is never overwritten by the other
 person again — while the committed repo stays buildable and unambiguous.
 
+## Decisions Locked
+
+Two constraints are now settled, and they simplify the design:
+
+- **No Organization account.** A shared team (old Option D) is off the table
+  permanently. Per-developer signing is the *permanent* model, not a stopgap.
+- **Ananta (`3FKX973QVA`, `com.attentionmirror.*`,
+  `group.com.attentionmirror.shared`) is the sole ship identity.** So the
+  **committed defaults are the ship/release values.** Consequence: Ananta needs
+  **no local file at all** — a clean clone builds and ships as-is. **Chris is
+  the only one who adds a git-ignored override.** This makes the whole scheme
+  asymmetric-by-design and keeps the release path identical to today's.
+
 ## Executive Summary
 
 The repository already generates its `.xcodeproj` from `project.yml` via
 XcodeGen (the `.xcodeproj` is git-ignored). That is the leverage: **nothing
 that Xcode auto-rewrites is committed** — only `project.yml` and the
 entitlements are. So the fix is to remove the three per-developer values from
-those committed files and source them from a single **git-ignored local config**
-that each dev fills in once.
+those committed files and source them from committed **ship defaults** plus a
+**git-ignored local override** that a non-shipping collaborator fills in once.
 
-There are two real strategies, and they are not mutually exclusive:
+**The plan (formerly "Option B"):** extract `DEVELOPMENT_TEAM`, a
+`BUNDLE_ID_PREFIX`, and `APP_GROUP_ID` into a committed `Signing.xcconfig` (=
+Ananta's ship values) that `#include?`s a git-ignored `Signing.local.xcconfig`
+(Chris's override). `project.yml` wires that xcconfig in as a project base
+config; bundle IDs become `$(BUNDLE_ID_PREFIX).app` etc.; the App Group flows
+into the Swift code via an Info.plist key, and into the entitlements as a
+concrete string rendered by a small `scripts/gen.sh` wrapper (sidestepping the
+automatic-signing App Group bug, Radar 29984128). Cost: $0, ~an hour of
+plumbing.
 
-1. **Parametrize signing (no shared account).** Extract `DEVELOPMENT_TEAM`,
-   a `BUNDLE_ID_PREFIX`, and `APP_GROUP_ID` into a git-ignored
-   `Signing.local.xcconfig`. `project.yml` wires that xcconfig in as a project
-   base config; bundle IDs become `$(BUNDLE_ID_PREFIX).app` etc.; the App Group
-   flows into both the entitlements and the Swift code from that one variable.
-   Each dev keeps their own team, their own bundle prefix, their own group.
-   Cost: $0, ~an hour of plumbing. **This is the day-to-day fix.**
-
-2. **Share one team (the eventual ship fix).** An **Organization** Apple
-   Developer account (needs a D-U-N-S number, $99/yr) can have multiple members.
-   One shared team ⇒ one bundle ID ⇒ one App Group ⇒ the committed values Just
-   Work for everyone and there is nothing to parametrize. An *individual* paid
-   account **cannot** add members, so this specifically requires org
-   enrollment. You will need this the moment you ship to a single App Store
-   listing (an App Store app has exactly one bundle ID owned by one team).
-
-**Recommendation:** do (1) now — it unblocks both of you today and costs
-nothing — and treat (2) as the migration you make when you decide who ships, or
-when you form an entity. The two compose: once a shared team exists, everyone's
-`Signing.local.xcconfig` just points at the same values.
+A shared Organization team would dissolve the problem entirely (one team ⇒ one
+bundle ID ⇒ one App Group ⇒ nothing to parametrize), but it needs a D-U-N-S
+number and $99/yr, and an *individual* paid account cannot add members — so it
+is **ruled out** here. The parametrized scheme below is the permanent answer.
 
 ## Current State In The Repository
 
@@ -166,9 +171,9 @@ than leaning on `$(APP_GROUP_ID)` inside the entitlement.**
 ## Key Findings
 
 1. **The committed churn surface is small and fully enumerable** — one team ID,
-   five bundle IDs, one app-group string in six entitlements files, and two
-   Swift constants. Everything Xcode auto-rewrites (`.xcodeproj`, `Info.plist`)
-   is already git-ignored.
+   five bundle IDs, one app-group string in the five entitlements wired via
+   `CODE_SIGN_ENTITLEMENTS`, and two Swift constants. Everything Xcode
+   auto-rewrites (`.xcodeproj`, `Info.plist`) is already git-ignored.
 2. **XcodeGen is the ideal seam.** Because the project is generated, we can
    inject per-dev values at generate-time from a git-ignored file without
    anyone editing committed files by hand.
@@ -180,8 +185,13 @@ than leaning on `$(APP_GROUP_ID)` inside the entitlement.**
    the extensions silently degrade.
 5. **Automatic signing dislikes `$(VAR)` App Groups.** Favor concrete,
    generated entitlements for the App Group specifically.
-6. **A shared org team dissolves the whole problem** but costs money + D-U-N-S
-   and is only strictly needed at ship time.
+6. **A shared org team would dissolve the whole problem** but needs D-U-N-S +
+   $99/yr and an individual account can't add members — **ruled out here**, so
+   per-developer signing is permanent.
+7. **The scheme is asymmetric by design.** Committed defaults = Ananta's ship
+   values ⇒ Ananta needs no local file and the release path is unchanged; Chris
+   is the only override. Fewer moving parts than a symmetric "everyone has a
+   local file" setup.
 
 ## Options And Tradeoffs
 
@@ -241,50 +251,58 @@ One org account, both people as members; one team, one bundle ID, one App Group.
 | Option | Cost | Effort | Fixes churn | Ship-ready | Verdict |
 |---|---|---|---|---|---|
 | A status quo | $0 | 0 | ❌ | ❌ | reject |
-| **B xcconfig + gen** | **$0** | **~1h** | **✅** | partial | **do now** |
+| **B xcconfig + gen** | **$0** | **~1h** | **✅** | ✅ (Ananta ships) | **chosen** |
 | C env / include | $0 | ~1h | ✅ | partial | CI complement |
-| D org team | $99/yr | days | ✅ | ✅ | do at ship |
+| D org team | $99/yr | days | ✅ | ✅ | ruled out (no D-U-N-S) |
 | E shared login | $0 | 0 | ✅ | ⚠️ | avoid |
 
 ## Recommendation
 
-**Adopt Option B now; plan for Option D at ship time.**
+**Parametrize signing via a committed ship-default xcconfig + a git-ignored
+local override, with the App Group rendered concretely by a generate wrapper.**
 
 Concretely:
 
-1. Introduce one source of truth per developer: a git-ignored
-   `Signing.local.xcconfig` holding `DEVELOPMENT_TEAM`, `BUNDLE_ID_PREFIX`, and
-   `APP_GROUP_ID`.
-2. Commit a `Signing.xcconfig` with the current values as defaults, ending with
-   `#include? "Signing.local.xcconfig"` so a dev with a local file overrides,
-   and a fresh clone / CI still builds.
-3. Wire it into `project.yml` as project-level `configFiles` and rewrite the
-   hardcoded bundle IDs to `$(BUNDLE_ID_PREFIX)`-based values.
+1. Commit `Signing.xcconfig` holding the **ship defaults** —
+   `DEVELOPMENT_TEAM = 3FKX973QVA`, `BUNDLE_ID_PREFIX = com.attentionmirror`,
+   `APP_GROUP_ID = group.com.attentionmirror.shared` — ending with
+   `#include? "Signing.local.xcconfig"`. The `?` makes the include optional, so
+   **Ananta's clean clone builds with the ship identity and no local file**.
+2. Add a committed `Signing.local.xcconfig.example`; **Chris** copies it to the
+   git-ignored `Signing.local.xcconfig` and fills in his own three values. His
+   override wins because `#include?` appends after the defaults.
+3. Wire the xcconfig into `project.yml` as project-level `configFiles`, drop the
+   literal `DEVELOPMENT_TEAM`, and rewrite the five hardcoded bundle IDs to
+   `$(BUNDLE_ID_PREFIX)`-based values (safe under automatic signing).
 4. Materialize the App Group as a concrete string (not `$(VAR)` in the
-   entitlement, to dodge Radar 29984128): a `scripts/gen.sh` wrapper reads
-   `APP_GROUP_ID`, renders the six `*.entitlements` from `.template` files and
-   injects `AppGroupID` into each `Info.plist`, then runs `xcodegen generate`.
-5. Make `AppGroup.swift` read `AppGroupID` from `Bundle.main` instead of a
-   literal, keeping code and entitlement in lockstep from the one source.
-6. Document "copy `Signing.local.xcconfig.example`, fill in your three values,
-   run `scripts/gen.sh`" in the README.
+   entitlement, to dodge Radar 29984128): `scripts/gen.sh` reads `APP_GROUP_ID`,
+   renders the five referenced `*.entitlements` from `.template` files, then
+   runs `xcodegen generate`. Each target's Info.plist carries
+   `AppGroupID = $(APP_GROUP_ID)` (safe) so Swift can read it.
+5. Make `AppGroup.swift` read `AppGroupID` from `Bundle.main`, and derive
+   `MacExtensionMessenger.extensionBundleId` from `Bundle.main.bundleIdentifier`
+   — so both track the active identity with no literal to churn.
+6. Document the one-time setup in `README.md`: Ananta runs `scripts/gen.sh`;
+   Chris copies the example, fills three values, then runs `scripts/gen.sh`.
 
-When you decide who ships (or form an entity), enroll one Organization account,
-add both members, and set everyone's `Signing.local.xcconfig` to the shared
-values — no code changes required.
+Because the committed defaults *are* the release values, the ship/TestFlight
+path is byte-for-byte what it is today — this change only adds an override lane
+for the non-shipping collaborator.
 
 ```mermaid
 sequenceDiagram
-  participant Dev as Developer
-  participant Local as Signing.local.xcconfig (git-ignored)
+  participant Ananta as Ananta (ships)
+  participant Chris as Chris (override)
   participant Gen as scripts/gen.sh
-  participant Proj as project.yml + entitlement templates
   participant Xc as Xcode (automatic signing)
-  Dev->>Local: fill in TEAM / BUNDLE_ID_PREFIX / APP_GROUP_ID (once)
-  Dev->>Gen: ./scripts/gen.sh
-  Gen->>Proj: render *.entitlements + inject AppGroupID into Info.plist
-  Gen->>Xc: xcodegen generate (bundle/team via xcconfig vars)
-  Xc-->>Dev: builds & signs with this dev's identity — nothing committed
+  Note over Ananta: no local file — committed defaults are his ship values
+  Ananta->>Gen: ./scripts/gen.sh
+  Gen->>Xc: render entitlements (com.attentionmirror) + xcodegen generate
+  Xc-->>Ananta: builds/ships under 3FKX973QVA
+  Note over Chris: fills Signing.local.xcconfig once (his team/bundle/group)
+  Chris->>Gen: ./scripts/gen.sh
+  Gen->>Xc: render entitlements (his group) + xcodegen generate
+  Xc-->>Chris: builds under his identity — nothing committed either way
 ```
 
 ## Example Code
@@ -315,13 +333,14 @@ APP_GROUP_ID = group.com.yourname.attentionmirror.shared
 
 ```
 Signing.local.xcconfig
-# generated from *.entitlements.template by scripts/gen.sh
+# generated from *.entitlements.template by scripts/gen.sh (the 5 files wired
+# via CODE_SIGN_ENTITLEMENTS in project.yml). AttentionMirrorMacDev.entitlements
+# is an unreferenced manual dev-scheme override — leave it as-is.
 AttentionMirror/AttentionMirror.entitlements
 AttentionMirrorShare/Share.entitlements
 AttentionMirrorWebExt/WebExt.entitlements
 AttentionMirrorWebExt/WebExtMac.entitlements
 AttentionMirrorMac/AttentionMirrorMac.entitlements
-AttentionMirrorMac/AttentionMirrorMacDev.entitlements
 ```
 
 **`project.yml`** — wire the xcconfig and parametrize bundle IDs:
@@ -357,17 +376,18 @@ non-`.template` file is generated and git-ignored):
 ```sh
 #!/usr/bin/env sh
 set -eu
-# Pull APP_GROUP_ID out of the resolved xcconfig (local override wins).
-APP_GROUP_ID=$(grep -hE '^\s*APP_GROUP_ID\s*=' Signing.local.xcconfig Signing.xcconfig 2>/dev/null \
-  | head -1 | sed 's/.*=\s*//')
+# Local override wins: read it first, fall back to committed ship defaults.
+APP_GROUP_ID=$( { cat Signing.local.xcconfig 2>/dev/null; cat Signing.xcconfig; } \
+  | grep -E '^[[:space:]]*APP_GROUP_ID[[:space:]]*=' | head -1 | sed 's/.*=[[:space:]]*//' )
+# The 5 entitlements wired via CODE_SIGN_ENTITLEMENTS in project.yml:
 for t in \
   AttentionMirror/AttentionMirror AttentionMirrorShare/Share \
   AttentionMirrorWebExt/WebExt AttentionMirrorWebExt/WebExtMac \
-  AttentionMirrorMac/AttentionMirrorMac AttentionMirrorMac/AttentionMirrorMacDev; do
+  AttentionMirrorMac/AttentionMirrorMac; do
   sed "s/__APP_GROUP_ID__/${APP_GROUP_ID}/g" "${t}.entitlements.template" > "${t}.entitlements"
 done
-# Inject AppGroupID into each Info.plist via project.yml so Swift can read it:
-#   properties: { AppGroupID: $(APP_GROUP_ID) }
+# Bundle IDs + DEVELOPMENT_TEAM come from the xcconfig automatically. Info.plist
+# carries AppGroupID = $(APP_GROUP_ID) via project.yml so Swift can read it.
 xcodegen generate
 ```
 
@@ -383,6 +403,16 @@ enum AppGroup {
         ?? "group.com.attentionmirror.shared"   // fallback for tests
     // ...
 }
+```
+
+**`MacExtensionMessenger.swift`** — derive from the running bundle, no literal:
+
+```swift
+// Was: static let extensionBundleId = "com.attentionmirror.app.WebExt"
+// The Mac app's bundle is $(BUNDLE_ID_PREFIX).app, so the appex is that + ".WebExt".
+// Tracks whichever identity built this copy — nothing to churn per developer.
+static let extensionBundleId =
+    (Bundle.main.bundleIdentifier ?? "com.attentionmirror.app") + ".WebExt"
 ```
 
 ## Risks And Open Questions
@@ -407,45 +437,49 @@ enum AppGroup {
   accepted the HealthKit capability once on their account.
 - **Open question:** do the two devs ever need to install *each other's* build
   on the *same* device (App Group data sharing across the pair)? If yes, they'd
-  need a shared team (Option D) regardless — per-dev App Groups are isolated by
-  design.
-- **Open question:** who will be the ship-time Account Holder, and do we want a
-  D-U-N-S / entity now to skip a future migration?
+  need a shared team regardless — per-dev App Groups are isolated by design.
+  (Ruled out here, so assumed no.)
+- **The unreferenced `AttentionMirrorMacDev.entitlements`.** It's a manual
+  dev-scheme override not wired in `project.yml`; leave it alone. If someone
+  actually uses it, give it the same `__APP_GROUP_ID__` treatment.
 
 ## Implementation Checklist
 
-- [ ] Add `Signing.xcconfig` (committed) with current values + `#include?
-      "Signing.local.xcconfig"`.
-- [ ] Add `Signing.local.xcconfig.example` (committed template).
-- [ ] Add `Signing.local.xcconfig` and the six generated `*.entitlements` to
-      `.gitignore`.
-- [ ] Convert the six `*.entitlements` to `*.entitlements.template` with an
-      `__APP_GROUP_ID__` placeholder; remove the concrete files from git.
+- [ ] Add `Signing.xcconfig` (committed) with the **ship defaults**
+      (`3FKX973QVA` / `com.attentionmirror` / `group.com.attentionmirror.shared`)
+      + `#include? "Signing.local.xcconfig"`.
+- [ ] Add `Signing.local.xcconfig.example` (committed template, Chris fills it).
+- [ ] Add `Signing.local.xcconfig` and the **five** generated `*.entitlements`
+      to `.gitignore`.
+- [ ] Convert the five referenced `*.entitlements` to `*.entitlements.template`
+      with an `__APP_GROUP_ID__` placeholder; `git rm --cached` the concrete
+      files.
 - [ ] In `project.yml`: add project-level `configFiles`, drop the literal
-      `DEVELOPMENT_TEAM`, and change every `PRODUCT_BUNDLE_IDENTIFIER` to
-      `$(BUNDLE_ID_PREFIX)`-based values.
-- [ ] Add `AppGroupID: $(APP_GROUP_ID)` to each target's Info.plist `properties`
-      in `project.yml`.
+      `DEVELOPMENT_TEAM`, and change all five `PRODUCT_BUNDLE_IDENTIFIER` values
+      to `$(BUNDLE_ID_PREFIX)`-based ones.
+- [ ] Add `AppGroupID: $(APP_GROUP_ID)` to each app/extension target's Info.plist
+      `properties` in `project.yml`.
 - [ ] Write `scripts/gen.sh` (render entitlements from templates → `xcodegen
-      generate`); make it executable.
-- [ ] Update `AppGroup.swift` to read `AppGroupID` from `Bundle.main` with a
+      generate`); `chmod +x`.
+- [ ] Update `AppGroup.swift` to read `AppGroupID` from `Bundle.main` with the
       test fallback.
-- [ ] Parametrize `MacExtensionMessenger.extensionBundleId` similarly
-      (Info.plist key or `$(BUNDLE_ID_PREFIX).app.WebExt`).
-- [ ] Document the one-time setup in `README.md` (copy example → fill three
-      values → `scripts/gen.sh`).
-- [ ] (Optional) CI: set the three values via env and generate, so CI builds
-      under a designated identity.
+- [ ] Change `MacExtensionMessenger.extensionBundleId` to
+      `(Bundle.main.bundleIdentifier ?? "com.attentionmirror.app") + ".WebExt"`.
+- [ ] Document setup in `README.md`: Ananta just runs `scripts/gen.sh`; Chris
+      copies the example, fills three values, then runs `scripts/gen.sh`.
+- [ ] (Optional) make `gen.sh` the default `make` target / fail loudly if a
+      template is missing, so nobody runs bare `xcodegen generate` by mistake.
 
 ## Validation Checklist
 
-- [ ] Fresh clone with **no** `Signing.local.xcconfig` → `scripts/gen.sh` →
-      builds under the committed defaults.
-- [ ] Dev A fills in their `Signing.local.xcconfig` → generate → Xcode automatic
-      signing resolves A's team, bundle IDs, and App Group with no manual
-      capability fixes.
-- [ ] Dev B does the same on their machine → both build & run on device with
-      **zero** changes to any committed file (`git status` clean after generate).
+- [ ] **Ananta:** fresh clone with **no** `Signing.local.xcconfig` →
+      `scripts/gen.sh` → builds and signs under `3FKX973QVA` /
+      `com.attentionmirror.*` (the release identity, unchanged).
+- [ ] **Chris:** copies the example, fills his three values → `scripts/gen.sh` →
+      Xcode automatic signing resolves his team, bundle IDs, and App Group with
+      no manual capability fixes.
+- [ ] After either runs `scripts/gen.sh`, `git status` is **clean** — no
+      committed file carries a personal value (entitlements are git-ignored).
 - [ ] App ↔ Share ↔ WebExt IPC works on each dev's build (shared
       `UserDefaults(suiteName:)` and container resolve — i.e. `AppGroup.defaults`
       is *not* falling back to `.standard`).
