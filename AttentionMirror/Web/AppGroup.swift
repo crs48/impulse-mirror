@@ -9,7 +9,15 @@ import Foundation
 ///
 /// Compiled into the app AND both extension targets — keep it dependency-free.
 enum AppGroup {
-    static let id = "group.com.attentionmirror.shared"
+    /// Sourced from Info.plist (`AppGroupID = $(APP_GROUP_ID)`, injected by
+    /// project.yml from Signing.xcconfig) so the code side and the entitlement
+    /// share one source of truth and each developer builds against their own
+    /// group without editing this file (0036). The literal is only a
+    /// test/misconfig fallback — it must match the committed ship default.
+    static let id: String =
+        (Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String)
+            .flatMap { $0.isEmpty ? nil : $0 }
+        ?? "group.com.attentionmirror.app"
 
     /// Falls back to `.standard` so unit tests (and a misconfigured dev build)
     /// degrade to same-process behavior instead of crashing.
