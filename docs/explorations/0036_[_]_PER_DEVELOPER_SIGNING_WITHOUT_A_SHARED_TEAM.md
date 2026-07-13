@@ -466,11 +466,11 @@ static let extensionBundleId =
 
 ## Implementation Checklist
 
-- [ ] Add `Signing.xcconfig` (committed) with the **ship defaults**
+- [x] Add `Signing.xcconfig` (committed) with the **ship defaults**
       (`3FKX973QVA` / `com.attentionmirror` / `group.com.attentionmirror.app`)
       + `#include? "Signing.local.xcconfig"`.
-- [ ] Add `Signing.local.xcconfig.example` (committed template, Chris fills it).
-- [ ] Add `Signing.local.xcconfig` and the **five** generated `*.entitlements`
+- [x] Add `Signing.local.xcconfig.example` (committed template, Chris fills it).
+- [x] Add `Signing.local.xcconfig` and the **five** generated `*.entitlements`
       to `.gitignore`.
 - [ ] Convert the five referenced `*.entitlements` to `*.entitlements.template`
       with an `__APP_GROUP_ID__` placeholder; `git rm --cached` the concrete

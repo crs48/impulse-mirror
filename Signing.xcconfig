@@ -1,0 +1,22 @@
+// Signing.xcconfig — committed SHIP defaults (Ananta's identity).
+//
+// Attention Mirror is built by two people with independent *individual* Apple
+// Developer accounts, so team / bundle IDs / App Group can never be shared —
+// each is globally unique and team-scoped. These committed values are the
+// release identity; a clean clone builds and ships as-is with no local file.
+//
+// A non-shipping collaborator overrides them in Signing.local.xcconfig
+// (git-ignored, included below). See docs/explorations/0036 and README.
+//
+// After editing signing values, regenerate with `scripts/gen.sh` (NOT bare
+// `xcodegen generate` — the App Group is baked into the entitlements there).
+
+DEVELOPMENT_TEAM = 3FKX973QVA
+BUNDLE_ID_PREFIX = com.attentionmirror
+// Ananta's App Group. `group.com.attentionmirror.shared` is Chris's (registered
+// under his team, globally unique) — do not use it here.
+APP_GROUP_ID = group.com.attentionmirror.app
+
+// Optional per-developer override; the `?` makes a missing file a no-op so the
+// ship identity needs no local file. Keys set here win (later assignment wins).
+#include? "Signing.local.xcconfig"

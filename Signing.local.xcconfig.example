@@ -1,0 +1,23 @@
+// Signing.local.xcconfig.example — per-developer signing override.
+//
+// Only a NON-shipping collaborator needs this. Ananta (the ship identity) does
+// NOT: the committed Signing.xcconfig defaults are already hers.
+//
+// Setup (Chris):
+//   1. cp Signing.local.xcconfig.example Signing.local.xcconfig
+//   2. Fill in your own values below.
+//   3. ./scripts/gen.sh
+// The real Signing.local.xcconfig is git-ignored — it is never committed and
+// never overwrites your collaborator's values.
+
+// Your 10-character Apple Developer Team ID (Xcode → Settings → Accounts, or
+// developer.apple.com → Membership).
+DEVELOPMENT_TEAM = <YOUR_TEAM_ID>
+
+// Your bundle-ID prefix. Must be globally unique to your team — you cannot use
+// com.attentionmirror (Ananta's). e.g. com.smothers.attentionmirror
+BUNDLE_ID_PREFIX = com.smothers.attentionmirror
+
+// The App Group registered under YOUR team. Chris already owns
+// group.com.attentionmirror.shared; anyone else must register their own.
+APP_GROUP_ID = group.com.attentionmirror.shared
