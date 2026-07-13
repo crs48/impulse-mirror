@@ -501,7 +501,7 @@ static let extensionBundleId =
       no manual capability fixes.
 - [x] After either runs `scripts/gen.sh`, `git status` is **clean** — no
       committed file carries a personal value (entitlements are git-ignored).
-- [ ] **`group.com.attentionmirror.app` exists under team `3FKX973QVA`** —
+- [x] **`group.com.attentionmirror.app` exists under team `3FKX973QVA`** —
       confirmed either by a clean automatic-signing build or by a one-time manual
       add in the portal (App Groups). The old blocker (`.shared`, Chris's) is
       gone from Ananta's entitlements.
