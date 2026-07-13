@@ -7,7 +7,12 @@ import SafariServices
 /// for the extension's next pull. Both are best-effort — the pull path (0033)
 /// remains the source of truth.
 enum MacExtensionMessenger {
-    static let extensionBundleId = "com.attentionmirror.app.WebExt"
+    // Derived from the running app's bundle id ($(BUNDLE_ID_PREFIX).app) so it
+    // tracks whichever identity built this copy — no per-developer literal to
+    // churn (0036). The appex is the app bundle id + ".WebExtension" (the
+    // suffix Ananta's team owns; `.WebExt` is Chris's under the shared prefix).
+    static let extensionBundleId =
+        (Bundle.main.bundleIdentifier ?? "com.attentionmirror.app") + ".WebExtension"
 
     /// Open Safari → Settings → Extensions at our extension. Replaces iOS's
     /// "here's where to tap in Settings" walkthrough with one button.

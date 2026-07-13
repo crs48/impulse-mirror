@@ -8,10 +8,23 @@ xcuserdata/
 *.xcscmblueprint
 *.xccheckout
 
-# XcodeGen generates these from project.yml — run `xcodegen generate`
+# XcodeGen generates these from project.yml — run `scripts/gen.sh`
 AttentionMirror.xcodeproj/
 AttentionMirror/Info.plist
 HarnessWidget/Info.plist
+
+# Per-developer signing override (0036). Ananta ships from the committed
+# Signing.xcconfig defaults; collaborators copy Signing.local.xcconfig.example.
+Signing.local.xcconfig
+
+# Entitlements are rendered from *.entitlements.template by scripts/gen.sh with
+# the developer's own App Group, so they must not be committed (each dev's would
+# clobber the other's). The 5 files wired via CODE_SIGN_ENTITLEMENTS:
+AttentionMirror/AttentionMirror.entitlements
+AttentionMirrorShare/Share.entitlements
+AttentionMirrorWebExt/WebExt.entitlements
+AttentionMirrorWebExt/WebExtMac.entitlements
+AttentionMirrorMac/AttentionMirrorMac.entitlements
 
 # Swift Package Manager
 .swiftpm/
