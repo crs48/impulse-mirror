@@ -213,16 +213,16 @@ struct MirrorView: View {
 
     private var content: some View {
         List {
-            // One section, one word. "Reaches" is the app's own verb (the chat says
-            // "you've reached for Reddit 13 times today"), where "attempts" never said
-            // attempts at *what* — and it was printing twice in two stacked headers.
-            Section("Reaches") {
-                HStack(spacing: 0) {
-                    countColumn("Today", attemptsToday)
-                    Divider().frame(height: 44)
-                    countColumn("All time", attemptsAllTime)
-                }
-                .padding(.vertical, 4)
+            // No header and no label: the sentence says what the number is, in the same
+            // voice the chat uses ("you've reached for Reddit 13 times today").
+            Section {
+                Text(todayHeadline)
+                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 12, trailing: 4))
 
                 if !allAttempts.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -336,17 +336,13 @@ struct MirrorView: View {
         .inlineNavigationTitle()
     }
 
-    /// One half of the counts row: the number leads, its window labels it. No icon —
-    /// a sun next to "Today" was decoration standing in for meaning.
-    private func countColumn(_ label: String, _ value: Int) -> some View {
-        VStack(spacing: 2) {
-            Text("\(value)")
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                .monospacedDigit()
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    /// The screen's opening line. A sentence rather than a labelled figure, so nothing
+    /// has to explain what the number counts.
+    private var todayHeadline: String {
+        switch attemptsToday {
+        case 0:  return "You haven't reached for \(target.displayName) today."
+        case 1:  return "You reached for \(target.displayName) once today."
+        default: return "You reached for \(target.displayName) \(attemptsToday) times today."
         }
-        .frame(maxWidth: .infinity)
     }
 }
