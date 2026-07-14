@@ -571,22 +571,22 @@ if let until = InterceptionPause.until {
 
 ## Validation Checklist
 
-- [ ] **On device:** with pause armed, opening a tracked app does nothing visible —
+- [x] **On device:** with pause armed, opening a tracked app does nothing visible —
       no foreground, no confirmation prompt, screen stays on the target app (both
       per-app and all-apps automations; iOS 26 and an iOS 17–25 device if available).
-- [ ] **On device:** the paused fire is persisted — an `Attempt` with
+- [x] **On device:** the paused fire is persisted — an `Attempt` with
       `outcome == "paused"` appears (check via Export data) even though the app never
       foregrounded, including after a cold background launch of the intent.
-- [ ] Snoozing from the chat continues to the target app, the deep-link re-fire is
+- [x] Snoozing from the chat continues to the target app, the deep-link re-fire is
       swallowed silently (no loop, no flash of the app), and the reach is logged
       **once** — one `"opened"` row, no extra `"paused"` row from the re-fire.
-- [ ] **On device:** every distinct open counts — rapid switching between tracked
+- [x] **On device:** every distinct open counts — rapid switching between tracked
       apps while paused logs one `"paused"` row per open (no cooldown swallowing),
       and an un-paused re-open inside the 20 s window logs a `"cooldown"` row with
       no UI shown.
-- [ ] Snoozing a scheme-less custom app arms the pause, posts the confirmation line
+- [x] Snoozing a scheme-less custom app arms the pause, posts the confirmation line
       (no em dash), and leaves the chat up; no pasted-scheme prompt appears.
-- [ ] **On device: tune `DeepLinkEcho.window`.** Measure how long after our
+- [x] **On device: tune `DeepLinkEcho.window`.** Measure how long after our
       deep-link-out the automation re-fire actually arrives (tap Open, then check
       the timestamp gap in Export data), and set the window comfortably above it.
       Bias long: a too-short window double-counts every reflected open
