@@ -213,43 +213,49 @@ struct MirrorView: View {
 
     private var content: some View {
         List {
-            Section("Attempts") {
-                HStack(spacing: 12) {
-                    statCard("Today", attemptsToday, "sun.max")
-                    statCard("All time", attemptsAllTime, "arrow.up.forward.app")
+            // One section, one word. "Reaches" is the app's own verb (the chat says
+            // "you've reached for Reddit 13 times today"), where "attempts" never said
+            // attempts at *what* — and it was printing twice in two stacked headers.
+            Section("Reaches") {
+                HStack(spacing: 0) {
+                    countColumn("Today", attemptsToday)
+                    Divider().frame(height: 44)
+                    countColumn("All time", attemptsAllTime)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
+                .padding(.vertical, 4)
 
-            if !allAttempts.isEmpty {
-                Section("Attempts · last 14 days") {
-                    // The two compared weeks are shaded differently, so the caption's
-                    // claim ("this week vs the week before") is visible in the bars
-                    // rather than being an assertion the eye can't check.
-                    Chart(dailyAttempts(lastDays: 14)) { point in
-                        BarMark(
-                            x: .value("Day", point.day, unit: .day),
-                            y: .value("Attempts", point.count)
-                        )
-                        .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
-                    }
-                    // Grid lines mark OUR two windows (rolling 7-day periods ending
-                    // today), not calendar weeks. Left to itself, Charts draws Sunday
-                    // gridlines, which cut straight through the shaded blocks and make
-                    // the chart argue with its own caption.
-                    .chartXAxis {
-                        AxisMarks(values: [priorWeekStart, weekStart].compactMap { $0 }) { value in
-                            AxisGridLine()
-                            AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                if !allAttempts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Last 14 days")
+                            .font(.caption2).foregroundStyle(.secondary)
+
+                        // The two compared weeks are shaded differently, so the caption's
+                        // claim ("this week vs the week before") is visible in the bars
+                        // rather than being an assertion the eye can't check.
+                        Chart(dailyAttempts(lastDays: 14)) { point in
+                            BarMark(
+                                x: .value("Day", point.day, unit: .day),
+                                y: .value("Reaches", point.count)
+                            )
+                            .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
                         }
-                    }
-                    .chartYAxis { AxisMarks(position: .leading) }
-                    .frame(height: 120)
-                    .padding(.vertical, 6)
+                        // Grid lines mark OUR two windows (rolling 7-day periods ending
+                        // today), not calendar weeks. Left to itself, Charts draws Sunday
+                        // gridlines, which cut straight through the shaded blocks and make
+                        // the chart argue with its own caption.
+                        .chartXAxis {
+                            AxisMarks(values: [priorWeekStart, weekStart].compactMap { $0 }) { value in
+                                AxisGridLine()
+                                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                            }
+                        }
+                        .chartYAxis { AxisMarks(position: .leading) }
+                        .frame(height: 120)
 
-                    Text(trendNote)
-                        .font(.caption).foregroundStyle(.secondary)
+                        Text(trendNote)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
                 }
             }
 
@@ -301,7 +307,7 @@ struct MirrorView: View {
                     Chart(byHour) { point in
                         LineMark(
                             x: .value("Hour", point.hour),
-                            y: .value("Attempts", point.count)
+                            y: .value("Reaches", point.count)
                         )
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(Color.primary)
@@ -330,16 +336,17 @@ struct MirrorView: View {
         .inlineNavigationTitle()
     }
 
-    private func statCard(_ label: String, _ value: Int, _ symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(label, systemImage: symbol)
+    /// One half of the counts row: the number leads, its window labels it. No icon —
+    /// a sun next to "Today" was decoration standing in for meaning.
+    private func countColumn(_ label: String, _ value: Int) -> some View {
+        VStack(spacing: 2) {
+            Text("\(value)")
+                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+            Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("\(value)")
-                .font(.system(.title, design: .rounded).weight(.semibold))
-                .monospacedDigit()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentCard()
+        .frame(maxWidth: .infinity)
     }
 }
