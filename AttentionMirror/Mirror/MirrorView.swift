@@ -441,12 +441,17 @@ struct MirrorView: View {
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .compatTopBarTrailing) {
-                // A deliberate reflection from the reporting view (0035). Its session
-                // logs with Surface.manual, so it only enters the reach counts if the
-                // user actually continues on to the app (Attempt.isCountedReach).
-                Button("Reflect") {
+                // A deliberate reflection from the reporting view (0035), with the
+                // system's compose glyph: this writes a new entry, it doesn't add a
+                // thing to a list. Its session logs with Surface.manual, so it only
+                // enters the reach counts if the user actually continues on to the
+                // app (Attempt.isCountedReach).
+                Button {
                     ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual)
+                } label: {
+                    Image(systemName: "square.and.pencil")
                 }
+                .accessibilityLabel("New reflection")
             }
         }
     }

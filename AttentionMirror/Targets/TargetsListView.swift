@@ -2,8 +2,10 @@ import SwiftUI
 import SwiftData
 
 /// Home screen: the list of tracked apps. Tap one to open its mirror; add or manage
-/// apps via the + (the "Apps you track" screen). Untracked apps are hidden here but
-/// their data is kept in the store (0016).
+/// apps in Settings → "Apps you track" (the home toolbar carries no + : adding an app
+/// is a rare setup act, not a top-level action). The empty state still offers the way
+/// in, since a first-run user has nothing else to go on. Untracked apps are hidden
+/// here but their data is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
@@ -45,14 +47,12 @@ struct TargetsListView: View {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
-                ToolbarItemGroup(placement: .compatTopBarTrailing) {
+                ToolbarItem(placement: .compatTopBarTrailing) {
                     // 0035 — pre-pause without triggering an interception first
                     // ("meeting in five minutes"). The word, not a zzz glyph: snooze
                     // implies the reflection comes back; this is a do-not-disturb window.
                     Button("Pause") { showPauseSheet = true }
                         .accessibilityLabel("Pause Attention Mirror")
-                    Button { showingAdd = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add app")
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
