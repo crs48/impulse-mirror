@@ -172,14 +172,17 @@ struct ReflectionChatView: View {
             Text(target.displayName)
                 .font(.system(.headline, design: .rounded).weight(.semibold))
             Spacer()
-            // 0035 — snooze: pause interceptions for a while. Hidden in the demo,
-            // where arming a real pause would silently disable the actual product.
+            // 0035 — pause interceptions for a while. The word, not a glyph: zzz read
+            // as "snooze this reflection, it'll come back", when the feature is a
+            // do-not-disturb window. Hidden in the demo, where arming a real pause
+            // would silently disable the actual product.
             if !isDemo {
                 Button { showPauseSheet = true } label: {
-                    Image(systemName: "zzz")
+                    Text("Pause")
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)   // a full-size hit target
+                        .frame(height: 44)              // a full-size hit target
+                        .padding(.horizontal, 4)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

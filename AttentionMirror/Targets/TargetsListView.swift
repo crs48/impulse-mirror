@@ -47,8 +47,9 @@ struct TargetsListView: View {
                 }
                 ToolbarItemGroup(placement: .compatTopBarTrailing) {
                     // 0035 — pre-pause without triggering an interception first
-                    // ("meeting in five minutes"). Same drawer as the chat's zzz.
-                    Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
+                    // ("meeting in five minutes"). The word, not a zzz glyph: snooze
+                    // implies the reflection comes back; this is a do-not-disturb window.
+                    Button("Pause") { showPauseSheet = true }
                         .accessibilityLabel("Pause Attention Mirror")
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add app")
