@@ -106,18 +106,26 @@ struct MirrorView: View {
         return earliest <= priorWeekStart
     }
 
-    /// The trend caption. States both totals so the claim is checkable against the bars,
-    /// and refuses to compute a percentage until there's a full week to compare against.
+    /// The trend caption, written as a sentence in the same voice as the headline. States
+    /// both totals so the claim is checkable against the bars, and refuses to compute a
+    /// percentage until there's a full week to compare against.
     private var trendNote: String {
         let (now, before) = weekOverWeek
         guard hasFullPriorWeek, before > 0 else {
-            return "This week: \(now). Not enough history yet to compare with the week before."
+            return "You reached \(times(now)) this week. Not enough history yet to compare it with the week before."
         }
         let delta = now - before
-        guard delta != 0 else { return "This week \(now), the week before \(before). No change." }
+        guard delta != 0 else {
+            return "You reached \(times(now)) this week, the same as the week before."
+        }
         let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
-        let direction = delta < 0 ? "fewer" : "more"
-        return "This week \(now), the week before \(before). \(abs(delta)) \(direction), \(pct)%."
+        let direction = delta < 0 ? "down" : "up"
+        return "You reached \(times(now)) this week, \(direction) \(pct)% from \(before) the week before."
+    }
+
+    /// "once" / "12 times" — so a sentence never reads "1 times".
+    private func times(_ count: Int) -> String {
+        count == 1 ? "once" : "\(count) times"
     }
 
     // MARK: when (the trigger window)
@@ -222,7 +230,10 @@ struct MirrorView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 12, trailing: 4))
+                    // Left-aligned with the section headers below it, and given real air
+                    // beneath so it reads as the page's opening line rather than a label
+                    // stuck to the top of the chart card.
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 20, trailing: 20))
 
                 if !allAttempts.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -276,7 +287,7 @@ struct MirrorView: View {
             } else {
                 // A clean ranked list you can read at a glance; the trend line for any
                 // one reason is a tap away rather than five charts competing at once.
-                Section("Why you reach for \(target.displayName)") {
+                Section {
                     ForEach(reasonBuckets) { item in
                         DisclosureGroup {
                             VStack(alignment: .leading, spacing: 4) {
@@ -297,13 +308,15 @@ struct MirrorView: View {
                             }
                         }
                     }
+                } header: {
+                    sectionHeader("Why you reach for \(target.displayName)")
                 }
             }
 
             // After "why", because the trigger window reads best once you know the
             // reasons: a line, not bars, so the shape of the day is what you see.
             if !allAttempts.isEmpty {
-                Section("When you reach for \(target.displayName)") {
+                Section {
                     Chart(byHour) { point in
                         LineMark(
                             x: .value("Hour", point.hour),
@@ -329,20 +342,37 @@ struct MirrorView: View {
                         Text(peakWindowNote)
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                } header: {
+                    sectionHeader("When you reach for \(target.displayName)")
                 }
             }
         }
+        // The headline is the page's opening line, so it shouldn't start halfway down
+        // the screen: drop the List's default top inset and let it sit under the title.
+        .contentMargins(.top, 4, for: .scrollContent)
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
+    }
+
+    /// Section headers: dark and rounded rather than the default faint grey caps, so the
+    /// page has real anchors to scan by instead of three washed-out labels.
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.headline, design: .rounded).weight(.semibold))
+            // An explicit Color, not the hierarchical `.primary`: inside a List header
+            // the hierarchy resolves against the header's own secondary style, so
+            // `.foregroundStyle(.primary)` still comes out grey.
+            .foregroundStyle(Color.primary)
+            .textCase(nil)
+            .padding(.bottom, 2)
     }
 
     /// The screen's opening line. A sentence rather than a labelled figure, so nothing
     /// has to explain what the number counts.
     private var todayHeadline: String {
-        switch attemptsToday {
-        case 0:  return "You haven't reached for \(target.displayName) today."
-        case 1:  return "You reached for \(target.displayName) once today."
-        default: return "You reached for \(target.displayName) \(attemptsToday) times today."
+        guard attemptsToday > 0 else {
+            return "You haven't reached for \(target.displayName) today."
         }
+        return "You reached for \(target.displayName) \(times(attemptsToday)) today."
     }
 }
