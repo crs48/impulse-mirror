@@ -31,7 +31,7 @@ struct MirrorView: View {
     /// reach for the app. `isCountedReach` (Attempt.swift) is the rule — it exists
     /// to keep manual journaling sessions started from this very screen (0035) from
     /// inflating the numbers they sit next to.
-    private var reaches: [Attempt] { allAttempts.filter(\.isCountedReach) }
+    private var reaches: [Attempt] { MirrorStats.reaches(allAttempts) }
 
     /// The reach is what we study: every counted attempt for this app, whether or
     /// not it ended in a confirmed open. Split today vs all time so a single day
@@ -57,13 +57,11 @@ struct MirrorView: View {
     private static let noReasonLabel = "No reason recorded"
 
     private var reasonBuckets: [ReasonBucket] {
-        Dictionary(grouping: reaches, by: { $0.canonicalKey })
-            .map { key, rows in
-                ReasonBucket(key: key,
-                             label: key.map { CanonicalReason.named($0).label } ?? Self.noReasonLabel,
-                             count: rows.count)
-            }
-            .sorted { $0.count > $1.count }
+        MirrorStats.byCanonical(reaches).map {
+            ReasonBucket(key: $0.key,
+                         label: $0.key.map { CanonicalReason.named($0).label } ?? Self.noReasonLabel,
+                         count: $0.count)
+        }
     }
 
     // MARK: trend (are you reaching more or less lately?)
@@ -75,6 +73,9 @@ struct MirrorView: View {
         var id: Date { day }
     }
 
+    /// The two rolling-window boundaries. They live here, not in `MirrorStats`, because
+    /// the view needs them for bar shading and gridline placement; the *counting* they
+    /// used to drive now happens in `MirrorStats.weekOverWeek`.
     private var weekStart: Date? {
         Calendar.current.date(byAdding: .day, value: -6,
                               to: Calendar.current.startOfDay(for: Date()))
@@ -86,42 +87,20 @@ struct MirrorView: View {
     }
 
     /// Daily attempt counts, oldest → newest, including days with none (so the bars
-    /// show the gaps rather than silently compressing them).
+    /// show the gaps rather than silently compressing them). The shading is the only
+    /// view-side concern; the counting is `MirrorStats`.
     private func dailyAttempts(lastDays days: Int) -> [DayPoint] {
-        let cal = Calendar.current
-        let byDay = Dictionary(grouping: reaches, by: { cal.startOfDay(for: $0.startedAt) })
-        let today = cal.startOfDay(for: Date())
-        let thisWeekStart = weekStart ?? today
-        return (0..<days).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return DayPoint(day: day,
-                            count: (byDay[day] ?? []).count,
-                            isThisWeek: day >= thisWeekStart)
+        let thisWeekStart = weekStart ?? Calendar.current.startOfDay(for: Date())
+        return MirrorStats.dailySeries(reaches, days: days).map {
+            DayPoint(day: $0.day, count: $0.total, isThisWeek: $0.day >= thisWeekStart)
         }
-    }
-
-    /// This week (the last 7 days, today included) against the 7 days before it.
-    private var weekOverWeek: (thisWeek: Int, previous: Int) {
-        guard let weekStart, let priorWeekStart else { return (0, 0) }
-        let thisWeek = reaches.filter { $0.startedAt >= weekStart }.count
-        let previous = reaches.filter { $0.startedAt >= priorWeekStart && $0.startedAt < weekStart }.count
-        return (thisWeek, previous)
-    }
-
-    /// True only when history actually spans the whole prior week. Without this, a user
-    /// two days into tracking gets "110% more than the week before" because the earlier
-    /// week is mostly days that hadn't happened yet: a comparison against nothing.
-    private var hasFullPriorWeek: Bool {
-        guard let priorWeekStart,
-              let earliest = reaches.map(\.startedAt).min() else { return false }
-        return earliest <= priorWeekStart
     }
 
     /// The trend caption, written as a sentence in the same voice as the headline. States
     /// both totals so the claim is checkable against the bars, and refuses to compute a
     /// percentage until there's a full week to compare against.
     private var trendNote: String {
-        let (now, before) = weekOverWeek
+        let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
         let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
             return "You tried to open \(app) \(times(now)) this week. Not enough history yet to compare it with the week before."
@@ -149,27 +128,15 @@ struct MirrorView: View {
     }
 
     private var byHour: [HourPoint] {
-        let cal = Calendar.current
-        var counts = [Int](repeating: 0, count: 24)
-        for a in reaches {
-            counts[cal.component(.hour, from: a.startedAt)] += 1
-        }
-        return counts.enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
+        MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
 
     /// The heaviest 3-hour window (wrapping past midnight), as a caption. This is the
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
-        let counts = byHour.map(\.count)
-        let total = counts.reduce(0, +)
-        guard total > 0 else { return nil }
-        var best = (start: 0, sum: -1)
-        for start in 0..<24 {
-            let sum = (0..<3).reduce(0) { $0 + counts[(start + $1) % 24] }
-            if sum > best.sum { best = (start, sum) }
-        }
-        return "You reach for \(target.displayName) most often between \(hourLabel(best.start)) "
-             + "and \(hourLabel((best.start + 3) % 24))."
+        guard let start = MirrorStats.peakWindowStart(byHour.map(\.count)) else { return nil }
+        return "You reach for \(target.displayName) most often between \(hourLabel(start)) "
+             + "and \(hourLabel((start + 3) % 24))."
     }
 
     // MARK: your words
@@ -216,14 +183,7 @@ struct MirrorView: View {
     /// 28-day daily attempt counts for one reason bucket → a sparkline series. Keyed on
     /// the canonical key (nil included), so it matches the bucket exactly.
     private func sparkSeries(for bucket: ReasonBucket) -> [Int] {
-        let cal = Calendar.current
-        let matching = reaches.filter { $0.canonicalKey == bucket.key }
-        let byDay = Dictionary(grouping: matching, by: { cal.startOfDay(for: $0.startedAt) })
-        let today = cal.startOfDay(for: Date())
-        return (0..<28).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return (byDay[day] ?? []).count
-        }
+        MirrorStats.dailyCounts(reaches, canonicalKey: bucket.key, days: 28)
     }
 
     // MARK: body

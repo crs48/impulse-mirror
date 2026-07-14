@@ -20,23 +20,23 @@ import SwiftData
 /// them together so they can't drift; `RetriggerGuard.window` is the one knob.
 enum DeepLinkEcho {
     static var window: TimeInterval { RetriggerGuard.window }
-    private static let store = UserDefaults.standard
-    private static let anyKey = "deepLinkEcho.lastAny"
-    private static func key(_ id: UUID) -> String { "deepLinkEcho.app.\(id.uuidString)" }
 
-    static func stamp(_ id: UUID, at: Date = Date()) {
-        store.set(at.timeIntervalSince1970, forKey: key(id))
-        store.set(at.timeIntervalSince1970, forKey: anyKey)
-    }
+    private static let stamps = StampWindow(namespace: "deepLinkEcho", window: RetriggerGuard.window)
+
+    static func stamp(_ id: UUID, at: Date = Date()) { stamps.stamp(id, at: at) }
+
+    /// For a seam that deep-links out without a target of its own (the "test this
+    /// scheme" button on a custom app that has not been saved yet): arm the shared
+    /// window so the all-apps fire it provokes is not counted as a reach.
+    static func stampAny(at: Date = Date()) { stamps.stampAny(at: at) }
+
+    /// Un-arm after a deep-link that did not actually launch anything, so a *genuine*
+    /// open of that app moments later still counts.
+    static func clear(_ id: UUID) { stamps.clear(id) }
 
     /// Non-nil id → this app's window; nil (all-apps fire) → the shared any-window.
     static func isRecent(_ id: UUID?, now: Date = Date()) -> Bool {
-        within(id.map(key) ?? anyKey, now)
-    }
-
-    private static func within(_ key: String, _ now: Date) -> Bool {
-        let last = store.double(forKey: key)
-        return last > 0 && now.timeIntervalSince1970 - last < window
+        stamps.isWithin(id, now: now)
     }
 }
 

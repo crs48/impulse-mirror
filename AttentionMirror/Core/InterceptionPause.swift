@@ -38,15 +38,26 @@ enum InterceptionPause {
 final class PauseState {
     static let shared = PauseState()
 
-    /// The armed pause end, or nil. `nil` also once a timed pause has expired —
-    /// call `refresh()` (on scene activation) to re-read for lazy expiry.
+    /// The armed pause end, or nil once a timed pause has expired.
     private(set) var until: Date?
 
-    private init() { until = InterceptionPause.until() }
+    /// Wakes this state up the moment a timed pause lapses. The *gate* needs no timer
+    /// (it re-reads `InterceptionPause.until()` on every fire, so expiry is lazy and
+    /// exact) but the *UI* caches `until`, and a cached value cannot expire on its own.
+    /// Without this, a pause that ran out while the app sat in the foreground left the
+    /// banner still claiming "Paused until 3:45 PM" long after reflections had resumed:
+    /// the screen said one thing and the app did another.
+    @ObservationIgnored private var expiry: Task<Void, Never>?
+
+    private init() {
+        until = InterceptionPause.until()
+        scheduleExpiry()
+    }
 
     func pause(until date: Date) {
         InterceptionPause.pause(until: date)
         until = date
+        scheduleExpiry()
     }
 
     func pause(_ preset: PausePreset) { pause(until: preset.endDate()) }
@@ -54,11 +65,31 @@ final class PauseState {
     func resume() {
         InterceptionPause.resume()
         until = nil
+        scheduleExpiry()
     }
 
-    /// Re-read the store so an expired timed pause drops out of the UI without a
-    /// relaunch (lazy expiry has no timer to fire).
-    func refresh() { until = InterceptionPause.until() }
+    /// Re-read the store — for the paths a timer can't cover: the app was suspended
+    /// across the expiry (timers don't run), or another process armed the pause.
+    /// Called on scene activation.
+    func refresh() {
+        until = InterceptionPause.until()
+        scheduleExpiry()
+    }
+
+    /// One pending wake-up at most. Indefinite pauses (`.distantFuture`) get none:
+    /// there is nothing to wait for, and sleeping until the year 4001 is not a plan.
+    private func scheduleExpiry() {
+        expiry?.cancel()
+        expiry = nil
+        guard let until, until != .distantFuture else { return }
+        let seconds = until.timeIntervalSinceNow
+        guard seconds > 0 else { self.until = nil; return }
+        expiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.refresh()
+        }
+    }
 }
 
 /// Human phrasing for a pause's end — shared by the chat confirmation, the home

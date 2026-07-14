@@ -199,37 +199,81 @@ final class PauseTests: XCTestCase {
                        "a put-down (attempted) is NOT an open")
     }
 
+    /// Builds the attempts the mirror would hold for one app. These go through
+    /// `MirrorStats.reaches` exactly as `MirrorView` does, so the assertions below
+    /// cover the code the screen actually runs (they used to cover a fetch-based
+    /// helper the app had stopped calling).
+    @MainActor
+    private func attempts(_ rows: [(outcome: String, key: String?, surface: String)]) -> [Attempt] {
+        rows.map {
+            Attempt(target: nil, reasonId: nil, reasonLabel: nil, canonicalKey: $0.key,
+                    outcome: $0.outcome, startedAt: Date(), secondsToDecide: 0, surface: $0.surface)
+        }
+    }
+
     @MainActor
     func testDailySeriesCountsSilentOpensAndReasonChartsIgnoreThem() {
-        let schema = Schema([Target.self, Attempt.self])
-        let container = try! ModelContainer(
-            for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
-        let ctx = ModelContext(container)
-        let app = Target(displayName: "Instagram", urlScheme: "instagram://")
-        ctx.insert(app)
+        let rows = attempts([
+            (Outcome.opened, "bored", "appIntent"),
+            (Outcome.paused, nil, "appIntent"),
+            (Outcome.cooldown, nil, "appIntent"),
+            (Outcome.attempted, "bored", "appIntent"),
+        ])
+        let reaches = MirrorStats.reaches(rows)
 
-        func insert(_ outcome: String, reason: String? = nil, target: Target? = nil) {
-            ctx.insert(Attempt(target: target, reasonId: nil, reasonLabel: reason,
-                               canonicalKey: nil, outcome: outcome, startedAt: Date(),
-                               secondsToDecide: 0))
-        }
-        insert(Outcome.opened, reason: "bored", target: app)
-        insert(Outcome.paused, target: app)
-        insert(Outcome.cooldown, target: app)
-        insert(Outcome.attempted, target: app)
-        insert(Outcome.paused, target: nil)   // all-apps paused fire: unknown app
-        try? ctx.save()
-
-        let today = MirrorStats.dailySeries(for: app, days: 1, in: ctx).last!
+        let today = MirrorStats.dailySeries(reaches, days: 1).last!
         XCTAssertEqual(today.opens, 3, "opened + paused + cooldown all count as opens")
         XCTAssertEqual(today.unconfirmed, 1)
+        XCTAssertEqual(today.total, 4)
 
-        let reasons = MirrorStats.byReason(for: app, in: ctx)
-        XCTAssertEqual(reasons.map(\.opens).reduce(0, +), 1,
-                       "reason charts stay opened-only; reasonless silent opens don't inflate a “—” bucket")
+        // The reason breakdown counts every reach, and reasonless silent opens get
+        // their own nil bucket rather than inflating a real reason.
+        let buckets = MirrorStats.byCanonical(reaches)
+        XCTAssertEqual(buckets.first(where: { $0.key == "bored" })?.count, 2)
+        XCTAssertEqual(buckets.first(where: { $0.key == nil })?.count, 2,
+                       "the two silent pass-throughs carry no reason")
+    }
 
-        // The nil-target row is invisible to every per-app view by construction.
-        XCTAssertEqual(MirrorStats.dailySeries(for: app, days: 1, in: ctx).last!.opens, 3)
+    // MARK: - The reach-counting rule (isCountedReach)
+
+    /// A manual reflection started from the mirror is journaling, not a reach — unless
+    /// the user went on to open the app. This is the rule every mirror statistic hangs
+    /// on, so it is pinned here rather than left to the one call site that applies it.
+    @MainActor
+    func testManualSessionsOnlyCountAsReachesWhenTheyEndInAnOpen() {
+        let rows = attempts([
+            (Outcome.attempted, "bored", Surface.manual),   // journaled, stayed put
+            (Outcome.opened, "bored", Surface.manual),      // journaled, then opened
+            (Outcome.attempted, "bored", "appIntent"),      // a real reach, put down
+        ])
+        XCTAssertFalse(rows[0].isCountedReach, "journaling without opening is not a reach")
+        XCTAssertTrue(rows[1].isCountedReach, "continuing on to the app makes it a reach")
+        XCTAssertTrue(rows[2].isCountedReach, "an automation fire is a reach by definition")
+
+        let reaches = MirrorStats.reaches(rows)
+        XCTAssertEqual(reaches.count, 2)
+        let today = MirrorStats.dailySeries(reaches, days: 1).last!
+        XCTAssertEqual(today.total, 2, "the mirror-started journaling session is excluded")
+        XCTAssertEqual(today.unconfirmed, 1,
+                       "only the real put-down is unconfirmed; journaling is not a phantom reach")
+    }
+
+    // MARK: - Clock skew
+
+    /// A stamp in the future (the clock moved backward since we wrote it) must not read
+    /// as "inside the window". Without a lower bound the elapsed time is negative, every
+    /// fire looks recent, and the app silently stops reflecting AND stops counting until
+    /// the clock catches up.
+    func testAStampInTheFutureIsTreatedAsStaleNotRecent() {
+        let id = UUID()
+        let now = Date()
+        DeepLinkEcho.stamp(id, at: now.addingTimeInterval(3_600))   // clock jumped back an hour
+        XCTAssertFalse(DeepLinkEcho.isRecent(id, now: now),
+                       "a future stamp must fail open, not swallow every open")
+
+        RetriggerGuard.stamp(id, at: now.addingTimeInterval(3_600))
+        XCTAssertTrue(RetriggerGuard.shouldReflect(id, now: now),
+                      "a future stamp must not suppress the reflection forever")
     }
 
     // MARK: - Helpers

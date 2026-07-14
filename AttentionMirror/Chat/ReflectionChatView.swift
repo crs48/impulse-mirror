@@ -1009,13 +1009,19 @@ struct ReflectionChatView: View {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
             return
         }
-        DeepLinkEcho.stamp(target.id)   // a successful launch re-fires the automation (0035)
+        // Armed BEFORE the launch, not inside the completion: the automation can fire
+        // before `openURL` calls back, and an un-armed echo there would double-count
+        // the reach. If the scheme turns out to launch nothing, we un-arm below —
+        // otherwise a stale window would swallow a genuine open of that app moments
+        // later (0035).
+        DeepLinkEcho.stamp(target.id)
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme
                 try? ctx.save()
                 finish()
             } else {
+                DeepLinkEcho.clear(target.id)   // nothing launched, so nothing to echo
                 appendAssistant("That didn't launch anything, so I didn't save it. Double-check the scheme and try again, or open \(target.displayName) yourself.")
             }
         }

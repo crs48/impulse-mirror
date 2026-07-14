@@ -1,91 +1,123 @@
 import Foundation
 import SwiftData
 
-/// Lightweight read helpers over `Attempt` for the reflection top line and the
-/// mirror dashboard (0005). Aggregates on reason label in v0; will aggregate on
-/// `canonicalKey` once 0003 lands.
+/// The mirror's aggregation layer (0005) — **pure functions over already-fetched
+/// attempts**, so the view renders them and the tests exercise the very same code.
+///
+/// It takes `[Attempt]` rather than fetching, for two reasons. The view's data is a
+/// live `@Query` (fetching again here would be a second, non-reactive read), and a
+/// pure function is directly testable. Before this, the file fetched its own rows,
+/// which quietly made it a *second* implementation of the same maths: `MirrorView`
+/// grew its own copies, this one drifted out of use, and the counting rule below was
+/// applied in only one of them. Everything now funnels through `reaches`.
 enum MirrorStats {
 
-    struct ReasonCount: Identifiable {
-        var id: String { label }
-        let label: String
-        let opens: Int
+    /// **The one counting boundary.** Every statistic on the mirror starts here, so
+    /// `isCountedReach` (Attempt.swift) can never be applied to some numbers and
+    /// forgotten on others — the drift that let a manual journaling session count as
+    /// an unconfirmed reach in one place and vanish in another.
+    @MainActor
+    static func reaches(_ attempts: [Attempt]) -> [Attempt] {
+        attempts.filter(\.isCountedReach)
     }
+
+    // MARK: - Shapes
 
     struct DayCount: Identifiable {
         var id: Date { day }
         let day: Date
-        let opens: Int          // confirmed opens
-        let unconfirmed: Int    // attempts where an open wasn't confirmed
+        let total: Int          // every counted reach that day
+        let opens: Int          // confirmed opens (Outcome.allOpens)
+        let unconfirmed: Int    // reached, open never confirmed
     }
 
-    /// Per-canonical-reason "opened" counts (0003): rolls custom phrasings up into
-    /// the fixed taxonomy so the mirror stays coherent.
-    @MainActor
-    static func byCanonical(for target: Target, in ctx: ModelContext) -> [ReasonCount] {
-        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
-        return Dictionary(grouping: opens, by: { CanonicalReason.named($0.canonicalKey ?? "other").label })
-            .map { ReasonCount(label: $0.key, opens: $0.value.count) }
-            .sorted { $0.opens > $1.opens }
+    /// `key == nil` is a real bucket, not an absence: silent paused/cooldown
+    /// pass-throughs (0035) and reflections closed before answering carry no reason.
+    /// The view supplies the label, so user-facing copy stays in the view.
+    struct ReasonCount: Identifiable {
+        var id: String { key ?? "\u{0000}none" }
+        let key: String?
+        let count: Int
     }
 
-    /// Daily opened/unconfirmed counts for the last `days` days — powers the
-    /// git-open-log heatmap and sparklines (0005).
+    // MARK: - Series
+
+    /// Daily counts, oldest to newest, including empty days so gaps stay visible
+    /// rather than silently compressing.
     @MainActor
-    static func dailySeries(for target: Target, days: Int = 84, in ctx: ModelContext) -> [DayCount] {
-        let cal = Calendar.current
-        let all = allAttempts(for: target, in: ctx)
-        let byDay = Dictionary(grouping: all, by: { cal.startOfDay(for: $0.startedAt) })
-        let today = cal.startOfDay(for: Date())
+    static func dailySeries(_ reaches: [Attempt], days: Int,
+                            now: Date = Date(), calendar: Calendar = .current) -> [DayCount] {
+        let byDay = Dictionary(grouping: reaches, by: { calendar.startOfDay(for: $0.startedAt) })
+        let today = calendar.startOfDay(for: now)
         return (0..<days).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let items = byDay[day] ?? []
-            // 0035 — silent pass-throughs (paused / cooldown-window) are confirmed
-            // opens: nothing interposed, the app simply opened. Day counts include
-            // them (via Outcome.allOpens); the reason breakdowns above stay
-            // "opened"-only (silent opens carry no reason).
+            // Silent pass-throughs (paused / cooldown) are confirmed opens: nothing
+            // interposed, the app simply opened (0035).
             return DayCount(day: day,
+                            total: items.count,
                             opens: items.filter { Outcome.allOpens.contains($0.outcome) }.count,
                             unconfirmed: items.filter { $0.outcome == Outcome.attempted }.count)
         }
     }
 
-    /// Daily open counts for one reason label — a single sparkline series.
+    /// Daily counts for a single reason bucket — one sparkline series.
     @MainActor
-    static func dailyOpens(for target: Target, reasonLabel: String, days: Int = 28, in ctx: ModelContext) -> [DayCount] {
-        let cal = Calendar.current
-        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
-            .filter { $0.reasonLabel == reasonLabel }
-        let byDay = Dictionary(grouping: opens, by: { cal.startOfDay(for: $0.startedAt) })
-        let today = cal.startOfDay(for: Date())
-        return (0..<days).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return DayCount(day: day, opens: (byDay[day] ?? []).count, unconfirmed: 0)
+    static func dailyCounts(_ reaches: [Attempt], canonicalKey: String?, days: Int,
+                            now: Date = Date(), calendar: Calendar = .current) -> [Int] {
+        let matching = reaches.filter { $0.canonicalKey == canonicalKey }
+        return dailySeries(matching, days: days, now: now, calendar: calendar).map(\.total)
+    }
+
+    // MARK: - Breakdowns
+
+    /// Per-canonical-reason counts over **every** counted reach (not just confirmed
+    /// opens), so the breakdown adds up to the attempts count shown beside it.
+    @MainActor
+    static func byCanonical(_ reaches: [Attempt]) -> [ReasonCount] {
+        Dictionary(grouping: reaches, by: { $0.canonicalKey })
+            .map { ReasonCount(key: $0.key, count: $0.value.count) }
+            .sorted { $0.count > $1.count }
+    }
+
+    /// 24 buckets, index == hour.
+    @MainActor
+    static func byHour(_ reaches: [Attempt], calendar: Calendar = .current) -> [Int] {
+        var counts = [Int](repeating: 0, count: 24)
+        for a in reaches { counts[calendar.component(.hour, from: a.startedAt)] += 1 }
+        return counts
+    }
+
+    /// Start hour of the heaviest 3-hour window (wrapping past midnight), or nil when
+    /// there is nothing to peak. The insight the hour chart exists for.
+    static func peakWindowStart(_ hourCounts: [Int]) -> Int? {
+        guard hourCounts.reduce(0, +) > 0 else { return nil }
+        var best = (start: 0, sum: -1)
+        for start in 0..<24 {
+            let sum = (0..<3).reduce(0) { $0 + hourCounts[(start + $1) % 24] }
+            if sum > best.sum { best = (start, sum) }
         }
+        return best.start
     }
 
-    /// Per-reason "opened" counts for a target, descending.
-    @MainActor
-    static func byReason(for target: Target, in ctx: ModelContext) -> [ReasonCount] {
-        let opens = attempts(for: target, outcome: Outcome.opened, in: ctx)
-        return Dictionary(grouping: opens, by: { $0.reasonLabel ?? "—" })
-            .map { ReasonCount(label: $0.key, opens: $0.value.count) }
-            .sorted { $0.opens > $1.opens }
-    }
+    // MARK: - Trend
 
-    // MARK: - Fetch
-
+    /// This week (last 7 days, today included) against the 7 days before it.
+    ///
+    /// `hasFullPriorWeek` is the honesty guard: without it a user two days into
+    /// tracking gets "110% more than the week before", because the earlier week is
+    /// mostly days that had not happened yet. That is a comparison against nothing.
     @MainActor
-    private static func allAttempts(for target: Target, in ctx: ModelContext) -> [Attempt] {
-        let id = target.id
-        let descriptor = FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.target?.id == id }
-        )
-        return (try? ctx.fetch(descriptor)) ?? []
-    }
-
-    @MainActor
-    private static func attempts(for target: Target, outcome: String, in ctx: ModelContext) -> [Attempt] {
-        allAttempts(for: target, in: ctx).filter { $0.outcome == outcome }
+    static func weekOverWeek(_ reaches: [Attempt], now: Date = Date(),
+                             calendar: Calendar = .current)
+    -> (thisWeek: Int, previous: Int, hasFullPriorWeek: Bool) {
+        let today = calendar.startOfDay(for: now)
+        guard let weekStart = calendar.date(byAdding: .day, value: -6, to: today),
+              let priorWeekStart = calendar.date(byAdding: .day, value: -13, to: today)
+        else { return (0, 0, false) }
+        let thisWeek = reaches.filter { $0.startedAt >= weekStart }.count
+        let previous = reaches.filter { $0.startedAt >= priorWeekStart && $0.startedAt < weekStart }.count
+        let full = (reaches.map(\.startedAt).min()).map { $0 <= priorWeekStart } ?? false
+        return (thisWeek, previous, full)
     }
 }
