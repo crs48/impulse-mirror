@@ -12,6 +12,8 @@ struct MirrorView: View {
     @Query private var allAttempts: [Attempt]
     @Query private var harnessSessions: [HarnessSession]
     @State private var unlocked = false
+    /// Which reason rows have their trend line showing.
+    @State private var expandedReasons: Set<String> = []
 
     init(target: Target) {
         self.target = target
@@ -169,6 +171,18 @@ struct MirrorView: View {
         return date.formatted(.dateTime.hour())
     }
 
+    private func isExpanded(_ bucket: ReasonBucket) -> Bool {
+        expandedReasons.contains(bucket.id)
+    }
+
+    private func toggle(_ bucket: ReasonBucket) {
+        if expandedReasons.contains(bucket.id) {
+            expandedReasons.remove(bucket.id)
+        } else {
+            expandedReasons.insert(bucket.id)
+        }
+    }
+
     /// This reason's share of all attempts, rounded to a whole percent.
     private func share(_ bucket: ReasonBucket) -> Int {
         guard attemptsAllTime > 0 else { return 0 }
@@ -292,17 +306,17 @@ struct MirrorView: View {
             } else {
                 // A clean ranked list you can read at a glance; the trend line for any
                 // one reason is a tap away rather than five charts competing at once.
+                // The label is its own row and the trend line is a separate row inserted
+                // beneath it. Growing a single row instead made the List centre the
+                // still-short content in the already-tall row, so the label dropped and
+                // then rode back up as the chart filled in. A row that never changes
+                // size cannot move.
                 Section {
                     ForEach(reasonBuckets) { item in
-                        DisclosureGroup {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Sparkline(values: sparkSeries(for: item), height: 36)
-                                Text("Last 28 days")
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 4)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) { toggle(item) }
                         } label: {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text(item.label)
                                     .font(.system(.callout, design: .rounded).weight(.medium))
                                     .foregroundStyle(item.key == nil ? .secondary : .primary)
@@ -310,11 +324,26 @@ struct MirrorView: View {
                                 Text("\(item.count) (\(share(item))%)")
                                     .font(.callout.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                // Points down because it opens downward, in place. A side
+                                // chevron is the language of navigation, and would promise
+                                // a screen that never gets pushed.
+                                Image(systemName: "chevron.down")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(isExpanded(item) ? 180 : 0))
                             }
+                            .contentShape(Rectangle())
                         }
-                        // A down chevron that flips up when open: this expands in place,
-                        // it doesn't navigate anywhere, so a side chevron reads as a lie.
-                        .disclosureGroupStyle(ExpandDownStyle())
+                        .buttonStyle(.plain)
+
+                        if isExpanded(item) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Sparkline(values: sparkSeries(for: item), height: 36)
+                                Text("Last 28 days")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 4)
+                        }
                     }
                 } header: {
                     sectionHeader("Why you reach for \(target.displayName)")
@@ -382,66 +411,5 @@ struct MirrorView: View {
             return "You haven't reached for \(target.displayName) today."
         }
         return "You reached for \(target.displayName) \(times(attemptsToday)) today."
-    }
-}
-
-/// A disclosure row that says what it does: the chevron points **down** (this opens
-/// downward, in place) and flips up when open. SwiftUI's default points sideways, which
-/// is the language of navigation, so it promises a screen it never pushes.
-///
-/// The reveal animates a **measured height** rather than inserting the content with an
-/// `if`. A List won't animate a row that suddenly gains a subview, so the row snapped to
-/// its new size and everything below it jumped; growing an explicit height is something
-/// SwiftUI can interpolate, so the row (and the page under it) slides instead.
-private struct ExpandDownStyle: DisclosureGroupStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Row(configuration: configuration)
-    }
-
-    private struct Row: View {
-        let configuration: Configuration
-        /// Natural height of the disclosed content, measured once while it is laid out.
-        @State private var contentHeight: CGFloat = 0
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.28)) {
-                        configuration.isExpanded.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        configuration.label
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(configuration.isExpanded ? 180 : 0))
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                configuration.content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // Lay out at the content's ideal height even while the frame below
-                    // proposes 0, or the collapsed row would measure itself as nothing
-                    // and then "expand" to nothing.
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                        if $0 > 0 { contentHeight = $0 }
-                    }
-                    // nil height (natural size) if the measurement never lands, so a
-                    // failed measure costs the animation, never the content itself.
-                    .frame(height: height(for: configuration), alignment: .top)
-                    .opacity(configuration.isExpanded ? 1 : 0)
-                    .clipped()
-                    .accessibilityHidden(!configuration.isExpanded)
-            }
-        }
-
-        private func height(for configuration: Configuration) -> CGFloat? {
-            guard configuration.isExpanded else { return 0 }
-            return contentHeight > 0 ? contentHeight : nil
-        }
     }
 }
