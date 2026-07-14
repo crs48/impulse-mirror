@@ -60,7 +60,18 @@ struct MirrorView: View {
     private struct DayPoint: Identifiable {
         let day: Date
         let count: Int
+        let isThisWeek: Bool     // shades the bar, so the two compared weeks are visible
         var id: Date { day }
+    }
+
+    private var weekStart: Date? {
+        Calendar.current.date(byAdding: .day, value: -6,
+                              to: Calendar.current.startOfDay(for: Date()))
+    }
+
+    private var priorWeekStart: Date? {
+        Calendar.current.date(byAdding: .day, value: -13,
+                              to: Calendar.current.startOfDay(for: Date()))
     }
 
     /// Daily attempt counts, oldest → newest, including days with none (so the bars
@@ -69,34 +80,44 @@ struct MirrorView: View {
         let cal = Calendar.current
         let byDay = Dictionary(grouping: allAttempts, by: { cal.startOfDay(for: $0.startedAt) })
         let today = cal.startOfDay(for: Date())
+        let thisWeekStart = weekStart ?? today
         return (0..<days).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return DayPoint(day: day, count: (byDay[day] ?? []).count)
+            return DayPoint(day: day,
+                            count: (byDay[day] ?? []).count,
+                            isThisWeek: day >= thisWeekStart)
         }
     }
 
     /// This week (the last 7 days, today included) against the 7 days before it.
     private var weekOverWeek: (thisWeek: Int, previous: Int) {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        guard let weekStart = cal.date(byAdding: .day, value: -6, to: today),
-              let priorStart = cal.date(byAdding: .day, value: -13, to: today)
-        else { return (0, 0) }
+        guard let weekStart, let priorWeekStart else { return (0, 0) }
         let thisWeek = allAttempts.filter { $0.startedAt >= weekStart }.count
-        let previous = allAttempts.filter { $0.startedAt >= priorStart && $0.startedAt < weekStart }.count
+        let previous = allAttempts.filter { $0.startedAt >= priorWeekStart && $0.startedAt < weekStart }.count
         return (thisWeek, previous)
     }
 
-    /// Plain-words comparison for the trend caption. Nil when there's no prior week to
-    /// compare against, so we never invent a trend from a single week of data.
-    private var trendNote: String? {
+    /// True only when history actually spans the whole prior week. Without this, a user
+    /// two days into tracking gets "110% more than the week before" because the earlier
+    /// week is mostly days that hadn't happened yet: a comparison against nothing.
+    private var hasFullPriorWeek: Bool {
+        guard let priorWeekStart,
+              let earliest = allAttempts.map(\.startedAt).min() else { return false }
+        return earliest <= priorWeekStart
+    }
+
+    /// The trend caption. States both totals so the claim is checkable against the bars,
+    /// and refuses to compute a percentage until there's a full week to compare against.
+    private var trendNote: String {
         let (now, before) = weekOverWeek
-        guard before > 0 else { return nil }
+        guard hasFullPriorWeek, before > 0 else {
+            return "This week: \(now). Not enough history yet to compare with the week before."
+        }
         let delta = now - before
-        if delta == 0 { return "Same as the week before (\(before))." }
+        guard delta != 0 else { return "This week \(now), the week before \(before). No change." }
         let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
         let direction = delta < 0 ? "fewer" : "more"
-        return "\(abs(delta)) \(direction) than the week before (\(pct)%)."
+        return "This week \(now), the week before \(before). \(abs(delta)) \(direction), \(pct)%."
     }
 
     // MARK: when (the trigger window)
@@ -197,46 +218,22 @@ struct MirrorView: View {
 
             if !allAttempts.isEmpty {
                 Section("Attempts · last 14 days") {
+                    // The two compared weeks are shaded differently, so the caption's
+                    // claim ("this week vs the week before") is visible in the bars
+                    // rather than being an assertion the eye can't check.
                     Chart(dailyAttempts(lastDays: 14)) { point in
                         BarMark(
                             x: .value("Day", point.day, unit: .day),
                             y: .value("Attempts", point.count)
                         )
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
                     }
                     .chartYAxis { AxisMarks(position: .leading) }
                     .frame(height: 120)
                     .padding(.vertical, 6)
 
-                    if let trendNote {
-                        Text(trendNote)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("When you reach for \(target.displayName)") {
-                    Chart(byHour) { point in
-                        BarMark(
-                            x: .value("Hour", point.hour),
-                            y: .value("Attempts", point.count)
-                        )
-                        .foregroundStyle(Color.primary)
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: [0, 6, 12, 18]) { value in
-                            AxisValueLabel {
-                                if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
-                            }
-                        }
-                    }
-                    .chartYAxis { AxisMarks(position: .leading) }
-                    .frame(height: 120)
-                    .padding(.vertical, 6)
-
-                    if let peakWindowNote {
-                        Text(peakWindowNote)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text(trendNote)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
 
@@ -268,6 +265,38 @@ struct MirrorView: View {
                             Sparkline(values: sparkSeries(for: item), height: 20)
                         }
                         .padding(.vertical, 2)
+                    }
+                }
+            }
+
+            // After "why", because the trigger window reads best once you know the
+            // reasons: a line, not bars, so the shape of the day is what you see.
+            if !allAttempts.isEmpty {
+                Section("When you reach for \(target.displayName)") {
+                    Chart(byHour) { point in
+                        LineMark(
+                            x: .value("Hour", point.hour),
+                            y: .value("Attempts", point.count)
+                        )
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(Color.primary)
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: [0, 6, 12, 18]) { value in
+                            AxisGridLine()
+                            AxisValueLabel {
+                                if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
+                            }
+                        }
+                    }
+                    .chartYAxis { AxisMarks(position: .leading) }
+                    .chartXScale(domain: 0...23)
+                    .frame(height: 120)
+                    .padding(.vertical, 6)
+
+                    if let peakWindowNote {
+                        Text(peakWindowNote)
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
