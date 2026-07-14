@@ -22,16 +22,37 @@ struct MirrorView: View {
 
     // MARK: derived
 
-    // A confirmed open is opened OR a silent pass-through (paused/cooldown) — 0035.
-    private var opened: Int { allAttempts.filter { Outcome.allOpens.contains($0.outcome) }.count }
-    private var attempts: Int { allAttempts.count }   // every reach for the app is an attempt
+    /// The reach is what we study: every logged attempt for this app, whether or not
+    /// it ended in a confirmed open. Split today vs all time so a single day reads in
+    /// context of the whole history.
+    private var attemptsAllTime: Int { allAttempts.count }
+    private var attemptsToday: Int {
+        let dayStart = Calendar.current.startOfDay(for: Date())
+        return allAttempts.filter { $0.startedAt >= dayStart }.count
+    }
 
-    /// Per-canonical-reason opened counts, descending.
-    private var byCanonical: [MirrorStats.ReasonCount] {
-        Dictionary(grouping: allAttempts.filter { $0.outcome == Outcome.opened },
-                   by: { CanonicalReason.named($0.canonicalKey ?? "other").label })
-            .map { MirrorStats.ReasonCount(label: $0.key, opens: $0.value.count) }
-            .sorted { $0.opens > $1.opens }
+    /// One bucket per reason, over **every** attempt (not just confirmed opens), so the
+    /// breakdown adds up to the attempts count. Attempts that never captured a reason —
+    /// silent paused/cooldown pass-throughs (0035), and reflections closed before
+    /// answering — get their own bucket rather than being folded into "Something else"
+    /// (which is a reason the user actually picked).
+    private struct ReasonBucket: Identifiable {
+        let key: String?          // nil = no reason was recorded
+        let label: String
+        let count: Int
+        var id: String { key ?? "\u{0000}none" }
+    }
+
+    private static let noReasonLabel = "No reason recorded"
+
+    private var reasonBuckets: [ReasonBucket] {
+        Dictionary(grouping: allAttempts, by: { $0.canonicalKey })
+            .map { key, rows in
+                ReasonBucket(key: key,
+                             label: key.map { CanonicalReason.named($0).label } ?? Self.noReasonLabel,
+                             count: rows.count)
+            }
+            .sorted { $0.count > $1.count }
     }
 
     private var heatmapDays: [MirrorStats.DayCount] {
@@ -47,12 +68,11 @@ struct MirrorView: View {
         }
     }
 
-    /// 28-day daily opens for one canonical label → a sparkline series.
-    private func sparkSeries(forCanonical label: String) -> [Int] {
+    /// 28-day daily attempt counts for one reason bucket → a sparkline series. Keyed on
+    /// the canonical key (nil included), so it matches the bucket exactly.
+    private func sparkSeries(for bucket: ReasonBucket) -> [Int] {
         let cal = Calendar.current
-        let matching = allAttempts.filter {
-            $0.outcome == Outcome.opened && CanonicalReason.named($0.canonicalKey ?? "other").label == label
-        }
+        let matching = allAttempts.filter { $0.canonicalKey == bucket.key }
         let byDay = Dictionary(grouping: matching, by: { cal.startOfDay(for: $0.startedAt) })
         let today = cal.startOfDay(for: Date())
         return (0..<28).reversed().compactMap { offset in
@@ -95,10 +115,10 @@ struct MirrorView: View {
 
     private var content: some View {
         List {
-            Section {
+            Section("Attempts") {
                 HStack(spacing: 12) {
-                    statCard("Attempts", attempts, "arrow.up.forward.app")
-                    statCard("Opened", opened, "checkmark.circle")
+                    statCard("Today", attemptsToday, "sun.max")
+                    statCard("All time", attemptsAllTime, "arrow.up.forward.app")
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -119,7 +139,7 @@ struct MirrorView: View {
                 }
             }
 
-            if byCanonical.isEmpty {
+            if reasonBuckets.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "No reflections yet",
@@ -128,15 +148,17 @@ struct MirrorView: View {
                     )
                 }
             } else {
-                Section("Why you open \(target.displayName)") {
-                    ForEach(byCanonical) { item in
+                Section("Why you reach for \(target.displayName)") {
+                    ForEach(reasonBuckets) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(item.label).font(.system(.callout, design: .rounded).weight(.medium))
+                                Text(item.label)
+                                    .font(.system(.callout, design: .rounded).weight(.medium))
+                                    .foregroundStyle(item.key == nil ? .secondary : .primary)
                                 Spacer()
-                                Text("\(item.opens)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                Text("\(item.count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                             }
-                            Sparkline(values: sparkSeries(forCanonical: item.label), height: 20)
+                            Sparkline(values: sparkSeries(for: item), height: 20)
                         }
                         .padding(.vertical, 2)
                     }
