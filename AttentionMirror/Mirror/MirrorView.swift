@@ -160,6 +160,12 @@ struct MirrorView: View {
         return date.formatted(.dateTime.hour())
     }
 
+    /// This reason's share of all attempts, rounded to a whole percent.
+    private func share(_ bucket: ReasonBucket) -> Int {
+        guard attemptsAllTime > 0 else { return 0 }
+        return Int((Double(bucket.count) / Double(attemptsAllTime) * 100).rounded())
+    }
+
     /// 28-day daily attempt counts for one reason bucket → a sparkline series. Keyed on
     /// the canonical key (nil included), so it matches the bucket exactly.
     private func sparkSeries(for bucket: ReasonBucket) -> [Int] {
@@ -228,6 +234,16 @@ struct MirrorView: View {
                         )
                         .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
                     }
+                    // Grid lines mark OUR two windows (rolling 7-day periods ending
+                    // today), not calendar weeks. Left to itself, Charts draws Sunday
+                    // gridlines, which cut straight through the shaded blocks and make
+                    // the chart argue with its own caption.
+                    .chartXAxis {
+                        AxisMarks(values: [priorWeekStart, weekStart].compactMap { $0 }) { value in
+                            AxisGridLine()
+                            AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                        }
+                    }
                     .chartYAxis { AxisMarks(position: .leading) }
                     .frame(height: 120)
                     .padding(.vertical, 6)
@@ -252,19 +268,28 @@ struct MirrorView: View {
                     )
                 }
             } else {
+                // A clean ranked list you can read at a glance; the trend line for any
+                // one reason is a tap away rather than five charts competing at once.
                 Section("Why you reach for \(target.displayName)") {
                     ForEach(reasonBuckets) { item in
-                        VStack(alignment: .leading, spacing: 4) {
+                        DisclosureGroup {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Sparkline(values: sparkSeries(for: item), height: 36)
+                                Text("Last 28 days")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 4)
+                        } label: {
                             HStack {
                                 Text(item.label)
                                     .font(.system(.callout, design: .rounded).weight(.medium))
                                     .foregroundStyle(item.key == nil ? .secondary : .primary)
                                 Spacer()
-                                Text("\(item.count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                Text("\(item.count) (\(share(item))%)")
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
                             }
-                            Sparkline(values: sparkSeries(for: item), height: 20)
                         }
-                        .padding(.vertical, 2)
                     }
                 }
             }
