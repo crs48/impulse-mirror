@@ -157,7 +157,8 @@ struct MirrorView: View {
             if sum > best.sum { best = (start, sum) }
         }
         let pct = Int((Double(best.sum) / Double(total) * 100).rounded())
-        return "Most often \(hourLabel(best.start)) to \(hourLabel((best.start + 3) % 24)), \(pct)% of your reaches."
+        return "You reach most often between \(hourLabel(best.start)) and \(hourLabel((best.start + 3) % 24)). "
+             + "That's \(pct)% of the time."
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -230,12 +231,16 @@ struct MirrorView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .listRowBackground(Color.clear)
-                    // Left-aligned with the section headers below it, and given real air
-                    // beneath so it reads as the page's opening line rather than a label
-                    // stuck to the top of the chart card.
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 20, trailing: 20))
+                    // Left-aligned with the section headers below it.
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
+            }
+            // The headline gets its own section so the chart below is a plain card like
+            // every other one. Sharing a section drew a row separator across the card's
+            // top edge, giving it a rule nothing else on the page has.
+            .listSectionSpacing(16)
 
-                if !allAttempts.isEmpty {
+            if !allAttempts.isEmpty {
+                Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Last 14 days")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -307,6 +312,9 @@ struct MirrorView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        // A down chevron that flips up when open: this expands in place,
+                        // it doesn't navigate anywhere, so a side chevron reads as a lie.
+                        .disclosureGroupStyle(ExpandDownStyle())
                     }
                 } header: {
                     sectionHeader("Why you reach for \(target.displayName)")
@@ -374,5 +382,35 @@ struct MirrorView: View {
             return "You haven't reached for \(target.displayName) today."
         }
         return "You reached for \(target.displayName) \(times(attemptsToday)) today."
+    }
+}
+
+/// A disclosure row that says what it does: the chevron points **down** (this opens
+/// downward, in place) and flips up when open. SwiftUI's default points sideways, which
+/// is the language of navigation, so it promises a screen it never pushes.
+private struct ExpandDownStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.snappy(duration: 0.22)) {
+                    configuration.isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    configuration.label
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if configuration.isExpanded {
+                configuration.content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
