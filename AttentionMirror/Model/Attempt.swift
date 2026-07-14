@@ -55,6 +55,33 @@ final class Attempt {
     }
 }
 
+/// `Attempt.surface` values that carry semantics beyond provenance. Most surfaces
+/// are plain provenance strings ("appIntent", "appIntentAllApps", "deepLink",
+/// "macAppOpen", "safariExt", "preview", "onboardingDemo"); the ones that change
+/// how a row is *counted* get a constant here so call sites can't drift.
+enum Surface {
+    /// A reflection the user started deliberately from the mirror (0035): that is
+    /// journaling, not a reach for the app. Its content (reason, tree path, feeling,
+    /// journal entries) persists like any session's, but it must not inflate the
+    /// reach statistics. The counting rule lives in `Attempt.isCountedReach`.
+    static let manual = "manual"
+}
+
+extension Attempt {
+    /// **The reach-counting rule (0035), in one place — use this, never inline it.**
+    ///
+    /// A manual reflection (started from the mirror, `Surface.manual`) counts as a
+    /// reach only if it resolved to a confirmed open: continuing to the app turned
+    /// the journaling session into a real reach. Every other surface is a reach by
+    /// definition (the automation fired because the user opened the app).
+    ///
+    /// Consumers: the mirror's counts, trend, time-of-day chart, and reason buckets,
+    /// and the chat's "reached N times today" headline all filter on this.
+    var isCountedReach: Bool {
+        surface != Surface.manual || outcome == Outcome.opened
+    }
+}
+
 enum Outcome {
     static let opened = "opened"         // confirmed: the user tapped Open
     static let attempted = "attempted"   // unconfirmed: reached for it, open not confirmed

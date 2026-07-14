@@ -11,6 +11,7 @@ struct MirrorView: View {
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
     @Query private var harnessSessions: [HarnessSession]
+    @Query private var userTurns: [ChatMessage]   // the user's side of the chat, newest first
     @State private var unlocked = false
     /// Which reason rows have their trend line showing.
     @State private var expandedReasons: Set<String> = []
@@ -20,17 +21,25 @@ struct MirrorView: View {
         let id = target.id
         _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
         _harnessSessions = Query(filter: #Predicate { $0.targetId == id })
+        _userTurns = Query(filter: #Predicate<ChatMessage> { $0.targetId == id && $0.role == "user" },
+                           sort: [SortDescriptor(\ChatMessage.createdAt, order: .reverse)])
     }
 
     // MARK: derived
 
-    /// The reach is what we study: every logged attempt for this app, whether or not
-    /// it ended in a confirmed open. Split today vs all time so a single day reads in
-    /// context of the whole history.
-    private var attemptsAllTime: Int { allAttempts.count }
+    /// The substrate for every statistic on this page: attempts that count as a
+    /// reach for the app. `isCountedReach` (Attempt.swift) is the rule — it exists
+    /// to keep manual journaling sessions started from this very screen (0035) from
+    /// inflating the numbers they sit next to.
+    private var reaches: [Attempt] { allAttempts.filter(\.isCountedReach) }
+
+    /// The reach is what we study: every counted attempt for this app, whether or
+    /// not it ended in a confirmed open. Split today vs all time so a single day
+    /// reads in context of the whole history.
+    private var attemptsAllTime: Int { reaches.count }
     private var attemptsToday: Int {
         let dayStart = Calendar.current.startOfDay(for: Date())
-        return allAttempts.filter { $0.startedAt >= dayStart }.count
+        return reaches.filter { $0.startedAt >= dayStart }.count
     }
 
     /// One bucket per reason, over **every** attempt (not just confirmed opens), so the
@@ -48,7 +57,7 @@ struct MirrorView: View {
     private static let noReasonLabel = "No reason recorded"
 
     private var reasonBuckets: [ReasonBucket] {
-        Dictionary(grouping: allAttempts, by: { $0.canonicalKey })
+        Dictionary(grouping: reaches, by: { $0.canonicalKey })
             .map { key, rows in
                 ReasonBucket(key: key,
                              label: key.map { CanonicalReason.named($0).label } ?? Self.noReasonLabel,
@@ -80,7 +89,7 @@ struct MirrorView: View {
     /// show the gaps rather than silently compressing them).
     private func dailyAttempts(lastDays days: Int) -> [DayPoint] {
         let cal = Calendar.current
-        let byDay = Dictionary(grouping: allAttempts, by: { cal.startOfDay(for: $0.startedAt) })
+        let byDay = Dictionary(grouping: reaches, by: { cal.startOfDay(for: $0.startedAt) })
         let today = cal.startOfDay(for: Date())
         let thisWeekStart = weekStart ?? today
         return (0..<days).reversed().compactMap { offset in
@@ -94,8 +103,8 @@ struct MirrorView: View {
     /// This week (the last 7 days, today included) against the 7 days before it.
     private var weekOverWeek: (thisWeek: Int, previous: Int) {
         guard let weekStart, let priorWeekStart else { return (0, 0) }
-        let thisWeek = allAttempts.filter { $0.startedAt >= weekStart }.count
-        let previous = allAttempts.filter { $0.startedAt >= priorWeekStart && $0.startedAt < weekStart }.count
+        let thisWeek = reaches.filter { $0.startedAt >= weekStart }.count
+        let previous = reaches.filter { $0.startedAt >= priorWeekStart && $0.startedAt < weekStart }.count
         return (thisWeek, previous)
     }
 
@@ -104,7 +113,7 @@ struct MirrorView: View {
     /// week is mostly days that hadn't happened yet: a comparison against nothing.
     private var hasFullPriorWeek: Bool {
         guard let priorWeekStart,
-              let earliest = allAttempts.map(\.startedAt).min() else { return false }
+              let earliest = reaches.map(\.startedAt).min() else { return false }
         return earliest <= priorWeekStart
     }
 
@@ -142,7 +151,7 @@ struct MirrorView: View {
     private var byHour: [HourPoint] {
         let cal = Calendar.current
         var counts = [Int](repeating: 0, count: 24)
-        for a in allAttempts {
+        for a in reaches {
             counts[cal.component(.hour, from: a.startedAt)] += 1
         }
         return counts.enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
@@ -161,6 +170,21 @@ struct MirrorView: View {
         }
         return "You reach for \(target.displayName) most often between \(hourLabel(best.start)) "
              + "and \(hourLabel((best.start + 3) % 24))."
+    }
+
+    // MARK: your words
+
+    /// The user's own diary lines: spoken turns and typed sentences. Chip taps also
+    /// land as short user text turns, but they are the "Why" section's material —
+    /// here we want what the user *said*, so short text turns are skipped (a finished
+    /// voice transcript of any length qualifies).
+    private var recentWords: [ChatMessage] {
+        Array(userTurns.lazy.filter { turn in
+            if turn.kind == ChatKind.voice {
+                return turn.transcriptStatus == "done" && !turn.text.isEmpty
+            }
+            return turn.kind == ChatKind.text && turn.text.count >= 30
+        }.prefix(3))
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -193,7 +217,7 @@ struct MirrorView: View {
     /// the canonical key (nil included), so it matches the bucket exactly.
     private func sparkSeries(for bucket: ReasonBucket) -> [Int] {
         let cal = Calendar.current
-        let matching = allAttempts.filter { $0.canonicalKey == bucket.key }
+        let matching = reaches.filter { $0.canonicalKey == bucket.key }
         let byDay = Dictionary(grouping: matching, by: { cal.startOfDay(for: $0.startedAt) })
         let today = cal.startOfDay(for: Date())
         return (0..<28).reversed().compactMap { offset in
@@ -251,9 +275,9 @@ struct MirrorView: View {
             // The headline gets its own section so the chart below is a plain card like
             // every other one. Sharing a section drew a row separator across the card's
             // top edge, giving it a rule nothing else on the page has.
-            .listSectionSpacing(16)
+            .compatListSectionSpacing(16)
 
-            if !allAttempts.isEmpty {
+            if !reaches.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Last 14 days")
@@ -352,7 +376,7 @@ struct MirrorView: View {
 
             // After "why", because the trigger window reads best once you know the
             // reasons: a line, not bars, so the shape of the day is what you see.
-            if !allAttempts.isEmpty {
+            if !reaches.isEmpty {
                 Section {
                     Chart(byHour) { point in
                         LineMark(
@@ -383,12 +407,48 @@ struct MirrorView: View {
                     sectionHeader("When you reach for \(target.displayName)")
                 }
             }
+
+            // The qualitative layer: your own sentences, not the tallies. Sensitive
+            // targets are safe here because the whole mirror sits behind Face ID.
+            if !recentWords.isEmpty {
+                Section {
+                    ForEach(recentWords, id: \.id) { turn in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\u{201C}\(turn.text)\u{201D}")
+                                .font(.system(.callout, design: .rounded))
+                                .lineLimit(3)
+                            Text(turn.createdAt.formatted(.relative(presentation: .named)))
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    NavigationLink {
+                        JournalsListView()
+                    } label: {
+                        Text("See all journal entries")
+                            .font(.system(.callout, design: .rounded))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                } header: {
+                    sectionHeader("In your words")
+                }
+            }
         }
         // The headline is the page's opening line, so it shouldn't start halfway down
         // the screen: drop the List's default top inset and let it sit under the title.
         .contentMargins(.top, 4, for: .scrollContent)
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .compatTopBarTrailing) {
+                // A deliberate reflection from the reporting view (0035). Its session
+                // logs with Surface.manual, so it only enters the reach counts if the
+                // user actually continues on to the app (Attempt.isCountedReach).
+                Button("Reflect") {
+                    ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual)
+                }
+            }
+        }
     }
 
     /// Section headers: dark and rounded rather than the default faint grey caps, so the

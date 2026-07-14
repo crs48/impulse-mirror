@@ -43,8 +43,11 @@ enum ChatDirector {
         let startOfToday = Calendar.current.startOfDay(for: Date())
         return await Task.detached(priority: .userInitiated) {
             let ctx = ModelContext(container)
-            let today = (try? ctx.fetch(FetchDescriptor<Attempt>(
-                predicate: #Predicate { $0.target?.id == targetId && $0.startedAt >= startOfToday }))) ?? []
+            // isCountedReach (0035): a manual mirror-started session isn't a reach
+            // unless it ended in an open, so it mustn't inflate "reached N× today".
+            let today = ((try? ctx.fetch(FetchDescriptor<Attempt>(
+                predicate: #Predicate { $0.target?.id == targetId && $0.startedAt >= startOfToday }))) ?? [])
+                .filter(\.isCountedReach)
             let top = Dictionary(grouping: today, by: { $0.reasonLabel ?? "Not specified" })
                 .map { ($0.key, $0.value.count) }
                 .sorted { $0.1 > $1.1 }

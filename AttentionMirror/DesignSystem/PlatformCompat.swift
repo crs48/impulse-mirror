@@ -68,6 +68,15 @@ extension View {
         #endif
     }
 
+    /// `listSectionSpacing` — macOS Lists have no section-spacing control.
+    func compatListSectionSpacing(_ spacing: CGFloat) -> some View {
+        #if os(iOS)
+        return listSectionSpacing(spacing)
+        #else
+        return self
+        #endif
+    }
+
     /// `.listStyle(.insetGrouped)` — macOS falls back to `.inset`.
     func compatInsetGroupedListStyle() -> some View {
         #if os(iOS)
