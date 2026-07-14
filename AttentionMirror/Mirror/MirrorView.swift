@@ -111,16 +111,17 @@ struct MirrorView: View {
     /// percentage until there's a full week to compare against.
     private var trendNote: String {
         let (now, before) = weekOverWeek
+        let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
-            return "You reached \(times(now)) this week. Not enough history yet to compare it with the week before."
+            return "You tried to open \(app) \(times(now)) this week. Not enough history yet to compare it with the week before."
         }
         let delta = now - before
         guard delta != 0 else {
-            return "You reached \(times(now)) this week, the same as the week before."
+            return "You tried to open \(app) \(times(now)) this week, the same as the week before."
         }
         let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
         let direction = delta < 0 ? "down" : "up"
-        return "You reached \(times(now)) this week, \(direction) \(pct)% from \(before) the week before."
+        return "You tried to open \(app) \(times(now)) this week, \(direction) \(pct)% from \(before) the week before."
     }
 
     /// "once" / "12 times" — so a sentence never reads "1 times".
@@ -157,8 +158,8 @@ struct MirrorView: View {
             if sum > best.sum { best = (start, sum) }
         }
         let pct = Int((Double(best.sum) / Double(total) * 100).rounded())
-        return "You reach most often between \(hourLabel(best.start)) and \(hourLabel((best.start + 3) % 24)). "
-             + "That's \(pct)% of the time."
+        return "You reach for \(target.displayName) most often between \(hourLabel(best.start)) "
+             + "and \(hourLabel((best.start + 3) % 24)). That's \(pct)% of the time."
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -388,29 +389,60 @@ struct MirrorView: View {
 /// A disclosure row that says what it does: the chevron points **down** (this opens
 /// downward, in place) and flips up when open. SwiftUI's default points sideways, which
 /// is the language of navigation, so it promises a screen it never pushes.
+///
+/// The reveal animates a **measured height** rather than inserting the content with an
+/// `if`. A List won't animate a row that suddenly gains a subview, so the row snapped to
+/// its new size and everything below it jumped; growing an explicit height is something
+/// SwiftUI can interpolate, so the row (and the page under it) slides instead.
 private struct ExpandDownStyle: DisclosureGroupStyle {
     func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.snappy(duration: 0.22)) {
-                    configuration.isExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    configuration.label
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(configuration.isExpanded ? 180 : 0))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+        Row(configuration: configuration)
+    }
 
-            if configuration.isExpanded {
+    private struct Row: View {
+        let configuration: Configuration
+        /// Natural height of the disclosed content, measured once while it is laid out.
+        @State private var contentHeight: CGFloat = 0
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        configuration.isExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        configuration.label
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(configuration.isExpanded ? 180 : 0))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
                 configuration.content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Lay out at the content's ideal height even while the frame below
+                    // proposes 0, or the collapsed row would measure itself as nothing
+                    // and then "expand" to nothing.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        if $0 > 0 { contentHeight = $0 }
+                    }
+                    // nil height (natural size) if the measurement never lands, so a
+                    // failed measure costs the animation, never the content itself.
+                    .frame(height: height(for: configuration), alignment: .top)
+                    .opacity(configuration.isExpanded ? 1 : 0)
+                    .clipped()
+                    .accessibilityHidden(!configuration.isExpanded)
             }
+        }
+
+        private func height(for configuration: Configuration) -> CGFloat? {
+            guard configuration.isExpanded else { return 0 }
+            return contentHeight > 0 ? contentHeight : nil
         }
     }
 }
