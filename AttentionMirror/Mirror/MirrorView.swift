@@ -157,9 +157,8 @@ struct MirrorView: View {
             let sum = (0..<3).reduce(0) { $0 + counts[(start + $1) % 24] }
             if sum > best.sum { best = (start, sum) }
         }
-        let pct = Int((Double(best.sum) / Double(total) * 100).rounded())
         return "You reach for \(target.displayName) most often between \(hourLabel(best.start)) "
-             + "and \(hourLabel((best.start + 3) % 24)). That's \(pct)% of the time."
+             + "and \(hourLabel((best.start + 3) % 24))."
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
