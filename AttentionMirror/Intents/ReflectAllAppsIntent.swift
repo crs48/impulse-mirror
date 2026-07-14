@@ -23,10 +23,20 @@ struct ReflectAllAppsIntent: AppIntent, PlatformContinuableIntent {
     #endif
 
     func perform() async throws -> some IntentResult {
-        guard ReflectCooldown.shouldReflectAny() else { return .result() }
-        try await escalateToForeground()
-        ReflectCooldown.stampAny()
-        await MainActor.run { ReflectionRouter.shared.beginAskApp() }
-        return .result()
+        // 0035 — the shared decision, any-app flavor (this action learns the app by
+        // *asking*, so it has no target yet and consults the shared any-window). A
+        // silent fire is logged with no target and never foregrounds: paused keeps a
+        // screen-share clean, cooldown is the loop-breaker. Accepted trade: a paused
+        // all-apps open can't know which app, so its Attempt has no target.
+        switch InterceptionGate.decideAnyApp() {
+        case .silent(let outcome):
+            await SilentOpen.log(outcome, targetId: nil, surface: "appIntentAllApps")
+            return .result()
+        case .present:
+            try await escalateToForeground()
+            RetriggerGuard.stampAny()
+            await MainActor.run { ReflectionRouter.shared.beginAskApp() }
+            return .result()
+        }
     }
 }

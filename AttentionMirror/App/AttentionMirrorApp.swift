@@ -12,6 +12,17 @@ struct AttentionMirrorApp: App {
     @State private var debugMirror = false
     #endif
 
+    init() {
+        #if DEBUG
+        // 0035 — arm a 1-hour pause so the home banner (and the Settings row's
+        // paused state) can be validated in the Simulator. In init, not the .task
+        // below: the home view reads the pause state in onAppear, which runs first.
+        if ProcessInfo.processInfo.arguments.contains("-previewPaused") {
+            InterceptionPause.pause(until: PausePreset.oneHour.endDate())
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             TargetsListView()
@@ -31,7 +42,7 @@ struct AttentionMirrorApp: App {
                     assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context

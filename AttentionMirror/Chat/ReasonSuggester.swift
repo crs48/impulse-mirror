@@ -59,11 +59,17 @@ enum ReasonSuggester {
         let priorW = priorStrength
         let perCanonicalCap = maxPerCanonical
 
+        // Silent pass-throughs (paused / cooldown, 0035) carry no reason, so they
+        // must not feed the ranking: they'd pile into the canonical prior's "other"
+        // bucket and dilute the real reason mix. Excluded in the fetch so a long
+        // pause's rows never load.
+        let paused = Outcome.paused, cooldown = Outcome.cooldown
+
         return await Task.detached(priority: .userInitiated) {
             let ctx = ModelContext(container)
             // One windowed fetch; split into this-app (by label) vs everything (the prior).
             let all = (try? ctx.fetch(FetchDescriptor<Attempt>(
-                predicate: #Predicate { $0.startedAt >= windowStart }))) ?? []
+                predicate: #Predicate { $0.startedAt >= windowStart && $0.outcome != paused && $0.outcome != cooldown }))) ?? []
 
             func decay(_ when: Date) -> Double {
                 pow(0.5, max(0, now.timeIntervalSince(when) / 86_400) / halfLife)

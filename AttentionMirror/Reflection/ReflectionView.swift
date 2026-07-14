@@ -251,10 +251,11 @@ struct ReflectionView: View {
         finishActiveRecording()              // persist any voice reflection first
         log(outcome: Outcome.opened, reason: reason)
         if !isDemo {
-            ReflectCooldown.stamp(target.id)   // grace window regardless of deep-link (0013)
+            RetriggerGuard.stamp(target.id)   // grace window regardless of deep-link (0013)
             // Deep-link back only when we know the app's scheme (0016); a tracked but
             // scheme-less app still stamps the cooldown above, then just gets out of the way.
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                DeepLinkEcho.stamp(target.id)   // the re-fire we cause is this same reach (0035)
                 openURL(url) { _ in onFinish() }
                 return
             }

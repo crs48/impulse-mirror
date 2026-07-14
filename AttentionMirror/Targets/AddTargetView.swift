@@ -58,7 +58,17 @@ struct AddTargetView: View {
                 if !SchemeRegistry.normalize(scheme).isEmpty {
                     Section {
                         Button {
-                            if let url = URL(string: SchemeRegistry.normalize(scheme)) { openURL(url) }
+                            if let url = URL(string: SchemeRegistry.normalize(scheme)) {
+                                // Testing a scheme is a setup act, not a reach (0035).
+                                // Opening the app here re-fires the automation, so arm
+                                // both windows first: the guard so no reflection
+                                // ambushes the user mid-setup, the echo so the fire is
+                                // not logged as an open they never made. The app has no
+                                // id yet (it is unsaved), so these are the any-windows.
+                                RetriggerGuard.stampAny()
+                                DeepLinkEcho.stampAny()
+                                openURL(url)
+                            }
                         } label: {
                             Label("Test return", systemImage: "arrow.uturn.left")
                         }

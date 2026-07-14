@@ -2,10 +2,13 @@ import SwiftUI
 import SwiftData
 
 /// Home screen: the list of tracked apps. Tap one to open its mirror; add or manage
-/// apps via the + (the "Apps you track" screen). Untracked apps are hidden here but
-/// their data is kept in the store (0016).
+/// apps in Settings → "Apps you track" (the home toolbar carries no + : adding an app
+/// is a rare setup act, not a top-level action). The empty state still offers the way
+/// in, since a first-run user has nothing else to go on. Untracked apps are hidden
+/// here but their data is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var scenePhase
     // Only tracked apps show here; untracking hides the row but keeps the Target +
     // its history (manage in Settings → Apps you track) (0016).
     @Query(filter: #Predicate<Target> { $0.isTracked }, sort: \Target.sortOrder)
@@ -15,11 +18,25 @@ struct TargetsListView: View {
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
 
+    // 0035 — the observable pause source; the banner updates on its own when a pause
+    // is armed anywhere (including from the chat header while this view is off-screen).
+    @State private var pause = PauseState.shared
+    @State private var showPauseSheet = false
+
     var body: some View {
         NavigationStack {
             Group {
                 if targets.isEmpty {
-                    emptyState
+                    // No list to blend into here, so the banner just stacks above
+                    // the empty state on the plain background.
+                    VStack(spacing: 0) {
+                        if let until = pause.until {
+                            pausedBanner(until: until)
+                                .padding(.horizontal)
+                                .padding(.top, 8)
+                        }
+                        emptyState
+                    }
                 } else {
                     list
                 }
@@ -31,8 +48,11 @@ struct TargetsListView: View {
                         .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .compatTopBarTrailing) {
-                    Button { showingAdd = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add app")
+                    // 0035 — pre-pause without triggering an interception first
+                    // ("meeting in five minutes"). The word, not a zzz glyph: snooze
+                    // implies the reflection comes back; this is a do-not-disturb window.
+                    Button("Pause") { showPauseSheet = true }
+                        .accessibilityLabel("Pause Attention Mirror")
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
@@ -55,6 +75,9 @@ struct TargetsListView: View {
                 #endif
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showPauseSheet) {
+                PauseOptionsSheet { pause.pause($0) }
+            }
             .sheet(item: $exportItem) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
@@ -62,11 +85,29 @@ struct TargetsListView: View {
                 .padding()
                 .compatDetents([.medium])
             }
+            // Lazy expiry: an expired timed pause drops out when the app reactivates.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { pause.refresh() }
+            }
         }
+    }
+
+    private func pausedBanner(until: Date) -> some View {
+        PausedBanner(until: until) { pause.resume() }
     }
 
     private var list: some View {
         List {
+            // The paused card rides inside the list as a chromeless section (the
+            // AskAppView tip-card pattern), so it shares the grouped background,
+            // aligns with the cards, and scrolls with them.
+            if let until = pause.until {
+                Section {
+                    pausedBanner(until: until)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
             Section {
                 ForEach(targets) { target in
                     NavigationLink {

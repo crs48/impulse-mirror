@@ -1,6 +1,6 @@
 import Foundation
 
-/// The web grace period (0033) — `ReflectCooldown`'s pattern generalized to web
+/// The web grace period (0033) — `RetriggerGuard`'s pattern generalized to web
 /// rules and moved into the App Group suite so the app, the Safari extension
 /// handler, and (via the synced copy in `browser.storage.local`) the content
 /// script all agree.

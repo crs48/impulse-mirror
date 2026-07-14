@@ -1,0 +1,61 @@
+import Foundation
+
+/// "Did this happen for this app (or for *any* app) within the last N seconds?"
+///
+/// Two windows use this shape (0035) and used to hand-copy it: `RetriggerGuard` gates
+/// the reflection *surface*, `DeepLinkEcho` gates the *counting*. Same store, same
+/// clock, same per-target-plus-shared-any-key layout — so they live here once rather
+/// than as two implementations that can drift apart (they already had, on the clock
+/// check below).
+///
+/// `UserDefaults`-backed rather than in-memory because the App Intents read these
+/// windows in background / cold-launch runs; the intent and the app share one
+/// container, so no App Group is needed for this single-target app.
+struct StampWindow {
+    /// Prefixes the keys. Existing key names are load-bearing — a rename orphans the
+    /// windows armed by the previous build, so this is fixed per call site.
+    private let namespace: String
+    private let store = UserDefaults.standard
+
+    let window: TimeInterval
+
+    init(namespace: String, window: TimeInterval) {
+        self.namespace = namespace
+        self.window = window
+    }
+
+    private var anyKey: String { "\(namespace).lastAny" }
+    private func key(_ id: UUID) -> String { "\(namespace).app.\(id.uuidString)" }
+
+    /// Stamps this app's window *and* the shared any-window: a seam that knows the
+    /// target still arms the any-window for the seams that don't.
+    func stamp(_ id: UUID, at: Date = Date()) {
+        store.set(at.timeIntervalSince1970, forKey: key(id))
+        store.set(at.timeIntervalSince1970, forKey: anyKey)
+    }
+
+    /// Stamp only the shared window, for the seams that fire with no target known.
+    func stampAny(at: Date = Date()) {
+        store.set(at.timeIntervalSince1970, forKey: anyKey)
+    }
+
+    /// Un-arm a window we armed speculatively and then learned we should not have
+    /// (a deep-link that turned out not to launch anything).
+    func clear(_ id: UUID) {
+        store.removeObject(forKey: key(id))
+        store.removeObject(forKey: anyKey)
+    }
+
+    /// Non-nil id → that app's window; nil → the shared any-window.
+    func isWithin(_ id: UUID?, now: Date = Date()) -> Bool {
+        let last = store.double(forKey: id.map(key) ?? anyKey)
+        guard last > 0 else { return false }
+        let elapsed = now.timeIntervalSince1970 - last
+        // A stamp in the *future* means the clock moved backward (a manual change, or
+        // a large NTP correction) since we wrote it. Without the lower bound, `elapsed`
+        // is negative, every fire reads as "inside the window", and the app silently
+        // stops reflecting and stops counting until the clock catches up. Treat a
+        // future stamp as stale instead: fail open, not shut.
+        return elapsed >= 0 && elapsed < window
+    }
+}

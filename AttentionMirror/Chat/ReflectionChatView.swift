@@ -110,6 +110,9 @@ struct ReflectionChatView: View {
     @State private var recordingRel: String?
     @State private var recordStatus = ""
 
+    @State private var showPauseSheet = false   // 0035 — the header's zzz drawer
+    @State private var pendingSnooze: PausePreset?   // picked in the sheet, run on its dismiss
+
     @State private var pendingReasonLabel: String?
     @State private var pendingCanonicalKey: String?
     @State private var loggedAttempt: Attempt?   // upserted as the session resolves
@@ -169,6 +172,30 @@ struct ReflectionChatView: View {
             Text(target.displayName)
                 .font(.system(.headline, design: .rounded).weight(.semibold))
             Spacer()
+            // 0035 — pause interceptions for a while. The word, not a glyph: zzz read
+            // as "snooze this reflection, it'll come back", when the feature is a
+            // do-not-disturb window. Hidden in the demo, where arming a real pause
+            // would silently disable the actual product.
+            if !isDemo {
+                Button { showPauseSheet = true } label: {
+                    Text("Pause")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(height: 44)              // a full-size hit target
+                        .padding(.horizontal, 4)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pause Attention Mirror")
+                // Run the pick in onDismiss, after the sheet is fully gone: snooze
+                // may deep-link out and tear down this whole reflection cover, which
+                // must not race the sheet's own dismissal.
+                .sheet(isPresented: $showPauseSheet, onDismiss: {
+                    if let preset = pendingSnooze { pendingSnooze = nil; snooze(preset) }
+                }) {
+                    PauseOptionsSheet { pendingSnooze = $0 }
+                }
+            }
             Button { closeChat() } label: {
                 Image(systemName: "xmark")
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -373,11 +400,14 @@ struct ReflectionChatView: View {
 
     /// The most recent attempts for this app, newest first — the `DialogueDirector`
     /// reads the last one or two to pick the next tree (deeper on repeat, a different
-    /// lens than last time).
+    /// lens than last time). Excludes the silent pass-throughs (paused / cooldown,
+    /// 0035): they carry no reason or tree, so counting them as "recent reflections"
+    /// would erase the not-just-used / different-lens rotation the director depends on.
     private func loadRecentAttempts() {
         let id = target.id
+        let paused = Outcome.paused, cooldown = Outcome.cooldown
         var descriptor = FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.target?.id == id },
+            predicate: #Predicate { $0.target?.id == id && $0.outcome != paused && $0.outcome != cooldown },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         descriptor.fetchLimit = 5
         recentAttempts = (try? ctx.fetch(descriptor)) ?? []
@@ -912,8 +942,9 @@ struct ReflectionChatView: View {
         stopRecordingIfNeeded()
         resolve(outcome: Outcome.opened)
         if !isDemo {
-            ReflectCooldown.stamp(target.id)
+            RetriggerGuard.stamp(target.id)
             if target.canDeepLink, let url = URL(string: target.urlScheme) {
+                DeepLinkEcho.stamp(target.id)   // the re-fire we cause is this same reach (0035)
                 openURL(url) { _ in finish() }
                 return
             }
@@ -934,6 +965,35 @@ struct ReflectionChatView: View {
         finish()
     }
 
+    /// Snooze (0035): arm the pause, then continue on to the app they were reaching
+    /// for via the normal open path — `proceed()` resolves the attempt as a confirmed
+    /// open, stamps the re-trigger + echo guards (so the deep-link re-fire is neither
+    /// shown nor double-counted), and either deep-links out (iOS) or just dismisses
+    /// the panel (macOS, where the app is already frontmost behind it).
+    private func snooze(_ preset: PausePreset) {
+        let until = preset.endDate()
+        PauseState.shared.pause(until: until)   // arms + updates the home banner's observers
+        #if os(iOS)
+        // iOS scheme-less custom app: it can't be deep-linked, and `proceed()`'s
+        // pasted-scheme prompt is the opposite of "leave me alone" — so confirm the
+        // snooze took effect and rest instead. (On macOS every target is scheme-less
+        // but reactive, so this branch is compiled out and proceed() handles it.)
+        if !target.canDeepLink {
+            generationTask?.cancel()
+            stopRecordingIfNeeded()
+            resolve(outcome: Outcome.opened)
+            RetriggerGuard.stamp(target.id)
+            appendAssistant("Paused \(PausePhrase.describe(until)). Open \(target.displayName) from your Home Screen whenever you're ready.")
+            breatherActive = false
+            activeProbe = nil
+            phase = .resting
+            lastSuggestedReplies = []
+            return
+        }
+        #endif
+        proceed()
+    }
+
     /// The user pasted a URL scheme for a custom app: echo it, then try it.
     private func submitScheme(_ text: String) {
         append(.init(targetId: target.id, role: ChatRole.user, kind: ChatKind.text,
@@ -949,12 +1009,19 @@ struct ReflectionChatView: View {
             appendAssistant("That doesn't look like a URL scheme. It's usually short, like instagram:// or fb://. Try again, or open \(target.displayName) yourself.")
             return
         }
+        // Armed BEFORE the launch, not inside the completion: the automation can fire
+        // before `openURL` calls back, and an un-armed echo there would double-count
+        // the reach. If the scheme turns out to launch nothing, we un-arm below —
+        // otherwise a stale window would swallow a genuine open of that app moments
+        // later (0035).
+        DeepLinkEcho.stamp(target.id)
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme
                 try? ctx.save()
                 finish()
             } else {
+                DeepLinkEcho.clear(target.id)   // nothing launched, so nothing to echo
                 appendAssistant("That didn't launch anything, so I didn't save it. Double-check the scheme and try again, or open \(target.displayName) yourself.")
             }
         }
