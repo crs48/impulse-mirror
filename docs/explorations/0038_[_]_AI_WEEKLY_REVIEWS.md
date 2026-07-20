@@ -73,7 +73,10 @@ the hosting problem in one move.
 shipped marketing copy**, which promises in four places that there are no servers
 and nothing is ever uploaded. That copy must change before a byte goes over the
 wire — and note that PCC does **not** exempt us, because it is still off-device
-processing.
+processing. Relatedly, **App Store guideline 5.1.2(i) (Nov 2025) now requires an
+explicit permission step** before sharing personal data with third-party AI, so a
+distinct consent screen naming the provider is a shipping requirement rather than
+a nicety.
 
 **Rejected:** shipping an API key in the binary; sending raw events; Zapier/Make/
 n8n-style workflow SaaS; and building Apple App Attest before observing any
@@ -371,21 +374,134 @@ At ~140 requests/day for 1,000 users, every free tier is enormous headroom. **Th
 constraint to check first on any platform is max request duration**, since a
 generation can take 30–60s.
 
-### Off-the-shelf "buy it instead" — verdict: no
+### Off-the-shelf "buy it instead" — verdict: no, on three independent grounds
 
-Zapier, Make, n8n Cloud, Pipedream and Retool all have AI steps and webhooks.
-None fit a consumer mobile app, for structural reasons rather than pricing:
-priced per *task* at 10–100× raw token cost; built for background automation
-rather than a user waiting 20 seconds; a public webhook with no per-user auth
-*is* the unprotected endpoint we were trying to avoid, just relocated; and
-several licenses restrict embedding the service inside a product you sell —
-**n8n's Sustainable Use License in particular warrants reading** before shipping
-it commercially. ⚠️ *This section is reasoned assessment rather than verified
-research; the licensing point is the one to check directly if tempted.*
+**1. Zapier's terms prohibit it outright.** From their ToS, you may use the
+service *"solely for your own internal business purposes"*, and you will not
+*"grant non-users access to the Service or use the Service to provide a hosted or
+managed service to others."* Serving anonymous end users of our app through our
+Zap account is exactly that. Their sanctioned path for product embedding is the
+separate "Powered by Zapier" program, where *your users* connect *their own*
+accounts — a different product shape entirely. **n8n's Sustainable Use License
+carries a parallel "internal business purposes" restriction**, and it applies to
+self-hosted Community Edition too; their docs carve out an arguably-covering case
+but it is ambiguous enough to need an email to `license@n8n.io`.
+
+**2. The category is consolidating out from under us.** Within the last 12
+months: **Humanloop** shut down (Sept 2025, ~7 weeks' notice) after an Anthropic
+acqui-hire; **Pipedream** acquired by Workday (Jan 2026); **Portkey** acquired by
+Palo Alto Networks (May 2026); **Helicone** acquired by Mintlify and in
+maintenance mode with no roadmap. For a solo developer, a dependency that can
+vanish on that timeline, in the path of a paid user-facing feature, is a bad
+trade for a day of glue code.
+
+**3. The wrapper costs 5–50× the inference it wraps.** At ~4,300 reports/month:
+Zapier ~$150–200 (and prohibited), Make ~$30–60, Pipedream $99, BuildShip $79,
+n8n Cloud ~€50 — against $3–25/month of actual model cost. Retool is
+structurally wrong besides: per-seat pricing assumes a countable set of named
+humans, and workflow runs cap at 5,000/month on both Team and Business tiers.
+
+The LLM-app-platform tier fares no better for this specific need: **Vellum** is
+sales-gated around ~$500/month, **Braintrust** is $249/month and is an eval
+platform rather than a serving layer, **PromptLayer** is $49/month for a registry
+pattern. **Langbase** is the only one that looks appropriate and undisqualified.
+But note: we almost certainly don't need prompt versioning yet — a prompt string
+in remote config gets 90% of the value for zero dollars and zero vendors.
+
+**Val Town is the one exception, and it proves the point:** it fits precisely
+*because it isn't in this category*. It's plain hosted TypeScript with cron and
+HTTP endpoints, $25/month, no per-task metering, no embedding restriction. If Val
+Town is the answer, so is a Cloudflare Worker — and the Worker is cheaper and
+more durable.
 
 **There is no product you can buy that removes the need for a ~100-line proxy.**
 And PCC removes the need for the proxy entirely, which is a better answer than
 any of these.
+
+### App Store compliance: an explicit consent screen is now mandatory
+
+Apple added this to **guideline 5.1.2(i) on 13 November 2025**:
+
+> "You must clearly disclose where personal data will be shared with third
+> parties, including with third-party AI, and obtain explicit permission before
+> doing so."
+
+This is squarely on point. Screen-time data is personal data; the model provider
+is third-party AI. **A buried ToS clause or a first-launch blanket accept does
+not satisfy "explicit permission."** We need a distinct screen before the first
+review runs, naming the provider, stating what is sent, with a real decline path
+and a toggle to revoke later. ([Apple guideline update](https://developer.apple.com/news/?id=ey6d8onl))
+
+Two further requirements worth planning around now:
+
+- **The privacy label will likely be "Data Linked to You"** (Usage Data, plus
+  User Content if journal excerpts are enabled). "Not Linked" requires stripping
+  identifiers *before* collection and never re-linking; a backend that sees both
+  a request identity and the content generally breaks that claim. The digest's
+  no-identifiers design helps here and is worth preserving for exactly this
+  reason.
+- ⚠️ **"Paid functionality must not be dependent on or require a user to grant
+  access to this data"** (5.1.1). This is in tension with the Pro-gating
+  suggestion elsewhere in this document. Gating an AI feature behind Pro is
+  probably fine — the payment doesn't *purchase* the data sharing — but the
+  structure should be reviewed before shipping, not after rejection.
+
+**Privacy manifests are not implicated.** Required-reason APIs cover specific
+fingerprinting-prone system calls, not network egress; a plain `URLSession` call
+triggers nothing new. The `NSPrivacyCollectedDataTypes` change is still required.
+
+### What we can honestly claim, and the traps
+
+The bar among comparable apps is remarkably low. **Rise** ships a paid AI tier
+and its privacy policy contains zero occurrences of "AI", "artificial
+intelligence", "machine learning" or "train". **one sec** runs an on-device LLM
+and likewise never mentions AI in its binding policy. **Day One** has the most
+detailed AI disclosure of anyone examined — and all of it lives in help docs,
+whose policy has zero AI mentions. **The consistent pattern is that AI
+commitments live in help pages, which can be edited silently, rather than in
+policies, which trigger change notices.** Naming the provider and stating
+retention in the actual policy would put us ahead of every app examined except
+arguably Stoic, which names *"OpenAI, Anthropic or Google Gemini"* in its policy.
+
+Day One's is the most honest sentence found in the whole survey, and worth
+emulating: *"content from end-to-end encrypted journals is temporarily not
+end-to-end encrypted while being processed."*
+
+**True under standard commercial terms, no enterprise contract:**
+
+- "Your data is not used to train AI models." (OpenAI and Anthropic both commit
+  to this for API/commercial content.)
+- "Deleted by our provider within 30 days." (Both default to 30-day
+  abuse-monitoring retention.)
+
+**Overclaims to avoid — these are the traps:**
+
+- ⚠️ **"Zero retention" / "never stored"** is false without a negotiated ZDR
+  agreement, which is sales-gated at both providers. A solo developer should
+  assume they will not get one. This is the most tempting overclaim.
+- ⚠️ **"No human ever sees your data"** is false. All major providers allow human
+  review of abuse-flagged content under standard terms.
+- ⚠️ **"Deleted within 30 days, period"** omits the flagged path. Anthropic
+  retains flagged content up to **2 years** (classifier scores up to 7), and this
+  **survives ZDR**. **This matters concretely for us:** a weekly review touching
+  compulsive behaviour, self-harm, or substance use is plausibly the kind of
+  content a safety classifier flags. A digital-wellbeing app is close to the
+  worst case for this clause.
+- ⚠️ **Free-tier Gemini is unusable here.** Google's terms say *"Do not submit
+  sensitive, confidential, or personal information to the Unpaid Services"*, and
+  human reviewers may read inputs and outputs. The paid/unpaid boundary is
+  **billing status on the GCP project**, not the model or the code — identical
+  code on an unbilled project falls under Unpaid terms with nothing in the SDK to
+  signal it.
+
+Suggested honest phrasing: *"Your weekly summary is generated by [Provider]. They
+do not use it to train their models. They keep it for up to 30 days for abuse
+detection, and may keep it longer if their safety systems flag it or the law
+requires it."*
+
+One structural note: if Anthropic ZDR were ever pursued, **CORS is not supported
+under it**, making direct-from-app calls impossible by construction — another
+independent reason the proxy exists.
 
 ## Key Findings
 
@@ -412,7 +528,17 @@ any of these.
    deliver most of the protection for a fraction of the work, and App Attest on
    an edge runtime is a genuinely hard, trap-laden project.
 9. **The website is currently false if we ship this** — including under PCC.
-10. **BYOK solves "try many models" with zero infrastructure**, and should be
+10. **An explicit consent screen is an App Store requirement, not a nicety.**
+    Guideline 5.1.2(i) (Nov 2025) demands disclosure *and* explicit permission
+    before sharing personal data with third-party AI.
+11. **"Zero retention" is an overclaim we cannot make.** Standard terms mean
+    30-day retention, human review of flagged content, and — at Anthropic — up to
+    2 years for flagged material, surviving ZDR. A wellbeing app's content is
+    unusually likely to trip those classifiers.
+12. **Buying it is disqualified on terms, not just price.** Zapier's ToS bars
+    serving non-users; n8n's license is parallel and ambiguous; and four
+    platforms in this category were acquired or shut down in the last 12 months.
+13. **BYOK solves "try many models" with zero infrastructure**, and should be
     built first regardless of where production lands.
 
 ## Options And Tradeoffs
@@ -767,7 +893,18 @@ const REVIEW_SCHEMA = {
   — but keep the digest in its own turn, never in the system prompt.
 - **Cost scales linearly with users and never stops.** Modest (~$0.03–$0.83 per
   user-year) but permanent. Gate behind the existing Pro scaffold or accept it as
-  marketing spend — decide deliberately.
+  marketing spend — decide deliberately. ⚠️ **But check guideline 5.1.1 first:**
+  "paid functionality must not be dependent on or require a user to grant access
+  to this data." Pro-gating is probably fine, since payment doesn't purchase the
+  sharing, but review the structure before shipping rather than after rejection.
+- **Safety-classifier retention is a real exposure for this product.** Anthropic
+  keeps flagged content up to 2 years, and that survives ZDR. A weekly review
+  touching compulsive use, self-harm, or substance use is plausibly flaggable.
+  This is an argument for Option A (aggregates, no free text) as the default and
+  for PCC where available — and against ever promising "nothing is retained."
+- **App Store rejection risk if consent is implicit.** 5.1.2(i) requires a
+  distinct permission step naming the third party. A settings toggle buried in a
+  list may not qualify.
 - **macOS sandbox.** `com.apple.security.network.client` must be added, and the
   Mac target compiles the whole `AttentionMirror/` dir, so the code is
   cross-platform whether or not that was intended.
@@ -829,12 +966,22 @@ const REVIEW_SCHEMA = {
 
 **Stage 4 — consent, privacy, copy (blocking on release)**
 - [ ] Extend `TelemetryConsent` with `aiWeeklyReview`, default **off**
+- [ ] Build a **distinct consent screen** (guideline 5.1.2(i)): names the
+      provider, states what is sent, real decline path — not a buried toggle
 - [ ] Separate, separately-worded opt-in for journal excerpts (Option B)
+- [ ] Revocation path that disables the feature immediately
+- [ ] Review Pro-gating against 5.1.1 ("paid functionality must not require
+      granting access to this data")
 - [ ] Update `PrivacyInfo.xcprivacy` (`NSPrivacyCollectedDataTypes` is no longer empty)
-- [ ] Update the App Store privacy nutrition label
+- [ ] Update the App Store privacy label — expect **Data Linked to You**
+      (Usage Data; User Content if Option B is enabled)
 - [ ] Add `com.apple.security.network.client` to the Mac entitlements template
 - [ ] Rewrite `Faq.tsx:10`, `FeatureGrid.astro:11`, `Principles.astro:5`, `Hero.astro:26`
-- [ ] Name the processor and the no-training/no-retention commitment in the privacy policy
+- [ ] Name the processor in the **privacy policy itself**, not a help page
+- [ ] State retention honestly: 30 days standard, longer if safety-flagged.
+      Do **not** write "zero retention" or "never stored"
+- [ ] If using Gemini, verify billing is active on the production project —
+      unpaid terms forbid sensitive data and permit human review
 
 ## Validation Checklist
 
@@ -855,11 +1002,17 @@ const REVIEW_SCHEMA = {
 - [ ] Worker: rate limit blocks a burst from one IP
 - [ ] Worker logs contain no digest content (inspect after a live call)
 - [ ] Consent off (default) means **zero** outbound requests — verify with a proxy
+- [ ] Revoking consent stops all outbound requests immediately, not next launch
+- [ ] The consent screen names the provider and can be declined without
+      disabling anything else in the app
 - [ ] Model swap via Worker config changes output with no app rebuild
 - [ ] Measured per-report cost is within 2× the estimates in this document
 - [ ] Sandboxed macOS build completes a live call (network.client entitlement works)
 - [ ] TestFlight build behaves identically to the local build (the sandbox/prod trap)
 - [ ] Site copy contains no remaining absolute "nothing is ever uploaded" claim
+- [ ] Privacy policy (not a help page) names the processor and states retention
+- [ ] No shipped string claims "zero retention", "never stored", or "no human
+      ever sees this" — grep the app and the site for all three
 
 ## References
 
@@ -891,6 +1044,16 @@ const REVIEW_SCHEMA = {
 - [Firebase App Check — custom backends](https://firebase.google.com/docs/app-check/custom-resource-backend)
 - [Limitations of DeviceCheck and App Attest](https://approov.io/blog/limitations-of-apple-devicecheck-and-apple-app-attest) *(vendor-authored; discount accordingly)*
 - [iOS App Attest, step by step](https://blog.restlesslabs.com/john/ios-app-attest)
+
+**Compliance and provider terms**
+- [Apple — guideline update, 13 Nov 2025](https://developer.apple.com/news/?id=ey6d8onl) · [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/)
+- [OpenAI — your data](https://developers.openai.com/api/docs/guides/your-data)
+- [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms) · [data retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)
+- [Gemini API terms](https://ai.google.dev/gemini-api/terms) — note the paid/unpaid boundary
+- [Zapier Terms of Service](https://res.cloudinary.com/zapier-media/image/upload/v1745964743/Legal/Zapier_Terms_of_Service_2024-08-16_qgm4ho.pdf) · [n8n Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license)
+
+**Comparable apps' AI privacy posture**
+- [Day One — AI features](https://dayoneapp.com/guides/ai-features/ai-features/) · [Stoic privacy policy](https://www.getstoic.com/privacy-policy) · [Whoop privacy policy](https://www.whoop.com/us/en/full-privacy-policy/) · [one sec privacy](https://one-sec.app/privacy/) · [Bearable privacy](https://bearable.app/privacy-policy/)
 
 **Other**
 - [InfoQ — Apple improves context window management](https://www.infoq.com/news/2026/03/apple-foundation-models-context/)
