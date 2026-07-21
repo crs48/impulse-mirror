@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-19",
+  "firstWeek": false,
+  "lastHeadline": "A fuller week than usual, mostly evening scrolling.",
+  "apps": [
+    { "app": "Instagram", "reaches": 7, "opens": 5,
+      "comparison": "7 reaches, down from 18 last week",
+      "topReason": "bored", "peakHour": 21 },
+    { "app": "Reddit", "reaches": 4, "opens": 2,
+      "comparison": "4 reaches, down from 11 last week",
+      "topReason": "checking", "peakHour": 13 }
+  ],
+  "findings": [
+    { "kind": "resistRate",
+      "sentence": "You put the phone down on 2 of your 4 Reddit reaches.",
+      "n": 4 },
+    { "kind": "timeOfDay",
+      "sentence": "6 of your 7 Instagram reaches came after 8pm.",
+      "n": 7 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,0,0,0,0,0,3,4,1,0]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-19",
+  "firstWeek": true,
+  "apps": [
+    { "app": "Instagram", "reaches": 15, "opens": 12,
+      "topReason": "bored", "peakHour": 22 },
+    { "app": "YouTube", "reaches": 8, "opens": 7,
+      "topReason": "looking something up", "peakHour": 19 }
+  ],
+  "findings": [
+    { "kind": "timeOfDay",
+      "sentence": "11 of your 15 Instagram reaches came after 9pm.",
+      "n": 15 },
+    { "kind": "reasonFingerprint",
+      "sentence": "Boredom led 9 of your 15 Instagram reaches.",
+      "n": 15 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,0,0,1,0,1,1,2,1,0,1,1,2,3,2,4,3,1]
+}

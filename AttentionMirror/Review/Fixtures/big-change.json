@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-19",
+  "firstWeek": false,
+  "lastHeadline": "A quieter week, mostly Instagram in the evenings.",
+  "apps": [
+    { "app": "Instagram", "reaches": 34, "opens": 26,
+      "comparison": "34 reaches, up from 17 last week",
+      "topReason": "bored", "peakHour": 22 },
+    { "app": "Reddit", "reaches": 9, "opens": 5,
+      "comparison": "9 reaches, down from 21 last week",
+      "topReason": "avoidance", "peakHour": 14 }
+  ],
+  "findings": [
+    { "kind": "crossApp",
+      "sentence": "You walked away from Reddit 4 times out of 9 reaches, more than any other app.",
+      "n": 9 },
+    { "kind": "timeOfDay",
+      "sentence": "Instagram is a late night app for you. 22 of 34 reaches came after 9pm.",
+      "n": 34 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,1,2,1,0,2,3,2,4,1,0,1,2,3,5,6,7,3]
+}

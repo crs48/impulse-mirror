@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-12",
+  "firstWeek": false,
+  "lastHeadline": "Most reaches were boredom, and most of it ran late.",
+  "apps": [
+    { "app": "Instagram", "reaches": 18, "opens": 14,
+      "comparison": "18 reaches, about the same as last week",
+      "topReason": "bored", "peakHour": 21 },
+    { "app": "Reddit", "reaches": 12, "opens": 8,
+      "comparison": "12 reaches, about the same as last week",
+      "topReason": "avoidance", "peakHour": 13 }
+  ],
+  "findings": [
+    { "kind": "timeOfDay",
+      "sentence": "13 of your 18 Instagram reaches came after 8pm.",
+      "n": 18 },
+    { "kind": "reasonFingerprint",
+      "sentence": "Avoidance led 7 of your 12 Reddit reaches.",
+      "n": 12 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,0,1,1,0,1,3,4,1,0,1,1,1,2,4,5,4,1]
+}

@@ -1,0 +1,89 @@
+import Foundation
+
+/// What we are willing to send to a model (0038/0040). Aggregates only: every
+/// number was computed and verified before it reached the digest, so the model
+/// is asked to *phrase* findings, never to derive them. Comparisons arrive
+/// pre-formatted ("34 reaches, up from 17 last week") so the model never does
+/// arithmetic, not even subtraction.
+///
+/// In the lab phase (0040) digests come from hand-authored fixtures; in
+/// production they will come from a builder over `MirrorStats` + the 0037
+/// `InsightEngine`. Versioned because the prompt is written against a shape.
+struct WeeklyDigest: Codable, Equatable {
+    struct Finding: Codable, Equatable {
+        var kind: String       // Insight.Kind.rawValue (0037)
+        var sentence: String   // the gated claim, already true
+        var n: Int             // evidence behind it
+    }
+
+    struct AppWeek: Codable, Equatable {
+        var app: String            // display name, not bundle id
+        var reaches: Int
+        var opens: Int
+        /// Pre-formatted week-over-week phrase. Present unless `firstWeek`.
+        var comparison: String?
+        var topReason: String?     // human words ("bored"), never a key
+        var peakHour: Int?         // 0...23
+    }
+
+    var version: Int
+    var weekEnding: String         // "2026-07-19" — day resolution, deliberately
+    var firstWeek: Bool            // true → no priors exist; the model must not compare
+    /// Last review's headline, passed back so the model can avoid repeating
+    /// itself. The distinctive failure mode of a weekly product (0040).
+    var lastHeadline: String?
+    var apps: [AppWeek]
+    var findings: [Finding]
+    var hourHistogram: [Int]       // 24 buckets, all apps
+}
+
+extension WeeklyDigest {
+    var totalReaches: Int { apps.reduce(0) { $0 + $1.reaches } }
+    var totalOpens: Int { apps.reduce(0) { $0 + $1.opens } }
+
+    /// The evidence floor (0038): a week thinner than this has nothing to say,
+    /// and fluent prose would hide that far better than a chart would.
+    static let evidenceFloor = 10
+    var meetsEvidenceFloor: Bool { totalReaches >= Self.evidenceFloor }
+
+    /// Every numeral a generated review is allowed to contain (0040). The lint
+    /// rejects any numeral outside this set — the mechanical half of Grounded.
+    /// Generous on inclusion (12-hour conversions of peak hours, date parts,
+    /// the totals the template itself quotes), strict on everything else: a
+    /// correctly quoted total passes, an invented or miscomputed one is caught.
+    var allNumerals: Set<String> {
+        var out = Set<String>()
+        func add(_ n: Int) { out.insert(String(n)) }
+        for a in apps {
+            add(a.reaches); add(a.opens)
+            if let h = a.peakHour {
+                add(h)
+                let twelve = h % 12
+                add(twelve == 0 ? 12 : twelve)   // "22" may be written "10pm"
+            }
+            out.formUnion((a.comparison ?? "").numerals)
+            out.formUnion((a.topReason ?? "").numerals)
+        }
+        for f in findings { add(f.n); out.formUnion(f.sentence.numerals) }
+        hourHistogram.forEach(add)
+        add(totalReaches); add(totalOpens); add(apps.count)
+        out.formUnion(weekEnding.numerals)
+        weekEnding.numerals.compactMap(Int.init).forEach(add)   // "07" also as "7"
+        out.formUnion((lastHeadline ?? "").numerals)
+        return out
+    }
+}
+
+extension String {
+    /// Maximal digit runs, e.g. "34 reaches, up from 17" → ["34", "17"].
+    var numerals: [String] {
+        var runs: [String] = []
+        var current = ""
+        for ch in self {
+            if ch.isNumber { current.append(ch) }
+            else if !current.isEmpty { runs.append(current); current = "" }
+        }
+        if !current.isEmpty { runs.append(current) }
+        return runs
+    }
+}

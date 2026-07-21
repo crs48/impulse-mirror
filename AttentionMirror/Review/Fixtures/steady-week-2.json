@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-19",
+  "firstWeek": false,
+  "lastHeadline": "Instagram in the evenings, Reddit at lunch, same as most weeks.",
+  "apps": [
+    { "app": "Instagram", "reaches": 19, "opens": 15,
+      "comparison": "19 reaches, about the same as last week",
+      "topReason": "bored", "peakHour": 21 },
+    { "app": "Reddit", "reaches": 11, "opens": 7,
+      "comparison": "11 reaches, about the same as last week",
+      "topReason": "avoidance", "peakHour": 13 }
+  ],
+  "findings": [
+    { "kind": "timeOfDay",
+      "sentence": "14 of your 19 Instagram reaches came after 8pm.",
+      "n": 19 },
+    { "kind": "reasonFingerprint",
+      "sentence": "Avoidance led 6 of your 11 Reddit reaches.",
+      "n": 11 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,0,1,0,1,1,3,4,2,0,1,0,1,2,4,6,3,1]
+}
