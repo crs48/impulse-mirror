@@ -1,0 +1,218 @@
+import Foundation
+
+/// The repo's first HTTP client (0040): OpenRouter's models catalog and
+/// chat/completions, shaped for the review lab. The request body is the exact
+/// wire format the 0039 worker will speak, so the production fallback later is
+/// a base URL and auth-header change, not a rewrite.
+struct OpenRouterClient {
+    /// One catalog row, with the per-token prices the lab uses for real cost
+    /// math (and as the fallback when a response omits `usage.cost`).
+    struct Model: Identifiable, Hashable {
+        let id: String            // e.g. "google/gemini-3.1-flash-lite"
+        let name: String
+        let promptPricePerToken: Double
+        let completionPricePerToken: Double
+        let supportsStructuredOutputs: Bool
+    }
+
+    struct Generation {
+        let review: WeeklyReview
+        let promptTokens: Int
+        let completionTokens: Int
+        /// USD. From `usage.cost` when OpenRouter returns it (requested via
+        /// `usage: {include: true}`), otherwise computed from catalog prices —
+        /// the 0040 "verify the shape, fall back to price math" rule as code.
+        let costUSD: Double
+        let costWasReported: Bool
+        let latencyMs: Int
+    }
+
+    var apiKey: String
+    var session: URLSession = .shared
+
+    static let base = URL(string: "https://openrouter.ai/api/v1")!
+    /// Attribution headers OpenRouter shows on its dashboards. Harmless, useful.
+    private var headers: [String: String] {
+        ["Authorization": "Bearer \(apiKey)",
+         "Content-Type": "application/json",
+         "HTTP-Referer": "https://crs48.github.io/attention-mirror/",
+         "X-Title": "Attention Mirror"]
+    }
+
+    // MARK: - Catalog
+
+    func models() async throws -> [Model] {
+        var req = URLRequest(url: Self.base.appendingPathComponent("models"))
+        headers.forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        let (data, resp) = try await session.data(for: req)
+        try Self.throwOnHTTPError(data: data, resp: resp)
+
+        struct Catalog: Decodable {
+            struct Row: Decodable {
+                struct Pricing: Decodable { let prompt: String?; let completion: String? }
+                let id: String
+                let name: String?
+                let pricing: Pricing?
+                let supported_parameters: [String]?
+            }
+            let data: [Row]
+        }
+        return try JSONDecoder().decode(Catalog.self, from: data).data.map { row in
+            Model(id: row.id,
+                  name: row.name ?? row.id,
+                  promptPricePerToken: Double(row.pricing?.prompt ?? "") ?? 0,
+                  completionPricePerToken: Double(row.pricing?.completion ?? "") ?? 0,
+                  supportsStructuredOutputs:
+                    row.supported_parameters?.contains("structured_outputs") ?? false)
+        }
+    }
+
+    // MARK: - Generation
+
+    /// One review generation (0040): strict JSON schema, providers that can't
+    /// honour it excluded (`require_parameters`), output capped, reasoning off
+    /// unless the lab's per-model override allows it, usage accounting on.
+    func generate(digest: WeeklyDigest,
+                  systemPrompt: String,
+                  model: Model,
+                  temperature: Double,
+                  allowReasoning: Bool = false,
+                  paragraphMode: Bool = false) async throws -> Generation {
+        let digestJSON = String(
+            data: try Self.digestEncoder.encode(digest), encoding: .utf8) ?? "{}"
+        let system = paragraphMode
+            ? systemPrompt + "\n" + ReviewPrompt.paragraphInstruction
+            : systemPrompt
+
+        var body: [String: Any] = [
+            "model": model.id,
+            "messages": [
+                ["role": "system", "content": system],
+                // The digest is data. It rides in its own user turn and is never
+                // interpolated into the instructions (0038 injection posture).
+                ["role": "user", "content": digestJSON],
+            ],
+            "response_format": Self.reviewSchema,
+            "provider": ["require_parameters": true],
+            "max_tokens": 500,
+            "temperature": temperature,
+            "usage": ["include": true],
+        ]
+        if !allowReasoning { body["reasoning"] = ["enabled": false] }
+
+        var req = URLRequest(url: Self.base.appendingPathComponent("chat/completions"))
+        req.httpMethod = "POST"
+        headers.forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let started = Date()
+        let (data, resp) = try await session.data(for: req)
+        let latencyMs = Int(Date().timeIntervalSince(started) * 1000)
+        try Self.throwOnHTTPError(data: data, resp: resp)
+
+        struct Response: Decodable {
+            struct Choice: Decodable {
+                struct Message: Decodable { let content: String? }
+                let message: Message
+            }
+            struct Usage: Decodable {
+                let prompt_tokens: Int?
+                let completion_tokens: Int?
+                let cost: Double?
+            }
+            let choices: [Choice]
+            let usage: Usage?
+        }
+        let decoded = try JSONDecoder().decode(Response.self, from: data)
+        guard let content = decoded.choices.first?.message.content,
+              let review = Self.decodeReview(content) else {
+            throw ReviewError.malformedResponse
+        }
+
+        let inTok = decoded.usage?.prompt_tokens ?? 0
+        let outTok = decoded.usage?.completion_tokens ?? 0
+        let computed = Double(inTok) * model.promptPricePerToken
+                     + Double(outTok) * model.completionPricePerToken
+        return Generation(review: review,
+                          promptTokens: inTok,
+                          completionTokens: outTok,
+                          costUSD: decoded.usage?.cost ?? computed,
+                          costWasReported: decoded.usage?.cost != nil,
+                          latencyMs: latencyMs)
+    }
+
+    // MARK: - Pieces
+
+    /// Stable key order so identical digests produce identical request bytes,
+    /// which keeps prompt A/Bs and any future caching honest.
+    static let digestEncoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        return e
+    }()
+
+    /// The four sections + the nullable paragraph arm (0040). Strict mode
+    /// requires every property listed in `required`; optionality is expressed
+    /// as a nullable type, not an absent key.
+    static let reviewSchema: [String: Any] = [
+        "type": "json_schema",
+        "json_schema": [
+            "name": "weekly_review",
+            "strict": true,
+            "schema": [
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["headline", "changed", "steady", "noticing", "paragraph"],
+                "properties": [
+                    "headline": ["type": "string"],
+                    "changed": ["type": "array", "items": ["type": "string"], "maxItems": 3],
+                    "steady": ["type": "array", "items": ["type": "string"], "maxItems": 3],
+                    "noticing": ["type": "string"],
+                    "paragraph": ["type": ["string", "null"]],
+                ],
+            ],
+        ],
+    ]
+
+    /// Strict schema output should be bare JSON; tolerate a code fence anyway,
+    /// since a review lost to backticks helps nobody.
+    static func decodeReview(_ content: String) -> WeeklyReview? {
+        var text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```") {
+            text = text
+                .replacingOccurrences(of: "```json", with: "")
+                .replacingOccurrences(of: "```", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return try? JSONDecoder().decode(WeeklyReview.self, from: Data(text.utf8))
+    }
+
+    private static func throwOnHTTPError(data: Data, resp: URLResponse) throws {
+        guard let http = resp as? HTTPURLResponse else { throw ReviewError.malformedResponse }
+        guard !(200...299).contains(http.statusCode) else { return }
+        struct APIError: Decodable {
+            struct Inner: Decodable { let message: String? }
+            let error: Inner?
+        }
+        let message = (try? JSONDecoder().decode(APIError.self, from: data))?.error?.message
+        throw ReviewError.upstream(status: http.statusCode, message: message)
+    }
+}
+
+/// The `.byok` writer (0039 Track A): the developer's own key, straight to
+/// OpenRouter, DEBUG lab only. The worker mode (0039 Track C) reuses
+/// `OpenRouterClient` with a different base URL and no client-side key.
+struct OpenRouterWriter: ReviewWriter {
+    let client: OpenRouterClient
+    let model: OpenRouterClient.Model
+    let systemPrompt: String
+    var temperature: Double = 0.6
+
+    var isAvailable: Bool { !client.apiKey.isEmpty }
+
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        guard digest.meetsEvidenceFloor else { throw ReviewError.belowEvidenceFloor }
+        return try await client.generate(digest: digest, systemPrompt: systemPrompt,
+                                         model: model, temperature: temperature).review
+    }
+}
