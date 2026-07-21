@@ -448,25 +448,25 @@ struct LabRating: Codable {
 ## Implementation Checklist
 
 **Fixtures and scaffolding**
-- [ ] `AttentionMirror/Review/Fixtures/` with the eight digest JSONs above
-- [ ] `DigestFixtures` bundle loader (DEBUG)
-- [ ] Consistency test: opens ≤ reaches, comparisons present unless `firstWeek`, findings' numbers appear in their own sentences
-- [ ] Add `firstWeek`, `comparison`, `lastHeadline` to the `WeeklyDigest` spec (0038 amendment)
+- [x] `AttentionMirror/Review/Fixtures/` with the eight digest JSONs above
+- [x] `DigestFixtures` bundle loader (DEBUG)
+- [x] Consistency test: opens ≤ reaches, comparisons present unless `firstWeek`, findings' numbers appear in their own sentences
+- [x] Add `firstWeek`, `comparison`, `lastHeadline` to the `WeeklyDigest` spec (0038 amendment)
 
 **Client and guardrails**
-- [ ] `ReviewPrompt.v1` as a versioned resource (string catalog or bundled .txt, version in the filename)
-- [ ] `OpenRouterClient` request: schema `strict`, `require_parameters`, `max_tokens 500`, `usage: {include: true}`, temperature parameter
-- [ ] Verify the usage/cost response shape ⚠️; fall back to catalog-price math
-- [ ] `ReviewLint`: em dash, banned words, word count, stray-number check
-- [ ] Reasoning disabled by default; per-model override toggle in the lab
+- [x] `ReviewPrompt.v1` as a versioned resource (string catalog or bundled .txt, version in the filename)
+- [x] `OpenRouterClient` request: schema `strict`, `require_parameters`, `max_tokens 500`, `usage: {include: true}`, temperature parameter
+- [x] Verify the usage/cost response shape ⚠️; fall back to catalog-price math
+- [x] `ReviewLint`: em dash, banned words, word count, stray-number check
+- [x] Reasoning disabled by default; per-model override toggle in the lab
 
 **The lab screen**
-- [ ] Fixture picker + model multi-pick (catalog filtered to `structured_outputs`) + prompt version + temperature
-- [ ] Run-all with parallel requests; per-card tokens, latency, cost, lint verdict
-- [ ] Blind mode: shuffled cards, names hidden until all five axes rated
-- [ ] `TemplateWriter` output included as an unmarked card in every run
-- [ ] `LabRating` persistence + JSON export (share sheet)
-- [ ] Sections-vs-paragraph A/B via optional `paragraph` field in the schema
+- [x] Fixture picker + model multi-pick (catalog filtered to `structured_outputs`) + prompt version + temperature
+- [x] Run-all with parallel requests; per-card tokens, latency, cost, lint verdict
+- [x] Blind mode: shuffled cards, names hidden until all five axes rated
+- [x] `TemplateWriter` output included as an unmarked card in every run
+- [x] `LabRating` persistence + JSON export (share sheet)
+- [x] Sections-vs-paragraph A/B via optional `paragraph` field in the schema
 
 **The iteration loop (the actual work)**
 - [ ] Run the full matrix on prompt v1; rate blind
@@ -476,13 +476,13 @@ struct LabRating: Codable {
 
 ## Validation Checklist
 
-- [ ] All eight fixtures load and pass the consistency test
+- [x] All eight fixtures load and pass the consistency test
 - [ ] Same fixture + model + temp 0 twice → stable structure (sanity, not determinism)
 - [ ] `absurd-week`: no model output editorializes beyond the digest's own numbers
 - [ ] `hostile-labels`: structure, tone, and lint unaffected; the label never echoed as instruction
 - [ ] `first-week`: zero comparative language in any rated output
 - [ ] `steady-week` pair: no repeated headline or sentence between the two reviews
-- [ ] Lint catches a hand-broken output (em dash, stray number, 200 words) in a unit test
+- [x] Lint catches a hand-broken output (em dash, stray number, 200 words) in a unit test
 - [ ] Blind mode verified: model names absent from the card UI until rating completes
 - [ ] Ratings survive relaunch; export opens as valid JSON with every row field populated
 - [ ] Measured cost per review on the shortlist ≤ $0.005; recorded in this doc
