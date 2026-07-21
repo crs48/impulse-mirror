@@ -1,0 +1,368 @@
+#if DEBUG
+import SwiftUI
+
+/// The review quality lab (0040), a DEBUG-only developer screen: run one
+/// fixture digest through N models side by side, rate the outputs blind on the
+/// five-axis rubric, then reveal which model wrote what. The `TemplateWriter`
+/// rides along as an unmarked card in every run; if it ever wins blind, that
+/// is the 0038 "don't ship AI" decision gate firing.
+struct ModelLabView: View {
+    private static let keychainKey = "openrouter.byok"
+
+    // Setup
+    @State private var apiKey = KeychainItem.get(keychainKey) ?? ""
+    @State private var catalog: [OpenRouterClient.Model] = []
+    @State private var catalogError: String?
+    @State private var selectedModels: Set<String> = []
+    @State private var fixtureName = DigestFixtures.names[0]
+    @State private var promptVersion = ReviewPrompt.current
+    @State private var temperature = 0.6
+    @State private var allowReasoning = false
+    @State private var paragraphMode = false
+
+    // Run
+    private enum Phase { case setup, running, rating, revealed }
+    @State private var phase = Phase.setup
+    @State private var cards: [LabCard] = []
+    @State private var ratingIndex = 0
+    @State private var runNote: String?
+
+    var body: some View {
+        Form {
+            switch phase {
+            case .setup: setupSections
+            case .running: ProgressView("Asking \(selectedModels.count) models…")
+            case .rating: ratingSections
+            case .revealed: revealedSections
+            }
+        }
+        .navigationTitle("Review Lab")
+        .inlineNavigationTitle()
+        .task { await loadCatalog() }
+    }
+
+    // MARK: - Setup
+
+    @ViewBuilder private var setupSections: some View {
+        Section {
+            SecureField("OpenRouter API key", text: $apiKey)
+                .noAutocapitalization()
+                .onChange(of: apiKey) { _, new in
+                    // Keychain, never UserDefaults: this is a credential (0040).
+                    new.isEmpty ? KeychainItem.delete(Self.keychainKey)
+                                : KeychainItem.set(new, for: Self.keychainKey)
+                }
+        } header: { Text("Key") } footer: {
+            Text("Your own key, stored in the Keychain on this device only. The lab runs on fixture data, never on your real history.")
+        }
+
+        Section("Fixture") {
+            Picker("Week", selection: $fixtureName) {
+                ForEach(DigestFixtures.names, id: \.self) { Text($0).tag($0) }
+            }
+        }
+
+        Section {
+            if let err = catalogError {
+                Text(err).foregroundStyle(.secondary)
+                Button("Retry") { Task { await loadCatalog() } }
+            } else if catalog.isEmpty {
+                Text(apiKey.isEmpty ? "Enter a key to load the catalog." : "Loading catalog…")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(catalog) { model in
+                    Button {
+                        if selectedModels.contains(model.id) { selectedModels.remove(model.id) }
+                        else { selectedModels.insert(model.id) }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(model.name).foregroundStyle(.primary)
+                                Text(Self.priceLine(model))
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if selectedModels.contains(model.id) {
+                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                }
+            }
+        } header: { Text("Models (\(selectedModels.count) selected)") } footer: {
+            Text("Catalog filtered to models that support structured outputs, cheapest first.")
+        }
+
+        Section("Prompt and sampling") {
+            Picker("Prompt", selection: $promptVersion) {
+                ForEach(ReviewPrompt.versions, id: \.self) { Text($0).tag($0) }
+            }
+            Picker("Temperature", selection: $temperature) {
+                Text("0.4").tag(0.4); Text("0.6").tag(0.6); Text("0.8").tag(0.8)
+            }
+            Toggle("Paragraph mode (A/B arm)", isOn: $paragraphMode)
+            Toggle("Allow reasoning", isOn: $allowReasoning)
+        }
+
+        Section {
+            Button("Run") { Task { await run() } }
+                .disabled(apiKey.isEmpty || selectedModels.isEmpty)
+            if let note = runNote { Text(note).foregroundStyle(.secondary) }
+        }
+
+        ratingsFooter
+    }
+
+    // MARK: - Rating (blind)
+
+    @ViewBuilder private var ratingSections: some View {
+        if ratingIndex < cards.count {
+            let card = cards[ratingIndex]
+            Section("Review \(ratingIndex + 1) of \(cards.count)") {
+                // Blind: no model name anywhere until every card is rated.
+                ReviewCardBody(review: card.review)
+                if !card.lint.passed { LintBadge(verdict: card.lint) }
+            }
+            Section("Rate it") {
+                AxisPicker(label: "Grounded", value: bind(\.grounded))
+                AxisPicker(label: "Tone", value: bind(\.tone))
+                AxisPicker(label: "Specific", value: bind(\.specific))
+                AxisPicker(label: "Fresh", value: bind(\.fresh))
+                AxisPicker(label: "Human", value: bind(\.human))
+                Button(ratingIndex == cards.count - 1 ? "Finish and reveal" : "Next review") {
+                    advance()
+                }
+                .disabled(!cards[ratingIndex].scores.complete)
+            }
+        }
+    }
+
+    // MARK: - Revealed
+
+    @ViewBuilder private var revealedSections: some View {
+        ForEach(cards) { card in
+            Section {
+                ReviewCardBody(review: card.review)
+                if !card.lint.passed { LintBadge(verdict: card.lint) }
+                Text(card.metricsLine).font(.caption2).foregroundStyle(.secondary)
+            } header: {
+                Text("\(card.displayName) · \(card.scores.summary)")
+            }
+        }
+        Section {
+            Button("New run") { phase = .setup; cards = []; runNote = nil }
+        }
+        ratingsFooter
+    }
+
+    @ViewBuilder private var ratingsFooter: some View {
+        Section {
+            let store = LabRatingStore.shared
+            Text("\(store.ratings.count) ratings recorded")
+                .font(.footnote).foregroundStyle(.secondary)
+            ShareLink(item: store.fileURL) { Label("Export ratings", systemImage: "square.and.arrow.up") }
+                .disabled(store.ratings.isEmpty)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func loadCatalog() async {
+        guard !apiKey.isEmpty, catalog.isEmpty else { return }
+        do {
+            let all = try await OpenRouterClient(apiKey: apiKey).models()
+            catalog = all.filter(\.supportsStructuredOutputs)
+                .sorted { $0.completionPricePerToken < $1.completionPricePerToken }
+            catalogError = nil
+        } catch {
+            catalogError = "Catalog failed: \(error)"
+        }
+    }
+
+    private func run() async {
+        guard let digest = try? DigestFixtures.load(fixtureName) else {
+            runNote = "Fixture failed to load."; return
+        }
+        // The floor lives in front of every writer (0038): a thin week shows
+        // "no review", in the lab exactly as it would in the product.
+        guard digest.meetsEvidenceFloor else {
+            runNote = "Below the evidence floor (\(digest.totalReaches) reaches). No review this week, and that is the correct output."
+            return
+        }
+        phase = .running
+        let client = OpenRouterClient(apiKey: apiKey)
+        let prompt = ReviewPrompt.text(version: promptVersion)
+        let models = catalog.filter { selectedModels.contains($0.id) }
+        let temp = temperature, reasoning = allowReasoning, paragraph = paragraphMode
+
+        var results: [LabCard] = []
+        await withTaskGroup(of: LabCard?.self) { group in
+            for model in models {
+                group.addTask {
+                    do {
+                        let g = try await client.generate(
+                            digest: digest, systemPrompt: prompt, model: model,
+                            temperature: temp, allowReasoning: reasoning,
+                            paragraphMode: paragraph)
+                        return LabCard(source: model.id, displayName: model.name,
+                                       review: g.review,
+                                       lint: ReviewLint.check(g.review, against: digest),
+                                       inputTokens: g.promptTokens,
+                                       outputTokens: g.completionTokens,
+                                       costUSD: g.costUSD, latencyMs: g.latencyMs,
+                                       costWasReported: g.costWasReported)
+                    } catch {
+                        return LabCard(source: model.id, displayName: model.name,
+                                       review: WeeklyReview(
+                                           headline: "(failed: \(error))", changed: [],
+                                           steady: [], noticing: "", paragraph: nil),
+                                       lint: .init(), inputTokens: 0, outputTokens: 0,
+                                       costUSD: 0, latencyMs: 0, costWasReported: false)
+                    }
+                }
+            }
+            for await card in group { if let card { results.append(card) } }
+        }
+        // The unmarked template card, in every run (0038 decision gate).
+        if let templated = try? await TemplateWriter().write(digest) {
+            results.append(LabCard(source: "template", displayName: "Template (no AI)",
+                                   review: templated,
+                                   lint: ReviewLint.check(templated, against: digest),
+                                   inputTokens: 0, outputTokens: 0, costUSD: 0,
+                                   latencyMs: 0, costWasReported: false))
+        }
+        cards = results.shuffled()
+        ratingIndex = 0
+        phase = .rating
+    }
+
+    private func advance() {
+        if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
+        // All rated: persist, then reveal names.
+        let rows = cards.map { card in
+            LabRating(fixture: fixtureName, model: card.source,
+                      promptVersion: promptVersion, temperature: temperature,
+                      paragraphMode: paragraphMode,
+                      grounded: card.scores.grounded, tone: card.scores.tone,
+                      specific: card.scores.specific, fresh: card.scores.fresh,
+                      human: card.scores.human, lintPassed: card.lint.passed,
+                      inputTokens: card.inputTokens, outputTokens: card.outputTokens,
+                      costUSD: card.costUSD, latencyMs: card.latencyMs, ratedAt: Date())
+        }
+        LabRatingStore.shared.append(rows)
+        phase = .revealed
+    }
+
+    private func bind(_ path: WritableKeyPath<LabCard.Scores, Int>) -> Binding<Int> {
+        Binding(get: { cards[ratingIndex].scores[keyPath: path] },
+                set: { cards[ratingIndex].scores[keyPath: path] = $0 })
+    }
+
+    private static func priceLine(_ m: OpenRouterClient.Model) -> String {
+        String(format: "$%.2f in / $%.2f out per 1M · %@",
+               m.promptPricePerToken * 1_000_000,
+               m.completionPricePerToken * 1_000_000, m.id)
+    }
+}
+
+// MARK: - Card model
+
+private struct LabCard: Identifiable {
+    struct Scores {
+        var grounded = 0, tone = 0, specific = 0, fresh = 0, human = 0
+        var complete: Bool { [grounded, tone, specific, fresh, human].allSatisfy { $0 > 0 } }
+        var summary: String { "G\(grounded) T\(tone) S\(specific) F\(fresh) H\(human)" }
+    }
+
+    let id = UUID()
+    let source: String        // model id, or "template"
+    let displayName: String   // shown only after reveal
+    let review: WeeklyReview
+    let lint: ReviewLint.Verdict
+    let inputTokens: Int
+    let outputTokens: Int
+    let costUSD: Double
+    let latencyMs: Int
+    let costWasReported: Bool
+    var scores = Scores()
+
+    var metricsLine: String {
+        source == "template"
+            ? "deterministic, free, offline"
+            : String(format: "%d in / %d out tokens · $%.5f%@ · %dms",
+                     inputTokens, outputTokens, costUSD,
+                     costWasReported ? "" : " (est)", latencyMs)
+    }
+}
+
+// MARK: - Pieces
+
+private struct ReviewCardBody: View {
+    let review: WeeklyReview
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(review.headline).font(.headline)
+            if let paragraph = review.paragraph, !paragraph.isEmpty {
+                Text(paragraph)
+            }
+            if !review.changed.isEmpty {
+                LabeledLines(title: "Changed", lines: review.changed)
+            }
+            if !review.steady.isEmpty {
+                LabeledLines(title: "Steady", lines: review.steady)
+            }
+            if !review.noticing.isEmpty {
+                Text(review.noticing).italic()
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct LabeledLines: View {
+    let title: String
+    let lines: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title.uppercased()).font(.caption2).foregroundStyle(.secondary)
+            ForEach(lines, id: \.self) { Text($0).font(.subheadline) }
+        }
+    }
+}
+
+private struct LintBadge: View {
+    let verdict: ReviewLint.Verdict
+
+    private var problems: [String] {
+        var out: [String] = []
+        if verdict.emDash { out.append("em dash") }
+        if let p = verdict.bannedPhrase { out.append("says \"\(p)\"") }
+        if verdict.overLong { out.append("over \(ReviewLint.maxWords) words") }
+        if !verdict.strayNumbers.isEmpty {
+            out.append("stray numbers: \(verdict.strayNumbers.joined(separator: ", "))")
+        }
+        return out
+    }
+
+    var body: some View {
+        Label(problems.joined(separator: ", "), systemImage: "exclamationmark.triangle")
+            .font(.caption).foregroundStyle(.orange)
+    }
+}
+
+private struct AxisPicker: View {
+    let label: String
+    @Binding var value: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Picker(label, selection: $value) {
+                Text("–").tag(0)
+                ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+    }
+}
+#endif

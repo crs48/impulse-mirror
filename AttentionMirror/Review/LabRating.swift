@@ -1,0 +1,59 @@
+import Foundation
+
+/// One blind rating (0040): the five rubric axes plus everything needed to
+/// attribute it later (model, prompt version, temperature, tokens, cost). This
+/// dataset drives the model shortlist, prompt regressions, and the 0039
+/// Track C go/no-go, so it persists and exports.
+struct LabRating: Codable, Identifiable {
+    var id = UUID()
+    var fixture: String
+    var model: String              // model id, or "template"
+    var promptVersion: String
+    var temperature: Double
+    var paragraphMode: Bool
+    // 1...5 each. Grounded, Tone, Specific, Fresh, Human (0040 rubric).
+    var grounded: Int
+    var tone: Int
+    var specific: Int
+    var fresh: Int
+    var human: Int
+    var lintPassed: Bool
+    var inputTokens: Int
+    var outputTokens: Int
+    var costUSD: Double
+    var latencyMs: Int
+    var ratedAt: Date
+
+    var average: Double { Double(grounded + tone + specific + fresh + human) / 5 }
+}
+
+/// Append-only JSON file in Application Support. Loaded whole (hundreds of
+/// rows at most) and exported via the share sheet as-is.
+@MainActor
+final class LabRatingStore {
+    static let shared = LabRatingStore()
+
+    let fileURL: URL
+    private(set) var ratings: [LabRating]
+
+    private init() {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory,
+                                           in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        fileURL = dir.appendingPathComponent("review-lab-ratings.json")
+        if let data = try? Data(contentsOf: fileURL),
+           let loaded = try? JSONDecoder().decode([LabRating].self, from: data) {
+            ratings = loaded
+        } else {
+            ratings = []
+        }
+    }
+
+    func append(_ rows: [LabRating]) {
+        ratings.append(contentsOf: rows)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        try? encoder.encode(ratings).write(to: fileURL, options: .atomic)
+    }
+}
