@@ -1,5 +1,23 @@
 #if DEBUG
 import SwiftUI
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
+
+/// Simulator-friendly copy: the simulator syncs UIPasteboard to the host Mac's
+/// clipboard, so one tap here beats share-sheet-to-file-to-select-to-copy.
+private enum Clipboard {
+    static func copy(_ string: String) {
+        #if os(iOS)
+        UIPasteboard.general.string = string
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
+        #endif
+    }
+}
 
 /// The review quality lab (0040), a DEBUG-only developer screen: run one
 /// fixture digest through N models side by side, rate the outputs blind on the
@@ -145,20 +163,31 @@ struct ModelLabView: View {
         if ratingIndex < cards.count {
             let card = cards[ratingIndex]
             Section("Review \(ratingIndex + 1) of \(cards.count)") {
-                // Blind: no model name anywhere until every card is rated.
-                ReviewCardBody(review: card.review)
-                if !card.lint.passed { LintBadge(verdict: card.lint) }
+                if let error = card.error {
+                    // Still blind (no model name); rating a failure is pointless,
+                    // so the axes are skipped and the error rides the export.
+                    Label(error, systemImage: "xmark.octagon")
+                        .font(.callout).foregroundStyle(.red)
+                } else {
+                    // Blind: no model name anywhere until every card is rated.
+                    ReviewCardBody(review: card.review)
+                    if !card.lint.passed { LintBadge(verdict: card.lint) }
+                }
             }
-            Section("Rate it") {
-                AxisPicker(label: "Grounded", value: bind(\.grounded))
-                AxisPicker(label: "Tone", value: bind(\.tone))
-                AxisPicker(label: "Specific", value: bind(\.specific))
-                AxisPicker(label: "Fresh", value: bind(\.fresh))
-                AxisPicker(label: "Human", value: bind(\.human))
+            if card.error == nil {
+                Section("Rate it") {
+                    AxisPicker(label: "Grounded", value: bind(\.grounded))
+                    AxisPicker(label: "Tone", value: bind(\.tone))
+                    AxisPicker(label: "Specific", value: bind(\.specific))
+                    AxisPicker(label: "Fresh", value: bind(\.fresh))
+                    AxisPicker(label: "Human", value: bind(\.human))
+                }
+            }
+            Section {
                 Button(ratingIndex == cards.count - 1 ? "Finish and reveal" : "Next review") {
                     advance()
                 }
-                .disabled(!cards[ratingIndex].scores.complete)
+                .disabled(card.error == nil && !card.scores.complete)
             }
         }
     }
@@ -171,11 +200,17 @@ struct ModelLabView: View {
         }
         ForEach(cards) { card in
             Section {
-                ReviewCardBody(review: card.review)
-                if !card.lint.passed { LintBadge(verdict: card.lint) }
+                if let error = card.error {
+                    Label(error, systemImage: "xmark.octagon")
+                        .font(.callout).foregroundStyle(.red)
+                } else {
+                    ReviewCardBody(review: card.review)
+                    if !card.lint.passed { LintBadge(verdict: card.lint) }
+                }
                 Text(card.metricsLine).font(.caption2).foregroundStyle(.secondary)
             } header: {
-                Text("\(card.displayName) · \(card.scores.summary)")
+                Text(card.error == nil ? "\(card.displayName) · \(card.scores.summary)"
+                                       : "\(card.displayName) · failed")
             }
         }
         Section {
@@ -189,10 +224,21 @@ struct ModelLabView: View {
             let store = LabRatingStore.shared
             Text("\(store.ratings.count) ratings recorded")
                 .font(.footnote).foregroundStyle(.secondary)
-            ShareLink(item: store.fileURL) { Label("Export ratings", systemImage: "square.and.arrow.up") }
+            Button {
+                Clipboard.copy(store.jsonString())
+                copiedRatings = true
+            } label: {
+                Label(copiedRatings ? "Copied" : "Copy ratings JSON",
+                      systemImage: copiedRatings ? "checkmark" : "doc.on.doc")
+            }
+            .disabled(store.ratings.isEmpty)
+            NavigationLink("View ratings JSON") { RatingsViewer() }
+                .disabled(store.ratings.isEmpty)
+            ShareLink(item: store.fileURL) { Label("Export ratings file", systemImage: "square.and.arrow.up") }
                 .disabled(store.ratings.isEmpty)
         }
     }
+    @State private var copiedRatings = false
 
     // MARK: - Actions
 
@@ -255,12 +301,13 @@ struct ModelLabView: View {
                                        costUSD: g.costUSD, latencyMs: g.latencyMs,
                                        costWasReported: g.costWasReported)
                     } catch {
+                        let message = (error as? ReviewError)?.description
+                            ?? error.localizedDescription
                         return LabCard(source: model.id, displayName: model.name,
-                                       review: WeeklyReview(
-                                           headline: "(failed: \(error))", changed: [],
-                                           steady: [], noticing: "", paragraph: nil),
-                                       lint: .init(), inputTokens: 0, outputTokens: 0,
-                                       costUSD: 0, latencyMs: 0, costWasReported: false)
+                                       review: .empty, lint: .init(),
+                                       inputTokens: 0, outputTokens: 0,
+                                       costUSD: 0, latencyMs: 0,
+                                       costWasReported: false, error: message)
                     }
                 }
             }
@@ -290,7 +337,8 @@ struct ModelLabView: View {
                       specific: card.scores.specific, fresh: card.scores.fresh,
                       human: card.scores.human, lintPassed: card.lint.passed,
                       inputTokens: card.inputTokens, outputTokens: card.outputTokens,
-                      costUSD: card.costUSD, latencyMs: card.latencyMs, ratedAt: Date())
+                      costUSD: card.costUSD, latencyMs: card.latencyMs, ratedAt: Date(),
+                      error: card.error)
         }
         LabRatingStore.shared.append(rows)
         phase = .revealed
@@ -327,14 +375,44 @@ private struct LabCard: Identifiable {
     let costUSD: Double
     let latencyMs: Int
     let costWasReported: Bool
+    var error: String? = nil
     var scores = Scores()
 
     var metricsLine: String {
-        source == "template"
+        if error != nil { return "no response" }
+        return source == "template"
             ? "deterministic, free, offline"
             : String(format: "%d in / %d out tokens · $%.5f%@ · %dms",
                      inputTokens, outputTokens, costUSD,
                      costWasReported ? "" : " (est)", latencyMs)
+    }
+}
+
+/// The whole ratings dataset as selectable monospaced JSON, with copy in the
+/// toolbar. Exists because selecting text inside a share-sheet preview in the
+/// simulator is miserable; here one Copy tap puts it on the host clipboard.
+private struct RatingsViewer: View {
+    @State private var copied = false
+    private let json = LabRatingStore.shared.jsonString()
+
+    var body: some View {
+        ScrollView {
+            Text(json)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("Ratings JSON")
+        .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(copied ? "Copied" : "Copy") {
+                    Clipboard.copy(json)
+                    copied = true
+                }
+            }
+        }
     }
 }
 

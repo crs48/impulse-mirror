@@ -7,6 +7,19 @@ enum ReviewError: Error {
     case missingKey
 }
 
+extension ReviewError: CustomStringConvertible {
+    /// Human-readable, because these strings surface on lab cards and in the
+    /// ratings export where "upstream(status:)" noise helps nobody.
+    var description: String {
+        switch self {
+        case .belowEvidenceFloor: "below the evidence floor"
+        case .missingKey: "no API key"
+        case .malformedResponse: "response was not valid review JSON"
+        case .upstream(let status, let message): "HTTP \(status): \(message ?? "no message")"
+        }
+    }
+}
+
 /// A thing that can turn a digest into a review (0039). Implementations today:
 /// `TemplateWriter` (the floor) and `OpenRouterWriter` (.byok, the lab). The
 /// PCC writer (0039 Track B) and the worker mode (Track C) slot in behind the
