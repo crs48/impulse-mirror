@@ -23,6 +23,9 @@ struct LabRating: Codable, Identifiable {
     var costUSD: Double
     var latencyMs: Int
     var ratedAt: Date
+    /// Set when the generation failed; scores are zero and meaningless then.
+    /// Optional so rows written before this field existed still decode.
+    var error: String?
 
     var average: Double { Double(grounded + tone + specific + fresh + human) / 5 }
 }
@@ -51,9 +54,18 @@ final class LabRatingStore {
 
     func append(_ rows: [LabRating]) {
         ratings.append(contentsOf: rows)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        try? encoder.encode(ratings).write(to: fileURL, options: .atomic)
+        try? Self.encoder.encode(ratings).write(to: fileURL, options: .atomic)
     }
+
+    /// The whole dataset as pretty JSON, for the copy-to-clipboard path.
+    func jsonString() -> String {
+        (try? Self.encoder.encode(ratings)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+    }
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
 }
