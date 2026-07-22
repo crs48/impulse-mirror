@@ -112,7 +112,8 @@ in 0040, check off the remaining items, and rename the doc `[_]` to `[x]`.
 | Catalog says "Enter a key" forever | Key field is empty or was cleared; re-paste. |
 | Catalog fails with 401 | Bad or revoked key. Make a new one at openrouter.ai/keys. |
 | A card says `failed:` with 402 | Out of credits. Top up. |
-| A card says `failed:` with 404 or 400 | That model id was retired or rejected a parameter (some models refuse `reasoning: enabled false`; toggle Allow reasoning on for that run). |
+| A card says `failed:` with 404 "No endpoints found" | The client retries automatically, relaxing the reasoning field and then the require-parameters routing constraint while keeping the strict schema. If it still fails after all three attempts, that model genuinely has no endpoint that can honour the JSON schema; drop it from the slate. |
+| A card says `failed:` with 400 | That model id was retired or rejected a parameter; pick the closest current id from the catalog. |
 | Cost shows `(est)` | OpenRouter did not return `usage.cost`; the number is computed from catalog prices instead. Fine either way; it is recorded per rating. |
 | `thin-week` never runs | By design. 6 reaches is below the evidence floor; the product would say nothing, so the lab does too. |
 | Everything is slow | Latency is per model and shown after reveal; frontier models can take 10s or more. The runs are parallel, so a session is as slow as its slowest model. |

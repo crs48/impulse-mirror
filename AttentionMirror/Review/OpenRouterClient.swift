@@ -100,6 +100,37 @@ struct OpenRouterClient {
         ]
         if !allowReasoning { body["reasoning"] = ["enabled": false] }
 
+        // The relaxation ladder. `require_parameters` makes every sent field a
+        // hard routing constraint, and the catalog's supported_parameters is a
+        // UNION across a model's providers, so demanding structured_outputs AND
+        // reasoning control can empty the endpoint set (404 "No endpoints
+        // found"). Relax stepwise, always keeping the strict schema: first drop
+        // the reasoning field, then stop requiring parameter support at all.
+        var attempts: [[String: Any]] = [body]
+        if body["reasoning"] != nil {
+            var b = body
+            b.removeValue(forKey: "reasoning")
+            attempts.append(b)
+        }
+        if var last = attempts.last {
+            last.removeValue(forKey: "provider")
+            attempts.append(last)
+        }
+
+        var routingError: Error = ReviewError.malformedResponse
+        for attempt in attempts {
+            do {
+                return try await send(attempt, model: model)
+            } catch let error as ReviewError {
+                if case .upstream(404, _) = error { routingError = error; continue }
+                throw error
+            }
+        }
+        throw routingError
+    }
+
+    private func send(_ body: [String: Any],
+                      model: Model) async throws -> Generation {
         var req = URLRequest(url: Self.base.appendingPathComponent("chat/completions"))
         req.httpMethod = "POST"
         headers.forEach { req.setValue($1, forHTTPHeaderField: $0) }
