@@ -1,13 +1,16 @@
 import Foundation
 
 /// The system prompts, versioned in their filenames (0040):
-/// `Prompts/review-prompt-v1.txt`, `-v2.txt`. Every lab rating records the
-/// version it ran against, so prompt regressions are attributable. v2 differs
-/// from v1 only in allowing `noticing` to be a quiet question (the dialogue
-/// trees end on questions; blind ratings decide whether the review should).
+/// `Prompts/review-prompt-vN.txt`. Every lab rating records the version it
+/// ran against, so prompt regressions are attributable.
+/// - v1: the neutral baseline.
+/// - v2: v1, but `noticing` may close as a quiet question.
+/// - v3: the playful one. Dry wit and editorializing about the situation
+///   (apps, hours, arithmetic), never about the person; grounding rules
+///   identical, "a joke is never worth a wrong number".
 enum ReviewPrompt {
-    static let versions = ["v1", "v2"]
-    static let current = "v1"
+    static let versions = ["v1", "v2", "v3"]
+    static let current = "v3"
 
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).

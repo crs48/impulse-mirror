@@ -53,7 +53,9 @@ Open the app, then: **Settings (gear) -> Developer -> Review Lab**.
    - `anthropic/claude-sonnet-5` (frontier control, so you know what the
      ceiling sounds like)
    Exact ids drift; pick the closest match in the list.
-4. **Prompt v1, temperature 0.6** for the first pass. Leave
+4. **Prompt and temperature.** v3 (the playful default) at 0.6 is the
+   starting point; v1 is the neutral baseline and v2 the question-closer
+   variant, both worth an A/B against v3 on your favorite models. Leave
    paragraph mode and reasoning off.
 5. **Run.** All models fire in parallel; a few seconds later you get cards.
 6. **Rate blind.** Cards are shuffled and unlabeled; one of them is the
