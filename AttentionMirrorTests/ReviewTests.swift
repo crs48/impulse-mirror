@@ -11,7 +11,7 @@ final class ReviewTests: XCTestCase {
     func testAllFixturesLoad() throws {
         let all = try DigestFixtures.all()
         XCTAssertEqual(all.count, DigestFixtures.names.count)
-        XCTAssertEqual(all.count, 9, "eight scenarios, with the steady pair as two files")
+        XCTAssertEqual(all.count, 10, "nine scenarios (steady pair is two files) + chip-only-week (0041)")
     }
 
     func testFixturesAreInternallyConsistent() throws {
@@ -39,7 +39,118 @@ final class ReviewTests: XCTestCase {
                 XCTAssertFalse(finding.sentence.contains("\u{2014}"),
                                "\(name): findings are user-facing, no em dashes (0035)")
             }
+            // 0041 — the qualitative layers stay consistent with the numbers.
+            let appNames = Set(digest.apps.map(\.app))
+            if let log = digest.reachLog {
+                XCTAssertLessThanOrEqual(log.count, digest.totalReaches,
+                                         "\(name): the log never claims more reaches than the digest counts")
+                for row in log {
+                    let cols = row.components(separatedBy: " | ")
+                    XCTAssertEqual(cols.count, 5, "\(name): row shape day|time|app|reason|outcome: \(row)")
+                    XCTAssertTrue(appNames.contains(cols[2]),
+                                  "\(name): log app \(cols[2]) must exist in apps")
+                }
+            }
         }
+    }
+
+    // MARK: - Document rendering (0041)
+
+    func testDocumentRenderingIsDeterministicAndLayered() throws {
+        let digest = try DigestFixtures.load("big-change")
+        let a = DigestDocument.render(digest)
+        XCTAssertEqual(a, DigestDocument.render(digest), "same digest, same bytes")
+        XCTAssertTrue(a.contains("## Numbers"), "fenced numeric core")
+        XCTAssertTrue(a.contains("## Reach log"))
+        XCTAssertTrue(a.contains("## Reflections"))
+        XCTAssertFalse(a.contains("\"reachLog\""),
+                       "the fenced JSON is numbersOnly; layers render as markdown, not twice")
+
+        var stripped = digest
+        stripped.reachLog = nil
+        stripped.reflections = nil
+        let bare = DigestDocument.render(stripped)
+        XCTAssertFalse(bare.contains("## Reach log"))
+        XCTAssertFalse(bare.contains("## Reflections"))
+    }
+
+    func testChipOnlyWeekRendersWithoutReflections() throws {
+        let digest = try DigestFixtures.load("chip-only-week")
+        XCTAssertNil(digest.reflections)
+        let doc = DigestDocument.render(digest)
+        XCTAssertTrue(doc.contains("## Reach log"))
+        XCTAssertFalse(doc.contains("## Reflections"),
+                       "a chip-only week carries a log and no transcripts, and that is fine")
+    }
+
+    func testLogRowCapAddsLintableRemainder() throws {
+        var digest = try DigestFixtures.load("big-change")
+        digest.reachLog = (0..<300).map { "Mon | 9:00pm | Instagram | bored | opened (\($0))" }
+        let doc = DigestDocument.render(digest)
+        XCTAssertTrue(doc.contains("...and 50 more reaches not shown."))
+        XCTAssertTrue(digest.allNumerals.contains("50"),
+                      "the remainder count must be quotable without tripping the lint")
+    }
+
+    func testQualitativeLayerNumeralsEnterTheAllowedSet() throws {
+        let digest = try DigestFixtures.load("heavy-week")
+        // "41s of deciding" lives only in a log row; "quarterly" thread times only in reflections.
+        XCTAssertTrue(digest.allNumerals.contains("41"))
+        for row in digest.reachLog ?? [] {
+            for numeral in row.numerals {
+                XCTAssertTrue(digest.allNumerals.contains(numeral), "log numeral \(numeral)")
+            }
+        }
+        for block in digest.reflections ?? [] {
+            for numeral in block.numerals {
+                XCTAssertTrue(digest.allNumerals.contains(numeral), "reflection numeral \(numeral)")
+            }
+        }
+    }
+
+    // MARK: - Reflection selection (0041)
+
+    private func thread(app: String, at: Date = Date(), counted: Bool = true,
+                        sensitive: Bool = false,
+                        userText: String = "honestly avoiding the report") -> ReflectionSelector.Thread {
+        .init(appName: app, startedAt: at, isCountedReach: counted, turns: [
+            (isUser: false, text: "Why are you opening this?", isSensitive: sensitive, isProbe: false),
+            (isUser: true, text: userText, isSensitive: sensitive, isProbe: false),
+        ])
+    }
+
+    func testSelectorExcludesSensitiveAndUncountedAndChipOnly() {
+        let threads = [
+            thread(app: "Instagram"),
+            thread(app: "Secret", sensitive: true),
+            thread(app: "Reddit", counted: false),
+            thread(app: "X", userText: "bored"),   // chip-length, not substantive
+        ]
+        let kept = ReflectionSelector.select(threads)
+        XCTAssertEqual(kept.map(\.appName), ["Instagram"],
+                       "sensitive turns, uncounted reaches and chip-only sessions never ship")
+    }
+
+    func testSelectorCapsSessionsAndPerApp() {
+        let many = (0..<20).map {
+            thread(app: $0 < 10 ? "Instagram" : "Reddit",
+                   at: Date(timeIntervalSince1970: Double($0) * 100),
+                   userText: String(repeating: "words ", count: 10 + $0))
+        }
+        let kept = ReflectionSelector.select(many)
+        XCTAssertLessThanOrEqual(kept.count, ReflectionSelector.maxSessions)
+        XCTAssertLessThanOrEqual(kept.filter { $0.appName == "Instagram" }.count,
+                                 ReflectionSelector.maxPerApp)
+        let dates = kept.map(\.startedAt)
+        XCTAssertEqual(dates, dates.sorted(), "document order is chronological")
+    }
+
+    func testSelectorRenderBlockShape() {
+        let block = ReflectionSelector.renderBlock(
+            thread(app: "Reddit", at: Date(timeIntervalSince1970: 1_753_200_000)))
+        XCTAssertTrue(block.hasPrefix("### Reddit, "))
+        XCTAssertTrue(block.contains("Q: Why are you opening this?"))
+        XCTAssertTrue(block.contains("A: honestly avoiding the report"))
     }
 
     func testEvidenceFloorSplitsThinWeekFromTheRest() throws {
@@ -172,5 +283,12 @@ final class ReviewTests: XCTestCase {
                       "v3's humor must punch at the situation, not the user")
         XCTAssertTrue(v3.contains("never worth a wrong number"),
                       "v3 keeps grounding senior to comedy")
+        let v4 = ReviewPrompt.text(version: "v4")
+        XCTAssertTrue(v4.contains("never a source for a statistic"),
+                      "v4's two-tier rule: counts only from the Numbers block (0041)")
+        XCTAssertTrue(v4.contains("quote a short phrase"),
+                      "v4 invites verbatim quotes from the week's own words")
+        XCTAssertTrue(v4.contains("never about the person"),
+                      "v4 keeps v3's safety line")
     }
 }

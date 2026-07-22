@@ -38,10 +38,17 @@ struct ModelLabView: View {
     @State private var selectedModels: Set<String> =
         Set(UserDefaults.standard.stringArray(forKey: selectedModelsKey) ?? [])
     @State private var fixtureName = DigestFixtures.names[0]
+    /// 0041 — the digest source: hand-authored fixtures, or the developer's own
+    /// last 7 days (real counts + log + transcripts, findings empty pre-0037).
+    @State private var useRealWeek = false
     @State private var promptVersion = ReviewPrompt.current
     @State private var temperature = 0.6
     @State private var allowReasoning = false
     @State private var paragraphMode = false
+    // 0041 — the layer A/B: strip a layer before rendering to measure whether
+    // it earns its tokens (digest-only vs +log vs +reflections).
+    @State private var includeReachLog = true
+    @State private var includeReflections = true
 
     // Run
     private enum Phase { case setup, running, rating, revealed }
@@ -106,11 +113,19 @@ struct ModelLabView: View {
         }
 
         Section {
-            Picker("Week", selection: $fixtureName) {
-                ForEach(DigestFixtures.names, id: \.self) { Text($0).tag($0) }
+            Toggle("Use my real week", isOn: $useRealWeek)
+            if !useRealWeek {
+                Picker("Week", selection: $fixtureName) {
+                    ForEach(DigestFixtures.names, id: \.self) { Text($0).tag($0) }
+                }
             }
-        } header: { Text("Fixture") } footer: {
+            Toggle("Include reach log", isOn: $includeReachLog)
+            Toggle("Include reflections", isOn: $includeReflections)
+        } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
             if let note = runNote { Text(note) }
+            else if useRealWeek {
+                Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands. Sensitive apps and turns are excluded.")
+            }
         }
 
         Section {
@@ -284,9 +299,19 @@ struct ModelLabView: View {
     }
 
     private func run() async {
-        guard let digest = try? DigestFixtures.load(fixtureName) else {
-            runNote = "Fixture failed to load."; return
+        var loaded: WeeklyDigest?
+        if useRealWeek {
+            loaded = RealWeekDigest.build(ctx: AppDatabase.shared.context)
+            if loaded == nil { runNote = "No counted reaches in the last 7 days."; return }
+        } else {
+            loaded = try? DigestFixtures.load(fixtureName)
+            if loaded == nil { runNote = "Fixture failed to load."; return }
         }
+        var digest = loaded!
+        // The layer A/B (0041): strip before rendering so the request is
+        // exactly what the toggles claim.
+        if !includeReachLog { digest.reachLog = nil }
+        if !includeReflections { digest.reflections = nil }
         // The floor lives in front of every writer (0038): a thin week shows
         // "no review", in the lab exactly as it would in the product.
         guard digest.meetsEvidenceFloor else {
@@ -346,8 +371,11 @@ struct ModelLabView: View {
         if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
         // All seen: persist the rated and the failed, then reveal names.
         // Skipped cards (no scores, no error) stay out of the dataset.
+        let layers = [includeReachLog ? "log" : nil,
+                      includeReflections ? "reflections" : nil]
+            .compactMap(\.self).joined(separator: "+")
         let rows = cards.filter { $0.error != nil || $0.scores.complete }.map { card in
-            LabRating(fixture: fixtureName, model: card.source,
+            LabRating(fixture: useRealWeek ? "real-week" : fixtureName, model: card.source,
                       promptVersion: promptVersion, temperature: temperature,
                       paragraphMode: paragraphMode,
                       grounded: card.scores.grounded, tone: card.scores.tone,
@@ -355,7 +383,8 @@ struct ModelLabView: View {
                       human: card.scores.human, lintPassed: card.lint.passed,
                       inputTokens: card.inputTokens, outputTokens: card.outputTokens,
                       costUSD: card.costUSD, latencyMs: card.latencyMs, ratedAt: Date(),
-                      error: card.error)
+                      error: card.error,
+                      layers: layers.isEmpty ? "numbers" : layers)
         }
         LabRatingStore.shared.append(rows)
         phase = .revealed

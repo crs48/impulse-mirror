@@ -26,6 +26,9 @@ struct LabRating: Codable, Identifiable {
     /// Set when the generation failed; scores are zero and meaningless then.
     /// Optional so rows written before this field existed still decode.
     var error: String?
+    /// 0041 — which qualitative layers rode along: "log+reflections", "log",
+    /// or "numbers". Attributes the layer A/B; optional for old rows.
+    var layers: String?
 
     var average: Double { Double(grounded + tone + specific + fresh + human) / 5 }
 }
