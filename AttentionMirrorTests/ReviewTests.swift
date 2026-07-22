@@ -167,5 +167,10 @@ final class ReviewTests: XCTestCase {
         }
         XCTAssertTrue(ReviewPrompt.text(version: "v2").contains("question"),
                       "v2 is the question-closer variant (0040)")
+        let v3 = ReviewPrompt.text(version: "v3")
+        XCTAssertTrue(v3.contains("never about the person"),
+                      "v3's humor must punch at the situation, not the user")
+        XCTAssertTrue(v3.contains("never worth a wrong number"),
+                      "v3 keeps grounding senior to comedy")
     }
 }
