@@ -122,7 +122,15 @@ struct OpenRouterClient {
             do {
                 return try await send(attempt, model: model)
             } catch let error as ReviewError {
-                if case .upstream(404, _) = error { routingError = error; continue }
+                // 404: routing found no endpoint for the parameter set.
+                // 400: an endpoint rejected a parameter outright (e.g. Grok's
+                // "Reasoning is mandatory ... cannot be disabled"). Both mean
+                // "this request shape, not this request" — relax and retry.
+                // Auth, payment, and rate errors (401/402/403/429) throw as-is.
+                if case .upstream(let status, _) = error, status == 400 || status == 404 {
+                    routingError = error
+                    continue
+                }
                 throw error
             }
         }
@@ -222,11 +230,20 @@ struct OpenRouterClient {
         guard let http = resp as? HTTPURLResponse else { throw ReviewError.malformedResponse }
         guard !(200...299).contains(http.statusCode) else { return }
         struct APIError: Decodable {
-            struct Inner: Decodable { let message: String? }
+            struct Meta: Decodable { let raw: String?; let provider_name: String? }
+            struct Inner: Decodable { let message: String?; let metadata: Meta? }
             let error: Inner?
         }
-        let message = (try? JSONDecoder().decode(APIError.self, from: data))?.error?.message
-        throw ReviewError.upstream(status: http.statusCode, message: message)
+        // OpenRouter's top-level message is often just "Provider returned
+        // error"; the provider's actual complaint hides in metadata.raw.
+        // Surface both (truncated) so lab cards can be diagnosed from the UI.
+        let inner = (try? JSONDecoder().decode(APIError.self, from: data))?.error
+        var parts: [String] = []
+        if let m = inner?.message { parts.append(m) }
+        if let p = inner?.metadata?.provider_name { parts.append("via \(p)") }
+        if let raw = inner?.metadata?.raw { parts.append(String(raw.prefix(300))) }
+        throw ReviewError.upstream(status: http.statusCode,
+                                   message: parts.isEmpty ? nil : parts.joined(separator: " · "))
     }
 }
 
