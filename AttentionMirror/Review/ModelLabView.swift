@@ -8,13 +8,17 @@ import SwiftUI
 /// is the 0038 "don't ship AI" decision gate firing.
 struct ModelLabView: View {
     private static let keychainKey = "openrouter.byok"
+    /// The model slate survives sessions (plain ids, nothing sensitive) so a
+    /// lab session starts where the last one left off.
+    private static let selectedModelsKey = "reviewLab.selectedModels"
 
     // Setup
     @State private var apiKey = KeychainItem.get(keychainKey) ?? ""
     @State private var catalog: [OpenRouterClient.Model] = []
     @State private var catalogError: String?
     @State private var isLoadingCatalog = false
-    @State private var selectedModels: Set<String> = []
+    @State private var selectedModels: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: selectedModelsKey) ?? [])
     @State private var fixtureName = DigestFixtures.names[0]
     @State private var promptVersion = ReviewPrompt.current
     @State private var temperature = 0.6
@@ -87,6 +91,8 @@ struct ModelLabView: View {
                     Button {
                         if selectedModels.contains(model.id) { selectedModels.remove(model.id) }
                         else { selectedModels.insert(model.id) }
+                        UserDefaults.standard.set(Array(selectedModels).sorted(),
+                                                  forKey: Self.selectedModelsKey)
                     } label: {
                         HStack {
                             VStack(alignment: .leading) {
@@ -189,6 +195,15 @@ struct ModelLabView: View {
             catalog = all.filter(\.supportsStructuredOutputs)
                 .sorted { $0.completionPricePerToken < $1.completionPricePerToken }
             catalogError = catalog.isEmpty ? "Catalog loaded but no structured-output models found." : nil
+            // Drop remembered ids that have left the catalog, so the selected
+            // count never promises models a run can't include.
+            let available = Set(catalog.map(\.id))
+            let pruned = selectedModels.intersection(available)
+            if pruned != selectedModels {
+                selectedModels = pruned
+                UserDefaults.standard.set(Array(pruned).sorted(),
+                                          forKey: Self.selectedModelsKey)
+            }
         } catch {
             catalogError = "Catalog failed: \(error)"
         }
