@@ -64,11 +64,19 @@ struct ModelLabView: View {
         .navigationTitle("Review Lab")
         .inlineNavigationTitle()
         .toolbar {
-            // Run lives up here so a long model list never buries it.
             ToolbarItem(placement: .primaryAction) {
-                if phase == .setup {
+                switch phase {
+                case .setup:
+                    // Run lives up here so a long model list never buries it.
                     Button("Run") { Task { await run() } }
                         .disabled(apiKey.isEmpty || selectedModels.isEmpty)
+                case .rating:
+                    // Skip too, so skimming a run is one thumb in one corner.
+                    Button(ratingIndex == cards.count - 1 ? "Skip & reveal" : "Skip") {
+                        advance()
+                    }
+                default:
+                    EmptyView()
                 }
             }
         }
@@ -189,18 +197,13 @@ struct ModelLabView: View {
                 }
             }
             Section {
+                // Skim mode lives in the toolbar (top right): Skip advances
+                // without scores, and a skipped card is simply not persisted,
+                // so the ratings dataset never carries zeros.
                 Button(ratingIndex == cards.count - 1 ? "Finish and reveal" : "Next review") {
                     advance()
                 }
                 .disabled(card.error == nil && !card.scores.complete)
-                // Skim mode: move on without scoring. A skipped card is simply
-                // not persisted, so the ratings dataset never carries zeros.
-                if card.error == nil && !card.scores.complete {
-                    Button(ratingIndex == cards.count - 1 ? "Skip and reveal" : "Skip") {
-                        advance()
-                    }
-                    .foregroundStyle(.secondary)
-                }
             }
         }
     }
