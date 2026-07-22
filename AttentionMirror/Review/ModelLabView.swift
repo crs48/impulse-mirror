@@ -63,6 +63,15 @@ struct ModelLabView: View {
         }
         .navigationTitle("Review Lab")
         .inlineNavigationTitle()
+        .toolbar {
+            // Run lives up here so a long model list never buries it.
+            ToolbarItem(placement: .primaryAction) {
+                if phase == .setup {
+                    Button("Run") { Task { await run() } }
+                        .disabled(apiKey.isEmpty || selectedModels.isEmpty)
+                }
+            }
+        }
         .task { await loadCatalog() }
     }
 
@@ -88,10 +97,12 @@ struct ModelLabView: View {
             Text("Your own key, stored in the Keychain on this device only. The lab runs on fixture data, never on your real history.")
         }
 
-        Section("Fixture") {
+        Section {
             Picker("Week", selection: $fixtureName) {
                 ForEach(DigestFixtures.names, id: \.self) { Text($0).tag($0) }
             }
+        } header: { Text("Fixture") } footer: {
+            if let note = runNote { Text(note) }
         }
 
         Section {
@@ -141,12 +152,6 @@ struct ModelLabView: View {
             }
             Toggle("Paragraph mode (A/B arm)", isOn: $paragraphMode)
             Toggle("Allow reasoning", isOn: $allowReasoning)
-        }
-
-        Section {
-            Button("Run") { Task { await run() } }
-                .disabled(apiKey.isEmpty || selectedModels.isEmpty)
-            if let note = runNote { Text(note).foregroundStyle(.secondary) }
         }
 
         ratingsFooter
