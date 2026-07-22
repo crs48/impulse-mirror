@@ -113,6 +113,16 @@ struct ModelLabView: View {
         }
 
         Section {
+            // Exactly what leaves the device, before anything leaves it.
+            NavigationLink("Preview what gets sent") {
+                PayloadPreview(document: previewDocument(),
+                               systemPrompt: ReviewPrompt.text(version: promptVersion))
+            }
+        } footer: {
+            Text("The system prompt and the one data message, rendered from the current source and layer toggles.")
+        }
+
+        Section {
             Toggle("Use my real week", isOn: $useRealWeek)
             if !useRealWeek {
                 Picker("Week", selection: $fixtureName) {
@@ -298,20 +308,34 @@ struct ModelLabView: View {
         }
     }
 
-    private func run() async {
-        var loaded: WeeklyDigest?
-        if useRealWeek {
-            loaded = RealWeekDigest.build(ctx: AppDatabase.shared.context)
-            if loaded == nil { runNote = "No counted reaches in the last 7 days."; return }
-        } else {
-            loaded = try? DigestFixtures.load(fixtureName)
-            if loaded == nil { runNote = "Fixture failed to load."; return }
-        }
-        var digest = loaded!
+    /// The digest the current settings would send, or nil if it can't be built.
+    @MainActor
+    private func currentDigest() -> WeeklyDigest? {
+        var loaded = useRealWeek
+            ? RealWeekDigest.build(ctx: AppDatabase.shared.context)
+            : try? DigestFixtures.load(fixtureName)
         // The layer A/B (0041): strip before rendering so the request is
         // exactly what the toggles claim.
-        if !includeReachLog { digest.reachLog = nil }
-        if !includeReflections { digest.reflections = nil }
+        if !includeReachLog { loaded?.reachLog = nil }
+        if !includeReflections { loaded?.reflections = nil }
+        return loaded
+    }
+
+    @MainActor
+    private func previewDocument() -> String {
+        guard let digest = currentDigest() else {
+            return useRealWeek ? "No counted reaches in the last 7 days."
+                               : "Fixture failed to load."
+        }
+        return DigestDocument.render(digest)
+    }
+
+    private func run() async {
+        guard let digest = currentDigest() else {
+            runNote = useRealWeek ? "No counted reaches in the last 7 days."
+                                  : "Fixture failed to load."
+            return
+        }
         // The floor lives in front of every writer (0038): a thin week shows
         // "no review", in the lab exactly as it would in the product.
         guard digest.meetsEvidenceFloor else {
@@ -433,6 +457,52 @@ private struct LabCard: Identifiable {
             : String(format: "%d in / %d out tokens · $%.5f%@ · %dms",
                      inputTokens, outputTokens, costUSD,
                      costWasReported ? "" : " (est)", latencyMs)
+    }
+}
+
+/// Exactly what would be sent (0041): the system prompt and the single data
+/// message, verbatim. Worth having for its own sake at ship time too, when the
+/// consent screen has to be able to answer "what do you send?" honestly.
+private struct PayloadPreview: View {
+    let document: String
+    let systemPrompt: String
+    @State private var copied = false
+
+    /// Rough only. Byte-based; the real count comes back in usage after a run.
+    private var approxTokens: Int { (document.count + systemPrompt.count) / 4 }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Label("Roughly \(approxTokens) tokens, both messages",
+                      systemImage: "number")
+                    .font(.caption).foregroundStyle(.secondary)
+                block("System prompt", systemPrompt)
+                block("Data message", document)
+            }
+            .padding()
+        }
+        .navigationTitle("What gets sent")
+        .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(copied ? "Copied" : "Copy") {
+                    Clipboard.copy("SYSTEM:\n\(systemPrompt)\n\nUSER:\n\(document)")
+                    copied = true
+                }
+            }
+        }
+    }
+
+    private func block(_ title: String, _ body: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased()).font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(body)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
