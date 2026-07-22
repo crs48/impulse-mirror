@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "weekEnding": "2026-07-19",
+  "firstWeek": false,
+  "lastHeadline": "Evenings mostly, Instagram mostly.",
+  "apps": [
+    { "app": "Instagram", "reaches": 9, "opens": 7,
+      "comparison": "9 reaches, about the same as last week",
+      "topReason": "bored", "peakHour": 21 },
+    { "app": "YouTube", "reaches": 5, "opens": 5,
+      "comparison": "5 reaches, up from 3 last week",
+      "topReason": "taking a break", "peakHour": 19 }
+  ],
+  "findings": [
+    { "kind": "timeOfDay",
+      "sentence": "7 of your 9 Instagram reaches came after 8pm.",
+      "n": 9 }
+  ],
+  "hourHistogram": [0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,3,2,4,2,0],
+  "reachLog": [
+    "Mon | 9:05pm | Instagram | bored | opened",
+    "Tue | 7:12pm | YouTube | taking a break | opened",
+    "Tue | 9:31pm | Instagram | bored | opened",
+    "Wed | 11:20am | Instagram | checking | walked away",
+    "Wed | 8:47pm | Instagram | bored | opened",
+    "Thu | 7:02pm | YouTube | taking a break | opened",
+    "Thu | 9:16pm | Instagram | just a habit | opened",
+    "Fri | 6:55pm | YouTube | taking a break | opened",
+    "Fri | 9:58pm | Instagram | bored | opened",
+    "Sat | 12:40pm | Instagram | checking | walked away",
+    "Sat | 8:22pm | YouTube | taking a break | opened",
+    "Sun | 7:44pm | YouTube | taking a break | opened",
+    "Sun | 9:03pm | Instagram | bored | opened",
+    "Sun | 9:37pm | Instagram | bored | opened"
+  ]
+}

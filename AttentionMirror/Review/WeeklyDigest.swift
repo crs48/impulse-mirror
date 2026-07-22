@@ -35,6 +35,16 @@ struct WeeklyDigest: Codable, Equatable {
     var apps: [AppWeek]
     var findings: [Finding]
     var hourHistogram: [Int]       // 24 buckets, all apps
+
+    // 0041 — the two qualitative layers, pre-rendered so fixtures stay
+    // hand-authorable. Optional: a digest without them is 0040's payload.
+    /// One row per counted reach, mid-table format "Mon | 9:12pm | Instagram
+    /// | bored | opened" (DigestDocument adds the outer pipes). Qualitative
+    /// tier: the model may observe patterns here, never derive counts.
+    var reachLog: [String]?
+    /// Selected Q&A transcript blocks ("### Instagram, Tue 11:41pm" + Q:/A:
+    /// lines). Sensitive content is excluded before it ever reaches here.
+    var reflections: [String]?
 }
 
 extension WeeklyDigest {
@@ -70,7 +80,25 @@ extension WeeklyDigest {
         out.formUnion(weekEnding.numerals)
         weekEnding.numerals.compactMap(Int.init).forEach(add)   // "07" also as "7"
         out.formUnion((lastHeadline ?? "").numerals)
+        // 0041 — the qualitative layers: times and quoted figures a review may
+        // legitimately echo. This widens the allowed set (the lint was always
+        // the floor, not the judge); the Grounded axis stays human.
+        for row in reachLog ?? [] { out.formUnion(row.numerals) }
+        for block in reflections ?? [] { out.formUnion(block.numerals) }
+        if let log = reachLog {
+            add(log.count)
+            add(max(0, log.count - DigestDocument.maxLogRows))   // the "and N more" line
+        }
         return out
+    }
+
+    /// The digest with the qualitative layers stripped — what goes inside the
+    /// fenced JSON block (0041), so the numbers stay the only numeric source.
+    var numbersOnly: WeeklyDigest {
+        var copy = self
+        copy.reachLog = nil
+        copy.reflections = nil
+        return copy
     }
 }
 

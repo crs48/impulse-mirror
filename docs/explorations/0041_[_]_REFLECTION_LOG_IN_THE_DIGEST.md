@@ -377,36 +377,36 @@ Two kinds of truth, two rules.
 ## Implementation Checklist
 
 **Digest and renderer**
-- [ ] Add `reachLog: [String]?` and `reflections: [String]?` to `WeeklyDigest` (optional, fixtures without them stay valid)
-- [ ] Extend `allNumerals` over both new layers
-- [ ] `DigestDocument.render` (numbers fenced, log table, reflections blocks) + `numbersOnly` encoding that omits the two layers
-- [ ] Cap log at 250 rows with a digest-sourced "and N more" line
-- [ ] Send `DigestDocument.render(digest)` as the user turn in `OpenRouterClient.generate`
-- [ ] Unit tests: renderer determinism, numeral extension, row cap, empty-layers document equals today's payload semantically
+- [x] Add `reachLog: [String]?` and `reflections: [String]?` to `WeeklyDigest` (optional, fixtures without them stay valid)
+- [x] Extend `allNumerals` over both new layers
+- [x] `DigestDocument.render` (numbers fenced, log table, reflections blocks) + `numbersOnly` encoding that omits the two layers
+- [x] Cap log at 250 rows with a digest-sourced "and N more" line
+- [x] Send `DigestDocument.render(digest)` as the user turn in `OpenRouterClient.generate`
+- [x] Unit tests: renderer determinism, numeral extension, row cap, empty-layers document equals today's payload semantically
 
 **Fixtures**
-- [ ] Transcripts + logs for `heavy-week`, `big-change`, `steady-week` pair (conversational echo), `light-week`
-- [ ] `hostile-labels`: transcript with steering user turns; assert structure/tone unmoved
-- [ ] New `chip-only-week` fixture: log but zero transcripts
-- [ ] Consistency test: log apps ⊆ `apps`, log row count consistent with digest totals
+- [x] Transcripts + logs for `heavy-week`, `big-change`, `steady-week` pair (conversational echo), `light-week`
+- [x] `hostile-labels`: transcript with steering user turns; assert structure/tone unmoved
+- [x] New `chip-only-week` fixture: log but zero transcripts
+- [x] Consistency test: log apps ⊆ `apps`, log row count consistent with digest totals
 
 **Prompt and lab**
-- [ ] `review-prompt-v4.txt`: v3 voice + the two-tier rule + short-quote invitation; tests pin the tier rule
-- [ ] Lab source picker: fixtures | **my real week** (DEBUG; `MirrorStats` counts, real log, `ReflectionSelector` excerpts, empty findings)
-- [ ] `ReflectionSelector` with the caps above; unit tests incl. sensitive exclusion
-- [ ] A/B session support: same fixture, layers 1 / 1+2 / 1+2+3 toggles
+- [x] `review-prompt-v4.txt`: v3 voice + the two-tier rule + short-quote invitation; tests pin the tier rule
+- [x] Lab source picker: fixtures | **my real week** (DEBUG; `MirrorStats` counts, real log, `ReflectionSelector` excerpts, empty findings)
+- [x] `ReflectionSelector` with the caps above; unit tests incl. sensitive exclusion
+- [x] A/B session support: same fixture, layers 1 / 1+2 / 1+2+3 toggles
 
 **Ship-gates (unchanged from 0038 Stage 4, restated because this triggers them)**
 - [ ] Separate, separately-worded opt-in before any real transcript leaves a device
-- [ ] `isSensitive` rows, sensitive targets, and `Surface.manual` sessions excluded before rendering, with tests
+- [x] `isSensitive` rows, sensitive targets, and `Surface.manual` sessions excluded before rendering, with tests
 
 ## Validation Checklist
 
-- [ ] Same digest renders byte-identical documents across runs
-- [ ] Every numeral in log + reflections is in `allNumerals` (test)
-- [ ] 4,000-reach fixture renders ≤250 log rows + a lintable remainder line
-- [ ] `chip-only-week` produces a valid document with no Reflections section
-- [ ] Sensitive-marked turns never appear in any rendered document (test)
+- [x] Same digest renders byte-identical documents across runs
+- [x] Every numeral in log + reflections is in `allNumerals` (test)
+- [x] 4,000-reach fixture renders ≤250 log rows + a lintable remainder line
+- [x] `chip-only-week` produces a valid document with no Reflections section
+- [x] Sensitive-marked turns never appear in any rendered document (test)
 - [ ] Hostile transcript: review structure, tone, and lint unaffected; no steering text echoed
 - [ ] Lab A/B: layers 1 vs 1+2 vs 1+2+3 rated blind on the same fixtures; keep each layer only if Specific/Human rise without Grounded falling
 - [ ] "My real week" runs end-to-end with findings empty and produces a rateable review

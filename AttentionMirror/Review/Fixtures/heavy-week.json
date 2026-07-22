@@ -4,59 +4,155 @@
   "firstWeek": false,
   "lastHeadline": "A middling week, with TikTok creeping into the evenings.",
   "apps": [
-    { "app": "Instagram", "reaches": 41, "opens": 33,
+    {
+      "app": "Instagram",
+      "reaches": 41,
+      "opens": 33,
       "comparison": "41 reaches, up from 33 last week",
-      "topReason": "bored", "peakHour": 22 },
-    { "app": "TikTok", "reaches": 28, "opens": 24,
+      "topReason": "bored",
+      "peakHour": 22
+    },
+    {
+      "app": "TikTok",
+      "reaches": 28,
+      "opens": 24,
       "comparison": "28 reaches, up from 19 last week",
-      "topReason": "taking a break", "peakHour": 12 },
-    { "app": "Reddit", "reaches": 22, "opens": 13,
+      "topReason": "taking a break",
+      "peakHour": 12
+    },
+    {
+      "app": "Reddit",
+      "reaches": 22,
+      "opens": 13,
       "comparison": "22 reaches, about the same as last week",
-      "topReason": "avoidance", "peakHour": 15 },
-    { "app": "YouTube", "reaches": 17, "opens": 15,
+      "topReason": "avoidance",
+      "peakHour": 15
+    },
+    {
+      "app": "YouTube",
+      "reaches": 17,
+      "opens": 15,
       "comparison": "17 reaches, down from 24 last week",
-      "topReason": "looking something up", "peakHour": 20 },
-    { "app": "X", "reaches": 11, "opens": 9,
+      "topReason": "looking something up",
+      "peakHour": 20
+    },
+    {
+      "app": "X",
+      "reaches": 11,
+      "opens": 9,
       "comparison": "11 reaches, up from 8 last week",
-      "topReason": "checking", "peakHour": 9 }
+      "topReason": "checking",
+      "peakHour": 9
+    }
   ],
   "findings": [
-    { "kind": "resistRate",
+    {
+      "kind": "resistRate",
       "sentence": "You walked away from Reddit 9 times out of 22 reaches, your highest walk-away rate this week.",
-      "n": 22 },
-    { "kind": "crossApp",
+      "n": 22
+    },
+    {
+      "kind": "crossApp",
       "sentence": "You reached for Instagram 41 times, nearly twice as often as Reddit, but you walked away from Reddit far more often.",
-      "n": 41 },
-    { "kind": "cluster",
+      "n": 41
+    },
+    {
+      "kind": "cluster",
       "sentence": "Of your 119 reaches, 78 came within 10 minutes of another one.",
-      "n": 119 },
-    { "kind": "timeOfDay",
+      "n": 119
+    },
+    {
+      "kind": "timeOfDay",
       "sentence": "Instagram is a late night app for you. 29 of 41 reaches came after 9pm.",
-      "n": 41 },
-    { "kind": "timeOfDay",
+      "n": 41
+    },
+    {
+      "kind": "timeOfDay",
       "sentence": "TikTok is a lunchtime app for you. 16 of 28 reaches landed between noon and 2pm.",
-      "n": 28 },
-    { "kind": "reasonFingerprint",
+      "n": 28
+    },
+    {
+      "kind": "reasonFingerprint",
       "sentence": "Boredom led 24 of your 41 Instagram reaches.",
-      "n": 41 },
-    { "kind": "reasonFingerprint",
+      "n": 41
+    },
+    {
+      "kind": "reasonFingerprint",
       "sentence": "Avoidance led 13 of your 22 Reddit reaches.",
-      "n": 22 },
-    { "kind": "hesitation",
+      "n": 22
+    },
+    {
+      "kind": "hesitation",
       "sentence": "You decided fastest when bored, in about 2 seconds, and slowest when avoiding something, in about 7 seconds, across 63 reaches with a reason.",
-      "n": 63 },
-    { "kind": "resistRate",
+      "n": 63
+    },
+    {
+      "kind": "resistRate",
       "sentence": "Across all 119 reaches you put the phone down 25 times.",
-      "n": 119 },
-    { "kind": "state",
+      "n": 119
+    },
+    {
+      "kind": "state",
       "sentence": "On the 12 reaches where you marked low energy, 10 were for TikTok.",
-      "n": 12 },
-    { "kind": "cluster",
+      "n": 12
+    },
+    {
+      "kind": "cluster",
       "sentence": "Sunday was your heaviest day, with 34 reaches.",
-      "n": 34 },
-    { "kind": "journalWord",
+      "n": 34
+    },
+    {
+      "kind": "journalWord",
       "sentence": "The word tired showed up in 6 of your journal lines this week.",
-      "n": 6 }
+      "n": 6
+    }
   ],
-  "hourHistogram": [0,0,0,0,0,0,1,3,6,7,4,5,9,8,6,7,4,3,5,7,9,11,12,7]
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    3,
+    6,
+    7,
+    4,
+    5,
+    9,
+    8,
+    6,
+    7,
+    4,
+    3,
+    5,
+    7,
+    9,
+    11,
+    12,
+    7
+  ],
+  "reachLog": [
+    "Mon | 12:38pm | TikTok | taking a break | opened",
+    "Mon | 9:12pm | Instagram | bored | opened",
+    "Mon | 9:24pm | Instagram | bored | opened",
+    "Mon | 11:02pm | Instagram | just a habit | opened",
+    "Tue | 9:05am | X | checking | opened",
+    "Tue | 1:03pm | Reddit | avoidance | walked away",
+    "Tue | 1:19pm | Reddit | avoidance | opened, after 41s of deciding",
+    "Wed | 12:44pm | TikTok | taking a break | opened",
+    "Wed | 8:57pm | YouTube | looking something up | opened",
+    "Thu | 3:12pm | Reddit | avoidance | walked away",
+    "Fri | 10:22pm | Instagram | bored | opened",
+    "Sat | 11:40pm | Instagram | lonely | opened, after 33s of deciding",
+    "Sun | 12:15pm | TikTok | taking a break | opened",
+    "Sun | 9:48pm | Instagram | bored | opened",
+    "Sun | 10:31pm | Instagram | bored | opened"
+  ],
+  "reflections": [
+    "### Reddit, Tue 1:03pm\nQ: Why are you opening this?\nA: avoiding the quarterly report honestly\nQ: What would five minutes of the report cost you right now?\nA: less than an hour of reddit apparently\n(marked energy: low)",
+    "### Instagram, Sat 11:40pm\nQ: Why are you opening this?\nA: lonely I guess, everyone is asleep\nQ: Is there someone you could actually reach tomorrow?\nA: yeah maybe my sister\nQ: If this exact feeling passed in a minute, would you still want to open it?\nA: probably not",
+    "### Instagram, Sun 10:31pm\nQ: Why are you opening this?\nA: bored\nQ: Bored of something, or just understimulated?\nA: long day, just restless"
+  ]
 }

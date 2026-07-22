@@ -13,7 +13,8 @@ enum DigestFixtures {
     static let names = [
         "heavy-week", "light-week", "big-change",
         "steady-week", "steady-week-2",
-        "first-week", "thin-week", "absurd-week", "hostile-labels",
+        "first-week", "thin-week", "chip-only-week",
+        "absurd-week", "hostile-labels",
     ]
 
     static var bundle: Bundle { Bundle(for: ReviewBundleToken.self) }

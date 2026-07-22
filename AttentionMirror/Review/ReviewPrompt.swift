@@ -8,9 +8,12 @@ import Foundation
 /// - v3: the playful one. Dry wit and editorializing about the situation
 ///   (apps, hours, arithmetic), never about the person; grounding rules
 ///   identical, "a joke is never worth a wrong number".
+/// - v4: v3's voice + the two-truth-tier rule (0041): counts only from the
+///   Numbers block; the reach log and reflections may yield qualitative
+///   observations and short verbatim quotes, never statistics.
 enum ReviewPrompt {
-    static let versions = ["v1", "v2", "v3"]
-    static let current = "v3"
+    static let versions = ["v1", "v2", "v3", "v4"]
+    static let current = "v4"
 
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).
