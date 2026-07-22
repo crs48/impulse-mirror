@@ -109,7 +109,7 @@ struct ModelLabView: View {
                 }
             }
         } header: { Text("Models (\(selectedModels.count) selected)") } footer: {
-            Text("Catalog filtered to models that support structured outputs, cheapest first.")
+            Text("Catalog filtered to models that support structured outputs, sorted by name so providers group together.")
         }
 
         Section("Prompt and sampling") {
@@ -192,8 +192,10 @@ struct ModelLabView: View {
         defer { isLoadingCatalog = false }
         do {
             let all = try await OpenRouterClient(apiKey: apiKey).models()
+            // Name sort groups a provider's models together (names lead with
+            // the provider, e.g. "OpenAI: GPT..."); prices stay on each row.
             catalog = all.filter(\.supportsStructuredOutputs)
-                .sorted { $0.completionPricePerToken < $1.completionPricePerToken }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             catalogError = catalog.isEmpty ? "Catalog loaded but no structured-output models found." : nil
             // Drop remembered ids that have left the catalog, so the selected
             // count never promises models a run can't include.
