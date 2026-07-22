@@ -192,7 +192,10 @@ struct OpenRouterClient {
 
     /// The four sections + the nullable paragraph arm (0040). Strict mode
     /// requires every property listed in `required`; optionality is expressed
-    /// as a nullable type, not an absent key.
+    /// as a nullable type, not an absent key. Deliberately NO `maxItems`:
+    /// Anthropic's structured-output dialect rejects it ("For 'array' type,
+    /// property 'maxItems' is not supported"). The up-to-3 cap lives in the
+    /// prompt and is enforced client-side in `decodeReview`.
     static let reviewSchema: [String: Any] = [
         "type": "json_schema",
         "json_schema": [
@@ -204,8 +207,8 @@ struct OpenRouterClient {
                 "required": ["headline", "changed", "steady", "noticing", "paragraph"],
                 "properties": [
                     "headline": ["type": "string"],
-                    "changed": ["type": "array", "items": ["type": "string"], "maxItems": 3],
-                    "steady": ["type": "array", "items": ["type": "string"], "maxItems": 3],
+                    "changed": ["type": "array", "items": ["type": "string"]],
+                    "steady": ["type": "array", "items": ["type": "string"]],
                     "noticing": ["type": "string"],
                     "paragraph": ["type": ["string", "null"]],
                 ],
@@ -223,7 +226,14 @@ struct OpenRouterClient {
                 .replacingOccurrences(of: "```", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        return try? JSONDecoder().decode(WeeklyReview.self, from: Data(text.utf8))
+        guard var review = try? JSONDecoder().decode(WeeklyReview.self, from: Data(text.utf8)) else {
+            return nil
+        }
+        // The up-to-3 section cap, enforced here because the schema can't
+        // carry maxItems everywhere (Anthropic's dialect rejects it).
+        review.changed = Array(review.changed.prefix(3))
+        review.steady = Array(review.steady.prefix(3))
+        return review
     }
 
     private static func throwOnHTTPError(data: Data, resp: URLResponse) throws {
