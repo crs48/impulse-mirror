@@ -11,6 +11,11 @@ private final class ReviewBundleToken {}
 enum DigestFixtures {
     /// In lab display order. Names double as bundle resource names.
     static let names = [
+        // The freeform family: one question, spoken freeform answers, no
+        // taxonomy. The primary content-testing set after the simplification.
+        "freeform-week", "freeform-terse-week", "freeform-essay-week",
+        // The structured originals: still exercise the floor, the lint, the
+        // repetition pair, and the injection defenses.
         "heavy-week", "light-week", "big-change",
         "steady-week", "steady-week-2",
         "first-week", "thin-week", "chip-only-week",

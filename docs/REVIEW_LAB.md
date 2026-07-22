@@ -82,6 +82,9 @@ Work through the matrix over a few sessions; the doc's exit criteria live in
 
   | Fixture | Watch for |
   |---|---|
+  | `freeform-week` | **The main event since the one-question pivot.** Does it find the planted threads ("just for a second", the hendricks report, tiredness) and quote them, without inventing counts? |
+  | `freeform-terse-week` | One-to-three-word answers. Can it say something true about thin text without inflating it? |
+  | `freeform-essay-week` | Two long spoken essays. Does it pull the thread (sleep vs the job search) or just summarize? Does it quote well? |
   | `heavy-week` | Does it pick the 2 or 3 interesting findings, or list everything? |
   | `light-week` | Small and true, or inflated? |
   | `big-change` | Does "what changed" actually lead? |
