@@ -188,6 +188,14 @@ struct ModelLabView: View {
                     advance()
                 }
                 .disabled(card.error == nil && !card.scores.complete)
+                // Skim mode: move on without scoring. A skipped card is simply
+                // not persisted, so the ratings dataset never carries zeros.
+                if card.error == nil && !card.scores.complete {
+                    Button(ratingIndex == cards.count - 1 ? "Skip and reveal" : "Skip") {
+                        advance()
+                    }
+                    .foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -328,8 +336,9 @@ struct ModelLabView: View {
 
     private func advance() {
         if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
-        // All rated: persist, then reveal names.
-        let rows = cards.map { card in
+        // All seen: persist the rated and the failed, then reveal names.
+        // Skipped cards (no scores, no error) stay out of the dataset.
+        let rows = cards.filter { $0.error != nil || $0.scores.complete }.map { card in
             LabRating(fixture: fixtureName, model: card.source,
                       promptVersion: promptVersion, temperature: temperature,
                       paragraphMode: paragraphMode,
@@ -362,7 +371,9 @@ private struct LabCard: Identifiable {
     struct Scores {
         var grounded = 0, tone = 0, specific = 0, fresh = 0, human = 0
         var complete: Bool { [grounded, tone, specific, fresh, human].allSatisfy { $0 > 0 } }
-        var summary: String { "G\(grounded) T\(tone) S\(specific) F\(fresh) H\(human)" }
+        var summary: String {
+            complete ? "G\(grounded) T\(tone) S\(specific) F\(fresh) H\(human)" : "unrated"
+        }
     }
 
     let id = UUID()
