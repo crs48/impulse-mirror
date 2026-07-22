@@ -4,20 +4,75 @@
   "firstWeek": false,
   "lastHeadline": "A fuller week than usual, mostly evening scrolling.",
   "apps": [
-    { "app": "Instagram", "reaches": 7, "opens": 5,
+    {
+      "app": "Instagram",
+      "reaches": 7,
+      "opens": 5,
       "comparison": "7 reaches, down from 18 last week",
-      "topReason": "bored", "peakHour": 21 },
-    { "app": "Reddit", "reaches": 4, "opens": 2,
+      "topReason": "bored",
+      "peakHour": 21
+    },
+    {
+      "app": "Reddit",
+      "reaches": 4,
+      "opens": 2,
       "comparison": "4 reaches, down from 11 last week",
-      "topReason": "checking", "peakHour": 13 }
+      "topReason": "checking",
+      "peakHour": 13
+    }
   ],
   "findings": [
-    { "kind": "resistRate",
+    {
+      "kind": "resistRate",
       "sentence": "You put the phone down on 2 of your 4 Reddit reaches.",
-      "n": 4 },
-    { "kind": "timeOfDay",
+      "n": 4
+    },
+    {
+      "kind": "timeOfDay",
       "sentence": "6 of your 7 Instagram reaches came after 8pm.",
-      "n": 7 }
+      "n": 7
+    }
   ],
-  "hourHistogram": [0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,0,0,0,0,0,3,4,1,0]
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    4,
+    1,
+    0
+  ],
+  "reachLog": [
+    "Tue | 9:02pm | Instagram | bored | opened",
+    "Wed | 1:14pm | Reddit | checking | walked away",
+    "Wed | 8:44pm | Instagram | bored | opened",
+    "Thu | 9:30pm | Instagram | bored | walked away",
+    "Fri | 1:05pm | Reddit | checking | opened",
+    "Fri | 10:18pm | Instagram | bored | opened",
+    "Sat | 2:26pm | Reddit | checking | walked away",
+    "Sat | 9:51pm | Instagram | bored | opened",
+    "Sun | 8:03pm | Instagram | just a habit | opened",
+    "Sun | 9:12pm | Instagram | bored | opened",
+    "Sun | 9:40pm | Reddit | checking | opened"
+  ],
+  "reflections": [
+    "### Instagram, Thu 9:30pm\nQ: Why are you opening this?\nA: bored but honestly I was outside all day, feels different this week\nQ: Different how?\nA: like I want the phone less. weird"
+  ]
 }

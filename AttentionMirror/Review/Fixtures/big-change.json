@@ -4,20 +4,75 @@
   "firstWeek": false,
   "lastHeadline": "A quieter week, mostly Instagram in the evenings.",
   "apps": [
-    { "app": "Instagram", "reaches": 34, "opens": 26,
+    {
+      "app": "Instagram",
+      "reaches": 34,
+      "opens": 26,
       "comparison": "34 reaches, up from 17 last week",
-      "topReason": "bored", "peakHour": 22 },
-    { "app": "Reddit", "reaches": 9, "opens": 5,
+      "topReason": "bored",
+      "peakHour": 22
+    },
+    {
+      "app": "Reddit",
+      "reaches": 9,
+      "opens": 5,
       "comparison": "9 reaches, down from 21 last week",
-      "topReason": "avoidance", "peakHour": 14 }
+      "topReason": "avoidance",
+      "peakHour": 14
+    }
   ],
   "findings": [
-    { "kind": "crossApp",
+    {
+      "kind": "crossApp",
       "sentence": "You walked away from Reddit 4 times out of 9 reaches, more than any other app.",
-      "n": 9 },
-    { "kind": "timeOfDay",
+      "n": 9
+    },
+    {
+      "kind": "timeOfDay",
       "sentence": "Instagram is a late night app for you. 22 of 34 reaches came after 9pm.",
-      "n": 34 }
+      "n": 34
+    }
   ],
-  "hourHistogram": [0,0,0,0,0,0,0,1,2,1,0,2,3,2,4,1,0,1,2,3,5,6,7,3]
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    1,
+    0,
+    2,
+    3,
+    2,
+    4,
+    1,
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    3
+  ],
+  "reachLog": [
+    "Mon | 9:41pm | Instagram | bored | opened",
+    "Mon | 10:15pm | Instagram | bored | opened",
+    "Tue | 2:08pm | Reddit | avoidance | walked away",
+    "Tue | 11:41pm | Instagram | just a habit | opened, after 45s of deciding",
+    "Wed | 9:55pm | Instagram | bored | opened",
+    "Thu | 1:30pm | Reddit | avoidance | walked away",
+    "Fri | 10:02pm | Instagram | bored | opened",
+    "Sat | 11:12pm | Instagram | bored | opened",
+    "Sun | 2:20pm | Reddit | checking | opened",
+    "Sun | 10:44pm | Instagram | bored | opened"
+  ],
+  "reflections": [
+    "### Instagram, Tue 11:41pm\nQ: Why are you opening this?\nA: honestly no idea, my thumb just went there\nQ: A habit can run without you. Do you want this open, or did it just happen?\nA: it just happened\n(marked energy: low)",
+    "### Reddit, Thu 1:30pm\nQ: Why are you opening this?\nA: avoiding writing that email\nQ: What is the first sentence of the email, right now?\nA: ok fine. dear anna. wow that worked"
+  ]
 }

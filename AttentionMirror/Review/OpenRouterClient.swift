@@ -78,8 +78,10 @@ struct OpenRouterClient {
                   temperature: Double,
                   allowReasoning: Bool = false,
                   paragraphMode: Bool = false) async throws -> Generation {
-        let digestJSON = String(
-            data: try Self.digestEncoder.encode(digest), encoding: .utf8) ?? "{}"
+        // 0041 — the three-layer markdown document: fenced numbers JSON, reach
+        // log table, reflection transcripts. Still data, still its own turn,
+        // never interpolated into the instructions (0038 injection posture).
+        let document = DigestDocument.render(digest)
         let system = paragraphMode
             ? systemPrompt + "\n" + ReviewPrompt.paragraphInstruction
             : systemPrompt
@@ -88,9 +90,7 @@ struct OpenRouterClient {
             "model": model.id,
             "messages": [
                 ["role": "system", "content": system],
-                // The digest is data. It rides in its own user turn and is never
-                // interpolated into the instructions (0038 injection posture).
-                ["role": "user", "content": digestJSON],
+                ["role": "user", "content": document],
             ],
             "response_format": Self.reviewSchema,
             "provider": ["require_parameters": true],
