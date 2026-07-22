@@ -31,6 +31,8 @@ struct ModelLabView: View {
     @State private var cards: [LabCard] = []
     @State private var ratingIndex = 0
     @State private var runNote: String?
+    /// The digest behind the current run, for the week-at-a-glance strip.
+    @State private var runDigest: WeeklyDigest?
 
     var body: some View {
         Form {
@@ -135,6 +137,11 @@ struct ModelLabView: View {
     // MARK: - Rating (blind)
 
     @ViewBuilder private var ratingSections: some View {
+        if let digest = runDigest {
+            // The week the reviews describe, at a glance. Doubles as the
+            // grounding reference while scoring the Grounded axis.
+            Section("The week") { WeekStrip(digest: digest) }
+        }
         if ratingIndex < cards.count {
             let card = cards[ratingIndex]
             Section("Review \(ratingIndex + 1) of \(cards.count)") {
@@ -159,6 +166,9 @@ struct ModelLabView: View {
     // MARK: - Revealed
 
     @ViewBuilder private var revealedSections: some View {
+        if let digest = runDigest {
+            Section("The week") { WeekStrip(digest: digest) }
+        }
         ForEach(cards) { card in
             Section {
                 ReviewCardBody(review: card.review)
@@ -221,6 +231,7 @@ struct ModelLabView: View {
             runNote = "Below the evidence floor (\(digest.totalReaches) reaches). No review this week, and that is the correct output."
             return
         }
+        runDigest = digest
         phase = .running
         let client = OpenRouterClient(apiKey: apiKey)
         let prompt = ReviewPrompt.text(version: promptVersion)
@@ -332,33 +343,125 @@ private struct LabCard: Identifiable {
 private struct ReviewCardBody: View {
     let review: WeeklyReview
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(review.headline).font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(emphasizingNumbers(review.headline))
+                .font(.title3.weight(.semibold))
             if let paragraph = review.paragraph, !paragraph.isEmpty {
-                Text(paragraph)
+                Text(emphasizingNumbers(paragraph))
             }
             if !review.changed.isEmpty {
-                LabeledLines(title: "Changed", lines: review.changed)
+                IconLines(icon: "arrow.up.arrow.down", title: "Changed",
+                          tint: .orange, lines: review.changed)
             }
             if !review.steady.isEmpty {
-                LabeledLines(title: "Steady", lines: review.steady)
+                IconLines(icon: "equal", title: "Steady",
+                          tint: .teal, lines: review.steady)
             }
             if !review.noticing.isEmpty {
-                Text(review.noticing).italic()
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "eye")
+                        .font(.caption).foregroundStyle(.indigo)
+                    Text(emphasizingNumbers(review.noticing)).italic()
+                }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 }
 
-private struct LabeledLines: View {
+/// A tinted marker + label, then the lines with their numbers popped bold.
+private struct IconLines: View {
+    let icon: String
     let title: String
+    let tint: Color
     let lines: [String]
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased()).font(.caption2).foregroundStyle(.secondary)
-            ForEach(lines, id: \.self) { Text($0).font(.subheadline) }
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title.uppercased(), systemImage: icon)
+                .font(.caption2.weight(.semibold)).foregroundStyle(tint)
+            ForEach(lines, id: \.self) {
+                Text(emphasizingNumbers($0)).font(.subheadline)
+            }
         }
+    }
+}
+
+/// Bolds numbers (and "9pm"-style times) inside a sentence, so the data the
+/// review is grounded in pops out of the prose. Uses presentation intent, not
+/// a font, so each line keeps its own text style.
+private func emphasizingNumbers(_ s: String) -> AttributedString {
+    var out = AttributedString()
+    var rest = s.startIndex
+    for range in s.ranges(of: /\d+(?:am|pm)?/) {
+        if rest < range.lowerBound {
+            out += AttributedString(String(s[rest..<range.lowerBound]))
+        }
+        var number = AttributedString(String(s[range]))
+        number.inlinePresentationIntent = .stronglyEmphasized
+        out += number
+        rest = range.upperBound
+    }
+    if rest < s.endIndex { out += AttributedString(String(s[rest...])) }
+    return out
+}
+
+/// The digest behind the run, humanized: one chip per app (symbol, reaches,
+/// trend arrow parsed from the pre-formatted comparison) and the hour-of-day
+/// shape of the week. Everything here is fixture data, so it is also the
+/// reference sheet for scoring Grounded.
+private struct WeekStrip: View {
+    let digest: WeeklyDigest
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(digest.apps, id: \.app) { AppChip(app: $0) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Sparkline(values: digest.hourHistogram, height: 26, tint: .secondary)
+                HStack {
+                    Text("12am"); Spacer(); Text("noon"); Spacer(); Text("11pm")
+                }
+                .font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct AppChip: View {
+    let app: WeeklyDigest.AppWeek
+
+    /// Known apps get their SchemeRegistry symbol; anything else a generic tile.
+    private var symbol: String {
+        SchemeRegistry.known
+            .first { $0.name.caseInsensitiveCompare(app.app) == .orderedSame }?
+            .symbol ?? "square.grid.2x2"
+    }
+
+    /// Parsed from the pre-formatted comparison, the same string the model
+    /// sees, so the chip can never disagree with the digest.
+    private var trend: (name: String, color: Color)? {
+        guard let comparison = app.comparison else { return nil }
+        if comparison.contains("up from") { return ("arrow.up.right", .orange) }
+        if comparison.contains("down from") { return ("arrow.down.right", .teal) }
+        return ("equal", .secondary)
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.caption)
+            Text(app.app).font(.caption.weight(.medium))
+            Text("\(app.reaches)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            if let trend {
+                Image(systemName: trend.name).font(.caption2).foregroundStyle(trend.color)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.fill.tertiary, in: Capsule())
     }
 }
 
