@@ -13,6 +13,7 @@ struct ModelLabView: View {
     @State private var apiKey = KeychainItem.get(keychainKey) ?? ""
     @State private var catalog: [OpenRouterClient.Model] = []
     @State private var catalogError: String?
+    @State private var isLoadingCatalog = false
     @State private var selectedModels: Set<String> = []
     @State private var fixtureName = DigestFixtures.names[0]
     @State private var promptVersion = ReviewPrompt.current
@@ -51,7 +52,14 @@ struct ModelLabView: View {
                     // Keychain, never UserDefaults: this is a credential (0040).
                     new.isEmpty ? KeychainItem.delete(Self.keychainKey)
                                 : KeychainItem.set(new, for: Self.keychainKey)
+                    // A pasted key arrives as one change; fetch right away.
+                    // (Typed keys land via onSubmit or the Load button instead,
+                    // so we don't fire a request per keystroke.)
+                    if new.hasPrefix("sk-or-"), new.count > 20 {
+                        Task { await loadCatalog() }
+                    }
                 }
+                .onSubmit { Task { await loadCatalog() } }
         } header: { Text("Key") } footer: {
             Text("Your own key, stored in the Keychain on this device only. The lab runs on fixture data, never on your real history.")
         }
@@ -63,12 +71,17 @@ struct ModelLabView: View {
         }
 
         Section {
-            if let err = catalogError {
+            if isLoadingCatalog {
+                ProgressView("Loading catalog…")
+            } else if let err = catalogError {
                 Text(err).foregroundStyle(.secondary)
                 Button("Retry") { Task { await loadCatalog() } }
             } else if catalog.isEmpty {
-                Text(apiKey.isEmpty ? "Enter a key to load the catalog." : "Loading catalog…")
-                    .foregroundStyle(.secondary)
+                if apiKey.isEmpty {
+                    Text("Enter a key to load the catalog.").foregroundStyle(.secondary)
+                } else {
+                    Button("Load models") { Task { await loadCatalog() } }
+                }
             } else {
                 ForEach(catalog) { model in
                     Button {
@@ -168,12 +181,14 @@ struct ModelLabView: View {
     // MARK: - Actions
 
     private func loadCatalog() async {
-        guard !apiKey.isEmpty, catalog.isEmpty else { return }
+        guard !apiKey.isEmpty, catalog.isEmpty, !isLoadingCatalog else { return }
+        isLoadingCatalog = true
+        defer { isLoadingCatalog = false }
         do {
             let all = try await OpenRouterClient(apiKey: apiKey).models()
             catalog = all.filter(\.supportsStructuredOutputs)
                 .sorted { $0.completionPricePerToken < $1.completionPricePerToken }
-            catalogError = nil
+            catalogError = catalog.isEmpty ? "Catalog loaded but no structured-output models found." : nil
         } catch {
             catalogError = "Catalog failed: \(error)"
         }
