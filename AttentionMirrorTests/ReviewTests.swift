@@ -11,7 +11,27 @@ final class ReviewTests: XCTestCase {
     func testAllFixturesLoad() throws {
         let all = try DigestFixtures.all()
         XCTAssertEqual(all.count, DigestFixtures.names.count)
-        XCTAssertEqual(all.count, 10, "nine scenarios (steady pair is two files) + chip-only-week (0041)")
+        XCTAssertEqual(all.count, 13, "the structured ten + the freeform family (one question, spoken answers)")
+    }
+
+    func testFreeformFixturesModelTheSimplifiedApp() throws {
+        for name in ["freeform-week", "freeform-terse-week", "freeform-essay-week"] {
+            let digest = try DigestFixtures.load(name)
+            for app in digest.apps {
+                XCTAssertNil(app.topReason,
+                             "\(name): the taxonomy is gone; there is no canonical reason to aggregate")
+            }
+            XCTAssertFalse((digest.reachLog ?? []).isEmpty, name)
+            XCTAssertFalse((digest.reflections ?? []).isEmpty, name)
+            for block in digest.reflections ?? [] {
+                XCTAssertTrue(block.contains("Q: Why are you opening"),
+                              "\(name): one question, always the same shape")
+            }
+        }
+        // The essay week is the point: real spoken rambles, not chip taps.
+        let essays = try DigestFixtures.load("freeform-essay-week").reflections ?? []
+        XCTAssertTrue(essays.contains { $0.count > 800 },
+                      "at least one answer must be essay-length, because users will be")
     }
 
     func testFixturesAreInternallyConsistent() throws {
@@ -143,6 +163,19 @@ final class ReviewTests: XCTestCase {
                                  ReflectionSelector.maxPerApp)
         let dates = kept.map(\.startedAt)
         XCTAssertEqual(dates, dates.sorted(), "document order is chronological")
+    }
+
+    func testSelectorKeepsEssayAnswersAndTrimsOnlyMarathons() {
+        let essay = String(repeating: "and then I kept scrolling ", count: 40)   // ~1,040 chars
+        let marathon = String(repeating: "x", count: 3_000)
+        var t = thread(app: "Reddit", userText: essay)
+        t.turns.append((isUser: true, text: marathon, isSensitive: false, isProbe: false))
+        let block = ReflectionSelector.renderBlock(t)
+        XCTAssertTrue(block.contains(essay.trimmingCharacters(in: .whitespaces)),
+                      "a real spoken essay survives rendering untrimmed")
+        XCTAssertFalse(block.contains(marathon),
+                       "a marathon is capped at maxAnswerChars")
+        XCTAssertTrue(block.contains(String(repeating: "x", count: ReflectionSelector.maxAnswerChars)))
     }
 
     func testSelectorRenderBlockShape() {
@@ -290,5 +323,14 @@ final class ReviewTests: XCTestCase {
                       "v4 invites verbatim quotes from the week's own words")
         XCTAssertTrue(v4.contains("never about the person"),
                       "v4 keeps v3's safety line")
+        let v5 = ReviewPrompt.text(version: "v5")
+        XCTAssertTrue(v5.contains("Your real job is the threads"),
+                      "v5 makes thematic aggregation the model's job (freeform pivot)")
+        XCTAssertTrue(v5.contains("Rough quantifiers are yours"),
+                      "v5 allows hedged quantities for themes")
+        XCTAssertTrue(v5.contains("verbatim in the Numbers block"),
+                      "v5 keeps exact numbers Numbers-block-only")
+        XCTAssertTrue(v5.contains("never about the person"),
+                      "v5 keeps the safety line")
     }
 }

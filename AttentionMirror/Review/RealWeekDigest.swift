@@ -47,7 +47,11 @@ enum RealWeekDigest {
     private static func logRow(_ a: Attempt) -> String {
         let day = format(a.startedAt, "EEE")
         let time = format(a.startedAt, "h:mma").lowercased()
-        let reason = a.reasonLabel?.lowercased() ?? a.canonicalKey ?? "no reason given"
+        // Freeform answers can run to essays; the log carries an excerpt and
+        // the full text rides in the reflections layer.
+        var reason = a.reasonLabel?.lowercased() ?? a.canonicalKey ?? "no reason given"
+        if reason.count > 60 { reason = String(reason.prefix(57)) + "..." }
+        reason = reason.replacingOccurrences(of: " | ", with: " / ")   // keep the row parsable
         var outcome = Outcome.allOpens.contains(a.outcome) ? "opened" : "walked away"
         if a.secondsToDecide >= 30 {
             outcome += ", after \(Int(a.secondsToDecide))s of deciding"

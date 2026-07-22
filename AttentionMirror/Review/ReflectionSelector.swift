@@ -8,7 +8,12 @@ enum ReflectionSelector {
     static let maxSessions = 8
     static let maxPerApp = 3
     static let maxTurns = 12
-    static let maxTurnChars = 200
+    /// Questions are app-authored and short; answers are the user's spoken
+    /// words and can run to essays, which are exactly the material the model
+    /// aggregates (the freeform pivot). A two minute ramble is ~1,800 chars;
+    /// cap above it so real essays survive, and only true marathons trim.
+    static let maxQuestionChars = 200
+    static let maxAnswerChars = 2_000
 
     /// One session's raw material, already joined from ChatMessage rows.
     struct Thread {
@@ -51,7 +56,8 @@ enum ReflectionSelector {
         df.dateFormat = "EEE h:mma"
         var out = "### \(thread.appName), \(df.string(from: thread.startedAt).lowercased())\n"
         for turn in thread.turns.prefix(maxTurns) {
-            let text = String(turn.text.prefix(maxTurnChars))
+            let cap = turn.isUser ? maxAnswerChars : maxQuestionChars
+            let text = String(turn.text.prefix(cap))
             if turn.isProbe { out += "(\(text))\n" }
             else { out += (turn.isUser ? "A: " : "Q: ") + text + "\n" }
         }
