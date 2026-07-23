@@ -94,7 +94,7 @@ struct OpenRouterClient {
             ],
             "response_format": Self.reviewSchema,
             "provider": ["require_parameters": true],
-            "max_tokens": 500,
+            "max_tokens": 900,   // ~200 words of review + JSON overhead, with margin
             "temperature": temperature,
             "usage": ["include": true],
         ]

@@ -28,7 +28,10 @@ enum ReviewLint {
     /// love them more than any human does, so a prompt line is not enough.
     static let emDash: Character = "\u{2014}"
 
-    static let maxWords = 130
+    /// v5 asks for 150 to 200 words on a rich week; the lint allows headroom
+    /// above the prompt's ceiling before flagging, since the cap is editorial
+    /// rather than structural.
+    static let maxWords = 230
 
     static func check(_ review: WeeklyReview, against digest: WeeklyDigest) -> Verdict {
         var v = Verdict()
