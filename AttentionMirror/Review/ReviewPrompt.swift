@@ -22,7 +22,7 @@ enum ReviewPrompt {
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).
     static let paragraphInstruction =
-        "For this review, write one plain paragraph of at most 100 words in " +
+        "For this review, write one plain paragraph of at most 180 words in " +
         "the paragraph field, and leave headline, changed, steady and " +
         "noticing as empty strings and empty arrays."
 
