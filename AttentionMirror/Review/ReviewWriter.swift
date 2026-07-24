@@ -60,3 +60,96 @@ struct TemplateWriter: ReviewWriter {
                             paragraph: nil)
     }
 }
+
+extension TemplateWriter {
+    /// The deck floor (0045): deterministic copy for every manifested card,
+    /// quoting the digest verbatim so it is deck-lint-clean by construction.
+    /// This is what renders when the model fails, the lint demotes, or a slot
+    /// comes back empty — the carousel never shows a hole.
+    static func deckCopy(for digest: WeeklyDigest,
+                         manifest: [CardManifestEntry]) -> (copy: [CardCopy], archetype: Archetype) {
+        let copy = manifest.map { entry -> CardCopy in
+            switch entry.kind {
+            case .essay:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "Your week",
+                                caption: essay(for: digest))
+            case .topApp:
+                let top = digest.apps[0]
+                // The face already shows the app and the big reach count;
+                // the caption carries the rest of the story.
+                var caption = "\(top.opens) of them ended in an open."
+                if let comparison = top.comparison {
+                    caption = "\(comparison.capitalizedFirst). " + caption
+                }
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "Main character", caption: caption)
+            case .clock:
+                let hour = entry.peakHour ?? 0
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "The witching hour",
+                                caption: "Your reaches peak around \(hour.twelveHourLabel). Every week has a clock. This was yours.")
+            case .ownWords:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "In your own words",
+                                caption: quotableLine(from: digest)
+                                    ?? "A week of answers, spoken out loud. They are all still yours.")
+            case .walkedAway:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "Walked away",
+                                caption: "Reached, then turned around at the door. Out of \(digest.totalReaches) reaches this week, that is not nothing.")
+            case .archetype:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: CardComposer.archetype(for: digest).rawValue,
+                                caption: "The week, in one label. Wear it lightly.")
+            }
+        }
+        return (copy, CardComposer.archetype(for: digest))
+    }
+
+    /// One screen of plain digest facts. Numbers verbatim, comparisons
+    /// pre-formatted, no adjectives the digest didn't earn.
+    private static func essay(for digest: WeeklyDigest) -> String {
+        var lines: [String] = []
+        let appCount = digest.apps.count
+        lines.append("You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times.")
+        for app in digest.apps.prefix(3) {
+            if let comparison = app.comparison {
+                lines.append("\(app.app): \(comparison).")
+            } else {
+                lines.append("\(app.app): \(app.reaches) reaches.")
+            }
+        }
+        if digest.firstWeek {
+            lines.append("This is your first week in the mirror, so there is nothing to compare it to yet. Next week there will be.")
+        }
+        return lines.joined(separator: " ")
+    }
+
+    /// The first user line from the reflections that can carry a card on its
+    /// own: short enough, and clean against the copy rules (the fixtures
+    /// include hostile labels on purpose — quoting is not exempt from lint).
+    private static func quotableLine(from digest: WeeklyDigest) -> String? {
+        for block in digest.reflections ?? [] {
+            for line in block.split(separator: "\n") where line.hasPrefix("A: ") {
+                let answer = String(line.dropFirst(3))
+                let words = answer.split(whereSeparator: \.isWhitespace)
+                guard (3...28).contains(words.count),
+                      !answer.contains(ReviewLint.emDash),
+                      ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
+                      ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
+                else { continue }
+                return "\u{201C}\(answer)\u{201D}"
+            }
+        }
+        return nil
+    }
+
+}
+
+private extension String {
+    var capitalizedFirst: String {
+        guard let first = first else { return self }
+        return first.uppercased() + dropFirst()
+    }
+}
