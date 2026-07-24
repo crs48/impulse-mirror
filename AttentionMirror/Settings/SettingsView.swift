@@ -28,16 +28,7 @@ struct SettingsView: View {
                     Text("Choose which apps and websites prompt a reflection. Untracking keeps your history.")
                 }
 
-                Section {
-                    NavigationLink {
-                        HarnessSettingsView()
-                    } label: { Label("Pull-out harness", systemImage: "figure.climbing") }
-                } footer: {
-                    Text("Set a timer when you open an app, and get a gentle nudge to come up for air. Off until you turn it on.")
-                }
-
-                // 0035 — pause interceptions globally; same presets as the zzz
-                // buttons in the chat header and home toolbar.
+                // 0035 — pause interceptions globally; same presets as the home toolbar.
                 Section {
                     if let until = pause.until {
                         Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")

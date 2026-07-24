@@ -35,8 +35,6 @@ targets:
     sources:
       - path: AttentionMirror
     dependencies:
-      - target: HarnessWidget
-        embed: true
       - target: AttentionMirrorShare
         embed: true
       - target: AttentionMirrorWebExt
@@ -247,27 +245,3 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.web-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
-
-  # 0029 — the widget extension exists only to host the harness Live Activity
-  # (a Live Activity's ActivityConfiguration can't live in the app target). It
-  # shares HarnessActivityAttributes.swift with the app.
-  HarnessWidget:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: HarnessWidget
-      - path: AttentionMirror/Harness/HarnessActivityAttributes.swift
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.HarnessWidget
-        INFOPLIST_KEY_CFBundleDisplayName: Harness
-        TARGETED_DEVICE_FAMILY: "1"
-    info:
-      path: HarnessWidget/Info.plist
-      properties:
-        CFBundleDisplayName: Harness
-        # Must match the app's version strings exactly (ITMS-90473).
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension

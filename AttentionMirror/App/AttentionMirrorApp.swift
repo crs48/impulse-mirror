@@ -6,7 +6,6 @@ import UserNotifications
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @State private var checkInRouter = CheckInRouter.shared
-    @State private var harnessRouter = HarnessRouter.shared
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
@@ -28,8 +27,6 @@ struct AttentionMirrorApp: App {
             TargetsListView()
                 .task {
                     UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
-                    HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
-                    HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
                     WebIngest.run()                              // 0033 — captures, visit slices, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
@@ -112,14 +109,8 @@ struct AttentionMirrorApp: App {
                     CheckInView(item: pending.item) { checkInRouter.clear() }
                         .presentationDetents([.medium])
                 }
-                // 0029 — a tapped pull-out lands on the decompress screen. (Onboarding
-                // is disabled on this branch, so no intro-cover gating is needed.)
-                .fullScreenCover(item: $harnessRouter.pending) { pending in
-                    DecompressView(pending: pending) { harnessRouter.clear() }
-                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        HarnessScheduler.reconcileExpired()
                         // 0033 — fold the extensions' App Group droppings into
                         // SwiftData: share-sheet captures and Safari visit slices.
                         WebIngest.run()

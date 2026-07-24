@@ -10,9 +10,8 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Query private var allAttempts: [Attempt]
-    @Query private var harnessSessions: [HarnessSession]
     // The journal is the source of the user's words (0012) — every reflection surface
-    // writes here, so the quick screen's typed/spoken entries show up, not just chat.
+    // writes here, so the quick screen's typed/spoken entries show up.
     @Query(sort: \JournalEntry.createdAt, order: .reverse) private var allEntries: [JournalEntry]
     @State private var unlocked = false
 
@@ -20,7 +19,6 @@ struct MirrorView: View {
         self.target = target
         let id = target.id
         _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
-        _harnessSessions = Query(filter: #Predicate { $0.targetId == id })
     }
 
     // MARK: derived
@@ -222,12 +220,6 @@ struct MirrorView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
-                }
-            }
-
-            if !harnessSessions.isEmpty {
-                Section("Pull-out harness") {
-                    HarnessAdherenceCard(sessions: harnessSessions)
                 }
             }
 

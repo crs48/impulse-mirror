@@ -96,15 +96,11 @@ decide(target):
 - **`DeepLinkEcho` is deleted outright.** Its only job was suppressing our own
   deep-link's echo so it wouldn't double-count against `opened` — but there is no
   `opened` row here; the echo firing simply *is* the resolving `cooldown` open we
-  want. And the "must link to an interception" rule above handles every other
-  self-open (test-scheme, and the harness "go back in") for free — they have no
-  interception, so they're never recorded. Nothing left for it to do.
-- Those self-opens still keep `RetriggerGuard.stampAny` so testing/returning doesn't
-  *pop a reflection* — that's UI suppression, not counting.
-- **Neighbor to check:** the harness "go back in" (`DecompressView`) is the same
-  no-interception self-open, so it won't be recorded as an open under this rule.
-  Decide during build whether harness returns should count; if so, record them
-  explicitly rather than reviving an echo window.
+  want. And the "must link to an interception" rule above handles the "test this
+  scheme" self-open for free — it has no interception, so it's never recorded.
+  Nothing left for it to do.
+- "Test this scheme" still keeps `RetriggerGuard.stampAny` so testing doesn't *pop a
+  reflection* — that's UI suppression, not counting.
 
 ## Scenarios
 
@@ -164,8 +160,8 @@ migration plan is needed — delete/reinstall on the schema bump.
 2. **Open `kind` (`cooldown` | `paused`) stays explicit and stamped**, because pause
    has no other historical record. No inside/outside flag — dropped.
 3. **`DeepLinkEcho` is deleted entirely.** A `cooldown` open only exists if it links
-   to a real interception; self-opens with no interception (test-scheme, harness
-   return) are simply not recorded, so there's nothing left to suppress.
+   to a real interception; the "test this scheme" self-open has none, so it's simply
+   not recorded — nothing left to suppress.
 
 *(Dropped along the way: the "in-window re-fire ambiguity" question — during cooldown
 we let firings slide, so any in-window firing means the app opened; nothing to decide.)*
@@ -184,8 +180,8 @@ cross-process linking, and the counting math still need device + unit-test runs)
 - [x] Record every silent firing as an `open` row (`SilentOpen`); `outcome`
       `cooldown`|`paused`; set `resolves`.
 - [x] Only record a `cooldown` open when it links to a recent interception; drop
-      unlinked in-window firings (test-scheme, harness return).
-- [x] Delete `DeepLinkEcho` outright; test-return / harness keep only
+      unlinked in-window firings (the test-scheme self-open).
+- [x] Delete `DeepLinkEcho` outright; test-return keeps only
       `RetriggerGuard.stampAny` (UI suppression).
 - [x] Interception rows carry no open verdict; `saveContent` writes words only.
 - [x] `MirrorStats.reaches` = interceptions + paused (manual counts only if
@@ -195,6 +191,5 @@ Still to do:
 
 - [ ] **Surface it in the UI** — the mirror shows reaches only; add opens and the
       reflected×went-in 2×2. Present "put down" as "reflected, didn't continue here."
-- [ ] **Decide harness returns** — currently not recorded as opens.
 - [ ] **Reset the dev store** on next device launch (schema bump).
 - [ ] **Device + unit-test verification** of the loop and the counts.
