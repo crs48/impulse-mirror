@@ -122,13 +122,21 @@ struct OpenRouterClient {
         // hard routing constraint, and the catalog's supported_parameters is a
         // UNION across a model's providers, so demanding structured_outputs AND
         // reasoning control can empty the endpoint set (404 "No endpoints
-        // found"). Relax stepwise, always keeping the strict schema: first drop
-        // the reasoning field, then stop requiring parameter support at all.
+        // found"). Relax stepwise, always keeping the strict schema: reasoning
+        // explicitly OFF (a truncated think retries with the whole cap — just
+        // removing the key would only revert to the provider default, which
+        // for reasoning-by-default models is not off), then no reasoning
+        // field at all (for endpoints that 400 on the disable, e.g. Grok's
+        // "Reasoning is mandatory"), then stop requiring parameter support.
         var attempts: [[String: Any]] = [body]
-        if body["reasoning"] != nil {
+        if allowReasoning {
             var b = body
-            b.removeValue(forKey: "reasoning")
+            b["reasoning"] = ["enabled": false]
             attempts.append(b)
+        }
+        if var keyless = attempts.last {
+            keyless.removeValue(forKey: "reasoning")
+            attempts.append(keyless)
         }
         if var last = attempts.last {
             last.removeValue(forKey: "provider")
