@@ -32,6 +32,13 @@ Three concrete gaps:
    leaves no budget for thinking even when it is allowed. Thematic
    aggregation across ~8K tokens of logs, transcripts, and history is
    exactly the kind of synthesis that benefits from a thinking budget.
+4. **The lab can only judge one week at a time.** A run is one digest ×
+   N models; ratings are per-card. But the property the saga exists to
+   test — does the review *progress*, narrating continuity instead of
+   rediscovering week 1's observation in week 4 — is only visible when
+   you read a model's four weeks in sequence. The lab needs a mode that
+   runs the whole saga per model and presents each model's four reviews
+   as one swipeable arc.
 
 ## Executive Summary
 
@@ -65,6 +72,18 @@ Three concrete gaps:
   models that reject the parameter; it needs one extra rung. Cost stays
   in fractions of a cent per run because reasoning tokens are billed as
   completion tokens and `usage.cost` is already accounted.
+- **Add a saga run to the lab: 4 jobs per model, one arc per model.**
+  Selecting "Saga" in the fixture picker runs weeks 1–4 for every
+  selected model and presents the results as swipeable four-week
+  carousels — one arc per (still-anonymous) model — so progression is
+  judged the way users will experience it: week over week, not week by
+  week. The mode's key switch is **chained vs static memory**: chained
+  (the default) feeds each model's *own* week-N review back as week
+  N+1's past-review notes — the production memory loop running live in
+  the lab, self-imitation drift included — while static keeps the
+  fixtures' hand-baked `pastReviews` so every model sees identical
+  input, for controlled prompt A/Bs. Rating gains one per-arc question
+  on top of the per-card flow.
 - **Everything lands in the lab first.** No production code path changes;
   `RealWeekDigest` grows nothing here (that is 0042's implementation).
   This exploration is the *fixture and default* side: give the model the
@@ -260,6 +279,36 @@ summary quality (see External Research), and a review is closer to an
 essay than a proof. The default flips; the A/B stays. If reasoning-on
 cards rate *worse* on voice, the lab will say so within one session.
 
+### Where week N+1's past reviews come from in a saga run
+
+| Option | Verdict |
+|---|---|
+| **Chained: each model's own week-N output, rendered as note lines** | **Default** — this *is* the production loop (0042's diagram, run live); tests continuity and self-imitation drift for real; weeks run sequentially per model, models in parallel |
+| **Static: the fixtures' hand-baked `pastReviews`** | **Kept as a toggle** — every model sees byte-identical input, so cross-model and prompt A/Bs stay controlled; weeks could even run in parallel |
+| Chained across models (model A's output feeds model B) | Meaningless — no production analog, poisons every comparison |
+
+Chained is the honest answer to "how will this look week over week":
+after week 1 each model is living with its own past, exactly as it
+would in production. The price is comparability — from week 2 onward,
+models diverge in input — which is what the static toggle is for. The
+chained mode needs one new pure function, `pastReviewNote(from:
+WeeklyReview, weekEnding: String) -> String`, rendering the same note
+format the fixtures carry (and that 0042's `StoredReview.noteLine`
+must later match) — headline + noticing + up to two bullets.
+
+### How a saga arc gets rated
+
+| Option | Verdict |
+|---|---|
+| **Per-card flow as today, ordered week 1→4 within each model, plus one per-arc rating at the end of each arc** | **Yes** — the rater *experiences* the progression, then answers the arc question while it is fresh |
+| Only per-arc ratings (skip per-card) | Loses the per-week axes (Grounded, Voice) that catch regressions the arc view hides |
+| Interleave weeks across models (all week 1s, then all week 2s) | Destroys the progression experience the mode exists to create |
+
+The per-arc rating is one 1–5 score, **Arc**: *"Read in order, do the
+four reviews progress — continuity narrated, reversals called out, no
+rediscoveries?"* — plus the existing free-text note. Ratings export
+gains `weekName` and `arcScore` columns.
+
 ### Where the saga sits in the fixture list
 
 Keep the existing 13 fixtures untouched — they test edge cases the saga
@@ -304,6 +353,47 @@ Build in four steps, each independently landable:
    (instead of merely omitting the disable), `max_tokens` → 4,000; the
    relaxation ladder gains the "drop reasoning" rung it already has,
    now exercised from the other direction.
+5. **The saga run in the lab.** The fixture picker gains a "Saga — all
+   four weeks" entry. Selecting it changes the run shape from
+   `models × 1 digest` to `models × 4 weeks`:
+
+   - **Run.** For each selected model, weeks execute in order 1→4
+     (sequential because chained memory depends on the prior week's
+     output); different models run concurrently, as today. The
+     template floor rides along as a fifth anonymous arc. Progress
+     reads "Asking 3 models × 4 weeks…" with a per-job tick. A failed
+     week does not sink the arc: the card shows the error (as lab
+     cards already do) and the next week falls back to the fixture's
+     static `pastReviews` for its memory.
+   - **Memory.** Chained by default: before week N+1 runs, the model's
+     week-N review is rendered by `pastReviewNote` and *prepended* to
+     the fixture's older notes (so week 3 sees [own week 2, fixture
+     week 1] and week 4 sees [own 3, own 2, fixture 1]). The "Static
+     memory" toggle reverts to the fixtures' hand-baked notes.
+   - **Rate.** Cards present blind, grouped by anonymous model, weeks
+     in order — swipe through Model A's week 1→4, answer the one Arc
+     question, continue to Model B. Per-card axes unchanged.
+   - **Reveal.** The revealed screen becomes a vertical list of named
+     models, each row a horizontally paged carousel of its four weeks
+     (reusing `ReviewCardBody`), with the week strip above each page —
+     the stitched feed: the whole saga, every model, one screen.
+
+   ```mermaid
+   sequenceDiagram
+     participant Lab as ModelLabView (saga run)
+     participant M as Model (one of N, concurrent)
+     Note over Lab: chained memory (default)
+     Lab->>M: week 1 doc (fixture pastReviews: none yet)
+     M-->>Lab: review W1
+     Lab->>Lab: pastReviewNote(W1)
+     Lab->>M: week 2 doc (own W1 + fixture Jun 28 note)
+     M-->>Lab: review W2
+     Lab->>M: week 3 doc (own W2, own W1, …)
+     M-->>Lab: review W3
+     Lab->>M: week 4 doc (own W3, W2, W1)
+     M-->>Lab: review W4
+     Note over Lab: 4 cards → one swipeable arc,<br/>rated per-card + one Arc score
+   ```
 
 ```mermaid
 sequenceDiagram
@@ -423,6 +513,22 @@ week-3 lab card — headline, theme, and one bullet each):
   third week running" requires either a trend note (0042's answer,
   adopted here) or ordinal-free phrasing. The consistency test enforces
   that whatever numerals appear are quotable.
+- **Saga runs are slower and chattier.** Four sequential calls per
+  model (chained memory forbids intra-model parallelism) puts a
+  reasoning-on saga at roughly 2–4 minutes wall clock for three models,
+  and 16 generations per session instead of 4. Cost stays under ~$0.60
+  even on the priciest lab model; the progress ticker and per-week
+  failure containment keep it tolerable. If it drags, static-memory
+  mode can parallelize weeks as a fast path.
+- **Rating fatigue.** 16 blind cards + 4 arc questions is a longer
+  session than today's 4 cards. Mitigation: the existing Skip control
+  works per card, and skipping straight to an arc's last week before
+  the Arc question is legitimate skimming.
+- **Chained divergence complicates attribution.** In chained mode a
+  weak week 4 may be downstream of the model's own weak week 2, not of
+  the prompt. That is realistic (production has the same property) but
+  means prompt A/Bs should run in static mode — the toggle exists
+  precisely for this.
 - **Open: does 0045's card manifest change what a "showcase" week needs?**
   If the card composer gates cards on thresholds (e.g. ≥3 walk-aways for
   a resistance card), week 4's numbers should be tuned to clear them.
@@ -447,6 +553,15 @@ week-3 lab card — headline, theme, and one bullet each):
 - [ ] Lab run; `saga-week-4.json` — showcase (Jul 19), ~70-row log, 3 past reviews, 3 history rows, trend notes, one contradicted past thread, material for every 0045 card type
 - [ ] `DigestFixtures.names` gains the four; lab picker gains section grouping
 
+**Lab: the saga run**
+- [ ] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, format-identical to the fixtures' notes (and to 0042's future `StoredReview.noteLine`)
+- [ ] Fixture picker gains "Saga — all four weeks"; run shape becomes models × 4 weeks, weeks sequential per model, models concurrent, template floor included
+- [ ] Chained memory default (own reviews prepended to older fixture notes) + "Static memory" toggle; failed week falls back to fixture notes for the next week
+- [ ] Progress UI: per-job ticker ("model 2 of 3 · week 3 of 4")
+- [ ] Rating flow: cards grouped by anonymous model in week order; one Arc score (1–5) per model after its week 4
+- [ ] Reveal: per-model horizontal carousel of the four weeks (reuse `ReviewCardBody` + week strip), models stacked vertically
+- [ ] Ratings export gains `weekName`, `memoryMode`, and `arcScore` columns
+
 **Reasoning defaults**
 - [ ] `ModelLabView.allowReasoning` defaults `true`
 - [ ] `OpenRouterClient.generate`: `reasoning: {"effort": "medium"}` when allowed, `max_tokens: 4000`; relaxation ladder unchanged
@@ -466,6 +581,10 @@ week-3 lab card — headline, theme, and one bullet each):
 - [ ] Reasoning-on runs succeed across providers that reject reasoning control (relaxation ladder observed working)
 - [ ] Per-generation cost with reasoning stays under $0.05 on the priciest lab model (lab cost display)
 - [ ] A 0045-style card manifest (when it lands) finds material for every card type in `saga-week-4`
+- [ ] A chained saga run completes for 3 models with one deliberately failing week; the arc renders 3 good cards + 1 error card and later weeks used the fixture fallback (lab, manual)
+- [ ] Chained week 4 documents contain the model's own week-3 headline, verified in the payload preview / request log (lab, manual)
+- [ ] Chained vs static A/B on one model: chained arcs score ≥ static on Arc without losing per-card Fresh (lab session)
+- [ ] `pastReviewNote` output round-trips: a note it renders passes the fixture numeral-subset check against the digest it will ride in (test)
 
 ## References
 
