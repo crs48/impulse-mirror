@@ -1,0 +1,38 @@
+import Foundation
+
+/// The system prompts, versioned in their filenames (0040):
+/// `Prompts/review-prompt-vN.txt`. Every lab rating records the version it
+/// ran against, so prompt regressions are attributable.
+/// - v1: the neutral baseline.
+/// - v2: v1, but `noticing` may close as a quiet question.
+/// - v3: the playful one. Dry wit and editorializing about the situation
+///   (apps, hours, arithmetic), never about the person; grounding rules
+///   identical, "a joke is never worth a wrong number".
+/// - v4: v3's voice + the two-truth-tier rule (0041): counts only from the
+///   Numbers block; the reach log and reflections may yield qualitative
+///   observations and short verbatim quotes, never statistics.
+/// - v5: the freeform pivot. One question, spoken freeform answers, no
+///   taxonomy: thematic aggregation is now the model's *job* (find the
+///   threads, name them in their words), with rough quantifiers allowed
+///   and exact numbers still Numbers-block-only.
+enum ReviewPrompt {
+    static let versions = ["v1", "v2", "v3", "v4", "v5"]
+    static let current = "v5"
+
+    /// Appended to the system prompt when the lab runs the paragraph arm of
+    /// the sections-vs-paragraph A/B (0040).
+    static let paragraphInstruction =
+        "For this review, write one plain paragraph of at most 180 words in " +
+        "the paragraph field, and leave headline, changed, steady and " +
+        "noticing as empty strings and empty arrays."
+
+    static func text(version: String) -> String {
+        guard let url = DigestFixtures.bundle
+                .url(forResource: "review-prompt-\(version)", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            assertionFailure("missing review-prompt-\(version).txt")
+            return ""
+        }
+        return text
+    }
+}

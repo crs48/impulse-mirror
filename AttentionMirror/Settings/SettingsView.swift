@@ -58,6 +58,13 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
+                #if DEBUG
+                Section("Developer") {
+                    // 0040 — the review quality lab: fixture digests through N
+                    // models, rated blind against the template floor.
+                    NavigationLink("Review Lab") { ModelLabView() }
+                }
+                #endif
             }
             .navigationTitle("Settings")
             .inlineNavigationTitle()
