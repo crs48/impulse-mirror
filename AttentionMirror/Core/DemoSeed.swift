@@ -52,11 +52,16 @@ enum DemoSeed {
                 let opened = Int.random(in: 0...4, using: &rng) > 0   // ~80% confirmed opens
                 let day = cal.date(byAdding: .day, value: -dayOffset, to: Date())!
                 let started = day.addingTimeInterval(Double(Int.random(in: 0...80_000, using: &rng)))
-                ctx.insert(Attempt(
-                    target: target, reasonLabel: r.0, canonicalKey: r.1,
-                    outcome: opened ? Outcome.opened : Outcome.attempted,
-                    startedAt: started, surface: seedSurface
-                ))
+                // 0038: each synthetic reach is an interception; the "opened" ones get
+                // a resolving cooldown open a few seconds later.
+                let reach = Attempt(target: target, reasonLabel: r.0, canonicalKey: r.1,
+                                    outcome: Outcome.interception, startedAt: started, surface: seedSurface)
+                ctx.insert(reach)
+                if opened {
+                    ctx.insert(Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
+                                       outcome: Outcome.cooldown, resolvesId: reach.id,
+                                       startedAt: started.addingTimeInterval(3), surface: seedSurface))
+                }
             }
         }
     }

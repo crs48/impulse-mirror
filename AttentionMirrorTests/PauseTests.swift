@@ -9,13 +9,9 @@ import SwiftData
 /// sizing — is the doc's on-device validation list.)
 final class PauseTests: XCTestCase {
 
-    private let echoId = UUID()
-
     override func tearDown() {
-        // These enums share the app's real UserDefaults; leave them unarmed.
-        // A .distantPast stamp stores a negative epoch, which reads as "never".
+        // Shares the app's real UserDefaults; leave it unarmed.
         InterceptionPause.resume()
-        DeepLinkEcho.stamp(echoId, at: .distantPast)
         super.tearDown()
     }
 
@@ -88,48 +84,20 @@ final class PauseTests: XCTestCase {
         XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour], [2026, 3, 8, 8])
     }
 
-    // MARK: - DeepLinkEcho — per-target, suppress only the immediate re-fire
-
-    func testEchoWindowCoversJustUnderItsWidthAndNoMore() {
-        let t = Date()
-        DeepLinkEcho.stamp(echoId, at: t)
-        XCTAssertTrue(DeepLinkEcho.isRecent(echoId, now: t.addingTimeInterval(DeepLinkEcho.window - 0.1)))
-        XCTAssertFalse(DeepLinkEcho.isRecent(echoId, now: t.addingTimeInterval(DeepLinkEcho.window)),
-                       "a fire past the window is a genuine open and must be logged")
-    }
-
-    func testEchoNeverStampedReadsNotRecent() {
-        XCTAssertFalse(DeepLinkEcho.isRecent(UUID()), "an app we never deep-linked to is not an echo")
-    }
-
-    /// Deep-linking to one app must not swallow a different app's genuine open.
-    func testEchoIsPerTargetNotGlobal() {
-        let instagram = UUID(), tiktok = UUID()
-        DeepLinkEcho.stamp(instagram)
-        XCTAssertTrue(DeepLinkEcho.isRecent(instagram), "the app we deep-linked to is an echo")
-        XCTAssertFalse(DeepLinkEcho.isRecent(tiktok),
-                       "a different app opened within the window is a real reach, not our echo")
-        // The all-apps action (nil target) rides the shared any-window, which the
-        // per-app stamp also arms — mirroring RetriggerGuard.
-        XCTAssertTrue(DeepLinkEcho.isRecent(nil))
-    }
-
-    /// The echo must cover the whole re-trigger window, or a re-fire arriving in the
-    /// gap between the two would log a phantom cooldown open.
-    func testEchoWindowMatchesRetriggerWindow() {
-        XCTAssertEqual(DeepLinkEcho.window, RetriggerGuard.window)
-    }
 
     // MARK: - InterceptionGate — the one decision every seam shares
 
-    func testGatePausePreemptsCooldown() {
+    func testGateCooldownPreemptsPause() {
+        // 0038: a fire inside the re-trigger window is the resolution of a reach — a
+        // cooldown open — even while paused. The window check wins over pause.
         let id = UUID()
-        RetriggerGuard.stamp(id)   // cooldown window active
+        RetriggerGuard.stamp(id)       // per-app cooldown window
+        RetriggerGuard.stampAny()      // shared window for the all-apps path
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.paused))
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.cooldown))
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.cooldown))
     }
 
     func testGateCooldownWhenGuardArmedAndNotPaused() {
@@ -150,11 +118,11 @@ final class PauseTests: XCTestCase {
         XCTAssertEqual(InterceptionGate.decideAnyApp(), .present)
     }
 
-    // MARK: - Guard coexistence (the intents check pause FIRST)
+    // MARK: - Guard coexistence (the two windows are independent stores)
 
     func testPauseAndRetriggerWindowsCoexistIndependently() {
-        // While paused, the intents log "paused" without consulting the re-trigger
-        // guard — its armed state must not disturb the pause's, or vice versa.
+        // The pause window and the re-trigger window are separate UserDefaults stores;
+        // arming one must not disturb the other.
         let id = UUID()
         RetriggerGuard.stamp(id)
         defer { RetriggerGuard.stamp(id, at: .distantPast) }   // read as unarmed
@@ -187,75 +155,54 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(phrase.contains("tomorrow"))
     }
 
-    // MARK: - Silent opens in the stats (0035: day counts include them, reason charts don't)
+    // MARK: - Reaches and opens (0038)
 
-    /// The single source of truth both MirrorView and MirrorStats read, so the
-    /// live dashboard and the helper can't disagree about what an open is.
-    func testAllOpensMembership() {
-        XCTAssertTrue(Outcome.allOpens.contains(Outcome.opened))
-        XCTAssertTrue(Outcome.allOpens.contains(Outcome.paused))
-        XCTAssertTrue(Outcome.allOpens.contains(Outcome.cooldown))
-        XCTAssertFalse(Outcome.allOpens.contains(Outcome.attempted),
-                       "a put-down (attempted) is NOT an open")
-    }
-
-    /// Builds the attempts the mirror would hold for one app. These go through
-    /// `MirrorStats.reaches` exactly as `MirrorView` does, so the assertions below
-    /// cover the code the screen actually runs (they used to cover a fetch-based
-    /// helper the app had stopped calling).
-    @MainActor
-    private func attempts(_ rows: [(outcome: String, key: String?, surface: String)]) -> [Attempt] {
-        rows.map {
-            Attempt(target: nil, reasonLabel: nil, canonicalKey: $0.key,
-                    outcome: $0.outcome, startedAt: Date(), surface: $0.surface)
-        }
+    func testOpensMembership() {
+        XCTAssertTrue(Outcome.opens.contains(Outcome.cooldown))
+        XCTAssertTrue(Outcome.opens.contains(Outcome.paused))
+        XCTAssertFalse(Outcome.opens.contains(Outcome.interception),
+                       "an interception is a reach, not by itself an open")
     }
 
     @MainActor
-    func testDailySeriesCountsSilentOpensAndReasonChartsIgnoreThem() {
-        let rows = attempts([
-            (Outcome.opened, "bored", "appIntent"),
-            (Outcome.paused, nil, "appIntent"),
-            (Outcome.cooldown, nil, "appIntent"),
-            (Outcome.attempted, "bored", "appIntent"),
-        ])
+    private func attempt(_ outcome: String, surface: String = "appIntent",
+                         resolves: UUID? = nil) -> Attempt {
+        Attempt(target: nil, reasonLabel: nil, canonicalKey: nil,
+                outcome: outcome, resolvesId: resolves, startedAt: Date(), surface: surface)
+    }
+
+    /// Reaches = interceptions + paused opens; a cooldown open resolves an interception
+    /// and is itself an open, not a reach. Opens = cooldown + paused.
+    @MainActor
+    func testReachesAndOpensPartition() {
+        let intercept = attempt(Outcome.interception)
+        let rows = [
+            intercept,                                             // reach (open iff resolved)
+            attempt(Outcome.cooldown, resolves: intercept.id),     // the open of `intercept`
+            attempt(Outcome.paused),                               // reach AND open
+        ]
         let reaches = MirrorStats.reaches(rows)
-
-        let today = MirrorStats.dailySeries(reaches, days: 1).last!
-        XCTAssertEqual(today.opens, 3, "opened + paused + cooldown all count as opens")
-        XCTAssertEqual(today.unconfirmed, 1)
-        XCTAssertEqual(today.total, 4)
-
-        // The reason breakdown counts every reach, and reasonless silent opens get
-        // their own nil bucket rather than inflating a real reason.
-        let buckets = MirrorStats.byCanonical(reaches)
-        XCTAssertEqual(buckets.first(where: { $0.key == "bored" })?.count, 2)
-        XCTAssertEqual(buckets.first(where: { $0.key == nil })?.count, 2,
-                       "the two silent pass-throughs carry no reason")
+        XCTAssertEqual(reaches.count, 2, "interception + paused are reaches; cooldown is not")
+        XCTAssertEqual(MirrorStats.opens(rows).count, 2, "cooldown + paused are opens")
+        XCTAssertEqual(MirrorStats.dailySeries(reaches, days: 1).last!.total, 2)
     }
 
-    // MARK: - The reach-counting rule (isCountedReach)
-
-    /// A manual reflection started from the mirror is journaling, not a reach — unless
-    /// the user went on to open the app. This is the rule every mirror statistic hangs
-    /// on, so it is pinned here rather than left to the one call site that applies it.
+    /// A manual reflection (started from the mirror, not by reaching) counts as a reach
+    /// only if an open resolved it — i.e. the user continued on to the app.
     @MainActor
-    func testManualSessionsOnlyCountAsReachesWhenTheyEndInAnOpen() {
-        let rows = attempts([
-            (Outcome.attempted, "bored", Surface.manual),   // journaled, stayed put
-            (Outcome.opened, "bored", Surface.manual),      // journaled, then opened
-            (Outcome.attempted, "bored", "appIntent"),      // a real reach, put down
-        ])
-        XCTAssertFalse(rows[0].isCountedReach, "journaling without opening is not a reach")
-        XCTAssertTrue(rows[1].isCountedReach, "continuing on to the app makes it a reach")
-        XCTAssertTrue(rows[2].isCountedReach, "an automation fire is a reach by definition")
-
+    func testManualInterceptionCountsOnlyWhenResolved() {
+        let journaledPutDown = attempt(Outcome.interception, surface: Surface.manual)
+        let journaledOpened = attempt(Outcome.interception, surface: Surface.manual)
+        let rows = [
+            journaledPutDown,                                          // journaled, stayed put
+            journaledOpened,                                           // journaled, then opened
+            attempt(Outcome.cooldown, resolves: journaledOpened.id),   // its open
+            attempt(Outcome.interception),                             // a real reach (appIntent)
+        ]
         let reaches = MirrorStats.reaches(rows)
-        XCTAssertEqual(reaches.count, 2)
-        let today = MirrorStats.dailySeries(reaches, days: 1).last!
-        XCTAssertEqual(today.total, 2, "the mirror-started journaling session is excluded")
-        XCTAssertEqual(today.unconfirmed, 1,
-                       "only the real put-down is unconfirmed; journaling is not a phantom reach")
+        XCTAssertEqual(reaches.count, 2, "the unresolved manual session is excluded")
+        XCTAssertTrue(reaches.contains { $0 === journaledOpened })
+        XCTAssertFalse(reaches.contains { $0 === journaledPutDown })
     }
 
     // MARK: - Clock skew
@@ -267,11 +214,8 @@ final class PauseTests: XCTestCase {
     func testAStampInTheFutureIsTreatedAsStaleNotRecent() {
         let id = UUID()
         let now = Date()
-        DeepLinkEcho.stamp(id, at: now.addingTimeInterval(3_600))   // clock jumped back an hour
-        XCTAssertFalse(DeepLinkEcho.isRecent(id, now: now),
-                       "a future stamp must fail open, not swallow every open")
-
-        RetriggerGuard.stamp(id, at: now.addingTimeInterval(3_600))
+        RetriggerGuard.stamp(id, at: now.addingTimeInterval(3_600))   // clock jumped back an hour
+        defer { RetriggerGuard.stamp(id, at: .distantPast) }
         XCTAssertTrue(RetriggerGuard.shouldReflect(id, now: now),
                       "a future stamp must not suppress the reflection forever")
     }

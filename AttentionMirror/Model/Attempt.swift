@@ -1,33 +1,42 @@
 import Foundation
 import SwiftData
 
-/// A single logged reflection (an *attempt*): the user reached for a target and we
-/// showed the reflection. `outcome` records only what we can be sure of — a
-/// confirmed open ("opened", they tapped Open) vs an unconfirmed attempt
-/// ("attempted"); we can't know whether an unconfirmed attempt was later opened.
+/// One automation **firing** (0038). Every reach for a tracked app fires the
+/// automation and produces one row; `outcome` records which kind of firing it was,
+/// read straight off what the gate did rather than inferred from our UI:
 ///
-/// `surface` records how the reflection was triggered. In the MVP it is
-/// always "appIntent" (or "preview" for the in-app preview route); it is a
-/// seam for 0002 (web/safariExt) and 0004 (check-ins).
+/// - `interception` — we interposed the reflection screen. A reach. Carries the
+///   reflection text (`reasonLabel` + `canonicalKey`) if the user wrote/spoke
+///   something. Becomes an "open" only if a `cooldown` open links back to it.
+/// - `cooldown` — the app actually opened inside the resolution window a prior
+///   interception left. The *open* of that reach; `resolvesId` points at it. Not a
+///   reach itself.
+/// - `paused` — the app slid open while globally paused, with no interception. Both
+///   a reach and an open (same row).
+///
+/// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
 @Model
 final class Attempt {
     @Attribute(.unique) var id: UUID
     var target: Target?
     /// The website this reflection was for (0033) — set instead of `target` when
-    /// the Safari extension triggered it (`surface == "safariExt"`). Optional +
-    /// defaulted so older rows migrate lightweight.
+    /// the Safari extension triggered it (`surface == "safariExt"`).
     var webTarget: WebTarget? = nil
     var reasonLabel: String?       // the reflection text (free-form), if any
     var canonicalKey: String?      // on-device canonical tag (mirror aggregates on this)
-    var outcome: String           // "opened" (confirmed) | "attempted" (unconfirmed)
+    var outcome: String           // Outcome: interception | cooldown | paused
+    /// For a `cooldown` open: the `interception` it resolved (the reach it opened).
+    /// nil for interceptions and paused opens.
+    var resolvesId: UUID? = nil
     var startedAt: Date
-    var surface: String           // "appIntent" | "preview" — 0002/0004 seam
+    var surface: String           // "appIntent" | "safariExt" | "manual" | …
 
     init(target: Target?,
          webTarget: WebTarget? = nil,
          reasonLabel: String?,
          canonicalKey: String?,
          outcome: String,
+         resolvesId: UUID? = nil,
          startedAt: Date,
          surface: String = "appIntent") {
         self.id = UUID()
@@ -36,52 +45,25 @@ final class Attempt {
         self.reasonLabel = reasonLabel
         self.canonicalKey = canonicalKey
         self.outcome = outcome
+        self.resolvesId = resolvesId
         self.startedAt = startedAt
         self.surface = surface
     }
 }
 
-/// `Attempt.surface` values that carry semantics beyond provenance. Most surfaces
-/// are plain provenance strings ("appIntent", "appIntentAllApps", "deepLink",
-/// "macAppOpen", "safariExt", "preview", "onboardingDemo"); the ones that change
-/// how a row is *counted* get a constant here so call sites can't drift.
+/// `Attempt.surface` values that carry semantics beyond provenance.
 enum Surface {
-    /// A reflection the user started deliberately from the mirror (0035): that is
-    /// journaling, not a reach for the app. Its content (reason, tree path, feeling,
-    /// journal entries) persists like any session's, but it must not inflate the
-    /// reach statistics. The counting rule lives in `Attempt.isCountedReach`.
+    /// A reflection the user started deliberately from the mirror (0035): journaling,
+    /// not a reach for the app. It counts as a reach only if it resolved to an open
+    /// (they continued on). The counting rule lives in `MirrorStats.reaches`.
     static let manual = "manual"
 }
 
-extension Attempt {
-    /// **The reach-counting rule (0035), in one place — use this, never inline it.**
-    ///
-    /// A manual reflection (started from the mirror, `Surface.manual`) counts as a
-    /// reach only if it resolved to a confirmed open: continuing to the app turned
-    /// the journaling session into a real reach. Every other surface is a reach by
-    /// definition (the automation fired because the user opened the app).
-    ///
-    /// Consumers: the mirror's counts, trend, time-of-day chart, and reason buckets,
-    /// and the chat's "reached N times today" headline all filter on this.
-    var isCountedReach: Bool {
-        surface != Surface.manual || outcome == Outcome.opened
-    }
-}
-
 enum Outcome {
-    static let opened = "opened"         // confirmed: the user tapped Open
-    static let attempted = "attempted"   // unconfirmed: reached for it, open not confirmed
-    // 0035 — confirmed opens that passed through *silently* (nothing interposed, so
-    // the app simply opened): no reason captured. Distinct values so reason
-    // breakdowns can keep grouping "opened" rows only, while day counts treat all
-    // three as opens (see `allOpens`).
-    static let paused = "paused"         // confirmed open while interceptions were paused
-    static let cooldown = "cooldown"     // confirmed open inside the re-trigger guard window
+    static let interception = "interception"  // present firing: a reach; open iff resolved
+    static let cooldown = "cooldown"          // resolving open (see `resolvesId`)
+    static let paused = "paused"              // fresh open: a reach AND an open
 
-    /// Every outcome that is a confirmed open (0035): a reflected-then-opened row
-    /// plus the two silent pass-throughs. The single source of truth for "counts
-    /// as an open" — day counts and the Opened stat use this so the dashboard and
-    /// `MirrorStats` can't disagree. Reason breakdowns deliberately stay `opened`-
-    /// only (silent opens carry no reason).
-    static let allOpens: Set<String> = [opened, paused, cooldown]
+    /// Firings that are confirmed opens (the app came up).
+    static let opens: Set<String> = [cooldown, paused]
 }

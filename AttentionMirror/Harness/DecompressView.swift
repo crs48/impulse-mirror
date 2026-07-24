@@ -85,11 +85,12 @@ struct DecompressView: View {
 
     private func goBackIn() {
         HarnessRouter.shared.resolveWentBackIn(sessionId: pending.sessionId)
-        // Stamp the cooldown so the re-fired Shortcuts automation doesn't double-reflect
-        // (0013 loop-breaker) — exactly like ReflectionView.proceed().
+        // Stamp the cooldown so the re-fired Shortcuts automation doesn't re-reflect
+        // (0013 loop-breaker). The re-fire has no interception behind it, so 0038's
+        // SilentOpen won't record it — harness "go back in" isn't counted as an open
+        // (revisit if we decide it should be).
         RetriggerGuard.stamp(pending.targetId)
         if let target, let url = URL(string: target.urlScheme) {
-            DeepLinkEcho.stamp(pending.targetId)   // the re-fire we cause resumes an already-counted session (0035)
             openURL(url) { _ in onClose() }
         } else {
             onClose()

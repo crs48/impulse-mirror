@@ -60,13 +60,13 @@ struct AddTargetView: View {
                         Button {
                             if let url = URL(string: SchemeRegistry.normalize(scheme)) {
                                 // Testing a scheme is a setup act, not a reach (0035).
-                                // Opening the app here re-fires the automation, so arm
-                                // both windows first: the guard so no reflection
-                                // ambushes the user mid-setup, the echo so the fire is
-                                // not logged as an open they never made. The app has no
-                                // id yet (it is unsaved), so these are the any-windows.
+                                // The guard is stamped so no reflection ambushes the
+                                // user mid-setup; the provoked fire isn't counted because
+                                // (0038) it has no interception behind it to resolve.
+                                // TODO(0038): revisit whether "Test return" should run
+                                // the *full* reflection loop as a demo — if so, drop the
+                                // guard stamp and accept it as a real interception.
                                 RetriggerGuard.stampAny()
-                                DeepLinkEcho.stampAny()
                                 openURL(url)
                             }
                         } label: {

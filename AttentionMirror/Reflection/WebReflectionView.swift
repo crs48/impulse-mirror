@@ -19,7 +19,8 @@ struct WebReflectionView: View {
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
-    @State private var resolved = false     // guards against logging the same reach twice
+    @State private var reach: Attempt?      // the interception, logged on appear (0038)
+    @State private var resolved = false     // guards against logging the same open twice
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -74,6 +75,7 @@ struct WebReflectionView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
+        .task { logInterception() }
     }
 
     /// "3rd time today" — the same honest count the app reflection shows.
@@ -90,14 +92,24 @@ struct WebReflectionView: View {
         }
     }
 
-    // MARK: Outcomes
+    // MARK: Outcomes (0038)
+
+    /// The reach, logged the moment the reflection appears (counts even if dismissed).
+    private func logInterception() {
+        guard reach == nil else { return }
+        let a = Attempt(target: nil, webTarget: target,
+                        reasonLabel: nil, canonicalKey: nil,
+                        outcome: Outcome.interception, startedAt: startedAt, surface: surface)
+        ctx.insert(a); reach = a
+        try? ctx.save()
+    }
 
     /// Continue: pass first, then back to Safari — with the pass in the App Group, the
     /// interstitial's visibility re-check lifts the overlay (or a reload sails through).
     private func proceed() {
         guard !resolved else { return }
         resolved = true
-        log(outcome: Outcome.opened)
+        finalize(open: true)
         WebGrace.grantPass(target.id)
         let destination = returnURL ?? URL(string: "https://\(target.host)")
         if let destination {
@@ -107,26 +119,27 @@ struct WebReflectionView: View {
         }
     }
 
-    /// Chevron or "put it down": an attempt, not a confirmed open.
+    /// Chevron or "put it down": keep the words, no open.
     private func closeReflection() {
         guard !resolved else { return }
         resolved = true
-        log(outcome: Outcome.attempted)
+        finalize(open: false)
         onFinish()
     }
 
-    private func log(outcome: String) {
+    /// Write the words onto the interception; if they continued, record the resolving
+    /// open. There is no automation echo on the web side, so log the open directly.
+    private func finalize(open: Bool) {
+        guard let a = reach else { return }
         let label = trimmed.isEmpty ? nil : trimmed
-        let attempt = Attempt(
-            target: nil,
-            webTarget: target,
-            reasonLabel: label,
-            canonicalKey: label.map(CanonicalTagger.tag),
-            outcome: outcome,
-            startedAt: startedAt,
-            surface: surface
-        )
-        ctx.insert(attempt)
+        a.reasonLabel = label
+        a.canonicalKey = label.map(CanonicalTagger.tag)
+        if open {
+            ctx.insert(Attempt(target: nil, webTarget: target,
+                               reasonLabel: nil, canonicalKey: nil,
+                               outcome: Outcome.cooldown, resolvesId: a.id,
+                               startedAt: Date(), surface: surface))
+        }
         try? ctx.save()
     }
 }

@@ -416,53 +416,44 @@ struct QuickReflectionView: View {
     private func start() {
         guard !started else { return }
         started = true
-        logAttemptEagerly()
+        logInterception()
         // No auto-focus: the reflection lands calmer without the keyboard animating
         // up over the intercept. The field, a starter pill, or the mic each raise it.
     }
 
-    /// Log the reach the moment the screen shows — an intercept counts even if the
-    /// user taps nothing (locks the phone, swipes home). resolve() upgrades this row.
-    private func logAttemptEagerly() {
+    /// Log the interception the moment the screen shows — a reach counts even if the
+    /// user taps nothing (locks the phone, swipes home). Whether it becomes an *open*
+    /// is a separate firing that links back to this row (0038).
+    private func logInterception() {
         guard !isDemo, loggedAttempt == nil else { return }
         let a = Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
-                        outcome: Outcome.attempted, startedAt: startedAt, surface: surface)
+                        outcome: Outcome.interception, startedAt: startedAt, surface: surface)
         ctx.insert(a); loggedAttempt = a
         try? ctx.save()
     }
 
-    /// Upsert the single Attempt: outcome, the words (reason + on-device canonical
-    /// tag). Writes the words once as a JournalEntry too.
-    private func resolve(outcome: String) {
-        guard !isDemo else { return }
+    /// Write the words onto the interception row (+ a JournalEntry once). Idempotent;
+    /// never touches `outcome` — the interception stays an interception. The *open*,
+    /// if any, is recorded separately by the re-fire (see `openTarget`).
+    private func saveContent() {
+        guard !isDemo, let a = loggedAttempt else { return }
         let label = hasText ? trimmed : nil
-        let key = label.map(CanonicalTagger.tag)
-        let a: Attempt
-        if let existing = loggedAttempt { a = existing }
-        else {
-            a = Attempt(target: target, reasonLabel: label, canonicalKey: key,
-                        outcome: outcome, startedAt: startedAt, surface: surface)
-            ctx.insert(a); loggedAttempt = a
-        }
-        a.outcome = outcome
         a.reasonLabel = label
-        a.canonicalKey = key
-
+        a.canonicalKey = label.map(CanonicalTagger.tag)
         if !journaled, let label {
             journaled = true
-            let entry = JournalEntry(kind: keptAudioRel == nil ? "text" : "audio",
-                                     fileRelPath: keptAudioRel,
-                                     transcript: label,
-                                     durationSec: keptAudioDuration,
-                                     isSensitive: target.isSensitive,
-                                     inputMethod: inputMethod,
-                                     attemptId: a.id)
-            ctx.insert(entry)
+            ctx.insert(JournalEntry(kind: keptAudioRel == nil ? "text" : "audio",
+                                    fileRelPath: keptAudioRel,
+                                    transcript: label,
+                                    durationSec: keptAudioDuration,
+                                    isSensitive: target.isSensitive,
+                                    inputMethod: inputMethod,
+                                    attemptId: a.id))
         }
         try? ctx.save()
     }
 
-    /// Skip (no words): straight to the app, nothing saved.
+    /// Skip (no words): straight to the app, nothing written.
     private func skipAndOpen() {
         discardLiveRecording()
         openTarget()
@@ -473,7 +464,7 @@ struct QuickReflectionView: View {
     private func save() {
         guard hasText, !saved else { return }
         discardLiveRecording()
-        resolve(outcome: Outcome.attempted)          // the words; not a confirmed open yet
+        saveContent()
         reachCountToday = countReachesToday()
         #if os(iOS)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -488,30 +479,32 @@ struct QuickReflectionView: View {
         let d = FetchDescriptor<Attempt>(predicate: #Predicate {
             $0.target?.id == tid && $0.startedAt >= dayStart
         })
-        return ((try? ctx.fetch(d)) ?? []).filter(\.isCountedReach).count
+        return MirrorStats.reaches((try? ctx.fetch(d)) ?? []).count
     }
 
-    /// Continue to the app (upgrading the outcome to a confirmed open where we can).
+    /// Continue to the app. We don't log an "open" ourselves — arming the re-trigger
+    /// window and deep-linking makes the OS re-fire the automation, and that silent
+    /// re-fire is recorded as the `cooldown` open resolving this interception (0038).
     private func openTarget() {
-        if !isDemo {
-            RetriggerGuard.stamp(target.id)
-            if target.canDeepLink, let url = URL(string: target.urlScheme) {
-                resolve(outcome: Outcome.opened)
-                DeepLinkEcho.stamp(target.id)   // the re-fire we cause is this same reach (0035)
-                openURL(url) { _ in finish() }
-                return
-            }
-            #if os(macOS)
-            resolve(outcome: Outcome.opened)   // reactive on Mac: the app is already frontmost
-            finish()
-            return
-            #endif
-            // iOS custom app with no scheme: we can't launch it, so this isn't a
-            // confirmed open — save the words as an unconfirmed attempt and close.
-            resolve(outcome: Outcome.attempted)
-            finish()
+        guard !isDemo else { finish(); return }
+        saveContent()
+        RetriggerGuard.stamp(target.id)   // so the re-fire slides + resolves this reach
+        if target.canDeepLink, let url = URL(string: target.urlScheme) {
+            openURL(url) { _ in finish() }
             return
         }
+        #if os(macOS)
+        // Reactive on Mac (app already frontmost): no automation echo, so record the
+        // resolving open directly.
+        if let a = loggedAttempt {
+            ctx.insert(Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
+                               outcome: Outcome.cooldown, resolvesId: a.id,
+                               startedAt: Date(), surface: surface))
+            try? ctx.save()
+        }
+        #endif
+        // iOS with no scheme: we can't launch it, so no open is confirmed — the
+        // interception stands as a reach with no open.
         finish()
     }
 
@@ -522,11 +515,13 @@ struct QuickReflectionView: View {
         closeToMirror()
     }
 
-    /// The header ✕: back out to Attention Mirror's own view. A deliberate non-open,
-    /// so it records an unconfirmed attempt (the put-down) unless already opened.
+    /// The header ✕ / put-down: keep the words, don't open. Arm the window so if they
+    /// return to the app moments later, that open resolves this reach rather than
+    /// re-prompting.
     private func closeToMirror() {
         discardLiveRecording()
-        if loggedAttempt?.outcome != Outcome.opened { resolve(outcome: Outcome.attempted) }
+        saveContent()
+        RetriggerGuard.stamp(target.id)
         finish()
     }
 
