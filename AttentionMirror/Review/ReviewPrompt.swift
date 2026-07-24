@@ -23,9 +23,13 @@ import Foundation
 ///   trend notes are quotable data, past reviews are what has already
 ///   been said (narrate "still"/"again"/reversals, never rediscover, and
 ///   never treat them as a style guide).
+/// - v8: the curator voice (0047). The roast and the irony license
+///   retire; the writer states what happened, warmth beats wit, and the
+///   user's own quoted words (two to four per review, the refrain as the
+///   preferred noticing) are the only source of humor and color.
 enum ReviewPrompt {
-    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6", "v7"]
-    static let current = "v7"
+    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"]
+    static let current = "v8"
 
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).
