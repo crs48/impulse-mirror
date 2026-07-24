@@ -591,9 +591,9 @@ last week.
 ## Implementation Checklist
 
 **Digest and document (fixture-side pull-forward of 0042)**
-- [ ] `WeeklyDigest` gains `history: [String]?`, `pastReviews: [String]?`, `trendNotes: [String]?`; all optional, all unioned into `allNumerals`; `numbersOnly` strips `history`/`pastReviews` but keeps `trendNotes` in the Numbers block
-- [ ] `DigestDocument` renders `## History` (table + "What your past reviews said:" list) between Numbers and the reach log
-- [ ] `PayloadPreview` in the lab shows the new layer (free via `DigestDocument`)
+- [x] `WeeklyDigest` gains `history: [String]?`, `pastReviews: [String]?`, `trendNotes: [String]?`; all optional, all unioned into `allNumerals`; `numbersOnly` strips `history`/`pastReviews` but keeps `trendNotes` in the Numbers block
+- [x] `DigestDocument` renders `## History` (table + "What your past reviews said:" list) between Numbers and the reach log
+- [x] `PayloadPreview` in the lab shows the new layer (free via `DigestDocument`)
 
 **Consistency test**
 - [ ] `DigestFixtureConsistencyTests`: log-count/app-count/opens/histogram invariants; numeral-subset checks for history rows; `pastReviews` asserted nil in every fixture; saga history rows cross-checked against sibling fixtures' totals
