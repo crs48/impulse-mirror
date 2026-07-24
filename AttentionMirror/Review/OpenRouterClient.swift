@@ -107,9 +107,11 @@ struct OpenRouterClient {
             // The cap funds two things at once (0045/0046): the answer JSON
             // (prose ~200 words; a full deck ~2K, since 900 truncated real
             // responses mid-JSON) and the thinking budget, which OpenRouter
-            // derives FROM max_tokens (medium effort ≈ half). 4,000 leaves
-            // ~2K for the answer under reasoning in the worst (deck) case.
-            "max_tokens": 4_000,
+            // derives FROM max_tokens (medium effort ≈ half). 8,000 keeps
+            // ~4K of answer room under the worst (deck + long think) case —
+            // a ceiling, not a target: only generated tokens bill, and the
+            // truncation rung below catches any model that still overruns.
+            "max_tokens": 8_000,
             "temperature": temperature,
             "usage": ["include": true],
         ]
@@ -144,6 +146,13 @@ struct OpenRouterClient {
                 // "this request shape, not this request" — relax and retry.
                 // Auth, payment, and rate errors (401/402/403/429) throw as-is.
                 if case .upstream(let status, _) = error, status == 400 || status == 404 {
+                    routingError = error
+                    continue
+                }
+                // A model that thinks past its budget truncates mid-JSON even
+                // at 8K (0046, seen in the saga run). The next rung drops the
+                // reasoning field, so the retry has the whole cap to answer in.
+                if case .truncated = error {
                     routingError = error
                     continue
                 }
