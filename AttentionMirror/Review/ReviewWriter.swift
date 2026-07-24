@@ -4,6 +4,9 @@ enum ReviewError: Error {
     case belowEvidenceFloor
     case upstream(status: Int, message: String?)
     case malformedResponse
+    /// The model ran out of max_tokens mid-JSON (finish_reason "length") —
+    /// a budget problem, not a schema one, and the lab card should say so.
+    case truncated
     case missingKey
 }
 
@@ -15,6 +18,7 @@ extension ReviewError: CustomStringConvertible {
         case .belowEvidenceFloor: "below the evidence floor"
         case .missingKey: "no API key"
         case .malformedResponse: "response was not valid review JSON"
+        case .truncated: "output hit max_tokens and was cut off mid-JSON"
         case .upstream(let status, let message): "HTTP \(status): \(message ?? "no message")"
         }
     }
