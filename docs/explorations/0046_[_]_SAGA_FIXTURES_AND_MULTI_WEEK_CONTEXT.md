@@ -48,22 +48,26 @@ Three concrete gaps:
   the Sunday-night "one last scroll", a sleep spiral, a friend's replies)
   are seeded in week 1 and *evolve* — one resolves, one escalates, one
   reverses. Week 4 is the showcase: it carries three weeks of history
-  rows, three past-review note blocks, trend notes, a complete
-  70-row reach log, and eight full-length reflections. This is the
-  fixture 0045's card deck and 0042's continuity prompt both need.
+  rows, trend notes, a complete 70-row reach log, and eight full-length
+  reflections — and at run time inherits three past-review notes
+  generated live from the earlier weeks. This is the fixture 0045's
+  card deck and 0042's continuity prompt both need.
 - **Make fixtures internally consistent, and prove it with a test.**
   "One row per counted reach" becomes true: log rows sum to the Numbers
   block's totals, per app; the hour histogram matches the log's
   timestamps; opens match outcomes. A new `DigestFixtureConsistencyTests`
   enforces this for every fixture, so 70-row hand-authored files stay
   honest under edits.
-- **Past weeks ride as review cards, not raw data.** Adopt 0042's answer
-  to the user's ask directly: each past week contributes its *review* —
-  headline (the summary card), noticing (the theme), and one or two
-  changed/steady bullets — at ~80 tokens per week, not its full document
-  at ~6K. The past reviews are hand-authored *by running the lab on the
-  earlier saga weeks* and adapting the best output, so they are realistic
-  model prose, not idealized fiction.
+- **Past weeks ride as review cards, not raw data — and the cards are
+  always real model output, never authored.** Each past week contributes
+  its *review* — headline (the summary card), noticing (the theme), and
+  one or two changed/steady bullets — at ~80 tokens per week, not its
+  full document at ~6K. Crucially, **fixtures never store past reviews**:
+  a saga fixture carries only its own week's data (numbers, log,
+  reflections, numeric history). The past-review layer is injected at
+  run time from what the model actually generated for the earlier weeks
+  — which is exactly how production works, where a `StoredReview` only
+  exists after a generation and week 1 starts cold.
 - **Default reasoning on, with a budget.** Flip the lab default to on,
   switch from "don't disable" to an explicit
   `reasoning: {"effort": "medium"}`, and raise `max_tokens` to 4,000 —
@@ -77,13 +81,13 @@ Three concrete gaps:
   selected model and presents the results as swipeable four-week
   carousels — one arc per (still-anonymous) model — so progression is
   judged the way users will experience it: week over week, not week by
-  week. The mode's key switch is **chained vs static memory**: chained
-  (the default) feeds each model's *own* week-N review back as week
-  N+1's past-review notes — the production memory loop running live in
-  the lab, self-imitation drift included — while static keeps the
-  fixtures' hand-baked `pastReviews` so every model sees identical
-  input, for controlled prompt A/Bs. Rating gains one per-arc question
-  on top of the per-card flow.
+  week. Memory is **chained**: each model's own week-N review is
+  rendered into note lines and fed into week N+1's context (week 2
+  sees week 1's; week 4 sees weeks 1–3's) — the production memory loop
+  running live in the lab, self-imitation drift included. A "memory
+  off" toggle runs the same four weeks with no past-review layer, as
+  the ablation control. Rating gains one per-arc question on top of
+  the per-card flow.
 - **Everything lands in the lab first.** No production code path changes;
   `RealWeekDigest` grows nothing here (that is 0042's implementation).
   This exploration is the *fixture and default* side: give the model the
@@ -142,13 +146,15 @@ flowchart LR
   subgraph fixture ["saga-week-4.json (new)"]
     N["Numbers<br/>apps · findings · histogram<br/>+ trendNotes"]
     H["history rows<br/>3 weekly lines"]
-    P["pastReviews<br/>3 review cards"]
     L["reachLog<br/>70 rows, complete"]
     R["reflections<br/>8 full transcripts"]
   end
+  P["pastReviews<br/>3 notes, generated live<br/>from weeks 1–3 (never stored)"]
   fixture --> DD["DigestDocument.render<br/>Numbers → History → Log → Reflections"]
+  P --> DD
   DD --> M["Model<br/>reasoning: effort medium (new default)"]
   M --> W["WeeklyReview<br/>→ lint → lab rating"]
+  W -.->|"pastReviewNote → next week"| P
 ```
 
 ## External Research
@@ -208,13 +214,19 @@ flowchart LR
    Sending full past documents instead would cost ~18K tokens and
    re-derive what past reviews already concluded — rejected in 0042 and
    still wrong.
-4. **Past reviews must read like model output, because they will be.**
-   Hand-writing idealized past reviews would test the model against
-   prose no model produces. The authoring loop: run the lab on
-   `saga-week-1`, pick the best card, adapt it into `saga-week-2`'s
-   `pastReviews`, repeat. The saga's memory is then real generated
-   prose, and the steady-pair redundancy test becomes genuinely
-   longitudinal.
+4. **Past reviews must BE model output, so fixtures must not store
+   them.** Hand-writing idealized past reviews would test the model
+   against prose no model produces, and would freeze one imagined
+   history into the fixture. Instead the fixture carries only the
+   week's own data, and the lab pipes each generated review forward
+   into the next week's context. The saga's memory is then real
+   generated prose by construction, the redundancy test is genuinely
+   longitudinal, and the fixtures have production's exact cold-start
+   property: week 1 has no past because nothing has been generated
+   yet. (Numeric `history` rows are different: they are *data*, not
+   model output, so weeks 2–4 carry the earlier weeks' totals as
+   hand-authored rows the consistency test can cross-check against
+   the sibling fixtures.)
 5. **Reasoning on requires two changes, not one.** Flipping the flag
    without raising `max_tokens` gives effort-based budgets nothing to
    allocate (medium ≈ 50% of `max_tokens`; 900 → ~450 thinking tokens,
@@ -227,8 +239,10 @@ flowchart LR
    rows, eyeballs catch drift; at 70 rows × 4 weeks, they will not.
    Every invariant is mechanical: Σ per-app log rows = `apps[i].reaches`,
    Σ histogram = total reaches, log outcomes ↔ `opens`, log timestamps ↔
-   histogram buckets, every `pastReviews`/`history` numeral ∈
-   `allNumerals`. One test file keeps all 17 fixtures honest forever.
+   histogram buckets, every `history` numeral ∈ `allNumerals`,
+   `pastReviews` nil in every fixture, and saga history rows matching
+   the sibling weeks they summarize. One test file keeps all 17
+   fixtures honest forever.
 7. **Cost is a non-issue.** Week 4's full document is ~7–9K input
    tokens. At Gemini Flash prices that is well under a tenth of a cent;
    at Claude Sonnet prices ~$0.03 per generation including a 2K
@@ -262,7 +276,7 @@ slip.
 
 | Option | Verdict |
 |---|---|
-| **4 weeks (3 past + 1 showcase)** | **Yes** — matches the user's "last two or three weeks", lets threads arc (rise, persist, resolve), and week 4 gets a full `pastReviews` |
+| **4 weeks (3 past + 1 showcase)** | **Yes** — matches the user's "last two or three weeks", lets threads arc (rise, persist, resolve), and week 4 inherits a full three-note memory by the time the chain reaches it |
 | 2 weeks | Enough for the redundancy test (the steady pair already does this) but no trend narration |
 | 8+ weeks | Authoring cost doubles for material the model would never see (0042 caps `pastReviews` at 3–4) |
 
@@ -283,18 +297,21 @@ cards rate *worse* on voice, the lab will say so within one session.
 
 | Option | Verdict |
 |---|---|
-| **Chained: each model's own week-N output, rendered as note lines** | **Default** — this *is* the production loop (0042's diagram, run live); tests continuity and self-imitation drift for real; weeks run sequentially per model, models in parallel |
-| **Static: the fixtures' hand-baked `pastReviews`** | **Kept as a toggle** — every model sees byte-identical input, so cross-model and prompt A/Bs stay controlled; weeks could even run in parallel |
+| **Chained: each model's own week-N output, rendered as note lines at run time** | **The mode** — this *is* the production loop (0042's diagram, run live); tests continuity and self-imitation drift for real; weeks run sequentially per model, models in parallel |
+| **Memory off: no past-review layer at all** | **Kept as a toggle** — the ablation control; answers "does memory help?" and doubles as a fast path (weeks can parallelize) |
+| Hand-baked `pastReviews` stored in the fixtures | Rejected — tests against prose no model wrote, freezes one imagined history, and diverges from production, where a `StoredReview` only exists after a generation |
 | Chained across models (model A's output feeds model B) | Meaningless — no production analog, poisons every comparison |
 
 Chained is the honest answer to "how will this look week over week":
 after week 1 each model is living with its own past, exactly as it
-would in production. The price is comparability — from week 2 onward,
-models diverge in input — which is what the static toggle is for. The
-chained mode needs one new pure function, `pastReviewNote(from:
-WeeklyReview, weekEnding: String) -> String`, rendering the same note
-format the fixtures carry (and that 0042's `StoredReview.noteLine`
-must later match) — headline + noticing + up to two bullets.
+would in production. The price is cross-model comparability — from
+week 2 onward, models diverge in input — but that divergence is the
+finding, not a confound: it shows how each model's memory loop
+compounds. For controlled prompt A/Bs, run memory-off, or pin a
+previously recorded arc (see open questions). The chained mode needs
+one new pure function, `pastReviewNote(from: WeeklyReview, weekEnding:
+String) -> String` — headline + noticing + up to two bullets, the
+format 0042's `StoredReview.noteLine` must later match.
 
 ### How a saga arc gets rated
 
@@ -337,17 +354,20 @@ Build in four steps, each independently landable:
      grant application) first appears in Reddit answers; sleep is fine;
      Sunday-night ritual established. `firstWeek: false`, thin history.
    - `saga-week-2` (Jul 5): escalation. Deadline answers spread to a
-     second app; first after-midnight cluster; `pastReviews` carries
-     week 1's lab-generated card.
+     second app; first after-midnight cluster; one history row
+     (week 1's totals).
    - `saga-week-3` (Jul 12): the turn. Deadline passes mid-week — the
      excuse vanishes from answers Thursday onward but the reaches do
      not fall; the model has never seen that shape.
    - `saga-week-4` (Jul 19): the showcase. Complete 70-row log, 8
      reflections spanning one-liners to a 1,500-char essay, 3 history
      rows + trend notes ("your reaches have risen three weeks in a
-     row"), 3 past-review cards, one past-review thread the week
-     contradicts, and material for every 0045 card type (peak hour,
-     walk-away wins, a quotable line, an archetype-worthy pattern).
+     row"), a week whose data *contradicts* the thread any competent
+     week-3 review will have noticed (so continuity narration gets
+     tested against live memory), and material for every 0045 card
+     type (peak hour, walk-away wins, a quotable line, an
+     archetype-worthy pattern). No `pastReviews` in the file — those
+     arrive chained, at run time.
 4. **Reasoning defaults**: `allowReasoning` → `true` in `ModelLabView`;
    `generate` sends `reasoning: {"effort": "medium"}` when allowed
    (instead of merely omitting the disable), `max_tokens` → 4,000; the
@@ -363,13 +383,15 @@ Build in four steps, each independently landable:
      template floor rides along as a fifth anonymous arc. Progress
      reads "Asking 3 models × 4 weeks…" with a per-job tick. A failed
      week does not sink the arc: the card shows the error (as lab
-     cards already do) and the next week falls back to the fixture's
-     static `pastReviews` for its memory.
-   - **Memory.** Chained by default: before week N+1 runs, the model's
-     week-N review is rendered by `pastReviewNote` and *prepended* to
-     the fixture's older notes (so week 3 sees [own week 2, fixture
-     week 1] and week 4 sees [own 3, own 2, fixture 1]). The "Static
-     memory" toggle reverts to the fixtures' hand-baked notes.
+     cards already do) and the `TemplateWriter`'s review for that week
+     stands in as the memory slot, marked as such — deterministic,
+     lint-clean, and the arc keeps its length.
+   - **Memory.** Chained, always: before week N+1 runs, the model's
+     week-N review is rendered by `pastReviewNote` and prepended to
+     that model's accumulated notes (week 2 sees [own W1]; week 3
+     [own W2, W1]; week 4 [own W3, W2, W1]). The fixtures carry no
+     past reviews to fall back on — a "Memory off" toggle instead
+     omits the layer entirely, as the ablation control.
    - **Rate.** Cards present blind, grouped by anonymous model, weeks
      in order — swipe through Model A's week 1→4, answer the one Arc
      question, continue to Model B. Per-card axes unchanged.
@@ -382,15 +404,15 @@ Build in four steps, each independently landable:
    sequenceDiagram
      participant Lab as ModelLabView (saga run)
      participant M as Model (one of N, concurrent)
-     Note over Lab: chained memory (default)
-     Lab->>M: week 1 doc (fixture pastReviews: none yet)
+     Note over Lab: chained memory — fixtures store no past reviews
+     Lab->>M: week 1 doc (no pastReviews: nothing generated yet)
      M-->>Lab: review W1
      Lab->>Lab: pastReviewNote(W1)
-     Lab->>M: week 2 doc (own W1 + fixture Jun 28 note)
+     Lab->>M: week 2 doc (past: own W1)
      M-->>Lab: review W2
-     Lab->>M: week 3 doc (own W2, own W1, …)
+     Lab->>M: week 3 doc (past: own W2, W1)
      M-->>Lab: review W3
-     Lab->>M: week 4 doc (own W3, W2, W1)
+     Lab->>M: week 4 doc (past: own W3, W2, W1)
      M-->>Lab: review W4
      Note over Lab: 4 cards → one swipeable arc,<br/>rated per-card + one Arc score
    ```
@@ -399,14 +421,13 @@ Build in four steps, each independently landable:
 sequenceDiagram
   participant A as Author
   participant F as saga-week-N.json
-  participant Lab as Review Lab
-  participant Next as saga-week-N+1.json
-  A->>F: write log + reflections + history
+  participant Lab as Review Lab (saga run)
+  A->>F: write log + reflections + history rows only
+  Note over F: no pastReviews field — ever
   Note over F: DigestFixtureConsistencyTests must pass
-  A->>Lab: run week N (reasoning on)
-  Lab-->>A: rated cards
-  A->>Next: adapt best card into pastReviews
-  Note over Next: past reviews are real model prose
+  A->>Lab: chained run, weeks 1→N
+  Lab-->>A: arcs — memory was generated live
+  A->>F: tune the week if its reviews fall flat
 ```
 
 The saga's threads, across the four weeks:
@@ -453,12 +474,19 @@ final class DigestFixtureConsistencyTests: XCTestCase {
             }
             // The histogram is the log, bucketed.
             XCTAssertEqual(rows.histogram24, digest.hourHistogram, name)
-            // History and past reviews stay inside the lint's numeral set.
+            // Fixtures never carry past reviews — that layer is always
+            // generated at run time (0046).
+            XCTAssertNil(digest.pastReviews, name)
+            // History rows stay inside the lint's numeral set, and saga
+            // history rows must match the sibling week they summarize.
             let allowed = digest.allNumerals
-            for line in (digest.history ?? []) + (digest.pastReviews ?? []) {
+            for line in digest.history ?? [] {
                 XCTAssertTrue(Set(line.numerals).isSubset(of: allowed), name)
             }
         }
+        // Cross-fixture: saga-week-N's history rows quote the exact totals
+        // of saga-week-(N-1)...(1).
+        try assertSagaHistoryMatchesSiblings()
     }
 }
 ```
@@ -477,24 +505,42 @@ body["reasoning"] = allowReasoning ? ["effort": "medium"]
                                    : ["enabled": false]
 ```
 
-A `pastReviews` note as week 4 will carry it (hand-adapted from a real
-week-3 lab card — headline, theme, and one bullet each):
+The chained-memory injection in the lab's saga run — fixtures stay
+pure; the past-review layer exists only in memory, per model:
 
-```json
-"pastReviews": [
-  "Jul 12: \"The application went out Thursday. The reaches stayed.\" Noticed: once the deadline passed, your answers stopped naming a reason at all. Changed: Reddit fell to 12 reaches, down from 19 last week.",
-  "Jul 5: \"A louder week, and a later one.\" Noticed: the application now stars in your answers on two different apps. Changed: 4 reaches landed after midnight, up from 0 last week.",
-  "Jun 28: \"A steady week with one recurring guest.\" Noticed: you say just checking on three different apps."
-]
+```swift
+/// One model's saga arc (0046). Weeks run in order; each generated
+/// review becomes the next week's memory, exactly as production's
+/// StoredReview loop will work. Fixtures carry no pastReviews — the
+/// notes below are the only source, and they are always model output.
+var notes: [String] = []
+for (weekEnding, fixture) in sagaWeeks {
+    var digest = fixture
+    digest.pastReviews = notes.isEmpty || memoryOff ? nil : notes
+    let gen = try await client.generate(digest: digest, ...)
+    notes.insert(pastReviewNote(from: gen.review, weekEnding: weekEnding),
+                 at: 0)   // newest first, capped at 3 (0042)
+}
+```
+
+with `pastReviewNote` rendering the note format 0042's
+`StoredReview.noteLine` must later match — for example, from a real
+week-3 card:
+
+```text
+Jul 12: "The application went out Thursday. The reaches stayed."
+Noticed: once the deadline passed, your answers stopped naming a
+reason at all. Changed: Reddit fell to 12 reaches, down from 19
+last week.
 ```
 
 ## Risks And Open Questions
 
 - **Self-imitation, now testable.** Feeding three real generated cards
   back is exactly the experience-following risk 0042 flagged. The saga
-  makes it measurable: rate week 4's Fresh axis against weeks 1–3's
-  actual text. If drift shows, drop `pastReviews` to 2 and re-run — a
-  fixture edit, not a code change.
+  makes it measurable per model: rate week 4's Fresh axis against that
+  model's own weeks 1–3. If drift shows, cap the chained notes at 2 —
+  a one-constant change in the lab, not a fixture edit.
 - **Does reasoning flatten the voice?** The strongest external caveat:
   reasoning does not uniformly improve summarization, and deadpan is
   fragile. The blind ratings decide; the toggle stays either way.
@@ -518,21 +564,29 @@ week-3 lab card — headline, theme, and one bullet each):
   reasoning-on saga at roughly 2–4 minutes wall clock for three models,
   and 16 generations per session instead of 4. Cost stays under ~$0.60
   even on the priciest lab model; the progress ticker and per-week
-  failure containment keep it tolerable. If it drags, static-memory
-  mode can parallelize weeks as a fast path.
+  failure containment keep it tolerable. If it drags, memory-off mode
+  can parallelize weeks as a fast path.
 - **Rating fatigue.** 16 blind cards + 4 arc questions is a longer
   session than today's 4 cards. Mitigation: the existing Skip control
   works per card, and skipping straight to an arc's last week before
   the Arc question is legitimate skimming.
-- **Chained divergence complicates attribution.** In chained mode a
-  weak week 4 may be downstream of the model's own weak week 2, not of
-  the prompt. That is realistic (production has the same property) but
-  means prompt A/Bs should run in static mode — the toggle exists
-  precisely for this.
+- **Chained divergence complicates attribution.** A weak week 4 may be
+  downstream of the model's own weak week 2, not of the prompt. That
+  is realistic (production has the same property), but it means prompt
+  A/Bs want controlled inputs. Memory-off is the clean control; if a
+  memory-*on* controlled comparison proves necessary, the natural
+  extension is **pinning a recorded arc** — persist one saga run's
+  generated notes and replay them as frozen inputs for every candidate
+  prompt. Open question below; not built until needed.
 - **Open: does 0045's card manifest change what a "showcase" week needs?**
   If the card composer gates cards on thresholds (e.g. ≥3 walk-aways for
   a resistance card), week 4's numbers should be tuned to clear them.
   Coordinate when 0045 lands its `CardComposer` constants.
+- **Open: pinned arcs for reproducible memory-on A/Bs.** Chained runs
+  are non-deterministic by nature. If prompt iteration needs a frozen
+  memory, add "save this arc's notes" to the reveal screen and a
+  "replay pinned arc" source in setup. Deferred until the need is felt
+  in practice.
 
 ## Implementation Checklist
 
@@ -542,21 +596,21 @@ week-3 lab card — headline, theme, and one bullet each):
 - [ ] `PayloadPreview` in the lab shows the new layer (free via `DigestDocument`)
 
 **Consistency test**
-- [ ] `DigestFixtureConsistencyTests`: log-count/app-count/opens/histogram invariants + numeral-subset checks for history and past reviews
+- [ ] `DigestFixtureConsistencyTests`: log-count/app-count/opens/histogram invariants; numeral-subset checks for history rows; `pastReviews` asserted nil in every fixture; saga history rows cross-checked against sibling fixtures' totals
 - [ ] Bring the existing freeform family up to coherence (complete their logs to their Numbers)
 
-**The saga**
+**The saga** (fixtures carry only their own week — never `pastReviews`)
 - [ ] `saga-week-1.json` — setup week (ending 2026-06-28), full log, 8 reflections, coherent
-- [ ] Lab run on week 1; adapt best card into week 2's `pastReviews`
-- [ ] `saga-week-2.json` — escalation (Jul 5), 1 past review, first history row
-- [ ] Lab run; `saga-week-3.json` — the turn (Jul 12), 2 past reviews, 2 history rows
-- [ ] Lab run; `saga-week-4.json` — showcase (Jul 19), ~70-row log, 3 past reviews, 3 history rows, trend notes, one contradicted past thread, material for every 0045 card type
+- [ ] `saga-week-2.json` — escalation (Jul 5), first history row (week 1's totals)
+- [ ] `saga-week-3.json` — the turn (Jul 12), 2 history rows
+- [ ] `saga-week-4.json` — showcase (Jul 19), ~70-row log, 3 history rows, trend notes, data that contradicts the thread week 3's review will have noticed, material for every 0045 card type
+- [ ] Chained lab runs after each week is authored, to tune weeks whose reviews fall flat
 - [ ] `DigestFixtures.names` gains the four; lab picker gains section grouping
 
 **Lab: the saga run**
-- [ ] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, format-identical to the fixtures' notes (and to 0042's future `StoredReview.noteLine`)
+- [ ] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, the format 0042's future `StoredReview.noteLine` must match
 - [ ] Fixture picker gains "Saga — all four weeks"; run shape becomes models × 4 weeks, weeks sequential per model, models concurrent, template floor included
-- [ ] Chained memory default (own reviews prepended to older fixture notes) + "Static memory" toggle; failed week falls back to fixture notes for the next week
+- [ ] Chained memory: each model's generated reviews accumulate as notes (newest first, capped at 3) and inject into the next week's digest; "Memory off" toggle omits the layer; failed week's memory slot filled by the `TemplateWriter` review, marked as such
 - [ ] Progress UI: per-job ticker ("model 2 of 3 · week 3 of 4")
 - [ ] Rating flow: cards grouped by anonymous model in week order; one Arc score (1–5) per model after its week 4
 - [ ] Reveal: per-model horizontal carousel of the four weeks (reuse `ReviewCardBody` + week strip), models stacked vertically
@@ -575,15 +629,15 @@ week-3 lab card — headline, theme, and one bullet each):
 - [ ] `DigestFixtureConsistencyTests` passes for all 17 fixtures (test)
 - [ ] `saga-week-4`'s rendered document stays under ~10K input tokens (measured in the lab's payload preview)
 - [ ] Week 4 generation quotes a trend note verbatim, no invented counts (lint + manual)
-- [ ] Week 4 calls out the contradicted past-review thread as changed, not restated (lab, manual)
-- [ ] Week 4's review does not reuse phrasing from weeks 1–3's stored cards (blind Fresh rating)
+- [ ] Week 4 calls out the reversal of the thread its own week-3 review noticed, as changed rather than restated (lab, manual)
+- [ ] Week 4's review does not reuse phrasing from the same model's weeks 1–3 output (blind Fresh rating)
 - [ ] Reasoning on-vs-off A/B on `saga-week-4` across ≥3 models: reasoning-on cards rate ≥ reasoning-off on Grounded and Noticing without losing Voice (lab session)
 - [ ] Reasoning-on runs succeed across providers that reject reasoning control (relaxation ladder observed working)
 - [ ] Per-generation cost with reasoning stays under $0.05 on the priciest lab model (lab cost display)
 - [ ] A 0045-style card manifest (when it lands) finds material for every card type in `saga-week-4`
-- [ ] A chained saga run completes for 3 models with one deliberately failing week; the arc renders 3 good cards + 1 error card and later weeks used the fixture fallback (lab, manual)
+- [ ] A chained saga run completes for 3 models with one deliberately failing week; the arc renders 3 good cards + 1 error card and the next week's memory slot used the marked template stand-in (lab, manual)
 - [ ] Chained week 4 documents contain the model's own week-3 headline, verified in the payload preview / request log (lab, manual)
-- [ ] Chained vs static A/B on one model: chained arcs score ≥ static on Arc without losing per-card Fresh (lab session)
+- [ ] Memory-on vs memory-off A/B on one model: memory-on arcs score higher on Arc without losing per-card Fresh (lab session)
 - [ ] `pastReviewNote` output round-trips: a note it renders passes the fixture numeral-subset check against the digest it will ride in (test)
 
 ## References
