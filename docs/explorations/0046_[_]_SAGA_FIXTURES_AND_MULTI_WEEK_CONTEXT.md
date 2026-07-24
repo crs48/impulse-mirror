@@ -596,8 +596,8 @@ last week.
 - [x] `PayloadPreview` in the lab shows the new layer (free via `DigestDocument`)
 
 **Consistency test**
-- [ ] `DigestFixtureConsistencyTests`: log-count/app-count/opens/histogram invariants; numeral-subset checks for history rows; `pastReviews` asserted nil in every fixture; saga history rows cross-checked against sibling fixtures' totals
-- [ ] Bring the existing freeform family up to coherence (complete their logs to their Numbers)
+- [x] `DigestFixtureConsistencyTests`: log-count/app-count/opens/histogram invariants; numeral-subset checks for history rows; `pastReviews` asserted nil in every fixture; saga history rows cross-checked against sibling fixtures' totals
+- [x] Bring the existing freeform family up to coherence (complete their logs to their Numbers)
 
 **The saga** (fixtures carry only their own week — never `pastReviews`)
 - [ ] `saga-week-1.json` — setup week (ending 2026-06-28), full log, 8 reflections, coherent
