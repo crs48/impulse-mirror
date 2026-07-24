@@ -432,13 +432,13 @@ a card, a number, or an archetype.
 ## Implementation Checklist
 
 Stage 1 — contract:
-- [ ] Add `CardKind`, `CardManifestEntry`, `CardCopy`, `CardDeck`, `Archetype` in `AttentionMirror/Review/CardDeck.swift`
-- [ ] Add `CardComposer` with evidence gates + unit tests over all `DigestFixtures` weeks (including `first-week`, `hostile-labels`)
-- [ ] Append a Cards block + Archetypes list to `DigestDocument.render`
-- [ ] Write `Prompts/review-prompt-v6.txt`; register in `ReviewPrompt.versions`
-- [ ] Extend the OpenRouter strict schema with card slots + archetype enum; client-side caps in `decodeReview`
-- [ ] Extend `ReviewLint` to per-slot word caps, per-card `numbers` scoping, and shame-vocabulary bans
-- [ ] Teach `TemplateWriter` to fill the same slots deterministically (fallback deck)
+- [x] Add `CardKind`, `CardManifestEntry`, `CardCopy`, `CardDeck`, `Archetype` in `AttentionMirror/Review/CardDeck.swift`
+- [x] Add `CardComposer` with evidence gates + unit tests over all `DigestFixtures` weeks (including `first-week`, `hostile-labels`)
+- [x] Append a Cards block + Archetypes list to `DigestDocument.render`
+- [x] Write `Prompts/review-prompt-v6.txt`; register in `ReviewPrompt.versions`
+- [x] Extend the OpenRouter strict schema with card slots + archetype enum; client-side caps in `decodeReview`
+- [x] Extend `ReviewLint` to per-slot word caps, per-card `numbers` scoping, and shame-vocabulary bans
+- [x] Teach `TemplateWriter` to fill the same slots deterministically (fallback deck)
 
 Stage 2 — view:
 - [ ] `AttentionMirror/Wrapped/WrappedReviewView.swift`: hero essay card + paged `ScrollView` carousel with `.scrollTargetBehavior(.paging)` and `.scrollTransition` scale/parallax

@@ -14,7 +14,18 @@ struct WeeklyReview: Codable, Equatable {
     /// schema so strict structured output accepts both shapes.
     var paragraph: String?
 
-    /// Everything user-visible, joined for linting and word counts.
+    // 0045 — the wrapped-deck slots, additive so stored reviews and lab
+    // comparisons stay stable across prompt versions. Absent outside deck mode.
+    /// Copy for the cards the manifest asked for, one slot per card. Joined
+    /// to the manifest (and template-filled where missing) by CardDeck.build.
+    var cards: [CardCopy]?
+    /// The model's pick from the closed Archetype list, as a raw string on
+    /// the wire; anything outside the enum falls back to the deterministic pick.
+    var archetype: String?
+
+    /// The five prose fields, joined for linting and word counts. Card copy is
+    /// linted per slot (ReviewLint.checkDeck), not through this blob — the
+    /// 230-word prose cap would misfire on a full deck.
     var allText: String {
         ([headline] + changed + steady + [noticing] + [paragraph ?? ""])
             .filter { !$0.isEmpty }
