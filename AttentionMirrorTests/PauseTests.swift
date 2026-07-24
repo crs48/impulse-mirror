@@ -96,8 +96,8 @@ final class PauseTests: XCTestCase {
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.cooldown))
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.cooldown))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(.cooldown))
     }
 
     func testGateCooldownWhenGuardArmedAndNotPaused() {
@@ -105,8 +105,8 @@ final class PauseTests: XCTestCase {
         RetriggerGuard.stamp(id)
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(Outcome.cooldown))
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(Outcome.cooldown))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(.cooldown))
     }
 
     func testGatePresentsWhenClear() {
@@ -163,54 +163,79 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(SelfOpen.consumeIfActive(), "one-shot — a genuine open right after is not")
     }
 
-    // MARK: - Reaches and opens (0044)
+    // MARK: - Reaches and opens (0045)
 
-    func testOpensMembership() {
-        XCTAssertTrue(Outcome.opens.contains(Outcome.cooldown))
-        XCTAssertTrue(Outcome.opens.contains(Outcome.paused))
-        XCTAssertFalse(Outcome.opens.contains(Outcome.interception),
-                       "an interception is a reach, not by itself an open")
+    @MainActor
+    private func makeContext() -> ModelContext {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: Reach.self, Open.self, Target.self, WebTarget.self,
+                                            configurations: config)
+        return container.mainContext
+    }
+
+    /// Insert a reach, optionally with one open attached, and return it.
+    @MainActor
+    @discardableResult
+    private func reach(_ ctx: ModelContext, surface: String = "appIntent",
+                       intercepted: Bool = true, opened: Bool = false) -> Reach {
+        let r = Reach(at: Date(), surface: surface, intercepted: intercepted)
+        ctx.insert(r)
+        if opened { addOpen(ctx, to: r) }
+        return r
     }
 
     @MainActor
-    private func attempt(_ outcome: String, surface: String = "appIntent",
-                         resolves: UUID? = nil) -> Attempt {
-        Attempt(target: nil, reasonLabel: nil, canonicalKey: nil,
-                outcome: outcome, resolvesId: resolves, startedAt: Date(), surface: surface)
+    private func addOpen(_ ctx: ModelContext, to reach: Reach) {
+        let o = Open(at: Date())
+        o.reach = reach
+        ctx.insert(o)
     }
 
-    /// Reaches = interceptions + paused opens; a cooldown open resolves an interception
-    /// and is itself an open, not a reach. Opens = cooldown + paused.
+    /// Every reach counts (interception or paused); opens are the actual foreground
+    /// events, however many landed on each reach.
     @MainActor
     func testReachesAndOpensPartition() {
-        let intercept = attempt(Outcome.interception)
-        let rows = [
-            intercept,                                             // reach (open iff resolved)
-            attempt(Outcome.cooldown, resolves: intercept.id),     // the open of `intercept`
-            attempt(Outcome.paused),                               // reach AND open
-        ]
-        let reaches = MirrorStats.reaches(rows)
-        XCTAssertEqual(reaches.count, 2, "interception + paused are reaches; cooldown is not")
-        XCTAssertEqual(MirrorStats.opens(rows).count, 2, "cooldown + paused are opens")
-        XCTAssertEqual(MirrorStats.dailySeries(reaches, days: 1).last!.total, 2)
+        let ctx = makeContext()
+        reach(ctx, intercepted: true, opened: true)     // reach + open
+        reach(ctx, intercepted: true, opened: false)    // reach, walked away
+        reach(ctx, intercepted: false, opened: true)    // paused: reach + open
+        try? ctx.save()
+
+        let all = (try? ctx.fetch(FetchDescriptor<Reach>())) ?? []
+        XCTAssertEqual(MirrorStats.reaches(all).count, 3, "all three are reaches")
+        XCTAssertEqual(MirrorStats.opens(all).count, 2, "two carried an open")
+        XCTAssertEqual(MirrorStats.dailySeries(MirrorStats.reaches(all), days: 1).last!.total, 3)
+    }
+
+    /// Multiple opens inside one cooldown all count as opens, but the reach stays one.
+    @MainActor
+    func testMultipleOpensOnOneReachAllCount() {
+        let ctx = makeContext()
+        let r = reach(ctx, opened: false)
+        for _ in 0..<3 { addOpen(ctx, to: r) }
+        try? ctx.save()
+
+        let all = (try? ctx.fetch(FetchDescriptor<Reach>())) ?? []
+        XCTAssertEqual(MirrorStats.reaches(all).count, 1, "still a single reach")
+        XCTAssertEqual(MirrorStats.opens(all).count, 3, "three foreground events on it")
     }
 
     /// A manual reflection (started from the mirror, not by reaching) counts as a reach
-    /// only if an open resolved it — i.e. the user continued on to the app.
+    /// only if it ended in an open — i.e. the user continued on to the app.
     @MainActor
     func testManualInterceptionCountsOnlyWhenResolved() {
-        let journaledPutDown = attempt(Outcome.interception, surface: Surface.manual)
-        let journaledOpened = attempt(Outcome.interception, surface: Surface.manual)
-        let rows = [
-            journaledPutDown,                                          // journaled, stayed put
-            journaledOpened,                                           // journaled, then opened
-            attempt(Outcome.cooldown, resolves: journaledOpened.id),   // its open
-            attempt(Outcome.interception),                             // a real reach (appIntent)
-        ]
-        let reaches = MirrorStats.reaches(rows)
+        let ctx = makeContext()
+        let manualPutDown = reach(ctx, surface: Surface.manual, opened: false)   // stayed put → excluded
+        let manualOpened = reach(ctx, surface: Surface.manual, opened: true)     // then opened → counts
+        let realReach = reach(ctx, surface: "appIntent", opened: false)          // a real reach
+        try? ctx.save()
+
+        let all = (try? ctx.fetch(FetchDescriptor<Reach>())) ?? []
+        let reaches = MirrorStats.reaches(all)
         XCTAssertEqual(reaches.count, 2, "the unresolved manual session is excluded")
-        XCTAssertTrue(reaches.contains { $0 === journaledOpened })
-        XCTAssertFalse(reaches.contains { $0 === journaledPutDown })
+        XCTAssertTrue(reaches.contains { $0.id == manualOpened.id })
+        XCTAssertTrue(reaches.contains { $0.id == realReach.id })
+        XCTAssertFalse(reaches.contains { $0.id == manualPutDown.id })
     }
 
     // MARK: - Clock skew

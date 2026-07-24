@@ -2,40 +2,35 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// The mirror (0005): the git-open-log heatmap, attempts-vs-confirmed-opens counts, and a
-/// per-reason breakdown aggregated on canonical reasons (0003) with sparklines.
-/// Data-first, neutral. Computed reactively from the attempt query.
+/// The mirror (0005): daily reach bars, the trigger-window line, and the user's own
+/// words for this app. Data-first, neutral. Computed reactively from the reach query.
 struct MirrorView: View {
     let target: Target
 
     @Environment(\.modelContext) private var ctx
-    @Query private var allAttempts: [Attempt]
-    // The journal is the source of the user's words (0012) — every reflection surface
-    // writes here, so the quick screen's typed/spoken entries show up.
-    @Query(sort: \JournalEntry.createdAt, order: .reverse) private var allEntries: [JournalEntry]
+    @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
     init(target: Target) {
         self.target = target
         let id = target.id
-        _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
+        _allReaches = Query(filter: #Predicate { $0.target?.id == id })
     }
 
     // MARK: derived
 
-    /// The substrate for every statistic on this page: attempts that count as a
-    /// reach for the app. `isCountedReach` (Attempt.swift) is the rule — it exists
-    /// to keep manual journaling sessions started from this very screen (0035) from
-    /// inflating the numbers they sit next to.
-    private var reaches: [Attempt] { MirrorStats.reaches(allAttempts) }
+    /// The substrate for every statistic on this page: reaches that count for the app.
+    /// The `MirrorStats.reaches` rule keeps manual journaling sessions started from this
+    /// very screen (0035) from inflating the numbers they sit next to.
+    private var reaches: [Reach] { MirrorStats.reaches(allReaches) }
 
-    /// The reach is what we study: every counted attempt for this app, whether or
-    /// not it ended in a confirmed open. Split today vs all time so a single day
-    /// reads in context of the whole history.
+    /// The reach is what we study: every counted reach for this app, whether or not it
+    /// ended in a confirmed open. Split today vs all time so a single day reads in
+    /// context of the whole history.
     private var attemptsAllTime: Int { reaches.count }
     private var attemptsToday: Int {
         let dayStart = Calendar.current.startOfDay(for: Date())
-        return reaches.filter { $0.startedAt >= dayStart }.count
+        return reaches.filter { $0.at >= dayStart }.count
     }
 
 
@@ -116,16 +111,13 @@ struct MirrorView: View {
 
     // MARK: your words
 
-    /// The user's own diary lines for this app, newest first. Sourced from the journal
-    /// so every reflection surface (quick + web) is represented. JournalEntry
-    /// has no target of its own, so we scope it through its attempt (attemptId → one of
-    /// this target's attempts).
-    private var recentWords: [JournalEntry] {
-        let mine = Set(allAttempts.map(\.id))
-        return Array(allEntries.lazy.filter { entry in
-            guard let aid = entry.attemptId, mine.contains(aid) else { return false }
-            return !(entry.transcript ?? "").isEmpty
-        }.prefix(3))
+    /// The user's own diary lines for this app, newest first. The reflection lives on
+    /// the reach itself now (0045), so this is just the reaches that carry words.
+    private var recentWords: [Reach] {
+        Array(allReaches
+            .filter { !($0.reflection ?? "").isEmpty }
+            .sorted { $0.at > $1.at }
+            .prefix(3))
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -260,12 +252,12 @@ struct MirrorView: View {
             // targets are safe here because the whole mirror sits behind Face ID.
             if !recentWords.isEmpty {
                 Section {
-                    ForEach(recentWords, id: \.id) { entry in
+                    ForEach(recentWords, id: \.id) { reach in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\u{201C}\(entry.transcript ?? "")\u{201D}")
+                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
                                 .font(.system(.callout, design: .rounded))
                                 .lineLimit(3)
-                            Text(entry.createdAt.formatted(.relative(presentation: .named)))
+                            Text(reach.at.formatted(.relative(presentation: .named)))
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 2)
@@ -302,7 +294,7 @@ struct MirrorView: View {
                 // system's compose glyph: this writes a new entry, it doesn't add a
                 // thing to a list. Its session logs with Surface.manual, so it only
                 // enters the reach counts if the user actually continues on to the
-                // app (Attempt.isCountedReach).
+                // app (the manual rule in MirrorStats.reaches).
                 Button {
                     ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual)
                 } label: {

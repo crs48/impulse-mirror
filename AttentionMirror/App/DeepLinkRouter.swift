@@ -44,8 +44,8 @@ enum DeepLinkRouter {
         // observer. Caveat: a URL open inherently foregrounds the app (iOS behavior),
         // so a silent decision here withholds the reflection surface, not the app.
         switch InterceptionGate.decide(targetId: targetId) {
-        case .silent(let outcome):
-            SilentOpen.log(outcome, targetId: targetId, surface: "deepLink")
+        case .silent(let reason):
+            SilentOpen.record(reason, targetId: targetId, surface: "deepLink")
         case .present:
             RetriggerGuard.stamp(targetId)
             ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: "deepLink")

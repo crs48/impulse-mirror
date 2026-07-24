@@ -7,7 +7,8 @@ import NaturalLanguage
 /// paraphrases the old keyword list missed ("couldn't switch my brain off" → anxious)
 /// still land. Exact-label match still short-circuits, and the keyword heuristic is
 /// kept as a fallback for when the embedding model is unavailable or unconfident.
-/// Still just stamps `Attempt.canonicalKey`; no network, no paid AI.
+/// No network, no paid AI. As of 0045 the canonical tag isn't stored on the model;
+/// this now backs only the DEBUG tagger test screen (`TaggerTestView`).
 enum CanonicalTagger {
 
     /// A short descriptor per canonical key. Embeddings compare the reflection to these.

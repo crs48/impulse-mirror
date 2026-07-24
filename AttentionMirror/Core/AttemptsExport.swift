@@ -2,21 +2,21 @@ import Foundation
 import SwiftData
 
 /// Exports the user's reflections as JSON for the share sheet — local-first: your
-/// data is yours (0009, reworked 0037). Reflection-centric now: one row per
-/// `JournalEntry` (the words you typed or spoke), enriched from its `Attempt` (which
-/// app, the on-device tag, how it was triggered). The onboarding demo is never
-/// exported; sensitive entries keep their metadata but not their text.
+/// data is yours (0009, reworked 0045). Reflection-centric: one row per `Reach` that
+/// carries words, read straight off the reach (which app, how it was triggered, how
+/// many times it opened). The onboarding demo is never exported; sensitive entries
+/// keep their metadata but not their text.
 enum AttemptsExport {
     struct Reflection: Codable {
-        let timestamp: Date        // when the reflection was triggered
+        let timestamp: Date        // when the reach happened
         let app: String
         let text: String?          // the words; null for sensitive entries
-        let inputMethod: String    // "typed" | "spoken" | "mixed" | "unknown"
-        let tag: String?           // on-device canonical key (kept for later analysis)
+        let inputMethod: String?   // "typed" | "spoken" | "mixed" | null
         let wordCount: Int
+        let opens: Int             // how many times the app actually foregrounded
         let trigger: String        // human-readable provenance (see triggerName)
         let isSensitive: Bool
-        let id: String             // stable across exports (the entry id)
+        let id: String             // stable across exports (the reach id)
     }
 
     struct Payload: Codable {
@@ -27,31 +27,27 @@ enum AttemptsExport {
 
     @MainActor
     static func write(ctx: ModelContext) -> URL? {
-        let entries = (try? ctx.fetch(FetchDescriptor<JournalEntry>(
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))) ?? []
-        let attempts = (try? ctx.fetch(FetchDescriptor<Attempt>())) ?? []
-        var attemptById: [UUID: Attempt] = [:]
-        for a in attempts { attemptById[a.id] = a }
+        let reaches = (try? ctx.fetch(FetchDescriptor<Reach>(
+            predicate: #Predicate { $0.reflection != nil },
+            sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
 
-        let rows: [Reflection] = entries.compactMap { e in
-            let attempt = e.attemptId.flatMap { attemptById[$0] }
-            let surface = attempt?.surface ?? ""
-            if surface == "onboardingDemo" { return nil }   // never export the demo
+        let rows: [Reflection] = reaches.compactMap { r in
+            if r.surface == "onboardingDemo" { return nil }   // never export the demo
 
-            let words = (e.transcript ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = (r.reflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return Reflection(
-                timestamp: attempt?.startedAt ?? e.createdAt,
-                app: attempt?.target?.displayName ?? "—",
-                text: e.isSensitive || words.isEmpty ? nil : words,
-                inputMethod: e.inputMethod,
-                tag: attempt?.canonicalKey,
+                timestamp: r.at,
+                app: r.target?.displayName ?? r.webTarget?.displayName ?? "—",
+                text: r.isSensitive || words.isEmpty ? nil : words,
+                inputMethod: r.inputMethod,
                 wordCount: words.isEmpty ? 0 : words.split(whereSeparator: \.isWhitespace).count,
-                trigger: triggerName(surface),
-                isSensitive: e.isSensitive,
-                id: e.id.uuidString)
+                opens: r.opens.count,
+                trigger: triggerName(r.surface),
+                isSensitive: r.isSensitive,
+                id: r.id.uuidString)
         }
 
-        let payload = Payload(schemaVersion: 2, exportedAt: Date(), reflections: rows)
+        let payload = Payload(schemaVersion: 3, exportedAt: Date(), reflections: rows)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601

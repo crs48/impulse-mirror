@@ -15,27 +15,34 @@ import Foundation
 ///     screen-share stays clean.
 ///  3. Otherwise, present the reflection (an interception).
 ///
-/// A `.silent(cooldown)` decision hands off to `SilentOpen.log`, which records the
-/// open only if it links to a real interception (0044) — a self-open with none
+/// A `.silent(.cooldown)` decision hands off to `SilentOpen.record`, which attaches the
+/// open to the reach it resolves only if there is one (0045) — a self-open with none
 /// behind it, like "test this scheme", is simply not recorded.
 enum InterceptionGate {
+    /// Why a firing is passing through silently — a transient classification of *this
+    /// firing*, not a stored field (0045).
+    enum Reason: Equatable {
+        case cooldown   // inside the window a prior reach left → the resolving open of that reach
+        case paused     // globally paused → a fresh open with no interception
+    }
+
     enum Decision: Equatable {
         case present            // show the reflection surface (an interception)
-        case silent(String)     // no UI; log this Outcome (cooldown / paused open)
+        case silent(Reason)     // no UI; record the open (see SilentOpen)
     }
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
     static func decide(targetId: UUID) -> Decision {
-        if !RetriggerGuard.shouldReflect(targetId) { return .silent(Outcome.cooldown) }
-        if InterceptionPause.isPaused() { return .silent(Outcome.paused) }
+        if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
+        if InterceptionPause.isPaused() { return .silent(.paused) }
         return .present
     }
 
     /// For the all-apps action, which learns the app by asking (no target yet), so it
     /// consults the shared any-window instead of a per-app one.
     static func decideAnyApp() -> Decision {
-        if !RetriggerGuard.shouldReflectAny() { return .silent(Outcome.cooldown) }
-        if InterceptionPause.isPaused() { return .silent(Outcome.paused) }
+        if !RetriggerGuard.shouldReflectAny() { return .silent(.cooldown) }
+        if InterceptionPause.isPaused() { return .silent(.paused) }
         return .present
     }
 }

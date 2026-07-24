@@ -189,13 +189,14 @@ If data preservation ever *does* matter, the robust answer is a `VersionedSchema
 
 ## Checklist
 
-- [ ] `Reach` + `Open` models added; `Attempt` + `JournalEntry` deleted
-- [ ] `AppDatabase` schema updated + destructive-reset fallback
-- [ ] `SilentOpen` rewritten to the firing→rows rule; all 5 callers updated
-- [ ] `QuickReflectionView` / `WebReflectionView` create `Reach`/`Open`, drop journal + tag
-- [ ] `MirrorStats` reaches/opens over the new rows
-- [ ] `MirrorView`, `JournalsListView`, `JournalStore`, `TaggerTestView` repointed
-- [ ] `AttemptsExport`, `RealWeekDigest`, `DemoSeed` migrated
-- [ ] `project.yml` regenerated; `PauseTests` rewritten
-- [ ] Builds (`build-for-testing`, iPhone Air sim)
+- [x] `Reach` + `Open` models added; `Attempt` + `JournalEntry` deleted
+- [x] `AppDatabase` schema updated + destructive-reset fallback
+- [x] `SilentOpen` rewritten to the firing→rows rule; all 5 callers updated
+- [x] `QuickReflectionView` / `WebReflectionView` create `Reach`/`Open`, drop journal + tag
+- [x] `MirrorStats` reaches/opens over the new rows
+- [x] `MirrorView`, `JournalsListView`, `JournalStore`, `TaggerTestView` repointed
+- [x] `AttemptsExport`, `RealWeekDigest`, `DemoSeed` migrated
+- [x] `project.yml` regenerated; `PauseTests` rewritten (+ `WebTrackingTests` schema, `Target.reaches` relationship)
+- [x] Builds (`build-for-testing`, iPhone Air sim)
+- [ ] Unit tests run (`PauseTests` covers reaches/opens incl. multi-open; not yet executed)
 - [ ] Device-verified: reach/open counts correct across interception, cooldown (incl. multi-open), and paused

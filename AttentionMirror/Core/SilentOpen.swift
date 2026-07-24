@@ -1,53 +1,61 @@
 import Foundation
 import SwiftData
 
-/// Logs the silent branches of the gate as `Attempt` rows (0044). Every automation
-/// fire is a real event; this records the ones that slid through (the app opened):
+/// Records the silent branches of the gate (0045). Every automation fire is a real
+/// event; this turns the ones that slid through into rows:
 ///
-/// - **`paused`** — the app opened while globally paused, no interception. A reach
-///   and an open in one row.
-/// - **`cooldown`** — the app opened inside the re-trigger window a prior interception
-///   left, so it's the *resolution* of that reach. Recorded **only if** we can link it
-///   to that interception; a silent-in-window fire with none behind it is not
-///   recorded. There is no separate `opened` row to double against, so nothing needs
-///   suppressing beyond that — an unlinkable cooldown just isn't an open we made.
+/// - **`.cooldown`** — the app opened inside the window a prior reach left, so it's the
+///   *resolution* of that reach: attach an `Open` to it. Recorded **only if** there's a
+///   reach to attach to; a silent-in-window fire with none behind it is not recorded
+///   (an unlinkable open isn't one we can attribute).
+/// - **`.paused`** — the app opened while globally paused, no interception: a new
+///   `Reach` (`intercepted == false`) carrying one coincident `Open`.
 enum SilentOpen {
     @MainActor
-    static func log(_ outcome: String, targetId: UUID?, surface: String) {
+    static func record(_ reason: InterceptionGate.Reason, targetId: UUID?, surface: String) {
         // A deliberate self-open we triggered (e.g. "Test return") fires the
         // automation but isn't a reach/open — swallow the one fire it provokes so it
-        // can't mis-link to an unrelated recent interception on the all-apps path.
+        // can't mis-attach to an unrelated recent reach on the all-apps path.
         if SelfOpen.consumeIfActive() { return }
 
         let ctx = AppDatabase.shared.context
-        var resolvesId: UUID?
-        if outcome == Outcome.cooldown {
-            guard let reach = recentInterception(targetId: targetId, ctx: ctx) else { return }
-            resolvesId = reach.id
+        switch reason {
+        case .cooldown:
+            guard let reach = recentReach(targetId: targetId, ctx: ctx) else { return }
+            attachOpen(to: reach, ctx: ctx)
+        case .paused:
+            let target = targetId.flatMap { TargetStore.shared.target(id: $0) }
+            let reach = Reach(target: target, at: Date(), surface: surface,
+                              intercepted: false, isSensitive: target?.isSensitive ?? false)
+            ctx.insert(reach)
+            attachOpen(to: reach, ctx: ctx)
         }
-        ctx.insert(Attempt(target: targetId.flatMap { TargetStore.shared.target(id: $0) },
-                           reasonLabel: nil, canonicalKey: nil,
-                           outcome: outcome, resolvesId: resolvesId,
-                           startedAt: Date(), surface: surface))
         try? ctx.save()
     }
 
-    /// The most recent `interception` for this target within the re-trigger window —
-    /// the reach this open resolves. nil target → the all-apps case (match any).
-    /// Scoped query (not a blanket top-N) so a burst of opens can't push it out.
     @MainActor
-    private static func recentInterception(targetId: UUID?, ctx: ModelContext) -> Attempt? {
+    private static func attachOpen(to reach: Reach, ctx: ModelContext) {
+        let open = Open(at: Date())
+        open.reach = reach
+        ctx.insert(open)
+    }
+
+    /// The most recent interception for this target within the re-trigger window — the
+    /// reach this open resolves. nil target → the all-apps case (match any). Only
+    /// interceptions arm the window, so we scope to `intercepted` reaches; a scoped
+    /// query (not a blanket top-N) so a burst of opens can't push it out.
+    @MainActor
+    private static func recentReach(targetId: UUID?, ctx: ModelContext) -> Reach? {
         let cutoff = Date().addingTimeInterval(-RetriggerGuard.window)
-        let interception = Outcome.interception
-        var d: FetchDescriptor<Attempt>
+        var d: FetchDescriptor<Reach>
         if let tid = targetId {
-            d = FetchDescriptor<Attempt>(
-                predicate: #Predicate { $0.outcome == interception && $0.startedAt >= cutoff && $0.target?.id == tid },
-                sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+            d = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.intercepted && $0.at >= cutoff && $0.target?.id == tid },
+                sortBy: [SortDescriptor(\.at, order: .reverse)])
         } else {
-            d = FetchDescriptor<Attempt>(
-                predicate: #Predicate { $0.outcome == interception && $0.startedAt >= cutoff },
-                sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+            d = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.intercepted && $0.at >= cutoff },
+                sortBy: [SortDescriptor(\.at, order: .reverse)])
         }
         d.fetchLimit = 1
         return (try? ctx.fetch(d))?.first

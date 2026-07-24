@@ -6,9 +6,9 @@ import UIKit
 #endif
 
 /// The quick reflection: one question, one free-text (or spoken) answer, and out —
-/// the sole app-intercept surface. A capture layer over the record: the reason lands
-/// on the interception `Attempt` (`reasonLabel` + on-device `canonicalKey` so the
-/// mirror still buckets) and, when there are words, a `JournalEntry` so they persist.
+/// the sole app-intercept surface. A capture layer over the record: the interception
+/// `Reach` is logged when the screen shows, and the words (if any) land on its
+/// `reflection` field — one home, no separate journal row (0045).
 struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
@@ -22,15 +22,13 @@ struct QuickReflectionView: View {
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
 
-    // Audio: record → (✓) transcribe into the field, or (✕) discard untranscribed.
+    // Audio: record → (✓) transcribe into the field, or (✕) discard. Once transcribed,
+    // the audio file is thrown away — only the text is kept (0045).
     @State private var recorder = JournalRecorder.shared
     @State private var recordingRel: String?
     @State private var transcribing = false
-    @State private var keptAudioRel: String?     // the kept recording, linked to the JournalEntry
-    @State private var keptAudioDuration: Double = 0
 
-    @State private var loggedAttempt: Attempt?
-    @State private var journaled = false
+    @State private var loggedReach: Reach?
     @State private var started = false
     @State private var dismissed = false
     @State private var typing = false     // keyboard raised via the toggle / tap (vs. the audio-first main)
@@ -415,42 +413,29 @@ struct QuickReflectionView: View {
         guard !started else { return }
         started = true
         logInterception()
-        // Load the embedding model off the main thread now, so the tag at save time
-        // reads an already-loaded model instead of hitching the first Save (0037).
-        Task.detached(priority: .utility) { CanonicalTagger.prewarm() }
         // No auto-focus: the reflection lands calmer without the keyboard animating
         // up over the intercept. The keyboard toggle or the mic each raise it.
     }
 
     /// Log the interception the moment the screen shows — a reach counts even if the
     /// user taps nothing (locks the phone, swipes home). Whether it becomes an *open*
-    /// is a separate firing that links back to this row (0044).
+    /// is a separate firing that attaches an `Open` to this reach (0045).
     private func logInterception() {
-        guard !isDemo, loggedAttempt == nil else { return }
-        let a = Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
-                        outcome: Outcome.interception, startedAt: startedAt, surface: surface)
-        ctx.insert(a); loggedAttempt = a
+        guard !isDemo, loggedReach == nil else { return }
+        let r = Reach(target: target, at: startedAt, surface: surface,
+                      intercepted: true, isSensitive: target.isSensitive)
+        ctx.insert(r); loggedReach = r
         try? ctx.save()
     }
 
-    /// Write the words onto the interception row (+ a JournalEntry once). Idempotent;
-    /// never touches `outcome` — the interception stays an interception. The *open*,
-    /// if any, is recorded separately by the re-fire (see `openTarget`).
+    /// Write the words onto the reach. Idempotent; never touches the reach's identity or
+    /// its opens — the *open*, if any, is recorded separately by the re-fire (see
+    /// `openTarget`). Reflection text lives here and nowhere else (0045).
     private func saveContent() {
-        guard !isDemo, let a = loggedAttempt else { return }
+        guard !isDemo, let r = loggedReach else { return }
         let label = hasText ? trimmed : nil
-        a.reasonLabel = label
-        a.canonicalKey = label.map(CanonicalTagger.tag)
-        if !journaled, let label {
-            journaled = true
-            ctx.insert(JournalEntry(kind: keptAudioRel == nil ? "text" : "audio",
-                                    fileRelPath: keptAudioRel,
-                                    transcript: label,
-                                    durationSec: keptAudioDuration,
-                                    isSensitive: target.isSensitive,
-                                    inputMethod: inputMethod,
-                                    attemptId: a.id))
-        }
+        r.reflection = label
+        r.inputMethod = label == nil ? nil : inputMethod
         try? ctx.save()
     }
 
@@ -477,8 +462,8 @@ struct QuickReflectionView: View {
     private func countReachesToday() -> Int {
         let dayStart = Calendar.current.startOfDay(for: Date())
         let tid = target.id
-        let d = FetchDescriptor<Attempt>(predicate: #Predicate {
-            $0.target?.id == tid && $0.startedAt >= dayStart
+        let d = FetchDescriptor<Reach>(predicate: #Predicate {
+            $0.target?.id == tid && $0.at >= dayStart
         })
         return MirrorStats.reaches((try? ctx.fetch(d)) ?? []).count
     }
@@ -496,9 +481,9 @@ struct QuickReflectionView: View {
         }
         #if os(macOS)
         // Reactive on Mac (app already frontmost): no automation echo, so record the
-        // resolving open through the same recorder the silent branches use. It links
-        // to this interception via the re-trigger window we just armed (0044).
-        SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: surface)
+        // resolving open through the same recorder the silent branches use. It attaches
+        // an Open to this reach via the re-trigger window we just armed (0045).
+        SilentOpen.record(.cooldown, targetId: target.id, surface: surface)
         #endif
         // iOS with no scheme: we can't launch it, so no open is confirmed — the
         // interception stands as a reach with no open.
@@ -546,7 +531,7 @@ struct QuickReflectionView: View {
 
     /// Stop, then transcribe the file into the field (never on cancel).
     private func confirmRecording() {
-        let duration = recorder.stop()
+        _ = recorder.stop()
         guard let rel = recordingRel else { return }
         recordingRel = nil
         transcribing = true
@@ -557,14 +542,12 @@ struct QuickReflectionView: View {
                 ignoreNextDraftChange = true   // this draft edit is transcription, not typing
                 draft = draft.isEmpty ? text : "\(draft) \(text)"
                 usedVoice = true
-                keptAudioRel = rel
-                keptAudioDuration = duration
                 // Leave the keyboard down — the transcript shows under the prompt and
                 // the words are already captured; no need to jump into editing.
-            } else {
-                // Nothing usable came back — drop the audio rather than keep a silent file.
-                try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
             }
+            // Once transcribed (or if nothing came back), the audio has served its
+            // purpose — we keep only the text (0045), so drop the file either way.
+            try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
         }
     }
 

@@ -47,8 +47,8 @@ final class MacActivationObserver {
         // identical to the iOS seams. A silent activation is counted, never shown, so
         // the panel never appears during a paused screen-share.
         switch InterceptionGate.decide(targetId: target.id) {
-        case .silent(let outcome):
-            SilentOpen.log(outcome, targetId: target.id, surface: "macAppOpen")
+        case .silent(let reason):
+            SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")
         case .present:
             // Stamp BEFORE presenting: dismissing the panel hands focus straight back
             // to the (still-frontmost) target, which does NOT re-post an activation —

@@ -56,17 +56,17 @@ struct TaggerTestView: View {
     }
 
     private func load() async {
-        // Manual, capped fetch (newest 40, non-sensitive) — no @Query observation.
-        var desc = FetchDescriptor<JournalEntry>(
-            predicate: #Predicate { !$0.isSensitive },
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        // Manual, capped fetch (newest 40, non-sensitive, with words) — no @Query.
+        var desc = FetchDescriptor<Reach>(
+            predicate: #Predicate { !$0.isSensitive && $0.reflection != nil },
+            sortBy: [SortDescriptor(\.at, order: .reverse)])
         desc.fetchLimit = 40
         let fetched = (try? ctx.fetch(desc)) ?? []
         total = fetched.count
-        let snapshot: [(id: UUID, text: String)] = fetched.compactMap { e in
-            guard let t = e.transcript?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty
+        let snapshot: [(id: UUID, text: String)] = fetched.compactMap { r in
+            guard let t = r.reflection?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty
             else { return nil }
-            return (e.id, t)
+            return (r.id, t)
         }
         // Classify off-main so loading the embedding model + scoring never blocks the UI.
         let computed = await Task.detached(priority: .userInitiated) {

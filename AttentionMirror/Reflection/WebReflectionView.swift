@@ -19,7 +19,7 @@ struct WebReflectionView: View {
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
-    @State private var reach: Attempt?      // the interception, logged on appear (0044)
+    @State private var reach: Reach?        // the interception, logged on appear (0045)
     @State private var resolved = false     // guards against logging the same open twice
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -82,8 +82,8 @@ struct WebReflectionView: View {
     private var todayLine: String {
         let startOfDay = Calendar.current.startOfDay(for: Date())
         let id = target.id
-        let d = FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }
+        let d = FetchDescriptor<Reach>(
+            predicate: #Predicate { $0.webTarget?.id == id && $0.at >= startOfDay }
         )
         let count = ((try? ctx.fetchCount(d)) ?? 0) + 1
         switch count {
@@ -97,13 +97,10 @@ struct WebReflectionView: View {
     /// The reach, logged the moment the reflection appears (counts even if dismissed).
     private func logInterception() {
         guard reach == nil else { return }
-        let a = Attempt(target: nil, webTarget: target,
-                        reasonLabel: nil, canonicalKey: nil,
-                        outcome: Outcome.interception, startedAt: startedAt, surface: surface)
-        ctx.insert(a); reach = a
+        let r = Reach(webTarget: target, at: startedAt, surface: surface,
+                      intercepted: true, isSensitive: target.isSensitive)
+        ctx.insert(r); reach = r
         try? ctx.save()
-        // Warm the embedding model off-main so tagging at finalize doesn't hitch (0037).
-        Task.detached(priority: .utility) { CanonicalTagger.prewarm() }
     }
 
     /// Continue: pass first, then back to Safari — with the pass in the App Group, the
@@ -132,15 +129,14 @@ struct WebReflectionView: View {
     /// Write the words onto the interception; if they continued, record the resolving
     /// open. There is no automation echo on the web side, so log the open directly.
     private func finalize(open: Bool) {
-        guard let a = reach else { return }
+        guard let r = reach else { return }
         let label = trimmed.isEmpty ? nil : trimmed
-        a.reasonLabel = label
-        a.canonicalKey = label.map(CanonicalTagger.tag)
+        r.reflection = label
+        r.inputMethod = label == nil ? nil : InputMethod.typed   // the web reflection is text only
         if open {
-            ctx.insert(Attempt(target: nil, webTarget: target,
-                               reasonLabel: nil, canonicalKey: nil,
-                               outcome: Outcome.cooldown, resolvesId: a.id,
-                               startedAt: Date(), surface: surface))
+            let o = Open(at: Date())
+            o.reach = r
+            ctx.insert(o)
         }
         try? ctx.save()
     }

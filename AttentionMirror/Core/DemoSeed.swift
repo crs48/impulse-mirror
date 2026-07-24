@@ -32,35 +32,35 @@ enum DemoSeed {
 
     private static let seedSurface = "demoSeed"   // sentinel so we never seed over real attempts
 
-    /// Seed ~12 weeks of weighted attempts for one target. Idempotent per target,
-    /// keyed on the sentinel surface so a real user's early attempts are never
+    /// Seed ~12 weeks of weighted reaches for one target. Idempotent per target,
+    /// keyed on the sentinel surface so a real user's early reaches are never
     /// buried under synthetic data.
     @MainActor
     private static func seed(_ target: Target, profile: [(String, String)], ctx: ModelContext) {
         let id = target.id
         let sentinel = seedSurface
-        let alreadySeeded = (try? ctx.fetch(FetchDescriptor<Attempt>(
+        let alreadySeeded = (try? ctx.fetch(FetchDescriptor<Reach>(
             predicate: #Predicate { $0.target?.id == id && $0.surface == sentinel })))?.isEmpty == false
         guard !alreadySeeded else { return }
 
         let cal = Calendar.current
         var rng = SystemRandomNumberGenerator()
         for dayOffset in 0..<84 {
-            let opensToday = Int.random(in: 0...5, using: &rng)
-            for _ in 0..<opensToday {
+            let reachesToday = Int.random(in: 0...5, using: &rng)
+            for _ in 0..<reachesToday {
                 let r = profile.randomElement(using: &rng)!
                 let opened = Int.random(in: 0...4, using: &rng) > 0   // ~80% confirmed opens
                 let day = cal.date(byAdding: .day, value: -dayOffset, to: Date())!
                 let started = day.addingTimeInterval(Double(Int.random(in: 0...80_000, using: &rng)))
-                // 0044: each synthetic reach is an interception; the "opened" ones get
-                // a resolving cooldown open a few seconds later.
-                let reach = Attempt(target: target, reasonLabel: r.0, canonicalKey: r.1,
-                                    outcome: Outcome.interception, startedAt: started, surface: seedSurface)
+                // 0045: each synthetic reach is an interception with words; the "opened"
+                // ones carry an Open a few seconds later.
+                let reach = Reach(target: target, at: started, surface: seedSurface,
+                                  intercepted: true, reflection: r.0, inputMethod: InputMethod.typed)
                 ctx.insert(reach)
                 if opened {
-                    ctx.insert(Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
-                                       outcome: Outcome.cooldown, resolvesId: reach.id,
-                                       startedAt: started.addingTimeInterval(3), surface: seedSurface))
+                    let open = Open(at: started.addingTimeInterval(3))
+                    open.reach = reach
+                    ctx.insert(open)
                 }
             }
         }

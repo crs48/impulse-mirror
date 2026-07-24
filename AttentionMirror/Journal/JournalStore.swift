@@ -90,10 +90,3 @@ final class JournalRecorder {
         return duration
     }
 }
-
-enum JournalStore {
-    static func deleteFile(for entry: JournalEntry) {
-        guard let rel = entry.fileRelPath else { return }
-        try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
-    }
-}
