@@ -9,7 +9,7 @@ enum CardKind: String, Codable, CaseIterable {
     case essay          // hero: the week in 90-120 words, one screen
     case topApp         // apps[0] stat card ("Main Character")
     case clock          // peak-hour card ("The Witching Hour")
-    case ownWords       // top reason + one verbatim quote
+    case ownWords       // one verbatim quote from the week's reflections
     case walkedAway     // resistance count (the proud card)
     case archetype      // closed-enum identity label (the closer)
 }

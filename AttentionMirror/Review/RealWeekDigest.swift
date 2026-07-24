@@ -61,8 +61,12 @@ enum RealWeekDigest {
         let priorCounts = Dictionary(grouping: prior, by: appName).mapValues(\.count)
         return groups.map { name, rows -> WeeklyDigest.AppWeek in
             let reachCount = rows.count
-            // Opens as converted-reach count (≤ reaches), so the digest keeps its
-            // opens-⊆-reaches shape; the raw multi-open detail lives on Reach.opens.
+            // Opens = count of reaches that opened (≤ reaches), NOT the raw number of
+            // open events. This "opens ⊆ reaches" shape is load-bearing downstream: the
+            // wrapped cards do `totalReaches - totalOpens` (walked-away) and "M of N
+            // ended in an open" (essay / top-app). Reporting raw open events here would
+            // let opens exceed reaches and make walked-away go negative. The raw
+            // multi-open detail stays on `Reach.opens` for anything that wants it (0045).
             let opens = rows.filter { !$0.opens.isEmpty }.count
             var comparison: String?
             if !firstWeek {
