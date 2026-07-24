@@ -10,7 +10,7 @@ final class WebTrackingTests: XCTestCase {
 
     /// A throwaway in-memory store so tests never touch the app's real database.
     private func makeContext() -> ModelContext {
-        let schema = Schema([WebTarget.self, WebVisit.self, Attempt.self, Target.self, Reason.self])
+        let schema = Schema([WebTarget.self, WebVisit.self, Attempt.self, Target.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)

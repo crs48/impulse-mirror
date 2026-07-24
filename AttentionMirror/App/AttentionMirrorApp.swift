@@ -30,7 +30,6 @@ struct AttentionMirrorApp: App {
                     UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
                     HarnessScheduler.registerCategory()          // 0029 — actionable pull-out
                     HarnessScheduler.reconcileExpired()          // mark un-acted harnesses ignored
-                    SeedData.installIfNeeded(AppDatabase.shared.context)
                     WebIngest.run()                              // 0033 — captures, visit slices, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.

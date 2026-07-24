@@ -425,7 +425,7 @@ struct QuickReflectionView: View {
     /// user taps nothing (locks the phone, swipes home). resolve() upgrades this row.
     private func logAttemptEagerly() {
         guard !isDemo, loggedAttempt == nil else { return }
-        let a = Attempt(target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+        let a = Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
                         outcome: Outcome.attempted, startedAt: startedAt, surface: surface)
         ctx.insert(a); loggedAttempt = a
         try? ctx.save()
@@ -440,7 +440,7 @@ struct QuickReflectionView: View {
         let a: Attempt
         if let existing = loggedAttempt { a = existing }
         else {
-            a = Attempt(target: target, reasonId: nil, reasonLabel: label, canonicalKey: key,
+            a = Attempt(target: target, reasonLabel: label, canonicalKey: key,
                         outcome: outcome, startedAt: startedAt, surface: surface)
             ctx.insert(a); loggedAttempt = a
         }

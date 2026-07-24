@@ -206,7 +206,7 @@ final class PauseTests: XCTestCase {
     @MainActor
     private func attempts(_ rows: [(outcome: String, key: String?, surface: String)]) -> [Attempt] {
         rows.map {
-            Attempt(target: nil, reasonId: nil, reasonLabel: nil, canonicalKey: $0.key,
+            Attempt(target: nil, reasonLabel: nil, canonicalKey: $0.key,
                     outcome: $0.outcome, startedAt: Date(), surface: $0.surface)
         }
     }

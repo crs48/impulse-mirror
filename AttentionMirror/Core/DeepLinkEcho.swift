@@ -49,7 +49,7 @@ enum SilentOpen {
         guard !DeepLinkEcho.isRecent(targetId) else { return }   // same reach, already logged
         let ctx = AppDatabase.shared.context
         ctx.insert(Attempt(target: targetId.flatMap { TargetStore.shared.target(id: $0) },
-                           reasonId: nil, reasonLabel: nil, canonicalKey: nil,
+                           reasonLabel: nil, canonicalKey: nil,
                            outcome: outcome, startedAt: Date(), surface: surface))
         try? ctx.save()
     }

@@ -17,16 +17,14 @@ final class Attempt {
     /// the Safari extension triggered it (`surface == "safariExt"`). Optional +
     /// defaulted so older rows migrate lightweight.
     var webTarget: WebTarget? = nil
-    var reasonId: UUID?            // nil = no reason picked
-    var reasonLabel: String?
-    var canonicalKey: String?      // 0003 seam (mirror aggregates on this later)
+    var reasonLabel: String?       // the reflection text (free-form), if any
+    var canonicalKey: String?      // on-device canonical tag (mirror aggregates on this)
     var outcome: String           // "opened" (confirmed) | "attempted" (unconfirmed)
     var startedAt: Date
     var surface: String           // "appIntent" | "preview" — 0002/0004 seam
 
     init(target: Target?,
          webTarget: WebTarget? = nil,
-         reasonId: UUID?,
          reasonLabel: String?,
          canonicalKey: String?,
          outcome: String,
@@ -35,7 +33,6 @@ final class Attempt {
         self.id = UUID()
         self.target = target
         self.webTarget = webTarget
-        self.reasonId = reasonId
         self.reasonLabel = reasonLabel
         self.canonicalKey = canonicalKey
         self.outcome = outcome

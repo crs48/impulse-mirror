@@ -10,7 +10,7 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema([Target.self, Reason.self, Attempt.self,
+        let schema = Schema([Target.self, Attempt.self,
                              JournalEntry.self, CheckInResponse.self, WebTarget.self,
                              WebVisit.self, HarnessSession.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)

@@ -53,7 +53,7 @@ enum DemoSeed {
                 let day = cal.date(byAdding: .day, value: -dayOffset, to: Date())!
                 let started = day.addingTimeInterval(Double(Int.random(in: 0...80_000, using: &rng)))
                 ctx.insert(Attempt(
-                    target: target, reasonId: nil, reasonLabel: r.0, canonicalKey: r.1,
+                    target: target, reasonLabel: r.0, canonicalKey: r.1,
                     outcome: opened ? Outcome.opened : Outcome.attempted,
                     startedAt: started, surface: seedSurface
                 ))
