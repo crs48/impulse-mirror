@@ -386,6 +386,19 @@ final class ReviewTests: XCTestCase {
                       "v7 guards against self-imitation of past reviews")
         XCTAssertTrue(v7.contains("Never count across rows"),
                       "v7 keeps arithmetic out of the history table")
-        XCTAssertEqual(ReviewPrompt.current, "v7")
+        let v8 = ReviewPrompt.text(version: "v8")
+        XCTAssertTrue(v8.contains("Warmth beats wit"),
+                      "v8 is the curator voice (0047)")
+        XCTAssertTrue(v8.contains("Two to four short phrases of theirs"),
+                      "v8 promotes quotes from garnish to structure")
+        XCTAssertTrue(v8.contains("Never write a joke of your own"),
+                      "humor may only arrive quoted")
+        XCTAssertFalse(v8.contains("roasting"), "the roast retires with v7")
+        XCTAssertFalse(v8.contains("irony"), "so does the irony license")
+        XCTAssertTrue(v8.contains("Write copy for exactly"),
+                      "the deck contract itself is unchanged")
+        XCTAssertTrue(v8.contains("say it is still true"),
+                      "v8 keeps the continuity rules")
+        XCTAssertEqual(ReviewPrompt.current, "v8")
     }
 }

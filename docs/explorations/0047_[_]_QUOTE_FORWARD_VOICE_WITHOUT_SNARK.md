@@ -334,13 +334,13 @@ AxisPicker(label: "Tone", value: bind(\.tone))
 ## Implementation Checklist
 
 **Prompt**
-- [ ] `review-prompt-v8.txt`: v7 with the four-part diff above (posture, quote rules, deck reframe, voice rewrite)
-- [ ] `ReviewPrompt.swift`: versions gain "v8", `current = "v8"`, doc comment entry
-- [ ] `ReviewTests`: v8 pins (contains "Warmth beats wit", "Two to four short phrases of theirs", "Never write a joke of your own"; excludes "roasting", "irony"; deck contract line intact; `current == "v8"`); existing all-version pins still pass
+- [x] `review-prompt-v8.txt`: v7 with the four-part diff above (posture, quote rules, deck reframe, voice rewrite)
+- [x] `ReviewPrompt.swift`: versions gain "v8", `current = "v8"`, doc comment entry
+- [x] `ReviewTests`: v8 pins (contains "Warmth beats wit", "Two to four short phrases of theirs", "Never write a joke of your own"; excludes "roasting", "irony"; deck contract line intact; `current == "v8"`); existing all-version pins still pass
 
 **Lab**
-- [ ] Tone axis footer re-anchored in `ModelLabView` rating section (the "zero editorializing" anchor)
-- [ ] Confirm `TemplateWriter` output already reads as v8 voice (no code change expected; note in PR)
+- [x] Tone axis footer re-anchored in `ModelLabView` rating section (the "zero editorializing" anchor)
+- [x] Confirm `TemplateWriter` output already reads as v8 voice (no code change expected; note in PR)
 
 **Validation session (lab, human)**
 - [ ] Chained saga run on v7, rated blind (Tone under the new anchor)
@@ -349,7 +349,7 @@ AxisPicker(label: "Tone", value: bind(\.tone))
 
 ## Validation Checklist
 
-- [ ] Prompt tests pass; v1–v7 files byte-identical (test)
+- [x] Prompt tests pass; v1–v7 files byte-identical (test)
 - [ ] v8 generations carry 2–4 verbatim quotes per review on the saga fixtures (lab, manual count)
 - [ ] v8 Tone ≥ v7 Tone across ≥3 models on the saga, blind (lab session)
 - [ ] v8 Fresh and Human within one point of v7 (no flatness regression) (lab session)
