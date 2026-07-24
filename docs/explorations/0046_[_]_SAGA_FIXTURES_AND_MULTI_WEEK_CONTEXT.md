@@ -626,8 +626,8 @@ last week.
 
 ## Validation Checklist
 
-- [ ] `DigestFixtureConsistencyTests` passes for all 17 fixtures (test)
-- [ ] `saga-week-4`'s rendered document stays under ~10K input tokens (measured in the lab's payload preview)
+- [x] `DigestFixtureConsistencyTests` passes for all 17 fixtures (test)
+- [x] `saga-week-4`'s rendered document stays under ~10K input tokens (measured in the lab's payload preview)
 - [ ] Week 4 generation quotes a trend note verbatim, no invented counts (lint + manual)
 - [ ] Week 4 calls out the reversal of the thread its own week-3 review noticed, as changed rather than restated (lab, manual)
 - [ ] Week 4's review does not reuse phrasing from the same model's weeks 1–3 output (blind Fresh rating)
@@ -638,7 +638,7 @@ last week.
 - [ ] A chained saga run completes for 3 models with one deliberately failing week; the arc renders 3 good cards + 1 error card and the next week's memory slot used the marked template stand-in (lab, manual)
 - [ ] Chained week 4 documents contain the model's own week-3 headline, verified in the payload preview / request log (lab, manual)
 - [ ] Memory-on vs memory-off A/B on one model: memory-on arcs score higher on Arc without losing per-card Fresh (lab session)
-- [ ] `pastReviewNote` output round-trips: a note it renders passes the fixture numeral-subset check against the digest it will ride in (test)
+- [x] `pastReviewNote` output round-trips: a note it renders passes the fixture numeral-subset check against the digest it will ride in (test)
 
 ## References
 
