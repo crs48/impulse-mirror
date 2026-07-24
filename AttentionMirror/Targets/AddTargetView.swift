@@ -60,13 +60,14 @@ struct AddTargetView: View {
                         Button {
                             if let url = URL(string: SchemeRegistry.normalize(scheme)) {
                                 // Testing a scheme is a setup act, not a reach (0035).
-                                // The guard is stamped so no reflection ambushes the
-                                // user mid-setup; the provoked fire isn't counted because
-                                // (0038) it has no interception behind it to resolve.
+                                // RetriggerGuard.stampAny → no reflection ambushes the
+                                // user mid-setup; SelfOpen.mark → SilentOpen swallows the
+                                // one automation fire this launch provokes, so it can't
+                                // mis-link as an open (0038).
                                 // TODO(0038): revisit whether "Test return" should run
-                                // the *full* reflection loop as a demo — if so, drop the
-                                // guard stamp and accept it as a real interception.
+                                // the *full* reflection loop as a demo.
                                 RetriggerGuard.stampAny()
+                                SelfOpen.mark()
                                 openURL(url)
                             }
                         } label: {

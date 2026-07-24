@@ -155,6 +155,14 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(phrase.contains("tomorrow"))
     }
 
+    // MARK: - SelfOpen guard (0038: our own "Test return" launch isn't a reach)
+
+    func testSelfOpenIsOneShot() {
+        SelfOpen.mark()
+        XCTAssertTrue(SelfOpen.consumeIfActive(), "the fire our launch provokes is swallowed")
+        XCTAssertFalse(SelfOpen.consumeIfActive(), "one-shot — a genuine open right after is not")
+    }
+
     // MARK: - Reaches and opens (0038)
 
     func testOpensMembership() {
