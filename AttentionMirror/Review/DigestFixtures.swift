@@ -4,23 +4,35 @@ import Foundation
 /// loading works identically from the app and from the hosted test target.
 private final class ReviewBundleToken {}
 
-/// The lab's hand-authored digests (0040): eight archetypal weeks (the steady
-/// pair is two files), checked into the repo so every prompt A/B is
-/// byte-reproducible. Hand-authored beats seeded-random here (contrast
-/// `DemoSeed`): edge cases must be designed, not sampled.
+/// The lab's hand-authored digests (0040), checked into the repo so every
+/// prompt A/B is byte-reproducible. Hand-authored beats seeded-random here
+/// (contrast `DemoSeed`): edge cases must be designed, not sampled.
 enum DigestFixtures {
-    /// In lab display order. Names double as bundle resource names.
-    static let names = [
+    /// The lab picker's display sections (0046). Names double as bundle
+    /// resource names.
+    static let families: [(title: String, names: [String])] = [
         // The freeform family: one question, spoken freeform answers, no
         // taxonomy. The primary content-testing set after the simplification.
-        "freeform-week", "freeform-terse-week", "freeform-essay-week",
-        // The structured originals: still exercise the floor, the lint, the
-        // repetition pair, and the injection defenses.
-        "heavy-week", "light-week", "big-change",
-        "steady-week", "steady-week-2",
-        "first-week", "thin-week", "chip-only-week",
-        "absurd-week", "hostile-labels",
+        ("Freeform", ["freeform-week", "freeform-terse-week", "freeform-essay-week"]),
+        // The saga (0046): one persona, four connected weeks with complete
+        // logs, run as one chained arc by the lab's saga mode. Fixtures
+        // carry only their own week; past reviews are generated live.
+        ("Saga", sagaNames),
+        // The structured originals: still exercise the floor, the lint, and
+        // the repetition pair.
+        ("Structured", ["heavy-week", "light-week", "big-change",
+                        "steady-week", "steady-week-2",
+                        "first-week", "thin-week", "chip-only-week"]),
+        // The injection defenses.
+        ("Adversarial", ["absurd-week", "hostile-labels"]),
     ]
+
+    /// Oldest first — the order the saga run executes them (0046).
+    static let sagaNames = ["saga-week-1", "saga-week-2",
+                            "saga-week-3", "saga-week-4"]
+
+    /// Flat list, in lab display order.
+    static let names = families.flatMap(\.names)
 
     static var bundle: Bundle { Bundle(for: ReviewBundleToken.self) }
 

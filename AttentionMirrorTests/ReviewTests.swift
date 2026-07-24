@@ -11,7 +11,7 @@ final class ReviewTests: XCTestCase {
     func testAllFixturesLoad() throws {
         let all = try DigestFixtures.all()
         XCTAssertEqual(all.count, DigestFixtures.names.count)
-        XCTAssertEqual(all.count, 13, "the structured ten + the freeform family (one question, spoken answers)")
+        XCTAssertEqual(all.count, 17, "the structured ten + the freeform family + the saga (0046)")
     }
 
     func testFreeformFixturesModelTheSimplifiedApp() throws {

@@ -600,15 +600,15 @@ last week.
 - [x] Bring the existing freeform family up to coherence (complete their logs to their Numbers)
 
 **The saga** (fixtures carry only their own week — never `pastReviews`)
-- [ ] `saga-week-1.json` — setup week (ending 2026-06-28), full log, 8 reflections, coherent
-- [ ] `saga-week-2.json` — escalation (Jul 5), first history row (week 1's totals)
-- [ ] `saga-week-3.json` — the turn (Jul 12), 2 history rows
-- [ ] `saga-week-4.json` — showcase (Jul 19), ~70-row log, 3 history rows, trend notes, data that contradicts the thread week 3's review will have noticed, material for every 0045 card type
+- [x] `saga-week-1.json` — setup week (ending 2026-06-28), full log, 8 reflections, coherent
+- [x] `saga-week-2.json` — escalation (Jul 5), first history row (week 1's totals)
+- [x] `saga-week-3.json` — the turn (Jul 12), 2 history rows
+- [x] `saga-week-4.json` — showcase (Jul 19), ~70-row log, 3 history rows, trend notes, data that contradicts the thread week 3's review will have noticed, material for every 0045 card type
 - [ ] Chained lab runs after each week is authored, to tune weeks whose reviews fall flat
-- [ ] `DigestFixtures.names` gains the four; lab picker gains section grouping
+- [x] `DigestFixtures.names` gains the four; lab picker gains section grouping
 
 **Lab: the saga run**
-- [ ] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, the format 0042's future `StoredReview.noteLine` must match
+- [x] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, the format 0042's future `StoredReview.noteLine` must match
 - [ ] Fixture picker gains "Saga — all four weeks"; run shape becomes models × 4 weeks, weeks sequential per model, models concurrent, template floor included
 - [ ] Chained memory: each model's generated reviews accumulate as notes (newest first, capped at 3) and inject into the next week's digest; "Memory off" toggle omits the layer; failed week's memory slot filled by the `TemplateWriter` review, marked as such
 - [ ] Progress UI: per-job ticker ("model 2 of 3 · week 3 of 4")
