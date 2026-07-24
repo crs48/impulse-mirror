@@ -97,7 +97,11 @@ struct OpenRouterClient {
             ],
             "response_format": Self.reviewSchema(deck: manifest != nil),
             "provider": ["require_parameters": true],
-            "max_tokens": 900,   // ~200 words of review + JSON overhead, with margin
+            // Prose mode: ~200 words of review + JSON overhead, with margin.
+            // Deck mode adds the essay slot plus a title and caption per card
+            // on top of the five base fields; 900 truncated real responses
+            // mid-JSON (seen with Sonnet in the lab), so it gets real room.
+            "max_tokens": manifest != nil ? 2_000 : 900,
             "temperature": temperature,
             "usage": ["include": true],
         ]
@@ -156,6 +160,7 @@ struct OpenRouterClient {
             struct Choice: Decodable {
                 struct Message: Decodable { let content: String? }
                 let message: Message
+                let finish_reason: String?
             }
             struct Usage: Decodable {
                 let prompt_tokens: Int?
@@ -168,6 +173,12 @@ struct OpenRouterClient {
         let decoded = try JSONDecoder().decode(Response.self, from: data)
         guard let content = decoded.choices.first?.message.content,
               let review = Self.decodeReview(content) else {
+            // A response cut off by max_tokens decodes as garbage JSON; name
+            // the real problem so the lab card is diagnosable from the UI
+            // (0040) instead of reading as a schema failure.
+            if decoded.choices.first?.finish_reason == "length" {
+                throw ReviewError.truncated
+            }
             throw ReviewError.malformedResponse
         }
 
