@@ -622,7 +622,7 @@ last week.
 - [ ] Lab cards surface reasoning-token counts where OpenRouter reports them (cost display already handles `usage.cost`)
 
 **Prompt**
-- [ ] `review-prompt-v6.txt` lands per 0042 (continuity rules) so the saga's past-review layer is actually used; the saga is its test bed
+- [x] `review-prompt-v6.txt` lands per 0042 (continuity rules) so the saga's past-review layer is actually used; the saga is its test bed
 
 ## Validation Checklist
 
