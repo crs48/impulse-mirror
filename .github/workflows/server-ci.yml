@@ -23,7 +23,10 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # reads packageManager from server/package.json
+      - uses: pnpm/action-setup@v4
+        with:
+          # No root package.json; the packageManager pin lives in server/.
+          package_json_file: server/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22

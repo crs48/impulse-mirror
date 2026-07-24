@@ -340,7 +340,8 @@ jobs:
     defaults: { run: { working-directory: server } }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4        # reads packageManager from package.json
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: server/package.json }   # no root package.json
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm, cache-dependency-path: server/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
