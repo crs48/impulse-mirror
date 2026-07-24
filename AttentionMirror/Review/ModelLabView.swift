@@ -47,6 +47,9 @@ struct ModelLabView: View {
     // thinking budget is for. The toggle stays for the on/off A/B.
     @State private var allowReasoning = true
     @State private var paragraphMode = false
+    // 0045 — deck mode: compose the card manifest, ask for slot copy, lint
+    // per slot, and offer the real carousel rendering of every result.
+    @State private var deckMode = true
     // 0041 — the layer A/B: strip a layer before rendering to measure whether
     // it earns its tokens (digest-only vs +log vs +reflections).
     @State private var includeReachLog = true
@@ -132,8 +135,11 @@ struct ModelLabView: View {
                 PayloadPreview(document: previewDocument(),
                                systemPrompt: ReviewPrompt.text(version: promptVersion))
             }
+            // 0045 — the wrapped carousel with the deterministic template
+            // deck: the whole card UI is exercisable offline, no key needed.
+            NavigationLink("Preview card deck (template)") { templateDeckPreview }
         } footer: {
-            Text("The system prompt and the one data message, rendered from the current source and layer toggles.")
+            Text("The system prompt and the one data message, rendered from the current source and layer toggles. The deck preview renders the current digest through the template floor.")
         }
 
         Section {
@@ -212,6 +218,7 @@ struct ModelLabView: View {
             Picker("Temperature", selection: $temperature) {
                 Text("0.4").tag(0.4); Text("0.6").tag(0.6); Text("0.8").tag(0.8)
             }
+            Toggle("Card deck slots (0045)", isOn: $deckMode)
             Toggle("Paragraph mode (A/B arm)", isOn: $paragraphMode)
             Toggle("Allow reasoning", isOn: $allowReasoning)
         }
@@ -263,6 +270,14 @@ struct ModelLabView: View {
                     // Blind: no model name anywhere until every card is rated.
                     ReviewCardBody(review: card.review)
                     if !card.lint.passed { LintBadge(verdict: card.lint) }
+                    // 0045 — still blind: the carousel shows the deck, not
+                    // the writer. Rate what the product would actually render.
+                    if deckMode, let digest = runDigest {
+                        NavigationLink("View as cards") {
+                            WrappedReviewView(deck: .build(digest: digest, review: card.review),
+                                              digest: digest)
+                        }
+                    }
                 }
             }
             if card.error == nil {
@@ -325,6 +340,12 @@ struct ModelLabView: View {
                     } else {
                         ReviewCardBody(review: card.review)
                         if !card.lint.passed { LintBadge(verdict: card.lint) }
+                        if deckMode, let digest = runDigest {
+                            NavigationLink("View as cards") {
+                                WrappedReviewView(deck: .build(digest: digest, review: card.review),
+                                                  digest: digest)
+                            }
+                        }
                     }
                     Text(card.metricsLine).font(.caption2).foregroundStyle(.secondary)
                 } header: {
@@ -366,6 +387,14 @@ struct ModelLabView: View {
                                 } else {
                                     ReviewCardBody(review: card.review)
                                     if !card.lint.passed { LintBadge(verdict: card.lint) }
+                                    if deckMode,
+                                       let digest = card.weekName.flatMap({ sagaDigests[$0] }) {
+                                        NavigationLink("View as cards") {
+                                            WrappedReviewView(
+                                                deck: .build(digest: digest, review: card.review),
+                                                digest: digest)
+                                        }
+                                    }
                                 }
                                 Text(card.metricsLine)
                                     .font(.caption2).foregroundStyle(.secondary)
@@ -444,6 +473,20 @@ struct ModelLabView: View {
         }
     }
 
+    /// The template deck for the current digest, rendered as the real
+    /// carousel (0045) — the debug path for the whole wrapped UI.
+    @ViewBuilder private var templateDeckPreview: some View {
+        if let digest = currentDigest() {
+            WrappedReviewView(deck: .template(for: digest), digest: digest)
+        } else {
+            ContentUnavailableView("No digest",
+                                   systemImage: "rectangle.on.rectangle.slash",
+                                   description: Text(useRealWeek
+                                       ? "No counted reaches in the last 7 days."
+                                       : "Fixture failed to load."))
+        }
+    }
+
     /// The digest the current settings would send, or nil if it can't be built.
     /// For the saga run this is the showcase week as authored — the injected
     /// past-review notes exist only once the chain is running.
@@ -488,6 +531,9 @@ struct ModelLabView: View {
         let prompt = ReviewPrompt.text(version: promptVersion)
         let models = catalog.filter { selectedModels.contains($0.id) }
         let temp = temperature, reasoning = allowReasoning, paragraph = paragraphMode
+        // 0045 — deck mode: same manifest for every model (and the template),
+        // so the decks are comparable card for card.
+        let manifest = deckMode ? CardComposer.manifest(for: digest) : nil
 
         var results: [LabCard] = []
         await withTaskGroup(of: LabCard?.self) { group in
@@ -497,10 +543,11 @@ struct ModelLabView: View {
                         let g = try await client.generate(
                             digest: digest, systemPrompt: prompt, model: model,
                             temperature: temp, allowReasoning: reasoning,
-                            paragraphMode: paragraph)
+                            paragraphMode: paragraph, manifest: manifest)
                         return LabCard(source: model.id, displayName: model.name,
                                        review: g.review,
-                                       lint: ReviewLint.check(g.review, against: digest),
+                                       lint: Self.lint(g.review, digest: digest,
+                                                       manifest: manifest),
                                        inputTokens: g.promptTokens,
                                        outputTokens: g.completionTokens,
                                        reasoningTokens: g.reasoningTokens,
@@ -519,11 +566,18 @@ struct ModelLabView: View {
             }
             for await card in group { if let card { results.append(card) } }
         }
-        // The unmarked template card, in every run (0038 decision gate).
-        if let templated = try? await TemplateWriter().write(digest) {
+        // The unmarked template card, in every run (0038 decision gate). In
+        // deck mode it carries slots too, so its carousel is indistinguishable.
+        if var templated = try? await TemplateWriter().write(digest) {
+            if let manifest {
+                let deck = TemplateWriter.deckCopy(for: digest, manifest: manifest)
+                templated.cards = deck.copy
+                templated.archetype = deck.archetype.rawValue
+            }
             results.append(LabCard(source: "template", displayName: "Template (no AI)",
                                    review: templated,
-                                   lint: ReviewLint.check(templated, against: digest),
+                                   lint: Self.lint(templated, digest: digest,
+                                                   manifest: manifest),
                                    inputTokens: 0, outputTokens: 0, costUSD: 0,
                                    latencyMs: 0, costWasReported: false))
         }
@@ -557,7 +611,7 @@ struct ModelLabView: View {
         let config = SagaConfig(temperature: temperature, allowReasoning: allowReasoning,
                                 includeLog: includeReachLog,
                                 includeReflections: includeReflections,
-                                memoryOff: memoryOff)
+                                memoryOff: memoryOff, deckMode: deckMode)
 
         var results: [LabCard] = []
         await withTaskGroup(of: [LabCard].self) { group in
@@ -583,6 +637,7 @@ struct ModelLabView: View {
         let includeLog: Bool
         let includeReflections: Bool
         let memoryOff: Bool
+        let deckMode: Bool
     }
 
     /// One writer's four weeks. `model == nil` is the template floor.
@@ -598,6 +653,8 @@ struct ModelLabView: View {
             if !config.includeLog { digest.reachLog = nil }
             if !config.includeReflections { digest.reflections = nil }
             if !config.memoryOff, !notes.isEmpty { digest.pastReviews = notes }
+            // 0045×0046 — each week earns its own deck.
+            let manifest = config.deckMode ? CardComposer.manifest(for: digest) : nil
 
             var noteReview: WeeklyReview?
             var standIn = false
@@ -606,10 +663,12 @@ struct ModelLabView: View {
                     let g = try await client.generate(
                         digest: digest, systemPrompt: prompt, model: model,
                         temperature: config.temperature,
-                        allowReasoning: config.allowReasoning)
+                        allowReasoning: config.allowReasoning,
+                        manifest: manifest)
                     cards.append(LabCard(source: model.id, displayName: model.name,
                                          review: g.review,
-                                         lint: ReviewLint.check(g.review, against: digest),
+                                         lint: Self.lint(g.review, digest: digest,
+                                                         manifest: manifest),
                                          inputTokens: g.promptTokens,
                                          outputTokens: g.completionTokens,
                                          reasoningTokens: g.reasoningTokens,
@@ -633,11 +692,18 @@ struct ModelLabView: View {
                     noteReview = try? await TemplateWriter().write(digest)
                     standIn = noteReview != nil
                 }
-            } else if let review = try? await TemplateWriter().write(digest) {
-                // The unmarked template arc (0038 decision gate), week by week.
+            } else if var review = try? await TemplateWriter().write(digest) {
+                // The unmarked template arc (0038 decision gate), week by
+                // week. In deck mode it carries slots too, like run() does.
+                if let manifest {
+                    let deck = TemplateWriter.deckCopy(for: digest, manifest: manifest)
+                    review.cards = deck.copy
+                    review.archetype = deck.archetype.rawValue
+                }
                 cards.append(LabCard(source: "template", displayName: "Template (no AI)",
                                      review: review,
-                                     lint: ReviewLint.check(review, against: digest),
+                                     lint: Self.lint(review, digest: digest,
+                                                     manifest: manifest),
                                      inputTokens: 0, outputTokens: 0,
                                      costUSD: 0, latencyMs: 0,
                                      costWasReported: false,
@@ -682,6 +748,17 @@ struct ModelLabView: View {
         }
         LabRatingStore.shared.append(rows)
         phase = .revealed
+    }
+
+    /// The one lint call for both modes: per-slot deck lint when a manifest
+    /// exists, the 0040 prose lint otherwise. Nonisolated: pure function,
+    /// called from the task-group workers.
+    private nonisolated static func lint(_ review: WeeklyReview, digest: WeeklyDigest,
+                                         manifest: [CardManifestEntry]?) -> ReviewLint.Verdict {
+        if let manifest {
+            return ReviewLint.checkDeck(review, against: digest, manifest: manifest)
+        }
+        return ReviewLint.check(review, against: digest)
     }
 
     private func bind(_ path: WritableKeyPath<LabCard.Scores, Int>) -> Binding<Int> {
@@ -867,24 +944,8 @@ private struct IconLines: View {
     }
 }
 
-/// Bolds numbers (and "9pm"-style times) inside a sentence, so the data the
-/// review is grounded in pops out of the prose. Uses presentation intent, not
-/// a font, so each line keeps its own text style.
-private func emphasizingNumbers(_ s: String) -> AttributedString {
-    var out = AttributedString()
-    var rest = s.startIndex
-    for range in s.ranges(of: /\d+(?:am|pm)?/) {
-        if rest < range.lowerBound {
-            out += AttributedString(String(s[rest..<range.lowerBound]))
-        }
-        var number = AttributedString(String(s[range]))
-        number.inlinePresentationIntent = .stronglyEmphasized
-        out += number
-        rest = range.upperBound
-    }
-    if rest < s.endIndex { out += AttributedString(String(s[rest...])) }
-    return out
-}
+// emphasizingNumbers moved to DesignSystem/NumberEmphasis.swift (0045) so the
+// wrapped cards and the lab share one implementation.
 
 /// The digest behind the run, humanized: one chip per app (symbol, reaches,
 /// trend arrow parsed from the pre-formatted comparison) and the hour-of-day
@@ -957,6 +1018,11 @@ private struct LintBadge: View {
         if !verdict.strayNumbers.isEmpty {
             out.append("stray numbers: \(verdict.strayNumbers.joined(separator: ", "))")
         }
+        // 0045 — the deck checks.
+        if !verdict.overLongSlots.isEmpty {
+            out.append("overlong slots: \(verdict.overLongSlots.joined(separator: ", "))")
+        }
+        if let w = verdict.shameWord { out.append("shame word \"\(w)\"") }
         return out
     }
 

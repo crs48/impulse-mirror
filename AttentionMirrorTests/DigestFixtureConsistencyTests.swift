@@ -126,6 +126,15 @@ final class DigestFixtureConsistencyTests: XCTestCase {
                                   noticing: "", paragraph: nil)
         XCTAssertEqual(pastReviewNote(from: sparse, weekEnding: "2026-06-28"),
                        "Jun 28: \"A quiet week.\" Steady: Reddit held at 9.")
+
+        // StoredReview.noteLine delegates to the same function, so the lab's
+        // chained saga run and the production memory loop can never drift.
+        let stored = StoredReview(weekEnding: "2026-07-12", generatedAt: Date(),
+                                  writer: "template",
+                                  digest: try! DigestFixtures.load("saga-week-3"),
+                                  review: review, viewedAt: nil)
+        XCTAssertEqual(stored.noteLine,
+                       pastReviewNote(from: review, weekEnding: "2026-07-12"))
     }
 
     func testPastReviewNoteRoundTripsThroughTheNumeralGate() throws {

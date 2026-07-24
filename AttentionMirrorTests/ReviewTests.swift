@@ -375,12 +375,17 @@ final class ReviewTests: XCTestCase {
         let v6 = ReviewPrompt.text(version: "v6")
         XCTAssertTrue(v6.contains("Your real job is the threads"),
                       "v6 keeps the freeform pivot")
-        XCTAssertTrue(v6.contains("say it is still true"),
-                      "v6's continuity rule: narrate a held thread, don't rediscover it (0042)")
-        XCTAssertTrue(v6.contains("notes, not a style guide"),
-                      "v6 guards against self-imitation of past reviews")
-        XCTAssertTrue(v6.contains("Never count across rows"),
-                      "v6 keeps arithmetic out of the history table")
-        XCTAssertEqual(ReviewPrompt.current, "v6")
+        XCTAssertTrue(v6.contains("Write copy for exactly"),
+                      "v6 is the wrapped deck (0045): slots come from the Cards block only")
+        let v7 = ReviewPrompt.text(version: "v7")
+        XCTAssertTrue(v7.contains("Write copy for exactly"),
+                      "v7 keeps the deck")
+        XCTAssertTrue(v7.contains("say it is still true"),
+                      "v7's continuity rule: narrate a held thread, don't rediscover it (0042)")
+        XCTAssertTrue(v7.contains("notes, not a style guide"),
+                      "v7 guards against self-imitation of past reviews")
+        XCTAssertTrue(v7.contains("Never count across rows"),
+                      "v7 keeps arithmetic out of the history table")
+        XCTAssertEqual(ReviewPrompt.current, "v7")
     }
 }

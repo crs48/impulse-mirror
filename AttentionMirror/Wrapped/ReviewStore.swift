@@ -1,0 +1,89 @@
+import Foundation
+import Observation
+
+/// One generated week, kept (0045 — the minimal 0042 slice): the digest it was
+/// written from, the review (with its card slots), and who wrote it. The
+/// five-field review stays the canonical record; the deck re-derives from
+/// digest + review on render, so stored weeks survive card-contract changes.
+struct StoredReview: Codable, Equatable, Identifiable {
+    var weekEnding: String        // "2026-07-19", the file's name and identity
+    var generatedAt: Date
+    var writer: String            // "template" today; a model id when AI ships
+    var digest: WeeklyDigest
+    var review: WeeklyReview
+    var viewedAt: Date?
+
+    var id: String { weekEnding }
+}
+
+/// JSON-file persistence for weekly reviews, one file per week in Application
+/// Support. Deliberately not SwiftData: a review is an immutable artifact of
+/// its week, not a live row — and the 0042 history layer will want to read
+/// these files as documents.
+@MainActor
+@Observable
+final class ReviewStore {
+    static let shared = ReviewStore()
+
+    private(set) var reviews: [StoredReview] = []   // newest week first
+
+    private let directory: URL
+
+    init(directory: URL? = nil) {
+        self.directory = directory ?? FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WeeklyReviews", isDirectory: true)
+        try? FileManager.default.createDirectory(at: self.directory,
+                                                 withIntermediateDirectories: true)
+        load()
+    }
+
+    var latest: StoredReview? { reviews.first }
+    var hasUnviewed: Bool { reviews.contains { $0.viewedAt == nil } }
+
+    func review(for weekEnding: String) -> StoredReview? {
+        reviews.first { $0.weekEnding == weekEnding }
+    }
+
+    /// The stored review immediately before `weekEnding` — the source for the
+    /// digest's `lastHeadline` repetition guard (0042).
+    func headlineBefore(_ weekEnding: String) -> String? {
+        reviews.first { $0.weekEnding < weekEnding }?.review.headline
+    }
+
+    func save(_ review: StoredReview) {
+        reviews.removeAll { $0.weekEnding == review.weekEnding }
+        reviews.append(review)
+        reviews.sort { $0.weekEnding > $1.weekEnding }
+        write(review)
+    }
+
+    func markViewed(_ weekEnding: String) {
+        guard var stored = review(for: weekEnding), stored.viewedAt == nil else { return }
+        stored.viewedAt = Date()
+        save(stored)
+    }
+
+    // MARK: - Files
+
+    private func url(for weekEnding: String) -> URL {
+        directory.appendingPathComponent("\(weekEnding).json")
+    }
+
+    private func load() {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil)) ?? []
+        reviews = files
+            .filter { $0.pathExtension == "json" }
+            .compactMap { try? JSONDecoder().decode(StoredReview.self,
+                                                    from: Data(contentsOf: $0)) }
+            .sorted { $0.weekEnding > $1.weekEnding }
+    }
+
+    private func write(_ review: StoredReview) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+        try? encoder.encode(review).write(to: url(for: review.weekEnding),
+                                          options: .atomic)
+    }
+}

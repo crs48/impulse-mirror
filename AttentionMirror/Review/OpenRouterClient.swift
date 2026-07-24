@@ -84,11 +84,14 @@ struct OpenRouterClient {
                   model: Model,
                   temperature: Double,
                   allowReasoning: Bool = true,
-                  paragraphMode: Bool = false) async throws -> Generation {
+                  paragraphMode: Bool = false,
+                  manifest: [CardManifestEntry]? = nil) async throws -> Generation {
         // 0041 — the three-layer markdown document: fenced numbers JSON, reach
         // log table, reflection transcripts. Still data, still its own turn,
         // never interpolated into the instructions (0038 injection posture).
-        let document = DigestDocument.render(digest)
+        // 0045 — deck mode: passing a manifest appends the Cards and
+        // Archetypes blocks and switches to the card-slot schema.
+        let document = DigestDocument.render(digest, manifest: manifest)
         let system = paragraphMode
             ? systemPrompt + "\n" + ReviewPrompt.paragraphInstruction
             : systemPrompt
@@ -99,11 +102,14 @@ struct OpenRouterClient {
                 ["role": "system", "content": system],
                 ["role": "user", "content": document],
             ],
-            "response_format": Self.reviewSchema,
+            "response_format": Self.reviewSchema(deck: manifest != nil),
             "provider": ["require_parameters": true],
-            // ~2K thinking budget at medium effort + ~200 words of review
-            // JSON, with margin. Reasoning tokens bill as completion tokens.
-            "max_tokens": 4000,
+            // The cap funds two things at once (0045/0046): the answer JSON
+            // (prose ~200 words; a full deck ~2K, since 900 truncated real
+            // responses mid-JSON) and the thinking budget, which OpenRouter
+            // derives FROM max_tokens (medium effort ≈ half). 4,000 leaves
+            // ~2K for the answer under reasoning in the worst (deck) case.
+            "max_tokens": 4_000,
             "temperature": temperature,
             "usage": ["include": true],
         ]
@@ -163,6 +169,7 @@ struct OpenRouterClient {
             struct Choice: Decodable {
                 struct Message: Decodable { let content: String? }
                 let message: Message
+                let finish_reason: String?
             }
             struct Usage: Decodable {
                 struct CompletionDetails: Decodable { let reasoning_tokens: Int? }
@@ -177,6 +184,12 @@ struct OpenRouterClient {
         let decoded = try JSONDecoder().decode(Response.self, from: data)
         guard let content = decoded.choices.first?.message.content,
               let review = Self.decodeReview(content) else {
+            // A response cut off by max_tokens decodes as garbage JSON; name
+            // the real problem so the lab card is diagnosable from the UI
+            // (0040) instead of reading as a schema failure.
+            if decoded.choices.first?.finish_reason == "length" {
+                throw ReviewError.truncated
+            }
             throw ReviewError.malformedResponse
         }
 
@@ -204,31 +217,59 @@ struct OpenRouterClient {
         return e
     }()
 
-    /// The four sections + the nullable paragraph arm (0040). Strict mode
-    /// requires every property listed in `required`; optionality is expressed
-    /// as a nullable type, not an absent key. Deliberately NO `maxItems`:
-    /// Anthropic's structured-output dialect rejects it ("For 'array' type,
-    /// property 'maxItems' is not supported"). The up-to-3 cap lives in the
-    /// prompt and is enforced client-side in `decodeReview`.
-    static let reviewSchema: [String: Any] = [
-        "type": "json_schema",
-        "json_schema": [
-            "name": "weekly_review",
-            "strict": true,
-            "schema": [
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["headline", "changed", "steady", "noticing", "paragraph"],
-                "properties": [
-                    "headline": ["type": "string"],
-                    "changed": ["type": "array", "items": ["type": "string"]],
-                    "steady": ["type": "array", "items": ["type": "string"]],
-                    "noticing": ["type": "string"],
-                    "paragraph": ["type": ["string", "null"]],
+    /// The four sections + the nullable paragraph arm (0040), plus the 0045
+    /// card slots when deck mode is on. Strict mode requires every property
+    /// listed in `required`; optionality is expressed as a nullable type, not
+    /// an absent key. Deliberately NO `maxItems`: Anthropic's structured-output
+    /// dialect rejects it ("For 'array' type, property 'maxItems' is not
+    /// supported"). The up-to-3 cap lives in the prompt and is enforced
+    /// client-side in `decodeReview`; the per-slot word caps are the deck
+    /// lint's job. Non-deck requests keep the exact 0040 schema, so v1-v5 lab
+    /// runs stay byte-identical.
+    static func reviewSchema(deck: Bool) -> [String: Any] {
+        var required = ["headline", "changed", "steady", "noticing", "paragraph"]
+        var properties: [String: Any] = [
+            "headline": ["type": "string"],
+            "changed": ["type": "array", "items": ["type": "string"]],
+            "steady": ["type": "array", "items": ["type": "string"]],
+            "noticing": ["type": "string"],
+            "paragraph": ["type": ["string", "null"]],
+        ]
+        if deck {
+            required += ["cards", "archetype"]
+            properties["cards"] = [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "title", "caption"],
+                    "properties": [
+                        "kind": ["type": "string",
+                                 "enum": CardKind.allCases.map(\.rawValue)],
+                        "title": ["type": "string"],
+                        "caption": ["type": "string"],
+                    ],
+                ],
+            ]
+            // The closed list as a schema enum: the model cannot invent an
+            // archetype even before the client-side fallback gets a say.
+            properties["archetype"] = ["type": "string",
+                                       "enum": Archetype.allCases.map(\.rawValue)]
+        }
+        return [
+            "type": "json_schema",
+            "json_schema": [
+                "name": "weekly_review",
+                "strict": true,
+                "schema": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": required,
+                    "properties": properties,
                 ],
             ],
-        ],
-    ]
+        ]
+    }
 
     /// Strict schema output should be bare JSON; tolerate a code fence anyway,
     /// since a review lost to backticks helps nobody.
@@ -247,6 +288,14 @@ struct OpenRouterClient {
         // carry maxItems everywhere (Anthropic's dialect rejects it).
         review.changed = Array(review.changed.prefix(3))
         review.steady = Array(review.steady.prefix(3))
+        // 0045 — one slot per kind at most; duplicates keep the first, and a
+        // kind outside the enum drops (the resolver template-fills the gap).
+        if let cards = review.cards {
+            var seen = Set<String>()
+            review.cards = cards.filter { card in
+                CardKind(rawValue: card.kind) != nil && seen.insert(card.kind).inserted
+            }
+        }
         return review
     }
 
@@ -279,12 +328,16 @@ struct OpenRouterWriter: ReviewWriter {
     let model: OpenRouterClient.Model
     let systemPrompt: String
     var temperature: Double = 0.6
+    /// 0045 — deck mode: compose the card manifest and ask for slot copy too.
+    var deckMode: Bool = false
 
     var isAvailable: Bool { !client.apiKey.isEmpty }
 
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
         guard digest.meetsEvidenceFloor else { throw ReviewError.belowEvidenceFloor }
+        let manifest = deckMode ? CardComposer.manifest(for: digest) : nil
         return try await client.generate(digest: digest, systemPrompt: systemPrompt,
-                                         model: model, temperature: temperature).review
+                                         model: model, temperature: temperature,
+                                         manifest: manifest).review
     }
 }

@@ -15,13 +15,17 @@ import Foundation
 ///   taxonomy: thematic aggregation is now the model's *job* (find the
 ///   threads, name them in their words), with rough quantifiers allowed
 ///   and exact numbers still Numbers-block-only.
-/// - v6: v5 + the continuity rules (0042/0046): the History table and
+/// - v6: the wrapped deck (0045). v5's voice + copy slots for the cards in
+///   the document's Cards block (title + caption per card, essay 90-120
+///   words) and one archetype from the closed list. Written for screenshots:
+///   the numbers do the roasting, the copy stays deadpan.
+/// - v7: v6 + the continuity rules (0042/0046): the History table and
 ///   trend notes are quotable data, past reviews are what has already
 ///   been said (narrate "still"/"again"/reversals, never rediscover, and
 ///   never treat them as a style guide).
 enum ReviewPrompt {
-    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6"]
-    static let current = "v6"
+    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6", "v7"]
+    static let current = "v7"
 
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).
