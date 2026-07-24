@@ -6,7 +6,7 @@ import SwiftData
 /// carries words, read straight off the reach (which app, how it was triggered, how
 /// many times it opened). The onboarding demo is never exported; sensitive entries
 /// keep their metadata but not their text.
-enum AttemptsExport {
+enum ReflectionsExport {
     struct Reflection: Codable {
         let timestamp: Date        // when the reach happened
         let app: String

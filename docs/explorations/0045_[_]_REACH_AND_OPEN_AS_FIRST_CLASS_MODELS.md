@@ -198,5 +198,5 @@ If data preservation ever *does* matter, the robust answer is a `VersionedSchema
 - [x] `AttemptsExport`, `RealWeekDigest`, `DemoSeed` migrated
 - [x] `project.yml` regenerated; `PauseTests` rewritten (+ `WebTrackingTests` schema, `Target.reaches` relationship)
 - [x] Builds (`build-for-testing`, iPhone Air sim)
-- [ ] Unit tests run (`PauseTests` covers reaches/opens incl. multi-open; not yet executed)
-- [ ] Device-verified: reach/open counts correct across interception, cooldown (incl. multi-open), and paused
+- [~] Unit tests written but not executed (`PauseTests` covers reaches/opens incl. multi-open); device verification stood in
+- [x] Device-verified (2026-07-25): reach/open counts correct across interception, cooldown (incl. multi-open), and paused; clean first-launch store reset; wrapped review flow works on a real week

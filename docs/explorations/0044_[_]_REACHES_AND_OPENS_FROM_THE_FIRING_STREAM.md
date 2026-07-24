@@ -1,5 +1,11 @@
 # Reaches And Opens From The Firing Stream
 
+> **Superseded in part by [0045](0045_[_]_REACH_AND_OPEN_AS_FIRST_CLASS_MODELS.md).**
+> The *concept* here — reaches and opens read from the automation firing stream — still
+> holds and shipped. The *data model* below (`Attempt` with an `outcome` enum + `resolvesId`)
+> was replaced in 0045 by `Reach` (1:N) `Open`: one row per reach, opens as first-class
+> child rows. Read this for the why; read 0045 for the current shapes.
+
 ## Problem Statement
 
 Today an `Attempt` row carries an `outcome` — `opened` / `attempted` / `cooldown`

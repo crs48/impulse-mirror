@@ -64,7 +64,7 @@ struct TargetsListView: View {
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
-                        if let url = AttemptsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
                     } label: {
                         Label("Export data", systemImage: "square.and.arrow.up")
                     }
