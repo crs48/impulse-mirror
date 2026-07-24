@@ -1,13 +1,13 @@
-#if DEBUG
 import Foundation
 import SwiftData
 
-/// The lab's "my real week" source (0041): builds a digest from the developer's
-/// own SwiftData — real counts via the MirrorStats counting boundary, the real
-/// reach log, and real reflection transcripts through ReflectionSelector.
-/// `findings` stays empty until 0037's InsightEngine lands. DEBUG-only: this
-/// feeds the BYOK lab call the developer triggers themselves; the ship-time
-/// consent gates (0038 Stage 4) stand between this and any release build.
+/// Builds a digest from this device's SwiftData (0041): real counts via the
+/// MirrorStats counting boundary, the real reach log, and real reflection
+/// transcripts through ReflectionSelector. `findings` stays empty until
+/// 0037's InsightEngine lands. Promoted out of DEBUG for 0045: the weekly
+/// close-out feeds it to the on-device TemplateWriter, which never leaves the
+/// phone; the ship-time consent gates (0038 Stage 4) still stand between this
+/// and any release-build *network* writer.
 enum RealWeekDigest {
     @MainActor
     static func build(ctx: ModelContext, now: Date = Date()) -> WeeklyDigest? {
@@ -123,4 +123,3 @@ enum RealWeekDigest {
         return df.string(from: date)
     }
 }
-#endif

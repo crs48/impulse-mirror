@@ -11,7 +11,7 @@ final class ReviewTests: XCTestCase {
     func testAllFixturesLoad() throws {
         let all = try DigestFixtures.all()
         XCTAssertEqual(all.count, DigestFixtures.names.count)
-        XCTAssertEqual(all.count, 13, "the structured ten + the freeform family (one question, spoken answers)")
+        XCTAssertEqual(all.count, 17, "the structured ten + the freeform family + the saga (0046)")
     }
 
     func testFreeformFixturesModelTheSimplifiedApp() throws {
@@ -92,6 +92,46 @@ final class ReviewTests: XCTestCase {
         let bare = DigestDocument.render(stripped)
         XCTAssertFalse(bare.contains("## Reach log"))
         XCTAssertFalse(bare.contains("## Reflections"))
+    }
+
+    // MARK: - History layer (0042/0046)
+
+    func testHistoryLayerRendersBetweenNumbersAndLog() throws {
+        var digest = try DigestFixtures.load("big-change")
+        digest.history = ["week of Jul 5 | 55 | 44 | Instagram",
+                          "week of Jul 12 | 43 | 31 | Reddit"]
+        digest.pastReviews = ["Jul 12: \"Reddit put up a fight this week.\" Noticed: the report keeps starring in your Reddit answers."]
+        digest.trendNotes = ["Your reaches have fallen 2 weeks in a row."]
+        let doc = DigestDocument.render(digest)
+
+        XCTAssertTrue(doc.contains("## History"))
+        XCTAssertTrue(doc.contains("| week of Jul 12 | 43 | 31 | Reddit |"))
+        XCTAssertTrue(doc.contains("What your past reviews said:\n- Jul 12:"))
+        let numbers = doc.range(of: "## Numbers")!
+        let history = doc.range(of: "## History")!
+        let log = doc.range(of: "## Reach log")!
+        XCTAssertTrue(numbers.lowerBound < history.lowerBound
+                      && history.lowerBound < log.lowerBound,
+                      "context before detail: Numbers, then History, then the log")
+        // Trend notes are digest-grade claims and ride inside the fenced
+        // Numbers JSON; the other history layers must not render twice.
+        XCTAssertTrue(doc.contains("\"trendNotes\""))
+        XCTAssertFalse(doc.contains("\"history\""))
+        XCTAssertFalse(doc.contains("\"pastReviews\""))
+
+        // A digest without the layers renders no History section at all.
+        XCTAssertFalse(DigestDocument.render(try DigestFixtures.load("big-change"))
+            .contains("## History"))
+    }
+
+    func testHistoryLayerNumeralsEnterTheAllowedSet() throws {
+        var digest = try DigestFixtures.load("big-change")
+        digest.history = ["week of Jun 28 | 61 | 48 | Instagram"]
+        digest.trendNotes = ["Your quietest week since March: 61 reaches."]
+        digest.pastReviews = ["Jul 5: \"A louder week.\" Noticed: 4 reaches after midnight."]
+        for numeral in ["61", "48", "28", "5", "4"] {
+            XCTAssertTrue(digest.allNumerals.contains(numeral), numeral)
+        }
     }
 
     func testChipOnlyWeekRendersWithoutReflections() throws {
@@ -332,5 +372,20 @@ final class ReviewTests: XCTestCase {
                       "v5 keeps exact numbers Numbers-block-only")
         XCTAssertTrue(v5.contains("never about the person"),
                       "v5 keeps the safety line")
+        let v6 = ReviewPrompt.text(version: "v6")
+        XCTAssertTrue(v6.contains("Your real job is the threads"),
+                      "v6 keeps the freeform pivot")
+        XCTAssertTrue(v6.contains("Write copy for exactly"),
+                      "v6 is the wrapped deck (0045): slots come from the Cards block only")
+        let v7 = ReviewPrompt.text(version: "v7")
+        XCTAssertTrue(v7.contains("Write copy for exactly"),
+                      "v7 keeps the deck")
+        XCTAssertTrue(v7.contains("say it is still true"),
+                      "v7's continuity rule: narrate a held thread, don't rediscover it (0042)")
+        XCTAssertTrue(v7.contains("notes, not a style guide"),
+                      "v7 guards against self-imitation of past reviews")
+        XCTAssertTrue(v7.contains("Never count across rows"),
+                      "v7 keeps arithmetic out of the history table")
+        XCTAssertEqual(ReviewPrompt.current, "v7")
     }
 }

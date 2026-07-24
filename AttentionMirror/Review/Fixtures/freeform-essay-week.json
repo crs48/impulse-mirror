@@ -14,17 +14,21 @@
       "sentence": "5 of your 8 Reddit reaches came after 10pm.",
       "n": 8 }
   ],
-  "hourHistogram": [1,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1,2,3,1,1,2],
+  "hourHistogram": [1,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1,2,4,0,0,4],
   "reachLog": [
     "Mon | 8:15pm | YouTube | \"dinner video\" | opened",
     "Mon | 11:52pm | Reddit | \"cant sleep again\" | opened",
     "Tue | 12:38am | Reddit | \"still awake. one more thread\" | opened",
+    "Tue | 7:56pm | YouTube | \"dinner\" | opened",
     "Wed | 7:44pm | YouTube | \"how to fix the cabinet hinge\" | opened",
     "Wed | 11:19pm | Reddit | \"the job boards got to me today\" | opened",
+    "Thu | 12:22pm | Reddit | \"lunch lurk. not applying, just looking\" | opened",
     "Thu | 8:03pm | YouTube | \"dinner\" | opened",
+    "Fri | 8:31pm | YouTube | \"pizza friday video\" | opened",
     "Fri | 11:58pm | Reddit | \"sleep is a location my brain refuses to drive to\" | walked away",
     "Sat | 2:31pm | Reddit | (no answer) | walked away",
     "Sat | 8:22pm | YouTube | \"one video with the pizza\" | opened",
+    "Sun | 6:15pm | Reddit | \"warming up for the week i guess\" | opened",
     "Sun | 11:41pm | Reddit | \"tomorrow is applications day so obviously im here\" | walked away"
   ],
   "reflections": [

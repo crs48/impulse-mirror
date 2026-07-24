@@ -81,6 +81,15 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        // 0045 — the Sunday "your week is ready" notification: make sure the
+        // closed week generated, then open the wrapped cover.
+        if info["weeklyReview"] != nil {
+            await Task { @MainActor in
+                await WeeklyReviewCoordinator.generateIfDue(ctx: AppDatabase.shared.context)
+                WrappedReviewRouter.shared.presentLatest()
+            }.value
+            return
+        }
         if let itemId = info["itemId"] as? String {
             await MainActor.run { CheckInRouter.shared.present(itemId: itemId) }
         }
