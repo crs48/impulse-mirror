@@ -175,17 +175,26 @@ scale, ~30–60s) — but that's the existing `RetriggerGuard.window`, tuned alr
 
 ## Checklist
 
-- [ ] Reorder `InterceptionGate`: resolution-window check before pause.
-- [ ] Stamp the resolution window on interception **close**, not only on deep-link;
-      carry the interception id on the stamp for linking.
-- [ ] Record every silent firing as an `open` row (stop suppressing echoes); stamp
-      `kind` (`cooldown`|`paused`); set `resolves` from the window.
-- [ ] Only record a `cooldown` open when it links to a real interception; drop
+Implemented (compile-verified only — the interception loop, deep-link echo timing /
+cross-process linking, and the counting math still need device + unit-test runs):
+
+- [x] Reorder `InterceptionGate`: resolution-window check before pause.
+- [x] Stamp the resolution window on interception **close** (put-down / see-mirror)
+      and before the deep-link, so returns and echoes both land in it.
+- [x] Record every silent firing as an `open` row (`SilentOpen`); `outcome`
+      `cooldown`|`paused`; set `resolves`.
+- [x] Only record a `cooldown` open when it links to a recent interception; drop
       unlinked in-window firings (test-scheme, harness return).
-- [ ] Delete `DeepLinkEcho` outright; keep `RetriggerGuard.stampAny` in the
-      test-scheme / harness paths (UI suppression only). Decide if harness returns
-      should be recorded as opens explicitly.
-- [ ] Interception rows stop carrying `opened`/`attempted`; keep content only.
-- [ ] Recompute mirror + export metrics as: reaches, opens, and the reflected×went-in
-      2×2. Present "put down" as "reflected, didn't continue here," never "didn't open."
-- [ ] Reset the dev store on the schema bump.
+- [x] Delete `DeepLinkEcho` outright; test-return / harness keep only
+      `RetriggerGuard.stampAny` (UI suppression).
+- [x] Interception rows carry no open verdict; `saveContent` writes words only.
+- [x] `MirrorStats.reaches` = interceptions + paused (manual counts only if
+      resolved); `opens()` added; dead reason stats pruned. DemoSeed + tests updated.
+
+Still to do:
+
+- [ ] **Surface it in the UI** — the mirror shows reaches only; add opens and the
+      reflected×went-in 2×2. Present "put down" as "reflected, didn't continue here."
+- [ ] **Decide harness returns** — currently not recorded as opens.
+- [ ] **Reset the dev store** on next device launch (schema bump).
+- [ ] **Device + unit-test verification** of the loop and the counts.
