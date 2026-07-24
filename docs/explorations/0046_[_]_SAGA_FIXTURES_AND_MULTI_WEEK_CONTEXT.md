@@ -609,12 +609,12 @@ last week.
 
 **Lab: the saga run**
 - [x] `pastReviewNote(from: WeeklyReview, weekEnding: String) -> String` — pure, tested, the format 0042's future `StoredReview.noteLine` must match
-- [ ] Fixture picker gains "Saga — all four weeks"; run shape becomes models × 4 weeks, weeks sequential per model, models concurrent, template floor included
-- [ ] Chained memory: each model's generated reviews accumulate as notes (newest first, capped at 3) and inject into the next week's digest; "Memory off" toggle omits the layer; failed week's memory slot filled by the `TemplateWriter` review, marked as such
-- [ ] Progress UI: per-job ticker ("model 2 of 3 · week 3 of 4")
-- [ ] Rating flow: cards grouped by anonymous model in week order; one Arc score (1–5) per model after its week 4
-- [ ] Reveal: per-model horizontal carousel of the four weeks (reuse `ReviewCardBody` + week strip), models stacked vertically
-- [ ] Ratings export gains `weekName`, `memoryMode`, and `arcScore` columns
+- [x] Fixture picker gains "Saga — all four weeks"; run shape becomes models × 4 weeks, weeks sequential per model, models concurrent, template floor included
+- [x] Chained memory: each model's generated reviews accumulate as notes (newest first, capped at 3) and inject into the next week's digest; "Memory off" toggle omits the layer; failed week's memory slot filled by the `TemplateWriter` review, marked as such
+- [x] Progress UI: per-job ticker ("model 2 of 3 · week 3 of 4")
+- [x] Rating flow: cards grouped by anonymous model in week order; one Arc score (1–5) per model after its week 4
+- [x] Reveal: per-model horizontal carousel of the four weeks (reuse `ReviewCardBody` + week strip), models stacked vertically
+- [x] Ratings export gains `weekName`, `memoryMode`, and `arcScore` columns
 
 **Reasoning defaults**
 - [x] `ModelLabView.allowReasoning` defaults `true`

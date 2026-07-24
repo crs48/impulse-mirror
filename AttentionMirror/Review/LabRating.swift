@@ -29,6 +29,13 @@ struct LabRating: Codable, Identifiable {
     /// 0041 — which qualitative layers rode along: "log+reflections", "log",
     /// or "numbers". Attributes the layer A/B; optional for old rows.
     var layers: String?
+    // 0046 — saga run attribution, all optional so old rows still decode.
+    /// The saga week this card came from ("saga-week-2"); nil outside sagas.
+    var weekName: String?
+    /// "chained" or "off" for saga rows; nil outside sagas.
+    var memoryMode: String?
+    /// The one per-arc progression score, recorded on the arc's last card.
+    var arcScore: Int?
 
     var average: Double { Double(grounded + tone + specific + fresh + human) / 5 }
 }

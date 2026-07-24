@@ -51,6 +51,10 @@ struct ModelLabView: View {
     // it earns its tokens (digest-only vs +log vs +reflections).
     @State private var includeReachLog = true
     @State private var includeReflections = true
+    // 0046 — the saga run's ablation control. Chained memory is the mode
+    // (each model's own reviews feed its later weeks); this omits the
+    // past-review layer entirely to answer "does memory help?".
+    @State private var memoryOff = false
 
     // Run
     private enum Phase { case setup, running, rating, revealed }
@@ -60,12 +64,20 @@ struct ModelLabView: View {
     @State private var runNote: String?
     /// The digest behind the current run, for the week-at-a-glance strip.
     @State private var runDigest: WeeklyDigest?
+    // 0046 — saga run state: completed weeks per anonymous arc (the progress
+    // ticker), and each week's as-authored digest for the per-week strips.
+    @State private var arcProgress: [Int] = []
+    @State private var sagaDigests: [String: WeeklyDigest] = [:]
+
+    /// The fixture picker's "run the whole saga" sentinel (0046).
+    private static let sagaTag = "Saga — all four weeks"
+    private var isSagaRun: Bool { !useRealWeek && fixtureName == Self.sagaTag }
 
     var body: some View {
         Form {
             switch phase {
             case .setup: setupSections
-            case .running: ProgressView("Asking \(selectedModels.count) models…")
+            case .running: runningSections
             case .rating: ratingSections
             case .revealed: revealedSections
             }
@@ -128,15 +140,30 @@ struct ModelLabView: View {
             Toggle("Use my real week", isOn: $useRealWeek)
             if !useRealWeek {
                 Picker("Week", selection: $fixtureName) {
-                    ForEach(DigestFixtures.names, id: \.self) { Text($0).tag($0) }
+                    // 0046 — 17 fixtures need sections to stay navigable.
+                    ForEach(DigestFixtures.families, id: \.title) { family in
+                        Section(family.title) {
+                            if family.title == "Saga" {
+                                Text(Self.sagaTag).tag(Self.sagaTag)
+                            }
+                            ForEach(family.names, id: \.self) { Text($0).tag($0) }
+                        }
+                    }
                 }
             }
             Toggle("Include reach log", isOn: $includeReachLog)
             Toggle("Include reflections", isOn: $includeReflections)
+            if isSagaRun {
+                Toggle("Memory off (ablation)", isOn: $memoryOff)
+            }
         } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
             if let note = runNote { Text(note) }
             else if useRealWeek {
                 Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands. Sensitive apps and turns are excluded.")
+            } else if isSagaRun {
+                Text(memoryOff
+                     ? "Runs weeks 1–4 per model with no past-review layer: the ablation control."
+                     : "Runs weeks 1–4 per model, chained: each generated review becomes the next week's past-review notes, exactly as the production memory loop will work. The payload preview shows week 4 as authored; notes exist only at run time.")
             }
         }
 
@@ -192,17 +219,41 @@ struct ModelLabView: View {
         ratingsFooter
     }
 
+    // MARK: - Running
+
+    @ViewBuilder private var runningSections: some View {
+        if isSagaRun {
+            // The per-job ticker: one line per anonymous writer arc.
+            Section {
+                ProgressView("Asking \(selectedModels.count) models × \(DigestFixtures.sagaNames.count) weeks…")
+                ForEach(arcProgress.indices, id: \.self) { i in
+                    Text(arcProgress[i] >= DigestFixtures.sagaNames.count
+                         ? "model \(i + 1) of \(arcProgress.count) · done"
+                         : "model \(i + 1) of \(arcProgress.count) · week \(arcProgress[i] + 1) of \(DigestFixtures.sagaNames.count)")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+        } else {
+            ProgressView("Asking \(selectedModels.count) models…")
+        }
+    }
+
     // MARK: - Rating (blind)
 
     @ViewBuilder private var ratingSections: some View {
-        if let digest = runDigest {
-            // The week the reviews describe, at a glance. Doubles as the
-            // grounding reference while scoring the Grounded axis.
-            Section("The week") { WeekStrip(digest: digest) }
+        // The week the reviews describe, at a glance. Doubles as the
+        // grounding reference while scoring the Grounded axis. In a saga
+        // run this is the CURRENT card's week, not the run's last week.
+        if ratingIndex < cards.count,
+           let digest = cards[ratingIndex].weekName.flatMap({ sagaDigests[$0] }) ?? runDigest {
+            Section(cards[ratingIndex].weekName.map { "The week · \($0)" } ?? "The week") {
+                WeekStrip(digest: digest)
+            }
         }
         if ratingIndex < cards.count {
             let card = cards[ratingIndex]
-            Section("Review \(ratingIndex + 1) of \(cards.count)") {
+            Section(ratingHeader(for: card)) {
                 if let error = card.error {
                     // Still blind (no model name); rating a failure is pointless,
                     // so the axes are skipped and the error rides the export.
@@ -222,6 +273,14 @@ struct ModelLabView: View {
                     AxisPicker(label: "Fresh", value: bind(\.fresh))
                     AxisPicker(label: "Human", value: bind(\.human))
                 }
+                if isLastOfArc(card) {
+                    // One per arc, asked while the progression is fresh (0046).
+                    Section {
+                        AxisPicker(label: "Arc", value: bindArc())
+                    } footer: {
+                        Text("Read in order, did the four weeks progress — continuity narrated, reversals called out, no rediscoveries?")
+                    }
+                }
             }
             Section {
                 // Skim mode lives in the toolbar (top right): Skip advances
@@ -230,36 +289,111 @@ struct ModelLabView: View {
                 Button(ratingIndex == cards.count - 1 ? "Finish and reveal" : "Next review") {
                     advance()
                 }
-                .disabled(card.error == nil && !card.scores.complete)
+                .disabled(card.error == nil &&
+                          !(card.scores.complete && (!isLastOfArc(card) || card.arcScore > 0)))
             }
         }
+    }
+
+    /// Blind but oriented: the rater knows which anonymous arc and which
+    /// week they are on, never which model.
+    private func ratingHeader(for card: LabCard) -> String {
+        guard let arc = card.arcIndex, let week = card.weekIndex else {
+            return "Review \(ratingIndex + 1) of \(cards.count)"
+        }
+        return "Model \(String(UnicodeScalar(65 + arc % 26)!)) · week \(week + 1) of \(DigestFixtures.sagaNames.count)"
+    }
+
+    private func isLastOfArc(_ card: LabCard) -> Bool {
+        card.weekIndex == DigestFixtures.sagaNames.count - 1
     }
 
     // MARK: - Revealed
 
     @ViewBuilder private var revealedSections: some View {
-        if let digest = runDigest {
-            Section("The week") { WeekStrip(digest: digest) }
-        }
-        ForEach(cards) { card in
-            Section {
-                if let error = card.error {
-                    Label(error, systemImage: "xmark.octagon")
-                        .font(.callout).foregroundStyle(.red)
-                } else {
-                    ReviewCardBody(review: card.review)
-                    if !card.lint.passed { LintBadge(verdict: card.lint) }
+        if isSagaRun {
+            sagaRevealSections
+        } else {
+            if let digest = runDigest {
+                Section("The week") { WeekStrip(digest: digest) }
+            }
+            ForEach(cards) { card in
+                Section {
+                    if let error = card.error {
+                        Label(error, systemImage: "xmark.octagon")
+                            .font(.callout).foregroundStyle(.red)
+                    } else {
+                        ReviewCardBody(review: card.review)
+                        if !card.lint.passed { LintBadge(verdict: card.lint) }
+                    }
+                    Text(card.metricsLine).font(.caption2).foregroundStyle(.secondary)
+                } header: {
+                    Text(card.error == nil ? "\(card.displayName) · \(card.scores.summary)"
+                                           : "\(card.displayName) · failed")
                 }
-                Text(card.metricsLine).font(.caption2).foregroundStyle(.secondary)
-            } header: {
-                Text(card.error == nil ? "\(card.displayName) · \(card.scores.summary)"
-                                       : "\(card.displayName) · failed")
             }
         }
         Section {
             Button("New run") { phase = .setup; cards = []; runNote = nil }
         }
         ratingsFooter
+    }
+
+    /// The stitched feed (0046): one named section per writer, each a
+    /// swipeable carousel of its four weeks — the whole saga, every model,
+    /// one screen, so progression is judged the way users will live it.
+    @ViewBuilder private var sagaRevealSections: some View {
+        let arcs = Dictionary(grouping: cards) { $0.arcIndex ?? 0 }
+            .sorted { $0.key < $1.key }
+        ForEach(arcs, id: \.key) { _, arcCards in
+            let weeksInOrder = arcCards.sorted { ($0.weekIndex ?? 0) < ($1.weekIndex ?? 0) }
+            Section {
+                TabView {
+                    ForEach(weeksInOrder) { card in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                if let name = card.weekName {
+                                    Text(name)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                if let digest = card.weekName.flatMap({ sagaDigests[$0] }) {
+                                    WeekStrip(digest: digest)
+                                }
+                                if let error = card.error {
+                                    Label(error, systemImage: "xmark.octagon")
+                                        .font(.callout).foregroundStyle(.red)
+                                } else {
+                                    ReviewCardBody(review: card.review)
+                                    if !card.lint.passed { LintBadge(verdict: card.lint) }
+                                }
+                                Text(card.metricsLine)
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            // Clear the page dots.
+                            .padding(.bottom, 28)
+                        }
+                    }
+                }
+                #if os(iOS)
+                .tabViewStyle(.page(indexDisplayMode: .always))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                #endif
+                .frame(height: 470)
+            } header: {
+                Text(sagaArcHeader(weeksInOrder))
+            }
+        }
+    }
+
+    private func sagaArcHeader(_ arcCards: [LabCard]) -> String {
+        let name = arcCards.first?.displayName ?? "?"
+        let arcScore = arcCards.last?.arcScore ?? 0
+        let failures = arcCards.filter { $0.error != nil }.count
+        var parts = [name]
+        if arcScore > 0 { parts.append("Arc \(arcScore)/5") }
+        if failures > 0 { parts.append("\(failures) failed") }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder private var ratingsFooter: some View {
@@ -311,11 +445,14 @@ struct ModelLabView: View {
     }
 
     /// The digest the current settings would send, or nil if it can't be built.
+    /// For the saga run this is the showcase week as authored — the injected
+    /// past-review notes exist only once the chain is running.
     @MainActor
     private func currentDigest() -> WeeklyDigest? {
         var loaded = useRealWeek
             ? RealWeekDigest.build(ctx: AppDatabase.shared.context)
-            : try? DigestFixtures.load(fixtureName)
+            : try? DigestFixtures.load(isSagaRun ? DigestFixtures.sagaNames.last!
+                                                 : fixtureName)
         // The layer A/B (0041): strip before rendering so the request is
         // exactly what the toggles claim.
         if !includeReachLog { loaded?.reachLog = nil }
@@ -333,6 +470,7 @@ struct ModelLabView: View {
     }
 
     private func run() async {
+        if isSagaRun { await runSaga(); return }
         guard let digest = currentDigest() else {
             runNote = useRealWeek ? "No counted reaches in the last 7 days."
                                   : "Fixture failed to load."
@@ -394,6 +532,131 @@ struct ModelLabView: View {
         phase = .rating
     }
 
+    // MARK: - The saga run (0046)
+
+    /// Weeks 1→4 per writer: sequential within a writer because chained
+    /// memory depends on the prior week's output, concurrent across writers.
+    /// The template floor rides as one more anonymous arc, and writer order
+    /// is shuffled so arc position carries no signal at rating time.
+    private func runSaga() async {
+        guard let weeks = try? DigestFixtures.sagaNames.map({
+            (name: $0, digest: try DigestFixtures.load($0))
+        }) else {
+            runNote = "Saga fixtures failed to load."
+            return
+        }
+        sagaDigests = Dictionary(uniqueKeysWithValues: weeks.map { ($0.name, $0.digest) })
+        runDigest = weeks.last?.digest
+        let models = catalog.filter { selectedModels.contains($0.id) }
+        let writers: [OpenRouterClient.Model?] = (models + [nil]).shuffled()
+        arcProgress = Array(repeating: 0, count: writers.count)
+        phase = .running
+        let client = OpenRouterClient(apiKey: apiKey)
+        let prompt = ReviewPrompt.text(version: promptVersion)
+        // Snapshot the knobs on the main context, like run() does.
+        let config = SagaConfig(temperature: temperature, allowReasoning: allowReasoning,
+                                includeLog: includeReachLog,
+                                includeReflections: includeReflections,
+                                memoryOff: memoryOff)
+
+        var results: [LabCard] = []
+        await withTaskGroup(of: [LabCard].self) { group in
+            for (arcIndex, model) in writers.enumerated() {
+                group.addTask {
+                    await sagaArc(arcIndex: arcIndex, model: model, weeks: weeks,
+                                  client: client, prompt: prompt, config: config)
+                }
+            }
+            for await arc in group { results.append(contentsOf: arc) }
+        }
+        // Arcs in their shuffled order, weeks in reading order inside each.
+        cards = results.sorted {
+            ($0.arcIndex ?? 0, $0.weekIndex ?? 0) < ($1.arcIndex ?? 0, $1.weekIndex ?? 0)
+        }
+        ratingIndex = 0
+        phase = .rating
+    }
+
+    private struct SagaConfig: Sendable {
+        let temperature: Double
+        let allowReasoning: Bool
+        let includeLog: Bool
+        let includeReflections: Bool
+        let memoryOff: Bool
+    }
+
+    /// One writer's four weeks. `model == nil` is the template floor.
+    private func sagaArc(arcIndex: Int, model: OpenRouterClient.Model?,
+                         weeks: [(name: String, digest: WeeklyDigest)],
+                         client: OpenRouterClient, prompt: String,
+                         config: SagaConfig) async -> [LabCard] {
+        var notes: [String] = []
+        var cards: [LabCard] = []
+
+        for (weekIndex, week) in weeks.enumerated() {
+            var digest = week.digest
+            if !config.includeLog { digest.reachLog = nil }
+            if !config.includeReflections { digest.reflections = nil }
+            if !config.memoryOff, !notes.isEmpty { digest.pastReviews = notes }
+
+            var noteReview: WeeklyReview?
+            var standIn = false
+            if let model {
+                do {
+                    let g = try await client.generate(
+                        digest: digest, systemPrompt: prompt, model: model,
+                        temperature: config.temperature,
+                        allowReasoning: config.allowReasoning)
+                    cards.append(LabCard(source: model.id, displayName: model.name,
+                                         review: g.review,
+                                         lint: ReviewLint.check(g.review, against: digest),
+                                         inputTokens: g.promptTokens,
+                                         outputTokens: g.completionTokens,
+                                         reasoningTokens: g.reasoningTokens,
+                                         costUSD: g.costUSD, latencyMs: g.latencyMs,
+                                         costWasReported: g.costWasReported,
+                                         arcIndex: arcIndex, weekIndex: weekIndex,
+                                         weekName: week.name))
+                    noteReview = g.review
+                } catch {
+                    let message = (error as? ReviewError)?.description
+                        ?? error.localizedDescription
+                    cards.append(LabCard(source: model.id, displayName: model.name,
+                                         review: .empty, lint: .init(),
+                                         inputTokens: 0, outputTokens: 0,
+                                         costUSD: 0, latencyMs: 0,
+                                         costWasReported: false, error: message,
+                                         arcIndex: arcIndex, weekIndex: weekIndex,
+                                         weekName: week.name))
+                    // A failed week must not sink the arc: the deterministic
+                    // floor stands in for its memory slot, marked as such.
+                    noteReview = try? await TemplateWriter().write(digest)
+                    standIn = noteReview != nil
+                }
+            } else if let review = try? await TemplateWriter().write(digest) {
+                // The unmarked template arc (0038 decision gate), week by week.
+                cards.append(LabCard(source: "template", displayName: "Template (no AI)",
+                                     review: review,
+                                     lint: ReviewLint.check(review, against: digest),
+                                     inputTokens: 0, outputTokens: 0,
+                                     costUSD: 0, latencyMs: 0,
+                                     costWasReported: false,
+                                     arcIndex: arcIndex, weekIndex: weekIndex,
+                                     weekName: week.name))
+                noteReview = review
+            }
+
+            if let noteReview {
+                let note = pastReviewNote(from: noteReview, weekEnding: digest.weekEnding)
+                // Newest first, capped at 3 (0042's window).
+                notes.insert(standIn ? "(template stand-in) " + note : note, at: 0)
+                notes = Array(notes.prefix(3))
+            }
+            await MainActor.run { arcProgress[arcIndex] += 1 }
+        }
+        return cards
+    }
+
     private func advance() {
         if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
         // All seen: persist the rated and the failed, then reveal names.
@@ -402,7 +665,8 @@ struct ModelLabView: View {
                       includeReflections ? "reflections" : nil]
             .compactMap(\.self).joined(separator: "+")
         let rows = cards.filter { $0.error != nil || $0.scores.complete }.map { card in
-            LabRating(fixture: useRealWeek ? "real-week" : fixtureName, model: card.source,
+            LabRating(fixture: useRealWeek ? "real-week" : (card.weekName ?? fixtureName),
+                      model: card.source,
                       promptVersion: promptVersion, temperature: temperature,
                       paragraphMode: paragraphMode,
                       grounded: card.scores.grounded, tone: card.scores.tone,
@@ -411,7 +675,10 @@ struct ModelLabView: View {
                       inputTokens: card.inputTokens, outputTokens: card.outputTokens,
                       costUSD: card.costUSD, latencyMs: card.latencyMs, ratedAt: Date(),
                       error: card.error,
-                      layers: layers.isEmpty ? "numbers" : layers)
+                      layers: layers.isEmpty ? "numbers" : layers,
+                      weekName: card.weekName,
+                      memoryMode: card.weekName == nil ? nil : (memoryOff ? "off" : "chained"),
+                      arcScore: card.arcScore > 0 ? card.arcScore : nil)
         }
         LabRatingStore.shared.append(rows)
         phase = .revealed
@@ -420,6 +687,12 @@ struct ModelLabView: View {
     private func bind(_ path: WritableKeyPath<LabCard.Scores, Int>) -> Binding<Int> {
         Binding(get: { cards[ratingIndex].scores[keyPath: path] },
                 set: { cards[ratingIndex].scores[keyPath: path] = $0 })
+    }
+
+    /// The per-arc score lives on the arc's last card (0046).
+    private func bindArc() -> Binding<Int> {
+        Binding(get: { cards[ratingIndex].arcScore },
+                set: { cards[ratingIndex].arcScore = $0 })
     }
 
     private static func priceLine(_ m: OpenRouterClient.Model) -> String {
@@ -452,6 +725,12 @@ private struct LabCard: Identifiable {
     let latencyMs: Int
     let costWasReported: Bool
     var error: String? = nil
+    // 0046 — saga run bookkeeping: which anonymous arc and week this card
+    // belongs to, and the one per-arc score (held by the arc's last card).
+    var arcIndex: Int? = nil
+    var weekIndex: Int? = nil
+    var weekName: String? = nil
+    var arcScore = 0
     var scores = Scores()
 
     var metricsLine: String {
