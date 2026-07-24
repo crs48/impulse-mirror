@@ -84,7 +84,7 @@ extension TemplateWriter {
                 let hour = entry.peakHour ?? 0
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "The witching hour",
-                                caption: "Your reaches peak around \(twelveHour(hour)). Every week has a clock. This was yours.")
+                                caption: "Your reaches peak around \(hour.twelveHourLabel). Every week has a clock. This was yours.")
             case .ownWords:
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "In your own words",
@@ -142,10 +142,6 @@ extension TemplateWriter {
         return nil
     }
 
-    private static func twelveHour(_ hour: Int) -> String {
-        let twelve = hour % 12
-        return "\(twelve == 0 ? 12 : twelve)\(hour < 12 ? "am" : "pm")"
-    }
 }
 
 private extension String {

@@ -87,6 +87,15 @@ enum Archetype: String, Codable, CaseIterable {
     }
 }
 
+extension Int {
+    /// 22 → "10pm". The card faces and the template copy speak the same clock,
+    /// and the numeral matches the 12-hour conversions the lint allows.
+    var twelveHourLabel: String {
+        let twelve = self % 12
+        return "\(twelve == 0 ? 12 : twelve)\(self < 12 ? "am" : "pm")"
+    }
+}
+
 /// A complete, renderable deck: the manifest joined with copy, every slot
 /// filled. `build` is the one entry point — an AI review with card slots, an
 /// AI review without them, and the template floor all come out as a full deck,
@@ -100,6 +109,15 @@ struct CardDeck: Codable, Equatable {
     /// The copy for one manifest entry (they share an index by construction).
     func copy(for entry: CardManifestEntry) -> CardCopy? {
         copy.first { $0.kind == entry.kind.rawValue }
+    }
+
+    /// The all-template deck: what renders with no model at all (the floor),
+    /// and what the lab's deck preview shows.
+    static func template(for digest: WeeklyDigest) -> CardDeck {
+        let manifest = CardComposer.manifest(for: digest)
+        let fallback = TemplateWriter.deckCopy(for: digest, manifest: manifest)
+        return CardDeck(weekEnding: digest.weekEnding, manifest: manifest,
+                        copy: fallback.copy, archetype: fallback.archetype)
     }
 
     static func build(digest: WeeklyDigest, review: WeeklyReview) -> CardDeck {

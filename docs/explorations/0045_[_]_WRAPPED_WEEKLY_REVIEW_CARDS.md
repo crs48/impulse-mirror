@@ -441,14 +441,14 @@ Stage 1 — contract:
 - [x] Teach `TemplateWriter` to fill the same slots deterministically (fallback deck)
 
 Stage 2 — view:
-- [ ] `AttentionMirror/Wrapped/WrappedReviewView.swift`: hero essay card + paged `ScrollView` carousel with `.scrollTargetBehavior(.paging)` and `.scrollTransition` scale/parallax
-- [ ] Card face components: gradient system (6 swatches), `emphasizingNumbers` at display size, radial clock view for `.clock`, branding footer
-- [ ] Deck preview mode in `ModelLabView` (render any lab result as the real carousel)
+- [x] `AttentionMirror/Wrapped/WrappedReviewView.swift`: hero essay card + paged `ScrollView` carousel with `.scrollTargetBehavior(.paging)` and `.scrollTransition` scale/parallax
+- [x] Card face components: gradient system (6 swatches), `emphasizingNumbers` at display size, radial clock view for `.clock`, branding footer
+- [x] Deck preview mode in `ModelLabView` (render any lab result as the real carousel)
 
 Stage 3 — share:
-- [ ] `ShareCardView` export layout (360×640 @3x) with explicit environment injection
-- [ ] `ShareCardImage: Transferable` + per-card `ShareLink` in a glass control outside the card bounds
-- [ ] First-share confirmation for the `ownWords` card
+- [x] `ShareCardView` export layout (360×640 @3x) with explicit environment injection
+- [x] `ShareCardImage: Transferable` + per-card `ShareLink` in a glass control outside the card bounds
+- [x] First-share confirmation for the `ownWords` card
 
 Stage 4 — plumbing:
 - [ ] `StoredReview` persistence (digest + review + deck JSON per week; minimal 0042 slice) and wire `lastHeadline`
