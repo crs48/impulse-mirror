@@ -70,6 +70,35 @@ A ledger, not a datastore. `entitlements` holds one row per subscription
 `refused`). Nothing personal: `original_transaction_id` is Apple's opaque,
 stable identifier — no name, email, or device id, and never any review content.
 
+## Remaining setup (needs accounts — not doable from the repo)
+
+The code and CI are complete; these steps require Railway, OpenRouter, and
+Apple Developer accounts, so an operator does them once by hand. They are the
+still-unchecked items in
+[0044](../docs/explorations/0044_%5B_%5D_ENTITLEMENT_SERVER_ON_RAILWAY.md).
+
+1. **OpenRouter**: create a management key
+   (openrouter.ai/settings/management-keys) for each of two accounts (a
+   low-balance one for staging). Auto top-up **off**.
+2. **Apple**: define the subscription product in App Store Connect; create a
+   sandbox tester. Note the product id → `PRODUCT_ID`.
+3. **Railway**: new project, two environments (`staging`, `production`). Each:
+   attach Postgres, set the `.env.example` variables (staging →
+   `APPLE_ENVIRONMENT=Sandbox`), service **root directory** `server/`, **watch
+   paths** `/server/**`, **Wait for CI** on. `railway.json` is already committed.
+4. **Watch-path smoke**: push a Swift-only change (desk must NOT redeploy),
+   then a `server/**` change (must redeploy). Watch-path patterns evaluate from
+   repo root even with a root directory set — this catches a misconfig.
+5. **Point `ProvisionedKey.deskBaseURL`** (app) at the real staging/production
+   URLs once Railway assigns them.
+6. **End-to-end**: sandbox purchase → `POST /v1/key` → 200 + capped key →
+   direct OpenRouter generation → template fallback when the key 401s.
+7. **Drills**: confirm re-issuance rotates (old key 401s, audit `rotated`);
+   key hits its weekly cap → OpenRouter refuses → app falls to template; prune
+   removes a lapsed key (audit `pruned`); pause Postgres → `/healthz` 503s and
+   an already-keyed device still generates Sunday's review; PITR restore on
+   staging to a pre-issuance timestamp.
+
 ## Operational notes to fill in after setup
 
 - [ ] Observed monthly cost (target ≤ ~$15):

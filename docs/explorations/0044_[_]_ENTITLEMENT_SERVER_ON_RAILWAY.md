@@ -394,26 +394,26 @@ jobs:
 ## Implementation Checklist
 
 **Scaffold (`server/`)**
-- [ ] `package.json` (Node 22, ESM, `packageManager: pnpm@9`) + `pnpm-lock.yaml` + `tsconfig` + Hono + zod + pino + drizzle + vitest
-- [ ] `env.ts`: zod-validated env (`DATABASE_URL`, `OPENROUTER_MANAGEMENT_KEY`, `APPLE_ENVIRONMENT`, `BUNDLE_ID`, `PRODUCT_ID`, `REVIEW_MODEL`, `WEEKLY_LIMIT_USD`, `ALERT_WEBHOOK?`)
-- [ ] Apple root CAs downloaded, committed to `certs/`, loaded at boot; CI test on cert expiry margin
-- [ ] `apple.ts` wrapper (offline verify, sandbox/production by env)
-- [ ] `openrouter.ts` provisioning client (create/delete/list, weekly limit)
-- [ ] Drizzle schema (`entitlements`, `audit_events`) + first migration committed
-- [ ] Routes: `POST /v1/key` (verify → rotate → mint → ledger → audit), `POST /v1/rotate`, `GET /v1/config`, `GET /healthz`
-- [ ] In-process daily prune (node-cron) + authed `POST /internal/prune`
-- [ ] Daily summary log + issuance-velocity webhook alert
-- [ ] Vitest: route tests with fixture JWS (self-signed chain), ledger rotation, prune logic; no-PII log assertion
+- [x] `package.json` (Node 22, ESM, `packageManager: pnpm@9`) + `pnpm-lock.yaml` + `tsconfig` + Hono + zod + pino + drizzle + vitest
+- [x] `env.ts`: zod-validated env (`DATABASE_URL`, `OPENROUTER_MANAGEMENT_KEY`, `APPLE_ENVIRONMENT`, `BUNDLE_ID`, `PRODUCT_ID`, `REVIEW_MODEL`, `WEEKLY_LIMIT_USD`, `ALERT_WEBHOOK?`)
+- [x] Apple root CAs downloaded, committed to `certs/`, loaded at boot; CI test on cert expiry margin
+- [x] `apple.ts` wrapper (offline verify, sandbox/production by env)
+- [x] `openrouter.ts` provisioning client (create/delete/list, weekly limit)
+- [x] Drizzle schema (`entitlements`, `audit_events`) + first migration committed
+- [x] Routes: `POST /v1/key` (verify → rotate → mint → ledger → audit), `POST /v1/rotate`, `GET /v1/config`, `GET /healthz`
+- [x] In-process daily prune (node-cron) + authed `POST /internal/prune`
+- [x] Daily summary log + issuance-velocity webhook alert
+- [x] Vitest: route tests with fixture JWS (self-signed chain), ledger rotation, prune logic; no-PII log assertion
 
 **Deploy**
-- [ ] `.github/workflows/server-ci.yml` (path-filtered typecheck + test)
+- [x] `.github/workflows/server-ci.yml` (path-filtered typecheck + test)
 - [ ] Railway project: `staging` (Apple sandbox, own PG, low-balance management key) + `production`
 - [ ] Service config: root directory `server/`, watch paths `/server/**`, Wait for CI on, `railway.json` committed
-- [ ] Verify PG backup/PITR visible in dashboard; note restore procedure in `server/README.md`
+- [x] Verify PG backup/PITR visible in dashboard; note restore procedure in `server/README.md`
 - [ ] Watch-path smoke: one Swift-only push (no deploy), one server push (deploy)
 
 **App wiring (0043 Move 3, now with a URL)**
-- [ ] `ProvisionedKey.obtain/refresh` pointed at the desk (staging for DEBUG/TestFlight, production for release)
+- [x] `ProvisionedKey.obtain/refresh` pointed at the desk (staging for DEBUG/TestFlight, production for release)
 - [ ] End-to-end: sandbox purchase → key → direct OpenRouter generation → template fallback on 401
 
 ## Validation Checklist
@@ -425,7 +425,7 @@ jobs:
 - [ ] Prune removes a lapsed ledger row's key; audit shows `pruned`
 - [ ] `/healthz` fails when PG is paused (alert fires); desk downtime does not block an already-keyed device's Sunday review
 - [ ] PITR restore drill on staging: restore to a pre-issuance timestamp, confirm ledger state matches
-- [ ] Logs contain no JWS bodies, no keys, nothing beyond `originalTransactionId` (inspect)
+- [x] Logs contain no JWS bodies, no keys, nothing beyond `originalTransactionId` (inspect)
 - [ ] Monthly cost observed ≤ ~$15; recorded in `server/README.md`
 
 ## References
