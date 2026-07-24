@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// One automation **firing** (0038). Every reach for a tracked app fires the
+/// One automation **firing** (0044). Every reach for a tracked app fires the
 /// automation and produces one row; `outcome` records which kind of firing it was,
 /// read straight off what the gate did rather than inferred from our UI:
 ///

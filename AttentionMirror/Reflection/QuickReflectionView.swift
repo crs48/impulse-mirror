@@ -424,7 +424,7 @@ struct QuickReflectionView: View {
 
     /// Log the interception the moment the screen shows — a reach counts even if the
     /// user taps nothing (locks the phone, swipes home). Whether it becomes an *open*
-    /// is a separate firing that links back to this row (0038).
+    /// is a separate firing that links back to this row (0044).
     private func logInterception() {
         guard !isDemo, loggedAttempt == nil else { return }
         let a = Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
@@ -485,7 +485,7 @@ struct QuickReflectionView: View {
 
     /// Continue to the app. We don't log an "open" ourselves — arming the re-trigger
     /// window and deep-linking makes the OS re-fire the automation, and that silent
-    /// re-fire is recorded as the `cooldown` open resolving this interception (0038).
+    /// re-fire is recorded as the `cooldown` open resolving this interception (0044).
     private func openTarget() {
         guard !isDemo else { finish(); return }
         saveContent()
@@ -497,7 +497,7 @@ struct QuickReflectionView: View {
         #if os(macOS)
         // Reactive on Mac (app already frontmost): no automation echo, so record the
         // resolving open through the same recorder the silent branches use. It links
-        // to this interception via the re-trigger window we just armed (0038).
+        // to this interception via the re-trigger window we just armed (0044).
         SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: surface)
         #endif
         // iOS with no scheme: we can't launch it, so no open is confirmed — the

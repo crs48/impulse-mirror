@@ -7,7 +7,7 @@ import Foundation
 /// the deep-link router, and the macOS activation observer — and the deferred web
 /// seam can't each hand-copy (and drift on) the ordering. The rule is fixed here:
 ///
-///  1. **The re-trigger window wins first (0038)** — a fire inside the window a prior
+///  1. **The re-trigger window wins first (0044)** — a fire inside the window a prior
 ///     interception left is the *resolution* of that reach: silent, logged as a
 ///     `cooldown` open. This beats pause, so "reflected, hit pause, then continued"
 ///     is that reflection's open, not a new paused reach.
@@ -16,7 +16,7 @@ import Foundation
 ///  3. Otherwise, present the reflection (an interception).
 ///
 /// A `.silent(cooldown)` decision hands off to `SilentOpen.log`, which records the
-/// open only if it links to a real interception (0038) — a self-open with none
+/// open only if it links to a real interception (0044) — a self-open with none
 /// behind it, like "test this scheme", is simply not recorded.
 enum InterceptionGate {
     enum Decision: Equatable {

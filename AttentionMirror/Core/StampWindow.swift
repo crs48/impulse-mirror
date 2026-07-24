@@ -3,7 +3,7 @@ import Foundation
 /// "Did this happen for this app (or for *any* app) within the last N seconds?"
 ///
 /// Used by `RetriggerGuard` (0035) to gate the reflection *surface* — and, since
-/// 0038, the same window decides whether a silent fire is the *resolution* of a
+/// 0044, the same window decides whether a silent fire is the *resolution* of a
 /// reach (a `cooldown` open) or a fresh one. Same store, same clock, same
 /// per-target-plus-shared-any-key layout, in one place.
 ///

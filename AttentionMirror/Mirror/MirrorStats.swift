@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// The mirror's aggregation layer (0005, recast 0038) — **pure functions over
+/// The mirror's aggregation layer (0005, recast 0044) — **pure functions over
 /// already-fetched attempts**, so the view renders them and the tests exercise the
 /// very same code.
 enum MirrorStats {
@@ -9,7 +9,7 @@ enum MirrorStats {
     /// **The one counting boundary.** A *reach* is an interception (we interposed) or
     /// a paused open (the app slid open with no interception) — both are the user
     /// reaching for the app. A `cooldown` open is *not* a reach; it's the resolution
-    /// of one (0038). Manual reflections (started from the mirror, not by reaching)
+    /// of one (0044). Manual reflections (started from the mirror, not by reaching)
     /// count only if an open resolved them — i.e. the user continued on to the app.
     @MainActor
     static func reaches(_ attempts: [Attempt]) -> [Attempt] {
@@ -25,7 +25,7 @@ enum MirrorStats {
         }
     }
 
-    /// Confirmed opens — every firing where the app actually came up (0038).
+    /// Confirmed opens — every firing where the app actually came up (0044).
     @MainActor
     static func opens(_ attempts: [Attempt]) -> [Attempt] {
         attempts.filter { Outcome.opens.contains($0.outcome) }

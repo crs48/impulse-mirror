@@ -20,7 +20,7 @@ enum RealWeekDigest {
         // sensitive targets are excluded from every layer, aggregates included.
         let reaches = MirrorStats.reaches(allAttempts)
             .filter { !($0.target?.isSensitive ?? false) && !($0.webTarget?.isSensitive ?? false) }
-        // 0038: an open is its own row linked back to the reach, so "did this reach
+        // 0044: an open is its own row linked back to the reach, so "did this reach
         // become an open" is a lookup, not a field on the row. Compute it once.
         let openedIds = openedReachIds(allAttempts)
         let thisWeek = reaches.filter { $0.startedAt >= weekStart }
@@ -41,7 +41,7 @@ enum RealWeekDigest {
                             reflections: reflections(for: thisWeek))
     }
 
-    /// Reach ids that turned into opens (0038): a `paused` reach is its own open, and
+    /// Reach ids that turned into opens (0044): a `paused` reach is its own open, and
     /// an `interception` is opened when a later `cooldown`/`paused` open resolves it.
     @MainActor
     private static func openedReachIds(_ all: [Attempt]) -> Set<UUID> {
@@ -100,7 +100,7 @@ enum RealWeekDigest {
     }
 
     /// Builds one single-turn thread per reach that carries the user's own words.
-    /// Post-0038 there is no dialogue: each reach has at most one reflection, the text
+    /// Post-0044 there is no dialogue: each reach has at most one reflection, the text
     /// on `Attempt.reasonLabel` (mirrored into a JournalEntry), so a "thread" is a lone
     /// user turn. `reaches` are already counted and non-sensitive (see `build`), so
     /// every thread is a counted reach.

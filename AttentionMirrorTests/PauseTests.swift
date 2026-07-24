@@ -88,7 +88,7 @@ final class PauseTests: XCTestCase {
     // MARK: - InterceptionGate — the one decision every seam shares
 
     func testGateCooldownPreemptsPause() {
-        // 0038: a fire inside the re-trigger window is the resolution of a reach — a
+        // 0044: a fire inside the re-trigger window is the resolution of a reach — a
         // cooldown open — even while paused. The window check wins over pause.
         let id = UUID()
         RetriggerGuard.stamp(id)       // per-app cooldown window
@@ -155,7 +155,7 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(phrase.contains("tomorrow"))
     }
 
-    // MARK: - SelfOpen guard (0038: our own "Test return" launch isn't a reach)
+    // MARK: - SelfOpen guard (0044: our own "Test return" launch isn't a reach)
 
     func testSelfOpenIsOneShot() {
         SelfOpen.mark()
@@ -163,7 +163,7 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(SelfOpen.consumeIfActive(), "one-shot — a genuine open right after is not")
     }
 
-    // MARK: - Reaches and opens (0038)
+    // MARK: - Reaches and opens (0044)
 
     func testOpensMembership() {
         XCTAssertTrue(Outcome.opens.contains(Outcome.cooldown))

@@ -63,8 +63,8 @@ struct AddTargetView: View {
                                 // RetriggerGuard.stampAny → no reflection ambushes the
                                 // user mid-setup; SelfOpen.mark → SilentOpen swallows the
                                 // one automation fire this launch provokes, so it can't
-                                // mis-link as an open (0038).
-                                // TODO(0038): revisit whether "Test return" should run
+                                // mis-link as an open (0044).
+                                // TODO(0044): revisit whether "Test return" should run
                                 // the *full* reflection loop as a demo.
                                 RetriggerGuard.stampAny()
                                 SelfOpen.mark()

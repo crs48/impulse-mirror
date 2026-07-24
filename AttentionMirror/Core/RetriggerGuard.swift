@@ -10,7 +10,7 @@ import Foundation
 ///
 /// A fire swallowed here still *counts*: the intents log it as a silent `cooldown`
 /// open (see `SilentOpen`), because nothing interposed and the app really opened.
-/// `SilentOpen` records it only if it resolves a real interception (0038), so this
+/// `SilentOpen` records it only if it resolves a real interception (0044), so this
 /// guard gates the surface while the linking decides the counting.
 ///
 /// Backed by `UserDefaults` rather than in-memory state so it survives the

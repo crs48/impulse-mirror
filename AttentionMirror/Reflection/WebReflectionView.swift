@@ -19,7 +19,7 @@ struct WebReflectionView: View {
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
-    @State private var reach: Attempt?      // the interception, logged on appear (0038)
+    @State private var reach: Attempt?      // the interception, logged on appear (0044)
     @State private var resolved = false     // guards against logging the same open twice
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -92,7 +92,7 @@ struct WebReflectionView: View {
         }
     }
 
-    // MARK: Outcomes (0038)
+    // MARK: Outcomes (0044)
 
     /// The reach, logged the moment the reflection appears (counts even if dismissed).
     private func logInterception() {

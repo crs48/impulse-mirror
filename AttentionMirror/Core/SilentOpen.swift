@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Logs the silent branches of the gate as `Attempt` rows (0038). Every automation
+/// Logs the silent branches of the gate as `Attempt` rows (0044). Every automation
 /// fire is a real event; this records the ones that slid through (the app opened):
 ///
 /// - **`paused`** — the app opened while globally paused, no interception. A reach
