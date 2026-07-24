@@ -48,7 +48,7 @@ struct JournalsListView: View {
                     if let t = entry.transcript, !t.isEmpty {
                         Text(Self.preview(t)).font(.callout).lineLimit(6)
                     } else if entry.kind == "audio" {
-                        Text(entry.transcriptStatus == "deferred" ? "Transcription unavailable for this language" : "Transcribing…")
+                        Text("Audio reflection")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 }

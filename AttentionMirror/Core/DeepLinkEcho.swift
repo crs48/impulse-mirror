@@ -50,8 +50,7 @@ enum SilentOpen {
         let ctx = AppDatabase.shared.context
         ctx.insert(Attempt(target: targetId.flatMap { TargetStore.shared.target(id: $0) },
                            reasonId: nil, reasonLabel: nil, canonicalKey: nil,
-                           outcome: outcome, startedAt: Date(),
-                           secondsToDecide: 0, surface: surface))
+                           outcome: outcome, startedAt: Date(), surface: surface))
         try? ctx.save()
     }
 }

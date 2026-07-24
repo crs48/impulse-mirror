@@ -16,7 +16,6 @@ final class JournalEntry {
     var inputMethod: String = InputMethod.unknown
     var fileRelPath: String?         // relative to the journal dir; nil for text
     var transcript: String?
-    var transcriptStatus: String     // "done" | "pending" | "transcribing" | "deferred"
     var durationSec: Double
     var isSensitive: Bool
     var createdAt: Date
@@ -32,7 +31,6 @@ final class JournalEntry {
         self.kind = kind
         self.fileRelPath = fileRelPath
         self.transcript = transcript
-        self.transcriptStatus = kind == "text" ? "done" : "pending"
         self.durationSec = durationSec
         self.isSensitive = isSensitive
         self.inputMethod = inputMethod

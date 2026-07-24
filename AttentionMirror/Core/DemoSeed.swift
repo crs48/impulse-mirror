@@ -55,8 +55,7 @@ enum DemoSeed {
                 ctx.insert(Attempt(
                     target: target, reasonId: nil, reasonLabel: r.0, canonicalKey: r.1,
                     outcome: opened ? Outcome.opened : Outcome.attempted,
-                    startedAt: started, secondsToDecide: Double.random(in: 1...8, using: &rng),
-                    surface: seedSurface
+                    startedAt: started, surface: seedSurface
                 ))
             }
         }

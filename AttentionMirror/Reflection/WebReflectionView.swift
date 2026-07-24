@@ -218,7 +218,6 @@ struct WebReflectionView: View {
             canonicalKey: pendingReason?.canonicalKey,
             outcome: outcome,
             startedAt: startedAt,
-            secondsToDecide: Date().timeIntervalSince(startedAt),
             surface: surface
         )
         ctx.insert(attempt)

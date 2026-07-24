@@ -426,14 +426,13 @@ struct QuickReflectionView: View {
     private func logAttemptEagerly() {
         guard !isDemo, loggedAttempt == nil else { return }
         let a = Attempt(target: target, reasonId: nil, reasonLabel: nil, canonicalKey: nil,
-                        outcome: Outcome.attempted, startedAt: startedAt,
-                        secondsToDecide: 0, surface: surface)
+                        outcome: Outcome.attempted, startedAt: startedAt, surface: surface)
         ctx.insert(a); loggedAttempt = a
         try? ctx.save()
     }
 
     /// Upsert the single Attempt: outcome, the words (reason + on-device canonical
-    /// tag), and decide-time. Writes the words once as a JournalEntry too.
+    /// tag). Writes the words once as a JournalEntry too.
     private func resolve(outcome: String) {
         guard !isDemo else { return }
         let label = hasText ? trimmed : nil
@@ -442,14 +441,12 @@ struct QuickReflectionView: View {
         if let existing = loggedAttempt { a = existing }
         else {
             a = Attempt(target: target, reasonId: nil, reasonLabel: label, canonicalKey: key,
-                        outcome: outcome, startedAt: startedAt,
-                        secondsToDecide: Date().timeIntervalSince(startedAt), surface: surface)
+                        outcome: outcome, startedAt: startedAt, surface: surface)
             ctx.insert(a); loggedAttempt = a
         }
         a.outcome = outcome
         a.reasonLabel = label
         a.canonicalKey = key
-        a.secondsToDecide = Date().timeIntervalSince(startedAt)
 
         if !journaled, let label {
             journaled = true
