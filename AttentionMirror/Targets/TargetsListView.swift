@@ -23,6 +23,11 @@ struct TargetsListView: View {
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 
+    // 0045 — the wrapped weekly review: stored weeks, and the router the
+    // Sunday notification also drives.
+    @State private var reviewStore = ReviewStore.shared
+    @State private var wrappedRouter = WrappedReviewRouter.shared
+
     var body: some View {
         NavigationStack {
             Group {
@@ -85,9 +90,28 @@ struct TargetsListView: View {
                 .padding()
                 .compatDetents([.medium])
             }
+            // 0045 — the wrapped review cover. One presentation surface for the
+            // home row and the tapped Sunday notification.
+            .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
+                NavigationStack {
+                    WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
+                                      digest: stored.digest) {
+                        wrappedRouter.dismiss()
+                    }
+                }
+            }
             // Lazy expiry: an expired timed pause drops out when the app reactivates.
+            // 0045 — the client runs the clock (0038): the first foreground after
+            // Sunday 6pm generates the closed week's review.
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { pause.refresh() }
+                if phase == .active {
+                    pause.refresh()
+                    Task { await WeeklyReviewCoordinator.generateIfDue(ctx: ctx) }
+                }
+            }
+            .task {
+                await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                await WeeklyReviewCoordinator.scheduleSundayNotification()
             }
         }
     }
@@ -106,6 +130,17 @@ struct TargetsListView: View {
                     pausedBanner(until: until)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                }
+            }
+            // 0045 — the latest wrapped review, when one exists. A dot marks an
+            // unviewed week; the row never nags beyond that.
+            if let latest = reviewStore.latest {
+                Section {
+                    Button {
+                        wrappedRouter.present(latest)
+                    } label: {
+                        WeeklyReviewRow(review: latest)
+                    }
                 }
             }
             Section {
@@ -136,6 +171,38 @@ struct TargetsListView: View {
 private struct ExportItem: Identifiable {
     let id = UUID()
     let url: URL
+}
+
+/// The home row for the latest wrapped week (0045): archetype glyph, week
+/// label, and an unviewed dot. Deliberately quiet — the loud part is inside.
+private struct WeeklyReviewRow: View {
+    let review: StoredReview
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles.rectangle.stack")
+                .font(.title3)
+                .frame(width: 30)
+                .foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your week, mirrored")
+                    .font(.system(.body, design: .rounded).weight(.medium))
+                    .foregroundStyle(.primary)
+                Text("Week ending \(review.weekEnding)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if review.viewedAt == nil {
+                Circle().fill(.tint).frame(width: 9, height: 9)
+                    .accessibilityLabel("New")
+            }
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+    }
 }
 
 private struct TargetRow: View {

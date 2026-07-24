@@ -451,9 +451,9 @@ Stage 3 — share:
 - [x] First-share confirmation for the `ownWords` card
 
 Stage 4 — plumbing:
-- [ ] `StoredReview` persistence (digest + review + deck JSON per week; minimal 0042 slice) and wire `lastHeadline`
-- [ ] Weekly close-out + Sunday notification following `CheckIns/CheckInScheduler.swift`
-- [ ] Entry point on the mirror screen; unviewed-review badge
+- [x] `StoredReview` persistence (digest + review + deck JSON per week; minimal 0042 slice) and wire `lastHeadline`
+- [x] Weekly close-out + Sunday notification following `CheckIns/CheckInScheduler.swift`
+- [x] Entry point on the mirror screen; unviewed-review badge
 
 ## Validation Checklist
 
