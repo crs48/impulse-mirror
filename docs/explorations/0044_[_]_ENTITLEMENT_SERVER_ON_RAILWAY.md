@@ -207,7 +207,8 @@ Build `server/` with this exact shape:
 
 ```
 server/
-  package.json            # node 22, type: module
+  package.json            # node 22, type: module, packageManager: pnpm@9
+  pnpm-lock.yaml          # nixpacks detects pnpm from this automatically
   tsconfig.json
   railway.json            # healthcheck /healthz, restart on failure
   drizzle.config.ts
@@ -339,11 +340,12 @@ jobs:
     defaults: { run: { working-directory: server } }
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4        # reads packageManager from package.json
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: server/package-lock.json }
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: server/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
 ```
 
 **`railway.json`**:
@@ -352,7 +354,7 @@ jobs:
 {
   "build": { "builder": "NIXPACKS" },
   "deploy": {
-    "startCommand": "npm run migrate && npm start",
+    "startCommand": "pnpm migrate && pnpm start",
     "healthcheckPath": "/healthz",
     "restartPolicyType": "ON_FAILURE"
   }
@@ -392,7 +394,7 @@ jobs:
 ## Implementation Checklist
 
 **Scaffold (`server/`)**
-- [ ] `package.json` (Node 22, ESM) + `tsconfig` + Hono + zod + pino + drizzle + vitest
+- [ ] `package.json` (Node 22, ESM, `packageManager: pnpm@9`) + `pnpm-lock.yaml` + `tsconfig` + Hono + zod + pino + drizzle + vitest
 - [ ] `env.ts`: zod-validated env (`DATABASE_URL`, `OPENROUTER_MANAGEMENT_KEY`, `APPLE_ENVIRONMENT`, `BUNDLE_ID`, `PRODUCT_ID`, `REVIEW_MODEL`, `WEEKLY_LIMIT_USD`, `ALERT_WEBHOOK?`)
 - [ ] Apple root CAs downloaded, committed to `certs/`, loaded at boot; CI test on cert expiry margin
 - [ ] `apple.ts` wrapper (offline verify, sandbox/production by env)
