@@ -82,20 +82,29 @@ decide(target):
 - **Start it on interception *close*** (any exit — continue, put-down, ✕), not only
   on our deep-link, so a switcher-return lands in the same window a button-continue
   does.
-- A silent firing inside the window is a **`cooldown`** open; link it to the
-  interception whose window it's in (store the interception id on the stamp). A
-  silent firing outside any window (only happens while paused) is a **`paused`** open.
+- A silent firing inside the window is a **`cooldown`** open **only if it links to a
+  real interception** (the most recent one for that target within the window). A
+  silent-in-window firing with *no* interception behind it — a deliberate self-open
+  like "test this scheme" — is simply **not recorded**. A silent firing outside any
+  window (only happens while paused) is a **`paused`** open.
 - **`kind` (`cooldown` | `paused`) is stamped at firing time and kept**, because
   pause has *no other historical record* — `InterceptionPause` is a single current
   `until` date, so the label on the row is the only memory that an open happened
   during a pause. (It maps 1:1 to the gate's two silent branches.)
 - `RetriggerGuard` still gates the *UI* (no re-presenting inside the window) and now
   also *starts* the window on interception close.
-- **`DeepLinkEcho` collapses out.** Its only job was suppressing our own deep-link's
-  echo so it wouldn't double-count against `opened` — but there is no `opened` row in
-  this model; the echo firing simply *is* the resolving `cooldown` open we want. So
-  we stop suppressing and delete it. (Only lingering use: excluding the deliberate
-  "test this scheme" self-open in `AddTargetView` — handle that separately.)
+- **`DeepLinkEcho` is deleted outright.** Its only job was suppressing our own
+  deep-link's echo so it wouldn't double-count against `opened` — but there is no
+  `opened` row here; the echo firing simply *is* the resolving `cooldown` open we
+  want. And the "must link to an interception" rule above handles every other
+  self-open (test-scheme, and the harness "go back in") for free — they have no
+  interception, so they're never recorded. Nothing left for it to do.
+- Those self-opens still keep `RetriggerGuard.stampAny` so testing/returning doesn't
+  *pop a reflection* — that's UI suppression, not counting.
+- **Neighbor to check:** the harness "go back in" (`DecompressView`) is the same
+  no-interception self-open, so it won't be recorded as an open under this rule.
+  Decide during build whether harness returns should count; if so, record them
+  explicitly rather than reviving an echo window.
 
 ## Scenarios
 
@@ -154,9 +163,12 @@ migration plan is needed — delete/reinstall on the schema bump.
    One knob, not two.
 2. **Open `kind` (`cooldown` | `paused`) stays explicit and stamped**, because pause
    has no other historical record. No inside/outside flag — dropped.
-   `DeepLinkEcho` is deleted (its suppression is obsolete here).
-3. *(Former "in-window re-fire ambiguity" — dropped. During cooldown we let firings
-   slide, so any in-window firing means the app opened; there's nothing to decide.)*
+3. **`DeepLinkEcho` is deleted entirely.** A `cooldown` open only exists if it links
+   to a real interception; self-opens with no interception (test-scheme, harness
+   return) are simply not recorded, so there's nothing left to suppress.
+
+*(Dropped along the way: the "in-window re-fire ambiguity" question — during cooldown
+we let firings slide, so any in-window firing means the app opened; nothing to decide.)*
 
 Only genuinely open knob left: the **exact cooldown window length** (task-switch
 scale, ~30–60s) — but that's the existing `RetriggerGuard.window`, tuned already.
@@ -168,8 +180,11 @@ scale, ~30–60s) — but that's the existing `RetriggerGuard.window`, tuned alr
       carry the interception id on the stamp for linking.
 - [ ] Record every silent firing as an `open` row (stop suppressing echoes); stamp
       `kind` (`cooldown`|`paused`); set `resolves` from the window.
-- [ ] Delete `DeepLinkEcho` (suppression now obsolete); keep an exclusion only for
-      the "test this scheme" self-open in `AddTargetView`.
+- [ ] Only record a `cooldown` open when it links to a real interception; drop
+      unlinked in-window firings (test-scheme, harness return).
+- [ ] Delete `DeepLinkEcho` outright; keep `RetriggerGuard.stampAny` in the
+      test-scheme / harness paths (UI suppression only). Decide if harness returns
+      should be recorded as opens explicitly.
 - [ ] Interception rows stop carrying `opened`/`attempted`; keep content only.
 - [ ] Recompute mirror + export metrics as: reaches, opens, and the reflected×went-in
       2×2. Present "put down" as "reflected, didn't continue here," never "didn't open."
