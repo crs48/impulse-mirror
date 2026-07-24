@@ -45,6 +45,23 @@ struct WeeklyDigest: Codable, Equatable {
     /// Selected Q&A transcript blocks ("### Instagram, Tue 11:41pm" + Q:/A:
     /// lines). Sensitive content is excluded before it ever reaches here.
     var reflections: [String]?
+
+    // 0042/0046 — the history layer, pre-rendered like everything else.
+    /// Mid-table rows "week of Jul 12 | 43 | 31 | Reddit" for the recent
+    /// past (DigestDocument adds the outer pipes). Numeric history is data,
+    /// so fixtures may carry it; the consistency test holds saga rows to
+    /// their sibling weeks' actual totals.
+    var history: [String]?
+    /// "What your past reviews said" note lines. NEVER stored in a fixture
+    /// (0046): a past review only exists after a generation, so this layer
+    /// is injected at run time — by the lab's chained saga run today, by
+    /// the StoredReview loop in production later.
+    var pastReviews: [String]?
+    /// Cross-row claims ("your reaches have risen three weeks in a row"),
+    /// pre-verified by whoever built the digest so the model quotes streaks
+    /// instead of counting across history rows. Rides inside the Numbers
+    /// block, under the same authority as the comparisons.
+    var trendNotes: [String]?
 }
 
 extension WeeklyDigest {
@@ -89,15 +106,23 @@ extension WeeklyDigest {
             add(log.count)
             add(max(0, log.count - DigestDocument.maxLogRows))   // the "and N more" line
         }
+        // 0042/0046 — the history layer: table rows, trend notes and injected
+        // past-review notes are all quotable, so their numerals join the set.
+        for row in history ?? [] { out.formUnion(row.numerals) }
+        for note in trendNotes ?? [] { out.formUnion(note.numerals) }
+        for note in pastReviews ?? [] { out.formUnion(note.numerals) }
         return out
     }
 
     /// The digest with the qualitative layers stripped — what goes inside the
     /// fenced JSON block (0041), so the numbers stay the only numeric source.
+    /// Trend notes stay: they are digest-grade quantitative claims (0042).
     var numbersOnly: WeeklyDigest {
         var copy = self
         copy.reachLog = nil
         copy.reflections = nil
+        copy.history = nil
+        copy.pastReviews = nil
         return copy
     }
 }

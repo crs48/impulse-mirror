@@ -19,6 +19,9 @@ struct OpenRouterClient {
         let review: WeeklyReview
         let promptTokens: Int
         let completionTokens: Int
+        /// Thinking tokens, where the provider itemizes them (0046). Billed
+        /// inside completionTokens; surfaced so lab cards can attribute cost.
+        let reasoningTokens: Int?
         /// USD. From `usage.cost` when OpenRouter returns it (requested via
         /// `usage: {include: true}`), otherwise computed from catalog prices —
         /// the 0040 "verify the shape, fall back to price math" rule as code.
@@ -70,13 +73,17 @@ struct OpenRouterClient {
     // MARK: - Generation
 
     /// One review generation (0040): strict JSON schema, providers that can't
-    /// honour it excluded (`require_parameters`), output capped, reasoning off
-    /// unless the lab's per-model override allows it, usage accounting on.
+    /// honour it excluded (`require_parameters`), output capped, usage
+    /// accounting on. Reasoning defaults ON (0046): the review is a synthesis
+    /// over ~8K tokens of logs, transcripts and history, which is what a
+    /// thinking budget is for. OpenRouter derives the budget from
+    /// `max_tokens` (medium effort ≈ half), so the cap funds the thinking;
+    /// the JSON answer itself is unchanged and still schema-bound.
     func generate(digest: WeeklyDigest,
                   systemPrompt: String,
                   model: Model,
                   temperature: Double,
-                  allowReasoning: Bool = false,
+                  allowReasoning: Bool = true,
                   paragraphMode: Bool = false,
                   manifest: [CardManifestEntry]? = nil) async throws -> Generation {
         // 0041 — the three-layer markdown document: fenced numbers JSON, reach
@@ -97,15 +104,17 @@ struct OpenRouterClient {
             ],
             "response_format": Self.reviewSchema(deck: manifest != nil),
             "provider": ["require_parameters": true],
-            // Prose mode: ~200 words of review + JSON overhead, with margin.
-            // Deck mode adds the essay slot plus a title and caption per card
-            // on top of the five base fields; 900 truncated real responses
-            // mid-JSON (seen with Sonnet in the lab), so it gets real room.
-            "max_tokens": manifest != nil ? 2_000 : 900,
+            // The cap funds two things at once (0045/0046): the answer JSON
+            // (prose ~200 words; a full deck ~2K, since 900 truncated real
+            // responses mid-JSON) and the thinking budget, which OpenRouter
+            // derives FROM max_tokens (medium effort ≈ half). 4,000 leaves
+            // ~2K for the answer under reasoning in the worst (deck) case.
+            "max_tokens": 4_000,
             "temperature": temperature,
             "usage": ["include": true],
         ]
-        if !allowReasoning { body["reasoning"] = ["enabled": false] }
+        body["reasoning"] = allowReasoning ? ["effort": "medium"]
+                                           : ["enabled": false]
 
         // The relaxation ladder. `require_parameters` makes every sent field a
         // hard routing constraint, and the catalog's supported_parameters is a
@@ -163,8 +172,10 @@ struct OpenRouterClient {
                 let finish_reason: String?
             }
             struct Usage: Decodable {
+                struct CompletionDetails: Decodable { let reasoning_tokens: Int? }
                 let prompt_tokens: Int?
                 let completion_tokens: Int?
+                let completion_tokens_details: CompletionDetails?
                 let cost: Double?
             }
             let choices: [Choice]
@@ -189,6 +200,8 @@ struct OpenRouterClient {
         return Generation(review: review,
                           promptTokens: inTok,
                           completionTokens: outTok,
+                          reasoningTokens:
+                            decoded.usage?.completion_tokens_details?.reasoning_tokens,
                           costUSD: decoded.usage?.cost ?? computed,
                           costWasReported: decoded.usage?.cost != nil,
                           latencyMs: latencyMs)

@@ -48,8 +48,9 @@ final class CardDeckTests: XCTestCase {
         spiked[22] = 9
         XCTAssertEqual(CardComposer.dominantHour(spiked), 22)
         XCTAssertNil(CardComposer.dominantHour(Array(repeating: 0, count: 24)))
+        // 9pm leads the completed 58-row log (0046 coherence pass).
         let freeform = try DigestFixtures.load("freeform-week")
-        XCTAssertEqual(CardComposer.dominantHour(freeform.hourHistogram), 22)
+        XCTAssertEqual(CardComposer.dominantHour(freeform.hourHistogram), 21)
     }
 
     func testDeterministicArchetypeRulesRunInOrder() throws {
@@ -58,8 +59,11 @@ final class CardDeckTests: XCTestCase {
                        "a light week is The Ghost before it is anything else")
 
         var digest = try DigestFixtures.load("freeform-week")
-        XCTAssertEqual(CardComposer.archetype(for: digest), .midnightScroller,
-                       "peak hour 22 and no stronger rule above it")
+        XCTAssertEqual(CardComposer.archetype(for: digest), .creatureOfHabit,
+                       "peak hour 21 (the completed 0046 log) and no stronger rule above it")
+        XCTAssertEqual(CardComposer.archetype(for: try DigestFixtures.load("saga-week-3")),
+                       .midnightScroller,
+                       "the saga's latest-night week peaks at 10pm")
 
         // Walk away often enough and the resistance rule fires first.
         digest.apps = digest.apps.map { app in
@@ -286,14 +290,17 @@ final class CardDeckTests: XCTestCase {
     }
 
     func testPromptV6LoadsAndSpeaksDeck() {
-        XCTAssertEqual(ReviewPrompt.current, "v6")
         XCTAssertTrue(ReviewPrompt.versions.contains("v6"))
-        let v6 = ReviewPrompt.text(version: "v6")
-        XCTAssertTrue(v6.contains("mirror, not a coach"))
-        XCTAssertTrue(v6.contains("Cards block"))
-        XCTAssertTrue(v6.contains("Never invent a card"))
-        XCTAssertTrue(v6.contains("The numbers do the roasting"),
-                      "the shareability posture: the data roasts, the copy stays deadpan")
-        XCTAssertTrue(v6.contains("90 to 120 words"))
+        // v7 (0046) layers the continuity rules on top of the deck prompt;
+        // both must keep speaking deck.
+        for version in ["v6", ReviewPrompt.current] {
+            let text = ReviewPrompt.text(version: version)
+            XCTAssertTrue(text.contains("mirror, not a coach"), version)
+            XCTAssertTrue(text.contains("Cards block"), version)
+            XCTAssertTrue(text.contains("Never invent a card"), version)
+            XCTAssertTrue(text.contains("The numbers do the roasting"),
+                          "\(version): the data roasts, the copy stays deadpan")
+            XCTAssertTrue(text.contains("90 to 120 words"), version)
+        }
     }
 }
