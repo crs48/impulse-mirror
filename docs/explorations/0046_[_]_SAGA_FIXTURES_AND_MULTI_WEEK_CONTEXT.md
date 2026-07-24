@@ -617,9 +617,9 @@ last week.
 - [ ] Ratings export gains `weekName`, `memoryMode`, and `arcScore` columns
 
 **Reasoning defaults**
-- [ ] `ModelLabView.allowReasoning` defaults `true`
-- [ ] `OpenRouterClient.generate`: `reasoning: {"effort": "medium"}` when allowed, `max_tokens: 4000`; relaxation ladder unchanged
-- [ ] Lab cards surface reasoning-token counts where OpenRouter reports them (cost display already handles `usage.cost`)
+- [x] `ModelLabView.allowReasoning` defaults `true`
+- [x] `OpenRouterClient.generate`: `reasoning: {"effort": "medium"}` when allowed, `max_tokens: 4000`; relaxation ladder unchanged
+- [x] Lab cards surface reasoning-token counts where OpenRouter reports them (cost display already handles `usage.cost`)
 
 **Prompt**
 - [x] `review-prompt-v6.txt` lands per 0042 (continuity rules) so the saga's past-review layer is actually used; the saga is its test bed

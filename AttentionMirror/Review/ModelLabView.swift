@@ -43,7 +43,9 @@ struct ModelLabView: View {
     @State private var useRealWeek = false
     @State private var promptVersion = ReviewPrompt.current
     @State private var temperature = 0.6
-    @State private var allowReasoning = false
+    // 0046 — on by default: synthesis over the layered document is what a
+    // thinking budget is for. The toggle stays for the on/off A/B.
+    @State private var allowReasoning = true
     @State private var paragraphMode = false
     // 0041 — the layer A/B: strip a layer before rendering to measure whether
     // it earns its tokens (digest-only vs +log vs +reflections).
@@ -363,6 +365,7 @@ struct ModelLabView: View {
                                        lint: ReviewLint.check(g.review, against: digest),
                                        inputTokens: g.promptTokens,
                                        outputTokens: g.completionTokens,
+                                       reasoningTokens: g.reasoningTokens,
                                        costUSD: g.costUSD, latencyMs: g.latencyMs,
                                        costWasReported: g.costWasReported)
                     } catch {
@@ -444,6 +447,7 @@ private struct LabCard: Identifiable {
     let lint: ReviewLint.Verdict
     let inputTokens: Int
     let outputTokens: Int
+    var reasoningTokens: Int? = nil
     let costUSD: Double
     let latencyMs: Int
     let costWasReported: Bool
@@ -452,11 +456,13 @@ private struct LabCard: Identifiable {
 
     var metricsLine: String {
         if error != nil { return "no response" }
-        return source == "template"
-            ? "deterministic, free, offline"
-            : String(format: "%d in / %d out tokens · $%.5f%@ · %dms",
-                     inputTokens, outputTokens, costUSD,
-                     costWasReported ? "" : " (est)", latencyMs)
+        if source == "template" { return "deterministic, free, offline" }
+        // Reasoning tokens bill inside the out count; itemized where the
+        // provider reports them (0046) so their cost share is visible.
+        let thinking = reasoningTokens.map { " (\($0) thinking)" } ?? ""
+        return String(format: "%d in / %d out%@ tokens · $%.5f%@ · %dms",
+                      inputTokens, outputTokens, thinking, costUSD,
+                      costWasReported ? "" : " (est)", latencyMs)
     }
 }
 
