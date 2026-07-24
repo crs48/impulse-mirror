@@ -36,10 +36,6 @@ struct AttentionMirrorApp: App {
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
                     #if DEBUG
-                    // Fail fast in debug if any dialogue tree has a dangling
-                    // edge or an unreachable node (the same check the unit test runs).
-                    let dialogueIssues = DialogueCatalog.issues()
-                    assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
                     let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused"]

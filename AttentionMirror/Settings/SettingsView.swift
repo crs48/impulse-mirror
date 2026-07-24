@@ -4,7 +4,6 @@ import SwiftUI
 /// (replay the intro).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Bindable private var personalization = Personalization.shared
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
@@ -27,26 +26,6 @@ struct SettingsView: View {
                     Text("Tracking")
                 } footer: {
                     Text("Choose which apps and websites prompt a reflection. Untracking keeps your history.")
-                }
-
-                Section {
-                    Toggle("Personalize suggestions", isOn: $personalization.rankSuggestions)
-                    Toggle("Show how often you pick each reason", isOn: $personalization.showCounts)
-                        .disabled(!personalization.rankSuggestions)
-                } header: {
-                    Text("Suggestions")
-                } footer: {
-                    Text("Order each app's reasons by how often you pick them — and optionally show the count. Turn off to keep a fixed order.")
-                }
-
-                Section {
-                    NavigationLink {
-                        ProbeSettingsView()
-                    } label: { Label("Little check-ins", systemImage: "sparkles") }
-                } header: {
-                    Text("Check-ins")
-                } footer: {
-                    Text("Quick, tap-only questions about your state — mood, energy, hydration — woven into reflections, a different one each time.")
                 }
 
                 Section {
@@ -88,24 +67,6 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
-                #if DEBUG
-                // 0024 — see the dialogue trees: prints every tree's Mermaid
-                // diagram + any structural issues to the console, so nuanced trees
-                // stay legible and well-formed as they grow.
-                Section("Developer") {
-                    // 0027 — walk any YAML tree interactively; hot-reloads on edit.
-                    NavigationLink("Dialogue Playground") { DialoguePlayground() }
-                    Button("Print dialogue trees") {
-                        let issues = DialogueCatalog.issues()
-                        print("📋 Dialogue catalog: \(DialogueCatalog.all.count) trees — " +
-                              (issues.isEmpty ? "no issues" : "\(issues.count) issue(s)"))
-                        issues.forEach { print("  ⚠️ \($0)") }
-                        for tree in DialogueCatalog.all {
-                            print("\n```mermaid\n\(tree.mermaid())\n```")
-                        }
-                    }
-                }
-                #endif
             }
             .navigationTitle("Settings")
             .inlineNavigationTitle()

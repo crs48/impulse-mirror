@@ -59,8 +59,7 @@ enum HarnessOutcome {
 
 /// User-tunable harness preferences (0029). **Off by default** — turning it on is a
 /// deliberate Settings action, keeping "the only intervention is the question" true
-/// unless the user opts into a second, self-chosen one. Mirrors `CheckInSettings` /
-/// `ProbeSettings`.
+/// unless the user opts into a second, self-chosen one. Mirrors `CheckInSettings`.
 @MainActor
 @Observable
 final class HarnessSettings {

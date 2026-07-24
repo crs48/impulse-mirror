@@ -70,17 +70,6 @@ final class HarnessTests: XCTestCase {
         XCTAssertFalse(HarnessOutcome.surfaced(HarnessOutcome.snoozed))
     }
 
-    // MARK: The old "A timer" dead end now arms a harness
-
-    func testYouTubeATimerRoutesToHarnessArm() {
-        let tree = DialogueCatalog.tree(id: "youtube.bored.timeSink")!
-        let aTimer = tree.node("quick")?.choices.first { $0.label == "A timer" }
-        XCTAssertEqual(aTimer?.next, "armTimer", "\"A timer\" no longer dead-ends")
-        XCTAssertEqual(tree.node("armTimer")?.probe, HarnessScheduler.armModuleId)
-        XCTAssertTrue(DialogueCatalog.actionModuleIds.contains(HarnessScheduler.armModuleId),
-                      "the action module is exempt from the probe-existence lint")
-    }
-
     // MARK: Off by default
 
     func testFeatureDefaultsOff() {
