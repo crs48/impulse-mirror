@@ -117,7 +117,7 @@ struct MirrorView: View {
     // MARK: your words
 
     /// The user's own diary lines for this app, newest first. Sourced from the journal
-    /// so every reflection surface (quick, chat, classic) is represented. JournalEntry
+    /// so every reflection surface (quick + web) is represented. JournalEntry
     /// has no target of its own, so we scope it through its attempt (attemptId → one of
     /// this target's attempts).
     private var recentWords: [JournalEntry] {
@@ -171,7 +171,7 @@ struct MirrorView: View {
     private var content: some View {
         List {
             // No header and no label: the sentence says what the number is, in the same
-            // voice the chat uses ("you've reached for Reddit 13 times today").
+            // plain, sentence voice ("you've reached for Reddit 13 times today").
             Section {
                 Text(todayHeadline)
                     .font(.system(.title2, design: .rounded).weight(.bold))

@@ -22,7 +22,7 @@ struct TargetsListView: View {
     @State private var mirrorRouter = MirrorRouter.shared
 
     // 0035 — the observable pause source; the banner updates on its own when a pause
-    // is armed anywhere (including from the chat header while this view is off-screen).
+    // is armed anywhere (e.g. Settings) while this view is off-screen.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 

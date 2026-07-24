@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The pause drawer (0035) — a bottom sheet in the group-chat-mute style, shared
-/// by every zzz entry point (chat header, home toolbar, Settings): a header, a
+/// The pause drawer (0035) — a bottom sheet in the mute style, shared by every
+/// pause entry point (home toolbar, Settings): a header, a
 /// plain-words description of what pausing does, then the duration options.
 /// Chrome follows the WhatsApp mute sheet: no drag handle, a roomy header with a
 /// circled ✕, and white cards on a grouped-gray sheet.

@@ -10,9 +10,9 @@ import Foundation
 /// `openAppWhenRun` — instead it runs in the background, checks the pause and
 /// re-trigger guards, and only escalates to the foreground when it actually wants
 /// to reflect. When the user taps "Open" we deep-link back to the target app, which
-/// re-fires the automation; that re-fire lands in the guard branch below, logs
-/// nothing (it's the echo of our own deep-link, see `DeepLinkEcho`), and the app
-/// never comes forward — so the user stays in the app they opened.
+/// re-fires the automation; that re-fire lands in the guard branch below and is
+/// logged as the `cooldown` open resolving this reach (0038), and the app never
+/// comes forward — so the user stays in the app they opened.
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///

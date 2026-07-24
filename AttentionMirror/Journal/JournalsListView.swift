@@ -30,7 +30,7 @@ struct JournalsListView: View {
             }
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
-                                       description: Text("Tap “Say more” during a reflection to write or record."))
+                                       description: Text("Reflections you write or speak before opening an app show up here."))
             }
             ForEach(visible) { entry in
                 VStack(alignment: .leading, spacing: 6) {

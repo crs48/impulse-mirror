@@ -5,12 +5,10 @@ import Combine
 import UIKit
 #endif
 
-/// The quick reflection (prototype): one question, one free-text answer, and out.
-/// No chat, no dialogue tree, no probes — the conversational surface
-/// (`ReflectionChatView`) is kept behind `ReflectionExperience` for later. Still a
-/// capture layer over the same record: the typed/spoken reason lands on the eager
-/// `Attempt` (`reasonLabel` + on-device `canonicalKey` so the mirror still buckets)
-/// and, when there are words, a `JournalEntry` so they persist.
+/// The quick reflection: one question, one free-text (or spoken) answer, and out —
+/// the sole app-intercept surface. A capture layer over the record: the reason lands
+/// on the interception `Attempt` (`reasonLabel` + on-device `canonicalKey` so the
+/// mirror still buckets) and, when there are words, a `JournalEntry` so they persist.
 struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
@@ -49,7 +47,7 @@ struct QuickReflectionView: View {
     private static let sand = Color(hex: 0xECE5D8)                  // mic disc, check disc
     private static let screenBG = Color(hex: 0xFBFAF7)             // warm off-white, all states
     private static let secondaryLabel = Color(hex: 0x3C3C43, opacity: 0.55)  // wordmark, "Listening…"
-    private static let tertiaryLabel = Color(hex: 0x3C3C43, opacity: 0.45)   // starter pills, placeholder
+    private static let tertiaryLabel = Color(hex: 0x3C3C43, opacity: 0.45)   // placeholder text
     private static let cursor = Color(hex: 0x1D1D1F, opacity: 0.60)
     private static let gutter: CGFloat = 16   // side margin (Claude-style; lines the ✕ up with the status bar)
 
@@ -65,7 +63,7 @@ struct QuickReflectionView: View {
         switch (usedVoice, usedKeyboard) {
         case (true, true):  return InputMethod.mixed
         case (true, false): return InputMethod.spoken
-        default:            return InputMethod.typed   // keyboard, or a starter-only entry
+        default:            return InputMethod.typed   // keyboard-only
         }
     }
 
@@ -97,7 +95,7 @@ struct QuickReflectionView: View {
         }
         // Track keyboard use for provenance. Transcription edits the draft
         // programmatically and flags themselves via `ignoreNextDraftChange`, so only
-        // real edits (typing, or tapping a starter) mark the keyboard as used.
+        // real typing edits mark the keyboard as used.
         .onChange(of: draft) { _, _ in
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
@@ -418,7 +416,7 @@ struct QuickReflectionView: View {
         started = true
         logInterception()
         // No auto-focus: the reflection lands calmer without the keyboard animating
-        // up over the intercept. The field, a starter pill, or the mic each raise it.
+        // up over the intercept. The keyboard toggle or the mic each raise it.
     }
 
     /// Log the interception the moment the screen shows — a reach counts even if the

@@ -8,10 +8,10 @@ import Foundation
 /// `openAppWhenRun = true` used to foreground the app before any check ran, so the
 /// loop was unbreakable from inside the app.)
 ///
-/// Since 0035, a fire swallowed here still *counts*: the intents log it as a
-/// silent "cooldown" open (see `SilentOpen`), because nothing interposed and the
-/// app really opened. Whether that log is a duplicate of an open we already
-/// recorded is `DeepLinkEcho`'s call, not this guard's.
+/// A fire swallowed here still *counts*: the intents log it as a silent `cooldown`
+/// open (see `SilentOpen`), because nothing interposed and the app really opened.
+/// `SilentOpen` records it only if it resolves a real interception (0038), so this
+/// guard gates the surface while the linking decides the counting.
 ///
 /// Backed by `UserDefaults` rather than in-memory state so it survives the
 /// background / cold launches the App Intent may run in. The intent and the app
