@@ -82,6 +82,21 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
                     }
+                    // 0045 — present the wrapped review carousel (template deck
+                    // over the freeform fixture) so the card UI can be validated
+                    // headlessly. Optional companion arg picks the starting card:
+                    //   -previewWrapped -previewWrappedCard clock
+                    if ProcessInfo.processInfo.arguments.contains("-previewWrapped"),
+                       let digest = try? DigestFixtures.load("freeform-week") {
+                        let args = ProcessInfo.processInfo.arguments
+                        let start = args.firstIndex(of: "-previewWrappedCard")
+                            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                            .flatMap(CardKind.init(rawValue:))
+                        let stored = StoredReview(weekEnding: digest.weekEnding,
+                                                  generatedAt: Date(), writer: "template",
+                                                  digest: digest, review: .empty)
+                        WrappedReviewRouter.shared.present(stored, startAt: start)
+                    }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and
                     // publish to the App Group, so the Safari-extension flow can be
                     // exercised in the Simulator without tapping through capture first.

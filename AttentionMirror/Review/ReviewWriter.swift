@@ -76,8 +76,12 @@ extension TemplateWriter {
                                 caption: essay(for: digest))
             case .topApp:
                 let top = digest.apps[0]
-                var caption = "\(top.app). \(top.reaches) reaches, \(top.opens) opens."
-                if let comparison = top.comparison { caption += " \(comparison.capitalizedFirst)." }
+                // The face already shows the app and the big reach count;
+                // the caption carries the rest of the story.
+                var caption = "\(top.opens) of them ended in an open."
+                if let comparison = top.comparison {
+                    caption = "\(comparison.capitalizedFirst). " + caption
+                }
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "Main character", caption: caption)
             case .clock:
@@ -91,10 +95,9 @@ extension TemplateWriter {
                                 caption: quotableLine(from: digest)
                                     ?? "A week of answers, spoken out loud. They are all still yours.")
             case .walkedAway:
-                let resisted = digest.totalReaches - digest.totalOpens
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "Walked away",
-                                caption: "\(resisted) times you reached, then turned around at the door. Out of \(digest.totalReaches) reaches, that is not nothing.")
+                                caption: "Reached, then turned around at the door. Out of \(digest.totalReaches) reaches this week, that is not nothing.")
             case .archetype:
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: CardComposer.archetype(for: digest).rawValue,

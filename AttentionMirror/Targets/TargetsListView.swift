@@ -95,7 +95,8 @@ struct TargetsListView: View {
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
                 NavigationStack {
                     WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
-                                      digest: stored.digest) {
+                                      digest: stored.digest,
+                                      startAt: wrappedRouter.startCard) {
                         wrappedRouter.dismiss()
                     }
                 }

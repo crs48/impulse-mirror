@@ -6,6 +6,8 @@ import SwiftUI
 struct WrappedReviewView: View {
     let deck: CardDeck
     let digest: WeeklyDigest
+    /// Open the carousel on this card instead of the hero (debug affordance).
+    var startAt: CardKind? = nil
     /// Present when shown as a cover (consumer entry); nil when pushed (lab).
     var onClose: (() -> Void)? = nil
 
@@ -73,7 +75,9 @@ struct WrappedReviewView: View {
             WrappedShareBar(card: currentCard)
         }
         .padding(.vertical, 12)
-        .onAppear { currentCardId = currentCardId ?? cards.first?.id }
+        .onAppear {
+            currentCardId = currentCardId ?? startAt?.rawValue ?? cards.first?.id
+        }
     }
 
     private var currentCard: ResolvedCard? {

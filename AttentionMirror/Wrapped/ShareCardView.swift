@@ -19,6 +19,13 @@ struct ShareCardView: View {
 enum ShareCardRenderer {
     @MainActor
     static func render(_ card: ResolvedCard) -> Image? {
+        renderCG(card).map { Image(decorative: $0, scale: 3) }
+    }
+
+    /// The raw bitmap, separately so tests can verify the export geometry
+    /// and that the injected dark environment actually reached the artwork.
+    @MainActor
+    static func renderCG(_ card: ResolvedCard) -> CGImage? {
         let renderer = ImageRenderer(
             content: ShareCardView(card: card)
                 .environment(\.colorScheme, .dark)
@@ -26,8 +33,7 @@ enum ShareCardRenderer {
         )
         renderer.scale = 3   // 1080x1920, story-sized
         renderer.proposedSize = ProposedViewSize(width: 360, height: 640)
-        guard let cg = renderer.cgImage else { return nil }
-        return Image(decorative: cg, scale: 3)
+        return renderer.cgImage
     }
 }
 

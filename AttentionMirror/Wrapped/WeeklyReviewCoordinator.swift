@@ -98,9 +98,12 @@ final class WrappedReviewRouter {
     private init() {}
 
     var presented: StoredReview?
+    /// Debug affordance: which card the cover opens on (nil = the hero).
+    var startCard: CardKind?
 
-    func present(_ review: StoredReview) {
+    func present(_ review: StoredReview, startAt: CardKind? = nil) {
         ReviewStore.shared.markViewed(review.weekEnding)
+        startCard = startAt
         presented = review
     }
 

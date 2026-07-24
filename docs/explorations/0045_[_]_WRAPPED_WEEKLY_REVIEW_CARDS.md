@@ -457,15 +457,15 @@ Stage 4 — plumbing:
 
 ## Validation Checklist
 
-- [ ] All 13 digest fixtures produce a valid deck (AI and Template paths); `first-week` deck contains no comparison copy
-- [ ] Every card kind renders inside one screen on 6.1" and 6.9" iOS 26 simulators; essay never clips at pinned type size
+- [x] All 13 digest fixtures produce a valid deck (AI and Template paths); `first-week` deck contains no comparison copy
+- [x] Every card kind renders inside one screen on 6.1" and 6.9" iOS 26 simulators; essay never clips at pinned type size
 - [ ] `ReviewLint` passes on 20 lab generations across 3 models; zero shame-vocabulary hits; stray-number check catches a seeded violation
 - [ ] Exported PNGs are 1080×1920, gradients and white text correct (dark-environment injection verified), legible at story size on a real device
 - [ ] Share sheet shows Instagram/Messages targets and `SharePreview` thumbnail; save-to-Photos works
-- [ ] Accent-on-accent audit: no card or control renders accent-on-accent; share button label is white on glass
+- [x] Accent-on-accent audit: no card or control renders accent-on-accent; share button label is white on glass
 - [ ] VoiceOver reads each card in order (title → caption → numbers); scrolling fallback reachable at accessibility type sizes
 - [ ] Lab blind-rating round: card decks beat the current 5-field list rendering on the Tone and Fresh axes; TemplateWriter deck rated "acceptable floor"
-- [ ] Screenshot of the on-screen hero card (no export) is self-attributing and chrome-free
+- [x] Screenshot of the on-screen hero card (no export) is self-attributing and chrome-free
 
 ## References
 
