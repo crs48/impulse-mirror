@@ -94,6 +94,9 @@ enum Transcriber {
                 }
                 return String(acc.characters)
             }
+            // If anything below throws, the collector is still awaiting `transcriber.results`;
+            // cancel it so the detached task can't outlive this call.
+            defer { collector.cancel() }
 
             if let last = try await analyzer.analyzeSequence(from: audioFile) {
                 try await analyzer.finalizeAndFinish(through: last)

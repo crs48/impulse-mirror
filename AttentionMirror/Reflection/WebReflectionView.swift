@@ -102,6 +102,8 @@ struct WebReflectionView: View {
                         outcome: Outcome.interception, startedAt: startedAt, surface: surface)
         ctx.insert(a); reach = a
         try? ctx.save()
+        // Warm the embedding model off-main so tagging at finalize doesn't hitch (0037).
+        Task.detached(priority: .utility) { CanonicalTagger.prewarm() }
     }
 
     /// Continue: pass first, then back to Safari — with the pass in the App Group, the

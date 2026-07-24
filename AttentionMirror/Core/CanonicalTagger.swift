@@ -45,6 +45,12 @@ enum CanonicalTagger {
     /// Tunable; the test screen surfaces nearest/margin to calibrate.
     static let minMargin: Double = 0.03
 
+    /// Force the on-device embedding model to load off the main thread. The first
+    /// `NLEmbedding.sentenceEmbedding` access pays the model-load cost; calling this
+    /// from a detached task when a reflection screen appears means the `tag()` at save
+    /// time reads an already-loaded model instead of hitching the main actor (0037).
+    static func prewarm() { _ = embedding }
+
     /// Returns a canonical key for the given text.
     static func tag(_ text: String) -> String { classify(text).key }
 

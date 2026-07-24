@@ -415,6 +415,9 @@ struct QuickReflectionView: View {
         guard !started else { return }
         started = true
         logInterception()
+        // Load the embedding model off the main thread now, so the tag at save time
+        // reads an already-loaded model instead of hitching the first Save (0037).
+        Task.detached(priority: .utility) { CanonicalTagger.prewarm() }
         // No auto-focus: the reflection lands calmer without the keyboard animating
         // up over the intercept. The keyboard toggle or the mic each raise it.
     }
@@ -493,13 +496,9 @@ struct QuickReflectionView: View {
         }
         #if os(macOS)
         // Reactive on Mac (app already frontmost): no automation echo, so record the
-        // resolving open directly.
-        if let a = loggedAttempt {
-            ctx.insert(Attempt(target: target, reasonLabel: nil, canonicalKey: nil,
-                               outcome: Outcome.cooldown, resolvesId: a.id,
-                               startedAt: Date(), surface: surface))
-            try? ctx.save()
-        }
+        // resolving open through the same recorder the silent branches use. It links
+        // to this interception via the re-trigger window we just armed (0038).
+        SilentOpen.log(Outcome.cooldown, targetId: target.id, surface: surface)
         #endif
         // iOS with no scheme: we can't launch it, so no open is confirmed — the
         // interception stands as a reach with no open.
