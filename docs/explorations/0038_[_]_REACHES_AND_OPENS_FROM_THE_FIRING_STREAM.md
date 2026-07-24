@@ -89,21 +89,22 @@ decide(target):
   pause has *no other historical record* — `InterceptionPause` is a single current
   `until` date, so the label on the row is the only memory that an open happened
   during a pause. (It maps 1:1 to the gate's two silent branches.)
-- **`viaOurUI` (optional)** — inside (they tapped *Open* in the reflection) vs.
-  outside (switcher / re-tap / paused slide). The behavioral signal of whether the
-  reflection *mediated* the open. Derivable from the DeepLinkEcho stamp; include if
-  wanted.
-- `RetriggerGuard` still gates the *UI* (no re-presenting inside the window);
-  `DeepLinkEcho` stops *suppressing* the count and instead just tags `viaOurUI`.
+- `RetriggerGuard` still gates the *UI* (no re-presenting inside the window) and now
+  also *starts* the window on interception close.
+- **`DeepLinkEcho` collapses out.** Its only job was suppressing our own deep-link's
+  echo so it wouldn't double-count against `opened` — but there is no `opened` row in
+  this model; the echo firing simply *is* the resolving `cooldown` open we want. So
+  we stop suppressing and delete it. (Only lingering use: excluding the deliberate
+  "test this scheme" self-open in `AddTargetView` — handle that separately.)
 
 ## Scenarios
 
 | # | user does | firings → rows | reach(es) | open(s) |
 |---|---|---|---|---|
-| 1 | open → reflect → continue (button) | interception R1; in-window O1 `{cooldown, viaOurUI:true, resolves R1}` | 1 (R1) | 1 (O1) |
+| 1 | open → reflect → continue (button) | interception R1; in-window O1 `{cooldown, resolves R1}` | 1 (R1) | 1 (O1) |
 | 2 | open → intercepted → put down | interception R1; (no follow-on) | 1 (R1) | 0 |
 | 3 | open while paused | O1 `{paused}` | 1 (O1) | 1 (O1) |
-| 4 | open → intercepted → switcher back | interception R1; in-window O2 `{cooldown, viaOurUI:false, resolves R1}` | 1 (R1) | 1 (O2) |
+| 4 | open → intercepted → switcher back | interception R1; in-window O2 `{cooldown, resolves R1}` | 1 (R1) | 1 (O2) |
 | edge | intercepted, hit pause, then continue | interception R1; in-window O `{cooldown, resolves R1}` | 1 (R1) | 1 (O) |
 
 #1 and #4 are the same shape — reflected, then opened — which is the entire point:
@@ -134,12 +135,11 @@ One row per firing. Sketch (names TBD):
 - interception: reflection content via the existing `reasonLabel` + `canonicalKey`
   (+ linked `JournalEntry.inputMethod`); `reflected` is just "content present"
 - open: `kind` (`cooldown`|`paused`, stamped — pause isn't recorded elsewhere),
-  `resolves: UUID?` (the interception it opened; `nil` for paused), and optionally
-  `viaOurUI: Bool` (inside vs. outside)
+  `resolves: UUID?` (the interception it opened; `nil` for paused)
 
 Mapping from today's `Outcome`:
 
-- `opened` → an interception **plus** a separate resolving open (`openKind: button`)
+- `opened` → an interception **plus** a separate resolving open (`kind: cooldown`)
 - `attempted` → an interception with no resolving open
 - `cooldown` → a resolving open
 - `paused` → a fresh open
@@ -153,7 +153,8 @@ migration plan is needed — delete/reinstall on the schema bump.
    (`RetriggerGuard.window`) — started on interception close so returns land in it.
    One knob, not two.
 2. **Open `kind` (`cooldown` | `paused`) stays explicit and stamped**, because pause
-   has no other historical record. `viaOurUI` (inside vs. outside) is optional.
+   has no other historical record. No inside/outside flag — dropped.
+   `DeepLinkEcho` is deleted (its suppression is obsolete here).
 3. *(Former "in-window re-fire ambiguity" — dropped. During cooldown we let firings
    slide, so any in-window firing means the app opened; there's nothing to decide.)*
 
@@ -166,8 +167,9 @@ scale, ~30–60s) — but that's the existing `RetriggerGuard.window`, tuned alr
 - [ ] Stamp the resolution window on interception **close**, not only on deep-link;
       carry the interception id on the stamp for linking.
 - [ ] Record every silent firing as an `open` row (stop suppressing echoes); stamp
-      `kind` (`cooldown`|`paused`); set `resolves` from the window; optionally set
-      `viaOurUI` from the DeepLinkEcho stamp.
+      `kind` (`cooldown`|`paused`); set `resolves` from the window.
+- [ ] Delete `DeepLinkEcho` (suppression now obsolete); keep an exclusion only for
+      the "test this scheme" self-open in `AddTargetView`.
 - [ ] Interception rows stop carrying `opened`/`attempted`; keep content only.
 - [ ] Recompute mirror + export metrics as: reaches, opens, and the reflected×went-in
       2×2. Present "put down" as "reflected, didn't continue here," never "didn't open."
