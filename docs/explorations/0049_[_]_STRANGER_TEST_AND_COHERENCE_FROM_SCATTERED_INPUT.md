@@ -286,17 +286,17 @@ the excerpt; the thread has a real find under the noise):
 ## Implementation Checklist
 
 **Prompt**
-- [ ] `review-prompt-v10.txt`: v9 + the "Write for a stranger" section + the complete-sentences lede spec
-- [ ] `ReviewPrompt.swift`: versions gain "v10", `current = "v10"`, doc comment entry
-- [ ] `ReviewTests` pins: v10 contains "Write for a stranger", "Their words can be fragments; yours cannot", "one or two complete sentences"; keeps "Literal beats lyrical" and the deck contract; `current == "v10"`; v1–v9 byte-identical
+- [x] `review-prompt-v10.txt`: v9 + the "Write for a stranger" section + the complete-sentences lede spec
+- [x] `ReviewPrompt.swift`: versions gain "v10", `current = "v10"`, doc comment entry
+- [x] `ReviewTests` pins: v10 contains "Write for a stranger", "Their words can be fragments; yours cannot", "one or two complete sentences"; keeps "Literal beats lyrical" and the deck contract; `current == "v10"`; v1–v9 byte-identical
 
 **Rubric**
-- [ ] Rating footer gains the stranger-test anchor line ("a line a stranger couldn't parse caps Specific at 2")
+- [x] Rating footer gains the stranger-test anchor line ("a line a stranger couldn't parse caps Specific at 2")
 
 **The stress fixture**
-- [ ] `freeform-scattered-week.json`: ~24 reaches, complete log, scattered-register answers with real threads underneath, one never-resolving answer
-- [ ] `DigestFixtures` freeform family gains it; fixture count test 17 → 18; `completeLogFamilies` gains it
-- [ ] Fixture passes `DigestFixtureConsistencyTests` (coherent Numbers under incoherent words — that contrast is the point)
+- [x] `freeform-scattered-week.json`: ~24 reaches, complete log, scattered-register answers with real threads underneath, one never-resolving answer
+- [x] `DigestFixtures` freeform family gains it; fixture count test 17 → 18; `completeLogFamilies` gains it
+- [x] Fixture passes `DigestFixtureConsistencyTests` (coherent Numbers under incoherent words — that contrast is the point)
 
 **Lab validation (human)**
 - [ ] Re-run saga-week-3 × Sonnet on v10: the lede is complete sentences, the event has its noun (the regression test for the failing card)
@@ -305,8 +305,8 @@ the excerpt; the thread has a real find under the noise):
 
 ## Validation Checklist
 
-- [ ] Prompt pin tests pass; v1–v9 files byte-identical (test)
-- [ ] Scattered-week fixture passes consistency tests (test)
+- [x] Prompt pin tests pass; v1–v9 files byte-identical (test)
+- [x] Scattered-week fixture passes consistency tests (test)
 - [ ] v10 saga-week-3 essay lede: complete sentences, named event, no bare "it" (lab, the regression check)
 - [ ] Every line of every v10 card passes a cold read by someone who hasn't seen the fixture (lab, manual)
 - [ ] Scattered-week: quotes chosen are the parseable ones; the noise answer appears, if at all, as a described pattern (lab, manual)
