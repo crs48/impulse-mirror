@@ -33,6 +33,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CorpusBaseURL</key>
+	<string>$(CORPUS_BASE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
@@ -41,5 +43,9 @@
 	<string>Attention Mirror records optional audio diary entries — only on your device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Attention Mirror transcribes your audio diary entries on-device so you can search them.</string>
+	<key>SentryDSN</key>
+	<string>$(SENTRY_DSN)</string>
+	<key>TelemetryDeckAppID</key>
+	<string>$(TELEMETRYDECK_APP_ID)</string>
 </dict>
 </plist>

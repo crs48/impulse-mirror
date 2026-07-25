@@ -1,0 +1,90 @@
+import Foundation
+import SwiftData
+
+/// Submission of the weekly research tally (0052, stream 3).
+///
+/// Fires from the Sunday close-out, once per week, only with explicit consent.
+/// Deliberately austere:
+/// - **No auth header and no device id.** A failed submission therefore cannot be
+///   retried "for that device" without inventing the identifier we just refused.
+///   A dropped week is an acceptable loss; a pseudonym is not.
+/// - **Never blocks the review.** The user asked for a weekly review, not to
+///   contribute to research; the contribution is strictly downstream of it.
+/// - **`stopAndForget` is honest about its limits.** With no identifier there is
+///   nothing server-side to delete, and the privacy policy says so in those words.
+enum ResearchContribution {
+    /// Which week we last contributed, so a second wake source in the same week
+    /// does not double-count. This is the *only* research state kept on device,
+    /// it never leaves it, and `stopAndForget` clears it.
+    static let lastWeekKey = "research.lastContributedWeek"
+
+    /// The corpus endpoint. A distinct host from the entitlement desk so the two
+    /// cannot share a request, a log line, or a TLS session.
+    static var corpusBaseURL: URL {
+        if let override = Bundle.main.infoDictionary?["CorpusBaseURL"] as? String,
+           !override.trimmingCharacters(in: .whitespaces).isEmpty,
+           let url = URL(string: override) {
+            return url
+        }
+        return URL(string: "https://attention-mirror-corpus.up.railway.app")!
+    }
+
+    /// Build and send, if consented and not already sent for this week.
+    ///
+    /// Returns the payload that was sent, or `nil` — which the tests assert on, so
+    /// "did not contribute" is a checkable outcome rather than an absence.
+    @MainActor
+    @discardableResult
+    static func submitIfConsented(
+        attempts: [Attempt],
+        week: String,
+        consent: TelemetryConsent = .shared,
+        defaults: UserDefaults = .standard,
+        send: (ResearchPayload) async throws -> Void = Self.post
+    ) async -> ResearchPayload? {
+        guard consent.isEnabled(.research) else { return nil }
+        guard defaults.string(forKey: lastWeekKey) != week else { return nil }
+        guard let payload = ResearchPayload.build(from: attempts, week: week) else {
+            // Nothing eligible — a week entirely of sensitive or web reaches. Latch
+            // it anyway: re-deriving the same empty answer on every wake is waste.
+            defaults.set(week, forKey: lastWeekKey)
+            return nil
+        }
+
+        do {
+            try await send(payload)
+            defaults.set(week, forKey: lastWeekKey)
+            Log.diagnostics.notice("research: contributed \(week, privacy: .public)")
+            return payload
+        } catch {
+            // Not latched: the next wake source may try again. Recorded as a
+            // status code, never the error's `description` — that carries
+            // provider text and can name a host. See ReviewError.telemetryCode.
+            let code = (error as? ReviewError)?.telemetryCode ?? "transport"
+            FailureLog.shared.record(.contributeFailed, detail: code)
+            return nil
+        }
+    }
+
+    /// Withdrawal. There is no id to delete server-side **by design**, so the
+    /// honest promise is "we stop, immediately and forever" — not "we erase".
+    /// `privacy.md` says exactly this, in those words.
+    static func stopAndForget(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: lastWeekKey)
+        Log.diagnostics.notice("research: stopped")
+    }
+
+    /// The transport. No `Authorization`, no cookie, no custom header that could
+    /// become an identifier by accident.
+    private static func post(_ payload: ResearchPayload) async throws {
+        var req = URLRequest(url: corpusBaseURL.appendingPathComponent("v1/contribute"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(payload)
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw ReviewError.upstream(status: (resp as? HTTPURLResponse)?.statusCode ?? -1,
+                                       message: "corpus")
+        }
+    }
+}

@@ -1098,6 +1098,10 @@ struct ReflectionChatView: View {
         // Link any signals captured before the Attempt existed (probes run mid-session).
         for s in sessionSignals where s.attemptId == nil { s.attemptId = a.id }
         try? ctx.save()
+        // 0052 — a bare count of completed reflections. Deliberately NOT the
+        // outcome, the app, or the reason: those live in the research stream,
+        // behind its own explicit consent, in aggregate.
+        UsageAnalytics.shared.send(.reflectionCompleted)
     }
 
     private func finish() {

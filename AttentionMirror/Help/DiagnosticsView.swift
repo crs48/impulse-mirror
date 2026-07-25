@@ -1,0 +1,160 @@
+import SwiftUI
+
+/// "Diagnostics & Data" (0052) — the first UI `TelemetryConsent` has ever had, and
+/// the screen `privacy.md` now points users at by name.
+///
+/// Three toggles, in ascending order of sensitivity. The research one is
+/// deliberately **not** a peer of the other two: it sits in its own section, is off
+/// until asked for, states what it sends field by field, and says plainly what
+/// withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and a
+/// vague one is not informed.
+struct DiagnosticsView: View {
+    @State private var consent = TelemetryConsent.shared
+    @State private var ledger = FailureLog.shared
+    @State private var showResearchDetail = false
+
+    var body: some View {
+        Form {
+            Section {
+                toggle(.operational)
+                toggle(.product)
+            } header: {
+                Text("Helping the app work")
+            } footer: {
+                Text("Both are on by default and send no identifier and nothing you wrote. Turn either off any time — it takes effect immediately.")
+            }
+
+            // Stream 3: its own section, its own explanation, its own consequences.
+            Section {
+                toggle(.research)
+                Button("What exactly gets sent?") { showResearchDetail = true }
+                    .font(.footnote)
+                if consent.isEnabled(.research) {
+                    Button("Stop contributing", role: .destructive) {
+                        consent.set(.research, false)
+                        UsageAnalytics.shared.send(.researchOptedOut)
+                    }
+                }
+            } header: {
+                Text("Research")
+            } footer: {
+                Text("Off unless you turn it on. One anonymous tally a week — which app, which reason, which hour — with no identifier of any kind, so nothing links it to you or to last week.")
+            }
+
+            if let summary = CrashDiagnostics.shared.latestSummary {
+                Section {
+                    Text(summary).font(.footnote.monospaced())
+                    if let date = CrashDiagnostics.shared.latestDate {
+                        Text("Recorded \(date.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Last crash or hang")
+                } footer: {
+                    Text("Apple's on-device record. Counts and a version — never a stack trace or anything you logged.")
+                }
+            }
+
+            if !ledger.records.isEmpty {
+                Section {
+                    ForEach(ledger.records.prefix(10)) { record in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(record.code.rawValue).font(.footnote.monospaced())
+                            Text(record.at.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("Clear", role: .destructive) { ledger.clear() }
+                } header: {
+                    Text("Recent internal failures")
+                } footer: {
+                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
+                }
+            }
+        }
+        .navigationTitle("Diagnostics & Data")
+        .inlineNavigationTitle()
+        .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }
+    }
+
+    private func toggle(_ scope: TelemetryScope) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Toggle(scope.title, isOn: Binding(
+                get: { consent.isEnabled(scope) },
+                set: { on in
+                    consent.set(scope, on)
+                    if scope == .research {
+                        UsageAnalytics.shared.send(on ? .researchOptedIn : .researchOptedOut)
+                    }
+                }))
+            Text(scope.blurb).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
+/// so consent is informed rather than gestured at. Mirrors `privacy.md` § 3; if one
+/// changes, both must.
+struct ResearchDisclosureView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
+                        .font(.subheadline)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("week: 2026-W30").font(.footnote.monospaced())
+                        Text("instagram · bored · 23:00 · 8 reaches, 6 opened · decided quickly")
+                            .font(.footnote.monospaced())
+                        Text("youtube · tired · 22:00 · 3 reaches, 3 opened · took a while")
+                            .font(.footnote.monospaced())
+                    }
+                    .padding(12)
+                    .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
+
+                    group("What it never contains", [
+                        "Your own words — typed or spoken reasons, journal entries, transcripts.",
+                        "Any app not on our shipped list — those are reported only as \u{201C}other\u{201D}.",
+                        "Anything you marked sensitive, and any website you track.",
+                        "Any identifier: no account, no device ID, no ad ID, no install ID.",
+                        "Exact times — only the hour, and only the week, never a timestamp.",
+                    ])
+
+                    group("What turning it off does", [
+                        "Stops every future contribution, immediately.",
+                        "You will not appear in any analysis we run afterward.",
+                        "It cannot delete past tallies — we hold no identifier, so there is nothing linking them to you to find. That is what makes them anonymous.",
+                    ])
+
+                    group("How we publish", [
+                        "Nothing is published unless at least 50 separate weekly contributions land in the same group.",
+                        "When too few people have contributed, we say so instead of publishing a thin number.",
+                    ])
+                }
+                .padding()
+            }
+            .navigationTitle("The weekly tally")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    private func group(_ title: String, _ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            ForEach(lines, id: \.self) { line in
+                HStack(alignment: .top, spacing: 6) {
+                    Text("\u{2022}")
+                    Text(line)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+}

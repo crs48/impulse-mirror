@@ -39,6 +39,11 @@ struct AttentionMirrorApp: App {
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
+                    // 0052 — the operational and product streams. Both check
+                    // consent themselves and both no-op without a credential, so
+                    // this is a no-op on a fresh clone and for anyone opted out.
+                    CrashReporter.shared.startIfConsented()
+                    UsageAnalytics.shared.startIfConsented()
                     #if DEBUG
                     // Fail fast in debug if any dialogue tree has a dangling
                     // edge or an unreachable node (the same check the unit test runs).

@@ -17,6 +17,20 @@ BUNDLE_ID_PREFIX = com.attentionmirror
 // under his team, globally unique) — do not use it here.
 APP_GROUP_ID = group.com.attentionmirror.app
 
+// 0052 — telemetry credentials. Deliberately EMPTY here: an empty value makes
+// CrashReporter and UsageAnalytics no-op, so a clean clone, a fork, and CI all
+// send nothing. Fill these in Signing.local.xcconfig (git-ignored) to activate.
+//
+// They live in this file because it is already the "committed defaults plus a
+// git-ignored local override" mechanism that scripts/gen.sh resolves; standing up
+// a second copy of that machinery for three keys would be worse than the slightly
+// broad filename.
+SENTRY_DSN =
+TELEMETRYDECK_APP_ID =
+// Empty falls back to the production corpus host in ResearchContribution; set it
+// to a localhost origin to exercise the ingest route against a local server.
+CORPUS_BASE_URL =
+
 // Optional per-developer override; the `?` makes a missing file a no-op so the
 // ship identity needs no local file. Keys set here win (later assignment wins).
 #include? "Signing.local.xcconfig"

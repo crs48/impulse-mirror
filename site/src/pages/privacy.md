@@ -5,28 +5,86 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: June 21, 2026. This is a plain-language summary, not legal advice._
+_Last updated: July 24, 2026. This is a plain-language summary, not legal advice._
 
-## The app keeps your data on your device
+## What you write stays on your device
 
 Attention Mirror stores everything you log — the apps you reflect on, the reasons
-you pick, and whether you continued or backed out — **only on your device**. There
-is no account behind the app, and the app does not send what you log anywhere. Your
-data never leaves your phone unless **you** choose to export it.
+you pick, your journal entries, and whether you continued or backed out — **only on
+your device**. There is no account. **We never receive what you reflect on**: not
+your typed or spoken reasons, not your journal transcripts, not the websites you
+track. Your reflections never leave your phone unless **you** choose to export them.
 
-Because the data lives on your device, **we cannot see it, and we cannot recover
+Because that data lives on your device, **we cannot see it, and we cannot recover
 it** if you delete the app.
 
-The app collects no analytics and sends nothing on its own. The one exception is
-**you initiating it**: if you tap **"Report it"** in the in-app troubleshooter, the
-app opens a prefilled GitHub issue containing only your iOS version and a couple of
-yes/no setup diagnostics (and, **only if you turn it on**, a crash summary) — never
-the names of the apps you track or anything you've reflected on. See
-[Diagnostics](#diagnostics-on-your-device) below.
+What the app *does* send is described below. There are three separate things, each
+with its own switch in **Settings → Diagnostics & Data**. None of them ever includes
+a word you wrote.
 
-## This website uses privacy-preserving analytics — and no cookies
+## The three things the app can send
 
-To understand how many people visit and to fix things that break, this website uses:
+### 1. Crash and error reports — on by default, you can turn it off
+
+When the app crashes, hangs, or fails at something it was supposed to do (like
+building your weekly review), we receive a technical report: what broke, where in
+the code, the app version, and the device model and OS version. We configure this to
+**scrub personal data** — no IP address, no name, no email, and **no session
+recording or replay of your screen, ever**.
+
+Failure reports use a **fixed list of internal codes** (for example
+`review.digest_empty`), not free text, so a report is structurally incapable of
+carrying something you wrote.
+
+This runs on a **legitimate interest** basis: an app that silently breaks is not a
+product we can honestly ship. You can turn it off at any time.
+
+### 2. Anonymous usage counts — on by default, you can turn it off
+
+So we can tell which parts of the app people actually use, we count events like
+"finished onboarding", "added a first app", "opened the weekly review". These are
+**counts of fixed, named events** — never free text, never the name of an app you
+track, never the content of a reflection.
+
+There is **no advertising identifier**, no cross-app or cross-site tracking, and no
+personal profile. You can turn it off at any time.
+
+### 3. The anonymous research tally — OFF unless you explicitly turn it on
+
+We publish writing about where people spend their attention. If — and only if — you
+explicitly opt in, the app sends **one anonymous tally per week**, containing for
+each combination:
+
+- **which app**, from a fixed list we ship (anything not on that list is reported
+  only as "other" — your own app names are never sent);
+- **which reason**, from the app's fixed list of thirteen (bored, lonely, habit, …)
+  — **never your own words**;
+- **which hour** of the day (0–23), not a timestamp;
+- **how many** reaches, and how many ended in opening the app;
+- roughly how long you took to decide (under 5 seconds / under 30 / longer).
+
+That is the entire payload. It contains **no identifier of any kind** — no account,
+no device ID, no advertising ID, no random install ID, nothing that links this week's
+tally to last week's or to your subscription. Anything you marked **sensitive** is
+excluded entirely, and so is every website you track.
+
+Because the reasons you pick can touch on how you were feeling, we treat this as
+**health-adjacent information**. That is why it requires your **explicit, separate
+opt-in**, is never bundled into another switch, is off until you turn it on, and can
+be turned off at any moment.
+
+**What withdrawal means, precisely.** Turning it off stops all future contributions
+immediately, and you will not appear in any analysis we run afterward. But because we
+deliberately keep **no identifier**, we have no way to find your past tallies and
+delete them — there is nothing linking them to you, which is exactly what makes them
+anonymous. We would rather be honest about that trade than hold an ID we would then
+have to promise to protect.
+
+**How we publish.** Nothing is published unless at least **50 separate weekly
+contributions** fall into the same group. When too few people have contributed to
+answer a question, we say so instead of publishing a thin number.
+
+## This website
 
 - **Cookieless, privacy-first analytics (Plausible).** This counts page views and
   shows aggregate figures like country, referrer, and which pages are popular. It
@@ -42,30 +100,46 @@ Both run **only on this website**, both keep data in the **EU**, and neither sel
 or shares your data. Because nothing is stored on or read from your device, **there
 is no cookie banner** — there is nothing to consent to.
 
+## The server
+
+There is a small server. It does exactly two things:
+
+- **Checks your subscription receipt**, if you subscribe, and hands back a
+  usage-capped key so the app can generate AI weekly reviews. It records an opaque
+  Apple transaction ID for that subscription. It **never sees your reviews or your
+  reflections.**
+- **Receives the anonymous weekly tally** described above, if you turned it on. It is
+  stored so that it **cannot be joined to your subscription**: separate tables, a
+  separate database account, and no shared identifier to join on.
+
 ## Diagnostics on your device
 
-On iOS, the app uses Apple's **MetricKit** to keep a short, on-device record of any
-crash or hang — a technical summary only (e.g. "crash, app version 0.1.0"), with no
-personal content. This stays **on your device** and helps the troubleshooter tell
-you what went wrong. It is shared with us **only** if you choose to attach it when
-reporting an issue.
+The app uses Apple's **MetricKit** — on both iPhone and Mac — to keep a short
+on-device record of any crash or hang: a technical summary only, like "crash, app
+version 0.1.0". It also keeps a short local list of recent internal failure codes.
+Both stay **on your device**, help the app tell you what went wrong, and are included
+in a report only when you send one.
 
 ## Permissions
 
 Attention Mirror uses Apple's Shortcuts and App Intents to show a reflection when
 you open an app, and can deep-link you back to that app. It does not read your
-messages, contacts, location, or browsing history.
+messages, contacts, location, or browsing history. If you turn it on, it can write
+your mood-meter answers to Apple Health as State of Mind — that stays on your device
+and in your Health app.
 
 ## What we never do
 
-No accounts. No advertising. No selling or sharing of your data. No cross-site
-tracking. No cookies on this website. No analytics inside the app.
+No advertising. No advertising identifier. No selling or sharing of your data. No
+cross-app or cross-site tracking. No personal profile. No session recording of your
+screen. No cookies on this website. **And we never receive the words you write or
+speak in the app.**
 
 ## Changes
 
-If a future version ever collects or transmits more than what's described here,
-this page will be updated **before** that happens, and any new collection in the app
-will be clearly **opt-in**.
+If a future version ever collects or transmits more than what's described here, this
+page will be updated **before** that happens, and any new collection in the app will
+be clearly disclosed — and, where it touches anything sensitive, **opt-in**.
 
 ## Contact
 

@@ -13,6 +13,12 @@ enum ReviewError: Error {
 extension ReviewError: CustomStringConvertible {
     /// Human-readable, because these strings surface on lab cards and in the
     /// ratings export where "upstream(status:)" noise helps nobody.
+    ///
+    /// **Never send this off-device (0052).** `.upstream`'s `message` carries the
+    /// provider's own error text, including up to 300 characters of
+    /// `metadata.raw` — and a provider rejecting a request commonly echoes the
+    /// offending content back, which for us means the digest: app names and
+    /// reflections. Use `telemetryCode` for anything that leaves the device.
     var description: String {
         switch self {
         case .belowEvidenceFloor: "below the evidence floor"
@@ -20,6 +26,22 @@ extension ReviewError: CustomStringConvertible {
         case .malformedResponse: "response was not valid review JSON"
         case .truncated: "output hit max_tokens and was cut off mid-JSON"
         case .upstream(let status, let message): "HTTP \(status): \(message ?? "no message")"
+        }
+    }
+
+    /// The transmit-safe projection (0052): the case, plus an HTTP status for
+    /// `.upstream`. Closed by construction — there is no path by which provider
+    /// text, a digest, or a reflection can reach it.
+    ///
+    /// This is the distinction `sendDefaultPii = false` does not make for you: an
+    /// SDK cannot know that one of your own error strings is a user's words.
+    var telemetryCode: String {
+        switch self {
+        case .belowEvidenceFloor: "below_floor"
+        case .missingKey: "missing_key"
+        case .malformedResponse: "malformed_response"
+        case .truncated: "truncated"
+        case .upstream(let status, _): "upstream_\(status)"
         }
     }
 }

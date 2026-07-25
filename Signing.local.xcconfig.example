@@ -21,3 +21,20 @@ BUNDLE_ID_PREFIX = com.smothers.attentionmirror
 // The App Group registered under YOUR team. Chris already owns
 // group.com.attentionmirror.shared; anyone else must register their own.
 APP_GROUP_ID = group.com.attentionmirror.shared
+
+// ---------------------------------------------------------------------------
+// 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
+// nothing at all, which is the right default for a fork and for CI.
+// ---------------------------------------------------------------------------
+
+// Sentry project DSN (crash + error reporting). Use an EU-region project — the
+// privacy policy says data stays in the EU. Without this, CrashReporter no-ops.
+// SENTRY_DSN = https://<key>@o<org>.ingest.de.sentry.io/<project>
+
+// TelemetryDeck app ID (anonymous usage counts). Without this, UsageAnalytics
+// no-ops. Never set a custom user identifier — see UsageAnalytics.swift.
+// TELEMETRYDECK_APP_ID = <YOUR_APP_ID>
+
+// Corpus ingest origin, for testing the weekly research tally against a local
+// server instead of production. Must be an origin only, no path.
+// CORPUS_BASE_URL = http://localhost:3001

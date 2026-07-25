@@ -28,6 +28,20 @@ settings:
     # capable bundle with portrait-only orientations fails validation
     # (ITMS-90474, "iPad Multitasking support requires these orientations…").
     TARGETED_DEVICE_FAMILY: "1"
+# 0052 — the two telemetry SDKs, pinned to exact versions on purpose: both run in
+# the process that holds every reflection, so a version bump is a decision to make
+# deliberately after reading a changelog, not something a range resolves for us.
+#
+# Attached to the iOS and Mac app targets ONLY. The Share, Web Extension, and
+# Widget targets have no need for them, and an appex that phones home is a much
+# harder thing to reason about.
+packages:
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    exactVersion: 9.23.0
+  TelemetryDeck:
+    url: https://github.com/TelemetryDeck/SwiftSDK
+    exactVersion: 2.14.1
 targets:
   AttentionMirror:
     type: application
@@ -41,6 +55,10 @@ targets:
         embed: true
       - target: AttentionMirrorWebExt
         embed: true
+      - package: Sentry
+        product: Sentry
+      - package: TelemetryDeck
+        product: TelemetryDeck
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
@@ -60,6 +78,13 @@ targets:
         # 0036 — App Group id for the code side (AppGroup.swift reads this key)
         # so the Swift constant and the entitlement share one source of truth.
         AppGroupID: $(APP_GROUP_ID)
+        # 0052 — telemetry credentials, resolved from Signing.xcconfig (empty in
+        # the committed defaults, filled in the git-ignored local override). Empty
+        # means INERT: CrashReporter and UsageAnalytics both no-op without them,
+        # so a fresh clone or a fork sends nothing at all.
+        SentryDSN: $(SENTRY_DSN)
+        TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
+        CorpusBaseURL: $(CORPUS_BASE_URL)
         # Wire versions to the build settings so TestFlight build bumps are one
         # edit (CURRENT_PROJECT_VERSION) instead of two hardcoded plists — which
         # must also stay in lockstep with the widget's (ITMS-90473 otherwise).
@@ -202,6 +227,12 @@ targets:
     dependencies:
       - target: AttentionMirrorWebExtMac
         embed: true
+      # 0052 — the Mac app needs these more than iOS does: a Developer-ID build
+      # gets no Xcode Organizer crash reports at all.
+      - package: Sentry
+        product: Sentry
+      - package: TelemetryDeck
+        product: TelemetryDeck
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
@@ -212,6 +243,10 @@ targets:
       properties:
         CFBundleDisplayName: Attention Mirror
         AppGroupID: $(APP_GROUP_ID)   # 0036 — see AppGroup.swift
+        # 0052 — see the iOS target: empty means inert.
+        SentryDSN: $(SENTRY_DSN)
+        TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
+        CorpusBaseURL: $(CORPUS_BASE_URL)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

@@ -1,5 +1,10 @@
 import Foundation
-#if os(iOS) && canImport(MetricKit)
+// 0052 — MetricKit is macOS 12+ and the Mac target's floor is 14. The Mac app is
+// also the surface that gets *no* Xcode Organizer crash reports at all, because it
+// ships Developer ID rather than Mac App Store — so this is its only first-party
+// crash channel, and the old `os(iOS)` guard excluded precisely the platform that
+// needed it most.
+#if canImport(MetricKit)
 import MetricKit
 #endif
 
@@ -27,7 +32,7 @@ final class CrashDiagnostics: NSObject {
     /// Register for MetricKit diagnostics. Safe to call once at launch; no-op on
     /// platforms/builds without MetricKit (it never delivers in the Simulator).
     func start() {
-        #if os(iOS) && canImport(MetricKit)
+        #if canImport(MetricKit)
         MXMetricManager.shared.add(self)
         #endif
     }
@@ -44,7 +49,7 @@ final class CrashDiagnostics: NSObject {
     }
 }
 
-#if os(iOS) && canImport(MetricKit)
+#if canImport(MetricKit)
 extension CrashDiagnostics: MXMetricManagerSubscriber {
     // Aggregate performance metrics are not used — diagnostics only.
     nonisolated func didReceive(_ payloads: [MXMetricPayload]) {}

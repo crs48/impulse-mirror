@@ -52,6 +52,13 @@ struct AttentionMirrorMacApp: App {
         HarnessScheduler.registerCategory()
         HarnessScheduler.reconcileExpired()
         SeedData.installIfNeeded(AppDatabase.shared.context)
+        // 0052 — MetricKit (now that the iOS-only guard is gone) plus the
+        // operational and product streams. This matters more here than on iOS: a
+        // Developer-ID Mac build gets no Xcode Organizer crash reports at all, so
+        // these are the Mac's only crash channels.
+        CrashDiagnostics.shared.start()
+        CrashReporter.shared.startIfConsented()
+        UsageAnalytics.shared.startIfConsented()
         // macOS-only upgrade (0034): push a "rules changed" nudge to the running
         // extension whenever the app republishes — iOS can only be pulled from.
         WebRulesPublisher.onPublish = { MacExtensionMessenger.nudgeRulesChanged() }
