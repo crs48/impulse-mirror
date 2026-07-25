@@ -31,9 +31,15 @@ import Foundation
 ///   no personification, no epigrams anywhere; the essay card becomes a
 ///   structured recap (a numbers lede + three to five "- " lines, each
 ///   fourteen words or fewer, at least one a verbatim quote).
+/// - v10: the stranger test (0049). Every line must parse for someone
+///   who sees only this card: things named by their nouns, no bare
+///   "it", no timeline gestures, complete sentences in the lede, and
+///   quoted fragments framed with what they refer to. The answer to
+///   scattered input: their words can be fragments, the writer's cannot.
 enum ReviewPrompt {
-    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"]
-    static let current = "v9"
+    static let versions = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8",
+                           "v9", "v10"]
+    static let current = "v10"
 
     /// Appended to the system prompt when the lab runs the paragraph arm of
     /// the sections-vs-paragraph A/B (0040).
