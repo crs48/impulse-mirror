@@ -1010,19 +1010,19 @@ flowchart LR
 ## Implementation Checklist
 
 ### Phase 0 — Make the copy true (blocking, do first)
-- [ ] Fix [`Faq.tsx:10`](../../site/src/components/Faq.tsx) — remove "no server
+- [x] Fix [`Faq.tsx:10`](../../site/src/components/Faq.tsx) — remove "no server
       behind it"; describe the entitlement desk accurately. **This is a bug
       today, independent of the rest of this document.**
-- [ ] Rewrite [`privacy.md`](../../site/src/pages/privacy.md): a section per
+- [x] Rewrite [`privacy.md`](../../site/src/pages/privacy.md): a section per
       stream, what each collects, the legal basis, retention, and what
       withdrawal actually does.
-- [ ] Rewrite `Faq.tsx:14` and `privacy.md` § "What we never do" (drop "No
+- [x] Rewrite `Faq.tsx:14` and `privacy.md` § "What we never do" (drop "No
       analytics inside the app"; keep "no accounts, no advertising, no selling,
       no cross-site tracking" — all still true).
-- [ ] Leave [`Principles.astro`](../../site/src/components/Principles.astro)
+- [x] Leave [`Principles.astro`](../../site/src/components/Principles.astro)
       **unchanged**; verify each of the three promises still holds under all
       three streams and record the reasoning in the PR.
-- [ ] Update `Last updated:` and land this **before** any collecting build.
+- [x] Update `Last updated:` and land this **before** any collecting build.
 
 ### Phase 1 — Stream 1, operational
 - [ ] Add Sentry Cocoa (SPM, pinned) to the iOS and macOS targets only — not the
