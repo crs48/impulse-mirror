@@ -29,10 +29,35 @@ final class CrashReporter {
     /// project.yml, which resolves from the git-ignored `Signing.local.xcconfig`).
     /// **Absent by default**: with no DSN the reporter is inert, which is the
     /// correct behaviour for a fork or a fresh clone.
+    ///
+    /// Validated rather than merely non-empty, because of a trap that costs you a
+    /// release to notice: **xcconfig treats `//` as a comment**, so a DSN written
+    /// literally is silently truncated to `https:`. That is non-empty, so the old
+    /// check passed it straight to `SentrySDK.start`, which rejects it — leaving
+    /// an app that looks instrumented and reports nothing. A malformed DSN now
+    /// no-ops loudly instead. (`Signing.local.xcconfig` uses `$(SLASH)` to avoid
+    /// producing the literal `//` in the first place.)
     static var dsn: String? {
         guard let raw = Bundle.main.infoDictionary?["SentryDSN"] as? String else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? nil : trimmed
+        guard !trimmed.isEmpty else { return nil }
+        guard isWellFormed(trimmed) else {
+            Log.diagnostics.error(
+                "SentryDSN is malformed — crash reporting stays off. If it looks truncated to \"https:\", xcconfig ate the // as a comment.")
+            return nil
+        }
+        return trimmed
+    }
+
+    /// A Sentry DSN is `<scheme>://<publicKey>@<host>/<projectId>`.
+    static func isWellFormed(_ dsn: String) -> Bool {
+        guard let url = URLComponents(string: dsn),
+              let scheme = url.scheme, scheme == "https" || scheme == "http",
+              let user = url.user, !user.isEmpty,
+              let host = url.host, host.contains("."),
+              !url.path.isEmpty, url.path != "/"
+        else { return false }
+        return true
     }
 
     /// Start if — and only if — the user has not turned the operational stream

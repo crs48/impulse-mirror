@@ -36,6 +36,9 @@ Failure reports use a **fixed list of internal codes** (for example
 `review.digest_empty`), not free text, so a report is structurally incapable of
 carrying something you wrote.
 
+These reports are processed by **Sentry**, whose servers for our account are in the
+**United States**.
+
 This runs on a **legitimate interest** basis: an app that silently breaks is not a
 product we can honestly ship. You can turn it off at any time.
 
@@ -91,14 +94,15 @@ answer a question, we say so instead of publishing a thin number.
   **sets no cookies**, stores **nothing on your device**, builds **no personal
   profile**, and does **not** track you across other websites. Your IP address is
   used transiently to derive an approximate country and is **never stored**.
-- **Error reporting (Sentry, EU region).** If a page throws a JavaScript error, we
-  receive the technical details (what broke, the browser type, the page) so we can
-  fix it. We configure it to **scrub personal data**: no IP address, no email, no
-  cookies, and **no session recording / replay**.
+- **Error reporting (Sentry).** If a page throws a JavaScript error, we receive the
+  technical details (what broke, the browser type, the page) so we can fix it. We
+  configure it to **scrub personal data**: no IP address, no email, no cookies, and
+  **no session recording / replay**.
 
-Both run **only on this website**, both keep data in the **EU**, and neither sells
-or shares your data. Because nothing is stored on or read from your device, **there
-is no cookie banner** — there is nothing to consent to.
+Both run **only on this website** and neither sells or shares your data. Plausible
+processes data in the **EU**; Sentry, for our account, processes it in the **United
+States**. Because nothing is stored on or read from your device, **there is no
+cookie banner** — there is nothing to consent to.
 
 ## The server
 
