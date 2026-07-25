@@ -30,6 +30,10 @@ extension ReviewError: CustomStringConvertible {
 /// same shape, so which backend ships can be decided after the lab has shown
 /// whether the feature is any good.
 protocol ReviewWriter {
+    /// What lands in `StoredReview.writer`: "template", or the model id.
+    /// Recorded per generation because a review can fall back to the floor
+    /// mid-flight (0050), and a stored week must say who actually wrote it.
+    var name: String { get }
     /// Cheap, side-effect-free, re-checked every generation.
     var isAvailable: Bool { get }
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview
@@ -40,6 +44,7 @@ protocol ReviewWriter {
 /// along as an unmarked card in every lab session, and if it ever wins blind,
 /// that is the 0038 "don't ship AI" decision gate firing.
 struct TemplateWriter: ReviewWriter {
+    var name: String { "template" }
     var isAvailable: Bool { true }
 
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {

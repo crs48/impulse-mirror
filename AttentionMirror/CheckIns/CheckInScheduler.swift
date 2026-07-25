@@ -91,12 +91,18 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
             }
             return
         }
-        // 0045 — the Sunday "your week is ready" notification: make sure the
-        // closed week generated, then open the wrapped cover.
+        // 0045 — the "your week is ready" notification. An announced review
+        // (0050) names its week and is already on disk, so the tap is a
+        // presentation with no await in it; the backstop names no week, so
+        // generation still happens here and `present(weekEnding:)` falls back
+        // to the newest stored review.
         if info["weeklyReview"] != nil {
+            let weekEnding = info["weekEnding"] as? String
             await Task { @MainActor in
-                await WeeklyReviewCoordinator.generateIfDue(ctx: AppDatabase.shared.context)
-                WrappedReviewRouter.shared.presentLatest()
+                if weekEnding == nil || ReviewStore.shared.review(for: weekEnding!) == nil {
+                    await WeeklyReviewCoordinator.generateIfDue(ctx: AppDatabase.shared.context)
+                }
+                WrappedReviewRouter.shared.present(weekEnding: weekEnding)
             }.value
             return
         }
