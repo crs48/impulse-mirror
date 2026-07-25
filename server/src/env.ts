@@ -15,6 +15,11 @@ const schema = z.object({
   ALERT_WEBHOOK: z.string().url().optional(),
   ISSUANCE_ALERT_THRESHOLD: z.coerce.number().int().positive().default(200),
   PORT: z.coerce.number().int().positive().default(3000),
+  // 0052 — Sentry, optional. Absent means the desk reports nothing, which is the
+  // right default for a fork and for CI. Validated here so a typo fails at boot
+  // rather than silently disabling error reporting; the value is *consumed* in
+  // src/instrument.ts, which must run before this module (see the --import flag).
+  SENTRY_DSN: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof schema>;
