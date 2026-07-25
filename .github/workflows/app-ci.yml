@@ -1,0 +1,117 @@
+name: App CI
+
+# Builds and tests the iOS and macOS apps on every PR (0051).
+#
+# Why this exists: eight test targets had lived in the repo with nothing running
+# them, which makes "add a regression test" a nearly empty ritual. Three real bugs
+# in the 0052 branch were caught only by a hand-run local build — a shadowed
+# SwiftData model, a Sentry API that moved in 9.x, and a migration missing from the
+# drizzle journal. This workflow is the thing that would have caught them.
+#
+# It is also the only place the **packaged** build gets verified: Sentry Cocoa ships
+# its framework as binary xcframework artifacts, and some developer machines cannot
+# fetch them (see 0052's build caveat). A clean runner can, so CI is the source of
+# truth for "does it compile with the SDKs in".
+
+# Paths are duplicated rather than shared with a YAML anchor: GitHub Actions does
+# not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
+# would run a 20-minute macOS job on every docs commit.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AttentionMirror/**"
+      - "AttentionMirrorMac/**"
+      - "AttentionMirrorShare/**"
+      - "AttentionMirrorWebExt/**"
+      - "HarnessWidget/**"
+      - "AttentionMirrorTests/**"
+      - "project.yml"
+      - "Signing.xcconfig"
+      - ".github/workflows/app-ci.yml"
+  pull_request:
+    paths:
+      - "AttentionMirror/**"
+      - "AttentionMirrorMac/**"
+      - "AttentionMirrorShare/**"
+      - "AttentionMirrorWebExt/**"
+      - "HarnessWidget/**"
+      - "AttentionMirrorTests/**"
+      - "project.yml"
+      - "Signing.xcconfig"
+      - ".github/workflows/app-ci.yml"
+
+concurrency:
+  # A new push supersedes an in-flight run: macOS runner minutes are ~10x Linux.
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pin to the newest installed Xcode rather than the runner image default,
+      # which lags. The app uses iOS 26 APIs behind availability guards, and a
+      # guarded call still needs the symbol to exist at compile time.
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $latest"
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
+      # Installed explicitly rather than relying on the runner image: both are
+      # sometimes present, and a missing one fails late and cryptically.
+      - name: Install XcodeGen and xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      # scripts/gen.sh, not bare xcodegen: it also renders the entitlements from
+      # their templates with the resolved App Group (0036). Bare generate leaves
+      # them missing and the build fails confusingly.
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      # Cached separately from the build so a red test run doesn't re-download
+      # Sentry's xcframeworks next time.
+      - name: Cache SPM packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Resolve packages
+        run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          # Any available iPhone; the tests are logic-only and device-agnostic.
+          udid=$(xcrun simctl list devices available --json \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "Using simulator $udid"
+
+      - name: Test (iOS)
+        run: |
+          set -o pipefail
+          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO test | xcbeautify || {
+              echo "::error::iOS tests failed"; exit 1;
+            }
+
+      # The Mac app shares ~all of AttentionMirror/ but compiles under a different
+      # module name and platform, which has broken things the iOS build could not
+      # see (0034). Build only — the test bundle is iOS.
+      - name: Build (macOS)
+        run: |
+          set -o pipefail
+          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO build | xcbeautify || {
+              echo "::error::macOS build failed"; exit 1;
+            }

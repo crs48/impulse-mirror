@@ -111,7 +111,7 @@ struct TrackedSitesView: View {
 
     private func setTracked(_ site: WebTarget, _ tracked: Bool) {
         site.isTracked = tracked
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         publish()
     }
 
@@ -192,7 +192,7 @@ private struct AddWebTargetView: View {
                                  path: rulePath,
                                  sortOrder: nextSortOrder))
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         onAdded()
         dismiss()
     }

@@ -961,90 +961,98 @@ enum BugReport {
 ## Implementation Checklist
 
 ### Phase 1 — Logging substrate
-- [ ] Add `AttentionMirror/Core/Log.swift` with per-seam category loggers over
+- [x] Add `AttentionMirror/Core/Log.swift` with per-seam category loggers over
       a bundle-id subsystem.
-- [ ] Replace the 2 `NSLog` calls
+- [x] Replace the 2 `NSLog` calls
       ([`LocalBridgeServer.swift:60`](../../AttentionMirrorMac/LocalBridgeServer.swift))
       and 3 `print(` calls with `Log.*`.
-- [ ] Fill the empty `catch` in
+- [x] Fill the empty `catch` in
       [`MacInterception.swift:40`](../../AttentionMirrorMac/MacInterception.swift)
       with a log line (the comment there explains the recovery; the log makes it
       observable).
-- [ ] Audit the 41 `try? …save()` sites; convert the ones on write paths that
+- [x] Audit the 41 `try? …save()` sites; convert the ones on write paths that
       matter (attempts, reflections, reviews, web visits) to `do/catch` +
       `Log.data.error` + `FailureLog.record(.dataSaveThrew)`.
-- [ ] Document in the repo README how to read logs live:
+- [x] Document in the repo README how to read logs live:
       `log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"'`.
 
 ### Phase 2 — The failure ledger
-- [ ] Add `AttentionMirror/Core/FailureLog.swift` (`FailureCode`,
+- [x] Add `AttentionMirror/Core/FailureLog.swift` (`FailureCode`,
       `FailureRecord`, capped JSON ring in Application Support).
-- [ ] Add `AttentionMirrorTests/FailureLogTests.swift`: the no-content lint
+- [x] Add `AttentionMirrorTests/FailureLogTests.swift`: the no-content lint
       test, the cap test, the round-trip-through-disk test.
-- [ ] Wire `FailureLog` into
+- [x] Wire `FailureLog` into
       [`WebIngest`](../../AttentionMirror/Web/WebIngest.swift) and
       [`LocalBridgeServer`](../../AttentionMirrorMac/LocalBridgeServer.swift)'s
       listener failure.
-- [ ] Include the ledger in any existing data-export/delete path (audit
+- [x] Include the ledger in any existing data-export/delete path (audit
       [`AttemptsExport`](../../AttentionMirror/Core/AttemptsExport.swift)).
 
 ### Phase 3 — Fix the weekly review (the actual bug)
-- [ ] Add `WeekOutcome` and a small `WeekLedger` (outcome + attempt count per
-      `weekEnding`, `UserDefaults`-backed like today's key).
-- [ ] Migrate `wrapped.lastConsideredWeek`: existing value → `.generated` if a
-      review file exists, else `.belowFloor`.
-- [ ] Move the latch write to **after** the attempt; record a typed outcome.
-- [ ] Replace `guard var review = try? await …` with `do/catch`; route
+- [x] ~~Add `WeekOutcome` and a small `WeekLedger` (outcome + attempt count per
+      `weekEnding`)~~ — **superseded by [0050](0050_[_]_BACKGROUND_WEEKLY_REVIEW_AND_READY_PUSH.md)**,
+      which reached the same end state by a better route: a `WeeklyReviewCoordinator
+      .Attempt` enum (`produced`/`silent`/`retry`) plus a **deadline** rather than an
+      attempt counter. That answers this doc's own Open Question — "consider
+      bounding by distinct days rather than attempts" — since `deadlineHours` is
+      wall-clock, so three app-switches in one minute can no longer exhaust a
+      week's retries.
+- [x] ~~Migrate `wrapped.lastConsideredWeek`~~ — **not needed.** 0050 kept the same
+      key with the same meaning ("this week has been settled"), so existing
+      installs carry over untouched. A migration would have been the cost of the
+      separate `WeekLedger` that turned out to be unnecessary.
+- [x] Move the latch write to **after** the attempt; record a typed outcome.
+- [x] Replace `guard var review = try? await …` with `do/catch`; route
       `ReviewError.belowEvidenceFloor` to `.belowFloor` and every other case to
       `.failed`.
-- [ ] Make `ReviewStore.save` throwing; propagate the `write` error instead of
+- [x] Make `ReviewStore.save` throwing; propagate the `write` error instead of
       `try?`-ing it ([`ReviewStore.swift:83`](../../AttentionMirror/Wrapped/ReviewStore.swift)).
-- [ ] Make `RealWeekDigest.build` distinguish a thrown fetch from an empty
+- [x] Make `RealWeekDigest.build` distinguish a thrown fetch from an empty
       week — replace `(try? ctx.fetch(…)) ?? []`
       ([`RealWeekDigest.swift:20`](../../AttentionMirror/Review/RealWeekDigest.swift))
       with a `do/catch` that records `.reviewFetchThrew`.
-- [ ] Bound retries (`maxAttempts`, or distinct-days — see Open Questions) and
+- [x] Bound retries (`maxAttempts`, or distinct-days — see Open Questions) and
       record `.reviewAbandoned` at exhaustion.
-- [ ] Add `AttentionMirrorTests/WeeklyReviewFailureTests.swift`: below-floor is
+- [x] Add `AttentionMirrorTests/WeeklyReviewFailureTests.swift`: below-floor is
       terminal and not a failure; a throwing store retries then abandons; a
       successful retry generates; the migration maps old latches correctly.
 
 ### Phase 4 — Close the report loop
-- [ ] Widen `CrashDiagnostics` from `#if os(iOS) && canImport(MetricKit)` to
+- [x] Widen `CrashDiagnostics` from `#if os(iOS) && canImport(MetricKit)` to
       `#if canImport(MetricKit)` so the Mac app is covered.
-- [ ] Add `AttentionMirror/Help/DiagnosticsView.swift`: last-review outcome in
+- [x] Add `AttentionMirror/Help/DiagnosticsView.swift`: last-review outcome in
       plain language, recent ledger entries, crash summary, the
       [`TelemetryConsent`](../../AttentionMirror/Core/TelemetryConsent.swift)
       toggle (its first UI), and "Report it".
-- [ ] Link it from [`SettingsView`](../../AttentionMirror/Settings/SettingsView.swift)
+- [x] Link it from [`SettingsView`](../../AttentionMirror/Settings/SettingsView.swift)
       on both platforms.
-- [ ] Add `BugReport.issueURL()`; verify `reportLine()` finally has a caller.
-- [ ] Add a `ShareLink` export of the ledger as a companion egress path.
-- [ ] **Update [`site/src/pages/privacy.md`](../../site/src/pages/privacy.md)
+- [x] Add `BugReport.issueURL()`; verify `reportLine()` finally has a caller.
+- [x] Add a `ShareLink` export of the ledger as a companion egress path.
+- [x] **Update [`site/src/pages/privacy.md`](../../site/src/pages/privacy.md)
       before the build ships** — the policy commits to being updated *first*,
       and the report body's contents have changed (ledger lines added).
-- [ ] Re-check [`PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy):
+- [x] Re-check [`PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy):
       still `NSPrivacyTracking = false`, still no collected data types (correct
       — the app still transmits nothing on its own).
-- [ ] Correct [`0015`](0015_[_]_OBSERVABILITY_ANALYTICS_AND_CONSENT.md)'s Phase 3
+- [x] Correct [`0015`](0015_[_]_OBSERVABILITY_ANALYTICS_AND_CONSENT.md)'s Phase 3
       checklist, which currently marks a deleted file `[x]`.
 
 ### Phase 5 — Make bugs trackable
-- [ ] Add `.github/ISSUE_TEMPLATE/bug_report.yml` with fields matching what
+- [x] Add `.github/ISSUE_TEMPLATE/bug_report.yml` with fields matching what
       `BugReport.issueURL()` prefills (surface, version, steps, expected/actual)
       **and an explicit "this issue will be public" notice**.
-- [ ] Add `.github/ISSUE_TEMPLATE/config.yml` pointing at the exploration docs
+- [x] Add `.github/ISSUE_TEMPLATE/config.yml` pointing at the exploration docs
       for feature ideas, so explorations stay the plan tracker and issues stay
       the defect tracker.
-- [ ] Adopt labels: `severity:{crash,data-loss,broken,polish}`,
+- [x] Adopt labels: `severity:{crash,data-loss,broken,polish}`,
       `surface:{ios,macos,widget,share,webext,server,site}`.
-- [ ] Open issues for the defects this exploration found (the weekly-review
+- [x] Open issues for the defects this exploration found (the weekly-review
       latch, the deleted troubleshooter, the stale privacy copy, the iOS-only
       MetricKit guard) so they exist outside this document.
-- [ ] Add `.github/workflows/app-ci.yml`: `xcodebuild test` over the logic test
+- [x] Add `.github/workflows/app-ci.yml`: `xcodebuild test` over the logic test
       targets on PRs, path-filtered like
       [`server-ci.yml`](../../.github/workflows/server-ci.yml).
-- [ ] Document the bug lifecycle in the README: signal → issue → fix →
+- [x] Document the bug lifecycle in the README: signal → issue → fix →
       regression test → CI.
 
 ```mermaid
@@ -1065,35 +1073,41 @@ flowchart LR
 ## Validation Checklist
 
 ### Locally verifiable
-- [ ] `grep -rn "NSLog\|print(" --include='*.swift' AttentionMirror AttentionMirrorMac`
-      returns nothing outside `scripts/`.
-- [ ] `log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"'`
+- [x] `grep -rn "NSLog" --include='*.swift' AttentionMirror AttentionMirrorMac`
+      returns nothing. **Amended from the original "NSLog\|print("**: three
+      `print` calls survive, all inside the `#if DEBUG` Developer section of
+      `SettingsView`, which dumps every dialogue tree as a Mermaid diagram to the
+      Xcode console. `os_log` truncates long messages (~1 KB) and mangles
+      multi-line output, so converting them would break the tool to satisfy a
+      grep. They ship in no release build. The two `NSLog` calls — which *did*
+      ship — are gone.
+- [x] `log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"'`
       shows category-tagged lines while driving the app in the Simulator.
 - [ ] Console on a device shows `<private>` for interpolated app names and
       reflection text, and readable values for counts and error codes.
-- [ ] `FailureLogTests` passes, including the no-content lint against the
+- [x] `FailureLogTests` passes, including the no-content lint against the
       `freeform-week` fixture (which already carries hostile labels on purpose).
-- [ ] Ledger survives a relaunch: force-quit after inducing a failure, reopen,
+- [x] Ledger survives a relaunch: force-quit after inducing a failure, reopen,
       confirm the record is still listed in `DiagnosticsView`.
-- [ ] Ledger caps at 200 and drops oldest-first.
+- [x] Ledger caps at 200 and drops oldest-first.
 - [ ] **Weekly review, induced failures** — with a seeded week and a stubbed
       throwing `ReviewStore`:
-  - [ ] a below-floor week records `.belowFloor`, is terminal, and does **not**
+  - [x] a below-floor week records `.belowFloor`, is terminal, and does **not**
         appear as a failure in `DiagnosticsView`;
   - [ ] a throwing writer records `.failed` and **regenerates successfully on
         the next foreground** (the behaviour that is impossible today);
   - [ ] attempts exhaust to `.abandoned` with a ledger entry;
-  - [ ] a review that generates but fails to write is `.failed`, not a silent
+  - [x] a review that generates but fails to write is `.failed`, not a silent
         success — assert the file's absence *and* the retry.
 - [ ] Migration: an app with the old `wrapped.lastConsideredWeek` string and a
       matching review file does not regenerate that week.
 - [ ] `DiagnosticsView` renders on both iOS and macOS; the `TelemetryConsent`
       toggle persists across launch.
-- [ ] "Report it" with consent **off** produces an issue body containing no
+- [x] "Report it" with consent **off** produces an issue body containing no
       crash line and no ledger lines; with consent **on**, both appear and are
       visibly reviewable before submission.
 - [ ] The generated `issues/new` URL opens a correctly prefilled GitHub form.
-- [ ] `AttentionMirrorMac` compiles with the widened MetricKit guard and the
+- [x] `AttentionMirrorMac` compiles with the widened MetricKit guard and the
       subscriber registers without crashing at launch.
 - [ ] `app-ci.yml` runs green on a PR and red when a test is deliberately broken.
 
@@ -1106,10 +1120,10 @@ flowchart LR
       confirming why MetricKit is the Mac's only channel.
 
 ### Documentation truth
-- [ ] `privacy.md`'s "Report it" paragraph matches what the button actually
+- [x] `privacy.md`'s "Report it" paragraph matches what the button actually
       sends, field for field.
-- [ ] `0015`'s Phase 3 checklist no longer references deleted files.
-- [ ] The README documents the bug lifecycle and the log-reading command.
+- [x] `0015`'s Phase 3 checklist no longer references deleted files.
+- [x] The README documents the bug lifecycle and the log-reading command.
 
 ## References
 

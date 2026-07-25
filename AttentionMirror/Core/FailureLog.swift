@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// A failure code: a **closed vocabulary** of dotted identifiers, so the ledger
 /// is greppable, aggregatable, and structurally incapable of carrying content.
@@ -119,5 +120,32 @@ final class FailureLog {
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd HH:mm"
         return df.string(from: date)
+    }
+}
+
+extension ModelContext {
+    /// `save()`, recording a failure code instead of discarding the error (0051).
+    ///
+    /// This replaces `try? ctx.save()` on the write paths that matter — a
+    /// reflection, an attempt's outcome, a journal entry, a tracked target. The
+    /// app's dominant error-handling idiom was *discard*, which meant it could not
+    /// tell you whether it had persisted your reflection, and no mechanism existed
+    /// by which it ever could.
+    ///
+    /// Deliberately non-throwing: these call sites are SwiftUI actions where there
+    /// is nothing useful to do about a failed save in the moment, and making them
+    /// all `throws` would just relocate the `try?`. What changes is that the
+    /// failure is now *knowable* — in the ledger, in the diagnostics screen, and in
+    /// a bug report.
+    ///
+    /// `site` is a source identifier (`#function`), never user content.
+    @MainActor
+    func saveRecordingFailure(_ site: String = #function) {
+        do {
+            try save()
+        } catch {
+            Log.data.error("save failed at \(site, privacy: .public)")
+            FailureLog.shared.record(.dataSaveThrew, detail: site)
+        }
     }
 }

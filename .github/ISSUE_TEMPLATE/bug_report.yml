@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in the app or on the site is broken.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue will be public.** Please don't paste anything you'd rather
+        keep private — the apps you track, what you reflected on, or a screenshot
+        showing either. We never need that to fix a bug.
+
+        If you got here from **Settings → Diagnostics & Data → Report a problem**,
+        the sections below are already filled in. Read them before you send, and
+        delete anything you'd rather not share.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      placeholder: The weekly review never appeared on Monday.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Even a rough sequence helps. "It just happened" is a fine answer.
+      placeholder: |
+        1. Opened the app on Monday morning
+        2. Tapped the home banner
+        3. Nothing there
+    validations:
+      required: false
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where?
+      options:
+        - iPhone app
+        - Mac app
+        - Safari extension
+        - Chrome / Arc / Edge extension
+        - Share sheet
+        - Widget
+        - Website
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings → the version line at the bottom, or leave blank.
+      placeholder: 0.1.0 (2)
+    validations:
+      required: false
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Prefilled by "Report a problem" when you have diagnostics turned on:
+        the app version, your OS major version, and a fixed list of internal
+        failure codes. Never anything you wrote.
+      render: text
+    validations:
+      required: false

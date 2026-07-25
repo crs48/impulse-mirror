@@ -51,17 +51,28 @@ final class ReviewStore {
         reviews.first { $0.weekEnding < weekEnding }?.review.headline
     }
 
-    func save(_ review: StoredReview) {
+    /// Persist a week. **Throws** (0051): the pre-0051 `write` swallowed its error,
+    /// so a review could be generated correctly, fail to reach disk, and be lost
+    /// permanently — the caller had latched the week either way. The generation
+    /// path now treats a failed write as a retryable failure.
+    func save(_ review: StoredReview) throws {
         reviews.removeAll { $0.weekEnding == review.weekEnding }
         reviews.append(review)
         reviews.sort { $0.weekEnding > $1.weekEnding }
-        write(review)
+        try write(review)
     }
 
+    /// Marking a week read is not worth failing a UI interaction over: the review
+    /// itself is already safe on disk, and the worst case is the "unviewed" dot
+    /// reappearing. Recorded rather than thrown.
     func markViewed(_ weekEnding: String) {
         guard var stored = review(for: weekEnding), stored.viewedAt == nil else { return }
         stored.viewedAt = Date()
-        save(stored)
+        do {
+            try save(stored)
+        } catch {
+            FailureLog.shared.record(.reviewSaveThrew, detail: "markViewed")
+        }
     }
 
     // MARK: - Files
@@ -80,10 +91,10 @@ final class ReviewStore {
             .sorted { $0.weekEnding > $1.weekEnding }
     }
 
-    private func write(_ review: StoredReview) {
+    private func write(_ review: StoredReview) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
-        try? encoder.encode(review).write(to: url(for: review.weekEnding),
-                                          options: .atomic)
+        try encoder.encode(review).write(to: url(for: review.weekEnding),
+                                         options: .atomic)
     }
 }

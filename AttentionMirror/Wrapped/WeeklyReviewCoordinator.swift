@@ -125,8 +125,19 @@ enum WeeklyReviewCoordinator {
         inFlight.insert(weekEnding)
         defer { inFlight.remove(weekEnding) }
 
-        guard var digest = RealWeekDigest.build(ctx: ctx, now: close) else {
+        // A `nil` digest is genuinely "no reaches this week" — terminal and correct.
+        // A *throw* is the store failing, which must not spend the week (0051).
+        let built: WeeklyDigest?
+        do {
+            built = try RealWeekDigest.build(ctx: ctx, now: close)
+        } catch {
+            FailureLog.shared.record(.reviewFetchThrew, detail: weekEnding)
+            Log.review.error("week \(weekEnding, privacy: .public): digest fetch threw")
+            return nil                      // latch untouched — the next wake retries
+        }
+        guard var digest = built else {
             latch(weekEnding, defaults)     // no reaches at all: terminal, silent
+            FailureLog.shared.record(.reviewDigestEmpty, detail: weekEnding)
             return nil
         }
         digest.lastHeadline = store.headlineBefore(weekEnding)   // 0042's guard, wired
@@ -138,7 +149,6 @@ enum WeeklyReviewCoordinator {
             latch(weekEnding, defaults)
             return nil
         case .produced(var review, let writerName):
-            latch(weekEnding, defaults)
             // Model copy where the writer supplied it, template copy in every
             // other slot, so the carousel never renders a hole (0045).
             let deck = CardDeck.build(digest: digest, review: review)
@@ -147,7 +157,18 @@ enum WeeklyReviewCoordinator {
 
             let stored = StoredReview(weekEnding: weekEnding, generatedAt: Date(),
                                       writer: writerName, digest: digest, review: review)
-            store.save(stored)
+            // Latch only once the review is safely on disk (0051). A generated
+            // review that fails to write and latches anyway is the worst outcome
+            // available: the week is spent and the artifact is gone. A failed
+            // write is retryable, exactly like a failed generation.
+            do {
+                try store.save(stored)
+            } catch {
+                FailureLog.shared.record(.reviewSaveThrew, detail: weekEnding)
+                Log.review.error("week \(weekEnding, privacy: .public) generated but not saved")
+                return nil                  // latch untouched — the next wake retries
+            }
+            latch(weekEnding, defaults)
             // 0052 — the research tally, only on this path. A `.retry` or `.silent`
             // week must never be contributed: the corpus should not contain a week
             // the user never saw a review for. Strictly downstream of the save, so

@@ -1,0 +1,15 @@
+# Issues are for **defects**. Ideas and designs go through the exploration docs
+# (0051): docs/explorations/ is a plan tracker with a different lifecycle — an
+# exploration is checked off when its recommendations ship, whereas a bug is closed
+# when it stops happening. Conflating them is why bugs previously had nowhere to go.
+blank_issues_enabled: true
+contact_links:
+  - name: Feature idea or design question
+    url: https://github.com/crs48/attention-mirror/tree/main/docs/explorations
+    about: >-
+      Ideas live as numbered exploration docs, not issues. Read a few to see the
+      shape, then open a discussion or a PR adding one.
+  - name: Privacy question
+    url: https://github.com/crs48/attention-mirror/blob/main/site/src/pages/privacy.md
+    about: >-
+      What the app sends, what it never sends, and how to turn each stream off.

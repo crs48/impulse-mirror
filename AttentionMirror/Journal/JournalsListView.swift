@@ -66,6 +66,6 @@ struct JournalsListView: View {
             JournalStore.deleteFile(for: entry)
             ctx.delete(entry)
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 }

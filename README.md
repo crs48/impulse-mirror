@@ -172,9 +172,67 @@ The data models carry unused seam fields (`isSensitive`, `isPro`,
 
 ## Privacy
 
-Local-first by design: your data stays on your device — no account, no backend,
-no analytics leaving the phone. Export your attempts to JSON from the home
-screen's **Export data** button.
+Local-first by design: **what you write stays on your device** — no account, and
+your reflections, reasons, and journal entries are never transmitted. Export your
+attempts to JSON from the home screen's **Export data** button.
+
+Three things the app *can* send, each with its own switch in **Settings →
+Diagnostics & Data** (0052):
+
+| Stream | Default | What it sends |
+|---|---|---|
+| Crash and error reports | on | What broke and where, plus a fixed list of internal failure codes |
+| Anonymous usage counts | on | Counts of fixed event names — never free text |
+| Research tally | **off** | One weekly tally: app code + reason code + hour, with **no identifier at all** |
+
+None of them ever carries a word you wrote. Full detail — including what
+withdrawing consent can and cannot do — is in
+[`site/src/pages/privacy.md`](site/src/pages/privacy.md), and the research
+stream's methodology and publication gate are in
+[`docs/RESEARCH_METHODOLOGY.md`](docs/RESEARCH_METHODOLOGY.md).
+
+## Debugging and bug tracking
+
+**Read the logs live.** Every seam logs through `Log` (`AttentionMirror/Core/Log.swift`)
+over one subsystem, one category per seam:
+
+```bash
+log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"' --style compact
+```
+
+Interpolated values default to **private** in `os.Logger` — so forgetting an
+annotation redacts rather than leaks, which is the failure mode you want. Today
+**no log line interpolates user content at all**: every interpolation in the app
+is explicitly `.public` and carries only a count, a failure code, a version, an
+ISO week, or an enum case. Keep it that way. If you ever do need to log something
+of the user's, leave it unannotated so it renders as `<private>` on their device
+and in full only under a debugger.
+
+**Silent failures.** Anything that fails without crashing is recorded as a
+`FailureCode` in a durable on-device ledger
+(`AttentionMirror/Core/FailureLog.swift`), visible in **Settings → Diagnostics &
+Data**. This exists because `OSLogStore` from a sandboxed app can only read the
+*current* launch — a review that failed on Sunday is unreadable by Monday, so
+anything that must survive a relaunch has to be written by us. Use
+`ctx.saveRecordingFailure()` rather than `try? ctx.save()` on write paths that
+matter.
+
+**The bug lifecycle** (0051):
+
+```
+signal → GitHub issue → reproduce → fix → regression test → app-ci.yml
+```
+
+- **Signal**: a crash report, a ledger entry, a user tapping *Report a problem*,
+  or something you noticed.
+- **Issue**: `.github/ISSUE_TEMPLATE/bug_report.yml`, labelled
+  `severity:{crash,data-loss,broken,polish}` and `surface:{ios,macos,widget,share,webext,server,site}`.
+  Issues are for **defects**; ideas go through `docs/explorations/`, which is a
+  plan tracker with a different lifecycle.
+- **Fix**: the commit says `Fixes #N`, so the defect and the change are linked.
+- **Regression test**: in `AttentionMirrorTests/`, re-run forever by
+  [`app-ci.yml`](.github/workflows/app-ci.yml) — which is also the only place the
+  build gets verified with the Sentry/TelemetryDeck packages resolved.
 
 ## Landing page
 
