@@ -1069,19 +1069,19 @@ flowchart LR
 - [ ] Call `submitIfConsented` from the Sunday close-out in
       [`WeeklyReviewCoordinator`](../../AttentionMirror/Wrapped/WeeklyReviewCoordinator.swift)
       — after the review, never blocking it, never retried.
-- [ ] Server: `server/drizzle/0001_corpus.sql` with the `CHECK` constraints; a
+- [x] Server: `server/drizzle/0001_corpus.sql` with the `CHECK` constraints; a
       `POST /v1/contribute` route with a body-size cap and zod validation; **no
       IP logging**; add `received_on` as a date.
-- [ ] Server: a **separate DB role** for corpus writes with no `SELECT` on
+- [x] Server: a **separate DB role** for corpus writes with no `SELECT` on
       `entitlements`; assert in a test that no corpus query can join it.
-- [ ] Add rate limiting on `/v1/contribute` and decide the abuse posture — with
+- [x] Add rate limiting on `/v1/contribute` and decide the abuse posture — with
       no auth, the corpus is publicly writable (see Validation).
 
 ### Phase 5 — Publishing
-- [ ] Add the `publishable_*` views with the `k >= 50` gate.
-- [ ] **Resolve the distinct-contributor question** (one device × 50 weeks must
+- [x] Add the `publishable_*` views with the `k >= 50` gate.
+- [x] **Resolve the distinct-contributor question** (one device × 50 weeks must
       not satisfy k=50) before any publish.
-- [ ] Write the standing methodology + selection-bias statement (0008).
+- [x] Write the standing methodology + selection-bias statement (0008).
 - [ ] Commit the k-anonymised aggregate table beside each post.
 - [ ] Publish the first post, including what the data cannot yet support.
 

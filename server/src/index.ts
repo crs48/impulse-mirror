@@ -9,6 +9,8 @@ import { makeAppleVerifier } from "./apple.js";
 import { makeOpenRouterClient } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
 import { issueKey, pruneLapsed, type Deps } from "./desk.js";
+import { makeCorpus, payloadSchema } from "./corpus.js";
+import { makeRateLimiter } from "./ratelimit.js";
 
 /// The entitlement desk (0044). Verifies subscription proofs and mints capped
 /// weekly keys; review content flows device → OpenRouter directly and never
@@ -25,6 +27,25 @@ const deps: Deps = {
   ledger,
   env,
 };
+
+const corpus = makeCorpus(db);
+// 0052 — 20 contributions per caller per hour. A legitimate client sends ONE per
+// week, so this is orders of magnitude above honest use and still bounds a flood.
+const corpusLimiter = makeRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
+let corpusAccepted = 0;
+let corpusRejected = 0;
+
+/// The client address, for rate limiting only — hashed with a per-boot salt inside
+/// the limiter and never logged. Behind Railway's proxy the socket address is the
+/// proxy, so the leftmost `x-forwarded-for` hop is the real caller.
+function clientIp(req: Request, forwardedFor: string | undefined): string | undefined {
+  const hop = forwardedFor?.split(",")[0]?.trim();
+  if (hop) return hop;
+  // Node's server exposes the socket address on the raw request in Hono's adapter;
+  // absent it, everyone shares one bucket, which fails closed rather than open.
+  return (req as unknown as { socket?: { remoteAddress?: string } }).socket
+    ?.remoteAddress;
+}
 
 let issuedToday = 0;
 async function alert(message: string) {
@@ -72,6 +93,53 @@ for (const path of ["/v1/key", "/v1/rotate"]) {
   });
 }
 
+// POST /v1/contribute — the anonymous weekly research tally (0052).
+//
+// Unauthenticated by design: requiring a credential would mean issuing one, and an
+// issued credential is an identifier. The consequences are accepted deliberately —
+// the corpus is publicly writable, so the real defences are the closed-vocabulary
+// CHECK constraints, the k-anonymity publish gate, and the rate limiter below.
+//
+// This handler logs NOTHING about the request. No IP, no user agent, no body — not
+// even on error, where a careless `log.error({ body })` would undo the entire
+// design. Only counters and the parse outcome.
+app.post("/v1/contribute", async (c) => {
+  if (!corpusLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    corpusRejected += 1;
+    return c.json({ error: "rate_limited" }, 429);
+  }
+
+  // Cap the body before parsing: an unauthenticated route should not be a way to
+  // make us allocate. 256 KiB is ~100x a legitimate 2000-cell payload.
+  const raw = await c.req.text().catch(() => null);
+  if (raw == null || raw.length > 262_144) return c.json({ error: "bad_request" }, 400);
+
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+
+  const parsed = payloadSchema.safeParse(json);
+  if (!parsed.success) {
+    // The issue *paths* are safe (they name fields, not values); the messages
+    // could echo a rejected value, so only paths are logged.
+    log.info({ paths: parsed.error.issues.map((i) => i.path.join(".")) },
+      "contribution rejected");
+    return c.json({ error: "bad_request" }, 400);
+  }
+
+  try {
+    await corpus.record(parsed.data);
+    corpusAccepted += 1;
+    return c.json({ ok: true }, 202);
+  } catch (e) {
+    log.error({ err: String(e) }, "contribution insert failed");
+    return c.json({ error: "unavailable" }, 503);
+  }
+});
+
 app.post("/internal/prune", async (c) => {
   if (c.req.header("x-internal-token") !== env.INTERNAL_TOKEN) {
     return c.json({ error: "forbidden" }, 403);
@@ -90,8 +158,10 @@ cron.schedule(
       log.error({ err: String(e) }, "daily prune failed");
       return 0;
     });
-    log.info({ issuedToday, pruned }, "daily summary");
+    log.info({ issuedToday, pruned, corpusAccepted, corpusRejected }, "daily summary");
     issuedToday = 0;
+    corpusAccepted = 0;
+    corpusRejected = 0;
   },
   { timezone: "UTC" },
 );
