@@ -337,15 +337,15 @@ return lines.joined(separator: "\n")
 ## Implementation Checklist
 
 **Prompt**
-- [ ] `review-prompt-v9.txt`: v8 + the literal-first voice rule + the essay line protocol (lede, 3–5 `- ` lines, ≤14 words each, ≥1 quote line)
-- [ ] `ReviewPrompt.swift`: versions gain "v9", `current = "v9"`, doc comment entry
-- [ ] `ReviewTests` pins: v9 contains "Literal beats lyrical", "structured recap, not prose", "fourteen words or fewer"; deck contract and continuity lines intact; `current == "v9"`; v1–v8 byte-identical
+- [x] `review-prompt-v9.txt`: v8 + the literal-first voice rule + the essay line protocol (lede, 3–5 `- ` lines, ≤14 words each, ≥1 quote line)
+- [x] `ReviewPrompt.swift`: versions gain "v9", `current = "v9"`, doc comment entry
+- [x] `ReviewTests` pins: v9 contains "Literal beats lyrical", "structured recap, not prose", "fourteen words or fewer"; deck contract and continuity lines intact; `current == "v9"`; v1–v8 byte-identical
 
 **Rendering**
-- [ ] `EssayLines` parser (pure, in the Wrapped module) + unit tests: bullets, lede-only fallback, blank-line tolerance
-- [ ] `WrappedCardFace` `.essay` case renders lede row + bullet rows via `EssayLines`; captions without bullets render as today
-- [ ] `TemplateWriter.essay` emits the line protocol; template-floor deck preview shows the structured card
-- [ ] Share export sanity: the structured essay PNG renders identically to the on-screen card (same view, visual check in sim)
+- [x] `EssayLines` parser (pure, in the Wrapped module) + unit tests: bullets, lede-only fallback, blank-line tolerance
+- [x] `WrappedCardFace` `.essay` case renders lede row + bullet rows via `EssayLines`; captions without bullets render as today
+- [x] `TemplateWriter.essay` emits the line protocol; template-floor deck preview shows the structured card
+- [x] Share export sanity: the structured essay PNG renders identically to the on-screen card (same view, visual check in sim)
 
 **Lab validation (human)**
 - [ ] Saga run on v9: every essay card arrives in protocol shape (lede + bullets)
@@ -353,10 +353,10 @@ return lines.joined(separator: "\n")
 
 ## Validation Checklist
 
-- [ ] `EssayLines.parse` unit tests pass, including the no-bullets fallback (test)
-- [ ] Prompt pin tests pass; v1–v8 files byte-identical (test)
-- [ ] Template deck preview shows a structured essay card offline, no key needed (sim)
-- [ ] A v8-era stored deck still renders its paragraph essay unchanged (sim or test via parse fallback)
+- [x] `EssayLines.parse` unit tests pass, including the no-bullets fallback (test)
+- [x] Prompt pin tests pass; v1–v8 files byte-identical (test)
+- [x] Template deck preview shows a structured essay card offline, no key needed (sim)
+- [x] A v8-era stored deck still renders its paragraph essay unchanged (sim or test via parse fallback)
 - [ ] v9 saga essays: 100% in protocol shape, ≥1 verbatim quote line each (lab, manual)
 - [ ] Zero personification/epigram constructions in a full v9 saga run (lab, spot-read)
 - [ ] Blind Fresh/Human within one point of v8 (structure didn't kill the life) (lab session)

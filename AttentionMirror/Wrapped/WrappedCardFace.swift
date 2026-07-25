@@ -80,10 +80,30 @@ struct WrappedCardFace: View {
     @ViewBuilder private var content: some View {
         switch card.kind {
         case .essay:
-            Text(emphasizingNumbers(card.copy.caption))
-                .font(.system(.body, design: .rounded))
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
+            // 0048 — the line protocol: a lede row plus "- " bullet rows.
+            // Captions without bullet lines (stored v8-era decks, the
+            // paragraph arm) parse as one lede and render as before.
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(EssayLines.parse(card.copy.caption).enumerated()),
+                        id: \.offset) { _, line in
+                    switch line {
+                    case .lede(let text):
+                        Text(emphasizingNumbers(text))
+                            .font(.system(.body, design: .rounded).weight(.medium))
+                            .lineSpacing(4)
+                    case .bullet(let text):
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Text("\u{2022}")
+                                .font(.system(.callout, design: .rounded))
+                                .opacity(0.55)
+                            Text(emphasizingNumbers(text))
+                                .font(.system(.callout, design: .rounded))
+                                .lineSpacing(3)
+                        }
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         case .topApp:
             VStack(alignment: .leading, spacing: 10) {
                 if let app = card.entry.app {

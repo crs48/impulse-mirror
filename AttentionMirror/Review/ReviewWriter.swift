@@ -111,23 +111,20 @@ extension TemplateWriter {
         return (copy, CardComposer.archetype(for: digest))
     }
 
-    /// One screen of plain digest facts. Numbers verbatim, comparisons
-    /// pre-formatted, no adjectives the digest didn't earn.
+    /// The digest's facts in the essay line protocol (0048): the totals as
+    /// the lede, one plain fact per "- " bullet line. Numbers verbatim,
+    /// comparisons pre-formatted, no adjectives the digest didn't earn —
+    /// and the offline deck preview exercises the structured rendering.
     private static func essay(for digest: WeeklyDigest) -> String {
-        var lines: [String] = []
         let appCount = digest.apps.count
-        lines.append("You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times.")
-        for app in digest.apps.prefix(3) {
-            if let comparison = app.comparison {
-                lines.append("\(app.app): \(comparison).")
-            } else {
-                lines.append("\(app.app): \(app.reaches) reaches.")
-            }
+        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times."]
+        lines += digest.apps.prefix(3).map { app in
+            "- \(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
         }
         if digest.firstWeek {
-            lines.append("This is your first week in the mirror, so there is nothing to compare it to yet. Next week there will be.")
+            lines.append("- Your first week in the mirror. Next week has something to compare to.")
         }
-        return lines.joined(separator: " ")
+        return lines.joined(separator: "\n")
     }
 
     /// The first user line from the reflections that can carry a card on its
