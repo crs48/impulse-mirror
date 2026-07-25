@@ -3,6 +3,16 @@ import SwiftData
 import UserNotifications
 import Observation
 
+/// The SwiftData reach row, named unambiguously.
+///
+/// `WeeklyReviewCoordinator.Attempt` (the generation outcome) shadows the
+/// top-level `Attempt` @Model *inside* the enum's scope, so a `FetchDescriptor<
+/// Attempt>` written in there silently means the wrong type and fails to compile.
+/// Declared at file scope, where `Attempt` still resolves to the model — and not
+/// as `AttentionMirror.Attempt`, because the Mac target compiles these same
+/// sources under a different module name.
+private typealias ReachRow = Attempt
+
 /// The weekly close-out (0045, rescheduled by 0050). A week closes Sunday at
 /// 18:00 local. Several opportunistic wake sources race to generate the closed
 /// week — the background pre-warm (`BackgroundReviewTask`), the next
@@ -137,12 +147,44 @@ enum WeeklyReviewCoordinator {
             let stored = StoredReview(weekEnding: weekEnding, generatedAt: Date(),
                                       writer: writerName, digest: digest, review: review)
             store.save(stored)
+            // 0052 — the research tally, only on this path. A `.retry` or `.silent`
+            // week must never be contributed: the corpus should not contain a week
+            // the user never saw a review for. Strictly downstream of the save, so
+            // a corpus failure cannot cost the user their review.
+            await contributeIfConsented(ctx: ctx, close: close, defaults: defaults)
             return stored
         }
     }
 
     private static func latch(_ weekEnding: String, _ defaults: UserDefaults) {
         defaults.set(weekEnding, forKey: consideredKey)
+    }
+
+    /// Hand the closed week's reaches to the research contribution (0052).
+    ///
+    /// Fetches the attempts directly rather than reading them off the digest: the
+    /// digest carries *rendered prose* (`reachLog` rows, reflection transcripts),
+    /// and the payload must be built from typed rows so no rendered string can
+    /// reach it. Consent, redaction, and the once-per-week latch all live in
+    /// `ResearchContribution`.
+    @MainActor
+    private static func contributeIfConsented(ctx: ModelContext,
+                                              close: Date,
+                                              defaults: UserDefaults) async {
+        guard TelemetryConsent.shared.isEnabled(.research) else { return }
+        let weekStart = Calendar.current.date(byAdding: .day, value: -7, to: close)!
+        let attempts: [ReachRow]
+        do {
+            attempts = try ctx.fetch(FetchDescriptor<ReachRow>())
+        } catch {
+            FailureLog.shared.record(.dataFetchThrew, detail: "research")
+            return
+        }
+        let week = attempts.filter { $0.startedAt >= weekStart && $0.startedAt < close }
+        await ResearchContribution.submitIfConsented(
+            attempts: week,
+            week: ResearchPayload.isoWeek(close),
+            defaults: defaults)
     }
 
     /// Weeks with a generation in flight. The stored-review and latch checks
@@ -297,6 +339,9 @@ final class WrappedReviewRouter {
         ReviewStore.shared.markViewed(review.weekEnding)
         startCard = startAt
         presented = review
+        // 0052 — "is the weekly review ever actually opened?" is the product
+        // question 0045 could not answer. A count, with no week attached.
+        UsageAnalytics.shared.send(.weeklyReviewOpened)
     }
 
     /// The week a notification named, falling back to the newest stored review

@@ -1039,34 +1039,34 @@ flowchart LR
       "Not Linked to You", `NSPrivacyTracking` stays `false`.
 
 ### Phase 2 — Consent
-- [ ] Grow [`TelemetryConsent`](../../AttentionMirror/Core/TelemetryConsent.swift)
+- [x] Grow [`TelemetryConsent`](../../AttentionMirror/Core/TelemetryConsent.swift)
       to `TelemetryScope`-keyed storage, preserving the existing
       `telemetry.shareCrashDiagnostics` value as `.operational`.
-- [ ] Add the Settings section (its first UI ever) — three toggles, plain-language
+- [x] Add the Settings section (its first UI ever) — three toggles, plain-language
       copy, a link to the policy.
-- [ ] Add an onboarding disclosure for streams 1–2 (informative, opt-out).
-- [ ] Add the separate, explicit research ask — **not** in onboarding, **not**
+- [x] Add an onboarding disclosure for streams 1–2 (informative, opt-out).
+- [x] Add the separate, explicit research ask — **not** in onboarding, **not**
       pre-ticked, naming the categories collected and what withdrawal does.
-- [ ] Add "Stop contributing and delete local contribution state."
+- [x] Add "Stop contributing and delete local contribution state."
 
 ### Phase 3 — Stream 2, product
 - [ ] Add TelemetryDeck; configure with no custom user identifier.
-- [ ] Define a closed `AnalyticsEvent` enum — **no free-text parameters**; a
+- [x] Define a closed `AnalyticsEvent` enum — **no free-text parameters**; a
       test asserting every case's payload is `String`-free.
-- [ ] Instrument the flows worth knowing: onboarding completion, first target
+- [x] Instrument the flows worth knowing: onboarding completion, first target
       added, reflection completed, weekly review opened, card shared.
 - [ ] Declare **Product Interaction** in the privacy manifest.
 
 ### Phase 4 — Stream 3, the corpus
-- [ ] Add `ResearchPayload` + `AppCode`/`ReasonCode`/`Deliberation` (no `String`
+- [x] Add `ResearchPayload` + `AppCode`/`ReasonCode`/`Deliberation` (no `String`
       fields, no identifier).
-- [ ] Generate `AppCode` from [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift)
+- [x] Generate `AppCode` from [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift)
       and `ReasonCode` from [`CanonicalReason.catalog`](../../AttentionMirror/Core/CanonicalReason.swift);
       add a test that both stay in sync with their sources.
-- [ ] Add `ResearchPayload.build(from:week:)` — exclude `isSensitive`, exclude all
+- [x] Add `ResearchPayload.build(from:week:)` — exclude `isSensitive`, exclude all
       web targets, collapse unknown apps to `.other`.
-- [ ] Add the hostile-week fixture and `researchPayloadLeaksNoContent`.
-- [ ] Call `submitIfConsented` from the Sunday close-out in
+- [x] Add the hostile-week fixture and `researchPayloadLeaksNoContent`.
+- [x] Call `submitIfConsented` from the Sunday close-out in
       [`WeeklyReviewCoordinator`](../../AttentionMirror/Wrapped/WeeklyReviewCoordinator.swift)
       — after the review, never blocking it, never retried.
 - [x] Server: `server/drizzle/0001_corpus.sql` with the `CHECK` constraints; a

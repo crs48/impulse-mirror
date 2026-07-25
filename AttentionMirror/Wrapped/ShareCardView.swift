@@ -68,6 +68,11 @@ struct WrappedShareBar: View {
                     shareLabel
                 }
                 .buttonStyle(.plain)
+                // 0052 — the 0007 viral loop's one measurable step. A count only:
+                // never which card, which app, or what the card said.
+                .simultaneousGesture(TapGesture().onEnded {
+                    UsageAnalytics.shared.send(.weeklyReviewCardShared)
+                })
             } else {
                 shareLabel.opacity(0.4)
             }
