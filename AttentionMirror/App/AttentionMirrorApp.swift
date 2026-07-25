@@ -110,9 +110,12 @@ struct AttentionMirrorApp: App {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         WeeklyReviewCoordinator.forgetConsideredWeek()
                         _ = await CheckInScheduler.requestAuthorization()
-                        if let stored = await BackgroundReviewTask.run() {
-                            WrappedReviewRouter.shared.present(stored)
-                        }
+                        // `run()` returns nil when TargetsListView's own .task
+                        // won the race and already generated this week — which
+                        // is the latch working, not a failure. Present whatever
+                        // the closed week produced either way.
+                        _ = await BackgroundReviewTask.run()
+                        WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and
                     // publish to the App Group, so the Safari-extension flow can be

@@ -108,8 +108,11 @@ enum WeeklyReviewCoordinator {
         guard let close = lastClose(now: now) else { return nil }
         let weekEnding = dayString(close)
         guard store.review(for: weekEnding) == nil,
-              defaults.string(forKey: consideredKey) != weekEnding
+              defaults.string(forKey: consideredKey) != weekEnding,
+              !inFlight.contains(weekEnding)
         else { return nil }
+        inFlight.insert(weekEnding)
+        defer { inFlight.remove(weekEnding) }
 
         guard var digest = RealWeekDigest.build(ctx: ctx, now: close) else {
             latch(weekEnding, defaults)     // no reaches at all: terminal, silent
@@ -141,6 +144,17 @@ enum WeeklyReviewCoordinator {
     private static func latch(_ weekEnding: String, _ defaults: UserDefaults) {
         defaults.set(weekEnding, forKey: consideredKey)
     }
+
+    /// Weeks with a generation in flight. The stored-review and latch checks
+    /// alone are not enough: `generateIfDue` suspends at `writer.write`, and a
+    /// second caller arriving during that suspension sees an unsaved, unlatched
+    /// week and generates it again — observed with the app's `.task` and
+    /// `TargetsListView`'s racing on launch. Harmless with the offline template,
+    /// but a second paid model call and a second banner once the AI writer
+    /// ships. Every access is `@MainActor`, so insert-then-await is atomic
+    /// against other callers.
+    @MainActor
+    private static var inFlight: Set<String> = []
 
     #if DEBUG
     /// Forget the latch so the closed week regenerates — the

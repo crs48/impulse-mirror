@@ -303,6 +303,58 @@ final class WrappedReviewTests: XCTestCase {
                        "the stored week is untouched")
     }
 
+    /// Concurrent callers must produce **one** review, not one each. The
+    /// stored-review and latch checks don't cover this on their own:
+    /// `generateIfDue` suspends at `writer.write`, and before the in-flight
+    /// guard a second caller arriving during that suspension saw an unsaved,
+    /// unlatched week and generated it again — two paid model calls and two
+    /// banners once the AI writer ships.
+    @MainActor
+    func testConcurrentCallersGenerateTheWeekExactlyOnce() async throws {
+        let ctx = makeContext()
+        let store = await tempStore()
+        let defaults = scratchDefaults()
+        let now = date("2026-07-22 09:00")
+        seedAWeekOfReaches(ctx: ctx, upTo: date("2026-07-19 18:00"))
+
+        // A writer that suspends, so every caller is inside the window at once.
+        let writer = SlowWriter()
+        async let a = WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+        async let b = WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+        async let c = WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+        let produced = await [a, b, c].compactMap { $0 }
+
+        XCTAssertEqual(produced.count, 1, "exactly one caller writes the week")
+        XCTAssertEqual(store.reviews.count, 1)
+        let writes = await writer.writeCount
+        XCTAssertEqual(writes, 1, "the writer is invoked once, not once per caller")
+    }
+
+    /// Two apps' worth of reaches inside the closed week, enough to clear the
+    /// evidence floor.
+    @MainActor
+    private func seedAWeekOfReaches(ctx: ModelContext, upTo close: Date) {
+        for (i, name) in ["Instagram", "YouTube"].enumerated() {
+            let target = Target(displayName: name, urlScheme: name.lowercased(),
+                                sfSymbol: "app", sortOrder: i)
+            ctx.insert(target)
+            for day in 1...6 {
+                for n in 0..<3 {
+                    ctx.insert(Attempt(
+                        target: target, reasonId: nil, reasonLabel: nil,
+                        canonicalKey: nil, outcome: Outcome.opened,
+                        startedAt: close.addingTimeInterval(
+                            -Double(day) * 86_400 + Double(n) * 3_600),
+                        secondsToDecide: 4, surface: "appIntent"))
+                }
+            }
+        }
+        try? ctx.save()
+    }
+
     // MARK: - The announcement rule (0049)
 
     /// Nothing generated means nothing to say. The banner never claims content
@@ -369,6 +421,21 @@ private struct ThrowingWriter: ReviewWriter {
     var name: String { "throwing" }
     var isAvailable: Bool { true }
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview { throw error }
+}
+
+/// A writer that suspends before answering and counts its calls — the shape
+/// needed to catch concurrent callers inside the same generation window.
+private actor SlowWriter: ReviewWriter {
+    private(set) var writeCount = 0
+
+    nonisolated var name: String { "slow" }
+    nonisolated var isAvailable: Bool { true }
+
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        writeCount += 1
+        try? await Task.sleep(nanoseconds: 60_000_000)
+        return try await TemplateWriter().write(digest)
+    }
 }
 
 /// A writer that always succeeds, to prove the writer's name is what gets

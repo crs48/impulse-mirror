@@ -702,12 +702,23 @@ guard.
   subscription, and it cannot be verified until 0043 Move 1 exists. If it turns
   out to be unreliable while backgrounded, cache the JWS on the last foreground
   — it is signed by Apple and short-lived enough to be safe in the Keychain.
-- **Double generation.** Two wake sources can enter `generateIfDue` for the same
-  week concurrently. The `UserDefaults` latch is read-then-write with no
-  atomicity, and `ReviewStore.save` is a plain file write. Both actors are
-  `@MainActor`, which serialises them *within* a process — but a background
-  launch and a foreground launch are the same process, so this is probably
-  sufficient. Worth a test that hammers it.
+- **Double generation — confirmed real, and fixed.** The guess below was wrong:
+  `@MainActor` is *not* sufficient. `generateIfDue` suspends at
+  `await writer.write(digest)`, and a second `@MainActor` caller arriving during
+  that suspension passes the stored-review and latch checks against state the
+  first caller has not written yet. Observed live in the Simulator — the app's
+  `.task` and `TargetsListView`'s raced 0.27 s apart and *both* generated the
+  week. Harmless with the offline template (identical output, second write
+  overwrites the first), but two paid model calls and two banners once the AI
+  writer ships. Fixed with a `@MainActor` in-flight set inserted before the
+  first suspension point, and `testConcurrentCallersGenerateTheWeekExactlyOnce`
+  fails without it.
+
+  Original (incorrect) reasoning, kept because the failure mode is instructive:
+  *"The `UserDefaults` latch is read-then-write with no atomicity, and
+  `ReviewStore.save` is a plain file write. Both actors are `@MainActor`, which
+  serialises them within a process — so this is probably sufficient."* Actor
+  isolation serialises **statements**, not **transactions** across an `await`.
 - **`BGTaskScheduler` cannot be tested normally.** The debugger's
   `_simulateLaunchForTaskWithIdentifier:` private call is the standard trick;
   plan on it, and keep the handler body thin enough that its logic is unit
@@ -760,6 +771,25 @@ guard.
 - [x] `#if DEBUG` `-previewWeeklyBackground` launch arg that runs the handler
       body inline, so the whole path is exercisable in the Simulator
 
+Added during implementation, once the code met the Simulator:
+
+- [x] A `@MainActor` in-flight set in `generateIfDue`, entered before the first
+      suspension point — two concurrent callers were each generating the week
+      (see Risks). `testConcurrentCallersGenerateTheWeekExactlyOnce` fails
+      without it.
+- [x] `announce` cancels the backstop **only when it has something to say**, and
+      `shouldArmBackstop` holds the re-arm back until the backstop's own hour has
+      passed. A repeating trigger cannot skip one occurrence, so an unconditional
+      cancel-then-re-add fires a weaker duplicate the same evening — and
+      cancelling on an empty result would drop the floor entirely for a user who
+      never foregrounds again.
+- [x] `QuietHours.isQuiet(_:)` / `end(after:)`, so the announcement is **delayed
+      to 08:00** rather than suppressed. Suppressing it would mean a review
+      generated at 3am — the pre-warm's most likely window — announces never,
+      with the backstop already cancelled.
+- [x] `ReviewWriter.name`, so a review that falls back to the floor mid-flight
+      records `"template"` instead of the model that failed.
+
 **Tier 2 — the desk nudge (blocked on 0043 Move 1 + a deployed desk)**
 
 - [ ] Decide, in writing, whether a device token in the ledger is acceptable;
@@ -785,17 +815,56 @@ guard.
 
 ## Validation Checklist
 
-- [ ] With Background App Refresh **off**, the app behaves exactly as it does
-      today: 19:00 backstop fires, tap generates, cards show
-- [ ] Debugger-simulated `processing` launch on a device with a closed week:
-      review lands on disk, banner appears within seconds carrying the
-      headline, and the pending backstop is gone (`getPendingNotificationRequests`)
-- [ ] Simulated launch on a **below-floor** week: no notification at all, and
-      the backstop is still cancelled
-- [ ] Airplane mode during a simulated launch with the AI writer: no
-      notification, latch **not** set; a second launch with network succeeds
-- [ ] Past the deadline with no network: template floor generates, notification
-      posts, `writer == "template"` in the stored JSON
+Verifiable here (Simulator, unit tests, builds):
+
+- [x] With `BGTaskScheduler` unavailable — the Simulator, which is also what
+      Background App Refresh **off** looks like to `submit()` — the app behaves
+      exactly as it does today: generation happens on foreground, cards show, no
+      crash from the swallowed `submit` throw
+- [x] `-previewWeeklyBackground` runs the pre-warm's exact handler body: the
+      review lands on disk (`writer: "template"`, one file for `2026-07-19`) and
+      the banner appears within seconds carrying the real headline — verified
+      twice by screenshot ("Your week is ready" / "70 reaches across 2 apps this
+      week.", delivered `now`)
+- [x] A below-floor / no-digest week produces no notification and latches
+      (`testAWeekWithNoReachesLatchesAndStaysSilent`, plus
+      `testBelowEvidenceFloorIsSilentNotRetryable`). **Amended from the original
+      line**: the backstop is deliberately *not* cancelled in this case — see the
+      implementation note above
+- [x] A transport failure before the deadline leaves the latch unset so the next
+      wake source retries (`testTransportFailureBeforeTheDeadlineRetries`) —
+      the unit-test form of the airplane-mode check, since the AI writer does
+      not exist yet
+- [x] Past the deadline the template floor generates and records
+      `writer == "template"`
+      (`testTransportFailurePastTheDeadlineFallsToTheTemplateFloor`, and
+      `writer: template` in the stored JSON on device)
+- [x] Concurrent callers generate the week exactly once
+      (`testConcurrentCallersGenerateTheWeekExactlyOnce` — confirmed to fail
+      without the in-flight guard)
+- [x] The backstop's re-arm rule holds inside the duplicate window and releases
+      once its hour passes (`testBackstopIsHeldBackAfterAnAnnounceUntilItsHourPasses`,
+      `testBackstopAlwaysArmsWhenNothingWasAnnounced`)
+- [x] Quiet hours delay the announcement to 08:00 rather than swallowing it
+      (`testQuietHoursDelaysTheAnnouncementToBreakfast`)
+- [x] `nextClose` is local 18:00 across a Sunday boundary, a DST transition, and
+      month/year boundaries (four tests)
+- [x] 148 unit tests green; `AttentionMirror` and `AttentionMirrorMac` both build
+- [x] `UIBackgroundModes` and `BGTaskSchedulerPermittedIdentifiers` are present
+      in the built iOS `Info.plist` and **absent** from the Mac target's
+      (`plutil -extract` on both products); `BackgroundReviewTask` is
+      `#if os(iOS)`-guarded so the Mac target — which compiles all of
+      `AttentionMirror/`, per [`project.yml:183`](../../project.yml:183) —
+      still builds
+
+Device-only, still open (a Simulator cannot answer these):
+
+- [ ] Debugger `_simulateLaunchForTaskWithIdentifier:` on a real device: the BG
+      handler actually fires, and `getPendingNotificationRequests` confirms the
+      backstop is gone afterwards (the Simulator keeps both queues out of reach,
+      and `submit()` throws there, so `pendingTaskRequests()` is always empty)
+- [ ] Re-arming does not stack: after ten foregrounds,
+      `getPendingTaskRequests()` shows exactly two
 - [ ] Tapping the ready notification presents instantly — no spinner, verified
       by breakpointing that no `URLSession` task is created on the tap path
 - [ ] Tapping an *older* week's notification (with 0042's history) presents that
@@ -804,17 +873,12 @@ guard.
       behaviour (no BG launch, backstop still fires) rather than assuming it
 - [ ] Low Power Mode: Tier 1 degrades to the backstop; when Tier 2 lands,
       confirm the silent push is dropped and nothing breaks
-- [ ] Re-arming does not stack: after ten foregrounds,
-      `getPendingTaskRequests()` shows exactly two
+- [ ] Airplane mode with a real AI writer, once 0043 Move 1 exists
 - [ ] Overnight soak on a real device across a real Sunday, twice: record
       whether the pre-warm ran, and at what hour — this is the measurement that
       decides whether Tier 2 is worth its privacy cost
 - [ ] Desk logs after a Tier 2 fan-out contain no device tokens and no digest
       content (`grep` the Railway logs)
-- [ ] `AttentionMirrorMac` still builds: no `UIBackgroundModes` leaked into the
-      Mac target, `BackgroundReviewTask` excluded or `#if os(iOS)`-guarded
-      (the Mac target compiles all of `AttentionMirror/`, per
-      [`project.yml:183`](../../project.yml:183))
 
 ## References
 
