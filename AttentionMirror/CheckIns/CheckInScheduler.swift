@@ -92,7 +92,7 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
             return
         }
         // 0045 — the "your week is ready" notification. An announced review
-        // (0049) names its week and is already on disk, so the tap is a
+        // (0050) names its week and is already on disk, so the tap is a
         // presentation with no await in it; the backstop names no week, so
         // generation still happens here and `present(weekEnding:)` falls back
         // to the newest stored review.

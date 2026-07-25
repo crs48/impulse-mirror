@@ -107,7 +107,7 @@ struct TargetsListView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     pause.refresh()
-                    // 0049 — the foreground is still a wake source, and every
+                    // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
                         let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)

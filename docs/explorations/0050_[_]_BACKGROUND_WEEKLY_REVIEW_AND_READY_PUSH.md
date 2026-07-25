@@ -466,7 +466,7 @@ rather than a claim about content. And `interruptionLevel` stays
 import BackgroundTasks
 import UserNotifications
 
-/// The weekly pre-warm (0049). iOS has no cron; this is one of several
+/// The weekly pre-warm (0050). iOS has no cron; this is one of several
 /// opportunistic wake sources racing to satisfy the same latched work. If it
 /// never runs, `WeeklyReviewCoordinator`'s 19:00 backstop and the foreground
 /// reconciliation still deliver the review — this only makes the banner honest.
@@ -614,7 +614,7 @@ latch(weekEnding)
     info:
       path: AttentionMirror/Info.plist
       properties:
-        # 0049 — the weekly pre-warm. `processing` buys minutes for the model
+        # 0050 — the weekly pre-warm. `processing` buys minutes for the model
         # call; `fetch` is the cheap second chance. Neither is the schedule —
         # the 19:00 backstop notification still is.
         UIBackgroundModes:
@@ -638,7 +638,7 @@ The ledger gains one table, keyed on the identifier it already holds, plus the
 device's local UTC offset so the fan-out can hit *their* Sunday evening:
 
 ```ts
-// server/src/db.ts — 0049. A device token is a new pseudonymous identifier;
+// server/src/db.ts — 0050. A device token is a new pseudonymous identifier;
 // it is rotated by iOS, and it is deleted on 410 Unregistered and on prune.
 export const devices = pgTable("devices", {
   token: text("token").primaryKey(),

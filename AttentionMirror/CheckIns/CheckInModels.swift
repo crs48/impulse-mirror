@@ -112,7 +112,7 @@ enum QuietHours {
     }
 
     /// The next 08:00 at or after `date` — when a notification suppressed by
-    /// quiet hours should land instead. The weekly review uses this (0049):
+    /// quiet hours should land instead. The weekly review uses this (0050):
     /// the background pre-warm's natural window is overnight, and a review
     /// written at 3am should arrive at breakfast rather than buzz in the dark.
     static func end(after date: Date, calendar: Calendar = .current) -> Date {

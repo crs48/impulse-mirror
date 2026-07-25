@@ -159,7 +159,7 @@ final class WrappedReviewTests: XCTestCase {
         XCTAssertEqual(after, date("2026-07-19 18:00"))
     }
 
-    // MARK: - nextClose: what the background requests arm for (0049)
+    // MARK: - nextClose: what the background requests arm for (0050)
 
     func testNextCloseIsTheComingSundayEvening() {
         // Wednesday 2026-07-22 → the Sunday after it.
@@ -201,9 +201,9 @@ final class WrappedReviewTests: XCTestCase {
         XCTAssertEqual(cal.component(.weekday, from: next), 1, "a Sunday")
     }
 
-    // MARK: - The attempt policy: what latches, what retries (0049)
+    // MARK: - The attempt policy: what latches, what retries (0050)
 
-    /// The pre-0049 bug: any failure burned the week forever. A transport
+    /// The pre-0050 bug: any failure burned the week forever. A transport
     /// failure must come back `.retry` so the next wake source tries again.
     func testTransportFailureBeforeTheDeadlineRetries() async throws {
         let digest = try DigestFixtures.load("freeform-week")
@@ -355,7 +355,7 @@ final class WrappedReviewTests: XCTestCase {
         try? ctx.save()
     }
 
-    // MARK: - The announcement rule (0049)
+    // MARK: - The announcement rule (0050)
 
     /// Nothing generated means nothing to say. The banner never claims content
     /// that doesn't exist.
@@ -387,7 +387,7 @@ final class WrappedReviewTests: XCTestCase {
         XCTAssertEqual(late.at, date("2026-07-20 08:00"))
     }
 
-    // MARK: - The backstop's re-arm rule (0049)
+    // MARK: - The backstop's re-arm rule (0050)
 
     /// A repeating trigger can't skip one occurrence, so re-arming between the
     /// announce and 19:00 would fire a weaker duplicate the same evening.

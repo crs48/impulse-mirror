@@ -13,7 +13,7 @@ struct AttentionMirrorApp: App {
     #endif
 
     init() {
-        // 0049 — the weekly pre-warm's launch handlers. In init, not the .task
+        // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
         // below: BGTaskScheduler requires every handler to be registered before
         // the app finishes launching.
         BackgroundReviewTask.register()
@@ -101,7 +101,7 @@ struct AttentionMirrorApp: App {
                                                   digest: digest, review: .empty)
                         WrappedReviewRouter.shared.present(stored, startAt: start)
                     }
-                    // 0049 — run the background pre-warm's handler body inline,
+                    // 0050 — run the background pre-warm's handler body inline,
                     // so generate → announce → re-arm is exercisable in the
                     // Simulator (where BGTaskScheduler itself won't fire).
                     // Seeds a week and forgets the latch so there is something

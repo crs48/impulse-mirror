@@ -69,7 +69,7 @@ targets:
         # front so every build doesn't prompt for it.
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
-        # 0049 — the weekly review's background pre-warm. `processing` buys
+        # 0050 — the weekly review's background pre-warm. `processing` buys
         # minutes for the model call, `fetch` is the cheap second chance.
         # Neither is the schedule: the Sunday-19:00 backstop notification and
         # generate-on-foreground remain the floor if iOS never runs the task.

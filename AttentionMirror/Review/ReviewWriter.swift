@@ -32,7 +32,7 @@ extension ReviewError: CustomStringConvertible {
 protocol ReviewWriter {
     /// What lands in `StoredReview.writer`: "template", or the model id.
     /// Recorded per generation because a review can fall back to the floor
-    /// mid-flight (0049), and a stored week must say who actually wrote it.
+    /// mid-flight (0050), and a stored week must say who actually wrote it.
     var name: String { get }
     /// Cheap, side-effect-free, re-checked every generation.
     var isAvailable: Bool { get }

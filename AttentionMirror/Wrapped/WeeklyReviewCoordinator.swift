@@ -3,7 +3,7 @@ import SwiftData
 import UserNotifications
 import Observation
 
-/// The weekly close-out (0045, rescheduled by 0049). A week closes Sunday at
+/// The weekly close-out (0045, rescheduled by 0050). A week closes Sunday at
 /// 18:00 local. Several opportunistic wake sources race to generate the closed
 /// week — the background pre-warm (`BackgroundReviewTask`), the next
 /// app-foreground, and a tapped notification — and whichever wins **announces**
@@ -12,7 +12,7 @@ import Observation
 /// iOS has no cron, so nothing here is a schedule. `scheduleBackstop()` keeps a
 /// repeating Sunday-19:00 notification as the floor: if no wake source ran, the
 /// backstop fires with deliberately weak copy and generation happens on the tap,
-/// exactly as it did before 0049. Success cancels it.
+/// exactly as it did before 0050. Success cancels it.
 ///
 /// Today's writer is the TemplateWriter with deck slots: deterministic, offline,
 /// nothing leaves the device. The AI writers slot in behind the same
@@ -21,7 +21,7 @@ enum WeeklyReviewCoordinator {
     static let closeHour = 18       // Sunday 6pm: the week is over
     static let notifyHour = 19      // Sunday 7pm: the backstop's hour
     /// How long past the close we keep retrying a failed generation before
-    /// falling to the offline floor (0049). ~Monday 09:00 local: late enough
+    /// falling to the offline floor (0050). ~Monday 09:00 local: late enough
     /// that a flaky Sunday evening gets several more chances, early enough that
     /// the review is waiting when the week starts.
     static let deadlineHours = 15
@@ -45,7 +45,7 @@ enum WeeklyReviewCoordinator {
     }
 
     /// The next Sunday-18:00 strictly after `now` — what the background
-    /// requests arm for (0049).
+    /// requests arm for (0050).
     static func nextClose(now: Date = Date(),
                           calendar: Calendar = .current) -> Date? {
         for daysAhead in 0...7 {
@@ -63,7 +63,7 @@ enum WeeklyReviewCoordinator {
     /// What one generation attempt concluded. The distinction that matters is
     /// `silent` vs `retry`: a below-floor week is a **terminal** correct answer
     /// and latches, while a transport failure must leave the week open so the
-    /// next wake source tries again (0049 — the pre-0049 code latched both and
+    /// next wake source tries again (0050 — the pre-0050 code latched both and
     /// permanently lost a week to one offline moment).
     enum Attempt: Equatable {
         case produced(WeeklyReview, writer: String)
@@ -167,7 +167,7 @@ enum WeeklyReviewCoordinator {
     // MARK: - Announcing
 
     /// What to say about a freshly generated review, and when — pure, so the
-    /// rule is testable without a notification center (0049).
+    /// rule is testable without a notification center (0050).
     ///
     /// Nothing generated means nothing to say: a below-floor week stays silent.
     /// Quiet hours don't cancel the announcement, they **delay** it, because the
@@ -184,7 +184,7 @@ enum WeeklyReviewCoordinator {
 
     static let announceTitle = "Your week is ready"
 
-    /// Whether re-adding the repeating backstop is safe right now (0049).
+    /// Whether re-adding the repeating backstop is safe right now (0050).
     ///
     /// False only inside one narrow window: the closed week already has a
     /// review — so `announce` cancelled the backstop and posted the real
@@ -204,7 +204,7 @@ enum WeeklyReviewCoordinator {
         return now >= fires
     }
 
-    /// The notification as an **output** of generation (0049): cancel the
+    /// The notification as an **output** of generation (0050): cancel the
     /// backstop so it can't contradict us, then — if there is something to
     /// show — post a banner carrying the review's own headline.
     static func announce(_ stored: StoredReview?,
