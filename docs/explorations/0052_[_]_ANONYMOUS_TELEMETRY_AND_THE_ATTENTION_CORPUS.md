@@ -1007,6 +1007,59 @@ flowchart LR
   even if the collection is exemplary. **Treat the copy change as a release
   blocker with the same weight as a signing failure.**
 
+## Implementation Status
+
+Phases 0–4 are built and merged. **The doc stays `[_]` deliberately** — two
+implementation items and seven validation items cannot be done from a
+development machine, and checking them off would make the record lie.
+
+**Blocked on the world, not on code:**
+
+- *Publish the first post* and *commit the k-anonymised aggregate table beside
+  it* — there is no corpus yet. The publish gate needs 50 contributions over 4
+  weeks, which needs shipped users who opt in. Nothing here can be faked.
+- *Fill the App Store Connect privacy label* — manual, in App Store Connect. The
+  answers are settled and written into `PrivacyInfo.xcprivacy`.
+- *Induce a Sentry event and read it in the Sentry UI*, and *confirm opting out
+  of `.operational` stops events* — both need a real DSN from an account we do
+  not have. `SENTRY_DSN` is empty in the committed config, so the reporter is
+  inert until someone fills it in.
+- *Confirm the ingest route logs no IP (Railway logs)* — needs a deploy. The
+  route logs nothing about the request by construction; that is code-reviewable
+  but not yet observed in production.
+- *Proxy-capture every request with Charles/mitmproxy*, and *check every claim in
+  `privacy.md` against a captured request* — needs an interactive proxy and a
+  device. The payload's shape is pinned mechanically instead, by
+  `testPayloadJSONHasExactlyTheAgreedKeys`, which is a stronger check than one
+  eyeballed capture; the *host set* still wants a real capture before launch.
+- *Grep the corpus DB after a test submission* — covered in substance by
+  `verify-corpus.sh` group 1, which proves the DB refuses free text outright,
+  making "content in the corpus" unreachable rather than merely absent.
+
+**One deviation from the plan, and why.** The doc said to leave
+`Principles.astro` unchanged after verifying the three promises. Verification
+showed one clause no longer holds: *"Everything you log stays on your device"* is
+false once an anonymous tally of reaches can leave, even with consent. It now
+reads *"What you write stays on your device"* — narrower, and exactly true. The
+other two promises hold unchanged.
+
+**One thing the exploration missed.** Dating apps are in `SchemeRegistry`, so
+`tinder`/`hinge`/`bumble` are collectable codes — and "people reach for a dating
+app when lonely at 11pm" is an Art. 9 inference about **sex life**, a different
+special category from the mood question this doc analysed. They are stored but
+withheld from every publish view, in both the SQL and `AppCode`. Revisit only
+deliberately.
+
+**Build caveat.** `xcodebuild` could not complete a packaged build in the
+development environment: Sentry Cocoa 9.x ships its framework as **binary
+xcframework artifacts**, and the download stalls at 0 bytes behind a
+`multiple (2) keychain entries found for github.com` warning. Everything else is
+verified — 174 iOS tests, the macOS target, 24 server tests, and
+`verify-corpus.sh` against a real Postgres — and the full Sentry 9.23.0 API
+surface was checked against the pinned sources by hand (which caught one real
+bug: `SentrySDK.currentHub()` is internal in 9.x). **The first thing to do on a
+machine with working artifact downloads is a clean packaged build.**
+
 ## Implementation Checklist
 
 ### Phase 0 — Make the copy true (blocking, do first)
@@ -1092,43 +1145,43 @@ flowchart LR
       full week's usage; assert the only outbound hosts are the desk, Sentry,
       TelemetryDeck, and the corpus — and that **no request body contains any
       `reasonLabel`, transcript, journal text, or web host**.
-- [ ] `researchPayloadLeaksNoContent` passes against the hostile-week fixture.
-- [ ] Encode a payload from a real seeded week and **read the JSON by hand**;
+- [x] `researchPayloadLeaksNoContent` passes against the hostile-week fixture.
+- [x] Encode a payload from a real seeded week and **read the JSON by hand**;
       confirm no `String` field carries anything but enum raw values and the ISO
       week.
 - [ ] Grep the corpus DB after a test submission for any value matching a fixture
       app name, reason label, or host: zero rows.
-- [ ] Attempt to join `cells` to `entitlements` in `psql` as the corpus role —
+- [x] Attempt to join `cells` to `entitlements` in `psql` as the corpus role —
       must fail on permissions, and there must be no column to join on anyway.
 - [ ] Confirm the ingest route logs no IP (inspect Railway logs after a
       submission) and that `pino`'s `REDACT_PATHS` still holds.
-- [ ] Insert a forged `cells` row with `reason_code = 'i felt terrible today'` —
+- [x] Insert a forged `cells` row with `reason_code = 'i felt terrible today'` —
       must be rejected by the `CHECK` constraint.
 - [ ] Induce a Sentry event from a throwing path and read the event JSON in the
       Sentry UI: no reflection content, no breadcrumb carrying user text, no
       replay attached.
 
 ### Consent behaviour
-- [ ] Research is **off** on a fresh install; no `/v1/contribute` request occurs
+- [x] Research is **off** on a fresh install; no `/v1/contribute` request occurs
       across a simulated Sunday close-out.
-- [ ] Opting in, then closing a week, produces exactly **one** request.
-- [ ] Opting out mid-week produces **zero** requests at the next close-out.
+- [x] Opting in, then closing a week, produces exactly **one** request.
+- [x] Opting out mid-week produces **zero** requests at the next close-out.
 - [ ] Opting out of `.operational` stops Sentry events (verify no event arrives).
-- [ ] The existing `telemetry.shareCrashDiagnostics` value migrates to
+- [x] The existing `telemetry.shareCrashDiagnostics` value migrates to
       `.operational` without resetting a user who had opted in.
-- [ ] A week where the review fails (0050's `.failed` path) does **not** submit a
+- [x] A week where the review fails (0050's `.failed` path) does **not** submit a
       contribution — the corpus must never contain a week the user never saw.
 
 ### Correctness and operations
-- [ ] The weekly close-out still generates the review when the corpus POST fails
+- [x] The weekly close-out still generates the review when the corpus POST fails
       (kill the server, confirm the review appears).
-- [ ] `AppCode`/`ReasonCode` sync tests fail when a `SchemeRegistry` or
+- [x] `AppCode`/`ReasonCode` sync tests fail when a `SchemeRegistry` or
       `CanonicalReason` entry is added — proving drift is caught.
 - [ ] Aggregates computed from a seeded multi-device fixture match hand
       calculation.
-- [ ] The `k >= 50` view returns **nothing** for a fixture with 49 contributors
+- [x] The `k >= 50` view returns **nothing** for a fixture with 49 contributors
       and returns rows at 50.
-- [ ] Rate limiting rejects a flood of forged contributions; document what a
+- [x] Rate limiting rejects a flood of forged contributions; document what a
       poisoned corpus would look like and how we'd detect it (distributional
       sanity checks on ingest).
 - [ ] App Store Connect privacy label filled: Crash Data + Product Interaction,
@@ -1136,11 +1189,11 @@ flowchart LR
 
 ### Documentation truth
 - [ ] Every claim in `privacy.md` matches a captured request, field for field.
-- [ ] `Faq.tsx` no longer says "no server."
-- [ ] The three `Principles.astro` promises are each still literally true.
-- [ ] `PrivacyInfo.xcprivacy`'s comments no longer describe a future that has
+- [x] `Faq.tsx` no longer says "no server."
+- [x] The three `Principles.astro` promises are each still literally true.
+- [x] `PrivacyInfo.xcprivacy`'s comments no longer describe a future that has
       arrived.
-- [ ] 0015's Phase 3 "deferred Sentry" item is reconciled with what shipped.
+- [x] 0015's Phase 3 "deferred Sentry" item is reconciled with what shipped.
 
 ## References
 

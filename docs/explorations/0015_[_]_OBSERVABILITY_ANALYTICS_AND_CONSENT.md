@@ -580,10 +580,20 @@ if (TELEMETRY) {
       (correct: the app transmits nothing on its own), plus the UserDefaults
       required-reason API (CA92.1). _If auto crash-reporting is ever added, declare
       Crash Data here then._
-- [ ] **(manual)** Fill the App Store Connect privacy nutrition label (current
-      honest answer: no data collected).
-- [ ] **(deferred)** Evaluate opt-in **Sentry Cocoa** only if MetricKit's delay is
-      too slow; `sendDefaultPii=false`, no user identity.
+- [ ] **(manual)** Fill the App Store Connect privacy nutrition label. **Superseded
+      by [0052](0052_[_]_ANONYMOUS_TELEMETRY_AND_THE_ATTENTION_CORPUS.md):** the
+      honest answer is no longer "no data collected" — it is Crash Data,
+      Performance Data, and Product Interaction, all **Not Linked to You**, with
+      tracking off. See `AttentionMirror/PrivacyInfo.xcprivacy`.
+- [x] ~~**(deferred)** Evaluate opt-in **Sentry Cocoa**~~ — **decided and shipped in
+      [0052](0052_[_]_ANONYMOUS_TELEMETRY_AND_THE_ATTENTION_CORPUS.md)**, which
+      lifted this doc's binding constraint (the absolute "no analytics" promise).
+      Sentry Cocoa is pinned in `project.yml` and configured in
+      `AttentionMirror/Core/CrashReporter.swift` with `sendDefaultPii = false`, no
+      user identity, and **no session replay**. It is opt-**out** rather than
+      opt-in, on a legitimate-interest basis — the one place 0052 departs from
+      this doc's Tier 3 recommendation, because the promise it protected is gone.
+      MetricKit is kept alongside it and now covers macOS too.
 
 ### Phase 4 — Cloud server (when built)
 - [ ] Add **Sentry Node** with `instrument` imported first; EU DSN; `sendDefaultPii

@@ -114,7 +114,8 @@ enum WeeklyReviewCoordinator {
                               now: Date = Date(),
                               writer: ReviewWriter = TemplateWriter(),
                               store: ReviewStore = .shared,
-                              defaults: UserDefaults = .standard) async -> StoredReview? {
+                              defaults: UserDefaults = .standard,
+                              consent: TelemetryConsent = .shared) async -> StoredReview? {
         guard let close = lastClose(now: now) else { return nil }
         let weekEnding = dayString(close)
         guard store.review(for: weekEnding) == nil,
@@ -151,7 +152,8 @@ enum WeeklyReviewCoordinator {
             // week must never be contributed: the corpus should not contain a week
             // the user never saw a review for. Strictly downstream of the save, so
             // a corpus failure cannot cost the user their review.
-            await contributeIfConsented(ctx: ctx, close: close, defaults: defaults)
+            await contributeIfConsented(ctx: ctx, close: close,
+                                        defaults: defaults, consent: consent)
             return stored
         }
     }
@@ -170,8 +172,9 @@ enum WeeklyReviewCoordinator {
     @MainActor
     private static func contributeIfConsented(ctx: ModelContext,
                                               close: Date,
-                                              defaults: UserDefaults) async {
-        guard TelemetryConsent.shared.isEnabled(.research) else { return }
+                                              defaults: UserDefaults,
+                                              consent: TelemetryConsent) async {
+        guard consent.isEnabled(.research) else { return }
         let weekStart = Calendar.current.date(byAdding: .day, value: -7, to: close)!
         let attempts: [ReachRow]
         do {
@@ -182,9 +185,8 @@ enum WeeklyReviewCoordinator {
         }
         let week = attempts.filter { $0.startedAt >= weekStart && $0.startedAt < close }
         await ResearchContribution.submitIfConsented(
-            attempts: week,
-            week: ResearchPayload.isoWeek(close),
-            defaults: defaults)
+            attempts: week, week: ResearchPayload.isoWeek(close),
+            consent: consent, defaults: defaults)
     }
 
     /// Weeks with a generation in flight. The stored-review and latch checks
