@@ -27,10 +27,20 @@ APP_GROUP_ID = group.com.attentionmirror.shared
 // nothing at all, which is the right default for a fork and for CI.
 // ---------------------------------------------------------------------------
 
-// Sentry project DSN (crash + error reporting). Use an EU-region project — the
-// privacy policy says data stays in the EU. Without this, CrashReporter no-ops.
-// A DSN is not a secret: it only permits *writing* events.
-// SENTRY_DSN = https://<key>@o<org>.ingest.de.sentry.io/<project>
+// Sentry project DSN (crash + error reporting). Without this, CrashReporter
+// no-ops. A DSN is not a secret: it only permits *writing* events, and it ships
+// inside the app bundle by design.
+//
+// TRAP: xcconfig treats `//` as a COMMENT, so writing the DSN literally silently
+// truncates it to "https:" — which is non-empty, so it looks configured while
+// Sentry rejects it and you report nothing. Define SLASH and rebuild the scheme
+// separator with it. (CrashReporter.isWellFormed now catches this too, and logs
+// rather than pretending to work — but avoid producing it in the first place.)
+//
+// Use an EU-region org (ingest.de.sentry.io) — privacy.md promises data stays in
+// the EU, and region is fixed when the org is created.
+// SLASH = /
+// SENTRY_DSN = https:$(SLASH)$(SLASH)<key>@o<org>.ingest.de.sentry.io/<project>
 //
 // NOTE: SENTRY_AUTH_TOKEN does NOT belong here. Values in this file become build
 // settings and can leak into build logs and the generated project. The dSYM

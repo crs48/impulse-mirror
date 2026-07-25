@@ -36,6 +36,8 @@ Failure reports use a **fixed list of internal codes** (for example
 `review.digest_empty`), not free text, so a report is structurally incapable of
 carrying something you wrote.
 
+These reports are processed by **Sentry**, in the **EU**.
+
 This runs on a **legitimate interest** basis: an app that silently breaks is not a
 product we can honestly ship. You can turn it off at any time.
 

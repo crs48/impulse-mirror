@@ -483,3 +483,38 @@ private struct AlwaysThrowingWriter: ReviewWriter {
         throw ReviewError.upstream(status: 503, message: nil)
     }
 }
+
+/// The DSN validator (0052). A malformed DSN must no-op rather than be handed to
+/// `SentrySDK.start`, which rejects it — leaving an app that looks instrumented
+/// and reports nothing.
+@MainActor
+final class SentryDSNTests: XCTestCase {
+
+    func testAWellFormedDSNIsAccepted() {
+        XCTAssertTrue(CrashReporter.isWellFormed(
+            "https://abc123@o4508218312753152.ingest.us.sentry.io/4511796624883713"))
+        XCTAssertTrue(CrashReporter.isWellFormed(
+            "https://abc123@o1.ingest.de.sentry.io/2"))
+    }
+
+    /// The one that actually happened: xcconfig treats `//` as a comment, so a
+    /// literal DSN is truncated to exactly this.
+    func testTheXcconfigTruncatedDSNIsRejected() {
+        XCTAssertFalse(CrashReporter.isWellFormed("https:"))
+        XCTAssertFalse(CrashReporter.isWellFormed("https://"))
+    }
+
+    func testOtherMalformedDSNsAreRejected() {
+        for bad in [
+            "",                                             // empty
+            "not-a-url",                                    // no scheme
+            "https://o1.ingest.us.sentry.io/2",             // no public key
+            "https://abc123@o1.ingest.us.sentry.io",        // no project id
+            "https://abc123@o1.ingest.us.sentry.io/",       // empty project id
+            "https://abc123@localhost/2",                   // no dot in host
+            "ftp://abc123@o1.ingest.us.sentry.io/2",        // wrong scheme
+        ] {
+            XCTAssertFalse(CrashReporter.isWellFormed(bad), "should reject: \(bad)")
+        }
+    }
+}
