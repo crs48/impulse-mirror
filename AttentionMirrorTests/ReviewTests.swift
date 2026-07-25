@@ -399,6 +399,19 @@ final class ReviewTests: XCTestCase {
                       "the deck contract itself is unchanged")
         XCTAssertTrue(v8.contains("say it is still true"),
                       "v8 keeps the continuity rules")
-        XCTAssertEqual(ReviewPrompt.current, "v8")
+        let v9 = ReviewPrompt.text(version: "v9")
+        XCTAssertTrue(v9.contains("Literal beats lyrical"),
+                      "v9 bans the lyric register (0048)")
+        XCTAssertTrue(v9.contains("structured recap, not prose"),
+                      "v9's essay card is declared structure")
+        XCTAssertTrue(v9.contains("fourteen words or fewer"),
+                      "per-line caps starve the rambling register")
+        XCTAssertTrue(v9.contains("Warmth beats wit"),
+                      "v9 keeps the curator voice (0047)")
+        XCTAssertTrue(v9.contains("Never write a joke of your own"),
+                      "and its humor rule")
+        XCTAssertTrue(v9.contains("say it is still true"),
+                      "and the continuity rules (0046)")
+        XCTAssertEqual(ReviewPrompt.current, "v9")
     }
 }

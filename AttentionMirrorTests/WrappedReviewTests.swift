@@ -65,6 +65,39 @@ final class WrappedReviewTests: XCTestCase {
     /// Every card kind exports at exactly 1080x1920 (@3x story size), and the
     /// artwork is the card's own dark gradient, not the empty-environment
     /// black or white that a missing injection produces.
+    // MARK: - The essay line protocol (0048)
+
+    func testEssayLinesParseBulletsAndLede() {
+        let caption = "47 reaches this week.\n- One fact.\n\n- \"a quote\"\n  - indented bullet\ntrailing lede"
+        XCTAssertEqual(EssayLines.parse(caption), [
+            .lede("47 reaches this week."),
+            .bullet("One fact."),
+            .bullet("\"a quote\""),
+            .bullet("indented bullet"),
+            .lede("trailing lede"),
+        ])
+    }
+
+    func testProseCaptionFallsThroughAsASingleLede() {
+        // Stored v8-era decks and the paragraph arm keep their rendering.
+        XCTAssertEqual(EssayLines.parse("One long paragraph, no bullets."),
+                       [.lede("One long paragraph, no bullets.")])
+        XCTAssertEqual(EssayLines.parse(""), [])
+    }
+
+    func testTemplateEssaySpeaksTheLineProtocol() throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let deck = CardDeck.template(for: digest)
+        let essay = try XCTUnwrap(deck.copy.first { $0.kind == CardKind.essay.rawValue })
+        let lines = EssayLines.parse(essay.caption)
+        guard case .lede = lines.first else {
+            return XCTFail("the essay opens with a numbers lede: \(lines)")
+        }
+        let bullets = lines.filter { if case .bullet = $0 { return true }; return false }
+        XCTAssertGreaterThanOrEqual(bullets.count, 3,
+                                    "the floor deals one fact per line: \(essay.caption)")
+    }
+
     @MainActor
     func testShareExportIsStorySizedForEveryCardKind() throws {
         let digest = try DigestFixtures.load("freeform-week")
