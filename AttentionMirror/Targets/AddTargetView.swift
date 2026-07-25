@@ -120,7 +120,7 @@ struct AddTargetView: View {
         // carries no app name — see AnalyticsEvent.
         let isFirst = nextSortOrder == 0
         ctx.insert(target)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         // Hand the target back BEFORE dismissing, so the caller can stage its follow-up
         // (e.g. TrackedAppsView's pendingSetup) ahead of the sheet's onDismiss firing.

@@ -198,7 +198,7 @@ struct ReflectionView: View {
         let entry = JournalEntry(kind: "audio", fileRelPath: rel, durationSec: duration,
                                  isSensitive: target.isSensitive)
         ctx.insert(entry)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         transcribe(entry, rel: rel)
     }
 
@@ -214,7 +214,7 @@ struct ReflectionView: View {
                 if let e = try? ctx.fetch(d).first {
                     e.transcript = text
                     e.transcriptStatus = text == nil ? "deferred" : "done"
-                    try? ctx.save()
+                    ctx.saveRecordingFailure()
                 }
             }
         }
@@ -272,7 +272,7 @@ struct ReflectionView: View {
                             canonicalKey: CanonicalTagger.tag(text),
                             sortOrder: (reasons.map(\.sortOrder).max() ?? 0) + 1,
                             isSeed: false)
-        if !isDemo { ctx.insert(reason); try? ctx.save() }
+        if !isDemo { ctx.insert(reason); ctx.saveRecordingFailure() }
         newReasonText = ""
         addingReason = false
         chooseReason(reason)
@@ -291,6 +291,6 @@ struct ReflectionView: View {
             surface: surface
         )
         ctx.insert(attempt)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 }

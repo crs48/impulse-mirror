@@ -54,10 +54,17 @@ final class CrashReporter {
             // Everything below is a refusal, and each one matters.
             options.sendDefaultPii = false            // no IP, no device name
             options.enableAutoBreadcrumbTracking = false  // UI ids include reason labels
+            options.enableAutoSessionTracking = false
+            // The UI-capture refusals are the ones that would leak the most, and
+            // they only exist on UIKit platforms — Sentry gates them behind
+            // `(os(iOS) || os(tvOS) || os(visionOS)) && !SENTRY_NO_UI_FRAMEWORK`,
+            // so referencing them unconditionally fails the Mac build. There is
+            // nothing to turn off on macOS because the capture does not exist.
+            #if os(iOS) || os(tvOS) || os(visionOS)
             options.enableUserInteractionTracing = false
             options.attachScreenshot = false          // a screenshot is a reflection
             options.attachViewHierarchy = false       // so is a view hierarchy
-            options.enableAutoSessionTracking = false
+            #endif
             options.tracesSampleRate = 0
             options.beforeSend = { event in Self.scrub(event) }
             options.beforeBreadcrumb = { _ in nil }   // belt and braces

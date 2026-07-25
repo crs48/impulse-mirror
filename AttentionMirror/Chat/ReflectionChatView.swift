@@ -385,7 +385,7 @@ struct ReflectionChatView: View {
             secondsToDecide: 0, surface: surface)
         ctx.insert(a)
         loggedAttempt = a
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 
     /// Load the recent tail of this app's thread so it reads like a diary.
@@ -435,7 +435,7 @@ struct ReflectionChatView: View {
         messages.append(message)
         guard !isDemo else { return }     // demo never persists
         ctx.insert(message)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 
     private func appendAssistant(_ text: String, actionKey: String? = nil) {
@@ -584,7 +584,7 @@ struct ReflectionChatView: View {
                                 kind: probe.kind.rawValue, packId: probe.packId)
             ctx.insert(e); sessionSignals.append(e)
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 
     /// Advance the engine after a tree-node probe — its value picks a value-route.
@@ -707,7 +707,7 @@ struct ReflectionChatView: View {
     private func journalIfLong(_ text: String, for message: ChatMessage) {
         guard !isDemo, text.count >= 80 else { return }   // 0012 optional depth
         let entry = JournalEntry(kind: "text", transcript: text, isSensitive: target.isSensitive)
-        ctx.insert(entry); try? ctx.save()
+        ctx.insert(entry); ctx.saveRecordingFailure()
         journalEntryByMessage[message.id] = entry   // 0026 — so a rewind can delete it too
     }
 
@@ -772,7 +772,7 @@ struct ReflectionChatView: View {
             sessionSignals.removeLast(sessionSignals.count - prev.signalCount)
         }
         probesShown = Array(probesShown.prefix(prev.probesShownCount))
-        try? ctx.save()
+        ctx.saveRecordingFailure()
 
         // 3. Restore the engine + scalar state.
         if prev.hadEngine { engine?.restore(path: prev.enginePath) } else { engine = nil }
@@ -858,7 +858,7 @@ struct ReflectionChatView: View {
         feelingPromptActive = false
         if let a = loggedAttempt { a.feeling = emoji }
         logEmojiFeeling(emoji)     // 0025 — the close feeling is also a mood signal in the corpus
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         appendAssistant("Noted — \(emoji). Thanks for marking it.")
     }
 
@@ -914,7 +914,7 @@ struct ReflectionChatView: View {
                                      transcript: transcript.isEmpty ? nil : transcript,
                                      durationSec: duration, isSensitive: target.isSensitive)
             entry.transcriptStatus = transcript.isEmpty ? "deferred" : "done"
-            ctx.insert(entry); try? ctx.save()
+            ctx.insert(entry); ctx.saveRecordingFailure()
             journalEntryByMessage[msg.id] = entry   // 0026 — a rewind deletes the entry + audio
         }
         if phase == .awaitingReason {
@@ -1018,7 +1018,7 @@ struct ReflectionChatView: View {
         openURL(url) { accepted in
             if accepted {
                 target.urlScheme = scheme
-                try? ctx.save()
+                ctx.saveRecordingFailure()
                 finish()
             } else {
                 DeepLinkEcho.clear(target.id)   // nothing launched, so nothing to echo
@@ -1097,7 +1097,7 @@ struct ReflectionChatView: View {
         a.probesShown = probesShown.isEmpty ? nil : probesShown.joined(separator: ",")
         // Link any signals captured before the Attempt existed (probes run mid-session).
         for s in sessionSignals where s.attemptId == nil { s.attemptId = a.id }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         // 0052 — a bare count of completed reflections. Deliberately NOT the
         // outcome, the app, or the reason: those live in the research stream,
         // behind its own explicit consent, in aggregate.

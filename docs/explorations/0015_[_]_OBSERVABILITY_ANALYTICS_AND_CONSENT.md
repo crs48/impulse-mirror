@@ -80,7 +80,7 @@ interest. Keep the **native iOS app essentially zero-telemetry by default** — 
 Apple's **MetricKit** (a first-party, no-third-party crash channel) and a
 **one-tap, opt-in "Send diagnostics"** button that reuses the **already-PII-free**
 diagnostics report we built for the troubleshooter
-([`Diagnostics.swift`](../../AttentionMirror/Help/Diagnostics.swift)). For
+(`Diagnostics.swift` **(deleted in `6066e76`; the replacement is [`DiagnosticsView.swift`](../../AttentionMirror/Help/DiagnosticsView.swift) + [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift), 0051)**). For
 customer-operated cloud hubs, telemetry is **off by default** and the operator
 opts in. Then **rewrite the brand copy** from the absolute "no analytics" to the
 still-strong, now-accurate "**no tracking, no cookies, no selling your data —
@@ -124,7 +124,7 @@ The repo is unusually well-prepared for privacy-respecting telemetry because the
 team already thinks this way:
 
 - **A PII-free diagnostics report already exists.**
-  [`Diagnostics.swift`](../../AttentionMirror/Help/Diagnostics.swift) produces
+  `Diagnostics.swift` **(deleted in `6066e76`; the replacement is [`DiagnosticsView.swift`](../../AttentionMirror/Help/DiagnosticsView.swift) + [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift), 0051)** produces
   `"Attention Mirror diagnostics — iOS 17.5; everFired=true; canReopen=false;
   apps=3"` — booleans, version, and a **count**, with an explicit comment:
   _"never the names of the apps the user tracks."_ This is exactly the payload an
@@ -140,7 +140,7 @@ team already thinks this way:
   **distribution** of these causes across users, not just help one user at a
   time.
 - **A central entitlements seam exists.**
-  [`Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift) is the
+  `Entitlements.swift` (since removed; see [`TelemetryConsent.swift`](../../AttentionMirror/Core/TelemetryConsent.swift)) is the
   model for "one source of truth, swappable later." A telemetry consent flag
   should follow the same pattern (`TelemetryConsent.shared`).
 - **The privacy manifest is unwritten.** `Info.plist` is generated from
@@ -445,7 +445,7 @@ final class TelemetryConsent {
 One-shot "Send diagnostics" — transmits ONLY the existing PII-free string:
 
 ```swift
-// Reuses SetupDiagnosis.report(...) from Help/Diagnostics.swift — booleans,
+// Reuses SetupDiagnosis.report(...) from Help/Diagnostics.swift (deleted; see 0051) — booleans,
 // iOS version, and an app COUNT. Never app names, never reasons, never attempts.
 func sendDiagnostics(for target: Target, targetCount: Int) async {
     let report = SetupDiagnosis.run(for: target).report(targetCount: targetCount)
@@ -562,7 +562,7 @@ if (TELEMETRY) {
 ### Phase 3 — Native iOS
 - [x] Add [`TelemetryConsent.swift`](../../AttentionMirror/Core/TelemetryConsent.swift)
       (default **off**), modeled on
-      [`Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift) /
+      `Entitlements.swift` (since removed; see [`TelemetryConsent.swift`](../../AttentionMirror/Core/TelemetryConsent.swift)) /
       `OnboardingState` (stored + `didSet` persist, so SwiftUI observes it).
 - [x] Wire the **MetricKit** subscriber
       ([`CrashDiagnostics.swift`](../../AttentionMirror/Core/CrashDiagnostics.swift),
@@ -571,7 +571,7 @@ if (TELEMETRY) {
       consent.
 - [x] Add the opt-in **"Attach crash diagnostics"** toggle + crash-summary row in
       the troubleshooter
-      ([`TroubleshooterView.swift`](../../AttentionMirror/Help/TroubleshooterView.swift));
+      (`TroubleshooterView.swift` **(deleted in `6066e76`; the replacement is [`DiagnosticsView.swift`](../../AttentionMirror/Help/DiagnosticsView.swift) + [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift), 0051)**);
       `openIssue()` appends the crash line **only** when opted in, and the user
       reviews the full prefilled GitHub issue body before submitting.
 - [x] Add [`AttentionMirror/PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy)
@@ -648,9 +648,13 @@ if (TELEMETRY) {
 - [`site/src/pages/privacy.md`](../../site/src/pages/privacy.md) — privacy policy + update commitment
 - [`site/src/layouts/Base.astro`](../../site/src/layouts/Base.astro) — where site scripts would mount
 - [`.github/workflows/deploy-site.yml`](../../.github/workflows/deploy-site.yml) — Pages deploy
-- [`AttentionMirror/Help/Diagnostics.swift`](../../AttentionMirror/Help/Diagnostics.swift) — existing PII-free diagnostics payload
-- [`AttentionMirror/Help/TroubleshooterView.swift`](../../AttentionMirror/Help/TroubleshooterView.swift) — where opt-in "Send diagnostics" belongs
-- [`AttentionMirror/Core/Entitlements.swift`](../../AttentionMirror/Core/Entitlements.swift) — the consent-flag pattern to mirror
+- `AttentionMirror/Help/Diagnostics.swift` and `AttentionMirror/Help/TroubleshooterView.swift`
+  — **both deleted in `6066e76`** (a scope trim), which is what left `reportLine()`
+  dead and the privacy policy describing a button no user could find. Rebuilt by
+  0051 as [`DiagnosticsView.swift`](../../AttentionMirror/Help/DiagnosticsView.swift)
+  and [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift).
+- `AttentionMirror/Core/Entitlements.swift` — also gone; the consent-flag pattern it
+  modelled now lives in [`TelemetryConsent.swift`](../../AttentionMirror/Core/TelemetryConsent.swift).
 - [`AttentionMirror/Core/AttemptsExport.swift`](../../AttentionMirror/Core/AttemptsExport.swift) — local-first, consent-driven export posture
 - [`project.yml`](../../project.yml) — where `PrivacyInfo.xcprivacy` gets wired
 - Related explorations: [0006 Monetization](0006_%5B_%5D_MONETIZATION_AND_PAY_GATING.md) (entitlements server), [0007 Viral/Aggregation](0007_%5B_%5D_VIRAL_SOCIAL_DISTRIBUTION.md) (the only backend-needing piece), [0014 Setup Help](0014_%5B_%5D_SETUP_HELP_AND_TROUBLESHOOTING.md) (self-diagnosis)

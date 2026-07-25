@@ -1050,15 +1050,24 @@ special category from the mood question this doc analysed. They are stored but
 withheld from every publish view, in both the SQL and `AppCode`. Revisit only
 deliberately.
 
-**Build caveat.** `xcodebuild` could not complete a packaged build in the
-development environment: Sentry Cocoa 9.x ships its framework as **binary
-xcframework artifacts**, and the download stalls at 0 bytes behind a
-`multiple (2) keychain entries found for github.com` warning. Everything else is
-verified — 174 iOS tests, the macOS target, 24 server tests, and
-`verify-corpus.sh` against a real Postgres — and the full Sentry 9.23.0 API
-surface was checked against the pinned sources by hand (which caught one real
-bug: `SentrySDK.currentHub()` is internal in 9.x). **The first thing to do on a
-machine with working artifact downloads is a clean packaged build.**
+**Build caveat — RESOLVED (0051).** The packaged build initially hung at
+`Resolve Package Graph`: Sentry Cocoa 9.x ships binary xcframework artifacts and
+the download stalled at 0 bytes behind a `multiple (2) keychain entries found for
+github.com` warning. It completed on a later attempt once the artifacts were in
+the shared SPM cache. **Both targets now build with the SDKs compiled and
+`Sentry.framework` embedded, and all 193 tests pass against that build.**
+
+Compiling them for the first time immediately caught a second real bug that the
+by-hand source audit had missed: `enableUserInteractionTracing`,
+`attachScreenshot`, and `attachViewHierarchy` exist only on UIKit platforms
+(Sentry gates them behind `(os(iOS) || os(tvOS) || os(visionOS)) &&
+!SENTRY_NO_UI_FRAMEWORK`), so referencing them unconditionally broke the Mac
+build. They are now `#if`-guarded — there is nothing to switch off on macOS
+because the capture does not exist there.
+
+Both bugs were in the same file and neither was reachable without a packaged
+build, which is the argument for [`app-ci.yml`](../../.github/workflows/app-ci.yml)
+in one sentence.
 
 ## Implementation Checklist
 

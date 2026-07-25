@@ -12,9 +12,19 @@ struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
     @State private var showResearchDetail = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Form {
+            // 0051 — the answer to "where's my weekly review?", in words, before
+            // any of the technical rows. This is the question users actually ask.
+            Section {
+                Text(WeeklyReviewStatus.describe())
+                    .font(.footnote)
+            } header: {
+                Text("Last weekly review")
+            }
+
             Section {
                 toggle(.operational)
                 toggle(.product)
@@ -70,6 +80,25 @@ struct DiagnosticsView: View {
                 } footer: {
                     Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
                 }
+            }
+
+            // 0051 — the two egress paths, both user-initiated. Restores the
+            // "Report it" button the privacy policy has been describing.
+            Section {
+                Button {
+                    if let url = BugReport.issueURL() { openURL(url) }
+                } label: {
+                    Label("Report a problem", systemImage: "exclamationmark.bubble")
+                }
+                if let file = LedgerExport.write() {
+                    ShareLink(item: file) {
+                        Label("Share diagnostics file", systemImage: "square.and.arrow.up")
+                    }
+                }
+            } header: {
+                Text("Getting help")
+            } footer: {
+                Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself. What you type there is visible to us, and would become public if the repository is ever opened up. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
             }
         }
         .navigationTitle("Diagnostics & Data")

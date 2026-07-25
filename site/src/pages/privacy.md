@@ -117,8 +117,27 @@ There is a small server. It does exactly two things:
 The app uses Apple's **MetricKit** — on both iPhone and Mac — to keep a short
 on-device record of any crash or hang: a technical summary only, like "crash, app
 version 0.1.0". It also keeps a short local list of recent internal failure codes.
-Both stay **on your device**, help the app tell you what went wrong, and are included
-in a report only when you send one.
+Both stay **on your device** and help the app tell you what went wrong, in
+**Settings → Diagnostics & Data**.
+
+## Reporting a problem
+
+That screen has a **Report a problem** button. Tapping it opens a **prefilled
+GitHub issue in your browser** — the app sends nothing. You read the whole thing
+and press submit yourself, on your own GitHub account, and you can edit or delete
+any of it first.
+
+When diagnostics are on, the prefilled part contains your app version, your
+operating system's major version (not the exact release), the MetricKit crash
+summary, and recent failure codes. When they're off, it contains none of that and
+says so. It never contains the apps you track, your reasons, or anything you wrote
+or spoke.
+
+**Anything you type into that form is visible to us, and would become public if the
+repository is ever opened up.** The form says so above the box — please don't paste
+anything there you'd rather keep private. There is also a **Share diagnostics file**
+option on the same screen if you'd rather send the same information through a
+channel of your own choosing.
 
 ## Permissions
 

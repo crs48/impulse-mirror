@@ -177,7 +177,7 @@ struct WebReflectionView: View {
                             canonicalKey: CanonicalTagger.tag(text),
                             sortOrder: (reasons.map(\.sortOrder).max() ?? 0) + 1,
                             isSeed: false)
-        ctx.insert(reason); try? ctx.save()
+        ctx.insert(reason); ctx.saveRecordingFailure()
         newReasonText = ""
         addingReason = false
         choose(reason)
@@ -222,6 +222,6 @@ struct WebReflectionView: View {
             surface: surface
         )
         ctx.insert(attempt)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 }

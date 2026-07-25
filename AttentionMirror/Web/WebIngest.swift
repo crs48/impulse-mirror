@@ -41,7 +41,7 @@ enum WebIngest {
                                      sortOrder: count))
             count += 1
         }
-        try? context.save()
+        context.saveRecordingFailure()
     }
 
     // MARK: Slices → WebVisit
@@ -68,7 +68,7 @@ enum WebIngest {
                                         endedReason: v.endedReason))
             }
         }
-        try? context.save()
+        context.saveRecordingFailure()
     }
 
     /// Pure stitching, separated for tests. Slices carry their flush time (end)

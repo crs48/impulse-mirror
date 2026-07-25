@@ -72,7 +72,7 @@ struct TrackedAppsView: View {
                              onDone: { setupTarget = nil },
                              onUntrack: {
                                  target.isTracked = false
-                                 try? ctx.save()
+                                 ctx.saveRecordingFailure()
                                  setupTarget = nil
                              })
                     .navigationTitle("Set up \(target.displayName)")
@@ -154,7 +154,7 @@ struct TrackedAppsView: View {
                             sortOrder: targets.count)
             ctx.insert(target)
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         setupTarget = target
     }
 
@@ -163,6 +163,6 @@ struct TrackedAppsView: View {
     private func untrack(_ row: Row) {
         guard let t = row.target else { return }
         t.isTracked = false
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 }

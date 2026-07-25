@@ -497,8 +497,10 @@ struct ModelLabView: View {
     /// past-review notes exist only once the chain is running.
     @MainActor
     private func currentDigest() -> WeeklyDigest? {
+        // `try?` is right here and only here: the lab is a DEBUG surface where a
+        // failed fetch shows as an empty picker, and the developer is looking at it.
         var loaded = useRealWeek
-            ? RealWeekDigest.build(ctx: AppDatabase.shared.context)
+            ? ((try? RealWeekDigest.build(ctx: AppDatabase.shared.context)) ?? nil)
             : try? DigestFixtures.load(isSagaRun ? DigestFixtures.sagaNames.last!
                                                  : fixtureName)
         // The layer A/B (0041): strip before rendering so the request is
