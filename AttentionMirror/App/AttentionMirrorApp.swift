@@ -10,6 +10,7 @@ struct AttentionMirrorApp: App {
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
+    @State private var debugDiagnostics = false
     #endif
 
     init() {
@@ -82,6 +83,13 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
+                    }
+                    // 0051 — open the diagnostics screen headlessly, with a couple
+                    // of ledger rows seeded, so its rendering can be validated.
+                    if ProcessInfo.processInfo.arguments.contains("-previewDiagnostics") {
+                        FailureLog.shared.record(.reviewDigestEmpty, detail: "2026-07-19")
+                        FailureLog.shared.record(.dataSaveThrew, detail: "resolve(outcome:)")
+                        debugDiagnostics = true
                     }
                     // The two no-app screens (0031): the all-apps ask and the per-app
                     // incomplete-setup notice.
@@ -176,6 +184,11 @@ struct AttentionMirrorApp: App {
                     if let t = TargetStore.shared.all().first {
                         NavigationStack { MirrorView(target: t) }
                     }
+                }
+                // A sheet rather than a second fullScreenCover, since SwiftUI is
+                // unreliable about stacking two of the latter on one view.
+                .sheet(isPresented: $debugDiagnostics) {
+                    NavigationStack { DiagnosticsView() }
                 }
                 #endif
         }

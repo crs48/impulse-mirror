@@ -133,10 +133,11 @@ summary, and recent failure codes. When they're off, it contains none of that an
 says so. It never contains the apps you track, your reasons, or anything you wrote
 or spoke.
 
-**Issues on GitHub are public.** The form says so above the box you type in — please
-don't paste anything there you'd rather keep private. There is also a **Share
-diagnostics file** option on the same screen if you'd rather send the same
-information through a channel of your own choosing.
+**Anything you type into that form is visible to us, and would become public if the
+repository is ever opened up.** The form says so above the box — please don't paste
+anything there you'd rather keep private. There is also a **Share diagnostics file**
+option on the same screen if you'd rather send the same information through a
+channel of your own choosing.
 
 ## Permissions
 

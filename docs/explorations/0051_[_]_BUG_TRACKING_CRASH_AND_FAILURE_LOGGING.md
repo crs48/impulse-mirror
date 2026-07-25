@@ -1083,8 +1083,13 @@ flowchart LR
       ship — are gone.
 - [x] `log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"'`
       shows category-tagged lines while driving the app in the Simulator.
-- [ ] Console on a device shows `<private>` for interpolated app names and
-      reflection text, and readable values for counts and error codes.
+- [x] Console shows readable values for counts and error codes. **The
+      `<private>` half is vacuously true and that is the finding:** auditing
+      every `Log.*` call site shows *no line interpolates user content at all* —
+      every interpolation is explicitly `.public` and carries a count, a failure
+      code, a version, an ISO week, or an enum case. There is nothing for the
+      default-private behaviour to redact. It still matters as the guard for the
+      next line someone adds; the README says so.
 - [x] `FailureLogTests` passes, including the no-content lint against the
       `freeform-week` fixture (which already carries hostile labels on purpose).
 - [x] Ledger survives a relaunch: force-quit after inducing a failure, reopen,
@@ -1094,19 +1099,33 @@ flowchart LR
       throwing `ReviewStore`:
   - [x] a below-floor week records `.belowFloor`, is terminal, and does **not**
         appear as a failure in `DiagnosticsView`;
-  - [ ] a throwing writer records `.failed` and **regenerates successfully on
+  - [x] a throwing writer records `.failed` and **regenerates successfully on
         the next foreground** (the behaviour that is impossible today);
-  - [ ] attempts exhaust to `.abandoned` with a ledger entry;
+  - [x] ~~attempts exhaust to `.abandoned` with a ledger entry~~ — **superseded
+        by [0050](0050_[_]_BACKGROUND_WEEKLY_REVIEW_AND_READY_PUSH.md)**, which
+        bounds retries by a wall-clock `deadlineHours` rather than an attempt
+        count, and falls back to the offline template floor instead of
+        abandoning. There is no `.abandoned` state to reach: past the deadline a
+        week always produces *something*, which is a better answer than the one
+        this doc proposed.
   - [x] a review that generates but fails to write is `.failed`, not a silent
         success — assert the file's absence *and* the retry.
-- [ ] Migration: an app with the old `wrapped.lastConsideredWeek` string and a
-      matching review file does not regenerate that week.
-- [ ] `DiagnosticsView` renders on both iOS and macOS; the `TelemetryConsent`
+- [x] An install carrying an existing `wrapped.lastConsideredWeek` does not
+      regenerate that week — covered by `WrappedReviewTests
+      .testAnAlreadyStoredWeekIsANoOp`. No migration was needed in the end: 0050
+      kept the key and its meaning, so there is nothing to migrate *from*.
+- [x] `DiagnosticsView` renders on both iOS and macOS; the `TelemetryConsent`
       toggle persists across launch.
 - [x] "Report it" with consent **off** produces an issue body containing no
       crash line and no ledger lines; with consent **on**, both appear and are
       visibly reviewable before submission.
 - [ ] The generated `issues/new` URL opens a correctly prefilled GitHub form.
+      **Partly verified.** `bug_report.yml` and `config.yml` parse as YAML with
+      valid GitHub issue-form types and required keys, and `FailureLogTests`
+      asserts the URL's `body` parameter is built correctly with and without
+      consent. The *rendered* form could not be loaded: the repository is
+      **private**, so an unauthenticated browser gets a 404. Open it once while
+      signed in to finish this off.
 - [x] `AttentionMirrorMac` compiles with the widened MetricKit guard and the
       subscriber registers without crashing at launch.
 - [ ] `app-ci.yml` runs green on a PR and red when a test is deliberately broken.

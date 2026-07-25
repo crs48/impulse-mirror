@@ -98,7 +98,7 @@ struct DiagnosticsView: View {
             } header: {
                 Text("Getting help")
             } footer: {
-                Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself, and the issue is public. Nothing is sent automatically, and neither option ever includes what you wrote.")
+                Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself. What you type there is visible to us, and would become public if the repository is ever opened up. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
             }
         }
         .navigationTitle("Diagnostics & Data")

@@ -6,9 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This issue will be public.** Please don't paste anything you'd rather
-        keep private — the apps you track, what you reflected on, or a screenshot
-        showing either. We never need that to fix a bug.
+        **Everything you write here is visible to the maintainers, and would
+        become public if this repository is ever opened up.** Please don't paste
+        anything you'd rather keep private — the apps you track, what you
+        reflected on, or a screenshot showing either. We never need that to fix
+        a bug.
 
         If you got here from **Settings → Diagnostics & Data → Report a problem**,
         the sections below are already filled in. Read them before you send, and
