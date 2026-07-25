@@ -59,6 +59,14 @@ targets:
         product: Sentry
       - package: TelemetryDeck
         product: TelemetryDeck
+    # 0051/0052 — ship debug symbols so a crash is readable rather than a column
+    # of hex. Lives in scripts/ because sentry-wizard would write it into the
+    # git-ignored, regenerated AttentionMirror.xcodeproj instead. No-ops without
+    # dSYMs, sentry-cli, or a token, so debug builds and fresh clones are unaffected.
+    postBuildScripts:
+      - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
+        name: Upload dSYMs to Sentry
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
@@ -233,6 +241,14 @@ targets:
         product: Sentry
       - package: TelemetryDeck
         product: TelemetryDeck
+    # 0051/0052 — ship debug symbols so a crash is readable rather than a column
+    # of hex. Lives in scripts/ because sentry-wizard would write it into the
+    # git-ignored, regenerated AttentionMirror.xcodeproj instead. No-ops without
+    # dSYMs, sentry-cli, or a token, so debug builds and fresh clones are unaffected.
+    postBuildScripts:
+      - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
+        name: Upload dSYMs to Sentry
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app

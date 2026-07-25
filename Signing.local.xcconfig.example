@@ -29,7 +29,14 @@ APP_GROUP_ID = group.com.attentionmirror.shared
 
 // Sentry project DSN (crash + error reporting). Use an EU-region project — the
 // privacy policy says data stays in the EU. Without this, CrashReporter no-ops.
+// A DSN is not a secret: it only permits *writing* events.
 // SENTRY_DSN = https://<key>@o<org>.ingest.de.sentry.io/<project>
+//
+// NOTE: SENTRY_AUTH_TOKEN does NOT belong here. Values in this file become build
+// settings and can leak into build logs and the generated project. The dSYM
+// upload (scripts/upload-dsyms.sh) reads it from your shell environment or
+// ~/.sentryclirc instead. Unlike the DSN, that token can read and write project
+// data, so treat it as a real credential.
 
 // TelemetryDeck app ID (anonymous usage counts). Without this, UsageAnalytics
 // no-ops. Never set a custom user identifier — see UsageAnalytics.swift.
