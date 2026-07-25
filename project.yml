@@ -69,6 +69,19 @@ targets:
         # front so every build doesn't prompt for it.
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
+        # 0049 — the weekly review's background pre-warm. `processing` buys
+        # minutes for the model call, `fetch` is the cheap second chance.
+        # Neither is the schedule: the Sunday-19:00 backstop notification and
+        # generate-on-foreground remain the floor if iOS never runs the task.
+        # iOS only — the Mac target keeps generate-on-foreground.
+        UIBackgroundModes:
+          - processing
+          - fetch
+        # Must match BackgroundReviewTask's identifiers exactly, or submit()
+        # throws notPermitted.
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.attentionmirror.review.weekly.processing
+          - com.attentionmirror.review.weekly.refresh
         NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.

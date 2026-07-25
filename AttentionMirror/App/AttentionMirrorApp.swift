@@ -13,6 +13,10 @@ struct AttentionMirrorApp: App {
     #endif
 
     init() {
+        // 0049 — the weekly pre-warm's launch handlers. In init, not the .task
+        // below: BGTaskScheduler requires every handler to be registered before
+        // the app finishes launching.
+        BackgroundReviewTask.register()
         #if DEBUG
         // 0035 — arm a 1-hour pause so the home banner (and the Settings row's
         // paused state) can be validated in the Simulator. In init, not the .task
@@ -42,7 +46,7 @@ struct AttentionMirrorApp: App {
                     assert(dialogueIssues.isEmpty, "Dialogue catalog issues: \(dialogueIssues)")
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -96,6 +100,19 @@ struct AttentionMirrorApp: App {
                                                   generatedAt: Date(), writer: "template",
                                                   digest: digest, review: .empty)
                         WrappedReviewRouter.shared.present(stored, startAt: start)
+                    }
+                    // 0049 — run the background pre-warm's handler body inline,
+                    // so generate → announce → re-arm is exercisable in the
+                    // Simulator (where BGTaskScheduler itself won't fire).
+                    // Seeds a week and forgets the latch so there is something
+                    // to write, then presents what the pre-warm produced.
+                    if ProcessInfo.processInfo.arguments.contains("-previewWeeklyBackground") {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        WeeklyReviewCoordinator.forgetConsideredWeek()
+                        _ = await CheckInScheduler.requestAuthorization()
+                        if let stored = await BackgroundReviewTask.run() {
+                            WrappedReviewRouter.shared.present(stored)
+                        }
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and
                     // publish to the App Group, so the Safari-extension flow can be

@@ -726,38 +726,38 @@ guard.
 
 **Tier 0 — fix what's already broken (no new capabilities)**
 
-- [ ] `generateIfDue`: move the latch write after the outcome is known; latch
+- [x] `generateIfDue`: move the latch write after the outcome is known; latch
       only "no digest" and `belowEvidenceFloor`, leave transport failures
       retryable
-- [ ] Add a `deadlineHours` constant and the `Retryable --> Floor` fall-back to
+- [x] Add a `deadlineHours` constant and the `Retryable --> Floor` fall-back to
       `TemplateWriter` past the deadline
-- [ ] Take the writer as a parameter (`writer: ReviewWriter = TemplateWriter()`)
+- [x] Take the writer as a parameter (`writer: ReviewWriter = TemplateWriter()`)
       so the AI writer and the tests can substitute one
-- [ ] Unit tests: fail-then-retry generates; below-floor latches and stays
+- [x] Unit tests: fail-then-retry generates; below-floor latches and stays
       silent; deadline passes → template floor; second call for the same week
       is a no-op
 
 **Tier 1 — the background pre-warm**
 
-- [ ] `WeeklyReviewCoordinator.nextClose(now:calendar:)` + tests across a
+- [x] `WeeklyReviewCoordinator.nextClose(now:calendar:)` + tests across a
       Sunday boundary, a DST change, and a leap into a new month
-- [ ] `WeeklyReviewCoordinator.announce(_:)` — cancel the backstop, post an
+- [x] `WeeklyReviewCoordinator.announce(_:)` — cancel the backstop, post an
       immediate notification with `review.headline`, respect `QuietHours` and
       authorization status
-- [ ] Rename the backstop to a stable `backstopId`, keep the repeating
+- [x] Rename the backstop to a stable `backstopId`, keep the repeating
       calendar trigger, and weaken its body copy so it claims nothing about
       content
-- [ ] New `AttentionMirror/Review/BackgroundReviewTask.swift` with `register()`,
+- [x] New `AttentionMirror/Review/BackgroundReviewTask.swift` with `register()`,
       `arm(now:)`, and a thin `handle(_:)`
-- [ ] `project.yml`: `UIBackgroundModes: [processing, fetch]` and
+- [x] `project.yml`: `UIBackgroundModes: [processing, fetch]` and
       `BGTaskSchedulerPermittedIdentifiers` on the `AttentionMirror` target only
       (not the Mac target, not the appexes); run `scripts/gen.sh`
-- [ ] `BackgroundReviewTask.register()` in `AttentionMirrorApp.init()`
-- [ ] `BackgroundReviewTask.arm()` beside the existing `generateIfDue` calls in
+- [x] `BackgroundReviewTask.register()` in `AttentionMirrorApp.init()`
+- [x] `BackgroundReviewTask.arm()` beside the existing `generateIfDue` calls in
       `TargetsListView` (`.task` and `scenePhase == .active`)
-- [ ] Tap handler: read `userInfo["weekEnding"]` and present *that* week, not
+- [x] Tap handler: read `userInfo["weekEnding"]` and present *that* week, not
       `latest`
-- [ ] `#if DEBUG` `-previewWeeklyBackground` launch arg that runs the handler
+- [x] `#if DEBUG` `-previewWeeklyBackground` launch arg that runs the handler
       body inline, so the whole path is exercisable in the Simulator
 
 **Tier 2 — the desk nudge (blocked on 0043 Move 1 + a deployed desk)**

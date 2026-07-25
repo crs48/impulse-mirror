@@ -107,12 +107,20 @@ struct TargetsListView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     pause.refresh()
-                    Task { await WeeklyReviewCoordinator.generateIfDue(ctx: ctx) }
+                    // 0049 — the foreground is still a wake source, and every
+                    // foreground re-arms the pre-warm for the next close.
+                    Task {
+                        let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                        await WeeklyReviewCoordinator.announce(stored)
+                        BackgroundReviewTask.arm()
+                    }
                 }
             }
             .task {
-                await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
-                await WeeklyReviewCoordinator.scheduleSundayNotification()
+                let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                await WeeklyReviewCoordinator.announce(stored)
+                await WeeklyReviewCoordinator.scheduleBackstop()
+                BackgroundReviewTask.arm()
             }
         }
     }

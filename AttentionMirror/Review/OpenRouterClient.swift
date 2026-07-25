@@ -348,6 +348,7 @@ struct OpenRouterWriter: ReviewWriter {
     /// 0045 — deck mode: compose the card manifest and ask for slot copy too.
     var deckMode: Bool = false
 
+    var name: String { model.id }
     var isAvailable: Bool { !client.apiKey.isEmpty }
 
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {

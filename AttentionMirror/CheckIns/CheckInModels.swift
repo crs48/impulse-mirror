@@ -101,8 +101,25 @@ final class CheckInSettings {
 
 /// Quiet hours so check-ins don't fire overnight (0004). Default 22:00–08:00.
 enum QuietHours {
-    static var isNow: Bool {
-        let h = Calendar.current.component(.hour, from: Date())
-        return h >= 22 || h < 8
+    static let startHour = 22
+    static let endHour = 8
+
+    static var isNow: Bool { isQuiet(Date()) }
+
+    static func isQuiet(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let h = calendar.component(.hour, from: date)
+        return h >= startHour || h < endHour
+    }
+
+    /// The next 08:00 at or after `date` — when a notification suppressed by
+    /// quiet hours should land instead. The weekly review uses this (0049):
+    /// the background pre-warm's natural window is overnight, and a review
+    /// written at 3am should arrive at breakfast rather than buzz in the dark.
+    static func end(after date: Date, calendar: Calendar = .current) -> Date {
+        var comps = calendar.dateComponents([.year, .month, .day], from: date)
+        comps.hour = endHour
+        guard let today = calendar.date(from: comps) else { return date }
+        if today > date { return today }
+        return calendar.date(byAdding: .day, value: 1, to: today) ?? date
     }
 }
