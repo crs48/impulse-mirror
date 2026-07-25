@@ -114,6 +114,12 @@ There is a small server. It does exactly two things:
   stored so that it **cannot be joined to your subscription**: separate tables, a
   separate database account, and no shared identifier to join on.
 
+When the server itself hits an error, the technical details go to **Sentry** (EU),
+the same way they do for the app and this website. It is configured to send **no
+request or response bodies at all** — so a subscription receipt or a weekly tally
+can never end up in an error report — and no IP addresses, cookies, or credential
+headers.
+
 ## Diagnostics on your device
 
 The app uses Apple's **MetricKit** — on both iPhone and Mac — to keep a short

@@ -11,6 +11,7 @@ import { makeDb, makeLedger } from "./db.js";
 import { issueKey, pruneLapsed, type Deps } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
+import { sentry } from "@sentry/hono/node";
 
 /// The entitlement desk (0044). Verifies subscription proofs and mints capped
 /// weekly keys; review content flows device → OpenRouter directly and never
@@ -59,6 +60,21 @@ async function alert(message: string) {
 }
 
 const app = new Hono();
+
+// 0052 — Sentry. Registered before any route so it wraps all of them. The SDK is
+// configured in src/instrument.ts, which `--import` loads before this module; the
+// middleware itself only decides *which* errors to report.
+//
+// The default already skips 3xx/4xx, which is what we want: a malformed
+// /v1/contribute body is a 400 we log and move on from, not an incident. Stated
+// explicitly because "why isn't my 400 in Sentry" is otherwise a puzzling hour.
+app.use(sentry(app, { shouldHandleError: (err) => statusOf(err) >= 500 }));
+
+function statusOf(error: unknown): number {
+  const status = (error as { status?: number } | null)?.status;
+  return typeof status === "number" ? status : 500;
+}
+
 const keyBody = z.object({ jws: z.string().min(1) });
 
 app.get("/healthz", async (c) => {

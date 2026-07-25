@@ -34,6 +34,27 @@ pnpm dev                     # tsx watch on :3000
 pnpm typecheck && pnpm test  # what CI runs
 ```
 
+## Error reporting (Sentry)
+
+Optional and **inert without a DSN**, like the app and the site. Set
+`SENTRY_DSN` (an EU-region DSN — `privacy.md` promises data stays in the EU) as a
+Railway service variable, and add it to your local `.env` if you want it in dev.
+
+Two things about the wiring that are easy to get wrong:
+
+- **`@sentry/hono/node`, not `/cloudflare`.** The docs' copy-paste example is the
+  Workers one and passes the DSN inline; the Node entry's `sentry()` accepts only
+  `shouldHandleError`. Initialisation lives in `src/instrument.ts`, loaded via
+  `node --import` **before** the app so the SDK can instrument modules as they
+  load. `@sentry/node` is an *optional* peer of `@sentry/hono` — it is a direct
+  dependency here on purpose, because without it the server crashes at boot.
+- **`dataCollection` defaults are wrong for this service.** Sentry collects every
+  request and response body by default, and `/v1/key` bodies carry a StoreKit JWS
+  — the same credential `log.ts` redacts from logs. `src/instrument.ts` sets
+  `httpBodies: []`, `userInfo: false`, no cookies, no query params, and denies
+  `x-internal-token` by name. `test/instrument.test.ts` asserts all of it; treat a
+  failure there as a privacy regression, not a broken test.
+
 ## Deployment (Railway)
 
 Two environments from `main`, differing only in variables:
