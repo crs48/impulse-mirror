@@ -14,7 +14,8 @@ final class DigestFixtureConsistencyTests: XCTestCase {
 
     /// One-row-per-counted-reach by contract (0046).
     static let completeLogFamilies =
-        ["freeform-week", "freeform-terse-week", "freeform-essay-week"]
+        ["freeform-week", "freeform-terse-week", "freeform-essay-week",
+         "freeform-scattered-week"]
         + DigestFixtures.sagaNames
 
     /// One parsed "Mon | 9:12pm | Instagram | reason | opened…" row.

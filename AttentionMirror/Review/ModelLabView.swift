@@ -289,7 +289,9 @@ struct ModelLabView: View {
                     AxisPicker(label: "Human", value: bind(\.human))
                 } header: { Text("Rate it") } footer: {
                     // 0047 — the Tone anchor under the curator voice.
-                    Text("Tone 5 = light and warm, states what happened, zero editorializing. A joke the writer added (not quoted from the person) caps Tone at 2.")
+                    // 0049 — the stranger test, on Specific: read every
+                    // line as someone who sees only this card.
+                    Text("Tone 5 = light and warm, states what happened, zero editorializing. A joke the writer added (not quoted from the person) caps Tone at 2. A line a stranger couldn't parse caps Specific at 2.")
                 }
                 if isLastOfArc(card) {
                     // One per arc, asked while the progression is fresh (0046).

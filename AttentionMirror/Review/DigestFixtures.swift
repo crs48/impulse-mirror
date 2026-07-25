@@ -13,7 +13,11 @@ enum DigestFixtures {
     static let families: [(title: String, names: [String])] = [
         // The freeform family: one question, spoken freeform answers, no
         // taxonomy. The primary content-testing set after the simplification.
-        ("Freeform", ["freeform-week", "freeform-terse-week", "freeform-essay-week"]),
+        // freeform-scattered-week (0049) is the coherence stress test:
+        // false starts, run-ons and dangling antecedents over a
+        // perfectly coherent skeleton of numbers.
+        ("Freeform", ["freeform-week", "freeform-terse-week",
+                      "freeform-essay-week", "freeform-scattered-week"]),
         // The saga (0046): one persona, four connected weeks with complete
         // logs, run as one chained arc by the lab's saga mode. Fixtures
         // carry only their own week; past reviews are generated live.
