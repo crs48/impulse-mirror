@@ -305,6 +305,39 @@ final class TelemetryTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey))
     }
 
+    // MARK: - Errors that leave the device carry no content
+
+    func testUpstreamErrorTelemetryCodeDropsTheProviderMessage() {
+        // The realistic hostile case: a provider rejects a generation and echoes
+        // the offending content back in its error body, which OpenRouterClient
+        // then packs into `message` (up to 300 chars of metadata.raw).
+        let leaked = "content policy: 'I opened Instagram because I felt worthless'"
+        let error = ReviewError.upstream(status: 400, message: leaked)
+
+        // The human-facing description is allowed to carry it — it renders on the
+        // developer's own lab cards, on the developer's own device.
+        XCTAssertTrue(error.description.contains(leaked))
+        // What crosses the network must not.
+        XCTAssertEqual(error.telemetryCode, "upstream_400")
+        XCTAssertFalse(error.telemetryCode.contains("Instagram"))
+        XCTAssertFalse(error.telemetryCode.contains("worthless"))
+    }
+
+    func testEveryReviewErrorTelemetryCodeIsAShortClosedToken() {
+        let cases: [ReviewError] = [
+            .belowEvidenceFloor, .missingKey, .malformedResponse, .truncated,
+            .upstream(status: 503, message: "anything at all, however long"),
+        ]
+        for error in cases {
+            let code = error.telemetryCode
+            // Lowercase, underscores and digits only — nothing free-form can hide
+            // in a token shaped like this.
+            XCTAssertTrue(code.allSatisfy { $0.isLowercase || $0 == "_" || $0.isNumber },
+                          "telemetryCode is not a closed token: \(code)")
+            XCTAssertLessThanOrEqual(code.count, 24)
+        }
+    }
+
     // MARK: - The failure ledger
 
     @MainActor

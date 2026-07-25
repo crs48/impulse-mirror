@@ -1025,17 +1025,17 @@ flowchart LR
 - [x] Update `Last updated:` and land this **before** any collecting build.
 
 ### Phase 1 — Stream 1, operational
-- [ ] Add Sentry Cocoa (SPM, pinned) to the iOS and macOS targets only — not the
+- [x] Add Sentry Cocoa (SPM, pinned) to the iOS and macOS targets only — not the
       Share, WebExt, or Widget targets.
-- [ ] Configure: EU DSN, `sendDefaultPii = false`, `enableAppHangTracking`, **no
+- [x] Configure: EU DSN, `sendDefaultPii = false`, `enableAppHangTracking`, **no
       session replay**, `tracesSampleRate` low, `beforeSend` allowlisting fields.
-- [ ] Audit every custom `Error`/`CustomStringConvertible` for interpolated user
+- [x] Audit every custom `Error`/`CustomStringConvertible` for interpolated user
       content (start with [`ReviewError`](../../AttentionMirror/Review/ReviewWriter.swift)).
-- [ ] Route [`0051`](0051_[_]_BUG_TRACKING_CRASH_AND_FAILURE_LOGGING.md)'s
+- [x] Route [`0051`](0051_[_]_BUG_TRACKING_CRASH_AND_FAILURE_LOGGING.md)'s
       `FailureCode` values to Sentry as messages; keep MetricKit and the local
       ledger.
-- [ ] Gate all of it on `TelemetryConsent.isEnabled(.operational)`.
-- [ ] Declare **Crash Data** in [`PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy),
+- [x] Gate all of it on `TelemetryConsent.isEnabled(.operational)`.
+- [x] Declare **Crash Data** in [`PrivacyInfo.xcprivacy`](../../AttentionMirror/PrivacyInfo.xcprivacy),
       "Not Linked to You", `NSPrivacyTracking` stays `false`.
 
 ### Phase 2 — Consent
@@ -1050,12 +1050,12 @@ flowchart LR
 - [x] Add "Stop contributing and delete local contribution state."
 
 ### Phase 3 — Stream 2, product
-- [ ] Add TelemetryDeck; configure with no custom user identifier.
+- [x] Add TelemetryDeck; configure with no custom user identifier.
 - [x] Define a closed `AnalyticsEvent` enum — **no free-text parameters**; a
       test asserting every case's payload is `String`-free.
 - [x] Instrument the flows worth knowing: onboarding completion, first target
       added, reflection completed, weekly review opened, card shared.
-- [ ] Declare **Product Interaction** in the privacy manifest.
+- [x] Declare **Product Interaction** in the privacy manifest.
 
 ### Phase 4 — Stream 3, the corpus
 - [x] Add `ResearchPayload` + `AppCode`/`ReasonCode`/`Deliberation` (no `String`

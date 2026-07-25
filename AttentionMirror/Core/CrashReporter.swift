@@ -66,18 +66,25 @@ final class CrashReporter {
         #endif
     }
 
-    /// Flip at runtime when the user changes their mind. Sentry cannot be fully
-    /// unloaded once started, so opting out closes the client — no further event
-    /// is delivered — and opting back in starts or re-enables it.
+    /// Flip at runtime when the user changes their mind.
+    ///
+    /// Opting out calls `SentrySDK.close()`, which flushes and shuts the client
+    /// down so no further event is delivered; opting back in starts a fresh one.
+    /// Note for anyone tempted to reach for the client's `enabled` flag instead:
+    /// `SentrySDK.currentHub()` is **internal** as of 9.x (it moved to
+    /// `SentrySDKInternal`), so `close()` is the supported way to stop.
     func setEnabled(_ on: Bool) {
         #if canImport(Sentry)
         if on {
-            if started { SentrySDK.currentHub().getClient()?.options.enabled = true }
-            else { startIfConsented() }
+            startIfConsented()
         } else if started {
-            SentrySDK.currentHub().getClient()?.options.enabled = false
+            SentrySDK.close()
+            started = false
             Log.diagnostics.notice("crash reporting disabled")
         }
+        #endif
+        #if !canImport(Sentry)
+        if !on { started = false }
         #endif
     }
 

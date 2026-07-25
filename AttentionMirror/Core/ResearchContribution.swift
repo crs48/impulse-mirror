@@ -57,9 +57,11 @@ enum ResearchContribution {
             Log.diagnostics.notice("research: contributed \(week, privacy: .public)")
             return payload
         } catch {
-            // Not latched: the next wake source may try again. Recorded as a code,
-            // never as the error's text, which could name a host.
-            FailureLog.shared.record(.contributeFailed, detail: week)
+            // Not latched: the next wake source may try again. Recorded as a
+            // status code, never the error's `description` — that carries
+            // provider text and can name a host. See ReviewError.telemetryCode.
+            let code = (error as? ReviewError)?.telemetryCode ?? "transport"
+            FailureLog.shared.record(.contributeFailed, detail: code)
             return nil
         }
     }
