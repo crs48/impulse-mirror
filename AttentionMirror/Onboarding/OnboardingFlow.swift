@@ -222,10 +222,25 @@ private struct DoneStep: View {
             subtitle: "Your first reflection is logged. Add more apps anytime — each takes about 30 seconds to connect. Open your apps like normal and Attention Mirror will quietly build a picture of your attention.",
             systemImage: "checkmark.seal.fill"
         ) {
-            Button(action: onFinish) {
-                Text("See my mirror").frame(maxWidth: .infinity).padding(.vertical, 6)
+            // 0052 — the streams 1–2 disclosure. Informative, not a consent gate:
+            // these are opt-OUT on a legitimate-interest basis, so the honest thing
+            // is to say so where the user will see it and name where to change it.
+            // The research stream is deliberately NOT mentioned here — an Art. 9
+            // ask buried in a celebration screen would not be informed consent.
+            VStack(spacing: 10) {
+                Text("What you write stays on your device. So we can keep the app working, it sends crash reports and anonymous counts of which screens get used — never your words. You can turn both off in Settings → Diagnostics & Data.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                Button {
+                    UsageAnalytics.shared.send(.onboardingCompleted)
+                    onFinish()
+                } label: {
+                    Text("See my mirror").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
         }
     }
 }

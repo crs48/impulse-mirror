@@ -38,7 +38,13 @@ final class MacInterception {
             if on { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
         } catch {
-            // Leave state as reported by the system; the toggle re-reads below.
+            // Leave state as reported by the system; the toggle re-reads below. But
+            // say so (0051): "start at login won't stick" is a real report we would
+            // otherwise have nothing to go on for. SMAppService refuses most often
+            // because the user disabled us in System Settings → Login Items.
+            // One literal: OSLogMessage is not concatenable with `+`.
+            Log.interception.error(
+                "SMAppService \(on ? "register" : "unregister", privacy: .public) refused: \(type(of: error), privacy: .public)")
         }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }

@@ -9,13 +9,20 @@ import SwiftData
 /// phone; the ship-time consent gates (0038 Stage 4) still stand between this
 /// and any release-build *network* writer.
 enum RealWeekDigest {
+    /// Build the week, or return `nil` for a week that genuinely has no reaches.
+    ///
+    /// **Throws** when the store itself fails (0051). The pre-0051 code wrote
+    /// `(try? ctx.fetch(…)) ?? []`, which made a thrown fetch indistinguishable
+    /// from an empty week — one is the correct answer, the other is data loss, and
+    /// the caller latched the week for both. Now `nil` means "correctly nothing"
+    /// and a throw means "ask again later".
     @MainActor
-    static func build(ctx: ModelContext, now: Date = Date()) -> WeeklyDigest? {
+    static func build(ctx: ModelContext, now: Date = Date()) throws -> WeeklyDigest? {
         let cal = Calendar.current
         let weekStart = cal.date(byAdding: .day, value: -7, to: now)!
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
-        let all = (try? ctx.fetch(FetchDescriptor<Reach>())) ?? []
+        let all = try ctx.fetch(FetchDescriptor<Reach>())
         // The one counting boundary (0035), then the 0041 privacy floor:
         // sensitive reaches are excluded from every layer, aggregates included.
         let reaches = MirrorStats.reaches(all).filter { !$0.isSensitive }

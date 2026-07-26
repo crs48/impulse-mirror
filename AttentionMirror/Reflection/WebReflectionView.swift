@@ -100,7 +100,7 @@ struct WebReflectionView: View {
         let r = Reach(webTarget: target, at: startedAt, surface: surface,
                       intercepted: true, isSensitive: target.isSensitive)
         ctx.insert(r); reach = r
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 
     /// Continue: pass first, then back to Safari — with the pass in the App Group, the
@@ -138,6 +138,6 @@ struct WebReflectionView: View {
             o.reach = r
             ctx.insert(o)
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
     }
 }

@@ -79,7 +79,7 @@ struct JournalsListView: View {
             entry.reflection = nil
             entry.inputMethod = nil
         }
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         reload()
     }
 }

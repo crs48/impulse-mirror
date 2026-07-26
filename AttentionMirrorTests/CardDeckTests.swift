@@ -291,16 +291,21 @@ final class CardDeckTests: XCTestCase {
 
     func testPromptV6LoadsAndSpeaksDeck() {
         XCTAssertTrue(ReviewPrompt.versions.contains("v6"))
-        // v7 (0046) layers the continuity rules on top of the deck prompt;
-        // both must keep speaking deck.
-        for version in ["v6", ReviewPrompt.current] {
+        // Every deck-era prompt (v6 onward) must keep speaking deck; the
+        // tone inside it is each version's own business (v8 retired the
+        // roast, 0047; v9 restructured the essay, 0048).
+        for version in ["v6", "v7", "v8", ReviewPrompt.current] {
             let text = ReviewPrompt.text(version: version)
             XCTAssertTrue(text.contains("mirror, not a coach"), version)
             XCTAssertTrue(text.contains("Cards block"), version)
             XCTAssertTrue(text.contains("Never invent a card"), version)
-            XCTAssertTrue(text.contains("The numbers do the roasting"),
-                          "\(version): the data roasts, the copy stays deadpan")
-            XCTAssertTrue(text.contains("90 to 120 words"), version)
         }
+        // Essay sizing: the prose era fixed 90-120 words; v9 sizes per line.
+        for version in ["v6", "v7", "v8"] {
+            XCTAssertTrue(ReviewPrompt.text(version: version).contains("90 to 120 words"), version)
+        }
+        // The roast line is v6/v7 history, frozen in their files.
+        XCTAssertTrue(ReviewPrompt.text(version: "v6").contains("The numbers do the roasting"))
+        XCTAssertTrue(ReviewPrompt.text(version: "v7").contains("The numbers do the roasting"))
     }
 }

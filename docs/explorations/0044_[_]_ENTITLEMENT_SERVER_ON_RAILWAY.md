@@ -208,7 +208,7 @@ Build `server/` with this exact shape:
 ```
 server/
   package.json            # node 22, type: module, packageManager: pnpm@9
-  pnpm-lock.yaml          # nixpacks detects pnpm from this automatically
+  pnpm-lock.yaml          # railpack detects pnpm from this automatically
   tsconfig.json
   railway.json            # healthcheck /healthz, restart on failure
   drizzle.config.ts
@@ -251,7 +251,7 @@ sequenceDiagram
   GH->>GH: typecheck + vitest
   RW-->>RW: deployment WAITING (Wait for CI)
   GH-->>RW: checks green
-  RW->>RW: build (nixpacks), release: drizzle-kit migrate
+  RW->>RW: build (railpack), release: drizzle-kit migrate
   RW->>PG: migrations
   RW->>RW: healthcheck /healthz → live
 ```
@@ -353,7 +353,7 @@ jobs:
 
 ```json
 {
-  "build": { "builder": "NIXPACKS" },
+  "build": { "builder": "RAILPACK" },
   "deploy": {
     "startCommand": "pnpm migrate && pnpm start",
     "healthcheckPath": "/healthz",
@@ -409,7 +409,7 @@ jobs:
 **Deploy**
 - [x] `.github/workflows/server-ci.yml` (path-filtered typecheck + test)
 - [ ] Railway project: `staging` (Apple sandbox, own PG, low-balance management key) + `production`
-- [ ] Service config: root directory `server/`, watch paths `/server/**`, Wait for CI on, `railway.json` committed
+- [ ] Service config: root directory `server/`, watch paths `/server/**`, config-as-code path `/server/railway.json` (not relative to the root directory), Wait for CI on, `railway.json` committed
 - [x] Verify PG backup/PITR visible in dashboard; note restore procedure in `server/README.md`
 - [ ] Watch-path smoke: one Swift-only push (no deploy), one server push (deploy)
 

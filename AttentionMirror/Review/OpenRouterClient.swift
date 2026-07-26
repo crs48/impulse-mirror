@@ -107,9 +107,11 @@ struct OpenRouterClient {
             // The cap funds two things at once (0045/0046): the answer JSON
             // (prose ~200 words; a full deck ~2K, since 900 truncated real
             // responses mid-JSON) and the thinking budget, which OpenRouter
-            // derives FROM max_tokens (medium effort ≈ half). 4,000 leaves
-            // ~2K for the answer under reasoning in the worst (deck) case.
-            "max_tokens": 4_000,
+            // derives FROM max_tokens (medium effort ≈ half). 8,000 keeps
+            // ~4K of answer room under the worst (deck + long think) case —
+            // a ceiling, not a target: only generated tokens bill, and the
+            // truncation rung below catches any model that still overruns.
+            "max_tokens": 8_000,
             "temperature": temperature,
             "usage": ["include": true],
         ]
@@ -120,13 +122,21 @@ struct OpenRouterClient {
         // hard routing constraint, and the catalog's supported_parameters is a
         // UNION across a model's providers, so demanding structured_outputs AND
         // reasoning control can empty the endpoint set (404 "No endpoints
-        // found"). Relax stepwise, always keeping the strict schema: first drop
-        // the reasoning field, then stop requiring parameter support at all.
+        // found"). Relax stepwise, always keeping the strict schema: reasoning
+        // explicitly OFF (a truncated think retries with the whole cap — just
+        // removing the key would only revert to the provider default, which
+        // for reasoning-by-default models is not off), then no reasoning
+        // field at all (for endpoints that 400 on the disable, e.g. Grok's
+        // "Reasoning is mandatory"), then stop requiring parameter support.
         var attempts: [[String: Any]] = [body]
-        if body["reasoning"] != nil {
+        if allowReasoning {
             var b = body
-            b.removeValue(forKey: "reasoning")
+            b["reasoning"] = ["enabled": false]
             attempts.append(b)
+        }
+        if var keyless = attempts.last {
+            keyless.removeValue(forKey: "reasoning")
+            attempts.append(keyless)
         }
         if var last = attempts.last {
             last.removeValue(forKey: "provider")
@@ -144,6 +154,13 @@ struct OpenRouterClient {
                 // "this request shape, not this request" — relax and retry.
                 // Auth, payment, and rate errors (401/402/403/429) throw as-is.
                 if case .upstream(let status, _) = error, status == 400 || status == 404 {
+                    routingError = error
+                    continue
+                }
+                // A model that thinks past its budget truncates mid-JSON even
+                // at 8K (0046, seen in the saga run). The next rung drops the
+                // reasoning field, so the retry has the whole cap to answer in.
+                if case .truncated = error {
                     routingError = error
                     continue
                 }
@@ -331,6 +348,7 @@ struct OpenRouterWriter: ReviewWriter {
     /// 0045 — deck mode: compose the card manifest and ask for slot copy too.
     var deckMode: Bool = false
 
+    var name: String { model.id }
     var isAvailable: Bool { !client.apiKey.isEmpty }
 
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {

@@ -281,12 +281,17 @@ struct ModelLabView: View {
                 }
             }
             if card.error == nil {
-                Section("Rate it") {
+                Section {
                     AxisPicker(label: "Grounded", value: bind(\.grounded))
                     AxisPicker(label: "Tone", value: bind(\.tone))
                     AxisPicker(label: "Specific", value: bind(\.specific))
                     AxisPicker(label: "Fresh", value: bind(\.fresh))
                     AxisPicker(label: "Human", value: bind(\.human))
+                } header: { Text("Rate it") } footer: {
+                    // 0047 — the Tone anchor under the curator voice.
+                    // 0049 — the stranger test, on Specific: read every
+                    // line as someone who sees only this card.
+                    Text("Tone 5 = light and warm, states what happened, zero editorializing. A joke the writer added (not quoted from the person) caps Tone at 2. A line a stranger couldn't parse caps Specific at 2.")
                 }
                 if isLastOfArc(card) {
                     // One per arc, asked while the progression is fresh (0046).
@@ -492,8 +497,10 @@ struct ModelLabView: View {
     /// past-review notes exist only once the chain is running.
     @MainActor
     private func currentDigest() -> WeeklyDigest? {
+        // `try?` is right here and only here: the lab is a DEBUG surface where a
+        // failed fetch shows as an empty picker, and the developer is looking at it.
         var loaded = useRealWeek
-            ? RealWeekDigest.build(ctx: AppDatabase.shared.context)
+            ? ((try? RealWeekDigest.build(ctx: AppDatabase.shared.context)) ?? nil)
             : try? DigestFixtures.load(isSagaRun ? DigestFixtures.sagaNames.last!
                                                  : fixtureName)
         // The layer A/B (0041): strip before rendering so the request is

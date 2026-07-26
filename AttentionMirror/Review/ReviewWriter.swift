@@ -13,6 +13,12 @@ enum ReviewError: Error {
 extension ReviewError: CustomStringConvertible {
     /// Human-readable, because these strings surface on lab cards and in the
     /// ratings export where "upstream(status:)" noise helps nobody.
+    ///
+    /// **Never send this off-device (0052).** `.upstream`'s `message` carries the
+    /// provider's own error text, including up to 300 characters of
+    /// `metadata.raw` — and a provider rejecting a request commonly echoes the
+    /// offending content back, which for us means the digest: app names and
+    /// reflections. Use `telemetryCode` for anything that leaves the device.
     var description: String {
         switch self {
         case .belowEvidenceFloor: "below the evidence floor"
@@ -20,6 +26,22 @@ extension ReviewError: CustomStringConvertible {
         case .malformedResponse: "response was not valid review JSON"
         case .truncated: "output hit max_tokens and was cut off mid-JSON"
         case .upstream(let status, let message): "HTTP \(status): \(message ?? "no message")"
+        }
+    }
+
+    /// The transmit-safe projection (0052): the case, plus an HTTP status for
+    /// `.upstream`. Closed by construction — there is no path by which provider
+    /// text, a digest, or a reflection can reach it.
+    ///
+    /// This is the distinction `sendDefaultPii = false` does not make for you: an
+    /// SDK cannot know that one of your own error strings is a user's words.
+    var telemetryCode: String {
+        switch self {
+        case .belowEvidenceFloor: "below_floor"
+        case .missingKey: "missing_key"
+        case .malformedResponse: "malformed_response"
+        case .truncated: "truncated"
+        case .upstream(let status, _): "upstream_\(status)"
         }
     }
 }
@@ -30,6 +52,10 @@ extension ReviewError: CustomStringConvertible {
 /// same shape, so which backend ships can be decided after the lab has shown
 /// whether the feature is any good.
 protocol ReviewWriter {
+    /// What lands in `StoredReview.writer`: "template", or the model id.
+    /// Recorded per generation because a review can fall back to the floor
+    /// mid-flight (0050), and a stored week must say who actually wrote it.
+    var name: String { get }
     /// Cheap, side-effect-free, re-checked every generation.
     var isAvailable: Bool { get }
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview
@@ -40,6 +66,7 @@ protocol ReviewWriter {
 /// along as an unmarked card in every lab session, and if it ever wins blind,
 /// that is the 0038 "don't ship AI" decision gate firing.
 struct TemplateWriter: ReviewWriter {
+    var name: String { "template" }
     var isAvailable: Bool { true }
 
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
@@ -111,23 +138,20 @@ extension TemplateWriter {
         return (copy, CardComposer.archetype(for: digest))
     }
 
-    /// One screen of plain digest facts. Numbers verbatim, comparisons
-    /// pre-formatted, no adjectives the digest didn't earn.
+    /// The digest's facts in the essay line protocol (0048): the totals as
+    /// the lede, one plain fact per "- " bullet line. Numbers verbatim,
+    /// comparisons pre-formatted, no adjectives the digest didn't earn —
+    /// and the offline deck preview exercises the structured rendering.
     private static func essay(for digest: WeeklyDigest) -> String {
-        var lines: [String] = []
         let appCount = digest.apps.count
-        lines.append("You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times.")
-        for app in digest.apps.prefix(3) {
-            if let comparison = app.comparison {
-                lines.append("\(app.app): \(comparison).")
-            } else {
-                lines.append("\(app.app): \(app.reaches) reaches.")
-            }
+        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times."]
+        lines += digest.apps.prefix(3).map { app in
+            "- \(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
         }
         if digest.firstWeek {
-            lines.append("This is your first week in the mirror, so there is nothing to compare it to yet. Next week there will be.")
+            lines.append("- Your first week in the mirror. Next week has something to compare to.")
         }
-        return lines.joined(separator: " ")
+        return lines.joined(separator: "\n")
     }
 
     /// The first user line from the reflections that can carry a card on its

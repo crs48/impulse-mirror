@@ -11,11 +11,13 @@ final class ReviewTests: XCTestCase {
     func testAllFixturesLoad() throws {
         let all = try DigestFixtures.all()
         XCTAssertEqual(all.count, DigestFixtures.names.count)
-        XCTAssertEqual(all.count, 17, "the structured ten + the freeform family + the saga (0046)")
+        XCTAssertEqual(all.count, 18,
+                       "the structured ten + the freeform family (0049 adds the scattered week) + the saga")
     }
 
     func testFreeformFixturesModelTheSimplifiedApp() throws {
-        for name in ["freeform-week", "freeform-terse-week", "freeform-essay-week"] {
+        for name in ["freeform-week", "freeform-terse-week",
+                     "freeform-essay-week", "freeform-scattered-week"] {
             let digest = try DigestFixtures.load(name)
             for app in digest.apps {
                 XCTAssertNil(app.topReason,
@@ -32,6 +34,25 @@ final class ReviewTests: XCTestCase {
         let essays = try DigestFixtures.load("freeform-essay-week").reflections ?? []
         XCTAssertTrue(essays.contains { $0.count > 800 },
                       "at least one answer must be essay-length, because users will be")
+    }
+
+    func testScatteredWeekIsIncoherentInWordsAndExactInNumbers() throws {
+        // 0049 — the coherence stress test. The skeleton (counts, log,
+        // histogram) is Swift-grade exact; the answers are scattered
+        // speech: false starts, dangling antecedents, one that never
+        // resolves. If this fixture ever gets tidied up, it stops
+        // testing the thing it exists to test.
+        let digest = try DigestFixtures.load("freeform-scattered-week")
+        let answers = (digest.reflections ?? []).joined(separator: "\n")
+        XCTAssertTrue(answers.contains("just seeing if — no. yeah."),
+                      "a false start survives verbatim")
+        XCTAssertTrue(answers.contains("wait no that was tuesday"),
+                      "a self-correcting ramble survives verbatim")
+        XCTAssertTrue(answers.contains("nnn. no reason. hand"),
+                      "one answer never resolves into sense")
+        // And the parts the model may quote as fact stay verifiable.
+        XCTAssertTrue(digest.meetsEvidenceFloor)
+        XCTAssertEqual(digest.totalReaches, 24)
     }
 
     func testFixturesAreInternallyConsistent() throws {
@@ -386,6 +407,45 @@ final class ReviewTests: XCTestCase {
                       "v7 guards against self-imitation of past reviews")
         XCTAssertTrue(v7.contains("Never count across rows"),
                       "v7 keeps arithmetic out of the history table")
-        XCTAssertEqual(ReviewPrompt.current, "v7")
+        let v8 = ReviewPrompt.text(version: "v8")
+        XCTAssertTrue(v8.contains("Warmth beats wit"),
+                      "v8 is the curator voice (0047)")
+        XCTAssertTrue(v8.contains("Two to four short phrases of theirs"),
+                      "v8 promotes quotes from garnish to structure")
+        XCTAssertTrue(v8.contains("Never write a joke of your own"),
+                      "humor may only arrive quoted")
+        XCTAssertFalse(v8.contains("roasting"), "the roast retires with v7")
+        XCTAssertFalse(v8.contains("irony"), "so does the irony license")
+        XCTAssertTrue(v8.contains("Write copy for exactly"),
+                      "the deck contract itself is unchanged")
+        XCTAssertTrue(v8.contains("say it is still true"),
+                      "v8 keeps the continuity rules")
+        let v9 = ReviewPrompt.text(version: "v9")
+        XCTAssertTrue(v9.contains("Literal beats lyrical"),
+                      "v9 bans the lyric register (0048)")
+        XCTAssertTrue(v9.contains("structured recap, not prose"),
+                      "v9's essay card is declared structure")
+        XCTAssertTrue(v9.contains("fourteen words or fewer"),
+                      "per-line caps starve the rambling register")
+        XCTAssertTrue(v9.contains("Warmth beats wit"),
+                      "v9 keeps the curator voice (0047)")
+        XCTAssertTrue(v9.contains("Never write a joke of your own"),
+                      "and its humor rule")
+        XCTAssertTrue(v9.contains("say it is still true"),
+                      "and the continuity rules (0046)")
+        let v10 = ReviewPrompt.text(version: "v10")
+        XCTAssertTrue(v10.contains("Write for a stranger"),
+                      "v10 is the stranger test (0049)")
+        XCTAssertTrue(v10.contains("Their words can be fragments; yours cannot"),
+                      "framing supplies antecedents for quoted fragments")
+        XCTAssertTrue(v10.contains("one or two complete sentences"),
+                      "the lede slot is complete sentences, always")
+        XCTAssertTrue(v10.contains("Never a timeline gesture"),
+                      "the exact failure 0049 opened on")
+        XCTAssertTrue(v10.contains("Literal beats lyrical"),
+                      "v10 keeps 0048's register rules")
+        XCTAssertTrue(v10.contains("Warmth beats wit"),
+                      "and 0047's curator voice")
+        XCTAssertEqual(ReviewPrompt.current, "v10")
     }
 }

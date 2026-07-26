@@ -1,0 +1,227 @@
+import XCTest
+import SwiftData
+@testable import AttentionMirror
+
+/// The failure edges of the weekly close-out (0051).
+///
+/// 0050 fixed the latch-before-work defect; what remained was that a *generated*
+/// review could still be lost to a failed disk write, and that a thrown fetch was
+/// indistinguishable from an empty week. Both used to spend the week permanently.
+/// These tests pin the distinction that matters: **"correctly nothing" latches,
+/// "broken" does not.**
+final class WeeklyReviewFailureTests: XCTestCase {
+
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "review.failure.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    private static let latchKey = "wrapped.lastConsideredWeek"
+
+    // MARK: - "Correctly nothing" is terminal
+
+    /// A week with no reaches at all is a correct silence, and it latches so the
+    /// app doesn't re-derive the same answer on every foreground.
+    @MainActor
+    func testAnEmptyWeekLatchesAndIsNotTreatedAsAFailure() async throws {
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertNil(produced)
+        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19",
+                       "an empty week is terminal — it must not be reconsidered")
+    }
+
+    /// Below the evidence floor is also correct output (0038), and also terminal.
+    @MainActor
+    func testABelowFloorWeekLatches() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor - 5, at: date("2026-07-15 21:00"))
+        let store = tempStore()
+
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertNil(produced)
+        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19")
+    }
+
+    // MARK: - "Broken" is retryable
+
+    /// The bug this doc was written about, in its surviving form: the review is
+    /// generated successfully and then the write fails. Pre-0051 the week latched
+    /// anyway and the artifact was gone forever.
+    @MainActor
+    func testAReviewThatFailsToWriteIsRetryableRatherThanLost() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        // A directory path that cannot be written to: the store's parent is a
+        // regular file, so `write(to:)` fails for real rather than by injection.
+        let blocker = FileManager.default.temporaryDirectory
+            .appendingPathComponent("blocker-\(UUID().uuidString)")
+        try Data("not a directory".utf8).write(to: blocker)
+        let store = ReviewStore(directory: blocker.appendingPathComponent("weeks"))
+
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertNil(produced, "the write failed, so nothing was produced")
+        XCTAssertNil(defaults.string(forKey: Self.latchKey),
+                     "a generated-but-unsaved review must leave the week open to retry")
+        XCTAssertTrue(FailureLog.shared.records.contains { $0.code == .reviewSaveThrew },
+                      "and it must be knowable afterwards")
+    }
+
+    /// And once the destination works, the retry succeeds and latches.
+    @MainActor
+    func testTheRetryAfterAFailedWriteSucceeds() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        let blocker = FileManager.default.temporaryDirectory
+            .appendingPathComponent("blocker-\(UUID().uuidString)")
+        try Data("not a directory".utf8).write(to: blocker)
+
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"),
+            store: ReviewStore(directory: blocker.appendingPathComponent("weeks")),
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+        XCTAssertNil(defaults.string(forKey: Self.latchKey))
+
+        // Same week, a store that works.
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: tempStore(),
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertNotNil(produced, "the week was still open, so the retry wrote it")
+        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19")
+    }
+
+    /// A writer that throws leaves the week open (0050's behaviour, pinned here so
+    /// the 0051 changes cannot regress it).
+    @MainActor
+    func testAThrowingWriterLeavesTheWeekOpen() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-19 19:00"), writer: BrokenWriter(),
+            store: tempStore(), defaults: defaults,
+            consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertNil(produced)
+        XCTAssertNil(defaults.string(forKey: Self.latchKey),
+                     "a transport failure inside the deadline must not spend the week")
+    }
+
+    // MARK: - RealWeekDigest distinguishes empty from broken
+
+    /// `nil` means "no reaches", which is a fact. A throw means the store failed,
+    /// which is a fault. Pre-0051 `(try? fetch) ?? []` collapsed them.
+    @MainActor
+    func testDigestReturnsNilForAnEmptyWeekRatherThanThrowing() throws {
+        let ctx = try inMemoryContext()
+        XCTAssertNil(try RealWeekDigest.build(ctx: ctx, now: date("2026-07-19 18:00")))
+    }
+
+    @MainActor
+    func testDigestBuildsWhenThereAreReaches() throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: 6, at: date("2026-07-15 21:00"))
+        let digest = try XCTUnwrap(
+            try RealWeekDigest.build(ctx: ctx, now: date("2026-07-19 18:00")))
+        XCTAssertEqual(digest.totalReaches, 6)
+    }
+
+    // MARK: - The status sentence
+
+    @MainActor
+    func testStatusExplainsAReadyWeek() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        let store = tempStore()
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
+                                              store: store, defaults: defaults)
+        XCTAssertTrue(text.hasPrefix("Ready"), "got: \(text)")
+    }
+
+    @MainActor
+    func testStatusExplainsAThinWeekWithoutCallingItAFault() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: 2, at: date("2026-07-15 21:00"))
+        let store = tempStore()
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
+                                              store: store, defaults: defaults)
+        XCTAssertFalse(text.contains("failed"), "a thin week is not a failure: \(text)")
+        XCTAssertTrue(text.contains("2026-07-19"))
+    }
+
+    // MARK: - Helpers
+
+    @MainActor
+    private func seed(_ ctx: ModelContext, reaches: Int, at when: Date) {
+        let app = Target(displayName: "Instagram", urlScheme: "instagram")
+        ctx.insert(app)
+        for i in 0..<reaches {
+            let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
+                          intercepted: true)
+            ctx.insert(r)
+            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
+        }
+        try? ctx.save()
+    }
+
+    @MainActor
+    private func tempStore() -> ReviewStore {
+        ReviewStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("review-failure-\(UUID().uuidString)"))
+    }
+
+    @MainActor
+    private func inMemoryContext() throws -> ModelContext {
+        let schema = Schema([Target.self, Reach.self, Open.self,
+                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        return ModelContext(container)
+    }
+
+    private func date(_ s: String) -> Date {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd HH:mm"
+        df.timeZone = .current
+        return df.date(from: s)!
+    }
+}
+
+/// Always fails, so `attempt()` takes its retry branch.
+private struct BrokenWriter: ReviewWriter {
+    var name: String { "broken" }
+    var isAvailable: Bool { true }
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        throw ReviewError.upstream(status: 502, message: nil)
+    }
+}

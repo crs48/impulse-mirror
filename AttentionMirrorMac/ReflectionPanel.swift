@@ -92,7 +92,10 @@ final class MacReflectionPresenter {
 
     private func sync() {
         if let pending = ReflectionRouter.shared.pending {
-            NSLog("[0034] presenting reflection panel: surface=%@", pending.surface)
+            // `surface` is provenance ("macAppOpen", "safariExt"), not content, so
+            // it is safe to mark public; the target it belongs to is not logged.
+            Log.interception.debug(
+                "presenting reflection panel: surface=\(pending.surface, privacy: .public)")
             ReflectionPanel.shared.present(pending)
         } else {
             ReflectionPanel.shared.dismissReflection()

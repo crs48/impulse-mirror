@@ -116,8 +116,13 @@ struct AddTargetView: View {
             isSensitive: isSensitive,
             sortOrder: nextSortOrder
         )
+        // 0052 — is this the user's first? The onboarding funnel's key step, and a
+        // question only a count can answer. Read before the insert, and the event
+        // carries no app name — see AnalyticsEvent.
+        let isFirst = nextSortOrder == 0
         ctx.insert(target)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
+        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         // Hand the target back BEFORE dismissing, so the caller can stage its follow-up
         // (e.g. TrackedAppsView's pendingSetup) ahead of the sheet's onDismiss firing.
         onSaved?(target)

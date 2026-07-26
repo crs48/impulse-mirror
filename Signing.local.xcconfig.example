@@ -21,3 +21,37 @@ BUNDLE_ID_PREFIX = com.smothers.attentionmirror
 // The App Group registered under YOUR team. Chris already owns
 // group.com.attentionmirror.shared; anyone else must register their own.
 APP_GROUP_ID = group.com.attentionmirror.shared
+
+// ---------------------------------------------------------------------------
+// 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
+// nothing at all, which is the right default for a fork and for CI.
+// ---------------------------------------------------------------------------
+
+// Sentry project DSN (crash + error reporting). Without this, CrashReporter
+// no-ops. A DSN is not a secret: it only permits *writing* events, and it ships
+// inside the app bundle by design.
+//
+// TRAP: xcconfig treats `//` as a COMMENT, so writing the DSN literally silently
+// truncates it to "https:" — which is non-empty, so it looks configured while
+// Sentry rejects it and you report nothing. Define SLASH and rebuild the scheme
+// separator with it. (CrashReporter.isWellFormed now catches this too, and logs
+// rather than pretending to work — but avoid producing it in the first place.)
+//
+// Use an EU-region org (ingest.de.sentry.io) — privacy.md promises data stays in
+// the EU, and region is fixed when the org is created.
+// SLASH = /
+// SENTRY_DSN = https:$(SLASH)$(SLASH)<key>@o<org>.ingest.de.sentry.io/<project>
+//
+// NOTE: SENTRY_AUTH_TOKEN does NOT belong here. Values in this file become build
+// settings and can leak into build logs and the generated project. The dSYM
+// upload (scripts/upload-dsyms.sh) reads it from your shell environment or
+// ~/.sentryclirc instead. Unlike the DSN, that token can read and write project
+// data, so treat it as a real credential.
+
+// TelemetryDeck app ID (anonymous usage counts). Without this, UsageAnalytics
+// no-ops. Never set a custom user identifier — see UsageAnalytics.swift.
+// TELEMETRYDECK_APP_ID = <YOUR_APP_ID>
+
+// Corpus ingest origin, for testing the weekly research tally against a local
+// server instead of production. Must be an origin only, no path.
+// CORPUS_BASE_URL = http://localhost:3001

@@ -34,6 +34,27 @@ pnpm dev                     # tsx watch on :3000
 pnpm typecheck && pnpm test  # what CI runs
 ```
 
+## Error reporting (Sentry)
+
+Optional and **inert without a DSN**, like the app and the site. Set
+`SENTRY_DSN` (an EU-region DSN — `privacy.md` promises data stays in the EU) as a
+Railway service variable, and add it to your local `.env` if you want it in dev.
+
+Two things about the wiring that are easy to get wrong:
+
+- **`@sentry/hono/node`, not `/cloudflare`.** The docs' copy-paste example is the
+  Workers one and passes the DSN inline; the Node entry's `sentry()` accepts only
+  `shouldHandleError`. Initialisation lives in `src/instrument.ts`, loaded via
+  `node --import` **before** the app so the SDK can instrument modules as they
+  load. `@sentry/node` is an *optional* peer of `@sentry/hono` — it is a direct
+  dependency here on purpose, because without it the server crashes at boot.
+- **`dataCollection` defaults are wrong for this service.** Sentry collects every
+  request and response body by default, and `/v1/key` bodies carry a StoreKit JWS
+  — the same credential `log.ts` redacts from logs. `src/instrument.ts` sets
+  `httpBodies: []`, `userInfo: false`, no cookies, no query params, and denies
+  `x-internal-token` by name. `test/instrument.test.ts` asserts all of it; treat a
+  failure there as a privacy regression, not a broken test.
+
 ## Deployment (Railway)
 
 Two environments from `main`, differing only in variables:
@@ -45,9 +66,18 @@ Two environments from `main`, differing only in variables:
   management key.
 
 Service settings (both): root directory `server/`, watch paths `/server/**`,
-**Wait for CI** on. `railway.json` pins the healthcheck and runs
-`pnpm migrate && pnpm start` as the release/start command. Nixpacks detects
-pnpm from `pnpm-lock.yaml`.
+config-as-code path `/server/railway.json`, **Wait for CI** on. That config
+path is *not* relative to the root directory — Railway needs the full repo
+path or it silently ignores the file and falls back to defaults. `railway.json`
+pins the healthcheck and runs `pnpm migrate && pnpm start` as the release/start
+command. Railpack detects pnpm from `packageManager` and `pnpm-lock.yaml`.
+
+If the root directory is unset, Railpack analyzes the repo root — the Xcode
+project — and fails with "could not determine how to build the app."
+
+Do **not** set `RAILPACK_PRUNE_DEPS=true`. `drizzle-kit` is a devDependency and
+the start command runs `pnpm migrate`; pruning would strip it and every boot
+would fail before the server ever starts.
 
 Set the variables from `.env.example` as Railway service variables. Keep
 OpenRouter **auto top-up OFF**: the account balance is the world-ceiling on

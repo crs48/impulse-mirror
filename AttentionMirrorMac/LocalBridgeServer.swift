@@ -57,8 +57,13 @@ final class LocalBridgeServer {
             listener.start(queue: .main)
             self.listener = listener
         } catch {
-            // Port taken or denied — the extension degrades to storage-only.
-            NSLog("[0034] bridge listener failed: %@", String(describing: error))
+            // Port taken or denied — the extension degrades to storage-only. Worth
+            // recording (0051): "the Chrome extension does nothing" is otherwise a
+            // silent, unexplainable failure. The error's *type* only — a description
+            // could carry the port and host.
+            Log.bridge.error("listener failed: \(type(of: error), privacy: .public)")
+            FailureLog.shared.record(.bridgeListenerFailed,
+                                     detail: "port=\(Self.port)")
         }
     }
 

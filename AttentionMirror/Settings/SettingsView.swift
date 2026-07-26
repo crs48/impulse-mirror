@@ -53,6 +53,18 @@ struct SettingsView: View {
                     } label: { Label("Your journal entries", systemImage: "text.book.closed") }
                 }
 
+                // 0052 — the consent screen. Named to match privacy.md, which
+                // now points users here by name.
+                Section {
+                    NavigationLink {
+                        DiagnosticsView()
+                    } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("What the app sends, and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on.")
+                }
+
                 Section {
                     Text("Attention Mirror · prototype v0")
                         .font(.footnote).foregroundStyle(.secondary)

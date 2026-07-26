@@ -9,9 +9,14 @@ struct AttentionMirrorApp: App {
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
+    @State private var debugDiagnostics = false
     #endif
 
     init() {
+        // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
+        // below: BGTaskScheduler requires every handler to be registered before
+        // the app finishes launching.
+        BackgroundReviewTask.register()
         #if DEBUG
         // 0035 — arm a 1-hour pause so the home banner (and the Settings row's
         // paused state) can be validated in the Simulator. In init, not the .task
@@ -31,10 +36,15 @@ struct AttentionMirrorApp: App {
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
+                    // 0052 — the operational and product streams. Both check
+                    // consent themselves and both no-op without a credential, so
+                    // this is a no-op on a fresh clone and for anyone opted out.
+                    CrashReporter.shared.startIfConsented()
+                    UsageAnalytics.shared.startIfConsented()
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -66,6 +76,13 @@ struct AttentionMirrorApp: App {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugMirror = true
                     }
+                    // 0051 — open the diagnostics screen headlessly, with a couple
+                    // of ledger rows seeded, so its rendering can be validated.
+                    if ProcessInfo.processInfo.arguments.contains("-previewDiagnostics") {
+                        FailureLog.shared.record(.reviewDigestEmpty, detail: "2026-07-19")
+                        FailureLog.shared.record(.dataSaveThrew, detail: "resolve(outcome:)")
+                        debugDiagnostics = true
+                    }
                     // The two no-app screens (0031): the all-apps ask and the per-app
                     // incomplete-setup notice.
                     if ProcessInfo.processInfo.arguments.contains("-previewAskApp") {
@@ -88,6 +105,22 @@ struct AttentionMirrorApp: App {
                                                   generatedAt: Date(), writer: "template",
                                                   digest: digest, review: .empty)
                         WrappedReviewRouter.shared.present(stored, startAt: start)
+                    }
+                    // 0050 — run the background pre-warm's handler body inline,
+                    // so generate → announce → re-arm is exercisable in the
+                    // Simulator (where BGTaskScheduler itself won't fire).
+                    // Seeds a week and forgets the latch so there is something
+                    // to write, then presents what the pre-warm produced.
+                    if ProcessInfo.processInfo.arguments.contains("-previewWeeklyBackground") {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        WeeklyReviewCoordinator.forgetConsideredWeek()
+                        _ = await CheckInScheduler.requestAuthorization()
+                        // `run()` returns nil when TargetsListView's own .task
+                        // won the race and already generated this week — which
+                        // is the latch working, not a failure. Present whatever
+                        // the closed week produced either way.
+                        _ = await BackgroundReviewTask.run()
+                        WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and
                     // publish to the App Group, so the Safari-extension flow can be
@@ -137,6 +170,11 @@ struct AttentionMirrorApp: App {
                     if let t = TargetStore.shared.all().first {
                         NavigationStack { MirrorView(target: t) }
                     }
+                }
+                // A sheet rather than a second fullScreenCover, since SwiftUI is
+                // unreliable about stacking two of the latter on one view.
+                .sheet(isPresented: $debugDiagnostics) {
+                    NavigationStack { DiagnosticsView() }
                 }
                 #endif
         }
