@@ -38,24 +38,36 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     static let withheldFromPublication: Set<AppCode> = [.tinder, .hinge, .bumble]
 }
 
-/// Mirrors `CanonicalReason.catalog` exactly — 13 keys, closed. A custom
-/// free-text reason arrives here already canonicalized by `CanonicalTagger`;
-/// `reasonLabel` (the user's own words) has **no representation in this file**.
+/// The closed reason vocabulary the server accepts. **Currently every cell is
+/// sent as `.none`** (0045 merge): the app no longer collects a reason bucket
+/// from the user (free-text reflection replaced the reason grid), and the
+/// on-device tagger's derived buckets are unvalidated — not accurate enough to
+/// publish as if user-reported. The vocabulary is kept so the wire shape and the
+/// server enum stay aligned while the reason dimension's future is decided (see
+/// 0052's "Model note"). `Reach.reflection` (the user's own words) has **no
+/// representation in this file**.
 enum ReasonCode: String, Codable, CaseIterable, Sendable {
     case bored, seeking, habit, avoidance, lonely, anxious, tired
     case connect, desire, notification, `break`, checking, other
-    /// No reason picked.
+    /// No reason collected.
     case none
 }
 
-/// Decision time as a bucket, never seconds — a precise duration is a behavioural
-/// fingerprint, and three buckets answer every question we would actually ask.
+/// Decision time as a bucket — the server's closed vocabulary, unchanged.
+///
+/// **Since the 0045 merge every cell is sent as the constant `.quick`, and the
+/// value carries NO signal.** The `Reach`/`Open` model records no decision
+/// timing (`secondsToDecide` is gone), and an approximation from reach→open
+/// gaps would be deep-link latency, not thinking time. A constant placeholder
+/// keeps the deployed server's strict schema satisfied without a server change;
+/// being constant, it is trivially excludable from analysis — and MUST be
+/// (`RESEARCH_METHODOLOGY.md` says so in bold). Re-adding real timing is a
+/// model decision for the 0052 sync-up, not a projection here.
 enum Deliberation: String, Codable, CaseIterable, Sendable {
     case quick, considered, long
 
-    init(seconds: Double) {
-        self = seconds < 5 ? .quick : (seconds < 30 ? .considered : .long)
-    }
+    /// The constant placeholder every cell currently carries.
+    static let placeholder: Deliberation = .quick
 }
 
 /// The **only** shape that may leave the device for research (0052).
@@ -73,7 +85,8 @@ enum Deliberation: String, Codable, CaseIterable, Sendable {
 /// product's data.
 struct ResearchPayload: Codable, Equatable, Sendable {
     /// Bump when the shape changes; the server rejects unknown versions rather
-    /// than coercing them.
+    /// than coercing them. Still 1: the 0045 merge changed *values* (reason
+    /// always `.none`, deliberation a constant placeholder), not the shape.
     var schema: Int = 1
 
     /// ISO week, not a date — "2026-W30". Coarser than a timestamp on purpose.
@@ -88,15 +101,16 @@ struct ResearchPayload: Codable, Equatable, Sendable {
 
     enum Platform: String, Codable, Sendable { case iOS, macOS }
 
-    /// One aggregated bucket: "8 reaches for app 3 at hour 23 because `lonely`,
-    /// 6 of which opened." A count, not an event.
+    /// One aggregated bucket: "8 reaches for app 3 at hour 23, 6 of which
+    /// opened." A count, not an event. `opens` counts reaches that opened
+    /// (opens ⊆ reaches), not raw foreground events — same rule as the digest.
     struct Cell: Codable, Equatable, Sendable {
         var app: AppCode
-        var reason: ReasonCode
+        var reason: ReasonCode           // always .none for now — see the enum note
         var hour: Int
         var reaches: Int
         var opens: Int
-        var deliberation: Deliberation
+        var deliberation: Deliberation   // constant placeholder, no signal — see the enum note
     }
 }
 
@@ -116,10 +130,10 @@ extension ResearchPayload {
         #endif
     }
 
-    /// Project a week's attempts into the research shape.
+    /// Project a week's reaches into the research shape.
     ///
     /// This is the privacy argument *and* the engineering one: nothing new is
-    /// collected. The attempts exist because the user asked for a weekly review;
+    /// collected. The reaches exist because the user asked for a weekly review;
     /// this is a strictly lossy redaction of the same rows.
     ///
     /// Exclusions, in order of importance:
@@ -128,48 +142,42 @@ extension ResearchPayload {
     ///  2. **Every web target** — a domain is unbounded and effectively a
     ///     fingerprint, so no `WebVisit` is ever represented.
     ///  3. **Unknown apps → `.other`**, so no display name can escape.
-    ///  4. **Every free-text field**: `reasonLabel`, transcripts, journal entries,
-    ///     `nodePath`, `treeId`. None has a field to travel in.
-    ///  5. **Manual/journaling sessions** — not reaches, per `isCountedReach`.
+    ///  4. **Every free-text field**: `Reach.reflection`, transcripts. None has a
+    ///     field to travel in.
+    ///  5. **Manual/journaling sessions** — not reaches unless they opened, per
+    ///     the `MirrorStats.reaches` counting rule.
     @MainActor
-    static func build(from attempts: [Attempt],
+    static func build(from reaches: [Reach],
                       week: String,
                       appVersion: String = Bundle.main
                         .infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         -> ResearchPayload? {
-        let eligible = attempts.filter { a in
-            a.webTarget == nil                          // (2)
-                && (a.target?.isSensitive == false)     // (1) — nil ⇒ excluded
-                && a.isCountedReach                     // (5)
+        let eligible = MirrorStats.reaches(reaches).filter { r in   // (5)
+            r.webTarget == nil                          // (2)
+                && (r.target?.isSensitive == false)     // (1) — nil ⇒ excluded
         }
         guard !eligible.isEmpty else { return nil }
 
-        struct Key: Hashable {
-            let app: AppCode, reason: ReasonCode, hour: Int, deliberation: Deliberation
-        }
+        struct Key: Hashable { let app: AppCode, hour: Int }
         var buckets: [Key: (reaches: Int, opens: Int)] = [:]
-        for a in eligible {
-            let key = Key(app: AppCode(displayName: a.target?.displayName),   // (3)
-                          reason: ReasonCode(rawValue: a.canonicalKey ?? "") ?? .none,
-                          hour: Calendar.current.component(.hour, from: a.startedAt),
-                          deliberation: Deliberation(seconds: a.secondsToDecide))
+        for r in eligible {
+            let key = Key(app: AppCode(displayName: r.target?.displayName),   // (3)
+                          hour: Calendar.current.component(.hour, from: r.at))
             var cell = buckets[key] ?? (0, 0)
             cell.reaches += 1
-            if Outcome.allOpens.contains(a.outcome) { cell.opens += 1 }
+            if !r.opens.isEmpty { cell.opens += 1 }   // converted reach, opens ⊆ reaches
             buckets[key] = cell
         }
 
         let cells = buckets
             .map { key, v in
-                Cell(app: key.app, reason: key.reason, hour: key.hour,
-                     reaches: v.reaches, opens: v.opens, deliberation: key.deliberation)
+                Cell(app: key.app, reason: ReasonCode.none, hour: key.hour,
+                     reaches: v.reaches, opens: v.opens,
+                     deliberation: .placeholder)
             }
             // Sorted so the payload is deterministic — and so its byte order
             // carries no information about the order things happened in.
-            .sorted {
-                ($0.app.rawValue, $0.reason.rawValue, $0.hour)
-                    < ($1.app.rawValue, $1.reason.rawValue, $1.hour)
-            }
+            .sorted { ($0.app.rawValue, $0.hour) < ($1.app.rawValue, $1.hour) }
 
         return ResearchPayload(week: week, appVersion: appVersion,
                                platform: currentPlatform, cells: cells)

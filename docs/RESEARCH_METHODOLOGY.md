@@ -3,7 +3,7 @@
 _Standing statement for anything we publish from the Attention Mirror corpus
 (0052, serving [0008](explorations/0008_[_]_RESEARCH_BLOG_AND_DATA_JOURNALISM.md))._
 
-_Last updated: July 24, 2026._
+_Last updated: July 25, 2026._
 
 Every post drawing on the corpus links here. If a claim in a post cannot be
 traced to something on this page, treat the claim as unsupported.
@@ -20,10 +20,27 @@ The tally is a set of counted buckets. Each bucket is:
 | Field | Domain | Notes |
 |---|---|---|
 | app | 33 shipped codes + `other` | Anything off the list is `other`. Never a name. |
-| reason | 13 fixed codes + `none` | From the app's fixed taxonomy. **Never the user's own words.** |
+| reason | 13 fixed codes + `none` | **Currently always `none`** — see the model note below. Never the user's own words. |
 | hour | 0–23 | Local hour. Not a timestamp. |
 | reaches / opens | counts | Reaches, and how many ended in opening the app. |
-| deliberation | `quick` / `considered` / `long` | <5s / <30s / longer. Never a duration. |
+| deliberation | `quick` / `considered` / `long` | **Currently a constant placeholder (`quick`) carrying no signal** — see the model note below. Never a duration. |
+
+> **Model note (July 2026, 0045).** The app moved to a free-text-first
+> reflection: users write or speak why they reached, and no reason bucket is
+> collected from them any more. The on-device tagger that could derive a bucket
+> from the words is unvalidated, and derived buckets must not be published as if
+> self-reported — so every cell currently reports `reason: none`. Decision
+> timing is likewise no longer recorded; to keep the deployed server's strict
+> schema satisfied without a server change, every cell fills the deliberation
+> slot with the **constant `quick`**. That value is a placeholder, not a
+> measurement: it is identical on every row, carries zero information, and
+> **must be excluded from any analysis**. A `deliberation` distribution from
+> post-July-2026 contributions that is 100% `quick` is this placeholder, not a
+> finding. Both dimensions are dormant, not deleted: whether they return (a
+> validated tagger, an explicit "sounds right?" confirmation step, a re-added
+> timer) is an open product/research decision. Until it is made, the corpus is
+> app × hour × reach/open counts, and any post claiming a reason or
+> deliberation finding from post-July-2026 contributions is wrong.
 
 Plus, per weekly tally: the ISO week, the app's marketing version, and the
 platform (iOS or macOS).
@@ -47,9 +64,11 @@ design, and any post that appears to overcome one of them is wrong.
 - **No causality.** We observe a reason someone selected next to an app they
   reached for. We cannot show that the feeling caused the reach, that the reach
   caused the feeling, or that either caused anything downstream.
-- **The reason is self-reported, in the moment, from a fixed list.** It is what
-  someone was willing to tap at the instant they wanted to open an app. That is
-  interesting, and it is not the same as what they felt.
+- **The reason field, when populated, is self-reported from a fixed list.** It
+  is what someone was willing to tap at the instant they wanted to open an app —
+  interesting, and not the same as what they felt. (Per the model note above it
+  is currently always `none`; it must never be silently backfilled from derived
+  tags.)
 - **`other` is a blind spot with a bias.** An app not on our shipped list is
   invisible until we add it in a release. Rising apps are systematically
   under-counted, and adding an app changes the series.

@@ -10,9 +10,9 @@ import Foundation
 /// `openAppWhenRun` — instead it runs in the background, checks the pause and
 /// re-trigger guards, and only escalates to the foreground when it actually wants
 /// to reflect. When the user taps "Open" we deep-link back to the target app, which
-/// re-fires the automation; that re-fire lands in the guard branch below, logs
-/// nothing (it's the echo of our own deep-link, see `DeepLinkEcho`), and the app
-/// never comes forward — so the user stays in the app they opened.
+/// re-fires the automation; that re-fire lands in the guard branch below and is
+/// logged as the `cooldown` open resolving this reach (0044), and the app never
+/// comes forward — so the user stays in the app they opened.
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
@@ -60,7 +60,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // No app configured on the per-app action → incomplete setup (0031): foreground
         // the screen that says so (any-window guarded so a re-fire doesn't loop). While
         // paused, present nothing at all — a paused fire is silent, and with no target
-        // there is no Attempt to log (the no-target path never logged one).
+        // there is no Reach to log (the no-target path never logged one).
         guard let target else {
             if InterceptionPause.isPaused() { return .result() }
             guard RetriggerGuard.shouldReflectAny() else { return .result() }
@@ -75,9 +75,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // user remains in the app they opened (the 0013 loop-breaker), and both are
         // logged as confirmed opens unless it's the echo of our own deep-link-out.
         switch InterceptionGate.decide(targetId: target.id) {
-        case .silent(let outcome):
+        case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
-            await SilentOpen.log(outcome, targetId: target.id, surface: "appIntent")
+            await SilentOpen.record(reason, targetId: target.id, surface: "appIntent")
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of

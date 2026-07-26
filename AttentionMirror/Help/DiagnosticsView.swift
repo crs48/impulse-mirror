@@ -48,7 +48,7 @@ struct DiagnosticsView: View {
             } header: {
                 Text("Research")
             } footer: {
-                Text("Off unless you turn it on. One anonymous tally a week — which app, which reason, which hour — with no identifier of any kind, so nothing links it to you or to last week.")
+                Text("Off unless you turn it on. One anonymous tally a week: which app, which hour, how many reaches. No identifier of any kind, so nothing links it to you or to last week.")
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {
@@ -134,15 +134,23 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
+                    // Post-0045 no reason or decision speed is measured. The wire
+                    // format still has those slots (sent as "none" and a constant
+                    // placeholder), so the caption under the example says so; the
+                    // example itself shows the parts that describe the user.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
-                        Text("instagram · bored · 23:00 · 8 reaches, 6 opened · decided quickly")
+                        Text("instagram · 23:00 · 8 reaches, 6 opened")
                             .font(.footnote.monospaced())
-                        Text("youtube · tired · 22:00 · 3 reaches, 3 opened · took a while")
+                        Text("youtube · 22:00 · 3 reaches, 3 opened")
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
+
+                    Text("The tally format also has a reason slot and a decision-speed slot. Neither is measured: reason is sent as \u{201C}none\u{201D} and decision speed as a fixed value that is the same for everyone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
                     group("What it never contains", [
                         "Your own words — typed or spoken reasons, journal entries, transcripts.",

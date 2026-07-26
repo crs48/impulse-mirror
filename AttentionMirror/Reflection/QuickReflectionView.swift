@@ -1,0 +1,611 @@
+import SwiftUI
+import SwiftData
+import Combine
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// The quick reflection: one question, one free-text (or spoken) answer, and out —
+/// the sole app-intercept surface. A capture layer over the record: the interception
+/// `Reach` is logged when the screen shows, and the words (if any) land on its
+/// `reflection` field — one home, no separate journal row (0045).
+struct QuickReflectionView: View {
+    let target: Target
+    let startedAt: Date
+    var surface: String = "appIntent"
+    var onFinish: () -> Void
+
+    @Environment(\.modelContext) private var ctx
+    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var draft = ""
+    @FocusState private var fieldFocused: Bool
+
+    // Audio: record → (✓) transcribe into the field, or (✕) discard. Once transcribed,
+    // the audio file is thrown away — only the text is kept (0045).
+    @State private var recorder = JournalRecorder.shared
+    @State private var recordingRel: String?
+    @State private var transcribing = false
+
+    @State private var loggedReach: Reach?
+    @State private var started = false
+    @State private var dismissed = false
+    @State private var typing = false     // keyboard raised via the toggle / tap (vs. the audio-first main)
+    @State private var saved = false      // words saved → the "reached N times / open" confirmation
+    @State private var reachCountToday = 0
+
+    // Provenance of the words, for later analysis (typed vs spoken vs mixed).
+    @State private var usedKeyboard = false
+    @State private var usedVoice = false
+    @State private var ignoreNextDraftChange = false   // the programmatic transcription edit
+
+    // No accent colour — ink + sand carry everything (style spec).
+    private static let ink = Color(hex: 0x1D1D1F)
+    private static let sand = Color(hex: 0xECE5D8)                  // mic disc, check disc
+    private static let screenBG = Color(hex: 0xFBFAF7)             // warm off-white, all states
+    private static let secondaryLabel = Color(hex: 0x3C3C43, opacity: 0.55)  // wordmark, "Listening…"
+    private static let tertiaryLabel = Color(hex: 0x3C3C43, opacity: 0.45)   // placeholder text
+    private static let cursor = Color(hex: 0x1D1D1F, opacity: 0.60)
+    private static let gutter: CGFloat = 16   // side margin (Claude-style; lines the ✕ up with the status bar)
+
+    private var isDemo: Bool { surface == "onboardingDemo" }
+    private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var hasText: Bool { !trimmed.isEmpty }
+    private var isRecording: Bool { recorder.isRecording }
+    // Audio-first: the hero mic owns the screen until you type, speak, or have words.
+    private var showField: Bool { typing || hasText }
+    private var isMain: Bool { !showField && !isRecording && !transcribing }
+
+    private var inputMethod: String {
+        switch (usedVoice, usedKeyboard) {
+        case (true, true):  return InputMethod.mixed
+        case (true, false): return InputMethod.spoken
+        default:            return InputMethod.typed   // keyboard-only
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Self.screenBG.ignoresSafeArea()   // flat warm off-white, all intercept states
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                if saved {
+                    savedConfirmation
+                } else {
+                    promptBlock
+                    middle
+                    footer
+                }
+            }
+        }
+        .tint(Self.ink)                       // no accent; cursor tinted on the field itself
+        // Swipe down anywhere to dismiss the keyboard. Simultaneous so it rides
+        // alongside taps on the field / pills / buttons rather than blocking them.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onEnded { value in
+                if value.translation.height > 40 { fieldFocused = false }
+            }
+        )
+        // Keyboard down with nothing typed → fall back to the audio-first hero.
+        .onChange(of: fieldFocused) { _, focused in
+            if !focused { typing = false }
+        }
+        // Track keyboard use for provenance. Transcription edits the draft
+        // programmatically and flags themselves via `ignoreNextDraftChange`, so only
+        // real typing edits mark the keyboard as used.
+        .onChange(of: draft) { _, _ in
+            if ignoreNextDraftChange { ignoreNextDraftChange = false }
+            else { usedKeyboard = true }
+        }
+        .task { start() }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "rectangle.portrait")
+                .font(.system(size: 12, weight: .regular))
+            Text("Attention Mirror")
+                .font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(Self.secondaryLabel)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) {
+            Button { closeToMirror() } label: {
+                // interactive:false → the flat resting glass. The .interactive() "lift"
+                // is what casts the pronounced drop shadow that read as a dark halo on
+                // the flat off-white background.
+                GlassControl(shape: Circle(), interactive: false) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Self.ink)
+                        .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close and go to Attention Mirror")
+        }
+        .padding(.horizontal, Self.gutter)
+        .padding(.top, 8)
+    }
+
+    // MARK: Question (fixed at top)
+
+    private var promptBlock: some View {
+        Text("Why are you reaching for \(target.displayName)?")
+            .font(.system(size: 25, weight: .semibold))
+            .tracking(-0.4)
+            .lineSpacing(3)                       // ~1.35 line-height at 25pt
+            .foregroundStyle(Self.ink.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)   // hug the gutter, wrap at it
+            .padding(.horizontal, Self.gutter)
+            .padding(.top, 34)
+    }
+
+    // MARK: Post-save confirmation (replaces the prompt + editor once saved)
+
+    private var reachHeadline: String {
+        let n = reachCountToday
+        return "You've reached for \(target.displayName) \(n) time\(n == 1 ? "" : "s") today."
+    }
+
+    private var savedConfirmation: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(reachHeadline)
+                .font(.system(size: 25, weight: .semibold))
+                .tracking(-0.4)
+                .lineSpacing(3)
+                .foregroundStyle(Self.ink.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Self.gutter)
+                .padding(.top, 34)
+
+            Spacer(minLength: 0)
+
+            VStack(spacing: 14) {
+                Button { openTarget() } label: {
+                    Text("Open \(target.displayName)")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Capsule().fill(Self.ink))
+                }
+                .buttonStyle(.plain)
+
+                Button { seeMirror() } label: {
+                    Text("or see your mirror instead")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Self.secondaryLabel)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, Self.gutter)
+            .padding(.bottom, 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    // MARK: The flexible middle — answer scroll (with words) or the centered hero
+
+    private var middle: some View {
+        Group {
+            if showField && !isRecording && !transcribing {
+                answerScroll
+            } else {
+                // Color.clear keeps this region filling the slack even when `hero` is
+                // empty, so the screen runs full height rather than collapsing.
+                ZStack {
+                    Color.clear
+                    hero
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The transcript / typed answer. A TextEditor (not a TextField-in-ScrollView):
+    /// an editable field fills the scroll view and eats the drag, so it never scrolls.
+    /// TextEditor scrolls its own content, so a long reflection fills the space down to
+    /// the controls and scrolls to reveal all of it.
+    private var answerScroll: some View {
+        TextEditor(text: $draft)
+            .font(.system(size: 21))
+            .lineSpacing(6)                       // ~1.5 line-height at 21pt
+            .foregroundStyle(Self.ink)
+            .tint(Self.cursor)                    // cursor: ink 60%
+            .scrollContentBackground(.hidden)     // drop the editor's default fill
+            .scrollDismissesKeyboard(.interactively)
+            .focused($fieldFocused)
+            .disabled(isRecording || transcribing)
+            // TextEditor insets its text ~5pt; nudge so it lines up with the 28pt gutter.
+            .padding(.horizontal, Self.gutter - 5)   // TextEditor insets text ~5pt
+            .padding(.top, 6)
+            .padding(.bottom, 12)
+            .overlay(alignment: .topLeading) {
+                if draft.isEmpty {
+                    Text("say it however it comes out")
+                        .font(.system(size: 21))
+                        .foregroundStyle(Self.tertiaryLabel)
+                        .padding(.leading, Self.gutter)
+                        .padding(.top, 14)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var hero: some View {
+        Group {
+            if isRecording {
+                RecordingWave(color: Self.ink, active: !reduceMotion)
+                    .frame(maxWidth: 260)
+                    .transition(.opacity)
+            } else if transcribing {
+                ProgressView()
+                    .tint(Self.ink)
+                    .transition(.opacity)
+            } else if isMain {
+                heroMic
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+    }
+
+    private var heroMic: some View {
+        Button { startRecording() } label: {
+            Image(systemName: "mic")
+                .font(.system(size: 32, weight: .regular))
+                .foregroundStyle(Self.ink)
+                .frame(width: 104, height: 104)
+                .background(Circle().fill(Self.sand))   // flat fill, no shadow
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Speak your reason")
+    }
+
+    // MARK: Footer — recording controls, or the accessory row + action
+
+    private var footer: some View {
+        VStack(spacing: 16) {
+            if isRecording {
+                recordingControls
+            } else if transcribing {
+                Text("Transcribing…")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Self.secondaryLabel)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            } else {
+                accessoryRow
+                actionButton
+            }
+        }
+        .padding(.horizontal, Self.gutter)
+        .padding(.bottom, 10)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+    }
+
+    /// Under the action: the keyboard toggle (when the words are down) and the small
+    /// mic — the always-there "speak instead", pinned right. On the bare main screen
+    /// it's just the centered keyboard toggle (the hero mic owns speaking).
+    @ViewBuilder
+    private var accessoryRow: some View {
+        if isMain {
+            keyboardToggle
+                .frame(maxWidth: .infinity)   // centered above the Skip action
+        } else {
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                if !fieldFocused { keyboardToggle }   // raise the keyboard again when it's down
+                smallMic
+            }
+        }
+    }
+
+    private var keyboardToggle: some View {
+        Button { raiseKeyboard() } label: {
+            Image(systemName: "keyboard")
+                .font(.system(size: 22))
+                .foregroundStyle(Self.secondaryLabel)   // muted at rest, so it doesn't rival the mic
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Type instead")
+    }
+
+    private var smallMic: some View {
+        Button { startRecording() } label: {
+            Image(systemName: "mic")
+                .font(.system(size: 18))
+                .foregroundStyle(Self.ink)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Self.sand))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Record your reason")
+    }
+
+    private var recordingControls: some View {
+        VStack(spacing: 16) {
+            Text("Listening…")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Self.secondaryLabel)
+            HStack(spacing: 44) {
+                Button { cancelRecording() } label: {
+                    GlassControl(shape: Circle(), interactive: false) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Self.ink)
+                            .frame(width: 56, height: 56)   // match the check button in the pair
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Discard recording")
+
+                Button { confirmRecording() } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Self.ink)
+                        .frame(width: 56, height: 56)
+                        .background(Circle().fill(Self.sand))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Use recording")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var actionButton: some View {
+        Button { if showField { save() } else { skipAndOpen() } } label: {
+            Group {
+                if showField {
+                    // Keyboard raised (or words already present): the full solid ink
+                    // capsule, always enabled — no dimmed/disabled in-between. Tapping
+                    // it commits whatever's there, even nothing, and shows the
+                    // reached-count confirmation with the mirror option.
+                    Text("Save reflection")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Capsule().fill(Self.ink))
+                } else {
+                    // Audio-first main state: the Skip ghost, 16pt regular, muted grey.
+                    // Tapping opens the app straight away.
+                    Text("Skip & Open \(target.displayName)")
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(Self.secondaryLabel)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                }
+            }
+            .id(showField)
+            .transition(.opacity)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
+        }
+        .buttonStyle(.plain)
+        .disabled(isRecording || transcribing)
+    }
+
+    // MARK: Actions
+
+    /// The keyboard toggle / tapping the words: reveal the field, then focus it. The
+    /// field is inserted this update, so focus on the next runloop when its responder
+    /// exists (setting focus on a not-yet-mounted field is dropped).
+    private func raiseKeyboard() {
+        typing = true
+        DispatchQueue.main.async { fieldFocused = true }
+    }
+
+    private func start() {
+        guard !started else { return }
+        started = true
+        logInterception()
+        // No auto-focus: the reflection lands calmer without the keyboard animating
+        // up over the intercept. The keyboard toggle or the mic each raise it.
+    }
+
+    /// Log the interception the moment the screen shows — a reach counts even if the
+    /// user taps nothing (locks the phone, swipes home). Whether it becomes an *open*
+    /// is a separate firing that attaches an `Open` to this reach (0045).
+    private func logInterception() {
+        guard !isDemo, loggedReach == nil else { return }
+        let r = Reach(target: target, at: startedAt, surface: surface,
+                      intercepted: true, isSensitive: target.isSensitive)
+        ctx.insert(r); loggedReach = r
+        try? ctx.save()
+    }
+
+    /// Write the words onto the reach. Idempotent; never touches the reach's identity or
+    /// its opens — the *open*, if any, is recorded separately by the re-fire (see
+    /// `openTarget`). Reflection text lives here and nowhere else (0045).
+    private func saveContent() {
+        guard !isDemo, let r = loggedReach else { return }
+        let label = hasText ? trimmed : nil
+        r.reflection = label
+        r.inputMethod = label == nil ? nil : inputMethod
+        try? ctx.save()
+    }
+
+    /// Skip (no words): straight to the app, nothing written.
+    private func skipAndOpen() {
+        discardLiveRecording()
+        openTarget()
+    }
+
+    /// Commit the reflection (with words or without) and show the confirmation —
+    /// reached-count + an explicit choice to open the app or go to the mirror. No
+    /// auto-open. `saveContent` no-ops the text when the field is empty, so an empty
+    /// tap still lands on the confirmation.
+    private func save() {
+        guard !saved else { return }
+        discardLiveRecording()
+        saveContent()
+        reachCountToday = countReachesToday()
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { saved = true }
+    }
+
+    /// Reaches for this app today (this one included), for the confirmation line.
+    private func countReachesToday() -> Int {
+        let dayStart = Calendar.current.startOfDay(for: Date())
+        let tid = target.id
+        let d = FetchDescriptor<Reach>(predicate: #Predicate {
+            $0.target?.id == tid && $0.at >= dayStart
+        })
+        return MirrorStats.reaches((try? ctx.fetch(d)) ?? []).count
+    }
+
+    /// Continue to the app. We don't log an "open" ourselves — arming the re-trigger
+    /// window and deep-linking makes the OS re-fire the automation, and that silent
+    /// re-fire is recorded as the `cooldown` open resolving this interception (0044).
+    private func openTarget() {
+        guard !isDemo else { finish(); return }
+        saveContent()
+        RetriggerGuard.stamp(target.id)   // so the re-fire slides + resolves this reach
+        if target.canDeepLink, let url = URL(string: target.urlScheme) {
+            openURL(url) { _ in finish() }
+            return
+        }
+        #if os(macOS)
+        // Reactive on Mac (app already frontmost): no automation echo, so record the
+        // resolving open through the same recorder the silent branches use. It attaches
+        // an Open to this reach via the re-trigger window we just armed (0045).
+        SilentOpen.record(.cooldown, targetId: target.id, surface: surface)
+        #endif
+        // iOS with no scheme: we can't launch it, so no open is confirmed — the
+        // interception stands as a reach with no open.
+        finish()
+    }
+
+    /// "See your mirror instead": don't open the app — land on *this* app's mirror.
+    /// Route first, then close; the home screen pushes the mirror once the cover drops.
+    private func seeMirror() {
+        MirrorRouter.shared.show(target.id)
+        closeToMirror()
+    }
+
+    /// The header ✕ / put-down: keep the words, don't open. Arm the window so if they
+    /// return to the app moments later, that open resolves this reach rather than
+    /// re-prompting.
+    private func closeToMirror() {
+        discardLiveRecording()
+        saveContent()
+        RetriggerGuard.stamp(target.id)
+        finish()
+    }
+
+    private func finish() {
+        guard !dismissed else { return }
+        dismissed = true
+        onFinish()
+    }
+
+    // MARK: Recording
+
+    private func startRecording() {
+        fieldFocused = false
+        Task {
+            guard await recorder.requestPermission() else { return }
+            recordingRel = try? recorder.start()
+        }
+    }
+
+    private func cancelRecording() {
+        _ = recorder.stop()
+        deleteRecordingFile()
+        recordingRel = nil
+    }
+
+    /// Stop, then transcribe the file into the field (never on cancel).
+    private func confirmRecording() {
+        _ = recorder.stop()
+        guard let rel = recordingRel else { return }
+        recordingRel = nil
+        transcribing = true
+        Task {
+            let text = await Transcriber.transcribe(JournalRecorder.url(forRelPath: rel))
+            transcribing = false
+            if let text, !text.isEmpty {
+                ignoreNextDraftChange = true   // this draft edit is transcription, not typing
+                draft = draft.isEmpty ? text : "\(draft) \(text)"
+                usedVoice = true
+                // Leave the keyboard down — the transcript shows under the prompt and
+                // the words are already captured; no need to jump into editing.
+            }
+            // Once transcribed (or if nothing came back), the audio has served its
+            // purpose — we keep only the text (0045), so drop the file either way.
+            try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+        }
+    }
+
+    /// If a recording is still live when the user leaves, stop and discard it —
+    /// leaving mid-record shouldn't strand a mic session or a stray file.
+    private func discardLiveRecording() {
+        guard isRecording else { return }
+        _ = recorder.stop()
+        deleteRecordingFile()
+        recordingRel = nil
+    }
+
+    private func deleteRecordingFile() {
+        if let rel = recordingRel {
+            try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+        }
+    }
+}
+
+/// A dictation-style waveform driven by the live mic level (0035-era style): bars
+/// roll in from the right at the current input level, so it reacts to the voice —
+/// tall and dark when you speak, faint short marks in the quiet gaps. Freezes to a
+/// resting shape under Reduce Motion.
+private struct RecordingWave: View {
+    var color: Color
+    var active: Bool
+    private static let count = 42
+
+    @State private var levels: [CGFloat]
+    private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
+
+    init(color: Color, active: Bool) {
+        self.color = color
+        self.active = active
+        // A gentle resting ripple so it isn't a dead flat line before sound arrives.
+        _levels = State(initialValue: (0..<Self.count).map { 0.05 + 0.04 * abs(sin(Double($0) * 0.7)) })
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(levels.indices, id: \.self) { i in
+                let lvl = levels[i]
+                Capsule()
+                    .fill(color.opacity(lvl < 0.1 ? 0.3 : 0.9))   // quiet reads as faint marks
+                    .frame(width: 2.5, height: 4 + lvl * 30)
+            }
+        }
+        .frame(height: 36)
+        .animation(.linear(duration: 0.06), value: levels)
+        .onReceive(timer) { _ in
+            guard active else { return }
+            var next = levels
+            next.removeFirst()
+            next.append(JournalRecorder.shared.level())
+            levels = next
+        }
+    }
+}

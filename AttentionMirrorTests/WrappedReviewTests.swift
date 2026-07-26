@@ -258,10 +258,8 @@ final class WrappedReviewTests: XCTestCase {
     // MARK: - generateIfDue: the latch, end to end
 
     private func makeContext() -> ModelContext {
-        let schema = Schema([Target.self, Reason.self, Attempt.self,
-                             JournalEntry.self, CheckInResponse.self, WebTarget.self,
-                             WebVisit.self, ChatMessage.self, StateSignal.self,
-                             HarnessSession.self])
+        let schema = Schema([Target.self, Reach.self, Open.self,
+                             CheckInResponse.self, WebTarget.self, WebVisit.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)
@@ -343,12 +341,13 @@ final class WrappedReviewTests: XCTestCase {
             ctx.insert(target)
             for day in 1...6 {
                 for n in 0..<3 {
-                    ctx.insert(Attempt(
-                        target: target, reasonId: nil, reasonLabel: nil,
-                        canonicalKey: nil, outcome: Outcome.opened,
-                        startedAt: close.addingTimeInterval(
+                    let r = Reach(
+                        target: target,
+                        at: close.addingTimeInterval(
                             -Double(day) * 86_400 + Double(n) * 3_600),
-                        secondsToDecide: 4, surface: "appIntent"))
+                        surface: "appIntent", intercepted: true)
+                    ctx.insert(r)
+                    let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
                 }
             }
         }

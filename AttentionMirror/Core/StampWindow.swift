@@ -2,11 +2,10 @@ import Foundation
 
 /// "Did this happen for this app (or for *any* app) within the last N seconds?"
 ///
-/// Two windows use this shape (0035) and used to hand-copy it: `RetriggerGuard` gates
-/// the reflection *surface*, `DeepLinkEcho` gates the *counting*. Same store, same
-/// clock, same per-target-plus-shared-any-key layout — so they live here once rather
-/// than as two implementations that can drift apart (they already had, on the clock
-/// check below).
+/// Used by `RetriggerGuard` (0035) to gate the reflection *surface* — and, since
+/// 0044, the same window decides whether a silent fire is the *resolution* of a
+/// reach (a `cooldown` open) or a fresh one. Same store, same clock, same
+/// per-target-plus-shared-any-key layout, in one place.
 ///
 /// `UserDefaults`-backed rather than in-memory because the App Intents read these
 /// windows in background / cold-launch runs; the intent and the app share one
@@ -45,6 +44,9 @@ struct StampWindow {
         store.removeObject(forKey: key(id))
         store.removeObject(forKey: anyKey)
     }
+
+    /// Un-arm just the shared any-window (for a one-shot guard that fires once).
+    func clearAny() { store.removeObject(forKey: anyKey) }
 
     /// Non-nil id → that app's window; nil → the shared any-window.
     func isWithin(_ id: UUID?, now: Date = Date()) -> Bool {

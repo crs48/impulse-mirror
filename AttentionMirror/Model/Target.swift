@@ -24,8 +24,8 @@ final class Target {
     /// for iOS-only targets; optional so existing stores migrate untouched.
     var bundleIdentifier: String?
 
-    @Relationship(deleteRule: .cascade, inverse: \Attempt.target)
-    var attempts: [Attempt] = []
+    @Relationship(deleteRule: .cascade, inverse: \Reach.target)
+    var reaches: [Reach] = []
 
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }

@@ -16,7 +16,6 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.snappy, value: onboarding.step)
         }
-        .task { SeedData.installIfNeeded(ctx) }   // ensure the seed reasons exist (no targets are seeded, 0031)
         // The live-test reflection (fired by the real automation) must appear
         // ABOVE onboarding, so present it here rather than from the app root.
         .compatFullScreenCover(item: $router.pending) { pending in
@@ -142,15 +141,8 @@ private struct DemoStep: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
             // The real reflection UI, in demo mode: logs nothing, opens nothing.
-            switch ReflectionExperience.current {
-            case .chat:
-                ReflectionChatView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
-                    onContinue()
-                }
-            case .classic:
-                ReflectionView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
-                    onContinue()
-                }
+            QuickReflectionView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
+                onContinue()
             }
         }
     }

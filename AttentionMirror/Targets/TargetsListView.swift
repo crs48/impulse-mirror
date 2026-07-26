@@ -17,9 +17,12 @@ struct TargetsListView: View {
     @State private var showingAdd = false
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
+    @State private var path = NavigationPath()
+    // 0037 — the reflection's "see your mirror instead" routes here.
+    @State private var mirrorRouter = MirrorRouter.shared
 
     // 0035 — the observable pause source; the banner updates on its own when a pause
-    // is armed anywhere (including from the chat header while this view is off-screen).
+    // is armed anywhere (e.g. Settings) while this view is off-screen.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 
@@ -29,7 +32,7 @@ struct TargetsListView: View {
     @State private var wrappedRouter = WrappedReviewRouter.shared
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if targets.isEmpty {
                     // No list to blend into here, so the banner just stacks above
@@ -61,7 +64,7 @@ struct TargetsListView: View {
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
-                        if let url = AttemptsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
                     } label: {
                         Label("Export data", systemImage: "square.and.arrow.up")
                     }
@@ -90,6 +93,7 @@ struct TargetsListView: View {
                 .padding()
                 .compatDetents([.medium])
             }
+            .navigationDestination(for: UUID.self) { mirrorDestination($0) }
             // 0045 — the wrapped review cover. One presentation surface for the
             // home row and the tapped Sunday notification.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
@@ -123,6 +127,13 @@ struct TargetsListView: View {
                 BackgroundReviewTask.arm()
             }
         }
+        // The reflection asked to land on an app's mirror: push it once the reflection
+        // cover has dismissed and the home stack is back in view.
+        .onChange(of: mirrorRouter.pendingTargetId) { _, id in
+            guard let id else { return }
+            path.append(id)
+            mirrorRouter.clear()
+        }
     }
 
     private func pausedBanner(until: Date) -> some View {
@@ -154,14 +165,27 @@ struct TargetsListView: View {
             }
             Section {
                 ForEach(targets) { target in
-                    NavigationLink {
-                        MirrorView(target: target)
-                    } label: {
+                    NavigationLink(value: target.id) {
                         TargetRow(target: target)
                     }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func mirrorDestination(_ id: UUID) -> some View {
+        if let t = target(for: id) {
+            MirrorView(target: t)
+        } else {
+            ContentUnavailableView("App not found", systemImage: "questionmark.circle")
+        }
+    }
+
+    private func target(for id: UUID) -> Target? {
+        if let t = targets.first(where: { $0.id == id }) { return t }
+        var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id }); d.fetchLimit = 1
+        return try? ctx.fetch(d).first
     }
 
     private var emptyState: some View {

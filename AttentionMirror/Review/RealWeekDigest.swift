@@ -22,13 +22,12 @@ enum RealWeekDigest {
         let weekStart = cal.date(byAdding: .day, value: -7, to: now)!
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
-        let allAttempts = try ctx.fetch(FetchDescriptor<Attempt>())
+        let all = try ctx.fetch(FetchDescriptor<Reach>())
         // The one counting boundary (0035), then the 0041 privacy floor:
-        // sensitive targets are excluded from every layer, aggregates included.
-        let reaches = MirrorStats.reaches(allAttempts)
-            .filter { !($0.target?.isSensitive ?? false) && !($0.webTarget?.isSensitive ?? false) }
-        let thisWeek = reaches.filter { $0.startedAt >= weekStart }
-        let prior = reaches.filter { $0.startedAt >= priorStart && $0.startedAt < weekStart }
+        // sensitive reaches are excluded from every layer, aggregates included.
+        let reaches = MirrorStats.reaches(all).filter { !$0.isSensitive }
+        let thisWeek = reaches.filter { $0.at >= weekStart }
+        let prior = reaches.filter { $0.at >= priorStart && $0.at < weekStart }
         guard !thisWeek.isEmpty else { return nil }
 
         let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty)
@@ -39,41 +38,43 @@ enum RealWeekDigest {
                             apps: apps,
                             findings: [],        // 0037's InsightEngine, when it lands
                             hourHistogram: histogram(thisWeek),
-                            reachLog: thisWeek.sorted { $0.startedAt < $1.startedAt }
-                                              .map(logRow),
-                            reflections: reflections(for: thisWeek, ctx: ctx))
+                            reachLog: thisWeek.sorted { $0.at < $1.at }.map(logRow),
+                            reflections: reflections(for: thisWeek))
     }
 
     // MARK: - Layers
 
-    private static func appName(_ a: Attempt) -> String {
-        a.target?.displayName ?? a.webTarget?.displayName ?? "an app"
+    private static func appName(_ r: Reach) -> String {
+        r.target?.displayName ?? r.webTarget?.displayName ?? "an app"
     }
 
-    /// "Mon | 9:12pm | Instagram | bored | opened, after 45s of deciding"
-    private static func logRow(_ a: Attempt) -> String {
-        let day = format(a.startedAt, "EEE")
-        let time = format(a.startedAt, "h:mma").lowercased()
+    /// "Mon | 9:12pm | Instagram | bored | opened". A reach is an open when it has any
+    /// `Open` children (0045).
+    private static func logRow(_ r: Reach) -> String {
+        let day = format(r.at, "EEE")
+        let time = format(r.at, "h:mma").lowercased()
         // Freeform answers can run to essays; the log carries an excerpt and
         // the full text rides in the reflections layer.
-        var reason = a.reasonLabel?.lowercased() ?? a.canonicalKey ?? "no reason given"
+        var reason = r.reflection?.lowercased() ?? "no reason given"
         if reason.count > 60 { reason = String(reason.prefix(57)) + "..." }
         reason = reason.replacingOccurrences(of: " | ", with: " / ")   // keep the row parsable
-        var outcome = Outcome.allOpens.contains(a.outcome) ? "opened" : "walked away"
-        if a.secondsToDecide >= 30 {
-            outcome += ", after \(Int(a.secondsToDecide))s of deciding"
-        }
-        if let feeling = a.feeling { outcome += ", felt \(feeling)" }
-        return "\(day) | \(time) | \(appName(a)) | \(reason) | \(outcome)"
+        let outcome = r.opens.isEmpty ? "walked away" : "opened"
+        return "\(day) | \(time) | \(appName(r)) | \(reason) | \(outcome)"
     }
 
-    private static func appWeeks(thisWeek: [Attempt], prior: [Attempt],
+    private static func appWeeks(thisWeek: [Reach], prior: [Reach],
                                  firstWeek: Bool) -> [WeeklyDigest.AppWeek] {
         let groups = Dictionary(grouping: thisWeek, by: appName)
         let priorCounts = Dictionary(grouping: prior, by: appName).mapValues(\.count)
         return groups.map { name, rows -> WeeklyDigest.AppWeek in
             let reachCount = rows.count
-            let opens = rows.filter { Outcome.allOpens.contains($0.outcome) }.count
+            // Opens = count of reaches that opened (≤ reaches), NOT the raw number of
+            // open events. This "opens ⊆ reaches" shape is load-bearing downstream: the
+            // wrapped cards do `totalReaches - totalOpens` (walked-away) and "M of N
+            // ended in an open" (essay / top-app). Reporting raw open events here would
+            // let opens exceed reaches and make walked-away go negative. The raw
+            // multi-open detail stays on `Reach.opens` for anything that wants it (0045).
+            let opens = rows.filter { !$0.opens.isEmpty }.count
             var comparison: String?
             if !firstWeek {
                 let before = priorCounts[name] ?? 0
@@ -81,46 +82,35 @@ enum RealWeekDigest {
                            : reachCount < before ? "\(reachCount) reaches, down from \(before) last week"
                            : "\(reachCount) reaches, same as last week"
             }
-            let reasons = rows.compactMap(\.canonicalKey)
-            let hours = rows.map { Calendar.current.component(.hour, from: $0.startedAt) }
+            let hours = rows.map { Calendar.current.component(.hour, from: $0.at) }
             return WeeklyDigest.AppWeek(app: name, reaches: reachCount, opens: opens,
                                         comparison: comparison,
-                                        topReason: mode(reasons),
+                                        topReason: nil,   // no canonical tag in the model (0045)
                                         peakHour: mode(hours))
         }
         .sorted { $0.reaches > $1.reaches }
     }
 
-    private static func histogram(_ rows: [Attempt]) -> [Int] {
+    private static func histogram(_ rows: [Reach]) -> [Int] {
         var buckets = Array(repeating: 0, count: 24)
-        for r in rows { buckets[Calendar.current.component(.hour, from: r.startedAt)] += 1 }
+        for r in rows { buckets[Calendar.current.component(.hour, from: r.at)] += 1 }
         return buckets
     }
 
-    /// Joins each attempt's ChatMessage thread and runs the selection policy.
+    /// Builds one single-turn thread per reach that carries the user's own words.
+    /// There is no dialogue (0045): each reach has at most one reflection, the text on
+    /// `Reach.reflection`, so a "thread" is a lone user turn. `reaches` are already
+    /// counted and non-sensitive (see `build`), so every thread is a counted reach.
     @MainActor
-    private static func reflections(for reaches: [Attempt], ctx: ModelContext) -> [String]? {
-        let ids = Set(reaches.map(\.id))
-        let messages = (try? ctx.fetch(FetchDescriptor<ChatMessage>(
-            sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        let byAttempt = Dictionary(grouping: messages.filter {
-            $0.attemptId.map(ids.contains) ?? false
-        }, by: { $0.attemptId! })
-
-        let threads = reaches.compactMap { attempt -> ReflectionSelector.Thread? in
-            guard let turns = byAttempt[attempt.id], !turns.isEmpty else { return nil }
+    private static func reflections(for reaches: [Reach]) -> [String]? {
+        let threads = reaches.compactMap { reach -> ReflectionSelector.Thread? in
+            guard let text = reach.reflection?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { return nil }
             return ReflectionSelector.Thread(
-                appName: appName(attempt),
-                startedAt: attempt.startedAt,
-                isCountedReach: attempt.isCountedReach,
-                turns: turns.compactMap { m in
-                    // Stats cards and action chips are UI chrome, not dialogue.
-                    guard m.kind != ChatKind.statsCard, m.kind != ChatKind.action else { return nil }
-                    if m.kind == ChatKind.voice, m.transcriptStatus != "done" { return nil }
-                    guard !m.text.isEmpty else { return nil }
-                    return (isUser: m.role == ChatRole.user, text: m.text,
-                            isSensitive: m.isSensitive, isProbe: m.kind == ChatKind.probe)
-                })
+                appName: appName(reach),
+                startedAt: reach.at,
+                isCountedReach: true,
+                turns: [(isUser: true, text: text, isSensitive: reach.isSensitive, isProbe: false)])
         }
         let selected = ReflectionSelector.select(threads)
         return selected.isEmpty ? nil : selected.map { ReflectionSelector.renderBlock($0) }

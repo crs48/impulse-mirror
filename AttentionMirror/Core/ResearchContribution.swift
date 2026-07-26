@@ -36,7 +36,7 @@ enum ResearchContribution {
     @MainActor
     @discardableResult
     static func submitIfConsented(
-        attempts: [Attempt],
+        reaches: [Reach],
         week: String,
         consent: TelemetryConsent = .shared,
         defaults: UserDefaults = .standard,
@@ -44,7 +44,7 @@ enum ResearchContribution {
     ) async -> ResearchPayload? {
         guard consent.isEnabled(.research) else { return nil }
         guard defaults.string(forKey: lastWeekKey) != week else { return nil }
-        guard let payload = ResearchPayload.build(from: attempts, week: week) else {
+        guard let payload = ResearchPayload.build(from: reaches, week: week) else {
             // Nothing eligible — a week entirely of sensitive or web reaches. Latch
             // it anyway: re-deriving the same empty answer on every wake is waste.
             defaults.set(week, forKey: lastWeekKey)

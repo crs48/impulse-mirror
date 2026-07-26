@@ -103,10 +103,10 @@ final class TelemetryTests: XCTestCase {
 
     // MARK: - The payload leaks nothing
 
-    /// A deliberately hostile week: a user-typed reason label, a sensitive target,
+    /// A deliberately hostile week: a user-typed reflection, a sensitive target,
     /// a web target, an unregistered app, and a journaling session.
     @MainActor
-    private func hostileWeek(in ctx: ModelContext) -> [Attempt] {
+    private func hostileWeek(in ctx: ModelContext) -> [Reach] {
         let instagram = Target(displayName: "Instagram", urlScheme: "instagram")
         let secret = Target(displayName: "Grindr", urlScheme: "grindr", isSensitive: true)
         let obscure = Target(displayName: "SomeObscureApp", urlScheme: "obscure")
@@ -115,34 +115,34 @@ final class TelemetryTests: XCTestCase {
         ctx.insert(site)
 
         let base = Date(timeIntervalSince1970: 1_770_000_000)   // fixed, not `now`
-        var out: [Attempt] = []
+        func opened(_ r: Reach) -> Reach {
+            // Insert the reach BEFORE attaching its open — relating a child to a
+            // not-yet-inserted parent is the fragile ordering that crashed
+            // PauseTests' container; every suite now inserts parent-first.
+            ctx.insert(r)
+            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
+            return r
+        }
+        var out: [Reach] = []
 
         // The one row that SHOULD be represented.
-        out.append(Attempt(target: instagram, reasonId: nil,
-                           reasonLabel: "because I felt utterly worthless tonight",
-                           canonicalKey: "lonely", outcome: Outcome.opened,
-                           startedAt: base, secondsToDecide: 2))
+        out.append(opened(Reach(target: instagram, at: base, intercepted: true,
+                                reflection: "because I felt utterly worthless tonight",
+                                inputMethod: InputMethod.typed)))
         // Sensitive target — excluded entirely.
-        out.append(Attempt(target: secret, reasonId: nil,
-                           reasonLabel: "a private thing I typed",
-                           canonicalKey: "desire", outcome: Outcome.opened,
-                           startedAt: base, secondsToDecide: 40))
+        out.append(opened(Reach(target: secret, at: base, intercepted: true,
+                                reflection: "a private thing I typed",
+                                inputMethod: InputMethod.typed, isSensitive: true)))
         // Web target — excluded entirely (a domain is a fingerprint).
-        let web = Attempt(target: nil, webTarget: site, reasonId: nil,
-                          reasonLabel: "doomscrolling the forum again",
-                          canonicalKey: "bored", outcome: Outcome.opened,
-                          startedAt: base, secondsToDecide: 10,
-                          surface: "safariExt")
-        out.append(web)
-        // Unregistered app — represented, but only as `.other`.
-        out.append(Attempt(target: obscure, reasonId: nil, reasonLabel: nil,
-                           canonicalKey: "habit", outcome: Outcome.attempted,
-                           startedAt: base, secondsToDecide: 60))
+        out.append(opened(Reach(webTarget: site, at: base, surface: "safariExt",
+                                intercepted: true,
+                                reflection: "doomscrolling the forum again",
+                                inputMethod: InputMethod.typed)))
+        // Unregistered app, walked away — represented, but only as `.other`.
+        out.append(Reach(target: obscure, at: base, intercepted: true))
         // A manual journaling session that never opened — not a reach.
-        out.append(Attempt(target: instagram, reasonId: nil, reasonLabel: nil,
-                           canonicalKey: "bored", outcome: Outcome.attempted,
-                           startedAt: base, secondsToDecide: 3,
-                           surface: Surface.manual))
+        out.append(Reach(target: instagram, at: base, surface: Surface.manual,
+                         intercepted: true))
         out.forEach { ctx.insert($0) }
         return out
     }
@@ -150,14 +150,14 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testPayloadCarriesNoUserContentWhatsoever() throws {
         let ctx = try inMemoryContext()
-        let attempts = hostileWeek(in: ctx)
+        let reaches = hostileWeek(in: ctx)
         let payload = try XCTUnwrap(
-            ResearchPayload.build(from: attempts, week: "2026-W30", appVersion: "0.1.0"))
+            ResearchPayload.build(from: reaches, week: "2026-W30", appVersion: "0.1.0"))
         let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
 
-        // No user-typed reason label, in any form.
-        for label in attempts.compactMap(\.reasonLabel) {
-            XCTAssertFalse(json.contains(label), "leaked a reason label: \(label)")
+        // No user-typed reflection, in any form.
+        for words in reaches.compactMap(\.reflection) {
+            XCTAssertFalse(json.contains(words), "leaked a reflection: \(words)")
         }
         // No sensitive app name, and no web host at all.
         XCTAssertFalse(json.lowercased().contains("grindr"))
@@ -180,29 +180,31 @@ final class TelemetryTests: XCTestCase {
         // unregistered-app reach. Sensitive, web, and manual-unopened are all out.
         XCTAssertEqual(payload.cells.reduce(0) { $0 + $1.reaches }, 2)
         XCTAssertEqual(Set(payload.cells.map(\.app)), [.instagram, .other])
-        XCTAssertFalse(payload.cells.contains { $0.reason == .desire },
-                       "the sensitive row's reason must not appear either")
+        // Post-0045 no reason is collected at all — every cell says so honestly.
+        XCTAssertTrue(payload.cells.allSatisfy { $0.reason == ReasonCode.none })
     }
 
+    /// Post-0045 the model records no decision timing, so deliberation is always
+    /// the constant placeholder (server compatibility; zero signal, excluded from
+    /// analysis per RESEARCH_METHODOLOGY.md) — and hours stay bucketed.
     @MainActor
-    func testPayloadBucketsHoursAndDeliberationRatherThanExactValues() throws {
+    func testPayloadBucketsHoursAndSendsThePlaceholderDeliberation() throws {
         let ctx = try inMemoryContext()
         let app = Target(displayName: "Reddit", urlScheme: "reddit")
         ctx.insert(app)
         let at = Date(timeIntervalSince1970: 1_770_000_000)
-        let rows = [1.0, 12.0, 90.0].map { seconds in
-            Attempt(target: app, reasonId: nil, reasonLabel: nil, canonicalKey: "bored",
-                    outcome: Outcome.opened, startedAt: at, secondsToDecide: seconds)
+        let rows = (0..<3).map { i -> Reach in
+            let r = Reach(target: app, at: at.addingTimeInterval(Double(i) * 3_600),
+                          intercepted: true)
+            ctx.insert(r)
+            let o = Open(at: r.at.addingTimeInterval(2)); o.reach = r; ctx.insert(o)
+            return r
         }
-        rows.forEach { ctx.insert($0) }
 
         let payload = try XCTUnwrap(ResearchPayload.build(from: rows, week: "2026-W30"))
-        XCTAssertEqual(Set(payload.cells.map(\.deliberation)),
-                       [.quick, .considered, .long])
-        // The hour is a bucket in 0...23, and no exact second survives anywhere.
+        XCTAssertEqual(Set(payload.cells.map(\.deliberation)), [Deliberation.placeholder])
+        // The hour is a bucket in 0...23; no exact timestamp survives anywhere.
         for cell in payload.cells { XCTAssertTrue((0...23).contains(cell.hour)) }
-        let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
-        XCTAssertFalse(json.contains("90"), "an exact deliberation time leaked")
     }
 
     @MainActor
@@ -210,10 +212,9 @@ final class TelemetryTests: XCTestCase {
         let ctx = try inMemoryContext()
         let secret = Target(displayName: "Grindr", urlScheme: "grindr", isSensitive: true)
         ctx.insert(secret)
-        let row = Attempt(target: secret, reasonId: nil, reasonLabel: nil,
-                          canonicalKey: "desire", outcome: Outcome.opened,
-                          startedAt: Date(), secondsToDecide: 5)
+        let row = Reach(target: secret, at: Date(), intercepted: true, isSensitive: true)
         ctx.insert(row)
+        let o = Open(at: Date()); o.reach = row; ctx.insert(o)
         XCTAssertNil(ResearchPayload.build(from: [row], week: "2026-W30"),
                      "nothing eligible must mean no request at all, not an empty one")
     }
@@ -234,12 +235,12 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testNoContributionWithoutExplicitConsent() async throws {
         let ctx = try inMemoryContext()
-        let attempts = hostileWeek(in: ctx)
+        let reaches = hostileWeek(in: ctx)
         let consent = TelemetryConsent(defaults: defaults)   // research off by default
         var sent = 0
 
         let result = await ResearchContribution.submitIfConsented(
-            attempts: attempts, week: "2026-W30", consent: consent,
+            reaches: reaches, week: "2026-W30", consent: consent,
             defaults: defaults, send: { _ in sent += 1 })
 
         XCTAssertNil(result)
@@ -249,14 +250,14 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testConsentedWeekContributesExactlyOnce() async throws {
         let ctx = try inMemoryContext()
-        let attempts = hostileWeek(in: ctx)
+        let reaches = hostileWeek(in: ctx)
         let consent = TelemetryConsent(defaults: defaults)
         consent.set(.research, true)
         var sent = 0
 
         for _ in 0..<3 {
             _ = await ResearchContribution.submitIfConsented(
-                attempts: attempts, week: "2026-W30", consent: consent,
+                reaches: reaches, week: "2026-W30", consent: consent,
                 defaults: defaults, send: { _ in sent += 1 })
         }
         XCTAssertEqual(sent, 1, "several wake sources in one week must not double-count")
@@ -265,7 +266,7 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testAFailedSubmissionIsNotLatchedAndRetriesNextTime() async throws {
         let ctx = try inMemoryContext()
-        let attempts = hostileWeek(in: ctx)
+        let reaches = hostileWeek(in: ctx)
         let consent = TelemetryConsent(defaults: defaults)
         consent.set(.research, true)
 
@@ -277,7 +278,7 @@ final class TelemetryTests: XCTestCase {
         // Bound the await outside the assertion: XCTAssertNil takes an autoclosure,
         // which cannot carry an `await`.
         let failed = await ResearchContribution.submitIfConsented(
-            attempts: attempts, week: "2026-W30", consent: consent,
+            reaches: reaches, week: "2026-W30", consent: consent,
             defaults: defaults, send: failing)
         XCTAssertNil(failed)
         XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey),
@@ -285,7 +286,7 @@ final class TelemetryTests: XCTestCase {
 
         var succeeded = false
         _ = await ResearchContribution.submitIfConsented(
-            attempts: attempts, week: "2026-W30", consent: consent,
+            reaches: reaches, week: "2026-W30", consent: consent,
             defaults: defaults, send: { _ in succeeded = true })
         XCTAssertEqual(attemptsMade, 1)
         XCTAssertTrue(succeeded)
@@ -297,7 +298,7 @@ final class TelemetryTests: XCTestCase {
         let consent = TelemetryConsent(defaults: defaults)
         consent.set(.research, true)
         _ = await ResearchContribution.submitIfConsented(
-            attempts: hostileWeek(in: ctx), week: "2026-W30",
+            reaches: hostileWeek(in: ctx), week: "2026-W30",
             consent: consent, defaults: defaults, send: { _ in })
         XCTAssertNotNil(defaults.string(forKey: ResearchContribution.lastWeekKey))
 
@@ -448,10 +449,10 @@ final class TelemetryTests: XCTestCase {
         let app = Target(displayName: "Instagram", urlScheme: "instagram")
         ctx.insert(app)
         for i in 0..<(WeeklyDigest.evidenceFloor + 4) {
-            ctx.insert(Attempt(target: app, reasonId: nil, reasonLabel: nil,
-                               canonicalKey: "lonely", outcome: Outcome.opened,
-                               startedAt: when.addingTimeInterval(Double(i) * 60),
-                               secondsToDecide: 3))
+            let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
+                          intercepted: true)
+            ctx.insert(r)
+            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
         }
         try? ctx.save()
     }
@@ -465,9 +466,8 @@ final class TelemetryTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reason.self, Attempt.self, JournalEntry.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self,
-                             ChatMessage.self, StateSignal.self, HarnessSession.self])
+        let schema = Schema([Target.self, Reach.self, Open.self,
+                             CheckInResponse.self, WebTarget.self, WebVisit.self])
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

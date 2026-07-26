@@ -185,10 +185,10 @@ final class WeeklyReviewFailureTests: XCTestCase {
         let app = Target(displayName: "Instagram", urlScheme: "instagram")
         ctx.insert(app)
         for i in 0..<reaches {
-            ctx.insert(Attempt(target: app, reasonId: nil, reasonLabel: nil,
-                               canonicalKey: "bored", outcome: Outcome.opened,
-                               startedAt: when.addingTimeInterval(Double(i) * 60),
-                               secondsToDecide: 4))
+            let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
+                          intercepted: true)
+            ctx.insert(r)
+            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
         }
         try? ctx.save()
     }
@@ -201,9 +201,8 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reason.self, Attempt.self, JournalEntry.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self,
-                             ChatMessage.self, StateSignal.self, HarnessSession.self])
+        let schema = Schema([Target.self, Reach.self, Open.self,
+                             CheckInResponse.self, WebTarget.self, WebVisit.self])
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

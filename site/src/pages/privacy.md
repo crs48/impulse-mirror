@@ -59,11 +59,17 @@ each combination:
 
 - **which app**, from a fixed list we ship (anything not on that list is reported
   only as "other" — your own app names are never sent);
-- **which reason**, from the app's fixed list of thirteen (bored, lonely, habit, …)
-  — **never your own words**;
 - **which hour** of the day (0–23), not a timestamp;
-- **how many** reaches, and how many ended in opening the app;
-- roughly how long you took to decide (under 5 seconds / under 30 / longer).
+- **how many** reaches, and how many ended in opening the app.
+
+The tally's format also has slots for a reason category and a decision-speed
+bucket, but **neither is measured from you today**: the reason slot is sent as
+"none" (reflections are now your own free-typed or spoken words, which never
+leave the device, and we will not convert them into categories behind your
+back), and the decision-speed slot is filled with a fixed constant that is the
+same for everyone and says nothing about your behavior. If a future version
+measures either again, this page and the in-app disclosure will say so before
+it happens.
 
 That is the entire payload. It contains **no identifier of any kind** — no account,
 no device ID, no advertising ID, no random install ID, nothing that links this week's

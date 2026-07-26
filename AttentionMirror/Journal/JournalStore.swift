@@ -1,5 +1,8 @@
 import Foundation
 import AVFoundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// On-device audio capture + file management for journal entries (0012). Files
 /// live in the app container with complete file protection (encrypted at rest).
@@ -47,12 +50,30 @@ final class JournalRecorder {
             AVNumberOfChannelsKey: 1,
         ]
         let rec = try AVAudioRecorder(url: url, settings: settings)
+        rec.isMeteringEnabled = true   // so the UI can draw a live level waveform
         rec.record()
         try? (url as NSURL).setResourceValue(URLFileProtection.complete, forKey: .fileProtectionKey)
         recorder = rec
         startedAt = Date()
         isRecording = true
+        #if os(iOS)
+        // The reflection can be a long, hands-off monologue — don't let auto-lock
+        // stop the mic (with .complete protection a locked file also can't be written).
+        UIApplication.shared.isIdleTimerDisabled = true
+        #endif
         return name
+    }
+
+    /// The current input level, 0…1, for a live waveform. Maps the recorder's dBFS
+    /// average power (−50 dB floor → 0 dB) onto a linear-ish 0…1. Returns 0 when not
+    /// recording so the waveform rests flat.
+    func level() -> CGFloat {
+        guard let rec = recorder, rec.isRecording else { return 0 }
+        rec.updateMeters()
+        let db = rec.averagePower(forChannel: 0)   // roughly −160…0
+        let floor: Float = -50
+        guard db > floor else { return 0 }
+        return CGFloat((db - floor) / -floor)      // −50→0, 0→1
     }
 
     /// Stops recording; returns the duration in seconds.
@@ -63,15 +84,9 @@ final class JournalRecorder {
         startedAt = nil
         isRecording = false
         #if os(iOS)
+        UIApplication.shared.isIdleTimerDisabled = false
         try? AVAudioSession.sharedInstance().setActive(false)
         #endif
         return duration
-    }
-}
-
-enum JournalStore {
-    static func deleteFile(for entry: JournalEntry) {
-        guard let rel = entry.fileRelPath else { return }
-        try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
     }
 }

@@ -31,7 +31,7 @@ enum InterceptionPause {
 /// `TelemetryConsent` pattern. `InterceptionPause` stays a plain UserDefaults enum
 /// because the background App Intents read it outside any view; this singleton is
 /// the one source every pause-aware view watches, so the banner and rows update
-/// without hand-wired refresh hooks (arming from the chat header updates the home
+/// without hand-wired refresh hooks (arming from anywhere updates the home
 /// banner even though it was off-screen under the reflection cover).
 @MainActor
 @Observable
@@ -109,7 +109,7 @@ enum PausePhrase {
     }
 }
 
-/// The snooze menu's presets — the group-chat mute skeleton (0035): short, medium,
+/// The snooze menu's presets — the mute-style skeleton (0035): short, medium,
 /// natural boundary, indefinite. No free-form picker in v1.
 enum PausePreset: CaseIterable {
     case debugTwoMinutes, oneHour, eightHours, untilTomorrow, untilUnpaused

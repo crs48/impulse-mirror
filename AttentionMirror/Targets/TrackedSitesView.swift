@@ -91,8 +91,8 @@ struct TrackedSitesView: View {
     private func todayLine(_ site: WebTarget) -> String? {
         let startOfDay = Calendar.current.startOfDay(for: Date())
         let id = site.id
-        let reaches = (try? ctx.fetchCount(FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }
+        let reaches = (try? ctx.fetchCount(FetchDescriptor<Reach>(
+            predicate: #Predicate { $0.webTarget?.id == id && $0.at >= startOfDay }
         ))) ?? 0
         let visits = (try? ctx.fetch(FetchDescriptor<WebVisit>(
             predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }

@@ -81,16 +81,6 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        // 0029 — a pull-out harness notification: snooze silently, or present decompress.
-        if let sid = info["harnessSessionId"] as? String, let id = UUID(uuidString: sid) {
-            switch response.actionIdentifier {
-            case HarnessScheduler.snoozeAction:
-                await MainActor.run { HarnessRouter.shared.snooze(sessionId: id) }
-            default:   // default tap or the "Come out" action
-                await MainActor.run { HarnessRouter.shared.present(sessionId: id) }
-            }
-            return
-        }
         // 0045 — the "your week is ready" notification. An announced review
         // (0050) names its week and is already on disk, so the tap is a
         // presentation with no await in it; the backstop names no week, so

@@ -2,67 +2,37 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// The mirror (0005): the git-open-log heatmap, attempts-vs-confirmed-opens counts, and a
-/// per-reason breakdown aggregated on canonical reasons (0003) with sparklines.
-/// Data-first, neutral. Computed reactively from the attempt query.
+/// The mirror (0005): daily reach bars, the trigger-window line, and the user's own
+/// words for this app. Data-first, neutral. Computed reactively from the reach query.
 struct MirrorView: View {
     let target: Target
 
     @Environment(\.modelContext) private var ctx
-    @Query private var allAttempts: [Attempt]
-    @Query private var harnessSessions: [HarnessSession]
-    @Query private var userTurns: [ChatMessage]   // the user's side of the chat, newest first
+    @Query private var allReaches: [Reach]
     @State private var unlocked = false
-    /// Which reason rows have their trend line showing.
-    @State private var expandedReasons: Set<String> = []
 
     init(target: Target) {
         self.target = target
         let id = target.id
-        _allAttempts = Query(filter: #Predicate { $0.target?.id == id })
-        _harnessSessions = Query(filter: #Predicate { $0.targetId == id })
-        _userTurns = Query(filter: #Predicate<ChatMessage> { $0.targetId == id && $0.role == "user" },
-                           sort: [SortDescriptor(\ChatMessage.createdAt, order: .reverse)])
+        _allReaches = Query(filter: #Predicate { $0.target?.id == id })
     }
 
     // MARK: derived
 
-    /// The substrate for every statistic on this page: attempts that count as a
-    /// reach for the app. `isCountedReach` (Attempt.swift) is the rule — it exists
-    /// to keep manual journaling sessions started from this very screen (0035) from
-    /// inflating the numbers they sit next to.
-    private var reaches: [Attempt] { MirrorStats.reaches(allAttempts) }
+    /// The substrate for every statistic on this page: reaches that count for the app.
+    /// The `MirrorStats.reaches` rule keeps manual journaling sessions started from this
+    /// very screen (0035) from inflating the numbers they sit next to.
+    private var reaches: [Reach] { MirrorStats.reaches(allReaches) }
 
-    /// The reach is what we study: every counted attempt for this app, whether or
-    /// not it ended in a confirmed open. Split today vs all time so a single day
-    /// reads in context of the whole history.
+    /// The reach is what we study: every counted reach for this app, whether or not it
+    /// ended in a confirmed open. Split today vs all time so a single day reads in
+    /// context of the whole history.
     private var attemptsAllTime: Int { reaches.count }
     private var attemptsToday: Int {
         let dayStart = Calendar.current.startOfDay(for: Date())
-        return reaches.filter { $0.startedAt >= dayStart }.count
+        return reaches.filter { $0.at >= dayStart }.count
     }
 
-    /// One bucket per reason, over **every** attempt (not just confirmed opens), so the
-    /// breakdown adds up to the attempts count. Attempts that never captured a reason —
-    /// silent paused/cooldown pass-throughs (0035), and reflections closed before
-    /// answering — get their own bucket rather than being folded into "Something else"
-    /// (which is a reason the user actually picked).
-    private struct ReasonBucket: Identifiable {
-        let key: String?          // nil = no reason was recorded
-        let label: String
-        let count: Int
-        var id: String { key ?? "\u{0000}none" }
-    }
-
-    private static let noReasonLabel = "No reason recorded"
-
-    private var reasonBuckets: [ReasonBucket] {
-        MirrorStats.byCanonical(reaches).map {
-            ReasonBucket(key: $0.key,
-                         label: $0.key.map { CanonicalReason.named($0).label } ?? Self.noReasonLabel,
-                         count: $0.count)
-        }
-    }
 
     // MARK: trend (are you reaching more or less lately?)
 
@@ -141,17 +111,13 @@ struct MirrorView: View {
 
     // MARK: your words
 
-    /// The user's own diary lines: spoken turns and typed sentences. Chip taps also
-    /// land as short user text turns, but they are the "Why" section's material —
-    /// here we want what the user *said*, so short text turns are skipped (a finished
-    /// voice transcript of any length qualifies).
-    private var recentWords: [ChatMessage] {
-        Array(userTurns.lazy.filter { turn in
-            if turn.kind == ChatKind.voice {
-                return turn.transcriptStatus == "done" && !turn.text.isEmpty
-            }
-            return turn.kind == ChatKind.text && turn.text.count >= 30
-        }.prefix(3))
+    /// The user's own diary lines for this app, newest first. The reflection lives on
+    /// the reach itself now (0045), so this is just the reaches that carry words.
+    private var recentWords: [Reach] {
+        Array(allReaches
+            .filter { !($0.reflection ?? "").isEmpty }
+            .sorted { $0.at > $1.at }
+            .prefix(3))
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -160,30 +126,6 @@ struct MirrorView: View {
         let base = cal.startOfDay(for: Date())
         let date = cal.date(byAdding: .hour, value: hour, to: base) ?? base
         return date.formatted(.dateTime.hour())
-    }
-
-    private func isExpanded(_ bucket: ReasonBucket) -> Bool {
-        expandedReasons.contains(bucket.id)
-    }
-
-    private func toggle(_ bucket: ReasonBucket) {
-        if expandedReasons.contains(bucket.id) {
-            expandedReasons.remove(bucket.id)
-        } else {
-            expandedReasons.insert(bucket.id)
-        }
-    }
-
-    /// This reason's share of all attempts, rounded to a whole percent.
-    private func share(_ bucket: ReasonBucket) -> Int {
-        guard attemptsAllTime > 0 else { return 0 }
-        return Int((Double(bucket.count) / Double(attemptsAllTime) * 100).rounded())
-    }
-
-    /// 28-day daily attempt counts for one reason bucket → a sparkline series. Keyed on
-    /// the canonical key (nil included), so it matches the bucket exactly.
-    private func sparkSeries(for bucket: ReasonBucket) -> [Int] {
-        MirrorStats.dailyCounts(reaches, canonicalKey: bucket.key, days: 28)
     }
 
     // MARK: body
@@ -221,7 +163,7 @@ struct MirrorView: View {
     private var content: some View {
         List {
             // No header and no label: the sentence says what the number is, in the same
-            // voice the chat uses ("you've reached for Reddit 13 times today").
+            // plain, sentence voice ("you've reached for Reddit 13 times today").
             Section {
                 Text(todayHeadline)
                     .font(.system(.title2, design: .rounded).weight(.bold))
@@ -273,69 +215,7 @@ struct MirrorView: View {
                 }
             }
 
-            if !harnessSessions.isEmpty {
-                Section("Pull-out harness") {
-                    HarnessAdherenceCard(sessions: harnessSessions)
-                }
-            }
-
-            if reasonBuckets.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "No reflections yet",
-                        systemImage: "chart.bar",
-                        description: Text("Open \(target.displayName) to start building your mirror.")
-                    )
-                }
-            } else {
-                // A clean ranked list you can read at a glance; the trend line for any
-                // one reason is a tap away rather than five charts competing at once.
-                // The label is its own row and the trend line is a separate row inserted
-                // beneath it. Growing a single row instead made the List centre the
-                // still-short content in the already-tall row, so the label dropped and
-                // then rode back up as the chart filled in. A row that never changes
-                // size cannot move.
-                Section {
-                    ForEach(reasonBuckets) { item in
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.25)) { toggle(item) }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text(item.label)
-                                    .font(.system(.callout, design: .rounded).weight(.medium))
-                                    .foregroundStyle(item.key == nil ? .secondary : .primary)
-                                Spacer()
-                                Text("\(item.count) (\(share(item))%)")
-                                    .font(.callout.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                // Points down because it opens downward, in place. A side
-                                // chevron is the language of navigation, and would promise
-                                // a screen that never gets pushed.
-                                Image(systemName: "chevron.down")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .rotationEffect(.degrees(isExpanded(item) ? 180 : 0))
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        if isExpanded(item) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Sparkline(values: sparkSeries(for: item), height: 36)
-                                Text("Last 28 days")
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                } header: {
-                    sectionHeader("Why you reach for \(target.displayName)")
-                }
-            }
-
-            // After "why", because the trigger window reads best once you know the
-            // reasons: a line, not bars, so the shape of the day is what you see.
+            // The trigger window: a line, not bars, so the shape of the day is what you see.
             if !reaches.isEmpty {
                 Section {
                     Chart(byHour) { point in
@@ -372,12 +252,12 @@ struct MirrorView: View {
             // targets are safe here because the whole mirror sits behind Face ID.
             if !recentWords.isEmpty {
                 Section {
-                    ForEach(recentWords, id: \.id) { turn in
+                    ForEach(recentWords, id: \.id) { reach in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\u{201C}\(turn.text)\u{201D}")
+                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
                                 .font(.system(.callout, design: .rounded))
                                 .lineLimit(3)
-                            Text(turn.createdAt.formatted(.relative(presentation: .named)))
+                            Text(reach.at.formatted(.relative(presentation: .named)))
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 2)
@@ -389,8 +269,17 @@ struct MirrorView: View {
                             .font(.system(.callout, design: .rounded))
                             .foregroundStyle(Color.accentColor)
                     }
+                    // 0037 debug: a separate, minimal route to inspect tagging — reachable
+                    // even while "See all" is under investigation for the freeze.
+                    NavigationLink {
+                        TaggerTestView()
+                    } label: {
+                        Text("Tag test (debug)")
+                            .font(.system(.callout, design: .rounded))
+                            .foregroundStyle(Color.accentColor)
+                    }
                 } header: {
-                    sectionHeader("In your words")
+                    sectionHeader("Why you reach for \(target.displayName)")
                 }
             }
         }
@@ -405,7 +294,7 @@ struct MirrorView: View {
                 // system's compose glyph: this writes a new entry, it doesn't add a
                 // thing to a list. Its session logs with Surface.manual, so it only
                 // enters the reach counts if the user actually continues on to the
-                // app (Attempt.isCountedReach).
+                // app (the manual rule in MirrorStats.reaches).
                 Button {
                     ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual)
                 } label: {

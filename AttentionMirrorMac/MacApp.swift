@@ -11,7 +11,6 @@ import UserNotifications
 @main
 struct AttentionMirrorMacApp: App {
     @State private var checkInRouter = CheckInRouter.shared
-    @State private var harnessRouter = HarnessRouter.shared
     @State private var interception = MacInterception.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -21,17 +20,13 @@ struct AttentionMirrorMacApp: App {
                 .frame(minWidth: 480, minHeight: 520)
                 .task { bootstrap() }
                 // The reflection itself presents in ReflectionPanel (never here);
-                // check-ins and the harness decompress screen ride the main window.
+                // check-ins ride the main window.
                 .sheet(item: $checkInRouter.pending) { pending in
                     CheckInView(item: pending.item) { checkInRouter.clear() }
-                }
-                .sheet(item: $harnessRouter.pending) { pending in
-                    DecompressView(pending: pending) { harnessRouter.clear() }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        HarnessScheduler.reconcileExpired()
                         WebIngest.run()   // 0033 — fold extension droppings into SwiftData
                     }
                 }
@@ -49,9 +44,6 @@ struct AttentionMirrorMacApp: App {
     @MainActor
     private func bootstrap() {
         UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
-        HarnessScheduler.registerCategory()
-        HarnessScheduler.reconcileExpired()
-        SeedData.installIfNeeded(AppDatabase.shared.context)
         // 0052 — MetricKit (now that the iOS-only guard is gone) plus the
         // operational and product streams. This matters more here than on iOS: a
         // Developer-ID Mac build gets no Xcode Organizer crash reports at all, so

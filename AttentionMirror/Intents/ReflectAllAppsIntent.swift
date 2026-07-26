@@ -27,10 +27,10 @@ struct ReflectAllAppsIntent: AppIntent, PlatformContinuableIntent {
         // *asking*, so it has no target yet and consults the shared any-window). A
         // silent fire is logged with no target and never foregrounds: paused keeps a
         // screen-share clean, cooldown is the loop-breaker. Accepted trade: a paused
-        // all-apps open can't know which app, so its Attempt has no target.
+        // all-apps open can't know which app, so its Reach has no target.
         switch InterceptionGate.decideAnyApp() {
-        case .silent(let outcome):
-            await SilentOpen.log(outcome, targetId: nil, surface: "appIntentAllApps")
+        case .silent(let reason):
+            await SilentOpen.record(reason, targetId: nil, surface: "appIntentAllApps")
             return .result()
         case .present:
             try await escalateToForeground()

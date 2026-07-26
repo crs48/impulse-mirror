@@ -5,13 +5,11 @@ import Observation
 
 /// The SwiftData reach row, named unambiguously.
 ///
-/// `WeeklyReviewCoordinator.Attempt` (the generation outcome) shadows the
-/// top-level `Attempt` @Model *inside* the enum's scope, so a `FetchDescriptor<
-/// Attempt>` written in there silently means the wrong type and fails to compile.
-/// Declared at file scope, where `Attempt` still resolves to the model — and not
-/// as `AttentionMirror.Attempt`, because the Mac target compiles these same
-/// sources under a different module name.
-private typealias ReachRow = Attempt
+/// `WeeklyReviewCoordinator.Attempt` (the generation outcome) used to shadow the
+/// old top-level `Attempt` @Model inside the enum's scope; post-0045 the model is
+/// `Reach`, which doesn't collide, but the alias keeps the call sites explicit
+/// about which "reach" they mean.
+private typealias ReachRow = Reach
 
 /// The weekly close-out (0045, rescheduled by 0050). A week closes Sunday at
 /// 18:00 local. Several opportunistic wake sources race to generate the closed
@@ -204,9 +202,9 @@ enum WeeklyReviewCoordinator {
             FailureLog.shared.record(.dataFetchThrew, detail: "research")
             return
         }
-        let week = attempts.filter { $0.startedAt >= weekStart && $0.startedAt < close }
+        let week = attempts.filter { $0.at >= weekStart && $0.at < close }
         await ResearchContribution.submitIfConsented(
-            attempts: week, week: ResearchPayload.isoWeek(close),
+            reaches: week, week: ResearchPayload.isoWeek(close),
             consent: consent, defaults: defaults)
     }
 

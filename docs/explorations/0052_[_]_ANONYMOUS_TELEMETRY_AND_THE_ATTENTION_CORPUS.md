@@ -42,6 +42,25 @@ So this is not "give up a principle." It is **finish a migration that already
 started, and make the published copy true again** — while deciding, deliberately,
 how much anonymity to buy and what it costs.
 
+> **Model note (2026-07-25, the 0045 merge).** This exploration was written
+> against the old `Attempt` model, which stored a per-reach `canonicalKey`
+> (reason bucket) and `secondsToDecide`. The 0045 `Reach`/`Open` model has
+> neither: the reflection is free text only (no bucket is collected from the
+> user, and the on-device tagger's derived buckets are unvalidated — not
+> honest to publish as self-reported), and decision timing is not recorded.
+> Consequently the corpus currently sends every cell with `reason: none` and
+> the deliberation slot filled with the constant placeholder `quick` (chosen
+> so the deployed server's strict schema needs no change; being constant, it
+> carries zero signal and is excluded from analysis per
+> `RESEARCH_METHODOLOGY.md`). The live dimensions are app × hour × reach/open
+> counts. The wire shape, server vocabularies, consent flow, and publish
+> gates all stand, entirely untouched.
+> **Open decision, needs a sync-up:** whether the reason dimension returns
+> (validated tagger + a user-visible confirmation, an optional quick-pick, or
+> not at all) and whether decision timing is worth re-adding to the model.
+> Until then, `RESEARCH_METHODOLOGY.md` carries the same note for anything
+> published.
+
 ## Executive Summary
 
 Split telemetry into **three streams with three different consent bases, three
