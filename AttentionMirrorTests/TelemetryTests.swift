@@ -116,6 +116,10 @@ final class TelemetryTests: XCTestCase {
 
         let base = Date(timeIntervalSince1970: 1_770_000_000)   // fixed, not `now`
         func opened(_ r: Reach) -> Reach {
+            // Insert the reach BEFORE attaching its open — relating a child to a
+            // not-yet-inserted parent is the fragile ordering that crashed
+            // PauseTests' container; every suite now inserts parent-first.
+            ctx.insert(r)
             let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
             return r
         }
