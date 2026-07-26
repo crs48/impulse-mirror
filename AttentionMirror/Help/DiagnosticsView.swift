@@ -134,9 +134,10 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
-                    // Post-0045 the tally carries no reason and no decision-speed
-                    // dimension (not collected). The example must show exactly what
-                    // is sent, nothing more.
+                    // Post-0045 no reason or decision speed is measured. The wire
+                    // format still has those slots (sent as "none" and a constant
+                    // placeholder), so the caption under the example says so; the
+                    // example itself shows the parts that describe the user.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
                         Text("instagram · 23:00 · 8 reaches, 6 opened")
@@ -146,6 +147,10 @@ struct ResearchDisclosureView: View {
                     }
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
+
+                    Text("The tally format also has a reason slot and a decision-speed slot. Neither is measured: reason is sent as \u{201C}none\u{201D} and decision speed as a fixed value that is the same for everyone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
                     group("What it never contains", [
                         "Your own words — typed or spoken reasons, journal entries, transcripts.",

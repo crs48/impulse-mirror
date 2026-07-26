@@ -181,9 +181,10 @@ final class TelemetryTests: XCTestCase {
     }
 
     /// Post-0045 the model records no decision timing, so deliberation is always
-    /// the honest `.unknown` — never a fabricated bucket — and hours stay bucketed.
+    /// the constant placeholder (server compatibility; zero signal, excluded from
+    /// analysis per RESEARCH_METHODOLOGY.md) — and hours stay bucketed.
     @MainActor
-    func testPayloadBucketsHoursAndReportsDeliberationUnknown() throws {
+    func testPayloadBucketsHoursAndSendsThePlaceholderDeliberation() throws {
         let ctx = try inMemoryContext()
         let app = Target(displayName: "Reddit", urlScheme: "reddit")
         ctx.insert(app)
@@ -197,7 +198,7 @@ final class TelemetryTests: XCTestCase {
         }
 
         let payload = try XCTUnwrap(ResearchPayload.build(from: rows, week: "2026-W30"))
-        XCTAssertEqual(Set(payload.cells.map(\.deliberation)), [.unknown])
+        XCTAssertEqual(Set(payload.cells.map(\.deliberation)), [Deliberation.placeholder])
         // The hour is a bucket in 0...23; no exact timestamp survives anywhere.
         for cell in payload.cells { XCTAssertTrue((0...23).contains(cell.hour)) }
     }

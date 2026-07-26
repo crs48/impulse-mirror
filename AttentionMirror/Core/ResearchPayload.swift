@@ -53,14 +53,21 @@ enum ReasonCode: String, Codable, CaseIterable, Sendable {
     case none
 }
 
-/// Decision time as a bucket. **Always `.unknown` since the 0045 merge**: the
-/// `Reach`/`Open` model records no decision timing (`secondsToDecide` is gone),
-/// and an approximation from reach→open gaps would be deep-link latency, not
-/// thinking time. `.unknown` says "not collected" honestly; re-adding real
-/// timing is a model decision for the 0052 sync-up, not a projection here.
+/// Decision time as a bucket — the server's closed vocabulary, unchanged.
+///
+/// **Since the 0045 merge every cell is sent as the constant `.quick`, and the
+/// value carries NO signal.** The `Reach`/`Open` model records no decision
+/// timing (`secondsToDecide` is gone), and an approximation from reach→open
+/// gaps would be deep-link latency, not thinking time. A constant placeholder
+/// keeps the deployed server's strict schema satisfied without a server change;
+/// being constant, it is trivially excludable from analysis — and MUST be
+/// (`RESEARCH_METHODOLOGY.md` says so in bold). Re-adding real timing is a
+/// model decision for the 0052 sync-up, not a projection here.
 enum Deliberation: String, Codable, CaseIterable, Sendable {
     case quick, considered, long
-    case unknown
+
+    /// The constant placeholder every cell currently carries.
+    static let placeholder: Deliberation = .quick
 }
 
 /// The **only** shape that may leave the device for research (0052).
@@ -79,7 +86,7 @@ enum Deliberation: String, Codable, CaseIterable, Sendable {
 struct ResearchPayload: Codable, Equatable, Sendable {
     /// Bump when the shape changes; the server rejects unknown versions rather
     /// than coercing them. Still 1: the 0045 merge changed *values* (reason
-    /// always `.none`, deliberation always `.unknown`), not the shape.
+    /// always `.none`, deliberation a constant placeholder), not the shape.
     var schema: Int = 1
 
     /// ISO week, not a date — "2026-W30". Coarser than a timestamp on purpose.
@@ -103,7 +110,7 @@ struct ResearchPayload: Codable, Equatable, Sendable {
         var hour: Int
         var reaches: Int
         var opens: Int
-        var deliberation: Deliberation   // always .unknown — see the enum note
+        var deliberation: Deliberation   // constant placeholder, no signal — see the enum note
     }
 }
 
@@ -165,7 +172,8 @@ extension ResearchPayload {
         let cells = buckets
             .map { key, v in
                 Cell(app: key.app, reason: ReasonCode.none, hour: key.hour,
-                     reaches: v.reaches, opens: v.opens, deliberation: .unknown)
+                     reaches: v.reaches, opens: v.opens,
+                     deliberation: .placeholder)
             }
             // Sorted so the payload is deterministic — and so its byte order
             // carries no information about the order things happened in.

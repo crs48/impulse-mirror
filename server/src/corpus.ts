@@ -31,10 +31,7 @@ export const APP_CODES = [
   "temu", "shein", "tinder", "hinge", "bumble", "other",
 ] as const;
 
-/// "unknown" = the client did not collect decision timing (the 0045 Reach/Open
-/// model records none). Honest absence, never a fabricated bucket; see the app's
-/// `Deliberation` note and 0052's "Model note".
-export const DELIBERATIONS = ["quick", "considered", "long", "unknown"] as const;
+export const DELIBERATIONS = ["quick", "considered", "long"] as const;
 export const PLATFORMS = ["iOS", "macOS"] as const;
 
 /// Dating apps are withheld from the publish path (see `publishableViews`): a

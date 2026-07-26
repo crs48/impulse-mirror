@@ -105,9 +105,7 @@ describe("payload schema", () => {
     expect(REASON_CODES).toHaveLength(14);
     // 33 SchemeRegistry apps + `other`.
     expect(APP_CODES).toHaveLength(34);
-    // 3 timing buckets + `unknown` (0045: the client no longer records timing).
-    expect(DELIBERATIONS).toHaveLength(4);
-    expect(DELIBERATIONS).toContain("unknown");
+    expect(DELIBERATIONS).toHaveLength(3);
     // Every withheld code is a real app code.
     for (const code of WITHHELD_APP_CODES) {
       expect(APP_CODES).toContain(code);

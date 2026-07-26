@@ -49,9 +49,12 @@ how much anonymity to buy and what it costs.
 > user, and the on-device tagger's derived buckets are unvalidated — not
 > honest to publish as self-reported), and decision timing is not recorded.
 > Consequently the corpus currently sends every cell with `reason: none` and
-> `deliberation: unknown`, and its live dimensions are app × hour ×
-> reach/open counts. The wire shape, server vocabularies (widened by one
-> honest `unknown` value), consent flow, and publish gates all stand.
+> the deliberation slot filled with the constant placeholder `quick` (chosen
+> so the deployed server's strict schema needs no change; being constant, it
+> carries zero signal and is excluded from analysis per
+> `RESEARCH_METHODOLOGY.md`). The live dimensions are app × hour × reach/open
+> counts. The wire shape, server vocabularies, consent flow, and publish
+> gates all stand, entirely untouched.
 > **Open decision, needs a sync-up:** whether the reason dimension returns
 > (validated tagger + a user-visible confirmation, an optional quick-pick, or
 > not at all) and whether decision timing is worth re-adding to the model.

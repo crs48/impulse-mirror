@@ -23,19 +23,24 @@ The tally is a set of counted buckets. Each bucket is:
 | reason | 13 fixed codes + `none` | **Currently always `none`** — see the model note below. Never the user's own words. |
 | hour | 0–23 | Local hour. Not a timestamp. |
 | reaches / opens | counts | Reaches, and how many ended in opening the app. |
-| deliberation | `quick` / `considered` / `long` / `unknown` | **Currently always `unknown`** — see the model note below. Never a duration. |
+| deliberation | `quick` / `considered` / `long` | **Currently a constant placeholder (`quick`) carrying no signal** — see the model note below. Never a duration. |
 
 > **Model note (July 2026, 0045).** The app moved to a free-text-first
 > reflection: users write or speak why they reached, and no reason bucket is
 > collected from them any more. The on-device tagger that could derive a bucket
 > from the words is unvalidated, and derived buckets must not be published as if
 > self-reported — so every cell currently reports `reason: none`. Decision
-> timing is likewise no longer recorded, so every cell reports
-> `deliberation: unknown`. Both dimensions are dormant, not deleted: whether
-> they return (a validated tagger, an explicit "sounds right?" confirmation
-> step, a re-added timer) is an open product/research decision. Until it is
-> made, the corpus is app × hour × reach/open counts, and any post claiming a
-> reason or deliberation finding from post-July-2026 contributions is wrong.
+> timing is likewise no longer recorded; to keep the deployed server's strict
+> schema satisfied without a server change, every cell fills the deliberation
+> slot with the **constant `quick`**. That value is a placeholder, not a
+> measurement: it is identical on every row, carries zero information, and
+> **must be excluded from any analysis**. A `deliberation` distribution from
+> post-July-2026 contributions that is 100% `quick` is this placeholder, not a
+> finding. Both dimensions are dormant, not deleted: whether they return (a
+> validated tagger, an explicit "sounds right?" confirmation step, a re-added
+> timer) is an open product/research decision. Until it is made, the corpus is
+> app × hour × reach/open counts, and any post claiming a reason or
+> deliberation finding from post-July-2026 contributions is wrong.
 
 Plus, per weekly tally: the ISO week, the app's marketing version, and the
 platform (iOS or macOS).

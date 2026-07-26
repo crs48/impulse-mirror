@@ -63,11 +63,13 @@ each combination:
 - **how many** reaches, and how many ended in opening the app.
 
 The tally's format also has slots for a reason category and a decision-speed
-bucket, but the app **currently sends both as "not collected"**: reflections are
-now your own free-typed or spoken words, which never leave the device, and we
-will not convert them into categories behind your back. If a future version
-collects a reason category again, this page and the in-app disclosure will say
-so before it happens.
+bucket, but **neither is measured from you today**: the reason slot is sent as
+"none" (reflections are now your own free-typed or spoken words, which never
+leave the device, and we will not convert them into categories behind your
+back), and the decision-speed slot is filled with a fixed constant that is the
+same for everyone and says nothing about your behavior. If a future version
+measures either again, this page and the in-app disclosure will say so before
+it happens.
 
 That is the entire payload. It contains **no identifier of any kind** — no account,
 no device ID, no advertising ID, no random install ID, nothing that links this week's
