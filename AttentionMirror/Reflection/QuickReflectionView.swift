@@ -372,10 +372,10 @@ struct QuickReflectionView: View {
         Button { if showField { save() } else { skipAndOpen() } } label: {
             Group {
                 if showField {
-                    // Committed to writing (keyboard raised) or already have words: the
-                    // full solid ink capsule. Both text AND style switch once — on the
-                    // keyboard tap — and stay put through typing (no dim→solid shift on
-                    // the first keystroke); it's just disabled until there are words.
+                    // Keyboard raised (or words already present): the full solid ink
+                    // capsule, always enabled — no dimmed/disabled in-between. Tapping
+                    // it commits whatever's there, even nothing, and shows the
+                    // reached-count confirmation with the mirror option.
                     Text("Save reflection")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
@@ -383,7 +383,8 @@ struct QuickReflectionView: View {
                         .frame(height: 50)
                         .background(Capsule().fill(Self.ink))
                 } else {
-                    // Ghost in the audio-first main state: 16pt regular, muted grey.
+                    // Audio-first main state: the Skip ghost, 16pt regular, muted grey.
+                    // Tapping opens the app straight away.
                     Text("Skip & Open \(target.displayName)")
                         .font(.system(size: 16, weight: .regular))
                         .foregroundStyle(Self.secondaryLabel)
@@ -396,7 +397,7 @@ struct QuickReflectionView: View {
             .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         }
         .buttonStyle(.plain)
-        .disabled(isRecording || transcribing || (showField && !hasText))
+        .disabled(isRecording || transcribing)
     }
 
     // MARK: Actions
@@ -445,10 +446,12 @@ struct QuickReflectionView: View {
         openTarget()
     }
 
-    /// Save (has words): persist the reflection, then show the confirmation — reached-
-    /// count + an explicit choice to open the app or go to the mirror. No auto-open.
+    /// Commit the reflection (with words or without) and show the confirmation —
+    /// reached-count + an explicit choice to open the app or go to the mirror. No
+    /// auto-open. `saveContent` no-ops the text when the field is empty, so an empty
+    /// tap still lands on the confirmation.
     private func save() {
-        guard hasText, !saved else { return }
+        guard !saved else { return }
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
