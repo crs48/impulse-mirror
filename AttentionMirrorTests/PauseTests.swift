@@ -167,10 +167,15 @@ final class PauseTests: XCTestCase {
 
     @MainActor
     private func makeContext() -> ModelContext {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try! ModelContainer(for: Reach.self, Open.self, Target.self, WebTarget.self,
-                                            configurations: config)
-        return container.mainContext
+        // The explicit Schema + ModelConfiguration(schema:) pattern, same as every
+        // other test suite. (The variadic ModelContainer(for:) + schema-less config
+        // trapped inside SwiftData on the first insert.) WebVisit rides along
+        // because WebTarget declares a cascade relationship to it.
+        let schema = Schema([Reach.self, Open.self, Target.self,
+                             WebTarget.self, WebVisit.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: schema, configurations: [config])
+        return ModelContext(container)
     }
 
     /// Insert a reach, optionally with one open attached, and return it.
