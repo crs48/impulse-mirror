@@ -134,10 +134,7 @@ private struct AskAppView: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                            .fill(Color.sand)
-                    )
+                    .warmCard(fill: .sand)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }

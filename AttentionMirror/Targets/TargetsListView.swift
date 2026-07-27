@@ -162,17 +162,32 @@ struct TargetsListView: View {
                     } label: {
                         WeeklyReviewRow(review: latest)
                     }
+                    .buttonStyle(.plain)
+                    .warmCard(radius: Radius.hero)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .listRowBackground(Color.card)
             }
+            // One drawn hero card for all the mirrors (0053 mock feedback): rows
+            // divided inside it, rather than N system rows. Buttons pushing onto
+            // `path` stand in for NavigationLink so the card owns its chrome
+            // (the system chevron and row background go away with the link).
             Section {
-                ForEach(targets) { target in
-                    NavigationLink(value: target.id) {
-                        TargetRow(target: target)
+                VStack(spacing: 0) {
+                    ForEach(Array(targets.enumerated()), id: \.element.id) { index, target in
+                        Button { path.append(target.id) } label: {
+                            TargetRow(target: target)
+                        }
+                        .buttonStyle(.plain)
+                        if index < targets.count - 1 {
+                            Divider().padding(.leading, 58)
+                        }
                     }
                 }
+                .warmCard(radius: Radius.hero)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
-            .listRowBackground(Color.card)
         }
     }
 
@@ -222,7 +237,7 @@ private struct WeeklyReviewRow: View {
                 .foregroundStyle(.primary)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your week, mirrored")
-                    .font(.system(.body, design: .rounded).weight(.medium))
+                    .font(.system(.callout, design: .rounded).weight(.medium))
                     .foregroundStyle(.primary)
                 Text("Week ending \(review.weekEnding)")
                     .font(.caption)
@@ -235,9 +250,11 @@ private struct WeeklyReviewRow: View {
                     .accessibilityLabel("New")
             }
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(Color.inkTertiary)
         }
+        .padding(.horizontal, Space.gutter)
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
     }
 }
@@ -252,8 +269,16 @@ private struct TargetRow: View {
                 .frame(width: 30)
                 .foregroundStyle(.primary)
             Text(target.displayName)
-                .font(.system(.body, design: .rounded).weight(.medium))
+                .font(.system(.callout, design: .rounded).weight(.medium))
             Spacer()
+            // The card draws its own chevron now (no NavigationLink): thin and
+            // tertiary, per the softer-than-Settings card language (0053).
+            Image(systemName: "chevron.right")
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(Color.inkTertiary)
         }
+        .padding(.horizontal, Space.gutter)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
     }
 }

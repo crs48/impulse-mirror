@@ -24,10 +24,7 @@ struct PausedBanner: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .fill(Color.sand)
-        )
+        .warmCard(fill: .sand)
         // No outer padding here: the list section supplies its own margins, and
         // the empty-state call site adds horizontal padding itself.
     }

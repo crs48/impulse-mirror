@@ -153,7 +153,7 @@ struct ResearchDisclosureView: View {
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
-                    .background(Color.sand, in: .rect(cornerRadius: Radius.chip))
+                    .warmCard(radius: Radius.chip, fill: .sand)
 
                     Text("The tally format also has a reason slot and a decision-speed slot. Neither is measured: reason is sent as \u{201C}none\u{201D} and decision speed as a fixed value that is the same for everyone.")
                         .font(.footnote)

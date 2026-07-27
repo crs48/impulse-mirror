@@ -62,6 +62,11 @@ extension Color {
     /// used sparingly, so warmth peeks through without becoming a second accent.
     /// Never body text on canvas (~3.2:1).
     static let glow = Color(light: 0xC77A3A, dark: 0xE09454)
+    /// The 0.5pt edge on drawn cards. White-on-warm-canvas separates too softly
+    /// on its own (Settings leans on cool grey for this); in dark mode the
+    /// hairline does all the separating, since shadows vanish on near-black.
+    static let hairline = Color(light: 0x1D1D1F, dark: 0xF2EFE9,
+                                lightOpacity: 0.08, darkOpacity: 0.08)
 }
 
 /// The spacing scale. `gutter` is the load-bearing one: the screen side margin
@@ -81,6 +86,9 @@ enum Radius {
     static let card: CGFloat = 16
     static let sheetCard: CGFloat = 20
     static let wrapped: CGFloat = 24
+    /// Marquee cards (the home mirrors card): rounder than utility chrome,
+    /// Health/Journal-cousin rather than Settings.
+    static let hero: CGFloat = 24
 }
 
 /// Primary action: the full-width solid ink capsule (label flips to canvas, so
@@ -128,6 +136,21 @@ extension View {
         self.scrollContentBackground(.hidden)
             .background(Color.canvas.ignoresSafeArea())
             .tint(Color.ink)
+    }
+
+    /// A drawn card on the warm canvas: fill, hairline edge, and a shadow soft
+    /// enough to read as paper, not elevation. The shadow is ink-tinted and
+    /// effectively disappears in dark mode — there the hairline carries the edge.
+    func warmCard(radius: CGFloat = Radius.card, fill: Color = .card) -> some View {
+        self.background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(fill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(Color.hairline, lineWidth: 0.5)
+                )
+                .shadow(color: Color(hex: 0x1D1D1F, opacity: 0.04), radius: 12, y: 4)
+        )
     }
 }
 

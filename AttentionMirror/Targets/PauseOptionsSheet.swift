@@ -58,10 +58,7 @@ struct PauseOptionsSheet: View {
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.sheetCard, style: .continuous)
-                        .fill(cardFill)
-                )
+                .warmCard(radius: Radius.sheetCard)
 
             VStack(spacing: 0) {
                 ForEach(Array(PausePreset.offered.enumerated()), id: \.element) { index, preset in
@@ -82,10 +79,7 @@ struct PauseOptionsSheet: View {
                     }
                 }
             }
-            .background(
-                RoundedRectangle(cornerRadius: Radius.sheetCard, style: .continuous)
-                    .fill(cardFill)
-            )
+            .warmCard(radius: Radius.sheetCard)
         }
     }
 
