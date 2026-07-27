@@ -31,7 +31,7 @@ struct WrappedReviewView: View {
                 carousel
             }
         }
-        .background(Color.platformBackground)
+        .background(Color.canvas)
         .toolbar {
             if let onClose {
                 ToolbarItem(placement: .cancellationAction) {

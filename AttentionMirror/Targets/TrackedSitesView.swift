@@ -23,6 +23,7 @@ struct TrackedSitesView: View {
                         .font(.system(.footnote, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
+                .listRowBackground(Color.card)
             } else {
                 Section {
                     ForEach(sites) { site in
@@ -31,15 +32,16 @@ struct TrackedSitesView: View {
                                 if site.isTracked {
                                     Button("Untrack", role: .destructive) { setTracked(site, false) }
                                 } else {
-                                    Button("Track") { setTracked(site, true) }.tint(.accentColor)
+                                    Button("Track") { setTracked(site, true) }.tint(Color.ink)
                                 }
                             }
                     }
                 } header: {
-                    Text("Safari asks before opening these")
+                    sectionHeader("Safari asks before opening these")
                 } footer: {
                     Text("Untracking keeps your history and just stops the reflection prompt; swipe to turn it back on anytime.")
                 }
+                .listRowBackground(Color.card)
             }
 
             Section {
@@ -47,7 +49,9 @@ struct TrackedSitesView: View {
                     Label("Add a site", systemImage: "plus")
                 }
             }
+            .listRowBackground(Color.card)
         }
+        .warmScreen()
         .navigationTitle("Sites you track")
         .inlineNavigationTitle()
         .sheet(isPresented: $showingAdd) {
@@ -60,7 +64,7 @@ struct TrackedSitesView: View {
         HStack(spacing: 12) {
             Image(systemName: site.matchScope == WebMatchScope.page ? "doc.text" : "globe")
                 .frame(width: 28)
-                .foregroundStyle(site.isTracked ? Color.accentColor : Color.secondary)
+                .foregroundStyle(site.isTracked ? Color.ink : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(site.displayName)
                     .foregroundStyle(site.isTracked ? .primary : .secondary)
@@ -80,8 +84,8 @@ struct TrackedSitesView: View {
             Text(site.matchScope == WebMatchScope.page ? "Page" : "Domain")
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                .foregroundStyle(.secondary)
+                .background(Capsule().fill(Color.sand))
+                .foregroundStyle(Color.ink)
         }
     }
 
@@ -144,6 +148,7 @@ private struct AddWebTargetView: View {
                 } footer: {
                     Text("Paste a link or type a domain.")
                 }
+                .listRowBackground(Color.card)
 
                 Section {
                     Picker("Track", selection: $scope) {
@@ -157,7 +162,9 @@ private struct AddWebTargetView: View {
                          ? "Every page on the site prompts a reflection."
                          : "Only this exact page prompts; the rest of the site is untouched.")
                 }
+                .listRowBackground(Color.card)
             }
+            .warmScreen()
             .navigationTitle("Add a site")
             .inlineNavigationTitle()
             .toolbar {

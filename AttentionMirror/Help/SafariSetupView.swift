@@ -34,10 +34,11 @@ struct SafariSetupView: View {
                 step(3, "Visit a site you track. When Safari asks, choose **Always Allow** for that site — the reflection prompt only runs where you allow it.")
                 #endif
             } header: {
-                Text("Turn it on once")
+                sectionHeader("Turn it on once")
             } footer: {
                 Text("Attention Mirror only acts on sites you track, and nothing about your browsing ever leaves this device.")
             }
+            .listRowBackground(Color.card)
 
             Section {
                 statusRow
@@ -49,13 +50,15 @@ struct SafariSetupView: View {
                     }
                 }
             } header: {
-                Text("Check it works")
+                sectionHeader("Check it works")
             } footer: {
                 Text(sites.isEmpty
                      ? "Track a site first (Settings → Sites you track, or share a page from Safari)."
                      : "Open a tracked site in Safari — you should see “why are you opening this?” — then come back here.")
             }
+            .listRowBackground(Color.card)
         }
+        .warmScreen()
         .navigationTitle("Safari extension")
         .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
@@ -88,8 +91,8 @@ struct SafariSetupView: View {
             Text("\(n)")
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+                .background(Circle().fill(Color.sand))
+                .foregroundStyle(Color.ink)
             Text(.init(text))
                 .font(.system(.subheadline, design: .rounded))
         }

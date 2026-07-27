@@ -49,6 +49,7 @@ struct TargetsListView: View {
                     list
                 }
             }
+            .warmScreen()
             .navigationTitle("Attention Mirror")
             .toolbar {
                 ToolbarItem(placement: .compatTopBarLeading) {
@@ -162,6 +163,7 @@ struct TargetsListView: View {
                         WeeklyReviewRow(review: latest)
                     }
                 }
+                .listRowBackground(Color.card)
             }
             Section {
                 ForEach(targets) { target in
@@ -170,6 +172,7 @@ struct TargetsListView: View {
                     }
                 }
             }
+            .listRowBackground(Color.card)
         }
     }
 
@@ -227,7 +230,8 @@ private struct WeeklyReviewRow: View {
             }
             Spacer()
             if review.viewedAt == nil {
-                Circle().fill(.tint).frame(width: 9, height: 9)
+                // The one warm-glow moment on the home screen (0053): unviewed week.
+                Circle().fill(Color.glow).frame(width: 9, height: 9)
                     .accessibilityLabel("New")
             }
             Image(systemName: "chevron.right")

@@ -23,10 +23,11 @@ struct SettingsView: View {
                         SafariSetupView()
                     } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
                 } header: {
-                    Text("Tracking")
+                    sectionHeader("Tracking")
                 } footer: {
                     Text("Choose which apps and websites prompt a reflection. Untracking keeps your history.")
                 }
+                .listRowBackground(Color.card)
 
                 // 0035 — pause interceptions globally; same presets as the home toolbar.
                 Section {
@@ -42,16 +43,20 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    Text("Pause")
+                    sectionHeader("Pause")
                 } footer: {
                     Text(PausePhrase.stillCountedNote)
                 }
+                .listRowBackground(Color.card)
 
-                Section("Journal") {
+                Section {
                     NavigationLink {
                         JournalsListView()
                     } label: { Label("Your journal entries", systemImage: "text.book.closed") }
+                } header: {
+                    sectionHeader("Journal")
                 }
+                .listRowBackground(Color.card)
 
                 // 0052 — the consent screen. Named to match privacy.md, which
                 // now points users here by name.
@@ -60,15 +65,17 @@ struct SettingsView: View {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
                 } header: {
-                    Text("Privacy")
+                    sectionHeader("Privacy")
                 } footer: {
                     Text("What the app sends, and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on.")
                 }
+                .listRowBackground(Color.card)
 
                 Section {
                     Text("Attention Mirror · prototype v0")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                .listRowBackground(Color.card)
 
                 #if DEBUG
                 Section("Developer") {
@@ -76,8 +83,10 @@ struct SettingsView: View {
                     // models, rated blind against the template floor.
                     NavigationLink("Review Lab") { ModelLabView() }
                 }
+                .listRowBackground(Color.card)
                 #endif
             }
+            .warmScreen()
             .navigationTitle("Settings")
             .inlineNavigationTitle()
             .toolbar {

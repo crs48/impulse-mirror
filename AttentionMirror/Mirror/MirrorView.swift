@@ -212,6 +212,7 @@ struct MirrorView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+                    .listRowBackground(Color.card)
                 }
             }
 
@@ -246,6 +247,7 @@ struct MirrorView: View {
                 } header: {
                     sectionHeader("When you reach for \(target.displayName)")
                 }
+                .listRowBackground(Color.card)
             }
 
             // The qualitative layer: your own sentences, not the tallies. Sensitive
@@ -267,7 +269,7 @@ struct MirrorView: View {
                     } label: {
                         Text("See all journal entries")
                             .font(.system(.callout, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.ink)
                     }
                     // 0037 debug: a separate, minimal route to inspect tagging — reachable
                     // even while "See all" is under investigation for the freeze.
@@ -276,16 +278,18 @@ struct MirrorView: View {
                     } label: {
                         Text("Tag test (debug)")
                             .font(.system(.callout, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.ink)
                     }
                 } header: {
                     sectionHeader("Why you reach for \(target.displayName)")
                 }
+                .listRowBackground(Color.card)
             }
         }
         // The headline is the page's opening line, so it shouldn't start halfway down
         // the screen: drop the List's default top inset and let it sit under the title.
         .contentMargins(.top, 4, for: .scrollContent)
+        .warmScreen()
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
         .toolbar {
@@ -305,18 +309,7 @@ struct MirrorView: View {
         }
     }
 
-    /// Section headers: dark and rounded rather than the default faint grey caps, so the
-    /// page has real anchors to scan by instead of three washed-out labels.
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.system(.headline, design: .rounded).weight(.semibold))
-            // An explicit Color, not the hierarchical `.primary`: inside a List header
-            // the hierarchy resolves against the header's own secondary style, so
-            // `.foregroundStyle(.primary)` still comes out grey.
-            .foregroundStyle(Color.primary)
-            .textCase(nil)
-            .padding(.bottom, 2)
-    }
+    // sectionHeader moved to DesignSystem/Theme.swift (0053) — shared app-wide now.
 
     /// The screen's opening line. A sentence rather than a labelled figure, so nothing
     /// has to explain what the number counts.

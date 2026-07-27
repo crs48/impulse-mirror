@@ -22,17 +22,19 @@ struct DiagnosticsView: View {
                 Text(WeeklyReviewStatus.describe())
                     .font(.footnote)
             } header: {
-                Text("Last weekly review")
+                sectionHeader("Last weekly review")
             }
+            .listRowBackground(Color.card)
 
             Section {
                 toggle(.operational)
                 toggle(.product)
             } header: {
-                Text("Helping the app work")
+                sectionHeader("Helping the app work")
             } footer: {
                 Text("Both are on by default and send no identifier and nothing you wrote. Turn either off any time — it takes effect immediately.")
             }
+            .listRowBackground(Color.card)
 
             // Stream 3: its own section, its own explanation, its own consequences.
             Section {
@@ -46,10 +48,11 @@ struct DiagnosticsView: View {
                     }
                 }
             } header: {
-                Text("Research")
+                sectionHeader("Research")
             } footer: {
                 Text("Off unless you turn it on. One anonymous tally a week: which app, which hour, how many reaches. No identifier of any kind, so nothing links it to you or to last week.")
             }
+            .listRowBackground(Color.card)
 
             if let summary = CrashDiagnostics.shared.latestSummary {
                 Section {
@@ -59,10 +62,11 @@ struct DiagnosticsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Last crash or hang")
+                    sectionHeader("Last crash or hang")
                 } footer: {
                     Text("Apple's on-device record. Counts and a version — never a stack trace or anything you logged.")
                 }
+                .listRowBackground(Color.card)
             }
 
             if !ledger.records.isEmpty {
@@ -76,10 +80,11 @@ struct DiagnosticsView: View {
                     }
                     Button("Clear", role: .destructive) { ledger.clear() }
                 } header: {
-                    Text("Recent internal failures")
+                    sectionHeader("Recent internal failures")
                 } footer: {
                     Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
                 }
+                .listRowBackground(Color.card)
             }
 
             // 0051 — the two egress paths, both user-initiated. Restores the
@@ -96,11 +101,13 @@ struct DiagnosticsView: View {
                     }
                 }
             } header: {
-                Text("Getting help")
+                sectionHeader("Getting help")
             } footer: {
                 Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself. What you type there is visible to us, and would become public if the repository is ever opened up. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
             }
+            .listRowBackground(Color.card)
         }
+        .warmScreen()
         .navigationTitle("Diagnostics & Data")
         .inlineNavigationTitle()
         .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }
@@ -146,7 +153,7 @@ struct ResearchDisclosureView: View {
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
-                    .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
+                    .background(Color.sand, in: .rect(cornerRadius: Radius.chip))
 
                     Text("The tally format also has a reason slot and a decision-speed slot. Neither is measured: reason is sent as \u{201C}none\u{201D} and decision speed as a fixed value that is the same for everyone.")
                         .font(.footnote)
@@ -173,6 +180,7 @@ struct ResearchDisclosureView: View {
                 }
                 .padding()
             }
+            .background(Color.canvas.ignoresSafeArea())
             .navigationTitle("The weekly tally")
             .inlineNavigationTitle()
             .toolbar {

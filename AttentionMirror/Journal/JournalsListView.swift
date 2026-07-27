@@ -26,6 +26,7 @@ struct JournalsListView: View {
                         Task { unlocked = await BiometricLock.authenticate(reason: "View your private journal entries") }
                     }
                 }
+                .listRowBackground(Color.card)
             }
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
@@ -43,7 +44,9 @@ struct JournalsListView: View {
                 }
             }
             .onDelete(perform: delete)
+            .listRowBackground(Color.card)
         }
+        .warmScreen()
         .navigationTitle("Journal")
         .inlineNavigationTitle()
         .toolbar {

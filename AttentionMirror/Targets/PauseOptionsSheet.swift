@@ -4,7 +4,7 @@ import SwiftUI
 /// pause entry point (home toolbar, Settings): a header, a
 /// plain-words description of what pausing does, then the duration options.
 /// Chrome follows the WhatsApp mute sheet: no drag handle, a roomy header with a
-/// circled ✕, and white cards on a grouped-gray sheet.
+/// circled ✕, and card fills on the warm canvas sheet (0053).
 struct PauseOptionsSheet: View {
     var onPick: (PausePreset) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -59,7 +59,7 @@ struct PauseOptionsSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: Radius.sheetCard, style: .continuous)
                         .fill(cardFill)
                 )
 
@@ -83,30 +83,23 @@ struct PauseOptionsSheet: View {
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.sheetCard, style: .continuous)
                     .fill(cardFill)
             )
         }
     }
 
-    /// The card surface: white over the grouped-gray sheet on iOS, the window
-    /// background on macOS (where sheets have no grouped styling).
-    private var cardFill: Color {
-        #if os(iOS)
-        Color(.secondarySystemGroupedBackground)
-        #else
-        Color.platformBackground
-        #endif
-    }
+    /// The card surface over the warm canvas sheet (0053).
+    private var cardFill: Color { Color.card }
 }
 
 private extension View {
-    /// WhatsApp-style sheet chrome: grouped-gray backdrop, no drag handle.
+    /// WhatsApp-style sheet chrome on the warm canvas (0053), no drag handle.
     /// macOS sheets have neither concept, so it's a no-op there.
     func drawerChrome() -> some View {
         #if os(iOS)
         return self
-            .presentationBackground(Color(.systemGroupedBackground))
+            .presentationBackground(Color.canvas)
             .presentationDragIndicator(.hidden)
         #else
         return self

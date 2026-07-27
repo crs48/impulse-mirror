@@ -42,6 +42,7 @@ struct AddTargetView: View {
                 } footer: {
                     Text("The URL scheme sends you back to the app after you choose to open it. Leave it blank if you don't know it — the reflection still works, you just won't be sent back automatically.")
                 }
+                .listRowBackground(Color.card)
 
                 if let suggestion = suggestedScheme {
                     Section {
@@ -53,6 +54,7 @@ struct AddTargetView: View {
                     } footer: {
                         Text("We recognize \(name.trimmingCharacters(in: .whitespaces)) — tap to fill its known scheme.")
                     }
+                    .listRowBackground(Color.card)
                 }
 
                 if !SchemeRegistry.normalize(scheme).isEmpty {
@@ -76,6 +78,7 @@ struct AddTargetView: View {
                     } footer: {
                         Text("Opens the app now so you can confirm this scheme works. Come back here after.")
                     }
+                    .listRowBackground(Color.card)
                 }
 
                 Section {
@@ -83,13 +86,16 @@ struct AddTargetView: View {
                 } footer: {
                     Text("Sensitive apps are locked with Face ID and are never shared or included in your archetype (0002).")
                 }
+                .listRowBackground(Color.card)
 
                 if !symbol.isEmpty {
                     Section("Preview") {
                         Label(name.isEmpty ? "App name" : name, systemImage: symbol)
                     }
+                    .listRowBackground(Color.card)
                 }
             }
+            .warmScreen()
             .navigationTitle("Add app")
             .inlineNavigationTitle()
             .toolbar {

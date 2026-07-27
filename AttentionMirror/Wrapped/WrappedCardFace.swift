@@ -23,20 +23,23 @@ enum WrappedPalette {
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    // Deliberate literals, not Theme tokens: the cards force dark and the share
+    // export renders with no trait environment (0053) — adaptive colors would be
+    // wrong here. Hex idiom to match the rest of the app's literals.
     static func colors(for kind: CardKind) -> [Color] {
         switch kind {
         case .essay:       // midnight
-            [Color(red: 0.10, green: 0.11, blue: 0.28), Color(red: 0.02, green: 0.02, blue: 0.10)]
+            [Color(hex: 0x1A1C47), Color(hex: 0x05051A)]
         case .topApp:      // dusk purple
-            [Color(red: 0.38, green: 0.15, blue: 0.50), Color(red: 0.13, green: 0.05, blue: 0.28)]
+            [Color(hex: 0x612680), Color(hex: 0x210D47)]
         case .clock:       // deep teal
-            [Color(red: 0.04, green: 0.32, blue: 0.36), Color(red: 0.01, green: 0.11, blue: 0.16)]
+            [Color(hex: 0x0A525C), Color(hex: 0x031C29)]
         case .ownWords:    // plum
-            [Color(red: 0.42, green: 0.10, blue: 0.28), Color(red: 0.15, green: 0.03, blue: 0.12)]
+            [Color(hex: 0x6B1A47), Color(hex: 0x26081F)]
         case .walkedAway:  // moss
-            [Color(red: 0.13, green: 0.34, blue: 0.20), Color(red: 0.03, green: 0.12, blue: 0.08)]
+            [Color(hex: 0x215733), Color(hex: 0x081F14)]
         case .archetype:   // ember
-            [Color(red: 0.55, green: 0.20, blue: 0.08), Color(red: 0.20, green: 0.05, blue: 0.04)]
+            [Color(hex: 0x8C3314), Color(hex: 0x330D0A)]
         }
     }
 }
@@ -49,7 +52,7 @@ enum WrappedPalette {
 struct WrappedCardFace: View {
     let card: ResolvedCard
     /// Corner radius 0 for the rendered share export (the PNG is the card).
-    var corner: CGFloat = 24
+    var corner: CGFloat = Radius.wrapped
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

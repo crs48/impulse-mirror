@@ -364,16 +364,16 @@ Phase 2 — intercept becomes the flagship:
 
 Phase 3 — main app chrome:
 
-- [ ] Apply `warmScreen()` + `card` row backgrounds to `TargetsListView`, `MirrorView`, `JournalsListView`, `SettingsView`, `TrackedAppsView`, `TrackedSitesView`, `AddTargetView`, `AppSetupView`, `SafariSetupView`, `DiagnosticsView`.
-- [ ] Move `MirrorView.sectionHeader` into the theme and adopt it on every sectioned screen.
-- [ ] Migrate ad-hoc radii to the `Radius` scale.
-- [ ] `PauseOptionsSheet` + `PausedBanner`: replace system-grouped and `accentColor.opacity` fills with `card`/`sand`; banner accent → `glow`.
-- [ ] Chips and badges (`TrackedAppsView`, `TrackedSitesView`, `SafariSetupView` step circles): `sand` fill + `ink` content.
+- [x] Apply `warmScreen()` + `card` row backgrounds to `TargetsListView`, `MirrorView`, `JournalsListView`, `SettingsView`, `TrackedAppsView`, `TrackedSitesView`, `AddTargetView`, `AppSetupView`, `SafariSetupView`, `DiagnosticsView`.
+- [x] Move `MirrorView.sectionHeader` into the theme and adopt it on every sectioned screen.
+- [x] Migrate ad-hoc radii to the `Radius` scale.
+- [x] `PauseOptionsSheet` + `PausedBanner`: replace system-grouped and `accentColor.opacity` fills with `card`/`sand`; banner accent → `glow`.
+- [x] Chips and badges (`TrackedAppsView`, `TrackedSitesView`, `SafariSetupView` step circles): `sand` fill + `ink` content.
 
 Phase 4 — sweep and exceptions:
 
-- [ ] Repo-wide grep: no `Color.accentColor`, no bare `.blue`, no orphan `Color(hex:)` outside `Theme.swift`, no `Color(red:green:blue:)` outside `WrappedPalette`.
-- [ ] Rewrite `WrappedPalette` gradient stops in `Color(hex:)` idiom (values unchanged); leave forced-dark rendering as is.
+- [x] Repo-wide grep: no `Color.accentColor`, no bare `.blue`, no orphan `Color(hex:)` outside `Theme.swift`, no `Color(red:green:blue:)` outside `WrappedPalette`.
+- [x] Rewrite `WrappedPalette` gradient stops in `Color(hex:)` idiom (values unchanged); leave forced-dark rendering as is.
 - [ ] Mac target pass: `warmScreen()` behavior, dynamic colors, toolbar chrome.
 
 ## Validation Checklist

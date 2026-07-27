@@ -30,7 +30,7 @@ struct TrackedAppsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: row.symbol)
                                 .frame(width: 28)
-                                .foregroundStyle(row.isTracked ? Color.accentColor : Color.secondary)
+                                .foregroundStyle(row.isTracked ? Color.ink : Color.secondary)
                             Text(row.name)
                                 .foregroundStyle(.primary)
                             Spacer()
@@ -44,17 +44,20 @@ struct TrackedAppsView: View {
                     }
                 }
             } header: {
-                Text("Tap an app to set it up or test it")
+                sectionHeader("Tap an app to set it up or test it")
             } footer: {
                 Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
             }
+            .listRowBackground(Color.card)
 
             Section {
                 Button { showingAdd = true } label: {
                     Label("Add a custom app", systemImage: "plus")
                 }
             }
+            .listRowBackground(Color.card)
         }
+        .warmScreen()
         .navigationTitle("Apps you track")
         .inlineNavigationTitle()
         .toolbar {
@@ -98,8 +101,8 @@ struct TrackedAppsView: View {
             Text("Test")
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+                .background(Capsule().fill(Color.sand))
+                .foregroundStyle(Color.ink)
         }
     }
 
