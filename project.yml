@@ -21,6 +21,10 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "2"
+    # 0053 — the app-wide accent is ink (cream in dark), from AccentColor.colorset.
+    # XcodeGen doesn't emit the Xcode template's default for this, so set it
+    # explicitly; without it the colorset is ignored and the accent stays blue.
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     # DEVELOPMENT_TEAM now comes from Signing.xcconfig (see configFiles above).
     # NOTE: XcodeGen's per-target defaults emit TARGETED_DEVICE_FAMILY "1,2",
     # which OVERRIDES this project-level value — so it's repeated in every

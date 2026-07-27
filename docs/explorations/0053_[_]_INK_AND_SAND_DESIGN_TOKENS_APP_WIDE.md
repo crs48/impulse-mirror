@@ -351,9 +351,9 @@ flowchart LR
 
 Phase 1 — tokens:
 
-- [ ] Add `Theme.swift` to `AttentionMirror/DesignSystem/`: `Color(light:dark:)`, the seven color tokens, `Space`, `Radius`, `InkCapsuleButtonStyle`, `GhostButtonStyle`, `warmScreen()`, shared `sectionHeader(_:)`.
-- [ ] Add `AccentColor.colorset` to `Assets.xcassets` (ink light / cream dark); confirm XcodeGen picks it up and blue disappears from links and toggles.
-- [ ] Contrast-check every token pair (light and dark) and record ratios in a comment in `Theme.swift`.
+- [x] Add `Theme.swift` to `AttentionMirror/DesignSystem/`: `Color(light:dark:)`, the seven color tokens, `Space`, `Radius`, `InkCapsuleButtonStyle`, `GhostButtonStyle`, `warmScreen()`, shared `sectionHeader(_:)`.
+- [x] Add `AccentColor.colorset` to `Assets.xcassets` (ink light / cream dark); confirm XcodeGen picks it up and blue disappears from links and toggles.
+- [x] Contrast-check every token pair (light and dark) and record ratios in a comment in `Theme.swift`.
 
 Phase 2 — intercept becomes the flagship:
 
