@@ -40,14 +40,8 @@ struct QuickReflectionView: View {
     @State private var usedVoice = false
     @State private var ignoreNextDraftChange = false   // the programmatic transcription edit
 
-    // No accent colour — ink + sand carry everything (style spec).
-    private static let ink = Color(hex: 0x1D1D1F)
-    private static let sand = Color(hex: 0xECE5D8)                  // mic disc, check disc
-    private static let screenBG = Color(hex: 0xFBFAF7)             // warm off-white, all states
-    private static let secondaryLabel = Color(hex: 0x3C3C43, opacity: 0.55)  // wordmark, "Listening…"
-    private static let tertiaryLabel = Color(hex: 0x3C3C43, opacity: 0.45)   // placeholder text
-    private static let cursor = Color(hex: 0x1D1D1F, opacity: 0.60)
-    private static let gutter: CGFloat = 16   // side margin (Claude-style; lines the ✕ up with the status bar)
+    // Ink + sand carry everything — the palette lives in Theme.swift (0053), so
+    // this screen is adaptive: warm off-white in light, warm near-black in dark.
 
     private var isDemo: Bool { surface == "onboardingDemo" }
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -67,7 +61,7 @@ struct QuickReflectionView: View {
 
     var body: some View {
         ZStack {
-            Self.screenBG.ignoresSafeArea()   // flat warm off-white, all intercept states
+            Color.canvas.ignoresSafeArea()   // flat warm off-white, all intercept states
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if saved {
@@ -79,7 +73,7 @@ struct QuickReflectionView: View {
                 }
             }
         }
-        .tint(Self.ink)                       // no accent; cursor tinted on the field itself
+        .tint(Color.ink)                       // no accent; cursor tinted on the field itself
         // Swipe down anywhere to dismiss the keyboard. Simultaneous so it rides
         // alongside taps on the field / pills / buttons rather than blocking them.
         .simultaneousGesture(
@@ -106,11 +100,11 @@ struct QuickReflectionView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Image(systemName: "rectangle.portrait")
-                .font(.system(size: 12, weight: .regular))
+                .font(.system(.caption, design: .rounded))
             Text("Attention Mirror")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
         }
-        .foregroundStyle(Self.secondaryLabel)
+        .foregroundStyle(Color.inkSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
             Button { closeToMirror() } label: {
@@ -120,14 +114,14 @@ struct QuickReflectionView: View {
                 GlassControl(shape: Circle(), interactive: false) {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Self.ink)
+                        .foregroundStyle(Color.ink)
                         .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close and go to Attention Mirror")
         }
-        .padding(.horizontal, Self.gutter)
+        .padding(.horizontal, Space.gutter)
         .padding(.top, 8)
     }
 
@@ -135,13 +129,13 @@ struct QuickReflectionView: View {
 
     private var promptBlock: some View {
         Text("Why are you reaching for \(target.displayName)?")
-            .font(.system(size: 25, weight: .semibold))
+            .font(.system(.title2, design: .rounded).weight(.semibold))
             .tracking(-0.4)
-            .lineSpacing(3)                       // ~1.35 line-height at 25pt
-            .foregroundStyle(Self.ink.opacity(0.75))
+            .lineSpacing(3)                       // ~1.35 line-height
+            .foregroundStyle(Color.ink.opacity(0.75))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)   // hug the gutter, wrap at it
-            .padding(.horizontal, Self.gutter)
+            .padding(.horizontal, Space.gutter)
             .padding(.top, 34)
     }
 
@@ -155,38 +149,25 @@ struct QuickReflectionView: View {
     private var savedConfirmation: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(reachHeadline)
-                .font(.system(size: 25, weight: .semibold))
+                .font(.system(.title2, design: .rounded).weight(.semibold))
                 .tracking(-0.4)
                 .lineSpacing(3)
-                .foregroundStyle(Self.ink.opacity(0.75))
+                .foregroundStyle(Color.ink.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Self.gutter)
+                .padding(.horizontal, Space.gutter)
                 .padding(.top, 34)
 
             Spacer(minLength: 0)
 
             VStack(spacing: 14) {
-                Button { openTarget() } label: {
-                    Text("Open \(target.displayName)")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Capsule().fill(Self.ink))
-                }
-                .buttonStyle(.plain)
+                Button("Open \(target.displayName)") { openTarget() }
+                    .buttonStyle(.inkCapsule)
 
-                Button { seeMirror() } label: {
-                    Text("or see your mirror instead")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Self.secondaryLabel)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                }
-                .buttonStyle(.plain)
+                Button("or see your mirror instead") { seeMirror() }
+                    .buttonStyle(.ghost)
             }
-            .padding(.horizontal, Self.gutter)
+            .padding(.horizontal, Space.gutter)
             .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -216,24 +197,24 @@ struct QuickReflectionView: View {
     /// the controls and scrolls to reveal all of it.
     private var answerScroll: some View {
         TextEditor(text: $draft)
-            .font(.system(size: 21))
-            .lineSpacing(6)                       // ~1.5 line-height at 21pt
-            .foregroundStyle(Self.ink)
-            .tint(Self.cursor)                    // cursor: ink 60%
+            .font(.system(.title3, design: .rounded))
+            .lineSpacing(6)                       // ~1.5 line-height
+            .foregroundStyle(Color.ink)
+            .tint(Color.ink.opacity(0.60))                    // cursor: ink 60%
             .scrollContentBackground(.hidden)     // drop the editor's default fill
             .scrollDismissesKeyboard(.interactively)
             .focused($fieldFocused)
             .disabled(isRecording || transcribing)
             // TextEditor insets its text ~5pt; nudge so it lines up with the 28pt gutter.
-            .padding(.horizontal, Self.gutter - 5)   // TextEditor insets text ~5pt
+            .padding(.horizontal, Space.gutter - 5)   // TextEditor insets text ~5pt
             .padding(.top, 6)
             .padding(.bottom, 12)
             .overlay(alignment: .topLeading) {
                 if draft.isEmpty {
                     Text("say it however it comes out")
-                        .font(.system(size: 21))
-                        .foregroundStyle(Self.tertiaryLabel)
-                        .padding(.leading, Self.gutter)
+                        .font(.system(.title3, design: .rounded))
+                        .foregroundStyle(Color.inkTertiary)
+                        .padding(.leading, Space.gutter)
                         .padding(.top, 14)
                         .allowsHitTesting(false)
                 }
@@ -244,12 +225,12 @@ struct QuickReflectionView: View {
     private var hero: some View {
         Group {
             if isRecording {
-                RecordingWave(color: Self.ink, active: !reduceMotion)
+                RecordingWave(color: Color.ink, active: !reduceMotion)
                     .frame(maxWidth: 260)
                     .transition(.opacity)
             } else if transcribing {
                 ProgressView()
-                    .tint(Self.ink)
+                    .tint(Color.ink)
                     .transition(.opacity)
             } else if isMain {
                 heroMic
@@ -265,9 +246,9 @@ struct QuickReflectionView: View {
         Button { startRecording() } label: {
             Image(systemName: "mic")
                 .font(.system(size: 32, weight: .regular))
-                .foregroundStyle(Self.ink)
+                .foregroundStyle(Color.ink)
                 .frame(width: 104, height: 104)
-                .background(Circle().fill(Self.sand))   // flat fill, no shadow
+                .background(Circle().fill(Color.sand))   // flat fill, no shadow
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Speak your reason")
@@ -281,8 +262,8 @@ struct QuickReflectionView: View {
                 recordingControls
             } else if transcribing {
                 Text("Transcribing…")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Self.secondaryLabel)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Color.inkSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             } else {
@@ -290,7 +271,7 @@ struct QuickReflectionView: View {
                 actionButton
             }
         }
-        .padding(.horizontal, Self.gutter)
+        .padding(.horizontal, Space.gutter)
         .padding(.bottom, 10)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
@@ -317,7 +298,7 @@ struct QuickReflectionView: View {
         Button { raiseKeyboard() } label: {
             Image(systemName: "keyboard")
                 .font(.system(size: 22))
-                .foregroundStyle(Self.secondaryLabel)   // muted at rest, so it doesn't rival the mic
+                .foregroundStyle(Color.inkSecondary)   // muted at rest, so it doesn't rival the mic
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -329,9 +310,9 @@ struct QuickReflectionView: View {
         Button { startRecording() } label: {
             Image(systemName: "mic")
                 .font(.system(size: 18))
-                .foregroundStyle(Self.ink)
+                .foregroundStyle(Color.ink)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Self.sand))
+                .background(Circle().fill(Color.sand))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Record your reason")
@@ -340,14 +321,14 @@ struct QuickReflectionView: View {
     private var recordingControls: some View {
         VStack(spacing: 16) {
             Text("Listening…")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Self.secondaryLabel)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(Color.inkSecondary)
             HStack(spacing: 44) {
                 Button { cancelRecording() } label: {
                     GlassControl(shape: Circle(), interactive: false) {
                         Image(systemName: "xmark")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Self.ink)
+                            .foregroundStyle(Color.ink)
                             .frame(width: 56, height: 56)   // match the check button in the pair
                     }
                 }
@@ -357,9 +338,9 @@ struct QuickReflectionView: View {
                 Button { confirmRecording() } label: {
                     Image(systemName: "checkmark")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Self.ink)
+                        .foregroundStyle(Color.ink)
                         .frame(width: 56, height: 56)
-                        .background(Circle().fill(Self.sand))
+                        .background(Circle().fill(Color.sand))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Use recording")
@@ -369,34 +350,24 @@ struct QuickReflectionView: View {
     }
 
     private var actionButton: some View {
-        Button { if showField { save() } else { skipAndOpen() } } label: {
-            Group {
-                if showField {
-                    // Keyboard raised (or words already present): the full solid ink
-                    // capsule, always enabled — no dimmed/disabled in-between. Tapping
-                    // it commits whatever's there, even nothing, and shows the
-                    // reached-count confirmation with the mirror option.
-                    Text("Save reflection")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Capsule().fill(Self.ink))
-                } else {
-                    // Audio-first main state: the Skip ghost, 16pt regular, muted grey.
-                    // Tapping opens the app straight away.
-                    Text("Skip & Open \(target.displayName)")
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(Self.secondaryLabel)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                }
+        Group {
+            if showField {
+                // Keyboard raised (or words already present): the full solid ink
+                // capsule, always enabled — no dimmed/disabled in-between. Tapping
+                // it commits whatever's there, even nothing, and shows the
+                // reached-count confirmation with the mirror option.
+                Button("Save reflection") { save() }
+                    .buttonStyle(.inkCapsule)
+            } else {
+                // Audio-first main state: the Skip ghost, muted grey. Tapping opens
+                // the app straight away.
+                Button("Skip & Open \(target.displayName)") { skipAndOpen() }
+                    .buttonStyle(.ghost(height: 50))
             }
-            .id(showField)
-            .transition(.opacity)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         }
-        .buttonStyle(.plain)
+        .id(showField)
+        .transition(.opacity)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         .disabled(isRecording || transcribing)
     }
 

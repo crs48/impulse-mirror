@@ -357,10 +357,10 @@ Phase 1 — tokens:
 
 Phase 2 — intercept becomes the flagship:
 
-- [ ] Replace QuickReflectionView's six private colors + `gutter` with tokens; delete the privates.
+- [x] Replace QuickReflectionView's six private colors + `gutter` with tokens; delete the privates.
 - [ ] Convert its fixed font sizes to rounded Dynamic Type styles; verify layout at the accessibility-XL size.
 - [ ] Verify dark mode end-to-end on the intercept (canvas, sand discs, glass close buttons, waveform, keyboard appearance).
-- [ ] Align `WebReflectionView` to the same tokens and button styles (ink capsule primary, ghost secondary).
+- [x] Align `WebReflectionView` to the same tokens and button styles (ink capsule primary, ghost secondary).
 
 Phase 3 — main app chrome:
 

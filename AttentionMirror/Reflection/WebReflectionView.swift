@@ -4,9 +4,9 @@ import SwiftData
 /// The web reflection (0033; free-text 0037): what "Reflect in Attention Mirror" on
 /// the Safari interstitial lands on. A free-text reflection matching the app's quick
 /// flow (no reason grid), resolved with web verbs — **continue to the site** (grants
-/// the grace pass and hands back to Safari) or **put it down**. Logs an `Attempt`
+/// the grace pass and hands back to Safari) or **put it down**. Logs a `Reach`
 /// against the `WebTarget` with `surface == "safariExt"` so web reaches aggregate
-/// alongside app reaches in the mirror.
+/// alongside app reaches in the mirror (0045).
 struct WebReflectionView: View {
     let target: WebTarget
     let returnURL: URL?
@@ -29,52 +29,52 @@ struct WebReflectionView: View {
             VStack(spacing: 24) {
                 Image(systemName: "globe")
                     .font(.system(size: 44))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.ink)
                 Text("Why are you opening \(target.displayName)?")
-                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .tracking(-0.4)
+                    .foregroundStyle(Color.ink.opacity(0.75))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("say it however it comes out", text: $draft, axis: .vertical)
                     .font(.system(.title3, design: .rounded))
+                    .foregroundStyle(Color.ink)
+                    .tint(Color.ink.opacity(0.60))     // cursor: ink 60%
                     .multilineTextAlignment(.center)
                     .lineLimit(1...6)
                     .focused($fieldFocused)
                 Text(todayLine)
                     .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
-            .background(Color.platformBackground)
 
             VStack(spacing: 10) {
                 Button { proceed() } label: {
                     Label("Continue to \(target.displayName)", systemImage: "safari")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkCapsule)
 
-                Button { closeReflection() } label: {
-                    Text("Put it down")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
+                Button("Put it down") { closeReflection() }
+                    .buttonStyle(.ghost)
             }
             .padding()
-            .background(Color.platformBackground)
         }
+        .background(Color.canvas.ignoresSafeArea())   // same warm canvas as the app intercept
         .overlay(alignment: .topLeading) {
             Button { closeReflection() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(.headline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .padding(12)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
+        .tint(Color.ink)
         .task { logInterception() }
     }
 
