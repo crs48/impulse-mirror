@@ -90,7 +90,9 @@ final class CheckInNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
             let weekEnding = info["weekEnding"] as? String
             await Task { @MainActor in
                 if weekEnding == nil || ReviewStore.shared.review(for: weekEnding!) == nil {
-                    await WeeklyReviewCoordinator.generateIfDue(ctx: AppDatabase.shared.context)
+                    await WeeklyReviewCoordinator.generateIfDue(
+                        ctx: AppDatabase.shared.context,
+                        writer: ReviewWriterResolver.current())   // 0053
                 }
                 WrappedReviewRouter.shared.present(weekEnding: weekEnding)
             }.value

@@ -44,7 +44,7 @@ struct AttentionMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -120,6 +120,35 @@ struct AttentionMirrorApp: App {
                         // is the latch working, not a failure. Present whatever
                         // the closed week produced either way.
                         _ = await BackgroundReviewTask.run()
+                        WrappedReviewRouter.shared.presentLatest()
+                    }
+                    // 0053 — the end-to-end pilot run: obtain a desk key, generate
+                    // the closed week with the resolved writer, present the deck.
+                    // The whole loop in one launch argument, so testing it does
+                    // not require it to be Sunday.
+                    //   -previewProvisionedReview [-pilotToken <token>]
+                    if ProcessInfo.processInfo.arguments.contains("-previewProvisionedReview") {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        WeeklyReviewCoordinator.forgetConsideredWeek()
+                        let args = ProcessInfo.processInfo.arguments
+                        let token = args.firstIndex(of: "-pilotToken")
+                            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? ""
+                        do {
+                            let grant = try await ProvisionedKey.obtainPilot(token: token)
+                            Log.review.info("pilot key obtained, model \(grant.model, privacy: .public)")
+                        } catch {
+                            // Not fatal: the resolver falls to the template floor
+                            // and the run still produces a review. The writer name
+                            // logged below is what says which one happened.
+                            Log.review.error("pilot key failed: \(String(describing: error), privacy: .public)")
+                        }
+                        let stored = await WeeklyReviewCoordinator.generateIfDue(
+                            ctx: AppDatabase.shared.context,
+                            writer: ReviewWriterResolver.current())
+                        // The assertion under test. "template" here means the model
+                        // path failed and `attempt`'s fallback saved the week —
+                        // correct product behaviour, and a failed E2E run.
+                        Log.review.info("pilot run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
                         WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and

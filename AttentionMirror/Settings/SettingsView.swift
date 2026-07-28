@@ -75,6 +75,9 @@ struct SettingsView: View {
                     // 0040 — the review quality lab: fixture digests through N
                     // models, rated blind against the template floor.
                     NavigationLink("Review Lab") { ModelLabView() }
+                    // 0053 — the end-to-end pilot run: desk key → real digest →
+                    // OpenRouter → the deck, with the writer name surfaced.
+                    NavigationLink("Pilot Desk") { PilotDeskView() }
                 }
                 #endif
             }

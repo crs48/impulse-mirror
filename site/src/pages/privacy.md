@@ -120,6 +120,16 @@ There is a small server. It does exactly two things:
   stored so that it **cannot be joined to your subscription**: separate tables, a
   separate database account, and no shared identifier to join on.
 
+While the app is in its **pilot** — which it is today — there is no subscription
+to check, and weekly reviews are free. In place of a receipt, the app makes up a
+random ID for itself the first time it asks for a key, keeps it in your device's
+keychain, and sends it so the server can hand out one key per week. It is not
+linked to you: not your name, not your email, not your Apple ID, not any
+identifier your device already had. It goes to that one request and nowhere else
+— in particular it is **never** sent with the anonymous research tally, so the
+"cannot be joined to your subscription" promise above holds for it too. When the
+pilot ends, this stops and the receipt check above takes over.
+
 When the server itself hits an error, the technical details go to **Sentry** (EU),
 the same way they do for the app and this website. It is configured to send **no
 request or response bodies at all** — so a subscription receipt or a weekly tally
