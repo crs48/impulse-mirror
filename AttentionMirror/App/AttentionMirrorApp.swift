@@ -129,10 +129,14 @@ struct AttentionMirrorApp: App {
                     //   -previewProvisionedReview [-pilotToken <token>]
                     if ProcessInfo.processInfo.arguments.contains("-previewProvisionedReview") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
-                        WeeklyReviewCoordinator.forgetConsideredWeek()
                         let args = ProcessInfo.processInfo.arguments
                         let token = args.firstIndex(of: "-pilotToken")
                             .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? ""
+                        // Key FIRST. `TargetsListView`'s own .task is racing this
+                        // one, and whichever generation runs while no key is
+                        // cached writes a template week that then blocks every
+                        // later attempt. Obtain, *then* discard whatever the race
+                        // produced, then generate.
                         do {
                             let grant = try await ProvisionedKey.obtainPilot(token: token)
                             Log.review.info("pilot key obtained, model \(grant.model, privacy: .public)")
@@ -142,6 +146,11 @@ struct AttentionMirrorApp: App {
                             // logged below is what says which one happened.
                             Log.review.error("pilot key failed: \(String(describing: error), privacy: .public)")
                         }
+                        // Discard the stored week too, not just the latch: a week
+                        // already written by the floor would otherwise stand, and
+                        // this affordance would re-present it while appearing to
+                        // have generated something.
+                        WeeklyReviewCoordinator.forgetClosedWeek()
                         let stored = await WeeklyReviewCoordinator.generateIfDue(
                             ctx: AppDatabase.shared.context,
                             writer: ReviewWriterResolver.current())

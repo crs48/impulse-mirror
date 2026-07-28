@@ -75,6 +75,21 @@ final class ReviewStore {
         }
     }
 
+    #if DEBUG
+    /// Throw away a stored week so it can be generated again (0053).
+    ///
+    /// `WeeklyReviewCoordinator.forgetConsideredWeek()` clears the *latch*, but
+    /// `generateIfDue` also refuses when a review already exists on disk — so
+    /// forgetting the latch alone regenerates nothing, and the debug affordances
+    /// silently re-present the review they wrote last time. That is exactly how
+    /// a run with a working desk key produced a template carousel: the week had
+    /// been written before the key existed, and nothing would ever replace it.
+    func forget(_ weekEnding: String) {
+        try? FileManager.default.removeItem(at: url(for: weekEnding))
+        load()
+    }
+    #endif
+
     // MARK: - Files
 
     private func url(for weekEnding: String) -> URL {

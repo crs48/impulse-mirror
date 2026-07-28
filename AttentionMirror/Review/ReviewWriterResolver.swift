@@ -39,4 +39,38 @@ enum ReviewWriterResolver {
     static var hasProvisionedKey: Bool {
         ProvisionedKey.current() != nil && ProvisionedKey.currentModel() != nil
     }
+
+    /// Make sure a key exists before a generation decides which writer to use.
+    ///
+    /// **Without this the pilot cannot work at all.** `current()` reads a cached
+    /// key and nothing in the shipping path ever put one there — `obtainPilot`
+    /// had no callers outside the debug affordances — so every wake source would
+    /// resolve to the template floor forever, on every install, and the desk
+    /// would sit there never being asked. Found by running the thing end to end:
+    /// the desk call succeeded in the debug path while the *real* path, racing
+    /// alongside it, had already written a template week.
+    ///
+    /// Cheap when it matters: a cached key returns immediately with no network.
+    /// A failure is deliberately swallowed — no key means the template floor,
+    /// which is a complete, true review, not an error state (0038).
+    static func ensureProvisioned(token: String = pilotToken) async {
+        guard !hasProvisionedKey else { return }
+        do {
+            _ = try await ProvisionedKey.obtainPilot(token: token)
+        } catch {
+            Log.review.info("no desk key: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The pilot's shared secret, when the desk is configured to require one.
+    /// Empty by default — `obtainPilot` then sends no header, which is what the
+    /// deployed desk currently expects. A DEBUG override lets the Pilot Desk
+    /// screen supply one without a rebuild.
+    static var pilotToken: String {
+        #if DEBUG
+        KeychainItem.get("pilot.token") ?? ""
+        #else
+        ""
+        #endif
+    }
 }

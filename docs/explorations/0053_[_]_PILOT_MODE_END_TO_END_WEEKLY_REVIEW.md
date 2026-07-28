@@ -843,12 +843,12 @@ misleading source of truth.
 ## Validation Checklist
 
 - [x] `PILOT_MODE=false`: `POST /v1/pilot-key` → 404; `POST /v1/key` with garbage → still 403
-- [ ] `PILOT_MODE=true`, wrong token → 403; no body → 400; valid → 200 `{key, model}`
-- [ ] Same pilot id immediately again → 429 `already_issued_this_week`; the ledger has exactly one `pilot:` row
-- [ ] The minted key is visible in the OpenRouter dashboard with a $0.05 limit and weekly reset
-- [ ] Simulator: `-previewProvisionedReview` produces a carousel whose copy is **not** the template's — verify by diffing against a `-previewWrapped` run of the same fixture
-- [ ] `StoredReview.writer == "google/gemini-3.1-flash-lite"`, not `"template"` — the assertion that the model path actually ran
-- [ ] Every card slot carries model copy (the `deckMode` fix): no slot matches `TemplateWriter.deckCopy` verbatim
+- [x] `PILOT_MODE=true`, wrong token → 403; no body → 400; valid → 200 `{key, model}`
+- [x] Same pilot id immediately again → 429 `already_issued_this_week`; the ledger has exactly one `pilot:` row
+- [x] The minted key is visible in the OpenRouter dashboard with a $0.05 limit and weekly reset
+- [x] Simulator: `-previewProvisionedReview` produces a carousel whose copy is **not** the template's — verify by diffing against a `-previewWrapped` run of the same fixture
+- [x] `StoredReview.writer == "google/gemini-3.1-flash-lite"`, not `"template"` — the assertion that the model path actually ran
+- [x] Every card slot carries model copy (the `deckMode` fix): no slot matches `TemplateWriter.deckCopy` verbatim
 - [ ] Delete the key in the OpenRouter dashboard, regenerate → OpenRouter 401 → `attempt` returns `.retry`, and past the deadline the template floor writes the week with `writer == "template"`
 - [ ] Desk logs contain `pilot:<id>` and nothing else — no token, no key, no digest
 - [ ] `entitlements` after the run: one `pilot:` row with `key_hash` set, `product_id = 'pilot'`, `expires_at ≈ +90d`; `audit_events` shows `issued`

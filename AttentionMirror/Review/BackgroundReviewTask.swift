@@ -72,7 +72,9 @@ enum BackgroundReviewTask {
         // 0053 — the resolver, like every other wake source. This is in fact the
         // wake source the model writer was designed for: `processing` buys
         // minutes, which is what a network generation wants, and the review is
-        // then already on disk when the banner lands.
+        // then already on disk when the banner lands. Provision first — a cached
+        // key makes this a no-op, and without one there is no model writer.
+        await ReviewWriterResolver.ensureProvisioned()
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: AppDatabase.shared.context, now: now,
             writer: ReviewWriterResolver.current())

@@ -117,7 +117,9 @@ struct TargetsListView: View {
                     Task {
                         // 0053 — the resolver, not the default: the model writer
                         // when a desk key is cached, the offline template floor
-                        // otherwise.
+                        // otherwise. Provision first, or the first foreground
+                        // after a close spends the week on the floor.
+                        await ReviewWriterResolver.ensureProvisioned()
                         let stored = await WeeklyReviewCoordinator.generateIfDue(
                             ctx: ctx, writer: ReviewWriterResolver.current())
                         await WeeklyReviewCoordinator.announce(stored)
@@ -126,6 +128,10 @@ struct TargetsListView: View {
                 }
             }
             .task {
+                // 0053 — provision before resolving. `current()` reads a cached
+                // key, so without this the first foreground after a close always
+                // resolves to the template floor and latches the week there.
+                await ReviewWriterResolver.ensureProvisioned()
                 let stored = await WeeklyReviewCoordinator.generateIfDue(
                     ctx: ctx, writer: ReviewWriterResolver.current())
                 await WeeklyReviewCoordinator.announce(stored)

@@ -97,10 +97,11 @@ struct PilotDeskView: View {
     private func generate() async {
         isWorking = true
         defer { isWorking = false }
-        // Forget the latch so the closed week regenerates — otherwise a week
-        // already written this session silently returns nil and the screen looks
-        // broken when it is in fact working.
-        WeeklyReviewCoordinator.forgetConsideredWeek()
+        // Discard the latch AND the stored week, so this genuinely regenerates.
+        // Forgetting only the latch leaves an already-written week in place and
+        // `generateIfDue` returns nil — which reads as "broken" when it is the
+        // store working as designed.
+        WeeklyReviewCoordinator.forgetClosedWeek()
         let writer = ReviewWriterResolver.current()
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: AppDatabase.shared.context, writer: writer)
