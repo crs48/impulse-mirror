@@ -100,7 +100,8 @@ struct TargetsListView: View {
                 NavigationStack {
                     WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
                                       digest: stored.digest,
-                                      startAt: wrappedRouter.startCard) {
+                                      startAt: wrappedRouter.startCard,
+                                      writer: stored.writer) {   // 0053, DEBUG footer
                         wrappedRouter.dismiss()
                     }
                 }
@@ -114,14 +115,19 @@ struct TargetsListView: View {
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
-                        let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                        // 0053 — the resolver, not the default: the model writer
+                        // when a desk key is cached, the offline template floor
+                        // otherwise.
+                        let stored = await WeeklyReviewCoordinator.generateIfDue(
+                            ctx: ctx, writer: ReviewWriterResolver.current())
                         await WeeklyReviewCoordinator.announce(stored)
                         BackgroundReviewTask.arm()
                     }
                 }
             }
             .task {
-                let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                let stored = await WeeklyReviewCoordinator.generateIfDue(
+                    ctx: ctx, writer: ReviewWriterResolver.current())
                 await WeeklyReviewCoordinator.announce(stored)
                 await WeeklyReviewCoordinator.scheduleBackstop()
                 BackgroundReviewTask.arm()

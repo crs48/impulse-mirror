@@ -798,15 +798,15 @@ misleading source of truth.
 
 **App**
 
-- [ ] `ProvisionedKey.deskBaseURL` → `https://attention-mirror-production.up.railway.app` (both configurations, with the staging comment)
-- [ ] `ProvisionedKey.pilotId()` (Keychain) + `obtainPilot(token:)`, with the 429-means-cached-key path
-- [ ] Fix `OpenRouterWriter.provisioned` to pass `deckMode: true`
-- [ ] New `ReviewWriterResolver.current()`
-- [ ] Pass the resolver at all three `generateIfDue` call sites (`TargetsListView` ×2, `CheckInScheduler`)
-- [ ] `-previewProvisionedReview -pilotToken <token>` launch argument in `AttentionMirrorApp`
-- [ ] Settings → Developer row for the same run on a real device
-- [ ] Surface `StoredReview.writer` somewhere visible in DEBUG (carousel footer or `DiagnosticsView`)
-- [ ] Test: the pilot id is never included in a `ResearchPayload`
+- [x] `ProvisionedKey.deskBaseURL` → `https://attention-mirror-production.up.railway.app` (both configurations, with the staging comment)
+- [x] `ProvisionedKey.pilotId()` (Keychain) + `obtainPilot(token:)`, with the 429-means-cached-key path
+- [x] Fix `OpenRouterWriter.provisioned` to pass `deckMode: true`
+- [x] New `ReviewWriterResolver.current()`
+- [x] Pass the resolver at all three `generateIfDue` call sites (`TargetsListView` ×2, `CheckInScheduler`)
+- [x] `-previewProvisionedReview -pilotToken <token>` launch argument in `AttentionMirrorApp`
+- [x] Settings → Developer row for the same run on a real device
+- [x] Surface `StoredReview.writer` somewhere visible in DEBUG (carousel footer or `DiagnosticsView`)
+- [x] Test: the pilot id is never included in a `ResearchPayload`
 
 **Docs**
 

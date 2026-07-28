@@ -8,6 +8,15 @@ struct WrappedReviewView: View {
     let digest: WeeklyDigest
     /// Open the carousel on this card instead of the hero (debug affordance).
     var startAt: CardKind? = nil
+    /// Who wrote this review — `StoredReview.writer`: "template", or the model
+    /// id. Rendered as a DEBUG-only footer (0053) and ignored in release.
+    ///
+    /// It is here because a failed model call is **invisible** on this screen:
+    /// `WeeklyReviewCoordinator.attempt` falls back to the template floor, and
+    /// the floor's copy is good, so a broken key produces a finished-looking
+    /// carousel. Without this line the only way to tell the model path ran is to
+    /// read the log.
+    var writer: String? = nil
     /// Present when shown as a cover (consumer entry); nil when pushed (lab).
     var onClose: (() -> Void)? = nil
 
@@ -32,6 +41,9 @@ struct WrappedReviewView: View {
             }
         }
         .background(Color.platformBackground)
+        #if DEBUG
+        .safeAreaInset(edge: .bottom) { writerFooter }
+        #endif
         .toolbar {
             if let onClose {
                 ToolbarItem(placement: .cancellationAction) {
@@ -47,6 +59,25 @@ struct WrappedReviewView: View {
         .navigationTitle("Your week")
         .inlineNavigationTitle()
     }
+
+    #if DEBUG
+    /// Who wrote it (0053). Orange for the template floor, because on this
+    /// screen "the offline fallback ran" is the finding, not the default —
+    /// outside the lab, where the template is a deliberate arm and the label is
+    /// just information.
+    @ViewBuilder private var writerFooter: some View {
+        if let writer {
+            Text(writer == "template" ? "written by: template (model path did not run)"
+                                      : "written by: \(writer)")
+                .font(.caption2.monospaced())
+                .foregroundStyle(writer == "template" ? .orange : .secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background(.thinMaterial)
+                .accessibilityLabel("Debug: written by \(writer)")
+        }
+    }
+    #endif
 
     // MARK: - Carousel
 

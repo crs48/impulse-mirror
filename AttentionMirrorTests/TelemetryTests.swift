@@ -166,9 +166,40 @@ final class TelemetryTests: XCTestCase {
         XCTAssertFalse(json.contains("SomeObscureApp"))
         XCTAssertTrue(payload.cells.contains { $0.app == .other })
         // And no identifier smuggled itself in.
-        for banned in ["uuid", "identifier", "idfv", "deviceid", "originaltransaction"] {
+        for banned in ["uuid", "identifier", "idfv", "deviceid", "originaltransaction",
+                       "pilot"] {
             XCTAssertFalse(json.lowercased().contains(banned), "leaked \(banned)")
         }
+    }
+
+    /// 0053 — the pilot id must never reach the corpus.
+    ///
+    /// 0052's whole claim is that no column can join a `contributions` row to
+    /// the entitlement ledger. A pilot id would be exactly that column: the desk
+    /// stores it as a ledger primary key, so a payload carrying it would make
+    /// every contributed week attributable to a specific install. The rule lives
+    /// in a comment on `ProvisionedKey.pilotId()`; this is the version that
+    /// fails a build.
+    @MainActor
+    func testPilotIdNeverReachesAContribution() throws {
+        let ctx = try inMemoryContext()
+        // Mint one, so a leak would have something real to leak. Reading it also
+        // proves the id is stable across calls, which the weekly rule relies on.
+        let pilotId = ProvisionedKey.pilotId()
+        XCTAssertEqual(pilotId, ProvisionedKey.pilotId())
+        XCTAssertFalse(pilotId.isEmpty)
+
+        let payload = try XCTUnwrap(
+            ResearchPayload.build(from: hostileWeek(in: ctx), week: "2026-W30"))
+        let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
+
+        XCTAssertFalse(json.contains(pilotId), "the pilot id reached the corpus payload")
+        // Belt and braces: the payload's key set is closed, so there is nowhere
+        // for an id to live even if someone added one to the Reach model.
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertEqual(Set(object.keys),
+                       ["schema", "week", "appVersion", "platform", "cells"])
     }
 
     @MainActor
