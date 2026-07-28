@@ -6,7 +6,7 @@ import { z } from "zod";
 import { makeLogger } from "./log.js";
 import { loadEnv } from "./env.js";
 import { makeAppleVerifier } from "./apple.js";
-import { makeOpenRouterClient } from "./openrouter.js";
+import { makeOpenRouterClient, OpenRouterError } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
 import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
@@ -152,7 +152,23 @@ app.post("/v1/pilot-key", async (c) => {
   const parsed = pilotBody.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "bad_request" }, 400);
 
-  const result = await issuePilotKey(deps, parsed.data.pilotId);
+  // A provisioning failure is upstream's, not a bug in us, and a bare 500 tells
+  // an operator nothing. Catching it here turns "Internal Server Error" into a
+  // status they can act on: 401 = bad management key, 402/403 = account problem
+  // (balance, provisioning not enabled), 429 = their rate limit.
+  let result: Awaited<ReturnType<typeof issuePilotKey>>;
+  try {
+    result = await issuePilotKey(deps, parsed.data.pilotId);
+  } catch (e) {
+    if (e instanceof OpenRouterError) {
+      // The provider's body goes to the log, never to the caller.
+      log.error({ orStatus: e.status, op: e.operation, body: e.body.slice(0, 300) },
+        "pilot key minting failed upstream");
+      return c.json({ error: "upstream_unavailable", orStatus: e.status }, 503);
+    }
+    throw e;   // anything else is ours — let Sentry see it
+  }
+
   if (!result.ok) {
     if (result.reason === "already_issued_this_week") {
       return c.json({ error: result.reason }, 429);

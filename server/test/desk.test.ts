@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
 import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "../src/desk.js";
+import { OpenRouterError } from "../src/openrouter.js";
 import type { Env } from "../src/env.js";
 
 /// Desk logic with fakes (0044): no network, no Postgres. Proves verify →
@@ -207,6 +208,24 @@ describe("issuePilotKey", () => {
     const res = await issuePilotKey(deps(f, async () => txn()), other);
     expect(res.ok).toBe(true);
     expect(f.rows.get(`pilot:${other}`)?.keyHash).toBe(`hash-pilot:${other}-1`);
+  });
+
+  /// A provisioning failure must propagate as a typed error carrying the
+  /// provider's status, not collapse into an anonymous throw. The first live
+  /// mint returned a bare 500 and there was no way to tell a bad management key
+  /// from an empty account without dashboard access; `OpenRouterError.status` is
+  /// what the route turns into an actionable 503.
+  it("propagates an OpenRouterError with the upstream status", async () => {
+    const f = makeFakes();
+    f.openrouter.createKey = vi.fn(async () => {
+      throw new OpenRouterError(402, "createKey", "insufficient credits");
+    });
+    await expect(issuePilotKey(deps(f, async () => txn()), PILOT))
+      .rejects.toMatchObject({ status: 402, operation: "createKey" });
+    // Nothing was written: a failed mint must not leave a ledger row claiming a
+    // key exists, or the weekly rule would refuse the retry.
+    expect(f.rows.get(rowId)).toBeUndefined();
+    expect(f.audits).toHaveLength(0);
   });
 
   it("never verifies a JWS — the pilot path does not consult Apple at all", async () => {

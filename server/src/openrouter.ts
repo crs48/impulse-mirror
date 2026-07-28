@@ -4,6 +4,28 @@
 
 const BASE = "https://openrouter.ai/api/v1/keys";
 
+/// A provisioning call that failed, carrying OpenRouter's status.
+///
+/// The status is the diagnosis: 401 is a bad or missing management key, 402/403
+/// is an account problem (no balance, provisioning not enabled), 429 is their
+/// rate limit. Without it every failure is an indistinguishable 500 and the
+/// operator is left guessing — which is exactly where 0053's first live mint
+/// left us.
+///
+/// `body` is kept for the log and never returned to a caller: it is the
+/// provider's own text, and while it should not contain our management key,
+/// "should not" is not a reason to hand it to a client.
+export class OpenRouterError extends Error {
+  constructor(
+    readonly status: number,
+    readonly operation: "createKey" | "deleteKey",
+    readonly body: string,
+  ) {
+    super(`openrouter ${operation} ${status}`);
+    this.name = "OpenRouterError";
+  }
+}
+
 export interface MintedKey {
   /// The usable inference key (sk-or-v1-…). Returned to the app once.
   key: string;
@@ -30,7 +52,7 @@ export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
         body: JSON.stringify({ name, limit: limitUsd, limit_reset: "weekly" }),
       });
       if (!res.ok) {
-        throw new Error(`openrouter createKey ${res.status}: ${await res.text()}`);
+        throw new OpenRouterError(res.status, "createKey", await res.text());
       }
       const body = (await res.json()) as { key: string; data: { hash: string } };
       return { key: body.key, hash: body.data.hash };
@@ -40,7 +62,7 @@ export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
       const res = await fetch(`${BASE}/${hash}`, { method: "DELETE", headers });
       // 404 means it is already gone — the desired end state, not an error.
       if (!res.ok && res.status !== 404) {
-        throw new Error(`openrouter deleteKey ${res.status}: ${await res.text()}`);
+        throw new OpenRouterError(res.status, "deleteKey", await res.text());
       }
     },
   };

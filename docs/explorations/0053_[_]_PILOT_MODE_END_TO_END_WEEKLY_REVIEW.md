@@ -826,7 +826,7 @@ misleading source of truth.
 
 ## Validation Checklist
 
-- [ ] `PILOT_MODE=false`: `POST /v1/pilot-key` → 404; `POST /v1/key` with garbage → still 403
+- [x] `PILOT_MODE=false`: `POST /v1/pilot-key` → 404; `POST /v1/key` with garbage → still 403
 - [ ] `PILOT_MODE=true`, wrong token → 403; no body → 400; valid → 200 `{key, model}`
 - [ ] Same pilot id immediately again → 429 `already_issued_this_week`; the ledger has exactly one `pilot:` row
 - [ ] The minted key is visible in the OpenRouter dashboard with a $0.05 limit and weekly reset
