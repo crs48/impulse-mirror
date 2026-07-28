@@ -191,7 +191,19 @@ app.post("/v1/pilot-key", async (c) => {
   // spend the cap on keys it never received.
   issuedToday += 1;
   pilotIssuedToday += 1;
-  log.info({ pilot: parsed.data.pilotId }, "pilot key issued");
+  log.info(
+    { pilot: parsed.data.pilotId, workspace: result.workspaceId ?? "unverified" },
+    "pilot key issued",
+  );
+  // Where it *actually* landed, not where we asked. A silently-ignored
+  // workspace_id looks like a perfectly successful mint, which is how the first
+  // batch ended up in the default workspace unnoticed.
+  if (env.OPENROUTER_WORKSPACE_ID && result.workspaceId
+      && result.workspaceId !== env.OPENROUTER_WORKSPACE_ID) {
+    await alert(
+      `key landed in workspace ${result.workspaceId}, expected ${env.OPENROUTER_WORKSPACE_ID}`,
+    );
+  }
   return c.json({ key: result.key, model: result.model });
 });
 

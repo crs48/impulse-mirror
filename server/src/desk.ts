@@ -69,7 +69,10 @@ export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
 export const PILOT_PREFIX = "pilot:";
 
 export type PilotResult =
-  | { ok: true; key: string; model: string }
+  /// `workspaceId` is where OpenRouter says the key landed — read back, not
+  /// assumed. Undefined when no workspace was configured, null when the
+  /// read-back failed. The route logs and alerts on a mismatch.
+  | { ok: true; key: string; model: string; workspaceId?: string | null }
   | { ok: false; reason: "disabled" | "already_issued_this_week" };
 
 /// The payment-free grant (0053). Deliberately a separate function from
@@ -115,7 +118,12 @@ export async function issuePilotKey(
   });
   await deps.ledger.audit(prior ? "rotated" : "issued", id);
 
-  return { ok: true, key: minted.key, model: deps.env.REVIEW_MODEL };
+  return {
+    ok: true,
+    key: minted.key,
+    model: deps.env.REVIEW_MODEL,
+    workspaceId: minted.workspaceId,
+  };
 }
 
 /// Delete OpenRouter keys for subscriptions lapsed past the grace window and

@@ -31,6 +31,11 @@ export interface MintedKey {
   key: string;
   /// Stable identifier for later delete/rotate; the raw key is never stored.
   hash: string;
+  /// Where the key actually landed, read back from OpenRouter — **not** what we
+  /// asked for. Only populated when a workspace was requested, because that is
+  /// the only case where the two can disagree. `null` means the read-back
+  /// failed, which is not the same as "the default workspace".
+  workspaceId?: string | null;
 }
 
 export interface OpenRouterClient {
@@ -72,7 +77,24 @@ export function makeOpenRouterClient(
         throw new OpenRouterError(res.status, "createKey", await res.text());
       }
       const body = (await res.json()) as { key: string; data: { hash: string } };
-      return { key: body.key, hash: body.data.hash };
+      const hash = body.data.hash;
+
+      // Verify placement rather than trust it. `workspace_id` is accepted
+      // silently — a request that never carried it produces a perfectly normal
+      // 200 with the key sitting in the default workspace, which is exactly how
+      // this went unnoticed the first time. One extra GET on a once-a-week
+      // operation is a fair price for the log line saying where it went.
+      let landedIn: string | null | undefined;
+      if (workspaceId) {
+        try {
+          const check = await fetch(`${BASE}/${hash}`, { headers });
+          const got = (await check.json()) as { data?: { workspace_id?: string } };
+          landedIn = got.data?.workspace_id ?? null;
+        } catch {
+          landedIn = null;   // unknown, not "default"
+        }
+      }
+      return { key: body.key, hash, workspaceId: landedIn };
     },
 
     async workspaces() {

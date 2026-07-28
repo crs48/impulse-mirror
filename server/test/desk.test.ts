@@ -233,6 +233,21 @@ describe("issuePilotKey", () => {
     expect(f.audits).toHaveLength(0);
   });
 
+  /// Placement is reported from the read-back, not echoed from the request.
+  /// OpenRouter accepts an ignored `workspace_id` with a normal 200, so a mint
+  /// that lands in the default workspace is indistinguishable from a correct one
+  /// unless something actually looks — which is how the first batch went astray.
+  it("reports where the key actually landed, not where it was asked to go", async () => {
+    const f = makeFakes();
+    f.openrouter.createKey = vi.fn(async () => ({
+      key: "sk-or-live-x",
+      hash: "hash-x",
+      workspaceId: "the-default-workspace",   // NOT what was configured
+    }));
+    const res = await issuePilotKey(deps(f, async () => txn()), PILOT);
+    expect(res).toMatchObject({ ok: true, workspaceId: "the-default-workspace" });
+  });
+
   it("never verifies a JWS — the pilot path does not consult Apple at all", async () => {
     const f = makeFakes();
     const verify = vi.fn(async () => txn());
