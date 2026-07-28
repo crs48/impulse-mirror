@@ -17,7 +17,10 @@ const envBool = (fallback: boolean) =>
 /// first request (0044). Every field the desk needs, validated once.
 const schema = z.object({
   DATABASE_URL: z.string().url(),
-  OPENROUTER_MANAGEMENT_KEY: z.string().min(1),
+  // Trimmed, because a trailing newline or space pasted into a dashboard field
+  // is a 401 that looks exactly like a wrong key, and no amount of staring at
+  // the value in the UI reveals it.
+  OPENROUTER_MANAGEMENT_KEY: z.string().min(1).transform((s) => s.trim()),
   APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production"]),
   BUNDLE_ID: z.string().min(1),
   PRODUCT_ID: z.string().min(1),

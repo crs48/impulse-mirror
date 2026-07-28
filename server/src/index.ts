@@ -287,6 +287,25 @@ async function checkManagementKey() {
   const { ok, status } = await deps.openrouter.probe();
   if (ok) return log.info({ status }, "openrouter management key accepted");
   if (status === 401 || status === 403) {
+    // Two booleans, no key material. They name the two mistakes that produce an
+    // indistinguishable 401:
+    //
+    //  - `looksLikeInferenceKey` — an `sk-or-v1-…` key from the API-keys page
+    //    instead of a management key from openrouter.ai/settings/management-keys.
+    //    Inference keys cannot call /api/v1/keys at all. This is the likely one:
+    //    the two pages look alike and only one of them is the right page.
+    //  - `hadSurroundingWhitespace` — a pasted trailing newline. `env.ts` now
+    //    trims, so this reports a fixed problem rather than a live one, which
+    //    still beats wondering.
+    const raw = process.env.OPENROUTER_MANAGEMENT_KEY ?? "";
+    log.error(
+      {
+        status,
+        looksLikeInferenceKey: raw.trim().startsWith("sk-or-v1-"),
+        hadSurroundingWhitespace: raw !== raw.trim(),
+      },
+      "openrouter rejected the management key",
+    );
     await alert(`OpenRouter rejected the management key (${status}) — no key can be minted until it is fixed`);
   } else {
     log.warn({ status }, "openrouter management key probe inconclusive");
