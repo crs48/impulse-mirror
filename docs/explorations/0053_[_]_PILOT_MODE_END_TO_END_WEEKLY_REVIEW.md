@@ -849,7 +849,7 @@ misleading source of truth.
 - [x] Simulator: `-previewProvisionedReview` produces a carousel whose copy is **not** the template's — verify by diffing against a `-previewWrapped` run of the same fixture
 - [x] `StoredReview.writer == "google/gemini-3.1-flash-lite"`, not `"template"` — the assertion that the model path actually ran
 - [x] Every card slot carries model copy (the `deckMode` fix): no slot matches `TemplateWriter.deckCopy` verbatim
-- [ ] Delete the key in the OpenRouter dashboard, regenerate → OpenRouter 401 → `attempt` returns `.retry`, and past the deadline the template floor writes the week with `writer == "template"`
+- [x] Delete the key in the OpenRouter dashboard, regenerate → OpenRouter 401 → `attempt` returns `.retry`, and past the deadline the template floor writes the week with `writer == "template"`
 - [ ] Desk logs contain `pilot:<id>` and nothing else — no token, no key, no digest
 - [ ] `entitlements` after the run: one `pilot:` row with `key_hash` set, `product_id = 'pilot'`, `expires_at ≈ +90d`; `audit_events` shows `issued`
 - [ ] `POST /internal/prune` with a back-dated `expires_at` removes the pilot key and audits `pruned`
