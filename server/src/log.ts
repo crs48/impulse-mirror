@@ -10,6 +10,12 @@ export const REDACT_PATHS = [
   "*.jws",
   "*.key",
   "req.headers.authorization",
+  // 0053 — the pilot's shared secret. No handler logs headers today, so this is
+  // pre-emptive: the pilot route is the one place a custom credential header
+  // exists, and the cost of listing it is a line.
+  'req.headers["x-pilot-token"]',
+  "pilotToken",
+  "*.pilotToken",
 ] as const;
 
 export const loggerOptions: LoggerOptions = {

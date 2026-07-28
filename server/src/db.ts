@@ -47,6 +47,7 @@ export function makeLedger(db: NodePgDatabase) {
       productId: string;
       expiresAt: Date;
     }) {
+      const now = new Date();
       await db
         .insert(entitlements)
         .values(row)
@@ -56,7 +57,13 @@ export function makeLedger(db: NodePgDatabase) {
             keyHash: row.keyHash,
             productId: row.productId,
             expiresAt: row.expiresAt,
-            updatedAt: new Date(),
+            // 0053 — `issued_at` moves with each minting, so it means "when the
+            // key you are holding was issued", not "when this subscription first
+            // appeared". The pilot's one-key-per-week rule reads it; leaving it
+            // pinned to the first issuance would make that rule permanently true
+            // after week one and silently stop rate limiting anything.
+            issuedAt: now,
+            updatedAt: now,
           },
         });
     },

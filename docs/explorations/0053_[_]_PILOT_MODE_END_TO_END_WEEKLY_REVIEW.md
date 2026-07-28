@@ -413,8 +413,7 @@ sequenceDiagram
 ### Move 1 — `POST /v1/pilot-key` (server)
 
 New handler in `index.ts`, new logic in `desk.ts` beside `issueKey` (not
-inside it). Gated on `PILOT_MODE`, default **false**, so a fork and a
-production deploy are strict unless someone opts in. Behaviour:
+inside it). Gated on `PILOT_MODE`. Behaviour:
 
 - `404` when `PILOT_MODE` is off — the route does not exist when not piloting
 - `403` on a missing/incorrect `x-pilot-token`
@@ -427,11 +426,30 @@ enforces for the entitlement path.
 
 ### Move 2 — env + operations (server)
 
-Add `PILOT_MODE` (boolean, default false), `PILOT_TOKEN` (required when
-`PILOT_MODE` is on), and `PILOT_EXPIRY_DAYS` (default 90). Set
+Add `PILOT_MODE`, `PILOT_TOKEN`, and `PILOT_EXPIRY_DAYS` (default 90). Set
 `PROMPT_VERSION=v10` while in there. Keep OpenRouter auto-top-up **off** and
 put a deliberate, small balance on the account — that balance is the
 world-ceiling on this route.
+
+> **Defaults, revised during implementation.** The draft above had
+> `PILOT_MODE` default to `false` with `PILOT_TOKEN` required-when-on. Both were
+> wrong for the situation we are actually in, and shipping them would have made
+> the pilot un-runnable without dashboard access:
+>
+> - **`PILOT_MODE` defaults to `true`.** The safety argument for `false` was
+>   "don't leave the paywall bypassed" — but there is no paywall. The app has no
+>   StoreKit code, so `/v1/key` has never issued a key to anyone. Defaulting off
+>   would only mean the route 404s on the deployed desk until someone opens
+>   Railway. Set `PILOT_MODE=false` the day a purchase flow exists.
+> - **`PILOT_TOKEN` is optional, enforced when present.** Required-when-on is a
+>   boot failure waiting to happen: `loadEnv` throws before `serve()`, so a
+>   missing pilot secret would take down `/healthz`, `/v1/key`, and the corpus
+>   route along with the pilot. A pilot secret is not worth the whole desk. When
+>   it is absent the route still has the rate limiter, the one-per-week rule, and
+>   OpenRouter's cap; the boot line says which mode it is in.
+> - **Not `z.coerce.boolean()`.** `Boolean("false") === true`, so the coercing
+>   parser turns a deliberate `PILOT_MODE=false` into `true`. `env.ts` uses a
+>   string-aware parser that treats `0/false/no/off` as false.
 
 ### Move 3 — point the app at the real desk
 
@@ -767,14 +785,14 @@ misleading source of truth.
 
 **Server**
 
-- [ ] `env.ts`: `PILOT_MODE` (default false), `PILOT_TOKEN` (required when on, min 16 chars), `PILOT_EXPIRY_DAYS` (default 90); refine so boot fails on `PILOT_MODE` without a token
-- [ ] `db.ts`: include `issuedAt` in `upsert`'s `onConflictDoUpdate` set (or key the weekly check off `updatedAt`) — the rate rule is inert otherwise
-- [ ] `desk.ts`: `issuePilotKey(deps, pilotId)` beside `issueKey`, writing `pilot:<id>` with `product_id = 'pilot'`
-- [ ] `index.ts`: `POST /v1/pilot-key` — 404 when disabled, 403 on token mismatch, 429 on limiter and on already-issued, 400 on a bad body
-- [ ] `index.ts`: log `PILOT_MODE` in the boot line and the daily summary
-- [ ] `test/desk.test.ts`: pilot fakes — disabled → `disabled`; second call inside 7 days → `already_issued_this_week`; call after 7 days → rotates and audits `rotated`; ledger row carries the `pilot:` prefix
-- [ ] `test/log.test.ts` (or a new case): no pilot token in logs
-- [ ] `server/README.md`: document the route, the flag, the "delete this after the pilot" note, and fill in the production URL
+- [x] `env.ts`: `PILOT_MODE` (default **true** — see the note below), `PILOT_TOKEN` (optional, min 16 chars, enforced when present), `PILOT_EXPIRY_DAYS` (default 90); a string-aware bool parser, not `z.coerce.boolean()`
+- [x] `db.ts`: include `issuedAt` in `upsert`'s `onConflictDoUpdate` set (or key the weekly check off `updatedAt`) — the rate rule is inert otherwise
+- [x] `desk.ts`: `issuePilotKey(deps, pilotId)` beside `issueKey`, writing `pilot:<id>` with `product_id = 'pilot'`
+- [x] `index.ts`: `POST /v1/pilot-key` — 404 when disabled, 403 on token mismatch, 429 on limiter and on already-issued, 400 on a bad body
+- [x] `index.ts`: log `PILOT_MODE` in the boot line and the daily summary
+- [x] `test/desk.test.ts`: pilot fakes — disabled → `disabled`; second call inside 7 days → `already_issued_this_week`; call after 7 days → rotates and audits `rotated`; ledger row carries the `pilot:` prefix
+- [x] `test/log.test.ts` (or a new case): no pilot token in logs
+- [x] `server/README.md`: document the route, the flag, the "delete this after the pilot" note, and fill in the production URL
 - [ ] Railway: set `PILOT_MODE=true`, `PILOT_TOKEN=<generated>`, `PROMPT_VERSION=v10`; confirm OpenRouter auto-top-up off and a deliberate small balance
 - [ ] Push to `main`, confirm the `server/**` watch path triggers a redeploy and `/healthz` stays 200
 

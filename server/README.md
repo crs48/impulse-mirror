@@ -19,9 +19,68 @@ official `@apple/app-store-server-library` (offline).
 |---|---|
 | `POST /v1/key` | JWS in → verify → rotate any prior key → mint capped weekly key → `{ key, model }` |
 | `POST /v1/rotate` | Alias of `/v1/key` (issuance always rotates) |
+| `POST /v1/pilot-key` | **Temporary (0053).** Pilot uuid in → mint the same capped key, no purchase. 404 when `PILOT_MODE` is off |
 | `GET /v1/config` | `{ model, promptVersion }` — model/prompt swap with no App Store release |
 | `GET /healthz` | DB ping; 503 if Postgres is unreachable |
 | `POST /internal/prune` | Delete keys for lapsed subscriptions (needs `x-internal-token`) |
+
+## Pilot mode (0053) — delete this section when the pilot ends
+
+`POST /v1/pilot-key` mints the same capped OpenRouter key as `/v1/key` **without
+a StoreKit purchase**, so the weekly review can be exercised end to end before
+the purchase flow exists. It is a separate function and a separate route from
+`issueKey` on purpose: retiring the pilot is deleting `issuePilotKey`, its
+route, and this section — not surgery on the gate that will protect revenue.
+
+```sh
+curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
+  -H 'content-type: application/json' \
+  -H 'x-pilot-token: <PILOT_TOKEN, if configured>' \
+  -d '{"pilotId":"<uuid the app minted into its Keychain>"}'
+# → 200 {"key":"sk-or-v1-…","model":"google/gemini-3.1-flash-lite"}
+```
+
+| Status | Meaning |
+|---|---|
+| `404 not_found` | `PILOT_MODE` is off — the route is not there, rather than there and refusing |
+| `403 forbidden` | `PILOT_TOKEN` is configured and the `x-pilot-token` header did not match |
+| `429 rate_limited` | more than 5 requests from this caller in an hour |
+| `429 already_issued_this_week` | this pilot id got a key less than 7 days ago; keep using it |
+| `400 bad_request` | body is not `{"pilotId": "<uuid>"}` |
+
+**Variables** (`PILOT_*`; the same block belongs in `.env.example`):
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PILOT_MODE` | **`true`** | String-aware: `0/false/no/off` are false. Defaults on because there is no paywall to bypass yet — the app has no StoreKit code, so defaulting off would only mean the route 404s until someone opened the dashboard |
+| `PILOT_TOKEN` | unset | Optional, min 16 chars, enforced **only when set**. Not required-when-on deliberately: `loadEnv` throwing takes down `/healthz`, `/v1/key`, and the corpus route too, and a pilot secret is not worth the whole desk |
+| `PILOT_EXPIRY_DAYS` | `90` | Ledger row expiry, so the existing daily prune reclaims pilot keys unattended |
+
+**What bounds the damage.** The token ships inside the app binary, so it is a
+doorman, not a lock. In order of how much they actually matter: the OpenRouter
+**account balance** with auto-top-up off (the world ceiling), `WEEKLY_LIMIT_USD`
+on every minted key, the one-key-per-pilot-per-week rule, the 5/hour limiter,
+and `ISSUANCE_ALERT_THRESHOLD`'s webhook. The one-per-week rule is honest-user
+only — a caller who mints a fresh uuid gets a fresh key, and nothing short of
+device attestation (0043's DeviceCheck note) changes that.
+
+**Pilot rows in the ledger.** Keyed `pilot:<uuid>` with `product_id = 'pilot'`,
+so they are distinguishable from real subscriptions by primary key:
+
+```sql
+select * from entitlements where original_transaction_id like 'pilot:%';
+```
+
+Turning `PILOT_MODE` off does not revoke keys already minted — they lapse and
+the prune cron reclaims them. To end the pilot immediately, delete those rows'
+keys at OpenRouter and clear `key_hash`.
+
+**One thing this changes.** "What's stored" below says the ledger holds nothing
+but Apple's opaque identifier. While the pilot runs that is not quite true: it
+also holds a uuid **our app minted**. Still no name, email, or device id, and
+still nothing joinable to the research corpus (0052) — the app never sends the
+pilot id anywhere but this route — but it is our identifier rather than Apple's,
+and `privacy.md` §3 says so for the duration.
 
 ## Local development
 
@@ -132,5 +191,7 @@ still-unchecked items in
 ## Operational notes to fill in after setup
 
 - [ ] Observed monthly cost (target ≤ ~$15):
-- [ ] Staging URL / production URL:
+- Staging URL: **none deployed.** 0044 designed two environments and one
+  exists, so a DEBUG build talks to production (see `ProvisionedKey.deskBaseURL`).
+- Production URL: `https://attention-mirror-production.up.railway.app`
 - [ ] PITR restore drill date + result:

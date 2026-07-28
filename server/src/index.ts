@@ -8,7 +8,7 @@ import { loadEnv } from "./env.js";
 import { makeAppleVerifier } from "./apple.js";
 import { makeOpenRouterClient } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
-import { issueKey, pruneLapsed, type Deps } from "./desk.js";
+import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
 import { sentry } from "@sentry/hono/node";
@@ -109,6 +109,48 @@ for (const path of ["/v1/key", "/v1/rotate"]) {
   });
 }
 
+// POST /v1/pilot-key — the payment-free grant (0053).
+//
+// Absent, not refusing, when `PILOT_MODE` is off: a 404 means the route is not
+// there, which is what we want an unauthenticated minting endpoint to look like
+// from the outside once the pilot ends.
+//
+// `pilotId` is an opaque uuid the app mints into its own Keychain. It is an
+// identifier — that is the point, it is how one-per-week is counted — and it is
+// the ONLY thing this handler logs. Never the token, never the minted key.
+const pilotBody = z.object({ pilotId: z.string().uuid() });
+// Five a hour per caller. A legitimate client asks once a week; this is loose
+// enough to survive a developer hammering the simulator and tight enough that a
+// script cannot walk through uuids at speed.
+const pilotLimiter = makeRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+
+app.post("/v1/pilot-key", async (c) => {
+  if (!env.PILOT_MODE) return c.json({ error: "not_found" }, 404);
+  // Enforced only when configured — see the PILOT_TOKEN note in env.ts for why
+  // a missing token is not a boot failure.
+  if (env.PILOT_TOKEN != null && c.req.header("x-pilot-token") !== env.PILOT_TOKEN) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  if (!pilotLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+
+  const parsed = pilotBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "bad_request" }, 400);
+
+  const result = await issuePilotKey(deps, parsed.data.pilotId);
+  if (!result.ok) {
+    if (result.reason === "already_issued_this_week") {
+      return c.json({ error: result.reason }, 429);
+    }
+    return c.json({ error: result.reason }, 403);
+  }
+
+  issuedToday += 1;
+  log.info({ pilot: parsed.data.pilotId }, "pilot key issued");
+  return c.json({ key: result.key, model: result.model });
+});
+
 // POST /v1/contribute — the anonymous weekly research tally (0052).
 //
 // Unauthenticated by design: requiring a credential would mean issuing one, and an
@@ -174,7 +216,11 @@ cron.schedule(
       log.error({ err: String(e) }, "daily prune failed");
       return 0;
     });
-    log.info({ issuedToday, pruned, corpusAccepted, corpusRejected }, "daily summary");
+    // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
+    // way this flag hurts is by being left on and forgotten, so it appears every
+    // day in the line someone already reads.
+    log.info({ issuedToday, pruned, corpusAccepted, corpusRejected,
+               pilotMode: env.PILOT_MODE }, "daily summary");
     issuedToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
@@ -183,7 +229,20 @@ cron.schedule(
 );
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) =>
-  log.info({ port: info.port, appleEnv: env.APPLE_ENVIRONMENT }, "desk listening"),
+  log.info(
+    {
+      port: info.port,
+      appleEnv: env.APPLE_ENVIRONMENT,
+      // 0053 — the pilot's state, in the first line of every boot. `pilotToken:
+      // false` with `pilotMode: true` is the open-behind-a-rate-limiter posture;
+      // it is legible here rather than something you deduce from a 200.
+      pilotMode: env.PILOT_MODE,
+      // Named `…Configured`, not `pilotToken`: `log.ts` redacts the latter by
+      // name, which would strip this boolean along with any real secret.
+      pilotTokenConfigured: env.PILOT_TOKEN != null,
+    },
+    "desk listening",
+  ),
 );
 
 export { app };
