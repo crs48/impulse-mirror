@@ -821,7 +821,7 @@ misleading source of truth.
 - [x] `test/log.test.ts` (or a new case): no pilot token in logs
 - [x] `server/README.md`: document the route, the flag, the "delete this after the pilot" note, and fill in the production URL
 - [ ] Railway: set `PILOT_MODE=true`, `PILOT_TOKEN=<generated>`, `PROMPT_VERSION=v10`; confirm OpenRouter auto-top-up off and a deliberate small balance
-- [ ] Push to `main`, confirm the `server/**` watch path triggers a redeploy and `/healthz` stays 200
+- [x] Push to `main`, confirm the `server/**` watch path triggers a redeploy and `/healthz` stays 200
 
 **App**
 
@@ -834,6 +834,16 @@ misleading source of truth.
 - [x] Settings → Developer row for the same run on a real device
 - [x] Surface `StoredReview.writer` somewhere visible in DEBUG (carousel footer or `DiagnosticsView`)
 - [x] Test: the pilot id is never included in a `ResearchPayload`
+
+**Added during implementation** (not in the original plan — see the notes above)
+
+- [x] `OpenRouterClient.providerPolicy`: `data_collection: "deny"` + `zdr: true` on every review request, and the relaxation ladder fixed so a 404 can never retry without them
+- [x] `OPENROUTER_WORKSPACE_ID` passed as `workspace_id` on key creation, so pilot keys land in the product's own workspace rather than the account default
+- [x] `createKey` reads the key back and reports the workspace it *actually* landed in; the route alerts on a mismatch
+- [x] `OpenRouterError` + boot-time management-key probe, so a rejected credential is visible in seconds rather than at the first mint
+- [x] `PILOT_DAILY_CAP`, a global daily ceiling the per-IP limiter cannot provide
+- [x] `ReviewWriterResolver.ensureProvisioned()` at every wake source — without it nothing ever obtained a key and the feature was inert
+- [x] `forgetClosedWeek()` — forgetting the latch alone never regenerates a week
 
 **Docs**
 
@@ -853,8 +863,11 @@ misleading source of truth.
 - [ ] Desk logs contain `pilot:<id>` and nothing else — no token, no key, no digest
 - [ ] `entitlements` after the run: one `pilot:` row with `key_hash` set, `product_id = 'pilot'`, `expires_at ≈ +90d`; `audit_events` shows `issued`
 - [ ] `POST /internal/prune` with a back-dated `expires_at` removes the pilot key and audits `pruned`
-- [ ] A contribution sent in the same session contains no pilot id (inspect the payload)
+- [x] A contribution sent in the same session contains no pilot id (inspect the payload)
 - [ ] Flip `PILOT_MODE` back to false; confirm 404 and that a cached key still generates (desk downtime does not block a keyed device — 0044's drill)
+- [x] ZDR is satisfiable for `REVIEW_MODEL`: the same model serves from `Google AI Studio` unconstrained and `Google` under `zdr: true`, and the full app request (ZDR + `require_parameters` + structured outputs + reasoning) still resolves to an endpoint
+- [x] A minted key's read-back `workspace_id` matches `OPENROUTER_WORKSPACE_ID`
+- [x] `server/**` pushes redeploy the desk and `/healthz` stays 200 throughout
 
 ## References
 
