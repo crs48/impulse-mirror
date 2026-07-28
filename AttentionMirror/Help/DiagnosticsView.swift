@@ -170,6 +170,16 @@ struct ResearchDisclosureView: View {
                         "Nothing is published unless at least 50 separate weekly contributions land in the same group.",
                         "When too few people have contributed, we say so instead of publishing a thin number.",
                     ])
+
+                    // 0053 — said out loud because "no install ID" above is true
+                    // of the tally and the app *does* now mint one for the pilot
+                    // key request. A reader who learns that elsewhere and not
+                    // here would be right to distrust the rest of this screen.
+                    group("About the weekly review key", [
+                        "While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.",
+                        "That ID is used for that one request. It is never sent with this tally, so nothing here can be linked back to it.",
+                        "It is not your name, your email, your Apple ID, or any identifier your device already had.",
+                    ])
                 }
                 .padding()
             }

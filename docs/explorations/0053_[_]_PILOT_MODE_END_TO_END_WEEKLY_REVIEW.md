@@ -810,7 +810,7 @@ misleading source of truth.
 
 **Docs**
 
-- [ ] `privacy.md` §3 + `ResearchDisclosureView` + `RESEARCH_METHODOLOGY.md`: a sentence for the app-minted pilot id, kept in sync per CLAUDE.md
+- [x] `privacy.md` §3 + `ResearchDisclosureView` + `RESEARCH_METHODOLOGY.md`: a sentence for the app-minted pilot id, kept in sync per CLAUDE.md
 - [ ] Check off 0044 items 5 and 6 if this run satisfies them
 
 ## Validation Checklist
