@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  APP_CODES, DELIBERATIONS, REASON_CODES, WITHHELD_APP_CODES, payloadSchema,
+  APP_CODES, WITHHELD_APP_CODES, payloadSchema,
 } from "../src/corpus.js";
 import { makeRateLimiter } from "../src/ratelimit.js";
 
@@ -10,18 +10,15 @@ import { makeRateLimiter } from "../src/ratelimit.js";
 /// are not something a mock can attest to.
 
 const validPayload = {
-  schema: 1 as const,
+  schema: 2 as const,
   week: "2026-W30",
   appVersion: "0.1.0",
   platform: "iOS" as const,
   cells: [
     {
       app: "instagram" as const,
-      reason: "lonely" as const,
       hour: 23,
       reaches: 8,
-      opens: 6,
-      deliberation: "quick" as const,
     },
   ],
 };
@@ -29,14 +26,6 @@ const validPayload = {
 describe("payload schema", () => {
   it("accepts a well-formed tally", () => {
     expect(payloadSchema.safeParse(validPayload).success).toBe(true);
-  });
-
-  it("rejects free text in a reason — the whole point of the closed vocabulary", () => {
-    const bad = {
-      ...validPayload,
-      cells: [{ ...validPayload.cells[0], reason: "i felt terrible today" }],
-    };
-    expect(payloadSchema.safeParse(bad).success).toBe(false);
   });
 
   it("rejects an app name that is not a shipped code", () => {
@@ -73,24 +62,19 @@ describe("payload schema", () => {
         payloadSchema.safeParse({ ...validPayload, cells: [{ ...cell, hour }] }).success,
       ).toBe(false);
     }
-    // More opens than reaches is not a thing that can happen.
-    expect(
-      payloadSchema.safeParse({
-        ...validPayload,
-        cells: [{ ...cell, reaches: 2, opens: 3 }],
-      }).success,
-    ).toBe(false);
     // A zero-reach cell carries no information and should not have been sent.
     expect(
       payloadSchema.safeParse({
         ...validPayload,
-        cells: [{ ...cell, reaches: 0, opens: 0 }],
+        cells: [{ ...cell, reaches: 0 }],
       }).success,
     ).toBe(false);
   });
 
   it("rejects an unknown schema version rather than coercing it", () => {
-    expect(payloadSchema.safeParse({ ...validPayload, schema: 2 }).success).toBe(false);
+    // Schema 1 (the pre-0054 shape with placeholder dimensions) is gone too.
+    expect(payloadSchema.safeParse({ ...validPayload, schema: 1 }).success).toBe(false);
+    expect(payloadSchema.safeParse({ ...validPayload, schema: 3 }).success).toBe(false);
   });
 
   it("bounds the cell count so one request cannot bulk-load the corpus", () => {
@@ -100,12 +84,9 @@ describe("payload schema", () => {
   });
 
   it("keeps its vocabularies aligned with the client's", () => {
-    // The Swift side is the source of truth; these counts are the tripwire for
-    // the two drifting apart. 13 CanonicalReason keys + `none`.
-    expect(REASON_CODES).toHaveLength(14);
-    // 33 SchemeRegistry apps + `other`.
+    // The Swift side is the source of truth; this count is the tripwire for
+    // the two drifting apart. 33 SchemeRegistry apps + `other`.
     expect(APP_CODES).toHaveLength(34);
-    expect(DELIBERATIONS).toHaveLength(3);
     // Every withheld code is a real app code.
     for (const code of WITHHELD_APP_CODES) {
       expect(APP_CODES).toContain(code);

@@ -45,7 +45,7 @@ enum ResearchContribution {
         guard consent.isEnabled(.research) else { return nil }
         guard defaults.string(forKey: lastWeekKey) != week else { return nil }
         guard let payload = ResearchPayload.build(from: reaches, week: week) else {
-            // Nothing eligible — a week entirely of sensitive or web reaches. Latch
+            // Nothing eligible — a week entirely of web or journaling reaches. Latch
             // it anyway: re-deriving the same empty answer on every wake is waste.
             defaults.set(week, forKey: lastWeekKey)
             return nil

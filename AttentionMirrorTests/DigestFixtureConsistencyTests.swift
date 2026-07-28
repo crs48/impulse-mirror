@@ -18,20 +18,18 @@ final class DigestFixtureConsistencyTests: XCTestCase {
          "freeform-scattered-week"]
         + DigestFixtures.sagaNames
 
-    /// One parsed "Mon | 9:12pm | Instagram | reason | opened…" row.
+    /// One parsed "Mon | 9:12pm | Instagram | words" row (0054: no outcome column).
     private struct LogRow {
         let app: String
         let hour: Int
-        let opened: Bool
 
         init?(_ raw: String) {
             let cols = raw.components(separatedBy: " | ")
-            guard cols.count == 5,
+            guard cols.count == 4,
                   let match = cols[1].wholeMatch(of: /(\d+):\d+(am|pm)/),
                   let h = Int(match.1) else { return nil }
             app = cols[2]
             hour = h % 12 + (match.2 == "pm" ? 12 : 0)
-            opened = cols[4].hasPrefix("opened")
         }
     }
 
@@ -55,8 +53,6 @@ final class DigestFixtureConsistencyTests: XCTestCase {
             for app in digest.apps {
                 let appRows = rows.filter { $0.app == app.app }
                 XCTAssertEqual(appRows.count, app.reaches, "\(name): \(app.app) reaches")
-                XCTAssertEqual(appRows.filter(\.opened).count, app.opens,
-                               "\(name): \(app.app) opens")
             }
 
             // The histogram is the log, bucketed.
@@ -69,7 +65,7 @@ final class DigestFixtureConsistencyTests: XCTestCase {
     func testSagaHistoryRowsMatchSiblingWeeks() throws {
         // Numeric history is data, so saga fixtures may carry it — but every
         // row must quote the exact totals of the sibling week it summarizes,
-        // oldest first: "week of Jun 28 | 40 | 31 | Instagram".
+        // oldest first: "week of Jun 28 | 40 | Instagram".
         let weeks = try DigestFixtures.sagaNames.map { try DigestFixtures.load($0) }
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
@@ -81,8 +77,7 @@ final class DigestFixtureConsistencyTests: XCTestCase {
         for (index, week) in weeks.enumerated() {
             let expected = weeks[..<index].map { sibling in
                 let day = label.string(from: df.date(from: sibling.weekEnding)!)
-                return "week of \(day) | \(sibling.totalReaches) | "
-                     + "\(sibling.totalOpens) | \(sibling.apps[0].app)"
+                return "week of \(day) | \(sibling.totalReaches) | \(sibling.apps[0].app)"
             }
             XCTAssertEqual(week.history ?? [], expected,
                            DigestFixtures.sagaNames[index])
@@ -90,16 +85,13 @@ final class DigestFixtureConsistencyTests: XCTestCase {
     }
 
     func testSagaWeekFourEarnsItsShowcaseRole() throws {
-        // The 0045 card deck needs material: trend notes, walk-away wins,
-        // a full-size log, and the sleep reversal (only one after-midnight
-        // reach against the prior week's five).
+        // The 0045 card deck needs material: trend notes, a full-size log,
+        // and the sleep reversal (only one after-midnight reach against the
+        // prior week's five).
         let week4 = try DigestFixtures.load("saga-week-4")
         XCTAssertFalse(week4.trendNotes?.isEmpty ?? true)
         XCTAssertEqual(week4.reachLog?.count, 70)
         XCTAssertEqual(week4.hourHistogram[0], 1, "the contradiction week 3 sets up")
-        XCTAssertGreaterThanOrEqual(
-            week4.apps.reduce(0) { $0 + ($1.reaches - $1.opens) }, 10,
-            "walk-away card material")
         XCTAssertTrue(week4.reflections?.contains { $0.count > 800 } ?? false,
                       "at least one essay-length answer")
     }
@@ -158,16 +150,15 @@ final class DigestFixtureConsistencyTests: XCTestCase {
     }
 
     func testHistoryRowsAreWellFormed() throws {
-        // "week of Jun 28 | 40 | 31 | Instagram" — four columns, numerals in
-        // the middle two. (Cross-checking saga rows against their sibling
+        // "week of Jun 28 | 40 | Instagram" — three columns, a numeral in
+        // the middle. (Cross-checking saga rows against their sibling
         // weeks' actual totals lives in testSagaHistoryRowsMatchSiblings.)
         for (name, digest) in try DigestFixtures.all() {
             for row in digest.history ?? [] {
                 let cols = row.components(separatedBy: " | ")
-                XCTAssertEqual(cols.count, 4, "\(name): history row shape: \(row)")
+                XCTAssertEqual(cols.count, 3, "\(name): history row shape: \(row)")
                 XCTAssertTrue(cols[0].hasPrefix("week of "), "\(name): \(row)")
                 XCTAssertNotNil(Int(cols[1]), "\(name): \(row)")
-                XCTAssertNotNil(Int(cols[2]), "\(name): \(row)")
             }
         }
     }

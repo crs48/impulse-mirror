@@ -19,10 +19,8 @@ struct WeeklyDigest: Codable, Equatable {
     struct AppWeek: Codable, Equatable {
         var app: String            // display name, not bundle id
         var reaches: Int
-        var opens: Int
         /// Pre-formatted week-over-week phrase. Present unless `firstWeek`.
         var comparison: String?
-        var topReason: String?     // human words ("bored"), never a key
         var peakHour: Int?         // 0...23
     }
 
@@ -39,7 +37,7 @@ struct WeeklyDigest: Codable, Equatable {
     // 0041 — the two qualitative layers, pre-rendered so fixtures stay
     // hand-authorable. Optional: a digest without them is 0040's payload.
     /// One row per counted reach, mid-table format "Mon | 9:12pm | Instagram
-    /// | bored | opened" (DigestDocument adds the outer pipes). Qualitative
+    /// | bored" (DigestDocument adds the outer pipes). Qualitative
     /// tier: the model may observe patterns here, never derive counts.
     var reachLog: [String]?
     /// Selected Q&A transcript blocks ("### Instagram, Tue 11:41pm" + Q:/A:
@@ -47,7 +45,7 @@ struct WeeklyDigest: Codable, Equatable {
     var reflections: [String]?
 
     // 0042/0046 — the history layer, pre-rendered like everything else.
-    /// Mid-table rows "week of Jul 12 | 43 | 31 | Reddit" for the recent
+    /// Mid-table rows "week of Jul 12 | 43 | Reddit" for the recent
     /// past (DigestDocument adds the outer pipes). Numeric history is data,
     /// so fixtures may carry it; the consistency test holds saga rows to
     /// their sibling weeks' actual totals.
@@ -66,7 +64,6 @@ struct WeeklyDigest: Codable, Equatable {
 
 extension WeeklyDigest {
     var totalReaches: Int { apps.reduce(0) { $0 + $1.reaches } }
-    var totalOpens: Int { apps.reduce(0) { $0 + $1.opens } }
 
     /// The evidence floor (0038): a week thinner than this has nothing to say,
     /// and fluent prose would hide that far better than a chart would.
@@ -82,18 +79,17 @@ extension WeeklyDigest {
         var out = Set<String>()
         func add(_ n: Int) { out.insert(String(n)) }
         for a in apps {
-            add(a.reaches); add(a.opens)
+            add(a.reaches)
             if let h = a.peakHour {
                 add(h)
                 let twelve = h % 12
                 add(twelve == 0 ? 12 : twelve)   // "22" may be written "10pm"
             }
             out.formUnion((a.comparison ?? "").numerals)
-            out.formUnion((a.topReason ?? "").numerals)
         }
         for f in findings { add(f.n); out.formUnion(f.sentence.numerals) }
         hourHistogram.forEach(add)
-        add(totalReaches); add(totalOpens); add(apps.count)
+        add(totalReaches); add(apps.count)
         out.formUnion(weekEnding.numerals)
         weekEnding.numerals.compactMap(Int.init).forEach(add)   // "07" also as "7"
         out.formUnion((lastHeadline ?? "").numerals)

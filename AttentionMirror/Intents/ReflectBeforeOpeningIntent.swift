@@ -77,7 +77,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         switch InterceptionGate.decide(targetId: target.id) {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
-            await SilentOpen.record(reason, targetId: target.id, surface: "appIntent")
+            await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of
@@ -90,12 +90,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // silently swallow opens for the window with no reflection ever shown.
             RetriggerGuard.stamp(target.id)
             await MainActor.run {
-                // Present the reflection first; scheduleNext (a small SwiftData fetch)
-                // is deferred to its own hop so the UI isn't waiting on it.
-                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
-            }
-            await MainActor.run {
-                CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
+                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: Surface.appIntent.rawValue)
             }
             return .result()
         }

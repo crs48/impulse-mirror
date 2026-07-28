@@ -8,6 +8,7 @@ struct MirrorView: View {
     let target: Target
 
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var scenePhase
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
@@ -27,8 +28,8 @@ struct MirrorView: View {
     /// The reach is what we study: every counted reach for this app, whether or not it
     /// ended in a confirmed open. Split today vs all time so a single day reads in
     /// context of the whole history.
-    private var attemptsAllTime: Int { reaches.count }
-    private var attemptsToday: Int {
+    private var reachesAllTime: Int { reaches.count }
+    private var reachesToday: Int {
         let dayStart = Calendar.current.startOfDay(for: Date())
         return reaches.filter { $0.at >= dayStart }.count
     }
@@ -56,10 +57,10 @@ struct MirrorView: View {
                               to: Calendar.current.startOfDay(for: Date()))
     }
 
-    /// Daily attempt counts, oldest → newest, including days with none (so the bars
+    /// Daily reach counts, oldest → newest, including days with none (so the bars
     /// show the gaps rather than silently compressing them). The shading is the only
     /// view-side concern; the counting is `MirrorStats`.
-    private func dailyAttempts(lastDays days: Int) -> [DayPoint] {
+    private func dailyReaches(lastDays days: Int) -> [DayPoint] {
         let thisWeekStart = weekStart ?? Calendar.current.startOfDay(for: Date())
         return MirrorStats.dailySeries(reaches, days: days).map {
             DayPoint(day: $0.day, count: $0.total, isThisWeek: $0.day >= thisWeekStart)
@@ -132,7 +133,7 @@ struct MirrorView: View {
 
     var body: some View {
         Group {
-            if target.isSensitive && !unlocked {
+            if AppLock.shared.isActive && !unlocked {
                 lockScreen
             } else {
                 content
@@ -140,24 +141,29 @@ struct MirrorView: View {
         }
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
+        // Backgrounding re-locks (0054 review): the unlock must not survive a
+        // pocketed phone.
+        .onChange(of: scenePhase) { _, phase in
+            if AppLock.shouldRelock(on: phase) { unlocked = false }
+        }
     }
 
     private var lockScreen: some View {
         ContentUnavailableView {
             Label("Private", systemImage: "lock.fill")
         } description: {
-            Text("This mirror is locked. Unlock with Face ID to view it.")
+            Text("This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.")
         } actions: {
             Button("Unlock") {
                 Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
             }
             .buttonStyle(.borderedProminent)
         }
-        .task {
-            if target.isSensitive && !unlocked {
-                unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror")
-            }
-        }
+        // No auto-auth on appear (0054 review, pass 2): a .task here fires at
+        // the wrong moments — under the Settings sheet the instant the lock is
+        // armed (silently unlocking this screen beneath it), and during a
+        // backgrounding re-lock (failing silently, so no prompt on return).
+        // One explicit tap is the honest surface.
     }
 
     private var content: some View {
@@ -188,7 +194,7 @@ struct MirrorView: View {
                         // The two compared weeks are shaded differently, so the caption's
                         // claim ("this week vs the week before") is visible in the bars
                         // rather than being an assertion the eye can't check.
-                        Chart(dailyAttempts(lastDays: 14)) { point in
+                        Chart(dailyReaches(lastDays: 14)) { point in
                             BarMark(
                                 x: .value("Day", point.day, unit: .day),
                                 y: .value("Reaches", point.count)
@@ -248,8 +254,9 @@ struct MirrorView: View {
                 }
             }
 
-            // The qualitative layer: your own sentences, not the tallies. Sensitive
-            // targets are safe here because the whole mirror sits behind Face ID.
+            // The qualitative layer: your own sentences, not the tallies. Private
+            // by the same flat rule as everything else: the app lock, when on,
+            // gates this whole screen.
             if !recentWords.isEmpty {
                 Section {
                     ForEach(recentWords, id: \.id) { reach in
@@ -269,15 +276,6 @@ struct MirrorView: View {
                             .font(.system(.callout, design: .rounded))
                             .foregroundStyle(Color.accentColor)
                     }
-                    // 0037 debug: a separate, minimal route to inspect tagging — reachable
-                    // even while "See all" is under investigation for the freeze.
-                    NavigationLink {
-                        TaggerTestView()
-                    } label: {
-                        Text("Tag test (debug)")
-                            .font(.system(.callout, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                    }
                 } header: {
                     sectionHeader("Why you reach for \(target.displayName)")
                 }
@@ -292,11 +290,11 @@ struct MirrorView: View {
             ToolbarItem(placement: .compatTopBarTrailing) {
                 // A deliberate reflection from the reporting view (0035), with the
                 // system's compose glyph: this writes a new entry, it doesn't add a
-                // thing to a list. Its session logs with Surface.manual, so it only
-                // enters the reach counts if the user actually continues on to the
-                // app (the manual rule in MirrorStats.reaches).
+                // thing to a list. Its session logs with Surface.manual — journaling,
+                // never counted as a reach (the manual rule in MirrorStats.reaches,
+                // 0054).
                 Button {
-                    ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual)
+                    ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual.rawValue)
                 } label: {
                     Image(systemName: "square.and.pencil")
                 }
@@ -321,9 +319,9 @@ struct MirrorView: View {
     /// The screen's opening line. A sentence rather than a labelled figure, so nothing
     /// has to explain what the number counts.
     private var todayHeadline: String {
-        guard attemptsToday > 0 else {
+        guard reachesToday > 0 else {
             return "You haven't reached for \(target.displayName) today."
         }
-        return "You reached for \(target.displayName) \(times(attemptsToday)) today."
+        return "You reached for \(target.displayName) \(times(reachesToday)) today."
     }
 }

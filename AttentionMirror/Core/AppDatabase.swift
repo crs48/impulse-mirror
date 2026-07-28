@@ -10,32 +10,50 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema([Target.self, Reach.self, Open.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         do {
-            container = try ModelContainer(for: schema, configurations: [config])
+            // 0054 — a real migration plan at last: a pre-0054 (V1) store
+            // migrates in place instead of being wiped. Every future model
+            // change needs a new version in SchemaHistory + a stage in the
+            // plan — see the discipline note there.
+            container = try ModelContainer(for: schema,
+                                           migrationPlan: MirrorMigrationPlan.self,
+                                           configurations: [config])
         } catch {
-            // The on-disk store is incompatible with the current schema and there is no
-            // migration plan (0045). Rather than crash — the old `fatalError` here is the
-            // landmine that silently dropped rows on the last breaking change — discard
-            // the store and recreate it. Data on this prototype is not precious; a
-            // breaking model change degrades to a clean reset, not a boot loop.
-            Self.destroyStore(at: config.url)
+            // Last resort only: a store the migration plan cannot open at all
+            // (predates V1, or is corrupt). Rather than crash-loop, quarantine
+            // it aside and recreate — the data stays on disk as *.broken for
+            // manual recovery instead of being destroyed (0054 review, pass 2
+            // residuals). With the plan above this should never fire for a
+            // normal upgrade.
+            Self.quarantineStore(at: config.url)
             do {
-                container = try ModelContainer(for: schema, configurations: [config])
+                container = try ModelContainer(for: schema,
+                                               migrationPlan: MirrorMigrationPlan.self,
+                                               configurations: [config])
             } catch {
                 fatalError("Failed to create ModelContainer after store reset: \(error)")
             }
         }
     }
 
-    /// Remove the SQLite store and its write-ahead sidecars so a fresh, empty store is
-    /// created on the retry. Only reached when the store can't be opened at all.
-    private static func destroyStore(at url: URL) {
+    /// Move the SQLite store, its write-ahead sidecars, AND anything a
+    /// half-finished staged migration left beside it (temp destination stores)
+    /// aside as `*.broken`, so a fresh store can be created while the old bytes
+    /// remain recoverable — all-or-nothing deletion was the pass-2 residual
+    /// this replaces. Only reached when the store can't be opened at all;
+    /// re-quarantining replaces any previous `*.broken` set.
+    private static func quarantineStore(at url: URL) {
         let fm = FileManager.default
-        for suffix in ["", "-wal", "-shm"] {
-            try? fm.removeItem(at: URL(fileURLWithPath: url.path + suffix))
+        let dir = url.deletingLastPathComponent()
+        let name = url.lastPathComponent
+        let siblings = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        for item in siblings where item.lastPathComponent.hasPrefix(name)
+            && item.pathExtension != "broken" {
+            let dest = item.appendingPathExtension("broken")
+            try? fm.removeItem(at: dest)
+            try? fm.moveItem(at: item, to: dest)
         }
     }
 

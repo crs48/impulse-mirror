@@ -26,7 +26,7 @@ enum DigestDocument {
         // between the Numbers block and the reach log.
         if let history = digest.history, !history.isEmpty {
             doc += "\n## History\n"
-            doc += "| week of | reaches | opened | top app |\n|---|---|---|---|\n"
+            doc += "| week of | reaches | top app |\n|---|---|---|\n"
             doc += history.map { "| \($0) |" }.joined(separator: "\n") + "\n"
         }
         if let past = digest.pastReviews, !past.isEmpty {
@@ -37,7 +37,7 @@ enum DigestDocument {
 
         if let log = digest.reachLog, !log.isEmpty {
             doc += "\n## Reach log\n"
-            doc += "| day | time | app | reason | outcome |\n|---|---|---|---|---|\n"
+            doc += "| day | time | app | words |\n|---|---|---|---|\n"
             doc += log.prefix(maxLogRows).map { "| \($0) |" }.joined(separator: "\n")
             if log.count > maxLogRows {
                 doc += "\n\n...and \(log.count - maxLogRows) more reaches not shown."
@@ -71,7 +71,6 @@ enum DigestDocument {
         case .topApp:     return "topApp: \(entry.app ?? "?")"
         case .clock:      return "clock: peak hour \(entry.peakHour ?? 0)"
         case .ownWords:   return "ownWords: their best verbatim line"
-        case .walkedAway: return "walkedAway: \(entry.numbers.first ?? 0) reaches ended without opening"
         case .archetype:  return "archetype: the label for the week"
         }
     }

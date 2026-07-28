@@ -1,9 +1,9 @@
 import Foundation
 
 /// Which reflection sessions earn a transcript slot in the digest (0041):
-/// substantive first, capped hard, sensitive never. Deterministic, so the
-/// same week always renders the same document. Operates on plain values so
-/// tests need no SwiftData.
+/// substantive first, capped hard. Deterministic, so the same week always
+/// renders the same document. Operates on plain values so tests need no
+/// SwiftData. (The sensitive-turn filter left with the flag — 0054 went flat.)
 enum ReflectionSelector {
     static let maxSessions = 8
     static let maxPerApp = 3
@@ -20,12 +20,12 @@ enum ReflectionSelector {
         var appName: String
         var startedAt: Date
         var isCountedReach: Bool
-        /// (isUser, text, isSensitive, isProbe) in chronological order.
-        var turns: [(isUser: Bool, text: String, isSensitive: Bool, isProbe: Bool)]
+        /// (isUser, text, isProbe) in chronological order.
+        var turns: [(isUser: Bool, text: String, isProbe: Bool)]
     }
 
-    /// A session is substantive when the user actually said something in
-    /// their own words, not just tapped chips.
+    /// A session is substantive when the user actually said something —
+    /// more than a couple of words.
     static func isSubstantive(_ thread: Thread) -> Bool {
         thread.turns.contains { $0.isUser && !$0.isProbe && $0.text.count > 12 }
     }
@@ -35,7 +35,6 @@ enum ReflectionSelector {
         var kept: [Thread] = []
         let candidates = threads
             .filter(\.isCountedReach)
-            .filter { !$0.turns.contains(where: \.isSensitive) }
             .filter(isSubstantive)
             .sorted { userTextLength($0) > userTextLength($1) }
         for thread in candidates {

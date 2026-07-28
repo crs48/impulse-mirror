@@ -72,6 +72,7 @@ struct TrackedAppsView: View {
                              onDone: { setupTarget = nil },
                              onUntrack: {
                                  target.isTracked = false
+                                 Target.pruneResidue(for: target.id)
                                  ctx.saveRecordingFailure()
                                  setupTarget = nil
                              })
@@ -163,6 +164,7 @@ struct TrackedAppsView: View {
     private func untrack(_ row: Row) {
         guard let t = row.target else { return }
         t.isTracked = false
+        Target.pruneResidue(for: t.id)
         ctx.saveRecordingFailure()
     }
 }

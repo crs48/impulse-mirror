@@ -1,54 +1,44 @@
 # Attention Mirror
 
-> Working title. An iOS app that interposes a moment of reflection between you
-> and the apps you open on autopilot — and then mirrors your own attention back
-> to you.
+> Working title. An iOS (and macOS) app that interposes a moment of reflection
+> between you and the apps you open on autopilot — and then mirrors your own
+> attention back to you.
 
 ## What it is
 
-When you go to open a "target" app (Instagram, X, YouTube, …), Attention Mirror
-appears first and asks a short, introspective question:
+When you go to open a tracked app (Instagram, X, YouTube, …) or site, Attention
+Mirror appears first and asks one question:
 
-> **Why are you opening this?** _Bored · Looking something up · Just a habit · …_
+> **Why are you reaching for Instagram?**
 
-Then you either **Open** the app or tap **Never mind** — and Attention Mirror
-records that decision.
+You answer in your own words — type, or hold to speak (transcribed on-device,
+audio deleted after) — or you skip. Then you carry on. It is **deliberately
+non-blocking**: no countdown timers, no lockouts, nothing that delays you from
+doing what you want. The only intervention is the question.
 
-It is **deliberately non-blocking**: no countdown timers, no lockouts, nothing
-that delays you from doing what you want. The only intervention is the question.
+The **mirror** reflects your patterns back: reaches per day, the hours of the
+day you reach most, and your own recent words. Once a week, a private
+**wrapped-style review** deals a small deck of cards about your week — an
+essay, your top app, your peak hour, one of your own quotes, and an archetype.
 
-The **mirror** reflects your patterns back to you: per-app reason breakdowns and
-opened-vs-backed-out counts, so you get honest feedback on your own attention —
-_"I usually open Instagram because I'm bored."_
+The data model is exactly three things: **reaches** (each distinct attempt to
+use a tracked app), **reasons** (your words, free text, never categorized),
+and **times**. Whether you went on to open the app, how long you stayed,
+which "reason category" you fit — deliberately not measured (doc 0054).
 
 ## Status
 
-✅ **Prototype v0 built.** A working SwiftUI + SwiftData iOS app implementing the
-core loop end to end: add target apps → reflect before opening → deep-link back →
-log every attempt → see your mirror. Built to
-**[docs/explorations/0009 — MVP Build Spec](docs/explorations/0009_%5Bx%5D_MVP_BUILD_SPEC.md)**;
-compiles clean for the iOS Simulator, and the list / empty-state / reflection
-screens are verified.
+**Prototype v0**, two developers, on-device first. The core loop works end to
+end on a device: add target apps → a Shortcuts automation fires when one opens
+→ reflect (or skip) → carry on → see your mirror. Safari sites intercept via a
+Web Extension; the Mac variant intercepts via an activation observer with a
+floating panel.
 
-⏳ **One step needs a physical device.** The full magic-moment loop (a Shortcuts
-automation firing when you open Instagram → our App Intent → `openURL` back) can't
-run in the Simulator. Install on an iPhone, create the automation via the in-app
-**Set up automation** screen, and confirm the loop.
-
-Beyond the core loop, the app now also implements (on-device, no backend):
-the **git-open-log heatmap + per-reason sparklines**, **inline custom reasons**
-with on-device canonical tagging, **quick-mode multi-app setup** + a cooldown
-loop-guard, the **"sit with it"** timer, a **paywall + Pro-lapse** scaffold,
-**archetypes + an "Apps in Review" share carousel**, **sensitive apps** (Face ID +
-wipe), an **in-app mindful browser** for websites, **mid-session check-ins**,
-**audio + text journaling** with on-device transcription, **research consent +
-surveys**, and **reason packs** (import/export). See each exploration's
-"Implemented" banner for status.
-
-Still **deferred** (need entitlements / backends / a device): Family Controls &
-Safari/Network-Extension gating, RevenueCat billing, CloudKit aggregation, the
-research blog backend, DeviceActivity usage-thresholds, HealthKit, and video
-journaling.
+**Needs a physical device**: the Shortcuts automation loop can't run in the
+Simulator. Install on an iPhone, then for each app follow the in-app setup
+screen (Shortcuts → Automation → *When [app] Is Opened* → run **Reflect Before
+Opening** → *Ask Before Running* off). The screen flips to "✓ working" once it
+fires.
 
 ## Build & run
 
@@ -89,13 +79,12 @@ $EDITOR Signing.local.xcconfig    # set DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / AP
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
   Capabilities** with automatic signing usually creates it on **Try Again**; if
   not, register it at developer.apple.com ▸ Identifiers ▸ **App Groups**, then
-  regenerate. The three App-Group targets (app, Share, WebExtension) pick it up
+  regenerate. The App-Group targets (app, Share, WebExtension) pick it up
   automatically once it exists.
 
 Nothing you build ever reaches git: `Signing.local.xcconfig` and the generated
 `*.entitlements` are git-ignored, so you and your collaborator never overwrite
-each other. Always regenerate with **`scripts/gen.sh`**, not bare
-`xcodegen generate`. Full rationale:
+each other. Full rationale:
 [docs/explorations/0036](docs/explorations/0036_%5B_%5D_PER_DEVELOPER_SIGNING_WITHOUT_A_SHARED_TEAM.md).
 
 **Reset to a clean state** (stale build errors, switching identities):
@@ -113,29 +102,24 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
 ```
 
-- **iOS 17.0+.** Liquid Glass lights up on iOS 26; older versions fall back to
-  system materials.
-- **On device:** run on an iPhone, then for each app open the **Set up
-  automation** screen and follow the steps (Shortcuts → Automation → _When [app]
-  Is Opened_ → add the **Reflect Before Opening** action → set its app → _Ask
-  Before Running_ off). The screen flips to "✓ working" once it fires.
+- **iOS 17.0+ / macOS 14.0+.** Liquid Glass lights up on iOS 26; older versions
+  fall back to system materials.
 - **Debug:** launch with `-previewFirstReflection` to open the reflection screen
   directly in the Simulator (no automation needed).
 
 ## What's in v0
 
-| Area | Implemented (on-device) | Deferred (why) |
-|---|---|---|
-| Interception | Shortcuts + App Intent, quick-mode multi-app + cooldown | Family Controls shield (entitlement) |
-| Surfaces | apps + **in-app mindful browser** for sites | Safari/Network-Extension gating (entitlement) |
-| Reasons | inline custom reasons, on-device canonical tagging, **reason packs** (import/export) | branching-graph builder, CloudKit gallery |
-| Sampling | launch-time + **mid-session check-ins** (notifications, skip, packs) | DeviceActivity thresholds, HealthKit (entitlement/device) |
-| Visuals | two-zone, Liquid-Glass-aware controls, **heatmap + sparklines**, **"sit with it" timer** | — |
-| Payments | **paywall + Pro gating + Pro-lapse** (local toggle) | RevenueCat billing (account) |
-| Sharing | **archetypes + "Apps in Review" carousel** (ImageRenderer) | anonymous aggregation, App Clip (backend) |
-| Privacy | **sensitive apps** (Face ID + wipe), local-first, no trackers | — |
-| Journaling | **text + audio** with on-device transcription | video, theme extraction |
-| Research | opt-in **consent + surveys** (de-identified) | blog/backend, telemetry |
+Three pillars, and nothing outside them (doc 0054):
+
+| Pillar | What's there |
+|---|---|
+| **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; Safari Web Extension interstitial for tracked sites (+ share-sheet "Track in Attention Mirror"); macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt |
+| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; full JSON export |
+| **Settings** | Tracked apps and sites; setup guides; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, review, and export); Diagnostics & Data consent toggles; bug reporting |
+
+Deliberately parked, with the seams in place: the paid AI review writer (the
+entitlement desk in `server/` is built and tested but has no purchase flow),
+and onboarding (built, currently disabled at the entry point).
 
 ## How it works
 
@@ -145,36 +129,47 @@ interception uses **Shortcuts automations + App Intents** — the same approach 
 
 1. A per-app Shortcuts automation (_"When Instagram opens"_) runs the
    `ReflectBeforeOpeningIntent` App Intent, which foregrounds Attention Mirror.
-2. Attention Mirror shows the two-zone reflection (glanceable trend on top,
-   reason buttons + Open/Never-mind in the thumb zone).
-3. On **Open**, it deep-links you back to the target app (`instagram://`); on
-   **Never mind**, it doesn't. Either way the attempt is logged on-device.
+2. Attention Mirror asks why, in your own words — type or speak, or skip.
+3. On **Open**, it deep-links you back to the target app; on **put it down**, it
+   doesn't. Either way the *reach* is logged on-device — what you did after is
+   yours, not data.
 
 This was chosen over Apple's Screen Time / Family Controls shield because the
 shield can only render a title, two buttons, and no charts — it can't host the
 reflective experience that _is_ the product. The design is grounded in the
-[PNAS study of one sec](https://www.pnas.org/doi/10.1073/pnas.2213114120), which
-found ~57% fewer app opens — with the **dismiss option** and **self-monitoring**
-doing the heavy lifting.
+[PNAS study of one sec](https://www.pnas.org/doi/10.1073/pnas.2213114120): the
+**dismiss option** and **self-monitoring** did the heavy lifting there, and
+those are the two things this app is built from.
+
+## Data model
+
+Three SwiftData models, one counting rule (see `CLAUDE.md` before touching):
+
+- **`Reach`** — one row per distinct attempt to use a tracked app, bounded by
+  the cooldown window. Carries `at` (time), `surface` (how it fired, a typed
+  vocabulary), `intercepted`, `reflection` (your words), `inputMethod`.
+- **`Target`** / **`WebTarget`** — a tracked app / site, with `trackedSince`.
+
+Counting rule: every reach counts except `manual` ones — a reflection you
+start yourself from the mirror is journaling, not a reach. Schema changes
+migrate via the versioned plan in `Model/SchemaHistory.swift`; a pre-0054
+store upgrades in place.
 
 ## Tech stack (v0)
 
-- **SwiftUI** — reflection, targets, mirror, onboarding
-- **SwiftData** — on-device, local-first storage (no account, no server)
+- **SwiftUI** — reflection, targets, mirror, review, settings
+- **SwiftData** — on-device, local-first storage (no account), versioned migrations
 - **App Intents** — the Shortcuts-driven interception entry point
-- **Swift Charts** — the mirror's reason breakdown
+- **Swift Charts** — the mirror's reach charts
+- **Safari Web Extension** — the site interstitial (shared JS with the Mac's Chromium bridge)
 - **XcodeGen** — project generated from `project.yml`
-- iOS 17.0+ (Liquid Glass on 26 via a material-fallback `GlassControl`)
-
-The data models carry unused seam fields (`isSensitive`, `isPro`,
-`Reason.parentReasonId`/`canonicalKey`, `Attempt.surface`) and an
-`Entitlements.isPro` stub so the deferred features attach later without rebuilds.
+- iOS 17.0+ / macOS 14.0+ (Liquid Glass on 26 via a material-fallback `GlassControl`)
 
 ## Privacy
 
-Local-first by design: **what you write stays on your device** — no account, and
-your reflections, reasons, and journal entries are never transmitted. Export your
-attempts to JSON from the home screen's **Export data** button.
+Local-first by design: **what you write stays on your device** — no account,
+and your reflections are never transmitted. Export everything as JSON from the
+home screen's **Export data** button (behind Face ID when the lock is on).
 
 Three things the app *can* send, each with its own switch in **Settings →
 Diagnostics & Data** (0052):
@@ -183,7 +178,7 @@ Diagnostics & Data** (0052):
 |---|---|---|
 | Crash and error reports | on | What broke and where, plus a fixed list of internal failure codes |
 | Anonymous usage counts | on | Counts of fixed event names — never free text |
-| Research tally | **off** | One weekly tally: app code + reason code + hour, with **no identifier at all** |
+| Research tally | **off** | One weekly tally: app code × hour × reach count, with **no identifier at all** |
 
 None of them ever carries a word you wrote. Full detail — including what
 withdrawing consent can and cannot do — is in
@@ -258,7 +253,6 @@ signal → GitHub issue → reproduce → fix → regression test → app-ci.yml
 A clean black-and-white marketing site lives in [`site/`](site) (Astro 5 +
 Tailwind v4 + a Base UI island), auto-deployed to **GitHub Pages** on push to
 `main` via [`.github/workflows/deploy-site.yml`](.github/workflows/deploy-site.yml).
-Built spec: [docs/explorations/0010](docs/explorations/0010_%5Bx%5D_LANDING_PAGE_AND_GITHUB_PAGES.md).
 
 ```sh
 cd site
@@ -279,17 +273,26 @@ uses no analytics, trackers, or third-party CDNs (fonts are self-hosted).
 
 ```
 AttentionMirror/
-  App/           # @main, deep-link router, reflection presentation
-  Model/         # SwiftData: Target, Reason, Attempt, seed data
-  Core/          # shared container, entitlements stub, scheme registry, export
-  Intents/       # App Intent + entity/query (Shortcuts interception)
-  Reflection/    # two-zone reflection screen + router
-  Targets/       # targets list, add target, automation setup
-  Mirror/        # Swift Charts dashboard + stats helpers
-  DesignSystem/  # GlassControl (glass↔material), theme
+  App/           # @main, deep-link router
+  Model/         # SwiftData: Reach, Target, WebTarget + SchemaHistory (migrations)
+  Core/          # shared container, gate/guards, app lock, export, telemetry consent
+  Intents/       # App Intents + entity/query (Shortcuts interception)
+  Reflection/    # the intercept screens (app + web) + routers
+  Targets/       # home list, tracked apps/sites, pause
+  Mirror/        # per-app charts + the counting rule (MirrorStats)
+  Journal/       # reflections list, audio recorder, transcriber
+  Review/        # weekly digest, template writer, card composer, lint, DEBUG lab
+  Wrapped/       # the weekly review UI (cards, store, coordinator)
+  Web/           # App Group bridge shared with the Safari extension
+  Onboarding/    # built, currently disabled at the entry point
+  Help/          # setup guides, diagnostics & consent
+  DesignSystem/  # GlassControl (glass↔material), platform shims
+AttentionMirrorMac/      # macOS entry point, activation observer, panel
+AttentionMirrorShare/    # share-sheet "Track in Attention Mirror"
+AttentionMirrorWebExt/   # Safari Web Extension (interstitial, rules sync)
+server/          # entitlement desk (parked) + research corpus intake
 project.yml      # XcodeGen project definition
 site/            # Astro landing page (deploys to GitHub Pages)
-.github/workflows/   # GitHub Pages deploy
 docs/explorations/   # numbered, status-tracked design explorations
 .claude/             # Claude Code skills + config for this repo
 ```

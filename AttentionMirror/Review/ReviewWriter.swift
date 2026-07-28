@@ -108,11 +108,9 @@ extension TemplateWriter {
             case .topApp:
                 let top = digest.apps[0]
                 // The face already shows the app and the big reach count;
-                // the caption carries the rest of the story.
-                var caption = "\(top.opens) of them ended in an open."
-                if let comparison = top.comparison {
-                    caption = "\(comparison.capitalizedFirst). " + caption
-                }
+                // the caption carries the comparison when there is one.
+                let caption = top.comparison.map { "\($0.capitalizedFirst)." }
+                    ?? "Your most-reached app this week."
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "Main character", caption: caption)
             case .clock:
@@ -125,10 +123,6 @@ extension TemplateWriter {
                                 title: "In your own words",
                                 caption: quotableLine(from: digest)
                                     ?? "A week of answers, spoken out loud. They are all still yours.")
-            case .walkedAway:
-                return CardCopy(kind: entry.kind.rawValue,
-                                title: "Walked away",
-                                caption: "Reached, then turned around at the door. Out of \(digest.totalReaches) reaches this week, that is not nothing.")
             case .archetype:
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: CardComposer.archetype(for: digest).rawValue,
@@ -144,7 +138,7 @@ extension TemplateWriter {
     /// and the offline deck preview exercises the structured rendering.
     private static func essay(for digest: WeeklyDigest) -> String {
         let appCount = digest.apps.count
-        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times."]
+        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week."]
         lines += digest.apps.prefix(3).map { app in
             "- \(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
         }

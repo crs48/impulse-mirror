@@ -30,7 +30,7 @@ struct ReflectAllAppsIntent: AppIntent, PlatformContinuableIntent {
         // all-apps open can't know which app, so its Reach has no target.
         switch InterceptionGate.decideAnyApp() {
         case .silent(let reason):
-            await SilentOpen.record(reason, targetId: nil, surface: "appIntentAllApps")
+            await SilentOpen.record(reason, targetId: nil, surface: Surface.appIntentAllApps.rawValue)
             return .result()
         case .present:
             try await escalateToForeground()

@@ -19,10 +19,6 @@ final class ReviewTests: XCTestCase {
         for name in ["freeform-week", "freeform-terse-week",
                      "freeform-essay-week", "freeform-scattered-week"] {
             let digest = try DigestFixtures.load(name)
-            for app in digest.apps {
-                XCTAssertNil(app.topReason,
-                             "\(name): the taxonomy is gone; there is no canonical reason to aggregate")
-            }
             XCTAssertFalse((digest.reachLog ?? []).isEmpty, name)
             XCTAssertFalse((digest.reflections ?? []).isEmpty, name)
             for block in digest.reflections ?? [] {
@@ -61,7 +57,6 @@ final class ReviewTests: XCTestCase {
             XCTAssertEqual(digest.hourHistogram.count, 24, name)
             XCTAssertFalse(digest.apps.isEmpty, name)
             for app in digest.apps {
-                XCTAssertLessThanOrEqual(app.opens, app.reaches, "\(name)/\(app.app)")
                 if digest.firstWeek {
                     XCTAssertNil(app.comparison,
                                  "\(name)/\(app.app): a first week has no prior to compare against")
@@ -87,7 +82,7 @@ final class ReviewTests: XCTestCase {
                                          "\(name): the log never claims more reaches than the digest counts")
                 for row in log {
                     let cols = row.components(separatedBy: " | ")
-                    XCTAssertEqual(cols.count, 5, "\(name): row shape day|time|app|reason|outcome: \(row)")
+                    XCTAssertEqual(cols.count, 4, "\(name): row shape day|time|app|words: \(row)")
                     XCTAssertTrue(appNames.contains(cols[2]),
                                   "\(name): log app \(cols[2]) must exist in apps")
                 }
@@ -155,18 +150,18 @@ final class ReviewTests: XCTestCase {
         }
     }
 
-    func testChipOnlyWeekRendersWithoutReflections() throws {
-        let digest = try DigestFixtures.load("chip-only-week")
+    func testShortAnswersWeekRendersWithoutReflections() throws {
+        let digest = try DigestFixtures.load("short-answers-week")
         XCTAssertNil(digest.reflections)
         let doc = DigestDocument.render(digest)
         XCTAssertTrue(doc.contains("## Reach log"))
         XCTAssertFalse(doc.contains("## Reflections"),
-                       "a chip-only week carries a log and no transcripts, and that is fine")
+                       "a week of one-word answers carries a log and no transcripts, and that is fine")
     }
 
     func testLogRowCapAddsLintableRemainder() throws {
         var digest = try DigestFixtures.load("big-change")
-        digest.reachLog = (0..<300).map { "Mon | 9:00pm | Instagram | bored | opened (\($0))" }
+        digest.reachLog = (0..<300).map { "Mon | 9:00pm | Instagram | bored (\($0))" }
         let doc = DigestDocument.render(digest)
         XCTAssertTrue(doc.contains("...and 50 more reaches not shown."))
         XCTAssertTrue(digest.allNumerals.contains("50"),
@@ -175,7 +170,7 @@ final class ReviewTests: XCTestCase {
 
     func testQualitativeLayerNumeralsEnterTheAllowedSet() throws {
         let digest = try DigestFixtures.load("heavy-week")
-        // "41s of deciding" lives only in a log row; "quarterly" thread times only in reflections.
+        // Per-layer numerals (log rows, reflection thread times) must all enter the allowed set.
         XCTAssertTrue(digest.allNumerals.contains("41"))
         for row in digest.reachLog ?? [] {
             for numeral in row.numerals {
@@ -192,24 +187,22 @@ final class ReviewTests: XCTestCase {
     // MARK: - Reflection selection (0041)
 
     private func thread(app: String, at: Date = Date(), counted: Bool = true,
-                        sensitive: Bool = false,
                         userText: String = "honestly avoiding the report") -> ReflectionSelector.Thread {
         .init(appName: app, startedAt: at, isCountedReach: counted, turns: [
-            (isUser: false, text: "Why are you opening this?", isSensitive: sensitive, isProbe: false),
-            (isUser: true, text: userText, isSensitive: sensitive, isProbe: false),
+            (isUser: false, text: "Why are you opening this?", isProbe: false),
+            (isUser: true, text: userText, isProbe: false),
         ])
     }
 
-    func testSelectorExcludesSensitiveAndUncountedAndChipOnly() {
+    func testSelectorExcludesUncountedAndChipOnly() {
         let threads = [
             thread(app: "Instagram"),
-            thread(app: "Secret", sensitive: true),
             thread(app: "Reddit", counted: false),
             thread(app: "X", userText: "bored"),   // chip-length, not substantive
         ]
         let kept = ReflectionSelector.select(threads)
         XCTAssertEqual(kept.map(\.appName), ["Instagram"],
-                       "sensitive turns, uncounted reaches and chip-only sessions never ship")
+                       "uncounted reaches and one-word sessions never ship")
     }
 
     func testSelectorCapsSessionsAndPerApp() {
@@ -230,7 +223,7 @@ final class ReviewTests: XCTestCase {
         let essay = String(repeating: "and then I kept scrolling ", count: 40)   // ~1,040 chars
         let marathon = String(repeating: "x", count: 3_000)
         var t = thread(app: "Reddit", userText: essay)
-        t.turns.append((isUser: true, text: marathon, isSensitive: false, isProbe: false))
+        t.turns.append((isUser: true, text: marathon, isProbe: false))
         let block = ReflectionSelector.renderBlock(t)
         XCTAssertTrue(block.contains(essay.trimmingCharacters(in: .whitespaces)),
                       "a real spoken essay survives rendering untrimmed")

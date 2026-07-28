@@ -81,13 +81,49 @@ final class ReviewStore {
         directory.appendingPathComponent("\(weekEnding).json")
     }
 
+    /// True when the week exists on disk at all, decodable or not. The
+    /// generation guard uses this instead of `review(for:) != nil` so a file
+    /// that failed to READ or DECODE is never regenerated over (0054 review,
+    /// pass 2 — the latch alone protected that only until defaults were lost).
+    func weekExists(_ weekEnding: String) -> Bool {
+        review(for: weekEnding) != nil
+            || FileManager.default.fileExists(atPath: url(for: weekEnding).path)
+    }
+
     private func load() {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil)) ?? []
         reviews = files
             .filter { $0.pathExtension == "json" }
-            .compactMap { try? JSONDecoder().decode(StoredReview.self,
-                                                    from: Data(contentsOf: $0)) }
+            .compactMap { url -> StoredReview? in
+                // A failed READ keeps the file: transient I/O (data protection
+                // during a background wake, a restore in flight) must never cost
+                // the history. A read that fails to DECODE is skipped, not
+                // deleted (a downgrade should not eat newer files).
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                // But a PRE-0054 artifact is deleted outright (Ananta: no
+                // remnants — the opens era does not get preserved, quoted, or
+                // rendered anywhere). The quote-delimited tokens are the tell:
+                // the `"opens"` digest key and the `"walkedAway"` card kind
+                // appear in every pre-0054 file and are written by nothing
+                // since — and neither byte sequence can occur inside a JSON
+                // string value, where quotes are escaped.
+                if data.range(of: Data("\"opens\"".utf8)) != nil
+                    || data.range(of: Data("\"walkedAway\"".utf8)) != nil {
+                    try? FileManager.default.removeItem(at: url)
+                    // Unlatch the purged week (0054 audit): its reaches survived
+                    // migration, so an honest 0054-era review can be generated in
+                    // its place — otherwise the week reads as "not enough logged".
+                    let week = url.deletingPathExtension().lastPathComponent
+                    if UserDefaults.standard.string(
+                        forKey: WeeklyReviewCoordinator.consideredKey) == week {
+                        UserDefaults.standard.removeObject(
+                            forKey: WeeklyReviewCoordinator.consideredKey)
+                    }
+                    return nil
+                }
+                return try? JSONDecoder().decode(StoredReview.self, from: data)
+            }
             .sorted { $0.weekEnding > $1.weekEnding }
     }
 

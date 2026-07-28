@@ -7,19 +7,12 @@ import SwiftData
 enum MirrorStats {
 
     /// **The one counting boundary.** Every `Reach` row is a reach — except a `manual`
-    /// one (started from the mirror, not by reaching), which counts only if it ended in
-    /// an open (the user continued on to the app). Paused reaches carry a coincident
-    /// open and are non-manual, so they count (0045).
+    /// one: a reflection the user started deliberately from the mirror is journaling,
+    /// not a reach for the app, so it never counts (0054; the old rule leaned on
+    /// opens, a metric this product no longer tracks).
     @MainActor
     static func reaches(_ all: [Reach]) -> [Reach] {
-        all.filter { $0.surface != Surface.manual || !$0.opens.isEmpty }
-    }
-
-    /// Confirmed opens — every actual foreground event across these reaches (0045).
-    /// Multiple per reach when the app was re-opened inside the cooldown window.
-    @MainActor
-    static func opens(_ all: [Reach]) -> [Open] {
-        all.flatMap { $0.opens }
+        all.filter { $0.surface != Surface.manual.rawValue }
     }
 
     // MARK: - Shapes

@@ -7,24 +7,20 @@
     {
       "app": "Instagram",
       "reaches": 7,
-      "opens": 5,
       "comparison": "7 reaches, down from 18 last week",
-      "topReason": "bored",
       "peakHour": 21
     },
     {
       "app": "Reddit",
       "reaches": 4,
-      "opens": 2,
       "comparison": "4 reaches, down from 11 last week",
-      "topReason": "checking",
       "peakHour": 13
     }
   ],
   "findings": [
     {
-      "kind": "resistRate",
-      "sentence": "You put the phone down on 2 of your 4 Reddit reaches.",
+      "kind": "volume",
+      "sentence": "You reached for Reddit only 4 times this week, 2 of them on Sunday.",
       "n": 4
     },
     {
@@ -60,17 +56,17 @@
     0
   ],
   "reachLog": [
-    "Tue | 9:02pm | Instagram | bored | opened",
-    "Wed | 1:14pm | Reddit | checking | walked away",
-    "Wed | 8:44pm | Instagram | bored | opened",
-    "Thu | 9:30pm | Instagram | bored | walked away",
-    "Fri | 1:05pm | Reddit | checking | opened",
-    "Fri | 10:18pm | Instagram | bored | opened",
-    "Sat | 2:26pm | Reddit | checking | walked away",
-    "Sat | 9:51pm | Instagram | bored | opened",
-    "Sun | 8:03pm | Instagram | just a habit | opened",
-    "Sun | 9:12pm | Instagram | bored | opened",
-    "Sun | 9:40pm | Reddit | checking | opened"
+    "Tue | 9:02pm | Instagram | bored",
+    "Wed | 1:14pm | Reddit | checking",
+    "Wed | 8:44pm | Instagram | bored",
+    "Thu | 9:30pm | Instagram | bored",
+    "Fri | 1:05pm | Reddit | checking",
+    "Fri | 10:18pm | Instagram | bored",
+    "Sat | 2:26pm | Reddit | checking",
+    "Sat | 9:51pm | Instagram | bored",
+    "Sun | 8:03pm | Instagram | just a habit",
+    "Sun | 9:12pm | Instagram | bored",
+    "Sun | 9:40pm | Reddit | checking"
   ],
   "reflections": [
     "### Instagram, Thu 9:30pm\nQ: Why are you opening this?\nA: bored but honestly I was outside all day, feels different this week\nQ: Different how?\nA: like I want the phone less. weird"

@@ -13,13 +13,13 @@ final class ReflectionRouter {
     var pending: PendingReflection?
 
     /// Per-app: the action knew its app.
-    func begin(targetId: UUID, startedAt: Date = Date(), surface: String = "appIntent") {
+    func begin(targetId: UUID, startedAt: Date = Date(), surface: String = Surface.appIntent.rawValue) {
         pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
     /// All-apps action (0031): one automation for many apps — ask which app was opened,
     /// then reflect for it.
-    func beginAskApp(startedAt: Date = Date(), surface: String = "appIntentAllApps") {
+    func beginAskApp(startedAt: Date = Date(), surface: String = Surface.appIntentAllApps.rawValue) {
         pending = PendingReflection(kind: .askApp, startedAt: startedAt, surface: surface)
     }
 
@@ -33,7 +33,7 @@ final class ReflectionRouter {
     /// Safari interstitial. `returnURL` is the page they were opening, so
     /// "continue" can hand them back to Safari exactly where they left.
     func beginWeb(targetId: UUID, returnURL: URL? = nil,
-                  startedAt: Date = Date(), surface: String = "safariExt") {
+                  startedAt: Date = Date(), surface: String = Surface.safariExt.rawValue) {
         pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
                                     startedAt: startedAt, surface: surface)
     }

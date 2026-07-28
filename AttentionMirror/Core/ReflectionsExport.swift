@@ -2,20 +2,18 @@ import Foundation
 import SwiftData
 
 /// Exports the user's reflections as JSON for the share sheet — local-first: your
-/// data is yours (0009, reworked 0045). Reflection-centric: one row per `Reach` that
-/// carries words, read straight off the reach (which app, how it was triggered, how
-/// many times it opened). The onboarding demo is never exported; sensitive entries
-/// keep their metadata but not their text.
+/// data is yours (0009, reworked 0045, slimmed 0054). Reflection-centric: one row per
+/// `Reach` that carries words, read straight off the reach (which app, how it was
+/// triggered). Demo surfaces are never exported. Every reflection exports in full;
+/// when the flat app lock is on, the export button authenticates first (0054).
 enum ReflectionsExport {
     struct Reflection: Codable {
         let timestamp: Date        // when the reach happened
         let app: String
-        let text: String?          // the words; null for sensitive entries
+        let text: String?          // the words; null when the reflection was empty
         let inputMethod: String?   // "typed" | "spoken" | "mixed" | null
         let wordCount: Int
-        let opens: Int             // how many times the app actually foregrounded
         let trigger: String        // human-readable provenance (see triggerName)
-        let isSensitive: Bool
         let id: String             // stable across exports (the reach id)
     }
 
@@ -25,6 +23,17 @@ enum ReflectionsExport {
         let reflections: [Reflection]
     }
 
+    private static var exportURL: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("attention-mirror-export.json")
+    }
+
+    /// Remove the exported file once the share sheet closes (0054 review): the
+    /// full-text JSON should not outlive its Face ID gated moment in tmp.
+    static func cleanup() {
+        try? FileManager.default.removeItem(at: exportURL)
+    }
+
     @MainActor
     static func write(ctx: ModelContext) -> URL? {
         let reaches = (try? ctx.fetch(FetchDescriptor<Reach>(
@@ -32,43 +41,51 @@ enum ReflectionsExport {
             sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
 
         let rows: [Reflection] = reaches.compactMap { r in
-            if r.surface == "onboardingDemo" { return nil }   // never export the demo
+            // Never export the demo surfaces — neither onboarding's fake intercept,
+            // DEBUG seed data, nor preview runs read as genuine entries (0054;
+            // aligned with the corpus's demo exclusion in pass 2).
+            if r.surfaceKind == .onboardingDemo || r.surfaceKind == .demoSeed
+                || r.surfaceKind == .preview { return nil }
 
             let words = (r.reflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return Reflection(
                 timestamp: r.at,
                 app: r.target?.displayName ?? r.webTarget?.displayName ?? "—",
-                text: r.isSensitive || words.isEmpty ? nil : words,
+                text: words.isEmpty ? nil : words,
                 inputMethod: r.inputMethod,
                 wordCount: words.isEmpty ? 0 : words.split(whereSeparator: \.isWhitespace).count,
-                opens: r.opens.count,
                 trigger: triggerName(r.surface),
-                isSensitive: r.isSensitive,
                 id: r.id.uuidString)
         }
 
-        let payload = Payload(schemaVersion: 3, exportedAt: Date(), reflections: rows)
+        // schemaVersion 5 (0054): `opens` is gone (not a metric we track), and so
+        // is `isSensitive` — sensitivity went flat, so rows carry full text and the
+        // share action itself sits behind the app lock.
+        let payload = Payload(schemaVersion: 5, exportedAt: Date(), reflections: rows)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(payload) else { return nil }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("attention-mirror-export.json")
+        let url = exportURL
         try? data.write(to: url)
         return url
     }
 
-    /// Human-readable stand-in for `Attempt.surface`, so the export reads plainly.
+    /// Human-readable rendering of `Reach.surface`, so the export reads plainly.
+    /// Exhaustive over the typed vocabulary (0054); an unknown string from an
+    /// older store falls through as itself rather than trapping.
     private static func triggerName(_ surface: String) -> String {
-        switch surface {
-        case "appIntent", "appIntentAllApps": return "reached for app"
-        case Surface.manual:                  return "self-started"
-        case "deepLink":                      return "deep link"
-        case "safariExt":                     return "website"
-        case "macAppOpen":                    return "app open"
-        case "preview":                       return "preview"
-        case "":                              return "unknown"
-        default:                              return surface
+        guard let kind = Surface(rawValue: surface) else {
+            return surface.isEmpty ? "unknown" : surface
+        }
+        switch kind {
+        case .appIntent, .appIntentAllApps: return "reached for app"
+        case .manual:                       return "self-started"
+        case .deepLink:                     return "deep link"
+        case .safariExt:                    return "website"
+        case .macAppOpen:                   return "app open"
+        case .preview:                      return "preview"
+        case .onboardingDemo, .demoSeed:    return "demo"   // filtered out above; belt and braces
         }
     }
 }

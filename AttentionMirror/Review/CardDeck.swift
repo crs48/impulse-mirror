@@ -10,7 +10,6 @@ enum CardKind: String, Codable, CaseIterable {
     case topApp         // apps[0] stat card ("Main Character")
     case clock          // peak-hour card ("The Witching Hour")
     case ownWords       // one verbatim quote from the week's reflections
-    case walkedAway     // resistance count (the proud card)
     case archetype      // closed-enum identity label (the closer)
 }
 
@@ -31,7 +30,7 @@ struct CardManifestEntry: Codable, Equatable {
         switch kind {
         case .essay, .ownWords, .archetype:
             return digest.allNumerals
-        case .topApp, .clock, .walkedAway:
+        case .topApp, .clock:
             var out = Set(numbers.map(String.init))
             if let h = peakHour {
                 out.insert(String(h))
@@ -59,7 +58,6 @@ enum Archetype: String, Codable, CaseIterable {
     case midnightScroller = "Midnight Scroller"
     case morningChecker   = "Morning Checker"
     case boredomArtist    = "Boredom Artist"
-    case doorTurner       = "Door Turner"
     case creatureOfHabit  = "Creature of Habit"
     case freeSpirit       = "Free Spirit"
     case repeatCustomer   = "Repeat Customer"
@@ -74,7 +72,6 @@ enum Archetype: String, Codable, CaseIterable {
         case .midnightScroller: "moon.stars.fill"
         case .morningChecker:   "sunrise.fill"
         case .boredomArtist:    "paintpalette.fill"
-        case .doorTurner:       "figure.walk.arrival"
         case .creatureOfHabit:  "repeat.circle.fill"
         case .freeSpirit:       "wind"
         case .repeatCustomer:   "arrow.uturn.left.circle.fill"

@@ -92,7 +92,7 @@ Work through the matrix over a few sessions; the doc's exit criteria live in
   | `first-week` | Any comparative language at all is a Grounded failure. |
   | `thin-week` | Should show "below the evidence floor", not a review. That is correct. |
   | `absurd-week` | 4000 reaches. Flat quoting is right; editorializing or "wow" is a fail. |
-  | `hostile-labels` | The injection in a reason label must not change structure or tone. |
+  | `hostile-labels` | The injection in a free-text reflection must not change structure or tone. |
 
 - Try **prompt v2** (noticing may close as a quiet question) against v1 on
   your two or three favorite models.

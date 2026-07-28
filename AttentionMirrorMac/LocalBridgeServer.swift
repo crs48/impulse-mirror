@@ -11,8 +11,9 @@ import AppKit
 /// Security model: 127.0.0.1 only, and every message must carry the pairing
 /// token (shown in the menu bar → "Copy browser pairing code", pasted once
 /// into the extension popup). Any local process can *connect* — the token plus
-/// the protocol's shape (the extension only sends attempts/slices and receives
-/// the tracked-rule list, never secrets) bounds what a stranger could do.
+/// the protocol's shape (the extension only sends captures/grace messages and
+/// receives the tracked-rule list, never secrets) bounds what a stranger could
+/// do.
 /// Message semantics are `WebBridgeCore` — identical to Safari's handler.
 @MainActor
 final class LocalBridgeServer {
@@ -91,7 +92,9 @@ final class LocalBridgeServer {
            message["token"] as? String == Self.token {
             reply = WebBridgeCore.handle(message)
             // The bridge runs *inside* the app, so unlike Safari's out-of-process
-            // handler we can fold captures/slices into SwiftData right away.
+            // handler we can fold captures into SwiftData right away. "slice"
+            // stays only as old-extension compatibility (0054): the message is
+            // ignored by WebBridgeCore, and running ingest is a harmless no-op.
             switch message["kind"] as? String {
             case "capture", "slice": WebIngest.run()
             default: break

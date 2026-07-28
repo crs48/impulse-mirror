@@ -61,7 +61,7 @@
       const reply = await browser.runtime.sendMessage({ kind: "ping" }).catch(() => null);
       if (reply && reply.ok) {
         pairing.classList.add("hidden");
-        show("Connected — tracked sites and attempts now sync with the Mac app.");
+        show("Connected — tracked sites now sync with the Mac app.");
         browser.runtime.sendMessage({ kind: "repull" }).catch(() => null);
       } else {
         show("Couldn't reach the Mac app. Is Attention Mirror running?");

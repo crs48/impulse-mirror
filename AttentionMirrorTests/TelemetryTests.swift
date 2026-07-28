@@ -80,14 +80,6 @@ final class TelemetryTests: XCTestCase {
                       "SchemeRegistry apps with no AppCode case: \(missing)")
     }
 
-    func testEveryCanonicalReasonHasAReasonCode() {
-        let missing = CanonicalReason.catalog
-            .map(\.key)
-            .filter { ReasonCode(rawValue: $0) == nil }
-        XCTAssertTrue(missing.isEmpty,
-                      "CanonicalReason keys with no ReasonCode case: \(missing)")
-    }
-
     func testAppCodeNormalizesTheRegistrysDisplayNames() {
         XCTAssertEqual(AppCode(displayName: "Apple News"), .applenews)
         XCTAssertEqual(AppCode(displayName: "Disney+"), .disney)
@@ -103,45 +95,47 @@ final class TelemetryTests: XCTestCase {
 
     // MARK: - The payload leaks nothing
 
-    /// A deliberately hostile week: a user-typed reflection, a sensitive target,
-    /// a web target, an unregistered app, and a journaling session.
+    /// A deliberately hostile week: a user-typed reflection, an off-registry
+    /// dating app, a web target, an unregistered app, a journaling session,
+    /// and a DEBUG-seeded row.
     @MainActor
     private func hostileWeek(in ctx: ModelContext) -> [Reach] {
         let instagram = Target(displayName: "Instagram", urlScheme: "instagram")
-        let secret = Target(displayName: "Grindr", urlScheme: "grindr", isSensitive: true)
+        let secret = Target(displayName: "Grindr", urlScheme: "grindr")
         let obscure = Target(displayName: "SomeObscureApp", urlScheme: "obscure")
         let site = WebTarget(host: "embarrassing-forum.example", displayName: "a forum")
         for t in [instagram, secret, obscure] { ctx.insert(t) }
         ctx.insert(site)
 
         let base = Date(timeIntervalSince1970: 1_770_000_000)   // fixed, not `now`
-        func opened(_ r: Reach) -> Reach {
-            // Insert the reach BEFORE attaching its open — relating a child to a
-            // not-yet-inserted parent is the fragile ordering that crashed
-            // PauseTests' container; every suite now inserts parent-first.
+        func inserted(_ r: Reach) -> Reach {
             ctx.insert(r)
-            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
             return r
         }
         var out: [Reach] = []
 
         // The one row that SHOULD be represented.
-        out.append(opened(Reach(target: instagram, at: base, intercepted: true,
+        out.append(inserted(Reach(target: instagram, at: base, intercepted: true,
                                 reflection: "because I felt utterly worthless tonight",
-                                inputMethod: InputMethod.typed)))
-        // Sensitive target — excluded entirely.
-        out.append(opened(Reach(target: secret, at: base, intercepted: true,
+                                inputMethod: InputMethod.typed.rawValue)))
+        // Off-registry dating app — represented only as `.other` (0054: the
+        // per-target sensitive exclusion left with the flag; the name still
+        // cannot leak, and registry dating codes are withheld at publish).
+        out.append(inserted(Reach(target: secret, at: base, intercepted: true,
                                 reflection: "a private thing I typed",
-                                inputMethod: InputMethod.typed, isSensitive: true)))
+                                inputMethod: InputMethod.typed.rawValue)))
         // Web target — excluded entirely (a domain is a fingerprint).
-        out.append(opened(Reach(webTarget: site, at: base, surface: "safariExt",
+        out.append(inserted(Reach(webTarget: site, at: base, surface: "safariExt",
                                 intercepted: true,
                                 reflection: "doomscrolling the forum again",
-                                inputMethod: InputMethod.typed)))
-        // Unregistered app, walked away — represented, but only as `.other`.
+                                inputMethod: InputMethod.typed.rawValue)))
+        // Unregistered app — represented, but only as `.other`.
         out.append(Reach(target: obscure, at: base, intercepted: true))
-        // A manual journaling session that never opened — not a reach.
-        out.append(Reach(target: instagram, at: base, surface: Surface.manual,
+        // A manual journaling session — journaling, never a reach (0054).
+        out.append(Reach(target: instagram, at: base, surface: Surface.manual.rawValue,
+                         intercepted: true))
+        // DEBUG seed data — never research material (0054 review).
+        out.append(Reach(target: instagram, at: base, surface: Surface.demoSeed.rawValue,
                          intercepted: true))
         out.forEach { ctx.insert($0) }
         return out
@@ -159,7 +153,7 @@ final class TelemetryTests: XCTestCase {
         for words in reaches.compactMap(\.reflection) {
             XCTAssertFalse(json.contains(words), "leaked a reflection: \(words)")
         }
-        // No sensitive app name, and no web host at all.
+        // No off-registry app name, and no web host at all.
         XCTAssertFalse(json.lowercased().contains("grindr"))
         XCTAssertFalse(json.contains("embarrassing-forum.example"))
         // An unregistered app collapses rather than leaking its name.
@@ -172,23 +166,21 @@ final class TelemetryTests: XCTestCase {
     }
 
     @MainActor
-    func testPayloadExcludesSensitiveWebAndManualRows() throws {
+    func testPayloadExcludesWebAndManualRows() throws {
         let ctx = try inMemoryContext()
         let payload = try XCTUnwrap(
             ResearchPayload.build(from: hostileWeek(in: ctx), week: "2026-W30"))
-        // Of five rows, exactly two are eligible: the Instagram reach and the
-        // unregistered-app reach. Sensitive, web, and manual-unopened are all out.
-        XCTAssertEqual(payload.cells.reduce(0) { $0 + $1.reaches }, 2)
+        // Exactly three rows are eligible: Instagram, and the two off-registry
+        // apps (both collapsing to `.other`). Web, manual, and demo-seeded
+        // rows are all out.
+        XCTAssertEqual(payload.cells.reduce(0) { $0 + $1.reaches }, 3)
         XCTAssertEqual(Set(payload.cells.map(\.app)), [.instagram, .other])
-        // Post-0045 no reason is collected at all — every cell says so honestly.
-        XCTAssertTrue(payload.cells.allSatisfy { $0.reason == ReasonCode.none })
     }
 
-    /// Post-0045 the model records no decision timing, so deliberation is always
-    /// the constant placeholder (server compatibility; zero signal, excluded from
-    /// analysis per RESEARCH_METHODOLOGY.md) — and hours stay bucketed.
+    /// Hours stay bucketed — no exact timestamp survives (0054: cells are
+    /// app × hour × reaches, nothing else).
     @MainActor
-    func testPayloadBucketsHoursAndSendsThePlaceholderDeliberation() throws {
+    func testPayloadBucketsHours() throws {
         let ctx = try inMemoryContext()
         let app = Target(displayName: "Reddit", urlScheme: "reddit")
         ctx.insert(app)
@@ -197,12 +189,10 @@ final class TelemetryTests: XCTestCase {
             let r = Reach(target: app, at: at.addingTimeInterval(Double(i) * 3_600),
                           intercepted: true)
             ctx.insert(r)
-            let o = Open(at: r.at.addingTimeInterval(2)); o.reach = r; ctx.insert(o)
             return r
         }
 
         let payload = try XCTUnwrap(ResearchPayload.build(from: rows, week: "2026-W30"))
-        XCTAssertEqual(Set(payload.cells.map(\.deliberation)), [Deliberation.placeholder])
         // The hour is a bucket in 0...23; no exact timestamp survives anywhere.
         for cell in payload.cells { XCTAssertTrue((0...23).contains(cell.hour)) }
     }
@@ -210,12 +200,14 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testAWeekOfOnlyExcludedRowsProducesNoPayload() throws {
         let ctx = try inMemoryContext()
-        let secret = Target(displayName: "Grindr", urlScheme: "grindr", isSensitive: true)
-        ctx.insert(secret)
-        let row = Reach(target: secret, at: Date(), intercepted: true, isSensitive: true)
-        ctx.insert(row)
-        let o = Open(at: Date()); o.reach = row; ctx.insert(o)
-        XCTAssertNil(ResearchPayload.build(from: [row], week: "2026-W30"),
+        let site = WebTarget(host: "example.com", displayName: "example")
+        ctx.insert(site)
+        let webRow = Reach(webTarget: site, at: Date(),
+                           surface: Surface.safariExt.rawValue, intercepted: true)
+        ctx.insert(webRow)
+        let manualRow = Reach(at: Date(), surface: Surface.manual.rawValue, intercepted: true)
+        ctx.insert(manualRow)
+        XCTAssertNil(ResearchPayload.build(from: [webRow, manualRow], week: "2026-W30"),
                      "nothing eligible must mean no request at all, not an empty one")
     }
 
@@ -321,13 +313,12 @@ final class TelemetryTests: XCTestCase {
                        ["schema", "week", "appVersion", "platform", "cells"])
         let cells = try XCTUnwrap(object["cells"] as? [[String: Any]])
         for cell in cells {
-            XCTAssertEqual(Set(cell.keys),
-                           ["app", "reason", "hour", "reaches", "opens", "deliberation"])
+            XCTAssertEqual(Set(cell.keys), ["app", "hour", "reaches"])
         }
         // The server rejects unknown keys, so client and server agree by
         // construction — but only if this stays true.
         XCTAssertEqual(object["week"] as? String, "2026-W30")
-        XCTAssertEqual(object["schema"] as? Int, 1)
+        XCTAssertEqual(object["schema"] as? Int, 2)
     }
 
     // MARK: - The close-out only contributes a week the user actually saw
@@ -452,7 +443,6 @@ final class TelemetryTests: XCTestCase {
             let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
                           intercepted: true)
             ctx.insert(r)
-            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
         }
         try? ctx.save()
     }
@@ -466,8 +456,7 @@ final class TelemetryTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, Open.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let schema = Schema([Target.self, Reach.self, WebTarget.self])
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

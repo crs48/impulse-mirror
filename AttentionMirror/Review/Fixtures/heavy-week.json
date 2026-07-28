@@ -7,53 +7,43 @@
     {
       "app": "Instagram",
       "reaches": 41,
-      "opens": 33,
       "comparison": "41 reaches, up from 33 last week",
-      "topReason": "bored",
       "peakHour": 22
     },
     {
       "app": "TikTok",
       "reaches": 28,
-      "opens": 24,
       "comparison": "28 reaches, up from 19 last week",
-      "topReason": "taking a break",
       "peakHour": 12
     },
     {
       "app": "Reddit",
       "reaches": 22,
-      "opens": 13,
       "comparison": "22 reaches, about the same as last week",
-      "topReason": "avoidance",
       "peakHour": 15
     },
     {
       "app": "YouTube",
       "reaches": 17,
-      "opens": 15,
       "comparison": "17 reaches, down from 24 last week",
-      "topReason": "looking something up",
       "peakHour": 20
     },
     {
       "app": "X",
       "reaches": 11,
-      "opens": 9,
       "comparison": "11 reaches, up from 8 last week",
-      "topReason": "checking",
       "peakHour": 9
     }
   ],
   "findings": [
     {
-      "kind": "resistRate",
-      "sentence": "You walked away from Reddit 9 times out of 22 reaches, your highest walk-away rate this week.",
+      "kind": "volume",
+      "sentence": "You reached for Reddit 22 times this week, more evenings than mornings.",
       "n": 22
     },
     {
       "kind": "crossApp",
-      "sentence": "You reached for Instagram 41 times, nearly twice as often as Reddit, but you walked away from Reddit far more often.",
+      "sentence": "You reached for Instagram 41 times, nearly twice as often as Reddit.",
       "n": 41
     },
     {
@@ -72,28 +62,28 @@
       "n": 28
     },
     {
-      "kind": "reasonFingerprint",
+      "kind": "themes",
       "sentence": "Boredom led 24 of your 41 Instagram reaches.",
       "n": 41
     },
     {
-      "kind": "reasonFingerprint",
+      "kind": "themes",
       "sentence": "Avoidance led 13 of your 22 Reddit reaches.",
       "n": 22
     },
     {
-      "kind": "hesitation",
-      "sentence": "You decided fastest when bored, in about 2 seconds, and slowest when avoiding something, in about 7 seconds, across 63 reaches with a reason.",
+      "kind": "rhythm",
+      "sentence": "You gave a reason in your own words on 63 reaches this week, boredom more than anything else.",
       "n": 63
     },
     {
-      "kind": "resistRate",
-      "sentence": "Across all 119 reaches you put the phone down 25 times.",
+      "kind": "volume",
+      "sentence": "Across all 119 reaches, evenings were your heaviest stretch of the day.",
       "n": 119
     },
     {
-      "kind": "state",
-      "sentence": "On the 12 reaches where you marked low energy, 10 were for TikTok.",
+      "kind": "tone",
+      "sentence": "Your words mentioned being tired in 12 reaches, and 10 of those were for TikTok.",
       "n": 12
     },
     {
@@ -134,21 +124,21 @@
     7
   ],
   "reachLog": [
-    "Mon | 12:38pm | TikTok | taking a break | opened",
-    "Mon | 9:12pm | Instagram | bored | opened",
-    "Mon | 9:24pm | Instagram | bored | opened",
-    "Mon | 11:02pm | Instagram | just a habit | opened",
-    "Tue | 9:05am | X | checking | opened",
-    "Tue | 1:03pm | Reddit | avoidance | walked away",
-    "Tue | 1:19pm | Reddit | avoidance | opened, after 41s of deciding",
-    "Wed | 12:44pm | TikTok | taking a break | opened",
-    "Wed | 8:57pm | YouTube | looking something up | opened",
-    "Thu | 3:12pm | Reddit | avoidance | walked away",
-    "Fri | 10:22pm | Instagram | bored | opened",
-    "Sat | 11:40pm | Instagram | lonely | opened, after 33s of deciding",
-    "Sun | 12:15pm | TikTok | taking a break | opened",
-    "Sun | 9:48pm | Instagram | bored | opened",
-    "Sun | 10:31pm | Instagram | bored | opened"
+    "Mon | 12:38pm | TikTok | taking a break",
+    "Mon | 9:12pm | Instagram | bored",
+    "Mon | 9:24pm | Instagram | bored",
+    "Mon | 11:02pm | Instagram | just a habit",
+    "Tue | 9:05am | X | checking",
+    "Tue | 1:03pm | Reddit | avoidance",
+    "Tue | 1:19pm | Reddit | avoidance",
+    "Wed | 12:44pm | TikTok | taking a break",
+    "Wed | 8:57pm | YouTube | looking something up",
+    "Thu | 3:12pm | Reddit | avoidance",
+    "Fri | 10:22pm | Instagram | bored",
+    "Sat | 11:40pm | Instagram | lonely",
+    "Sun | 12:15pm | TikTok | taking a break",
+    "Sun | 9:48pm | Instagram | bored",
+    "Sun | 10:31pm | Instagram | bored"
   ],
   "reflections": [
     "### Reddit, Tue 1:03pm\nQ: Why are you opening this?\nA: avoiding the quarterly report honestly\nQ: What would five minutes of the report cost you right now?\nA: less than an hour of reddit apparently\n(marked energy: low)",

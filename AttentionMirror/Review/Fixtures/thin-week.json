@@ -4,10 +4,38 @@
   "firstWeek": false,
   "lastHeadline": "A light week, with a little late night Instagram.",
   "apps": [
-    { "app": "Instagram", "reaches": 6, "opens": 5,
+    {
+      "app": "Instagram",
+      "reaches": 6,
       "comparison": "6 reaches, down from 9 last week",
-      "topReason": "bored", "peakHour": 22 }
+      "peakHour": 22
+    }
   ],
   "findings": [],
-  "hourHistogram": [0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,2,2,0]
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    2,
+    0
+  ]
 }

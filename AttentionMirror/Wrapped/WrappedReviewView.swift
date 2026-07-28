@@ -12,7 +12,10 @@ struct WrappedReviewView: View {
     var onClose: (() -> Void)? = nil
 
     @State private var currentCardId: String?
+    @State private var unlocked = false
+    @State private var didMarkOpened = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     private var cards: [ResolvedCard] {
         deck.manifest.compactMap { entry in
@@ -25,7 +28,9 @@ struct WrappedReviewView: View {
 
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if AppLock.shared.isActive && !unlocked {
+                lockScreen
+            } else if typeSize.isAccessibilitySize {
                 accessibleList
             } else {
                 carousel
@@ -46,6 +51,41 @@ struct WrappedReviewView: View {
         }
         .navigationTitle("Your week")
         .inlineNavigationTitle()
+        // Backgrounding re-locks (0054 review).
+        .onChange(of: scenePhase) { _, phase in
+            if AppLock.shouldRelock(on: phase) { unlocked = false }
+        }
+        .onAppear { markOpenedIfShowingContent() }
+        .onChange(of: unlocked) { _, isUnlocked in
+            if isUnlocked { markOpenedIfShowingContent() }
+        }
+    }
+
+    /// The unread dot is spent and the opened-event sent only once the cards
+    /// are actually on screen (0054 review, pass 2) — never behind the lock,
+    /// and never for the DEBUG lab's pushes (`onClose == nil`).
+    private func markOpenedIfShowingContent() {
+        guard onClose != nil, !didMarkOpened,
+              !(AppLock.shared.isActive && !unlocked) else { return }
+        didMarkOpened = true
+        ReviewStore.shared.markViewed(deck.weekEnding)
+        // 0052 — "is the weekly review ever actually opened?" is the product
+        // question 0045 could not answer. A count, with no week attached.
+        UsageAnalytics.shared.send(.weeklyReviewOpened)
+    }
+
+    private var lockScreen: some View {
+        ContentUnavailableView {
+            Label("Private", systemImage: "lock.fill")
+        } description: {
+            Text("Your weekly review is locked. Unlock with \(BiometricLock.uiName) to view it.")
+        } actions: {
+            Button("Unlock") {
+                Task { unlocked = await BiometricLock.authenticate(reason: "View your weekly review") }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
     }
 
     // MARK: - Carousel

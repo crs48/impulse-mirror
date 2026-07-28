@@ -22,7 +22,7 @@ final class CardDeckTests: XCTestCase {
     func testFreeformWeekDealsTheFullDeck() throws {
         let digest = try DigestFixtures.load("freeform-week")
         let kinds = CardComposer.manifest(for: digest).map(\.kind)
-        XCTAssertEqual(kinds, [.essay, .topApp, .clock, .ownWords, .walkedAway, .archetype],
+        XCTAssertEqual(kinds, [.essay, .topApp, .clock, .ownWords, .archetype],
                        "a rich week earns every card, in deck order")
     }
 
@@ -35,9 +35,6 @@ final class CardDeckTests: XCTestCase {
                            CardComposer.dominantHour(digest.hourHistogram) != nil, name)
             XCTAssertEqual(kinds.contains(.ownWords),
                            digest.reflections?.isEmpty == false, name)
-            XCTAssertEqual(kinds.contains(.walkedAway),
-                           digest.totalReaches - digest.totalOpens >= CardComposer.walkedAwayFloor,
-                           name)
         }
     }
 
@@ -64,12 +61,6 @@ final class CardDeckTests: XCTestCase {
         XCTAssertEqual(CardComposer.archetype(for: try DigestFixtures.load("saga-week-3")),
                        .midnightScroller,
                        "the saga's latest-night week peaks at 10pm")
-
-        // Walk away often enough and the resistance rule fires first.
-        digest.apps = digest.apps.map { app in
-            var a = app; a.opens = 0; return a
-        }
-        XCTAssertEqual(CardComposer.archetype(for: digest), .doorTurner)
     }
 
     // MARK: - Template deck floor
@@ -199,17 +190,6 @@ final class CardDeckTests: XCTestCase {
         }
         let verdict = ReviewLint.checkDeck(review, against: digest, manifest: manifest)
         XCTAssertEqual(verdict.strayNumbers, ["2026"])
-    }
-
-    func testDeckLintAllowsTheWalkedAwayCountEverywhere() async throws {
-        let digest = try DigestFixtures.load("freeform-week")
-        var (review, manifest) = try await templateDeckReview(digest)
-        let resisted = digest.totalReaches - digest.totalOpens
-        // The composer derived this number; the essay may quote it even though
-        // the digest's own numeral set never carried it.
-        review.headline = "You turned back \(resisted) times this week."
-        let verdict = ReviewLint.checkDeck(review, against: digest, manifest: manifest)
-        XCTAssertTrue(verdict.passed, "\(verdict)")
     }
 
     func testDeckLintChecksEssaySlotAtEssayCap() async throws {

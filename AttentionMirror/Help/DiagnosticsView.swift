@@ -12,6 +12,7 @@ struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
     @State private var showResearchDetail = false
+    @State private var diagnosticsFile: DiagnosticsFile?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -90,8 +91,15 @@ struct DiagnosticsView: View {
                 } label: {
                     Label("Report a problem", systemImage: "exclamationmark.bubble")
                 }
-                if let file = LedgerExport.write() {
-                    ShareLink(item: file) {
+                // Same consent gate as the report button's automatic section
+                // (0054 audit fix) — and the file is built when tapped, not on
+                // every render of this screen.
+                if consent.isEnabled(.operational) {
+                    Button {
+                        if let file = LedgerExport.write() {
+                            diagnosticsFile = DiagnosticsFile(url: file)
+                        }
+                    } label: {
                         Label("Share diagnostics file", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -104,6 +112,13 @@ struct DiagnosticsView: View {
         .navigationTitle("Diagnostics & Data")
         .inlineNavigationTitle()
         .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }
+        .sheet(item: $diagnosticsFile, onDismiss: { LedgerExport.cleanup() }) { file in
+            ShareLink(item: file.url) {
+                Label("Share attention-mirror-diagnostics.txt", systemImage: "doc.text")
+            }
+            .padding()
+            .compatDetents([.medium])
+        }
     }
 
     private func toggle(_ scope: TelemetryScope) -> some View {
@@ -124,6 +139,11 @@ struct DiagnosticsView: View {
 /// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
 /// so consent is informed rather than gestured at. Mirrors `privacy.md` § 3; if one
 /// changes, both must.
+private struct DiagnosticsFile: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct ResearchDisclosureView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -134,28 +154,26 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
-                    // Post-0045 no reason or decision speed is measured. The wire
-                    // format still has those slots (sent as "none" and a constant
-                    // placeholder), so the caption under the example says so; the
-                    // example itself shows the parts that describe the user.
+                    // The whole tally (0054): app, hour, reach count. No reason,
+                    // no decision speed, no opened count — none of it is measured.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
-                        Text("instagram · 23:00 · 8 reaches, 6 opened")
+                        Text("instagram · 23:00 · 8 reaches")
                             .font(.footnote.monospaced())
-                        Text("youtube · 22:00 · 3 reaches, 3 opened")
+                        Text("youtube · 22:00 · 3 reaches")
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
 
-                    Text("The tally format also has a reason slot and a decision-speed slot. Neither is measured: reason is sent as \u{201C}none\u{201D} and decision speed as a fixed value that is the same for everyone.")
+                    Text("That is every field. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
                     group("What it never contains", [
                         "Your own words — typed or spoken reasons, journal entries, transcripts.",
                         "Any app not on our shipped list — those are reported only as \u{201C}other\u{201D}.",
-                        "Anything you marked sensitive, and any website you track.",
+                        "Any website you track.",
                         "Any identifier: no account, no device ID, no ad ID, no install ID.",
                         "Exact times — only the hour, and only the week, never a timestamp.",
                     ])

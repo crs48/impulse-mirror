@@ -165,7 +165,7 @@ struct ModelLabView: View {
         } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
             if let note = runNote { Text(note) }
             else if useRealWeek {
-                Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands. Sensitive apps and turns are excluded.")
+                Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands.")
             } else if isSagaRun {
                 Text(memoryOff
                      ? "Runs weeks 1–4 per model with no past-review layer: the ablation control."

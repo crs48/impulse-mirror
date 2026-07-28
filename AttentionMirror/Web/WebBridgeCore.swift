@@ -4,7 +4,7 @@ import Foundation
 /// deliver the same JSON messages: Safari's native-messaging handler
 /// (`SafariWebExtensionHandler`, iOS + macOS) and the Mac app's localhost
 /// WebSocket bridge for Chromium browsers (`LocalBridgeServer`). Both delegate
-/// here so the rules/grace/outbox semantics can never drift between browsers.
+/// here so the rules/grace/capture semantics can never drift between browsers.
 ///
 /// Compiled into the app AND the Safari extension targets — keep it
 /// SwiftData-free and dependency-free (App Group only).
@@ -41,20 +41,6 @@ enum WebBridgeCore {
             WebGrace.stampBounce(id, suite: suite)
             return ["ok": true]
 
-        case "slice":
-            guard let id = ruleId(in: message),
-                  let secs = message?["secs"] as? Double, secs > 0,
-                  !isSensitive(id, suite: suite)      // sensitive rules are never measured
-            else { return [:] }
-            WebVisitOutbox.append([
-                "ruleId": id.uuidString,
-                "secs": secs,
-                "at": message?["at"] as? Double ?? Date().timeIntervalSince1970,
-                "tab": message?["tab"] as? String ?? "",
-                "kind": message?["sliceKind"] as? String ?? "hidden",
-            ])
-            return ["ok": true]
-
         case "capture":   // toolbar popup — same inbox as the share sheet
             guard let host = message?["host"] as? String, host.contains(".") else { return [:] }
             WebCaptureInbox.append(host: host,
@@ -70,10 +56,5 @@ enum WebBridgeCore {
 
     private static func ruleId(in message: [String: Any]?) -> UUID? {
         (message?["ruleId"] as? String).flatMap(UUID.init)
-    }
-
-    private static func isSensitive(_ id: UUID, suite: UserDefaults) -> Bool {
-        let rules = suite.array(forKey: AppGroup.webRulesKey) as? [[String: Any]] ?? []
-        return rules.first { $0["id"] as? String == id.uuidString }?["sensitive"] as? Bool ?? false
     }
 }

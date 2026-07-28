@@ -26,8 +26,7 @@ struct TargetsListView: View {
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
 
-    // 0045 — the wrapped weekly review: stored weeks, and the router the
-    // Sunday notification also drives.
+    // 0045 — the wrapped weekly review: stored weeks and their router.
     @State private var reviewStore = ReviewStore.shared
     @State private var wrappedRouter = WrappedReviewRouter.shared
 
@@ -64,7 +63,15 @@ struct TargetsListView: View {
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
-                        if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        // The flat app lock covers the export too (0054): the JSON
+                        // holds every reflection in full.
+                        Task {
+                            if AppLock.shared.isActive,
+                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
+                                return
+                            }
+                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        }
                     } label: {
                         Label("Export data", systemImage: "square.and.arrow.up")
                     }
@@ -86,7 +93,7 @@ struct TargetsListView: View {
             .sheet(isPresented: $showPauseSheet) {
                 PauseOptionsSheet { pause.pause($0) }
             }
-            .sheet(item: $exportItem) { item in
+            .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
                 }
@@ -94,8 +101,7 @@ struct TargetsListView: View {
                 .compatDetents([.medium])
             }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
-            // 0045 — the wrapped review cover. One presentation surface for the
-            // home row and the tapped Sunday notification.
+            // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
                 NavigationStack {
                     WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
@@ -114,16 +120,13 @@ struct TargetsListView: View {
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
-                        let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
-                        await WeeklyReviewCoordinator.announce(stored)
+                        await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
                         BackgroundReviewTask.arm()
                     }
                 }
             }
             .task {
-                let stored = await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
-                await WeeklyReviewCoordinator.announce(stored)
-                await WeeklyReviewCoordinator.scheduleBackstop()
+                await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
                 BackgroundReviewTask.arm()
             }
         }

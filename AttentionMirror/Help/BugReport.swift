@@ -91,6 +91,13 @@ enum BugReport {
 /// when a user would rather send diagnostics through their own channel than open
 /// a GitHub issue. Same content as the report's automatic section, nothing more.
 enum LedgerExport {
+    /// Remove the written file once its share sheet closes (0054 review).
+    static func cleanup() {
+        try? FileManager.default.removeItem(
+            at: FileManager.default.temporaryDirectory
+                .appendingPathComponent("attention-mirror-diagnostics.txt"))
+    }
+
     @MainActor
     static func write(ledger: FailureLog = .shared) -> URL? {
         var lines = ["Attention Mirror diagnostics",

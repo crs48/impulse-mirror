@@ -7,24 +7,20 @@
     {
       "app": "Instagram",
       "reaches": 34,
-      "opens": 26,
       "comparison": "34 reaches, up from 17 last week",
-      "topReason": "bored",
       "peakHour": 22
     },
     {
       "app": "Reddit",
       "reaches": 9,
-      "opens": 5,
       "comparison": "9 reaches, down from 21 last week",
-      "topReason": "avoidance",
       "peakHour": 14
     }
   ],
   "findings": [
     {
       "kind": "crossApp",
-      "sentence": "You walked away from Reddit 4 times out of 9 reaches, more than any other app.",
+      "sentence": "You reached for Reddit 9 times this week, spread across the whole day.",
       "n": 9
     },
     {
@@ -60,16 +56,16 @@
     3
   ],
   "reachLog": [
-    "Mon | 9:41pm | Instagram | bored | opened",
-    "Mon | 10:15pm | Instagram | bored | opened",
-    "Tue | 2:08pm | Reddit | avoidance | walked away",
-    "Tue | 11:41pm | Instagram | just a habit | opened, after 45s of deciding",
-    "Wed | 9:55pm | Instagram | bored | opened",
-    "Thu | 1:30pm | Reddit | avoidance | walked away",
-    "Fri | 10:02pm | Instagram | bored | opened",
-    "Sat | 11:12pm | Instagram | bored | opened",
-    "Sun | 2:20pm | Reddit | checking | opened",
-    "Sun | 10:44pm | Instagram | bored | opened"
+    "Mon | 9:41pm | Instagram | bored",
+    "Mon | 10:15pm | Instagram | bored",
+    "Tue | 2:08pm | Reddit | avoidance",
+    "Tue | 11:41pm | Instagram | just a habit",
+    "Wed | 9:55pm | Instagram | bored",
+    "Thu | 1:30pm | Reddit | avoidance",
+    "Fri | 10:02pm | Instagram | bored",
+    "Sat | 11:12pm | Instagram | bored",
+    "Sun | 2:20pm | Reddit | checking",
+    "Sun | 10:44pm | Instagram | bored"
   ],
   "reflections": [
     "### Instagram, Tue 11:41pm\nQ: Why are you opening this?\nA: honestly no idea, my thumb just went there\nQ: A habit can run without you. Do you want this open, or did it just happen?\nA: it just happened\n(marked energy: low)",

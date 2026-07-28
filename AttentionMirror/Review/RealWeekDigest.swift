@@ -23,9 +23,9 @@ enum RealWeekDigest {
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
         let all = try ctx.fetch(FetchDescriptor<Reach>())
-        // The one counting boundary (0035), then the 0041 privacy floor:
-        // sensitive reaches are excluded from every layer, aggregates included.
-        let reaches = MirrorStats.reaches(all).filter { !$0.isSensitive }
+        // The one counting boundary (0035). (The per-reach sensitive filter left
+        // with the flag — 0054 went flat; the review sits behind the app lock.)
+        let reaches = MirrorStats.reaches(all)
         let thisWeek = reaches.filter { $0.at >= weekStart }
         let prior = reaches.filter { $0.at >= priorStart && $0.at < weekStart }
         guard !thisWeek.isEmpty else { return nil }
@@ -48,18 +48,17 @@ enum RealWeekDigest {
         r.target?.displayName ?? r.webTarget?.displayName ?? "an app"
     }
 
-    /// "Mon | 9:12pm | Instagram | bored | opened". A reach is an open when it has any
-    /// `Open` children (0045).
+    /// "Mon | 9:12pm | Instagram | bored" — day, time, app, the user's words (0054:
+    /// no outcome column; whether a reach opened is not tracked).
     private static func logRow(_ r: Reach) -> String {
         let day = format(r.at, "EEE")
         let time = format(r.at, "h:mma").lowercased()
         // Freeform answers can run to essays; the log carries an excerpt and
         // the full text rides in the reflections layer.
-        var reason = r.reflection?.lowercased() ?? "no reason given"
-        if reason.count > 60 { reason = String(reason.prefix(57)) + "..." }
-        reason = reason.replacingOccurrences(of: " | ", with: " / ")   // keep the row parsable
-        let outcome = r.opens.isEmpty ? "walked away" : "opened"
-        return "\(day) | \(time) | \(appName(r)) | \(reason) | \(outcome)"
+        var words = r.reflection?.lowercased() ?? "no reason given"
+        if words.count > 60 { words = String(words.prefix(57)) + "..." }
+        words = words.replacingOccurrences(of: " | ", with: " / ")   // keep the row parsable
+        return "\(day) | \(time) | \(appName(r)) | \(words)"
     }
 
     private static func appWeeks(thisWeek: [Reach], prior: [Reach],
@@ -68,13 +67,6 @@ enum RealWeekDigest {
         let priorCounts = Dictionary(grouping: prior, by: appName).mapValues(\.count)
         return groups.map { name, rows -> WeeklyDigest.AppWeek in
             let reachCount = rows.count
-            // Opens = count of reaches that opened (≤ reaches), NOT the raw number of
-            // open events. This "opens ⊆ reaches" shape is load-bearing downstream: the
-            // wrapped cards do `totalReaches - totalOpens` (walked-away) and "M of N
-            // ended in an open" (essay / top-app). Reporting raw open events here would
-            // let opens exceed reaches and make walked-away go negative. The raw
-            // multi-open detail stays on `Reach.opens` for anything that wants it (0045).
-            let opens = rows.filter { !$0.opens.isEmpty }.count
             var comparison: String?
             if !firstWeek {
                 let before = priorCounts[name] ?? 0
@@ -83,9 +75,8 @@ enum RealWeekDigest {
                            : "\(reachCount) reaches, same as last week"
             }
             let hours = rows.map { Calendar.current.component(.hour, from: $0.at) }
-            return WeeklyDigest.AppWeek(app: name, reaches: reachCount, opens: opens,
+            return WeeklyDigest.AppWeek(app: name, reaches: reachCount,
                                         comparison: comparison,
-                                        topReason: nil,   // no canonical tag in the model (0045)
                                         peakHour: mode(hours))
         }
         .sorted { $0.reaches > $1.reaches }
@@ -110,7 +101,7 @@ enum RealWeekDigest {
                 appName: appName(reach),
                 startedAt: reach.at,
                 isCountedReach: true,
-                turns: [(isUser: true, text: text, isSensitive: reach.isSensitive, isProbe: false)])
+                turns: [(isUser: true, text: text, isProbe: false)])
         }
         let selected = ReflectionSelector.select(threads)
         return selected.isEmpty ? nil : selected.map { ReflectionSelector.renderBlock($0) }

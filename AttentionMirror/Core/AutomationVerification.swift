@@ -17,6 +17,15 @@ enum AutomationVerification {
         firedTargetIds().contains(targetId)
     }
 
+    /// Housekeeping for an untracked target (0054): untracking removes the app's
+    /// generated action, so a re-track legitimately starts back at "Test" — and
+    /// the id doesn't sit in UserDefaults forever.
+    static func forget(targetId: UUID) {
+        var ids = Set(firedTargetIds())
+        ids.remove(targetId)
+        UserDefaults.standard.set(ids.map(\.uuidString), forKey: key)
+    }
+
     private static func firedTargetIds() -> [UUID] {
         (UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(UUID.init)
     }

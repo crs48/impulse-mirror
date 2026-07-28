@@ -3,7 +3,7 @@ import SwiftData
 
 /// Browse your reflections (0012, recast 0045): the words you wrote or spoke before
 /// opening an app. Each one lives on its `Reach`, so this is just the reaches that
-/// carry text. Sensitive entries are gated behind Face ID (0002).
+/// carry text. Behind the flat app lock when it is on (0054).
 ///
 /// Uses a manual `FetchDescriptor` (not `@Query`): this screen is pushed from the
 /// mirror, which already holds a live `@Query` on `Reach`, and two `@Query` observers
@@ -11,47 +11,60 @@ import SwiftData
 /// one-shot fetch on appear (re-fetched after a delete) avoids it.
 struct JournalsListView: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var scenePhase
     @State private var entries: [Reach] = []
     @State private var loaded = false
     @State private var unlocked = false
 
-    private var hasSensitive: Bool { entries.contains { $0.isSensitive } }
-    private var visible: [Reach] { entries.filter { unlocked || !$0.isSensitive } }
-
     var body: some View {
-        List {
-            if hasSensitive && !unlocked {
-                Section {
-                    Button("Unlock private entries") {
-                        Task { unlocked = await BiometricLock.authenticate(reason: "View your private journal entries") }
-                    }
-                }
+        Group {
+            if AppLock.shared.isActive && !unlocked {
+                lockScreen
+            } else {
+                list
             }
+        }
+        .navigationTitle("Journal")
+        .inlineNavigationTitle()
+        .task { reload() }
+        // Backgrounding re-locks (0054 review).
+        .onChange(of: scenePhase) { _, phase in
+            if AppLock.shouldRelock(on: phase) { unlocked = false }
+        }
+    }
+
+    private var lockScreen: some View {
+        ContentUnavailableView {
+            Label("Private", systemImage: "lock.fill")
+        } description: {
+            Text("Your journal is locked. Unlock with \(BiometricLock.uiName) to view it.")
+        } actions: {
+            Button("Unlock") {
+                Task { unlocked = await BiometricLock.authenticate(reason: "View your journal") }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
+    }
+
+    private var list: some View {
+        List {
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
                                        description: Text("Reflections you write or speak before opening an app show up here."))
             }
-            ForEach(visible) { entry in
+            ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Image(systemName: "text.alignleft")
                         Text(entry.at, format: .dateTime.month().day().hour().minute())
                             .font(.caption).foregroundStyle(.secondary)
-                        if entry.isSensitive { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.secondary) }
                     }
                     Text(Self.preview(entry.reflection ?? "")).font(.callout).lineLimit(6)
                 }
             }
             .onDelete(perform: delete)
         }
-        .navigationTitle("Journal")
-        .inlineNavigationTitle()
-        .toolbar {
-            ToolbarItem(placement: .compatTopBarTrailing) {
-                NavigationLink { TaggerTestView() } label: { Text("Tag test") }
-            }
-        }
-        .task { reload() }
     }
 
     /// One-shot fetch of reaches that carry words, newest first (no live @Query — see
@@ -71,11 +84,11 @@ struct JournalsListView: View {
     }
 
     /// Deleting a journal entry clears the *words*, not the reach: the reach still
-    /// happened and must keep counting (0045). Clearing `reflection` drops it from this
-    /// list without touching the reach/open tallies.
+    /// happened and must keep counting (0045). Clearing `reflection` drops it from
+    /// this list without touching the reach counts.
     private func delete(_ offsets: IndexSet) {
         for i in offsets {
-            let entry = visible[i]
+            let entry = entries[i]
             entry.reflection = nil
             entry.inputMethod = nil
         }

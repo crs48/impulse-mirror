@@ -3,7 +3,7 @@
 _Standing statement for anything we publish from the Attention Mirror corpus
 (0052, serving [0008](explorations/0008_[_]_RESEARCH_BLOG_AND_DATA_JOURNALISM.md))._
 
-_Last updated: July 25, 2026._
+_Last updated: July 28, 2026._
 
 Every post drawing on the corpus links here. If a claim in a post cannot be
 traced to something on this page, treat the claim as unsupported.
@@ -11,44 +11,41 @@ traced to something on this page, treat the claim as unsupported.
 ## Where the data comes from
 
 Attention Mirror asks people, at the moment they reach for an app, why they are
-reaching for it. If — and only if — a user explicitly turns on **Contribute to
-research** in Settings → Diagnostics & Data, their device sends **one anonymous
-tally per week**.
+reaching for it — in their own words, which never leave the device. If — and
+only if — a user explicitly turns on **Contribute to research** in Settings →
+Diagnostics & Data, their device sends **one anonymous tally per week**.
 
 The tally is a set of counted buckets. Each bucket is:
 
 | Field | Domain | Notes |
 |---|---|---|
 | app | 33 shipped codes + `other` | Anything off the list is `other`. Never a name. |
-| reason | 13 fixed codes + `none` | **Currently always `none`** — see the model note below. Never the user's own words. |
 | hour | 0–23 | Local hour. Not a timestamp. |
-| reaches / opens | counts | Reaches, and how many ended in opening the app. |
-| deliberation | `quick` / `considered` / `long` | **Currently a constant placeholder (`quick`) carrying no signal** — see the model note below. Never a duration. |
+| reaches | count | How many reaches in that app × hour bucket. |
 
-> **Model note (July 2026, 0045).** The app moved to a free-text-first
+> **Model note (July 2026, 0045/0054).** The app moved to a free-text-first
 > reflection: users write or speak why they reached, and no reason bucket is
-> collected from them any more. The on-device tagger that could derive a bucket
-> from the words is unvalidated, and derived buckets must not be published as if
-> self-reported — so every cell currently reports `reason: none`. Decision
-> timing is likewise no longer recorded; to keep the deployed server's strict
-> schema satisfied without a server change, every cell fills the deliberation
-> slot with the **constant `quick`**. That value is a placeholder, not a
-> measurement: it is identical on every row, carries zero information, and
-> **must be excluded from any analysis**. A `deliberation` distribution from
-> post-July-2026 contributions that is 100% `quick` is this placeholder, not a
-> finding. Both dimensions are dormant, not deleted: whether they return (a
-> validated tagger, an explicit "sounds right?" confirmation step, a re-added
-> timer) is an open product/research decision. Until it is made, the corpus is
-> app × hour × reach/open counts, and any post claiming a reason or
-> deliberation finding from post-July-2026 contributions is wrong.
+> collected. For a year the wire format carried placeholder slots for a reason
+> code (always `none`) and a decision-speed bucket (always `quick`); neither
+> was a measurement, and the 0054 cleanup removed the slots from the wire
+> format and the database rather than leaving constants that an analysis could
+> mistake for data. The corpus is app × hour × reach counts, full stop. Any
+> post claiming a reason, deliberation, or opened/walked-away finding from
+> post-July-2026 contributions is wrong. Whether a reason dimension ever
+> returns (a validated tagger plus explicit user confirmation) is an open
+> product/research decision that would come with a new schema version and an
+> update here first.
 
 Plus, per weekly tally: the ISO week, the app's marketing version, and the
 platform (iOS or macOS).
 
 **That is the whole dataset.** There is no identifier of any kind — no account,
 no device ID, no advertising ID, no install ID, nothing linking one week's tally
-to another's or to a subscription. Anything a user marked *sensitive* is excluded,
-and so is every tracked website.
+to another's or to a subscription. Every tracked website is excluded entirely.
+(There is no per-app "sensitive" flag any more — 0054 went flat: one app-level
+Face ID lock. Off-registry apps collapse to `other` and dating-app codes are
+withheld at publish, so no exclusion dimension was lost that names could leak
+through.)
 
 ## What this dataset cannot do, structurally
 
@@ -61,14 +58,10 @@ design, and any post that appears to overcome one of them is wrong.
   *contributions*, not *contributors*.
 - **No within-week sequence.** A tally is counts, not a log. "Bounced off
   Instagram, then opened TikTok 30 seconds later" is not recoverable.
-- **No causality.** We observe a reason someone selected next to an app they
-  reached for. We cannot show that the feeling caused the reach, that the reach
-  caused the feeling, or that either caused anything downstream.
-- **The reason field, when populated, is self-reported from a fixed list.** It
-  is what someone was willing to tap at the instant they wanted to open an app —
-  interesting, and not the same as what they felt. (Per the model note above it
-  is currently always `none`; it must never be silently backfilled from derived
-  tags.)
+- **No causality, no feelings.** We observe that someone reached for an app at
+  some hour. We cannot show why, what they felt, or what it caused. There is no
+  reason dimension in the corpus (see the model note), and one must never be
+  silently backfilled from derived tags.
 - **`other` is a blind spot with a bias.** An app not on our shipped list is
   invisible until we add it in a release. Rising apps are systematically
   under-counted, and adding an app changes the series.
@@ -97,9 +90,9 @@ tech-adjacent early on).
 
 ## The publication gate
 
-Nothing is published except through the `publishable_*` views in
-[`server/drizzle/0001_corpus.sql`](../server/drizzle/0001_corpus.sql). A group is
-publishable only when **both** hold:
+Nothing is published except through the `publishable_app_by_hour` view
+([`server/drizzle/0002_drop_unmeasured_dimensions.sql`](../server/drizzle/0002_drop_unmeasured_dimensions.sql)).
+A group is publishable only when **both** hold:
 
 - at least **50 distinct contributions**, and
 - those contributions span at least **4 distinct ISO weeks**.
@@ -117,28 +110,27 @@ easiest and worst mistake available to us.
 
 **The cost of the gate is real and is the point.** Relative to a threshold of 3,
 roughly 65% of cohorts survive `k=5` and 38% survive `k=10`; at `k=50` only broad
-groupings survive. Early posts will be able to say "across contributors, `lonely`
-peaks late in the evening" and will *not* be able to say "for Pinterest users in
-Ireland on Tuesdays". When a question does not clear the gate, **the post says
+groupings survive. Early posts will be able to say "across contributors, reaches for
+Instagram peak late in the evening" and will *not* be able to say "for
+Pinterest users in Ireland on Tuesdays". When a question does not clear the gate, **the post says
 so** rather than reporting a thin number.
 
 ### Withheld categories
 
 Dating-app codes (`tinder`, `hinge`, `bumble`) are **stored but never published**.
-A statement of the form "people reach for a dating app when lonely at 11pm" is an
-inference about sex life — a GDPR Article 9 special category distinct from the
-mood question the corpus was designed around, and one this methodology has not
-worked through. Both the SQL views and
-[`AppCode.withheldFromPublication`](../AttentionMirror/Core/ResearchPayload.swift)
-enforce the exclusion. Revisit only with a deliberate decision and an update here.
+A statement of the form "people reach for a dating app at 11pm" borders an
+inference about sex life — a GDPR Article 9 special category this methodology
+has not worked through. The SQL publishable view enforces the exclusion
+(server-side only, deliberately — 0054). Revisit only with a deliberate
+decision and an update here.
 
 ## Legal and ethical basis
 
-The reason taxonomy includes `lonely` and `anxious`, and the app already writes
-mood to Apple Health as `HKStateOfMind`. Publishing an inference linking an app to
-an emotional state is therefore treated as processing **health-adjacent, likely
-Article 9 special-category data**, on the ICO's intent-based test. Consequences,
-all enforced in code:
+Even without a reason dimension, publishing an inference that links an app to
+an hour-of-day pattern can edge toward an emotional-state inference, so the
+corpus is still treated as processing **health-adjacent, potentially Article 9
+special-category data**, on the ICO's intent-based test. Consequences, all
+enforced in code:
 
 - Consent is **explicit, separate, and never bundled** with the crash or usage
   toggles ([`TelemetryScope`](../AttentionMirror/Core/TelemetryConsent.swift)).

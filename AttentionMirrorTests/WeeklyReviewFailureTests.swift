@@ -188,7 +188,6 @@ final class WeeklyReviewFailureTests: XCTestCase {
             let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
                           intercepted: true)
             ctx.insert(r)
-            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
         }
         try? ctx.save()
     }
@@ -201,8 +200,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, Open.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let schema = Schema([Target.self, Reach.self, WebTarget.self])
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

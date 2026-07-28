@@ -1,10 +1,10 @@
 ---
 import DeviceFrame from "./DeviceFrame.astro";
 const reflective = [
-  { title: "Sparklines for every reason", body: "Each reason carries its own trend line — watch how often \"bored\" or \"lonely\" shows up over weeks." },
-  { title: "Your open-log heatmap", body: "A git-style grid of your month: bigger, darker dots mean more activity and more opens." },
-  { title: "Voice & text journaling", body: "Speak or write a quick diary entry in the moment. Transcribed on-device, searchable, never uploaded." },
-  { title: "Apps in Review", body: "A playful archetype and a card per app — a private recap that reflects who you are with your phone." },
+  { title: "Your reaches, day by day", body: "A two-week view of how often you reached, and the hours of the day it happens most — your real rhythm, not a guess." },
+  { title: "Your own words, played back", body: "The reasons you gave, in your words, right under the numbers. \"I usually reach for Instagram because...\" — you finish that sentence." },
+  { title: "Voice & text reflections", body: "Speak or write in the moment. Transcribed on-device, audio deleted after, never uploaded." },
+  { title: "Your week, mirrored", body: "A private weekly review: an essay about your week, your top app, your peak hour, and an archetype — generated on your phone." },
 ];
 ---
 
@@ -18,7 +18,7 @@ const reflective = [
   </div>
 
   <div class="mt-14 grid items-center gap-12 lg:grid-cols-2">
-    <DeviceFrame name="mirror" alt="The mirror screen: opened/backed-out counts, a heatmap, and per-reason sparklines" width={250} />
+    <DeviceFrame name="mirror" alt="The mirror screen: daily reach bars, an hour-of-day curve, and your own recent words" width={250} />
 
     <div class="space-y-7">
       {reflective.map((f) => (

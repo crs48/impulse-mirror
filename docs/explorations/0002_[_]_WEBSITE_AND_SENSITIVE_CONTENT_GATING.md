@@ -8,6 +8,15 @@
 > (porn, specific addicting sites) — on iOS, mid‑2026 (iOS 17/18 baseline).
 
 > **Implemented (partial, this pass):** the **in-app WKWebView mindful browser** (intercepts watched sites → reflection, on-device), the `isSensitive` toggle, Face ID lock on sensitive mirrors, the panic wipe, and sharing-exclusion. Deferred (entitlements/new target): the Safari Web Extension, the Network Extension filter, and the Family Controls web shield.
+>
+> **Superseded in part by 0054 (July 2026).** This status note grew stale: the
+> mindful browser and panic wipe no longer exist in the codebase (removed in
+> later refactors), and categories/privacy modes/hashed storage were never
+> built. The per-target `isSensitive` flag itself — by then settable only for
+> custom apps and never editable — was replaced by a **flat app-level Face ID
+> lock** (`AppLock`, one Settings switch gating mirror, journal, weekly review,
+> and export). The Safari Web Extension DID ship (0033). If the NSFW thesis
+> here is ever pursued, rebuild it deliberately on the flat model.
 
 ## Problem Statement
 

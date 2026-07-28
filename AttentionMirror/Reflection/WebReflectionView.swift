@@ -4,14 +4,14 @@ import SwiftData
 /// The web reflection (0033; free-text 0037): what "Reflect in Attention Mirror" on
 /// the Safari interstitial lands on. A free-text reflection matching the app's quick
 /// flow (no reason grid), resolved with web verbs — **continue to the site** (grants
-/// the grace pass and hands back to Safari) or **put it down**. Logs an `Attempt`
+/// the grace pass and hands back to Safari) or **put it down**. Logs a `Reach`
 /// against the `WebTarget` with `surface == "safariExt"` so web reaches aggregate
-/// alongside app reaches in the mirror.
+/// alongside app reaches in the mirror (0045).
 struct WebReflectionView: View {
     let target: WebTarget
     let returnURL: URL?
     let startedAt: Date
-    var surface: String = "safariExt"
+    var surface: String = Surface.safariExt.rawValue
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -92,13 +92,13 @@ struct WebReflectionView: View {
         }
     }
 
-    // MARK: Outcomes (0044)
+    // MARK: Resolution
 
     /// The reach, logged the moment the reflection appears (counts even if dismissed).
     private func logInterception() {
         guard reach == nil else { return }
         let r = Reach(webTarget: target, at: startedAt, surface: surface,
-                      intercepted: true, isSensitive: target.isSensitive)
+                      intercepted: true)
         ctx.insert(r); reach = r
         ctx.saveRecordingFailure()
     }
@@ -108,7 +108,7 @@ struct WebReflectionView: View {
     private func proceed() {
         guard !resolved else { return }
         resolved = true
-        finalize(open: true)
+        finalize()
         WebGrace.grantPass(target.id)
         let destination = returnURL ?? URL(string: "https://\(target.host)")
         if let destination {
@@ -118,26 +118,21 @@ struct WebReflectionView: View {
         }
     }
 
-    /// Chevron or "put it down": keep the words, no open.
+    /// Chevron or "put it down": keep the words, don't continue.
     private func closeReflection() {
         guard !resolved else { return }
         resolved = true
-        finalize(open: false)
+        finalize()
         onFinish()
     }
 
-    /// Write the words onto the interception; if they continued, record the resolving
-    /// open. There is no automation echo on the web side, so log the open directly.
-    private func finalize(open: Bool) {
+    /// Write the words onto the interception. Whether they continued to the site is
+    /// not recorded (0054): the reach and the words are the data, not the outcome.
+    private func finalize() {
         guard let r = reach else { return }
         let label = trimmed.isEmpty ? nil : trimmed
         r.reflection = label
-        r.inputMethod = label == nil ? nil : InputMethod.typed   // the web reflection is text only
-        if open {
-            let o = Open(at: Date())
-            o.reach = r
-            ctx.insert(o)
-        }
+        r.inputMethod = label == nil ? nil : InputMethod.typed.rawValue   // the web reflection is text only
         ctx.saveRecordingFailure()
     }
 }

@@ -7,17 +7,13 @@
     {
       "app": "Instagram",
       "reaches": 19,
-      "opens": 15,
       "comparison": "19 reaches, about the same as last week",
-      "topReason": "bored",
       "peakHour": 21
     },
     {
       "app": "Reddit",
       "reaches": 11,
-      "opens": 7,
       "comparison": "11 reaches, about the same as last week",
-      "topReason": "avoidance",
       "peakHour": 13
     }
   ],
@@ -28,7 +24,7 @@
       "n": 19
     },
     {
-      "kind": "reasonFingerprint",
+      "kind": "themes",
       "sentence": "Avoidance led 6 of your 11 Reddit reaches.",
       "n": 11
     }
@@ -60,12 +56,12 @@
     1
   ],
   "reachLog": [
-    "Mon | 9:18pm | Instagram | bored | opened",
-    "Tue | 1:04pm | Reddit | avoidance | walked away",
-    "Wed | 9:26pm | Instagram | bored | opened",
-    "Thu | 12:49pm | Reddit | avoidance | opened",
-    "Sat | 10:11pm | Instagram | bored | opened",
-    "Sun | 9:55pm | Instagram | bored | opened"
+    "Mon | 9:18pm | Instagram | bored",
+    "Tue | 1:04pm | Reddit | avoidance",
+    "Wed | 9:26pm | Instagram | bored",
+    "Thu | 12:49pm | Reddit | avoidance",
+    "Sat | 10:11pm | Instagram | bored",
+    "Sun | 9:55pm | Instagram | bored"
   ],
   "reflections": [
     "### Reddit, Tue 1:04pm\nQ: Why are you opening this?\nA: dodging the same spreadsheet as always\nQ: What would five minutes of it cost you right now?\nA: fine, point taken"

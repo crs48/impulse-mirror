@@ -7,21 +7,18 @@ import Foundation
 enum CardComposer {
     /// The hero needs a real subject, not a two-reach cameo.
     static let topAppFloor = 5
-    /// A resistance card under this count is a technicality, not a pattern.
-    static let walkedAwayFloor = 3
     /// A clock card needs an actual peak: the busiest hour must carry at
     /// least this many reaches and stand clear of the week's typical hour.
     static let clockPeakFloor = 3
 
-    /// Hero first, closer last, stat cards between — six kinds maximum, and a
+    /// Hero first, closer last, stat cards between — five kinds maximum, and a
     /// thin week deals fewer.
     static func manifest(for digest: WeeklyDigest) -> [CardManifestEntry] {
         var entries: [CardManifestEntry] = [.init(kind: .essay, numbers: [])]
 
         if let top = digest.apps.first, top.reaches >= topAppFloor {
-            var numbers = [top.reaches, top.opens]
+            var numbers = [top.reaches]
             numbers += (top.comparison ?? "").numerals.compactMap(Int.init)
-            numbers += (top.topReason ?? "").numerals.compactMap(Int.init)
             entries.append(.init(kind: .topApp, app: top.app,
                                  peakHour: top.peakHour, numbers: numbers))
         }
@@ -33,13 +30,6 @@ enum CardComposer {
 
         if digest.reflections?.isEmpty == false {
             entries.append(.init(kind: .ownWords, numbers: []))
-        }
-
-        let resisted = digest.totalReaches - digest.totalOpens
-        if resisted >= walkedAwayFloor {
-            entries.append(.init(kind: .walkedAway,
-                                 numbers: [resisted, digest.totalReaches,
-                                           digest.totalOpens]))
         }
 
         entries.append(.init(kind: .archetype, numbers: []))
@@ -63,12 +53,9 @@ enum CardComposer {
     /// run in order; the first that fits names the week.
     static func archetype(for digest: WeeklyDigest) -> Archetype {
         let total = digest.totalReaches
-        let resisted = total - digest.totalOpens
-        let resistRate = total > 0 ? Double(resisted) / Double(total) : 0
         let peak = dominantHour(digest.hourHistogram)
 
         if total < 15 { return .theGhost }
-        if resistRate >= 0.35 { return .doorTurner }
         if digest.apps.count == 1 { return .oneAppWonder }
         if let top = digest.apps.first, top.reaches * 2 >= total { return .oneAppWonder }
         if let peak, peak >= 22 || peak <= 2 { return .midnightScroller }

@@ -10,7 +10,7 @@ _Last updated: July 24, 2026. This is a plain-language summary, not legal advice
 ## What you write stays on your device
 
 Attention Mirror stores everything you log — the apps you reflect on, the reasons
-you pick, your journal entries, and whether you continued or backed out — **only on
+you give in your own words, and your journal entries — **only on
 your device**. There is no account. **We never receive what you reflect on**: not
 your typed or spoken reasons, not your journal transcripts, not the websites you
 track. Your reflections never leave your phone unless **you** choose to export them.
@@ -60,24 +60,23 @@ each combination:
 - **which app**, from a fixed list we ship (anything not on that list is reported
   only as "other" — your own app names are never sent);
 - **which hour** of the day (0–23), not a timestamp;
-- **how many** reaches, and how many ended in opening the app.
+- **how many** reaches.
 
-The tally's format also has slots for a reason category and a decision-speed
-bucket, but **neither is measured from you today**: the reason slot is sent as
-"none" (reflections are now your own free-typed or spoken words, which never
-leave the device, and we will not convert them into categories behind your
-back), and the decision-speed slot is filled with a fixed constant that is the
-same for everyone and says nothing about your behavior. If a future version
-measures either again, this page and the in-app disclosure will say so before
+That is every field. Earlier versions carried empty placeholder slots for a
+reason category and a decision-speed bucket; neither was ever measured, and as
+of the July 2026 update the slots themselves are gone. Your reflections are
+your own free-typed or spoken words, they never leave the device, and we will
+not convert them into categories behind your back. If a future version
+measures anything new, this page and the in-app disclosure will say so before
 it happens.
 
 That is the entire payload. It contains **no identifier of any kind** — no account,
 no device ID, no advertising ID, no random install ID, nothing that links this week's
-tally to last week's or to your subscription. Anything you marked **sensitive** is
-excluded entirely, and so is every website you track.
+tally to last week's or to your subscription. Every website you track is
+excluded entirely.
 
-Because the reasons you pick can touch on how you were feeling, we treat this as
-**health-adjacent information**. That is why it requires your **explicit, separate
+Because even an hour-by-hour pattern of app use can touch on how you were
+feeling, we treat this as **health-adjacent information**. That is why it requires your **explicit, separate
 opt-in**, is never bundled into another switch, is off until you turn it on, and can
 be turned off at any moment.
 
@@ -157,9 +156,7 @@ channel of your own choosing.
 
 Attention Mirror uses Apple's Shortcuts and App Intents to show a reflection when
 you open an app, and can deep-link you back to that app. It does not read your
-messages, contacts, location, or browsing history. If you turn it on, it can write
-your mood-meter answers to Apple Health as State of Mind — that stays on your device
-and in your Health app.
+messages, contacts, location, or browsing history.
 
 ## What we never do
 
