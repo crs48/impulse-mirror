@@ -50,6 +50,18 @@ const schema = z.object({
   // own cap — and `index.ts` says so loudly in the boot line.
   PILOT_TOKEN: z.string().min(16).optional(),
   PILOT_EXPIRY_DAYS: z.coerce.number().int().positive().default(90),
+  // A global ceiling on pilot issuance per day, across all callers.
+  //
+  // The per-IP limiter bounds one caller; it does nothing about many. Without
+  // this, an open route's worst case is 5/hour × 24 × WEEKLY_LIMIT_USD per
+  // distinct address — which runs past the ~$15/month target inside a week. The
+  // OpenRouter balance is still the true world-ceiling; this is the one that
+  // stops us discovering the problem *via* the balance.
+  //
+  // In-process, so it resets on redeploy. Deliberate: a durable counter is a
+  // schema and a migration for a temporary route, and a redeploy-shaped hole in
+  // a cap whose backstop is a fixed account balance is an acceptable trade.
+  PILOT_DAILY_CAP: z.coerce.number().int().positive().default(50),
 });
 
 export type Env = z.infer<typeof schema>;

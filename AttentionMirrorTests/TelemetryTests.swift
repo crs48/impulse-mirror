@@ -183,11 +183,23 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     func testPilotIdNeverReachesAContribution() throws {
         let ctx = try inMemoryContext()
-        // Mint one, so a leak would have something real to leak. Reading it also
-        // proves the id is stable across calls, which the weekly rule relies on.
+        // Mint one, so a leak would have something real to leak. Reading it
+        // twice also pins the property the desk's one-per-week rule depends on:
+        // the id is STABLE. It is not stable from the Keychain alone — a read on
+        // a locked device fails and a naive read-or-mint returns a fresh uuid
+        // every time — which is why `pilotId()` has a UserDefaults mirror and a
+        // memo. This assertion is what caught that, on a CI runner whose
+        // keychain does not behave like a warm local simulator's.
         let pilotId = ProvisionedKey.pilotId()
         XCTAssertEqual(pilotId, ProvisionedKey.pilotId())
         XCTAssertFalse(pilotId.isEmpty)
+        // The memo alone would satisfy the equality above, so check the durable
+        // layer directly: a mirror that never gets written means the id does not
+        // survive a relaunch, and the weekly rule breaks across process
+        // boundaries instead of within one.
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "pilot.installId.mirror"),
+                       pilotId,
+                       "the pilot id was not persisted outside the in-process memo")
 
         let payload = try XCTUnwrap(
             ResearchPayload.build(from: hostileWeek(in: ctx), week: "2026-W30"))

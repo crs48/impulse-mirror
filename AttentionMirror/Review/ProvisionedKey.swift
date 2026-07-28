@@ -76,21 +76,50 @@ enum ProvisionedKey {
     // MARK: - Pilot mode (0053)
 
     private static let pilotIdKey = "pilot.installId"
+    /// The UserDefaults mirror. See `pilotId()` — this is a correctness
+    /// mechanism, not a convenience.
+    private static let pilotIdDefaultsKey = "pilot.installId.mirror"
+    /// Process-lifetime memo, so repeated calls cannot disagree with each other
+    /// even if every store below is unavailable for the whole run.
+    private static var memoizedPilotId: String?
 
-    /// A per-install opaque id for the payment-free pilot, minted once and kept
-    /// in the Keychain (this device only, like the key itself).
+    /// A per-install opaque id for the payment-free pilot.
     ///
     /// This **is** an identifier — that is the point, it is how the desk counts
     /// one grant per week — and it must reach exactly one endpoint. In
     /// particular it must never travel with a research contribution: 0052's
     /// whole claim is that no column can join a `contributions` row to the
     /// entitlement ledger, and a pilot id in a payload would be that column.
-    /// `ResearchPayloadTests` asserts the absence rather than trusting this
-    /// comment.
+    /// `TelemetryTests` asserts the absence rather than trusting this comment.
+    ///
+    /// **Stability is the property that matters, and the Keychain alone does not
+    /// provide it.** `KeychainItem` stores with
+    /// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, so a read on a locked
+    /// device fails — and the background pre-warm (0050) is precisely the caller
+    /// most likely to run locked. A naive read-or-mint therefore mints a *fresh*
+    /// uuid on every locked wake: a new ledger row per attempt on the server, and
+    /// a one-per-week rule that never triggers. CI caught this; a simulator with
+    /// a warm keychain does not.
+    ///
+    /// Hence three layers, most durable first: the Keychain (survives reinstall),
+    /// a UserDefaults mirror (readable when locked), and an in-process memo. The
+    /// mirror is not a privacy downgrade — the id is an opaque random token, not
+    /// a credential; its Keychain home is about durability, not secrecy.
     static func pilotId() -> String {
-        if let existing = KeychainItem.get(pilotIdKey) { return existing }
+        if let memo = memoizedPilotId { return memo }
+        if let stored = KeychainItem.get(pilotIdKey)
+            ?? UserDefaults.standard.string(forKey: pilotIdDefaultsKey) {
+            memoizedPilotId = stored
+            // Heal whichever layer was missing — e.g. the Keychain write that
+            // failed while locked, now that we are evidently unlocked.
+            KeychainItem.set(stored, for: pilotIdKey)
+            UserDefaults.standard.set(stored, forKey: pilotIdDefaultsKey)
+            return stored
+        }
         let minted = UUID().uuidString
+        memoizedPilotId = minted
         KeychainItem.set(minted, for: pilotIdKey)
+        UserDefaults.standard.set(minted, forKey: pilotIdDefaultsKey)
         return minted
     }
 

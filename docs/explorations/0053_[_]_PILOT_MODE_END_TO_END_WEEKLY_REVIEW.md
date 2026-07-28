@@ -733,11 +733,22 @@ stateDiagram-v2
 `x-pilot-token` raises the bar but does not close it — the token ships in the
 app binary. Layered mitigations, in order of how much they actually matter:
 (1) the OpenRouter **account balance** with auto-top-up off — the true world
-ceiling; (2) `WEEKLY_LIMIT_USD` per minted key; (3) the salted IP limiter;
-(4) `ISSUANCE_ALERT_THRESHOLD`'s webhook; (5) `PILOT_MODE=false` turns the
-route into a 404 in one variable change. Use a **separate, low-balance
-OpenRouter account** for the pilot — this is the "staging management key" 0044
-already specified and nobody has created yet.
+ceiling; (2) `PILOT_DAILY_CAP` — see below; (3) `WEEKLY_LIMIT_USD` per minted
+key; (4) the salted IP limiter; (5) `ISSUANCE_ALERT_THRESHOLD`'s webhook;
+(6) `PILOT_MODE=false` turns the route into a 404 in one variable change. Use a
+**separate, low-balance OpenRouter account** for the pilot — this is the
+"staging management key" 0044 already specified and nobody has created yet.
+
+> **`PILOT_DAILY_CAP`, added during implementation.** The draft's mitigation
+> list went straight from the per-key cap to the account balance, and doing the
+> arithmetic while shipping it showed the gap: the per-IP limiter bounds *one*
+> caller at 5/hour, so the exposure scales with distinct addresses —
+> 5 × 24 × `WEEKLY_LIMIT_USD` **per address per day**, which passes the ~$15/month
+> target inside a week and is only stopped by the balance running dry. A global
+> daily counter (default 50 ≈ $2.50/day) bounds it without identity, and alerts
+> once on the crossing. It is in-process, so it resets on redeploy — a durable
+> counter is a schema and a migration for a route we intend to delete, and the
+> balance is still the backstop underneath it.
 
 **`PILOT_MODE` left on after the pilot is a total paywall bypass, and it is
 invisible.** The mitigation that costs nothing: log the flag's state in the

@@ -45,6 +45,7 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 | `404 not_found` | `PILOT_MODE` is off — the route is not there, rather than there and refusing |
 | `403 forbidden` | `PILOT_TOKEN` is configured and the `x-pilot-token` header did not match |
 | `429 rate_limited` | more than 5 requests from this caller in an hour |
+| `429 daily_cap_reached` | `PILOT_DAILY_CAP` pilot keys already minted today, across all callers |
 | `429 already_issued_this_week` | this pilot id got a key less than 7 days ago; keep using it |
 | `400 bad_request` | body is not `{"pilotId": "<uuid>"}` |
 
@@ -55,14 +56,21 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 | `PILOT_MODE` | **`true`** | String-aware: `0/false/no/off` are false. Defaults on because there is no paywall to bypass yet — the app has no StoreKit code, so defaulting off would only mean the route 404s until someone opened the dashboard |
 | `PILOT_TOKEN` | unset | Optional, min 16 chars, enforced **only when set**. Not required-when-on deliberately: `loadEnv` throwing takes down `/healthz`, `/v1/key`, and the corpus route too, and a pilot secret is not worth the whole desk |
 | `PILOT_EXPIRY_DAYS` | `90` | Ledger row expiry, so the existing daily prune reclaims pilot keys unattended |
+| `PILOT_DAILY_CAP` | `50` | Pilot keys mintable per day **across all callers**. In-process, so it resets on redeploy |
 
 **What bounds the damage.** The token ships inside the app binary, so it is a
-doorman, not a lock. In order of how much they actually matter: the OpenRouter
-**account balance** with auto-top-up off (the world ceiling), `WEEKLY_LIMIT_USD`
-on every minted key, the one-key-per-pilot-per-week rule, the 5/hour limiter,
-and `ISSUANCE_ALERT_THRESHOLD`'s webhook. The one-per-week rule is honest-user
-only — a caller who mints a fresh uuid gets a fresh key, and nothing short of
-device attestation (0043's DeviceCheck note) changes that.
+doorman, not a lock. In order of how much they actually matter:
+
+1. the OpenRouter **account balance** with auto-top-up off — the world ceiling,
+   and the only one that holds against anything
+2. `PILOT_DAILY_CAP` × `WEEKLY_LIMIT_USD` — the daily exposure, ~$2.50 at the
+   defaults. The per-IP limiter bounds one caller and says nothing about many,
+   which for an optionally-unauthenticated route is the case that matters
+3. `WEEKLY_LIMIT_USD` on every minted key, enforced by OpenRouter
+4. the one-key-per-pilot-per-week rule — honest-user only: a caller who mints a
+   fresh uuid gets a fresh key, and nothing short of device attestation (0043's
+   DeviceCheck note) changes that
+5. the 5/hour per-caller limiter, and `ISSUANCE_ALERT_THRESHOLD`'s webhook
 
 **Pilot rows in the ledger.** Keyed `pilot:<uuid>` with `product_id = 'pilot'`,
 so they are distinguishable from real subscriptions by primary key:

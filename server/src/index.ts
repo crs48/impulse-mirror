@@ -123,6 +123,10 @@ const pilotBody = z.object({ pilotId: z.string().uuid() });
 // enough to survive a developer hammering the simulator and tight enough that a
 // script cannot walk through uuids at speed.
 const pilotLimiter = makeRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+// The global daily ceiling. The per-IP limiter bounds one caller and says
+// nothing about many, which for an optionally-unauthenticated route is the case
+// that matters. Reset by the same daily cron that clears `issuedToday`.
+let pilotIssuedToday = 0;
 
 app.post("/v1/pilot-key", async (c) => {
   if (!env.PILOT_MODE) return c.json({ error: "not_found" }, 404);
@@ -133,6 +137,16 @@ app.post("/v1/pilot-key", async (c) => {
   }
   if (!pilotLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
     return c.json({ error: "rate_limited" }, 429);
+  }
+  if (pilotIssuedToday >= env.PILOT_DAILY_CAP) {
+    // Checked before the body parse and before any OpenRouter call, so a flood
+    // that reaches the cap costs us nothing further. Alerted once, on the
+    // crossing, rather than on every subsequent refusal.
+    if (pilotIssuedToday === env.PILOT_DAILY_CAP) {
+      pilotIssuedToday += 1;
+      await alert(`pilot daily cap (${env.PILOT_DAILY_CAP}) reached — refusing further pilot keys today`);
+    }
+    return c.json({ error: "daily_cap_reached" }, 429);
   }
 
   const parsed = pilotBody.safeParse(await c.req.json().catch(() => null));
@@ -146,7 +160,11 @@ app.post("/v1/pilot-key", async (c) => {
     return c.json({ error: result.reason }, 403);
   }
 
+  // Counted only on a real mint. A 429 from the weekly rule is not an issuance
+  // and must not consume the day's budget, or a device retrying politely would
+  // spend the cap on keys it never received.
   issuedToday += 1;
+  pilotIssuedToday += 1;
   log.info({ pilot: parsed.data.pilotId }, "pilot key issued");
   return c.json({ key: result.key, model: result.model });
 });
@@ -219,9 +237,10 @@ cron.schedule(
     // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
     // way this flag hurts is by being left on and forgotten, so it appears every
     // day in the line someone already reads.
-    log.info({ issuedToday, pruned, corpusAccepted, corpusRejected,
-               pilotMode: env.PILOT_MODE }, "daily summary");
+    log.info({ issuedToday, pilotIssuedToday, pruned, corpusAccepted,
+               corpusRejected, pilotMode: env.PILOT_MODE }, "daily summary");
     issuedToday = 0;
+    pilotIssuedToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
   },
