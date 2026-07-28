@@ -119,10 +119,19 @@ for (const path of ["/v1/key", "/v1/rotate"]) {
 // identifier — that is the point, it is how one-per-week is counted — and it is
 // the ONLY thing this handler logs. Never the token, never the minted key.
 const pilotBody = z.object({ pilotId: z.string().uuid() });
-// Five a hour per caller. A legitimate client asks once a week; this is loose
-// enough to survive a developer hammering the simulator and tight enough that a
-// script cannot walk through uuids at speed.
-const pilotLimiter = makeRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+// Thirty an hour per caller — a DB-load brake, NOT the minting bound.
+//
+// This started at 5 and that was the wrong number for the wrong job. The
+// limiter counts *requests*, including the ones that mint nothing: a device
+// politely re-asking gets `already_issued_this_week`, and at 5/hour those
+// refusals locked the caller out of even asking. It also locked us out of the
+// live validation this route exists for, which is how the mistake surfaced.
+//
+// What actually bounds cost is `PILOT_DAILY_CAP` (global) and the
+// one-key-per-pilot-per-week rule, both of which sit downstream of a real mint.
+// So this is left loose enough that honest retries never trip it, and tight
+// enough that nobody walks through uuids at speed.
+const pilotLimiter = makeRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 // The global daily ceiling. The per-IP limiter bounds one caller and says
 // nothing about many, which for an optionally-unauthenticated route is the case
 // that matters. Reset by the same daily cron that clears `issuedToday`.

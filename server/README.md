@@ -44,7 +44,8 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 |---|---|
 | `404 not_found` | `PILOT_MODE` is off — the route is not there, rather than there and refusing |
 | `403 forbidden` | `PILOT_TOKEN` is configured and the `x-pilot-token` header did not match |
-| `429 rate_limited` | more than 5 requests from this caller in an hour |
+| `429 rate_limited` | more than 30 requests from this caller in an hour — a DB-load brake, not the minting bound |
+| `503 upstream_unavailable` | OpenRouter refused. `orStatus` says which: 401 bad management key, 402/403 account (balance / provisioning off), 429 their rate limit |
 | `429 daily_cap_reached` | `PILOT_DAILY_CAP` pilot keys already minted today, across all callers |
 | `429 already_issued_this_week` | this pilot id got a key less than 7 days ago; keep using it |
 | `400 bad_request` | body is not `{"pilotId": "<uuid>"}` |
@@ -70,7 +71,13 @@ doorman, not a lock. In order of how much they actually matter:
 4. the one-key-per-pilot-per-week rule — honest-user only: a caller who mints a
    fresh uuid gets a fresh key, and nothing short of device attestation (0043's
    DeviceCheck note) changes that
-5. the 5/hour per-caller limiter, and `ISSUANCE_ALERT_THRESHOLD`'s webhook
+5. the 30/hour per-caller limiter, and `ISSUANCE_ALERT_THRESHOLD`'s webhook
+
+The per-caller limiter counts requests, not mints, so it is a load brake rather
+than a spend bound — do not reach for it to control cost. `clientIp` reads the
+leftmost `x-forwarded-for` hop, which is client-controlled in general; behind
+Railway it is not (a spoofed header was verified not to change the bucket), but
+that is a property of the proxy, so re-check it if the desk ever moves hosts.
 
 **Pilot rows in the ledger.** Keyed `pilot:<uuid>` with `product_id = 'pilot'`,
 so they are distinguishable from real subscriptions by primary key:
