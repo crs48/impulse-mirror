@@ -36,12 +36,18 @@ export interface MintedKey {
 export interface OpenRouterClient {
   createKey(opts: { name: string; limitUsd: number }): Promise<MintedKey>;
   deleteKey(hash: string): Promise<void>;
+  /// The workspaces this management key can see, for the boot-time check that
+  /// `OPENROUTER_WORKSPACE_ID` names a real one.
+  workspaces(): Promise<{ id: string; name: string }[]>;
   /// Is the management key actually accepted? A cheap authenticated read, for
   /// the boot-time check — see `checkManagementKey` in index.ts.
   probe(): Promise<{ ok: boolean; status: number }>;
 }
 
-export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
+export function makeOpenRouterClient(
+  managementKey: string,
+  workspaceId?: string,
+): OpenRouterClient {
   const headers = {
     authorization: `Bearer ${managementKey}`,
     "content-type": "application/json",
@@ -52,13 +58,30 @@ export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
       const res = await fetch(BASE, {
         method: "POST",
         headers,
-        body: JSON.stringify({ name, limit: limitUsd, limit_reset: "weekly" }),
+        body: JSON.stringify({
+          name,
+          limit: limitUsd,
+          limit_reset: "weekly",
+          // Omitted entirely when unset — sending `workspace_id: undefined`
+          // would serialize away anyway, but being explicit documents that
+          // absent means OpenRouter's default workspace, not "no workspace".
+          ...(workspaceId ? { workspace_id: workspaceId } : {}),
+        }),
       });
       if (!res.ok) {
         throw new OpenRouterError(res.status, "createKey", await res.text());
       }
       const body = (await res.json()) as { key: string; data: { hash: string } };
       return { key: body.key, hash: body.data.hash };
+    },
+
+    async workspaces() {
+      const res = await fetch("https://openrouter.ai/api/v1/workspaces?limit=100", {
+        headers,
+      });
+      if (!res.ok) throw new OpenRouterError(res.status, "createKey", await res.text());
+      const body = (await res.json()) as { data?: { id: string; name: string }[] };
+      return body.data ?? [];
     },
 
     /// One authenticated GET, listing nothing useful — the status is the whole

@@ -130,6 +130,12 @@ identifier your device already had. It goes to that one request and nowhere else
 "cannot be joined to your subscription" promise above holds for it too. When the
 pilot ends, this stops and the receipt check above takes over.
 
+When your weekly review is written, the app sends it to the AI provider with
+**zero data retention** required: the request will only be routed to providers
+that keep nothing afterwards and do not train on it. If no such provider is
+available for the model, the app writes your review on your device instead
+rather than sending it somewhere that would keep it.
+
 When the server itself hits an error, the technical details go to **Sentry** (EU),
 the same way they do for the app and this website. It is configured to send **no
 request or response bodies at all** — so a subscription receipt or a weekly tally

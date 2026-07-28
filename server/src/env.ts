@@ -21,6 +21,12 @@ const schema = z.object({
   // is a 401 that looks exactly like a wrong key, and no amount of staring at
   // the value in the UI reveals it.
   OPENROUTER_MANAGEMENT_KEY: z.string().min(1).transform((s) => s.trim()),
+  // Which OpenRouter workspace minted keys belong to. Optional; absent means
+  // OpenRouter's *default* workspace, which is why this exists — keys for this
+  // product should sit in its own workspace, where its budget, guardrails and
+  // usage are scoped and legible rather than mixed into whatever else the
+  // account does. A uuid; `GET /api/v1/workspaces` lists them (see README).
+  OPENROUTER_WORKSPACE_ID: z.string().uuid().optional(),
   APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production"]),
   BUNDLE_ID: z.string().min(1),
   PRODUCT_ID: z.string().min(1),

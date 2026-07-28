@@ -129,6 +129,38 @@ Two things about the wiring that are easy to get wrong:
   `x-internal-token` by name. `test/instrument.test.ts` asserts all of it; treat a
   failure there as a privacy regression, not a broken test.
 
+## Which workspace do minted keys land in?
+
+Set `OPENROUTER_WORKSPACE_ID` to the **attention-mirror** workspace's uuid. Absent,
+OpenRouter puts every minted key in the account's *default* workspace, where this
+product's budget, guardrails and usage are mixed in with everything else.
+
+Find the id with the management key:
+
+```bash
+curl -sS -H "Authorization: Bearer $OPENROUTER_MANAGEMENT_KEY" \
+  'https://openrouter.ai/api/v1/workspaces?limit=100' | jq '.data[] | {id, name}'
+```
+
+The boot line confirms it resolved — `keys will be minted in this workspace`
+with the workspace's name, a warning when the variable is unset, and an alert
+when the uuid matches nothing the management key can see.
+
+## Zero data retention
+
+Every review request the **app** sends carries `provider: {data_collection:
+"deny", zdr: true}` (see `OpenRouterClient.providerPolicy`). That is where it has
+to live: the desk never sees review content, so the desk cannot enforce a policy
+about it — only the request carrying the digest can.
+
+Verified to change routing rather than be ignored: the same model serves from
+`Google AI Studio` unconstrained and from `Google` under those flags.
+
+If no ZDR endpoint exists for `REVIEW_MODEL`, generation fails and the app writes
+the week with its offline template floor. **That is the intended trade** — do not
+relax the policy to fix it, change the model. Worth re-checking whenever
+`REVIEW_MODEL` changes, since it is a per-model property.
+
 ## Is the management key actually working?
 
 Every boot makes one authenticated read against OpenRouter and logs the answer,

@@ -87,6 +87,7 @@ function makeFakes(
     // Never called by the desk logic — it is the boot-time management-key check
     // — but present so `satisfies` keeps meaning something.
     probe: vi.fn(async () => ({ ok: true, status: 200 })),
+    workspaces: vi.fn(async () => [{ id: "ws-1", name: "attention-mirror" }]),
   } satisfies Deps["openrouter"];
 
   return { ledger, openrouter, audits, deleted, rows };

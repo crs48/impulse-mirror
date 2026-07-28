@@ -24,7 +24,8 @@ const db = makeDb(env.DATABASE_URL);
 const ledger = makeLedger(db);
 const deps: Deps = {
   apple: await makeAppleVerifier({ environment: env.APPLE_ENVIRONMENT, bundleId: env.BUNDLE_ID }),
-  openrouter: makeOpenRouterClient(env.OPENROUTER_MANAGEMENT_KEY),
+  openrouter: makeOpenRouterClient(env.OPENROUTER_MANAGEMENT_KEY,
+                                   env.OPENROUTER_WORKSPACE_ID),
   ledger,
   env,
 };
@@ -283,9 +284,40 @@ cron.schedule(
 /// Deliberately not a boot *failure*: an already-keyed device still generates
 /// its review without us, and refusing to start over a third party's bad minute
 /// would take down `/healthz` and the corpus route for no gain. Log and carry on.
+/// Does `OPENROUTER_WORKSPACE_ID` name a workspace this key can see?
+///
+/// A wrong-but-well-formed uuid is the failure worth catching here: key creation
+/// would either fail or quietly land somewhere unintended, and "which workspace
+/// are these keys in" is not a question you want to answer by hunting through a
+/// dashboard later. Unset is fine and says so — that is OpenRouter's default
+/// workspace, which is a choice, just not usually the one you want.
+async function checkWorkspace() {
+  if (!env.OPENROUTER_WORKSPACE_ID) {
+    return log.warn("OPENROUTER_WORKSPACE_ID unset — keys mint into the default workspace");
+  }
+  try {
+    const all = await deps.openrouter.workspaces();
+    const match = all.find((w) => w.id === env.OPENROUTER_WORKSPACE_ID);
+    if (match) {
+      log.info({ workspace: match.name }, "keys will be minted in this workspace");
+    } else {
+      await alert(
+        `OPENROUTER_WORKSPACE_ID does not match any visible workspace (saw ${all.length})`,
+      );
+    }
+  } catch (e) {
+    // Non-fatal, like the key probe: a workspace we cannot confirm is still a
+    // workspace OpenRouter may well accept.
+    log.warn({ err: String(e) }, "workspace check failed");
+  }
+}
+
 async function checkManagementKey() {
   const { ok, status } = await deps.openrouter.probe();
-  if (ok) return log.info({ status }, "openrouter management key accepted");
+  if (ok) {
+    log.info({ status }, "openrouter management key accepted");
+    return checkWorkspace();   // only meaningful once the key is known good
+  }
   if (status === 401 || status === 403) {
     // Two booleans, no key material. They name the two mistakes that produce an
     // indistinguishable 401:
