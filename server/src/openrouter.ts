@@ -36,6 +36,9 @@ export interface MintedKey {
 export interface OpenRouterClient {
   createKey(opts: { name: string; limitUsd: number }): Promise<MintedKey>;
   deleteKey(hash: string): Promise<void>;
+  /// Is the management key actually accepted? A cheap authenticated read, for
+  /// the boot-time check — see `checkManagementKey` in index.ts.
+  probe(): Promise<{ ok: boolean; status: number }>;
 }
 
 export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
@@ -56,6 +59,18 @@ export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
       }
       const body = (await res.json()) as { key: string; data: { hash: string } };
       return { key: body.key, hash: body.data.hash };
+    },
+
+    /// One authenticated GET, listing nothing useful — the status is the whole
+    /// point. Never throws: this runs at boot, and a desk that refuses to start
+    /// because OpenRouter had a bad minute is worse than one that logs it.
+    async probe() {
+      try {
+        const res = await fetch(`${BASE}?offset=0`, { headers });
+        return { ok: res.ok, status: res.status };
+      } catch {
+        return { ok: false, status: 0 };   // 0 = could not reach them at all
+      }
     },
 
     async deleteKey(hash) {

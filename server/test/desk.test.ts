@@ -21,6 +21,7 @@ const env: Env = {
   PORT: 3000,
   PILOT_MODE: true,
   PILOT_EXPIRY_DAYS: 90,
+  PILOT_DAILY_CAP: 50,
 };
 
 const NOW = new Date("2026-07-24T00:00:00Z");
@@ -83,6 +84,9 @@ function makeFakes(
     deleteKey: vi.fn(async (hash: string) => {
       deleted.push(hash);
     }),
+    // Never called by the desk logic — it is the boot-time management-key check
+    // — but present so `satisfies` keeps meaning something.
+    probe: vi.fn(async () => ({ ok: true, status: 200 })),
   } satisfies Deps["openrouter"];
 
   return { ledger, openrouter, audits, deleted, rows };

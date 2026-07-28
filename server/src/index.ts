@@ -272,6 +272,27 @@ cron.schedule(
   { timezone: "UTC" },
 );
 
+/// Is `OPENROUTER_MANAGEMENT_KEY` a key OpenRouter accepts? (0053)
+///
+/// `env.ts` only checks the variable is non-empty, so the `.env.example`
+/// placeholder passes boot and the desk looks perfectly healthy —  `/healthz` is
+/// green, every route answers — right up until the first mint returns 401. That
+/// is a long way to travel for a wrong credential, and it is how the pilot's
+/// first live attempt was spent.
+///
+/// Deliberately not a boot *failure*: an already-keyed device still generates
+/// its review without us, and refusing to start over a third party's bad minute
+/// would take down `/healthz` and the corpus route for no gain. Log and carry on.
+async function checkManagementKey() {
+  const { ok, status } = await deps.openrouter.probe();
+  if (ok) return log.info({ status }, "openrouter management key accepted");
+  if (status === 401 || status === 403) {
+    await alert(`OpenRouter rejected the management key (${status}) — no key can be minted until it is fixed`);
+  } else {
+    log.warn({ status }, "openrouter management key probe inconclusive");
+  }
+}
+
 serve({ fetch: app.fetch, port: env.PORT }, (info) =>
   log.info(
     {
@@ -288,5 +309,10 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) =>
     "desk listening",
   ),
 );
+
+// After `serve`, not before: the probe is a network round trip and the desk
+// should be answering `/healthz` while it runs. Floating on purpose — nothing
+// downstream waits on the result, it only has to reach the log.
+void checkManagementKey();
 
 export { app };

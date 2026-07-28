@@ -129,6 +129,21 @@ Two things about the wiring that are easy to get wrong:
   `x-internal-token` by name. `test/instrument.test.ts` asserts all of it; treat a
   failure there as a privacy regression, not a broken test.
 
+## Is the management key actually working?
+
+Every boot makes one authenticated read against OpenRouter and logs the answer,
+because a wrong management key is otherwise invisible: `/healthz` is green,
+every route answers, and the failure appears only at the first mint.
+
+```
+openrouter management key accepted            ← good
+OpenRouter rejected the management key (401)  ← also fires the alert webhook
+```
+
+It never blocks startup. A desk that refuses to boot because a third party had
+a bad minute is worse than one that logs it — already-keyed devices generate
+their reviews without us either way.
+
 ## Deployment (Railway)
 
 Two environments from `main`, differing only in variables:
@@ -184,6 +199,15 @@ still-unchecked items in
 1. **OpenRouter**: create a management key
    (openrouter.ai/settings/management-keys) for each of two accounts (a
    low-balance one for staging). Auto top-up **off**.
+
+   > ⚠️ **Confirmed outstanding as of 2026-07-28.** Production's
+   > `OPENROUTER_MANAGEMENT_KEY` is **rejected** — the first live pilot mint
+   > returned `503 {"error":"upstream_unavailable","orStatus":401}`. No key can
+   > be minted by `/v1/key` or `/v1/pilot-key` until this variable holds a real
+   > management key, which also means the entitlement path has never completed
+   > end to end. `env.ts` only checks the variable is non-empty, so the
+   > `.env.example` placeholder boots a desk that looks entirely healthy. The
+   > boot-time probe (below) now says so in the first seconds of every deploy.
 2. **Apple**: define the subscription product in App Store Connect; create a
    sandbox tester. Note the product id → `PRODUCT_ID`.
 3. **Railway**: new project, two environments (`staging`, `production`). Each:

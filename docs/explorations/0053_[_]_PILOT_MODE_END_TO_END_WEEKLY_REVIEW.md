@@ -787,6 +787,22 @@ reclaims them. That is probably the desired soft landing, but it means "the
 pilot is over" is not instantaneous. A one-off `/internal/prune`-style sweep of
 `product_id = 'pilot'` would make it so, and does not exist.
 
+**Found during implementation: the management key is rejected, and always
+was.** The first live pilot mint returned `401` from OpenRouter. That is not a
+pilot problem — `/v1/key` uses the same client and the same credential, so the
+**entitlement path has never worked end to end either**, and 0044's validation
+checklist could never have passed. It was invisible because `env.ts` validates
+only that `OPENROUTER_MANAGEMENT_KEY` is non-empty: the `.env.example`
+placeholder boots a desk whose `/healthz` is green and whose every route
+answers, right up until something tries to mint. Two changes came out of it — a
+typed `OpenRouterError` so the route returns `503 … orStatus` instead of an
+anonymous 500, and a boot-time probe that logs (and alerts on) a rejected key in
+the first seconds of a deploy. Neither fixes it; it needs a real key in Railway.
+
+The general lesson is worth keeping: **a credential validated for shape is not
+validated.** Every other secret in this service has the same property, and the
+boot probe is the pattern to copy if one of them ever matters as much.
+
 **Open: does `/v1/config` earn its keep?** The app ignores it and the values
 have already drifted (v5 vs v10). Either wire it — fetch on foreground, use
 `promptVersion` in the resolver — or delete it and stop maintaining a
