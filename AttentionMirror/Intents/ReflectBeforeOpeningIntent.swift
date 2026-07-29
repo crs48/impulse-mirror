@@ -71,9 +71,10 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         }
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
-        // clean during a share, a cooldown-window fire stays in the background so the
-        // user remains in the app they opened (the 0013 loop-breaker), and both are
-        // logged as confirmed opens unless it's the echo of our own deep-link-out.
+        // clean during a share, and a cooldown-window fire stays in the background so
+        // the user remains in the app they opened (the 0013 loop-breaker). A paused
+        // fire still records its reach, silently; a re-fire inside the cooldown window
+        // records nothing, because it is the same reach.
         switch InterceptionGate.decide(targetId: target.id) {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)

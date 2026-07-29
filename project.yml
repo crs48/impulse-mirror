@@ -174,7 +174,7 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
 
   # 0033 — the Safari Web Extension: content-script interstitial on tracked
-  # sites, grace passes, visit slices. The JS in Resources/ is copied flat into
+  # sites and grace passes. The JS in Resources/ is copied flat into
   # the appex root (where Safari expects manifest.json); the handler shares the
   # SwiftData-free Web/ plumbing with the app.
   AttentionMirrorWebExt:

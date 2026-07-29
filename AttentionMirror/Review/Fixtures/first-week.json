@@ -17,8 +17,8 @@
   "findings": [
     {
       "kind": "timeOfDay",
-      "sentence": "11 of your 15 Instagram reaches came after 9pm.",
-      "n": 15
+      "sentence": "7 of your 15 Instagram reaches came after 9pm.",
+      "n": 7
     },
     {
       "kind": "themes",

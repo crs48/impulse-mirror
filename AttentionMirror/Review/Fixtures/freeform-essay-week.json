@@ -20,8 +20,8 @@
   "findings": [
     {
       "kind": "timeOfDay",
-      "sentence": "5 of your 8 Reddit reaches came after 10pm.",
-      "n": 8
+      "sentence": "4 of your 8 Reddit reaches came after 10pm.",
+      "n": 4
     }
   ],
   "hourHistogram": [

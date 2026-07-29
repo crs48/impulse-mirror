@@ -25,8 +25,8 @@
     },
     {
       "kind": "timeOfDay",
-      "sentence": "Instagram is a late night app for you. 22 of 34 reaches came after 9pm.",
-      "n": 34
+      "sentence": "Instagram is a late night app for you. 15 of 34 reaches came after 9pm.",
+      "n": 15
     }
   ],
   "hourHistogram": [
@@ -68,7 +68,7 @@
     "Sun | 10:44pm | Instagram | bored"
   ],
   "reflections": [
-    "### Instagram, Tue 11:41pm\nQ: Why are you opening this?\nA: honestly no idea, my thumb just went there\nQ: A habit can run without you. Do you want this open, or did it just happen?\nA: it just happened\n(marked energy: low)",
+    "### Instagram, Tue 11:41pm\nQ: Why are you opening this?\nA: honestly no idea, my thumb just went there\nQ: A habit can run without you. Do you want this open, or did it just happen?\nA: it just happened",
     "### Reddit, Thu 1:30pm\nQ: Why are you opening this?\nA: avoiding writing that email\nQ: What is the first sentence of the email, right now?\nA: ok fine. dear anna. wow that worked"
   ]
 }

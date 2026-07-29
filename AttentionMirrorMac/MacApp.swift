@@ -35,8 +35,17 @@ struct AttentionMirrorMacApp: App {
         }
     }
 
+    /// Process-level, not window-level (0054 review): this `.task` fires for
+    /// every "main" window instance, and a second window running the sweep
+    /// again would delete an export temp file out from under a share sheet
+    /// already open in the first.
+    @MainActor private static var didBootstrap = false
+
     @MainActor
     private func bootstrap() {
+        guard !Self.didBootstrap else { return }
+        Self.didBootstrap = true
+
         LegacyCleanup.run()   // 0054 — pre-0054 residue sweep
         // 0052 — MetricKit (now that the iOS-only guard is gone) plus the
         // operational and product streams. This matters more here than on iOS: a

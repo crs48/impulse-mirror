@@ -17,7 +17,7 @@ import Sentry
 /// - **No PII.** `sendDefaultPii = false`, and `beforeSend` drops the fields that
 ///   carry user identity even when Sentry would happily attach them.
 /// - **No breadcrumb capture of user input.** Automatic UI breadcrumbs record
-///   view and control identifiers, which in this app include reason labels.
+///   view and control identifiers, which in this app can carry the user's words.
 @MainActor
 final class CrashReporter {
     static let shared = CrashReporter()
@@ -78,7 +78,7 @@ final class CrashReporter {
             options.enableCrashHandler = true
             // Everything below is a refusal, and each one matters.
             options.sendDefaultPii = false            // no IP, no device name
-            options.enableAutoBreadcrumbTracking = false  // UI ids include reason labels
+            options.enableAutoBreadcrumbTracking = false  // UI ids can carry user words
             options.enableAutoSessionTracking = false
             // The UI-capture refusals are the ones that would leak the most, and
             // they only exist on UIKit platforms — Sentry gates them behind

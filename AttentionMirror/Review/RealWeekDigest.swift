@@ -26,7 +26,12 @@ enum RealWeekDigest {
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)
-        let thisWeek = reaches.filter { $0.at >= weekStart }
+        // Both windows are half-open, ending at `now` (0054 review). Generation
+        // runs at the first app-open AFTER the week closes, so an unbounded
+        // current window would sweep in reaches that belong to the week already
+        // underway — counting them twice across consecutive reviews, and
+        // disagreeing with the corpus contribution, which is bounded here too.
+        let thisWeek = reaches.filter { $0.at >= weekStart && $0.at < now }
         let prior = reaches.filter { $0.at >= priorStart && $0.at < weekStart }
         guard !thisWeek.isEmpty else { return nil }
 

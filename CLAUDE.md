@@ -26,8 +26,9 @@ That is the whole model. **We track reaches, reasons (the user's words), and
 times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
-the digest's opened/outcome vocabulary, the export's `opens` field
-(`schemaVersion` 4), and the corpus `opens` column. Time-on-site went the same
+the digest's opened/outcome vocabulary, the export's `opens` field (the export
+is `schemaVersion` 5 — 4 dropped opens, 5 dropped the sensitivity flag), and
+the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
 
@@ -59,10 +60,14 @@ for stores the plan cannot open. **Discipline: every future model change
 needs a new `VersionedSchema` in SchemaHistory plus a stage in the plan** —
 an undeclared change crashes existing stores instead of migrating them.
 `MigrationTests` proves the V1 → V2 path against a real on-disk store.
-Pre-0054 weekly-review JSONs still decode (retired card slots are inert
-strings; removed keys are ignored); a file that truly cannot be read or
-decoded is SKIPPED by `ReviewStore` — never deleted, never regenerated over
-(`weekExists` guards generation).
+
+Weekly-review JSONs follow the no-remnants policy, NOT the store's migrate-in-
+place one: `ReviewStore.load` DELETES any pre-0054 file (detected structurally
+— an `opens` key, or a `walkedAway` card kind — never by scanning user text)
+and unlatches that week so an honest 0054-era review regenerates in its place.
+A file that merely cannot be read or decoded is SKIPPED, never deleted and
+never regenerated over (`weekExists` guards generation). The distinction: old
+*eras* are purged, unreadable *files* are left alone.
 
 Full rationale and design: `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md`
 (0045 has the reach-session concept; its `Open` half is superseded by 0054.

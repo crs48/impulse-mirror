@@ -20,12 +20,12 @@
   "findings": [
     {
       "kind": "timeOfDay",
-      "sentence": "15 of your 21 Instagram reaches came after 9pm.",
-      "n": 21
+      "sentence": "13 of your 21 Instagram reaches came after 9pm.",
+      "n": 13
     },
     {
       "kind": "volume",
-      "sentence": "You reached for Reddit 13 times this week, most often late at night.",
+      "sentence": "You reached for Reddit 13 times this week, most often in the early afternoon.",
       "n": 13
     }
   ],
@@ -51,7 +51,7 @@
     1,
     2,
     4,
-    6,
+    7,
     5,
     2
   ],

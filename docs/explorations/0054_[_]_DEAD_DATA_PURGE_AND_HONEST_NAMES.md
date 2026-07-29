@@ -507,6 +507,79 @@ Still needing a human eye, not greppable: `site/public/screenshots/*.png`
 almost certainly show the pre-0054 UI (reason buttons, opens counts) and need
 reshooting once the visual branch lands.
 
+Phase 14 — third review pass, on the squashed branch (three reviewers:
+correctness/data, fresh-eyes from-scratch read, introduced-defect hunt over
+the diff, 2026-07-29):
+
+- [x] **The digest's week had no upper bound.** `RealWeekDigest.build` filtered
+  `at >= weekStart` with no `< now`, and generation runs at the first app-open
+  AFTER the close — so a reach made between the close and the next launch was
+  counted in the closing week AND the one already underway, while the corpus
+  contribution (correctly bounded) reported a different total for the same
+  week. Both windows are half-open now. Pre-existing, not introduced by 0054.
+- [x] **The pre-0054 purge tell is structural, not a byte scan.** The old
+  comment claimed the quoted tokens could not appear inside JSON string
+  values; false for a value EXACTLY equal to the token, so a custom target
+  named `opens` would have had its review deleted and regenerated on every
+  launch. It now parses the JSON and looks for an `opens` KEY or a `walkedAway`
+  card `kind` — positions the user cannot author. A file that will not parse is
+  not claimed to be pre-0054; it falls through to the decoder and is skipped.
+  `ReviewStorePurgeTests` gained the exact-value case.
+- [x] **Mac bootstrap is process-level.** It ran in every "main" window's
+  `.task`, so opening a second window re-ran `LegacyCleanup` and could delete
+  an export temp file out from under a share sheet open in the first.
+- [x] **CLAUDE.md was describing the opposite of the shipped purge** ("still
+  decode… never deleted") — a leftover from the pass that briefly removed
+  deletion, never re-corrected when no-remnants reinstated it. Rewritten to
+  state the real rule: old *eras* are purged, unreadable *files* are left
+  alone. Its `schemaVersion 4` claim corrected to 5.
+- [x] **Dev tooling was verifying the dead schema.** `verify-corpus.sh` applied
+  only migrations 0000–0001, inserted `reason_code`/`opens`/`deliberation`, and
+  queried the three dropped views — so today's `publishable_app_by_hour`
+  k-anonymity gate was verified by nothing; it now globs every migration,
+  inserts real cells, and asserts the dropped columns stay dropped.
+  `verify-migrate.sh` asserted the dropped views exist (a guaranteed failure);
+  it now asserts the new view exists AND the old three are gone.
+  `scripts/webext-check/check.mjs` asserted the removed time-on-site clock and
+  a `sensitive` rule flag; those checks are inverted into guardrails that no
+  timer starts and no duration slice is ever reported.
+- [x] **Eight fixtures contradicted their own evidence**: findings claiming
+  more late-night reaches than the histogram holds (`big-change` 22 vs a
+  ceiling of 16, `first-week` 11 vs 8, `hostile-labels` 15 vs 13), histograms
+  that did not sum to their app totals (`heavy-week` 114/119,
+  `hostile-labels` 33/34), complete logs disagreeing with their own histograms
+  (`light-week`, `short-answers-week`), Reddit "most often in the evening"
+  over logs that end at 4pm (`freeform-week`, `saga-week-1`), a Sunday count
+  of 2 over a log with 1, and two reflections still ending "(marked energy:
+  low)" — a probe removed back in 0025. All corrected against each fixture's
+  own data.
+- [x] **And the reason they drifted: nothing checked the arithmetic.**
+  `testFixtureNumbersAgreeWithTheirOwnEvidence` now holds every fixture to its
+  own numbers — histogram sums to the app totals, a complete log matches its
+  histogram exactly, and every "N of M App reaches came after H" claim is
+  within the histogram's ceiling and exact against a complete log. Verified by
+  sabotage: perturbing one fixture's histogram fails the test.
+- [x] **`MigrationTests`' `trackedSince` assertion was tautological** — the V1
+  fixture's `createdAt` was set to "now", so a broken `originalName` mapping
+  that re-defaulted the field would still have passed. The V1 rows are
+  backdated to a fixed 2023 date and asserted by equality; `isPro` survival is
+  asserted too.
+- [x] Comment archaeology: "confirmed opens" in the app-intent path (also
+  factually wrong — a paused fire mints a reach, a cooldown fire records
+  nothing), "visit slices" in a project.yml target comment, and "reason label"
+  in four privacy comments where reasons are free text. `SystemSettingsLink`
+  (notification-settings deep link, zero callers) deleted outright.
+
+Not fixed, deliberately: one reviewer flagged the un-cancelled pre-0054 Sunday
+backstop notification as major. That cancellation existed and was removed on
+purpose earlier this phase — it only ever mattered on a device that granted
+notification permission, and none did (Ananta: "we didn't have anything that
+had notifications").
+
+Not runnable here: `verify-corpus.sh` and `verify-migrate.sh` were syntax-
+checked only, since this machine has no Postgres. Chris should run both
+against a real cluster before deploying migration 0002.
+
 ## Validation Checklist
 
 - [x] iOS and Mac targets build; `AttentionMirrorTests` pass; server test suite passes.

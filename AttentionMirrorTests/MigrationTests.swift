@@ -10,8 +10,14 @@ import SwiftData
 @MainActor
 final class MigrationTests: XCTestCase {
 
+    /// A date no test run could produce on its own, so the `originalName`
+    /// assertion below is a real proof: if the mapping breaks and SwiftData
+    /// re-defaults `trackedSince`, the value comes back as "now" and the
+    /// equality fails. (Asserting "sometime between test start and now" would
+    /// pass either way — the bug this test exists to catch would sail through.)
+    private static let v1TrackedSince = Date(timeIntervalSince1970: 1_690_000_000)
+
     func testV1StoreMigratesToV2WithoutLosingReachesOrWords() throws {
-        let testStart = Date()
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -29,6 +35,7 @@ final class MigrationTests: XCTestCase {
 
             let app = SchemaV1.Target(displayName: "Instagram", urlScheme: "instagram://",
                                       isSensitive: true, isPro: true, sortOrder: 0)
+            app.createdAt = Self.v1TrackedSince   // backdated: see the note above
             ctx.insert(app)
 
             let opened = SchemaV1.Reach(target: app, at: Date(timeIntervalSince1970: 1_700_000_000),
@@ -45,6 +52,7 @@ final class MigrationTests: XCTestCase {
             ctx.insert(walkedAway)
 
             let site = SchemaV1.WebTarget(host: "reddit.com", displayName: "Reddit")
+            site.createdAt = Self.v1TrackedSince
             ctx.insert(site)
             let visit = SchemaV1.WebVisit(webTarget: site, startedAt: Date(),
                                           seconds: 120, sliceCount: 3, endedReason: "hidden")
@@ -72,9 +80,10 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(targets.first?.displayName, "Instagram")
         XCTAssertEqual(targets.first?.urlScheme, "instagram://",
                        "the automation-facing identity survives, so Shortcuts keep working")
-        let since = try XCTUnwrap(targets.first?.trackedSince)
-        XCTAssertTrue(since >= testStart && since <= Date(),
-                      "V1's createdAt value maps onto trackedSince (originalName)")
+        XCTAssertEqual(targets.first?.trackedSince, Self.v1TrackedSince,
+                       "V1's createdAt value maps onto trackedSince (originalName)")
+        XCTAssertEqual(targets.first?.isPro, true,
+                       "the entitlement seam survives the migration too")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
         XCTAssertEqual(reaches.count, 3, "every reach survives, opened or not, app or web")
@@ -87,5 +96,7 @@ final class MigrationTests: XCTestCase {
 
         let sites = try ctx.fetch(FetchDescriptor<WebTarget>())
         XCTAssertEqual(sites.map(\.host), ["reddit.com"])
+        XCTAssertEqual(sites.first?.trackedSince, Self.v1TrackedSince,
+                       "web targets carry their tracked-since across too")
     }
 }

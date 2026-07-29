@@ -103,13 +103,8 @@ final class ReviewStore {
                 guard let data = try? Data(contentsOf: url) else { return nil }
                 // But a PRE-0054 artifact is deleted outright (Ananta: no
                 // remnants — the opens era does not get preserved, quoted, or
-                // rendered anywhere). The quote-delimited tokens are the tell:
-                // the `"opens"` digest key and the `"walkedAway"` card kind
-                // appear in every pre-0054 file and are written by nothing
-                // since — and neither byte sequence can occur inside a JSON
-                // string value, where quotes are escaped.
-                if data.range(of: Data("\"opens\"".utf8)) != nil
-                    || data.range(of: Data("\"walkedAway\"".utf8)) != nil {
+                // rendered anywhere).
+                if Self.isPreZeroFiftyFour(data) {
                     try? FileManager.default.removeItem(at: url)
                     // Unlatch the purged week (0054 audit): its reaches survived
                     // migration, so an honest 0054-era review can be generated in
@@ -125,6 +120,29 @@ final class ReviewStore {
                 return try? JSONDecoder().decode(StoredReview.self, from: data)
             }
             .sorted { $0.weekEnding > $1.weekEnding }
+    }
+
+    /// The pre-0054 tell, read STRUCTURALLY rather than as a byte scan (0054
+    /// review): every file of that era carried an `opens` count on each digest
+    /// app, or a `walkedAway` card slot, and nothing has written either since.
+    /// Both checks look at positions the user cannot author — a dictionary KEY,
+    /// and the value of a `kind` field — so a reflection, a headline, or an app
+    /// named "opens" can never be mistaken for the old era. A file that will
+    /// not parse at all is not claimed to be pre-0054; it falls through to the
+    /// decoder, which skips it without deleting.
+    private static func isPreZeroFiftyFour(_ data: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) else { return false }
+
+        func scan(_ node: Any) -> Bool {
+            if let dict = node as? [String: Any] {
+                if dict.keys.contains("opens") { return true }
+                if dict["kind"] as? String == "walkedAway" { return true }
+                return dict.values.contains(where: scan)
+            }
+            if let array = node as? [Any] { return array.contains(where: scan) }
+            return false
+        }
+        return scan(root)
     }
 
     private func write(_ review: StoredReview) throws {

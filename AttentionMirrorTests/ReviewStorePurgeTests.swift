@@ -8,13 +8,6 @@ import XCTest
 @MainActor
 final class ReviewStorePurgeTests: XCTestCase {
 
-    private func tempStore() throws -> (ReviewStore, URL) {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("review-purge-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return (ReviewStore(directory: dir), dir)
-    }
-
     func testPre0054ArtifactsAreDeletedCurrentFilesKeptGarbageSkipped() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("review-purge-\(UUID().uuidString)")
@@ -67,8 +60,8 @@ final class ReviewStorePurgeTests: XCTestCase {
     }
 
     func testAReflectionMentioningTheWordOpensIsNotPurged() throws {
-        // The purge markers are quote-delimited JSON tokens; a user's own words
-        // containing "opens" must never trigger deletion.
+        // The purge reads STRUCTURE, not bytes; a user's own words containing
+        // "opens" must never trigger deletion.
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("review-purge-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -88,5 +81,34 @@ final class ReviewStorePurgeTests: XCTestCase {
 
         let store = ReviewStore(directory: dir)
         XCTAssertEqual(store.reviews.count, 1, "user words are not the marker")
+    }
+
+    func testAnAppNamedOpensIsNotMistakenForTheOldEra() throws {
+        // The byte-scan this replaced would have matched `"app" : "opens"` and
+        // deleted this file on every launch, regenerating it forever. The tell
+        // is a dictionary KEY (or a card `kind`), never a value the user wrote.
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("review-purge-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let file = """
+        {"weekEnding":"2026-07-26","generatedAt":700000001,"writer":"template",
+         "digest":{"version":1,"weekEnding":"2026-07-26","firstWeek":true,
+                   "apps":[{"app":"opens","reaches":3}],
+                   "findings":[],"hourHistogram":[3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+         "review":{"headline":"3 reaches.","changed":[],"steady":[],
+                   "noticing":"A week.","paragraph":null,
+                   "cards":[{"kind":"ownWords","title":"walkedAway",
+                             "caption":"An app can be called anything."}]},
+         "viewedAt":null}
+        """
+        try file.data(using: .utf8)!.write(to: dir.appendingPathComponent("2026-07-26.json"))
+
+        let store = ReviewStore(directory: dir)
+        XCTAssertEqual(store.reviews.count, 1,
+                       "a value equal to the marker is still just a value")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: dir.appendingPathComponent("2026-07-26.json").path))
     }
 }

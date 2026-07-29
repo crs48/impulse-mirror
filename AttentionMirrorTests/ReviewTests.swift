@@ -90,6 +90,48 @@ final class ReviewTests: XCTestCase {
         }
     }
 
+    /// The arithmetic layer (0054 review). The consistency test above checks
+    /// SHAPE; these fixtures were drifting in their NUMBERS — findings claiming
+    /// more late-night reaches than the histogram holds, histograms that did not
+    /// sum to the app totals, "N of them on Sunday" against a log with one. A
+    /// fixture is the model's evidence, so a fixture that contradicts itself
+    /// teaches the writer to invent.
+    func testFixtureNumbersAgreeWithTheirOwnEvidence() throws {
+        for (name, digest) in try DigestFixtures.all() {
+            let total = digest.apps.reduce(0) { $0 + $1.reaches }
+            XCTAssertEqual(digest.hourHistogram.reduce(0, +), total,
+                           "\(name): the histogram must account for every reach")
+
+            let rows = (digest.reachLog ?? []).compactMap(LoggedReach.init)
+            // A log that accounts for every reach is authoritative; a sampled
+            // log can only be checked against the histogram's ceiling.
+            let complete = !rows.isEmpty && rows.count == total
+
+            if complete {
+                var fromLog = [Int](repeating: 0, count: 24)
+                for row in rows { fromLog[row.hour] += 1 }
+                XCTAssertEqual(fromLog, digest.hourHistogram,
+                               "\(name): a complete log and the histogram are the same week")
+            }
+
+            for finding in digest.findings {
+                guard let claim = LateNightClaim(finding.sentence) else { continue }
+                if let app = claim.app {
+                    XCTAssertEqual(digest.apps.first { $0.app == app }?.reaches, claim.outOf,
+                                   "\(name): '\(finding.sentence)' misstates \(app)'s week")
+                }
+                let ceiling = digest.hourHistogram[claim.hour...].reduce(0, +)
+                XCTAssertLessThanOrEqual(claim.count, ceiling,
+                                         "\(name): '\(finding.sentence)' claims more than the histogram holds")
+                if complete, let app = claim.app {
+                    let actual = rows.filter { $0.app == app && $0.hour >= claim.hour }.count
+                    XCTAssertEqual(claim.count, actual,
+                                   "\(name): '\(finding.sentence)' disagrees with the log")
+                }
+            }
+        }
+    }
+
     // MARK: - Document rendering (0041)
 
     func testDocumentRenderingIsDeterministicAndLayered() throws {
@@ -440,5 +482,76 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(v10.contains("Warmth beats wit"),
                       "and 0047's curator voice")
         XCTAssertEqual(ReviewPrompt.current, "v10")
+    }
+}
+
+// MARK: - Fixture arithmetic helpers (0054 review)
+
+/// One parsed `day | time | app | words` log row.
+private struct LoggedReach {
+    let day: String
+    let hour: Int
+    let app: String
+
+    init?(_ row: String) {
+        let cols = row.components(separatedBy: " | ")
+        guard cols.count == 4, let hour = LoggedReach.hour(cols[1]) else { return nil }
+        self.day = cols[0]
+        self.hour = hour
+        self.app = cols[2]
+    }
+
+    /// "9:02pm" -> 21. Returns nil for anything that is not a clock time.
+    static func hour(_ text: String) -> Int? {
+        let lower = text.lowercased()
+        guard let suffix = lower.hasSuffix("am") ? "am" : (lower.hasSuffix("pm") ? "pm" : nil),
+              let colon = lower.firstIndex(of: ":"),
+              let h = Int(lower[lower.startIndex..<colon]), (1...12).contains(h)
+        else { return nil }
+        return h % 12 + (suffix == "pm" ? 12 : 0)
+    }
+}
+
+/// A finding of the shape "N of [your] M [App] reaches came after Hpm", pulled
+/// apart so the test can hold it against the histogram and the log. Anything
+/// that does not match this shape is not a numeric claim we can check.
+private struct LateNightClaim {
+    let count: Int
+    let outOf: Int
+    let app: String?
+    let hour: Int
+
+    init?(_ sentence: String) {
+        let words = sentence.split(separator: " ").map(String.init)
+        guard let anchor = words.indices.first(where: {
+            words[$0] == "reaches" && $0 + 3 < words.count
+                && words[$0 + 1] == "came" && words[$0 + 2] == "after"
+        }), let hour = LateNightClaim.hour(words[anchor + 3]) else { return nil }
+
+        var i = anchor - 1
+        guard i >= 0 else { return nil }
+        var app: String?
+        if Int(words[i]) == nil {          // "... 7 Instagram reaches ..."
+            app = words[i]
+            i -= 1
+        }
+        guard i >= 1, let outOf = Int(words[i]) else { return nil }
+        i -= 1
+        if words[i] == "your" { i -= 1 }
+        guard i >= 1, words[i] == "of", let count = Int(words[i - 1]) else { return nil }
+
+        self.count = count
+        self.outOf = outOf
+        self.app = app
+        self.hour = hour
+    }
+
+    /// "9pm." -> 21, trailing punctuation and all.
+    static func hour(_ token: String) -> Int? {
+        let text = token.lowercased().filter { $0.isLetter || $0.isNumber }
+        guard let suffix = text.hasSuffix("am") ? "am" : (text.hasSuffix("pm") ? "pm" : nil),
+              let h = Int(text.dropLast(2)), (1...12).contains(h)
+        else { return nil }
+        return h % 12 + (suffix == "pm" ? 12 : 0)
     }
 }

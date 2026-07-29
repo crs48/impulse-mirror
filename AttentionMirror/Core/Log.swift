@@ -7,7 +7,7 @@ import os
 /// Privacy: `os.Logger` interpolations default to **private**, which is the
 /// behaviour we want — forgetting an annotation redacts rather than leaks. Mark
 /// `.public` only what is safe to read on a stranger's device: counts, error
-/// codes, versions, enum cases. **Never** an app name, a reason label, a
+/// codes, versions, enum cases. **Never** an app name, the user's own words, a
 /// reflection, a journal transcript, or a URL — those are the product's entire
 /// privacy surface.
 ///

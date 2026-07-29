@@ -19,7 +19,7 @@ final class FailureLogTests: XCTestCase {
     // MARK: - The no-content lint
 
     /// Drive **every** code through the ledger with hostile detail available, then
-    /// assert that nothing from a real digest — app names, reason labels, spoken
+    /// assert that nothing from a real digest — app names, the user's words, spoken
     /// answers — appears anywhere in what the ledger holds or would report.
     @MainActor
     func testLedgerCarriesNoContentFromAHostileWeek() throws {

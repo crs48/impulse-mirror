@@ -20,13 +20,13 @@
   "findings": [
     {
       "kind": "volume",
-      "sentence": "You reached for Reddit only 4 times this week, 2 of them on Sunday.",
+      "sentence": "You reached for Reddit only 4 times this week, and just once on Sunday.",
       "n": 4
     },
     {
       "kind": "timeOfDay",
-      "sentence": "6 of your 7 Instagram reaches came after 8pm.",
-      "n": 7
+      "sentence": "5 of your 7 Instagram reaches came after 9pm.",
+      "n": 5
     }
   ],
   "hourHistogram": [
@@ -50,8 +50,8 @@
     0,
     0,
     0,
-    3,
-    4,
+    2,
+    5,
     1,
     0
   ],
