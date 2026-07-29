@@ -1,5 +1,27 @@
 # Reflection Log In The Digest
 
+> **Superseded in part by 0055 (2026-07-29).** Layers 1 and 2 stand: the fenced
+> numbers block is still the only source of counts, and the reach log still
+> carries every counted reach so the model can *see* patterns instead of being
+> handed them.
+>
+> **Layer 3, the selected Q&A transcripts, is gone.** Its whole premise was
+> dialogue — this doc argues for it on the grounds that `"Bored"` means
+> something different after "Why are you opening this?" than after "If this
+> feeling passed in a minute, would you still open it?". 0045 removed the
+> follow-up questions: a reach now holds exactly one answer and no question, so
+> a transcript was the same sentence the log already carried, printed twice.
+>
+> The selection rules went with it (8 sessions a week, 3 per app, ranked by
+> length). This doc rejects "send everything" partly on cost and partly because
+> it "invites drowning the signal". Ananta's call, 0055: **we do not care about
+> rambling answers.** If someone wants to talk for ten minutes, that is the
+> product working, and the writer should read it. The log now carries every
+> answer whole and verbatim; `DigestDocument.maxLogRows` remains the only
+> backstop. Measured: a typical week costs ~850 tokens, a chatty one ~5K, a
+> week with several ten-minute answers ~15K — against this doc's design
+> ceiling of ~7.7K, at a fraction of a cent a week.
+
 ## Problem Statement
 
 The weekly review currently sees only aggregates and pre-gated findings
