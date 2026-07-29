@@ -7,7 +7,8 @@ counts, the comparisons, the peak hours, the reflection blocks -- so a fixture
 can no longer contradict itself.
 
 Two deliberate changes of substance, both from the audit:
-  * The log is COMPLETE, one row per reach, because that is what the app writes.
+  * The log is COMPLETE, one row per reach and the words in full, because
+    that is what the app writes.
     Fixtures that carried a 10-row sample of a 119-reach week now carry 119 rows.
   * Most reaches have NO reflection. Across the old 398 rows not one showed a
     skipped answer, yet a real week is mostly skips. Authored answers are kept
@@ -36,10 +37,11 @@ def clock(h, m):
 # ---------- the app's own rendering, mirrored exactly ----------
 
 def log_row(day, h, m, app, words):
-    w = (words or "no reason given").lower()
-    if len(w) > 60:
-        w = w[:57] + "..."
-    return f"{day} | {clock(h, m)} | {app} | {w.replace(' | ', ' / ')}"
+    """The user's words WHOLE (0055): only the column separator and any
+    newlines are edited, because those would break the row."""
+    w = (words or "no reason given").lower().replace(" | ", " / ")
+    w = " ".join(line.strip() for line in w.splitlines() if line.strip())
+    return f"{day} | {clock(h, m)} | {app} | {w}"
 
 
 def render_block(app, day, h, m, words):

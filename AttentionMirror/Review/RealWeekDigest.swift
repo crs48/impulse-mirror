@@ -52,14 +52,25 @@ enum RealWeekDigest {
 
     /// "Mon | 9:12pm | Instagram | bored" — day, time, app, the user's words (0054:
     /// no outcome column; whether a reach opened is not tracked).
+    ///
+    /// The words are carried WHOLE (0055, Ananta). They used to be clipped to
+    /// 60 characters to save tokens, with the full text riding in the
+    /// reflections layer — but that layer keeps at most eight answers a week,
+    /// so every other answer reached the writer as a sentence fragment cut
+    /// mid-word. The reason in full is the product; the document's size is
+    /// bounded by `DigestDocument.maxLogRows` instead.
     private static func logRow(_ r: Reach) -> String {
         let day = format(r.at, "EEE")
         let time = format(r.at, "h:mma").lowercased()
-        // Freeform answers can run to essays; the log carries an excerpt and
-        // the full text rides in the reflections layer.
-        var words = r.reflection?.lowercased() ?? "no reason given"
-        if words.count > 60 { words = String(words.prefix(57)) + "..." }
-        words = words.replacingOccurrences(of: " | ", with: " / ")   // keep the row parsable
+        // A row is one line in a markdown table, so the two characters that
+        // would break it — the column separator and any newline the user typed
+        // or dictated — are the only edits made to what they said.
+        let words = (r.reflection?.lowercased() ?? "no reason given")
+            .replacingOccurrences(of: " | ", with: " / ")
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
         return "\(day) | \(time) | \(appName(r)) | \(words)"
     }
 
