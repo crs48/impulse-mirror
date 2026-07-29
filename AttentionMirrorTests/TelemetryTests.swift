@@ -273,7 +273,7 @@ final class TelemetryTests: XCTestCase {
             reaches: reaches, week: "2026-W30", consent: consent,
             defaults: defaults, send: failing)
         XCTAssertNil(failed)
-        XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey),
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
                      "a failed send must leave the week open")
 
         var succeeded = false
@@ -292,10 +292,10 @@ final class TelemetryTests: XCTestCase {
         _ = await ResearchContribution.submitIfConsented(
             reaches: hostileWeek(in: ctx), week: "2026-W30",
             consent: consent, defaults: defaults, send: { _ in })
-        XCTAssertNotNil(defaults.string(forKey: ResearchContribution.lastWeekKey))
+        XCTAssertTrue(ResearchContribution.contributed("2026-W30", defaults))
 
         ResearchContribution.stopAndForget(defaults: defaults)
-        XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey))
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults))
     }
 
     /// The exact wire shape, pinned. 0052's validation list says "read the JSON by
@@ -341,7 +341,7 @@ final class TelemetryTests: XCTestCase {
             defaults: defaults, consent: consent)
 
         XCTAssertNil(stored, "the writer threw, so nothing was produced")
-        XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey),
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
                      "a week the user never saw must not reach the corpus")
     }
 
@@ -363,7 +363,7 @@ final class TelemetryTests: XCTestCase {
             store: store, defaults: defaults, consent: consent)
 
         XCTAssertNotNil(stored, "the review is the user's, and it must survive")
-        XCTAssertNil(defaults.string(forKey: ResearchContribution.lastWeekKey),
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
                      "the failed contribution is not latched, so a later week retries")
     }
 

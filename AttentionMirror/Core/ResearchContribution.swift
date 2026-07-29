@@ -13,10 +13,21 @@ import SwiftData
 /// - **`stopAndForget` is honest about its limits.** With no identifier there is
 ///   nothing server-side to delete, and the privacy policy says so in those words.
 enum ResearchContribution {
-    /// Which week we last contributed, so a second wake source in the same week
-    /// does not double-count. This is the *only* research state kept on device,
-    /// it never leaves it, and `stopAndForget` clears it.
-    static let lastWeekKey = "research.lastContributedWeek"
+    /// Which weeks have been contributed, so no week is ever counted twice.
+    /// This is the *only* research state kept on device, it never leaves it, and
+    /// `stopAndForget` clears it.
+    ///
+    /// Plural since 0055: it used to hold only the LAST week, which was correct
+    /// while the app could only ever generate the most recent close. Now that a
+    /// returning user's missed weeks are backfilled, an older week can be
+    /// written after a newer one — and a single "last week" would let it POST a
+    /// second time, putting two rows in the corpus for one week of one device.
+    static let contributedWeeksKey = "research.contributedWeeks"
+
+    /// How many weeks of memory to keep. Comfortably wider than the review
+    /// backfill window, which is what decides how far back a week can be
+    /// written at all.
+    static let rememberedWeeks = 12
 
     /// The corpus endpoint. A distinct host from the entitlement desk so the two
     /// cannot share a request, a log line, or a TLS session.
@@ -43,17 +54,17 @@ enum ResearchContribution {
         send: (ResearchPayload) async throws -> Void = Self.post
     ) async -> ResearchPayload? {
         guard consent.isEnabled(.research) else { return nil }
-        guard defaults.string(forKey: lastWeekKey) != week else { return nil }
+        guard !contributed(week, defaults) else { return nil }
         guard let payload = ResearchPayload.build(from: reaches, week: week) else {
             // Nothing eligible — a week entirely of web or journaling reaches. Latch
             // it anyway: re-deriving the same empty answer on every wake is waste.
-            defaults.set(week, forKey: lastWeekKey)
+            remember(week, defaults)
             return nil
         }
 
         do {
             try await send(payload)
-            defaults.set(week, forKey: lastWeekKey)
+            remember(week, defaults)
             Log.diagnostics.notice("research: contributed \(week, privacy: .public)")
             return payload
         } catch {
@@ -66,11 +77,25 @@ enum ResearchContribution {
         }
     }
 
+    /// Has this week already been sent (or settled as having nothing to send)?
+    static func contributed(_ week: String, _ defaults: UserDefaults = .standard) -> Bool {
+        (defaults.stringArray(forKey: contributedWeeksKey) ?? []).contains(week)
+    }
+
+    /// Record a week as settled, keeping the list bounded.
+    private static func remember(_ week: String, _ defaults: UserDefaults) {
+        var weeks = defaults.stringArray(forKey: contributedWeeksKey) ?? []
+        guard !weeks.contains(week) else { return }
+        weeks.append(week)
+        weeks.sort(by: >)                      // ISO weeks sort chronologically
+        defaults.set(Array(weeks.prefix(rememberedWeeks)), forKey: contributedWeeksKey)
+    }
+
     /// Withdrawal. There is no id to delete server-side **by design**, so the
     /// honest promise is "we stop, immediately and forever" — not "we erase".
     /// `privacy.md` says exactly this, in those words.
     static func stopAndForget(defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: lastWeekKey)
+        defaults.removeObject(forKey: contributedWeeksKey)
         Log.diagnostics.notice("research: stopped")
     }
 

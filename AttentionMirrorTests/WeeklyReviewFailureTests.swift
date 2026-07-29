@@ -178,13 +178,18 @@ final class WeeklyReviewFailureTests: XCTestCase {
                        "consecutive Sundays, oldest first")
     }
 
-    /// A week already settled stays settled, even with older weeks in the window.
+    /// EVERY week in the window is settled, not just the newest — the reason the
+    /// latch had to become a list. A single "last considered week" would record
+    /// only 2026-07-19 here, and the three quiet weeks would be re-examined on
+    /// every launch forever.
     @MainActor
-    func testABackfilledWeekIsNotRegeneratedOnTheNextLaunch() async throws {
+    func testEveryWeekInTheWindowIsSettledNotJustTheNewest() async throws {
         let ctx = try inMemoryContext()
         let store = tempStore()
         let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
         ctx.insert(target)
+        // Only the newest week has reaches; the three before it are genuinely
+        // empty, which is the case a single-string latch cannot represent.
         let end = date("2026-07-19 18:00")
         for i in 1...14 {
             ctx.insert(Reach(target: target, at: end.addingTimeInterval(-Double(i) * 3_600),
@@ -192,15 +197,47 @@ final class WeeklyReviewFailureTests: XCTestCase {
         }
         try ctx.save()
 
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        for week in ["2026-06-28", "2026-07-05", "2026-07-12", "2026-07-19"] {
+            XCTAssertTrue(WeeklyReviewCoordinator.considered(week, defaults),
+                          "\(week) must be settled, not reconsidered every launch")
+        }
+    }
+
+    /// A week already written is never rewritten, and a week already settled is
+    /// never re-derived — checked by watching the store, and by proving the
+    /// second launch reaches no week at all.
+    @MainActor
+    func testABackfilledWeekIsNotRegeneratedOnTheNextLaunch() async throws {
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        // Reaches in TWO of the window's weeks, so more than one review exists
+        // and the assertion cannot be satisfied by the file guard alone.
+        for close in ["2026-07-12 18:00", "2026-07-19 18:00"] {
+            let end = date(close)
+            for i in 1...14 {
+                ctx.insert(Reach(target: target, at: end.addingTimeInterval(-Double(i) * 3_600),
+                                 surface: Surface.appIntent.rawValue, intercepted: true))
+            }
+        }
+        try ctx.save()
+
         let consent = TelemetryConsent(defaults: defaults)
         _ = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: date("2026-07-22 09:00"), store: store,
             defaults: defaults, consent: consent)
+        XCTAssertEqual(store.reviews.map(\.weekEnding), ["2026-07-19", "2026-07-12"])
         let afterFirst = store.reviews.map(\.generatedAt)
 
-        _ = await WeeklyReviewCoordinator.generateIfDue(
+        let second = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: date("2026-07-22 10:00"), store: store,
             defaults: defaults, consent: consent)
+        XCTAssertNil(second, "a second launch has nothing left to write")
         XCTAssertEqual(store.reviews.map(\.generatedAt), afterFirst,
                        "nothing is rewritten on a second launch")
     }
