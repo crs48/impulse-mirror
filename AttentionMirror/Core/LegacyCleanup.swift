@@ -8,7 +8,9 @@ import Foundation
 enum LegacyCleanup {
     static func run() {
         for key in ["checkin.enabled", "checkin.cadence", "checkin.paused",
-                    "checkin.packs", "checkin.requireAnswer"] {
+                    "checkin.packs", "checkin.requireAnswer",
+                    // 0055 — replaced by the plural `wrapped.consideredWeeks`.
+                    "wrapped.lastConsideredWeek"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
 

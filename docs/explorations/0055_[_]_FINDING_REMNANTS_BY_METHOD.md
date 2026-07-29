@@ -124,6 +124,20 @@ what every Shortcuts automation a user has already built is bound to.
   it is reaches, reasons and times — inside the pillars — and it is what keeps a
   stored review true to its week.
 
+## Bugs Fixed Alongside
+
+**A week you did not open the app during was never reviewed.** `lastClose`
+returns only the most recent Sunday close and the latch held a single week
+string, so every earlier close was skipped permanently — the reaches survived,
+no review was ever written for them, and nothing surfaced the gap. Now
+`owedCloses` returns the last four closes oldest-first and each is generated in
+turn; oldest-first so `lastHeadline` continuity matches what a user who opened
+the app every Sunday would have had. The latch became
+`wrapped.consideredWeeks`, a bounded list (the old single-string key is swept by
+`LegacyCleanup`). Bounded at four weeks on purpose: returning after a year
+should not mint fifty two reviews. Proven by sabotage — narrowing the window to
+one reproduces the original bug in the test.
+
 ## Standing Discipline
 
 Checks 1 and 2 are the ones that rot silently, so they belong in the suite

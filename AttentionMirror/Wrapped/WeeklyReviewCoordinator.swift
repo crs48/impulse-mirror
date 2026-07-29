@@ -19,7 +19,18 @@ enum WeeklyReviewCoordinator {
     /// that a flaky Sunday evening gets several more chances, early enough that
     /// the review is waiting when the week starts.
     static let deadlineHours = 15
-    static let consideredKey = "wrapped.lastConsideredWeek"
+    /// Weeks already considered, as `["2026-07-26", …]`. Plural since 0055: a
+    /// single "last considered week" could only ever describe one close, so any
+    /// week you did not open the app during was skipped and could never be
+    /// picked up again. (The pre-0055 single-string key is swept by
+    /// `LegacyCleanup`; the worst it costs is one below-floor week re-examined
+    /// once and re-latched.)
+    static let consideredKey = "wrapped.consideredWeeks"
+
+    /// How far back a returning user's missed weeks are written. Bounded on
+    /// purpose: coming back after a year should not mint fifty two reviews, and
+    /// a month of silence is the realistic case worth covering.
+    static let backfillWeeks = 4
 
     /// The most recent Sunday-18:00 at or before `now`, or nil if the
     /// calendar is being unreasonable.
@@ -33,6 +44,21 @@ enum WeeklyReviewCoordinator {
             if let close = calendar.date(from: comps), close <= now { return close }
         }
         return nil
+    }
+
+    /// The closes that could still be owed a review, **oldest first** — the most
+    /// recent one plus the `backfillWeeks - 1` before it.
+    ///
+    /// Oldest first matters: each week's `lastHeadline` reads the review of the
+    /// week before it, so backfilling forwards gives a returning user the same
+    /// continuity they would have had by opening the app every Sunday.
+    static func owedCloses(now: Date = Date(),
+                           weeks: Int = backfillWeeks,
+                           calendar: Calendar = .current) -> [Date] {
+        guard let latest = lastClose(now: now, calendar: calendar) else { return [] }
+        return (0..<max(1, weeks))
+            .compactMap { calendar.date(byAdding: .day, value: -7 * $0, to: latest) }
+            .reversed()
     }
 
     /// The next Sunday-18:00 strictly after `now` — what the background
@@ -97,10 +123,33 @@ enum WeeklyReviewCoordinator {
                               store: ReviewStore = .shared,
                               defaults: UserDefaults = .standard,
                               consent: TelemetryConsent = .shared) async -> StoredReview? {
-        guard let close = lastClose(now: now) else { return nil }
+        // Every close that could still be owed a review, oldest first (0055).
+        // Before this, only the most recent close was ever examined, so a week
+        // you did not open the app during was skipped permanently — the reaches
+        // survived, but no review was ever written for them and nothing said so.
+        var newest: StoredReview?
+        for close in owedCloses(now: now) {
+            if let stored = await generateWeek(close: close, ctx: ctx, now: now,
+                                               writer: writer, store: store,
+                                               defaults: defaults, consent: consent) {
+                newest = stored
+            }
+        }
+        return newest
+    }
+
+    /// One week, start to finish. Returns the stored review when it wrote one.
+    @MainActor
+    private static func generateWeek(close: Date,
+                                     ctx: ModelContext,
+                                     now: Date,
+                                     writer: ReviewWriter,
+                                     store: ReviewStore,
+                                     defaults: UserDefaults,
+                                     consent: TelemetryConsent) async -> StoredReview? {
         let weekEnding = dayString(close)
         guard !store.weekExists(weekEnding),
-              defaults.string(forKey: consideredKey) != weekEnding,
+              !considered(weekEnding, defaults),
               !inFlight.contains(weekEnding)
         else { return nil }
         inFlight.insert(weekEnding)
@@ -160,8 +209,30 @@ enum WeeklyReviewCoordinator {
         }
     }
 
+    /// Has this week already been settled — written, or correctly found to have
+    /// nothing to say?
+    static func considered(_ weekEnding: String,
+                           _ defaults: UserDefaults = .standard) -> Bool {
+        (defaults.stringArray(forKey: consideredKey) ?? []).contains(weekEnding)
+    }
+
+    /// Settle a week. Kept to the backfill window plus a little slack: the list
+    /// only has to outlive the weeks `owedCloses` still examines, and an
+    /// unbounded array would grow for the life of the install.
     private static func latch(_ weekEnding: String, _ defaults: UserDefaults) {
-        defaults.set(weekEnding, forKey: consideredKey)
+        var weeks = defaults.stringArray(forKey: consideredKey) ?? []
+        guard !weeks.contains(weekEnding) else { return }
+        weeks.append(weekEnding)
+        weeks.sort(by: >)                      // newest first
+        defaults.set(Array(weeks.prefix(backfillWeeks + 2)), forKey: consideredKey)
+    }
+
+    /// Forget one week, so it can be generated again — used when its stored
+    /// review is purged as a pre-0054 artifact (`ReviewStore.load`).
+    static func unlatch(_ weekEnding: String, _ defaults: UserDefaults = .standard) {
+        let weeks = (defaults.stringArray(forKey: consideredKey) ?? [])
+            .filter { $0 != weekEnding }
+        defaults.set(weeks, forKey: consideredKey)
     }
 
     /// Hand the closed week's reaches to the research contribution (0052).

@@ -110,11 +110,7 @@ final class ReviewStore {
                     // migration, so an honest 0054-era review can be generated in
                     // its place — otherwise the week reads as "not enough logged".
                     let week = url.deletingPathExtension().lastPathComponent
-                    if UserDefaults.standard.string(
-                        forKey: WeeklyReviewCoordinator.consideredKey) == week {
-                        UserDefaults.standard.removeObject(
-                            forKey: WeeklyReviewCoordinator.consideredKey)
-                    }
+                    WeeklyReviewCoordinator.unlatch(week)
                     return nil
                 }
                 return try? JSONDecoder().decode(StoredReview.self, from: data)

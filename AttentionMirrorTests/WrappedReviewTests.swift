@@ -281,8 +281,8 @@ final class WrappedReviewTests: XCTestCase {
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: now, store: store, defaults: defaults)
         XCTAssertNil(stored)
-        XCTAssertEqual(defaults.string(forKey: "wrapped.lastConsideredWeek"), "2026-07-19",
-                       "the week is latched, so it isn't re-examined every foreground")
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+                      "the week is latched, so it isn't re-examined every foreground")
     }
 
     /// A week already on disk is never regenerated, latch or no latch.
