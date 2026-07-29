@@ -32,10 +32,6 @@ enum DigestDocument {
             doc += "\n"
         }
 
-        if let reflections = digest.reflections, !reflections.isEmpty {
-            doc += "\n## Reflections\n\n"
-            doc += reflections.joined(separator: "\n\n") + "\n"
-        }
 
         if let manifest, !manifest.isEmpty {
             doc += "\n## Cards (write copy for exactly these)\n"

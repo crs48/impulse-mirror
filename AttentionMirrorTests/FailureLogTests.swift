@@ -38,12 +38,9 @@ final class FailureLogTests: XCTestCase {
         for app in digest.apps.map(\.app) {
             XCTAssertFalse(dump.contains(app), "ledger leaked an app name: \(app)")
         }
-        for block in digest.reflections ?? [] {
-            for line in block.split(separator: "\n") where line.hasPrefix("A: ") {
-                let answer = String(line.dropFirst(3))
-                guard answer.count > 8 else { continue }   // skip trivially short tokens
-                XCTAssertFalse(dump.contains(answer), "ledger leaked an answer")
-            }
+        for answer in digest.loggedAnswers {
+            guard answer.count > 8 else { continue }   // skip trivially short tokens
+            XCTAssertFalse(dump.contains(answer), "ledger leaked an answer")
         }
         if let headline = digest.lastHeadline {
             XCTAssertFalse(dump.contains(headline))

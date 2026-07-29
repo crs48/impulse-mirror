@@ -32,10 +32,6 @@ struct WeeklyDigest: Codable, Equatable {
     /// | bored" (DigestDocument adds the outer pipes). Qualitative
     /// tier: the model may observe patterns here, never derive counts.
     var reachLog: [String]?
-    /// Selected reflection blocks: "### Instagram, tue 11:41pm" then one
-    /// "A: " line carrying the user's own words. A reach holds one reflection,
-    /// so a block is never a dialogue (0045).
-    var reflections: [String]?
 }
 
 extension WeeklyDigest {
@@ -79,7 +75,6 @@ extension WeeklyDigest {
         // legitimately echo. This widens the allowed set (the lint was always
         // the floor, not the judge); the Grounded axis stays human.
         for row in reachLog ?? [] { out.formUnion(row.numerals) }
-        for block in reflections ?? [] { out.formUnion(block.numerals) }
         if let log = reachLog {
             add(log.count)
             add(max(0, log.count - DigestDocument.maxLogRows))   // the "and N more" line
@@ -92,8 +87,20 @@ extension WeeklyDigest {
     var numbersOnly: WeeklyDigest {
         var copy = self
         copy.reachLog = nil
-        copy.reflections = nil
         return copy
+    }
+}
+
+extension WeeklyDigest {
+    /// The user's answers, in the order they were given — read back out of the
+    /// log, which is where they live (0055). A reach with no reflection is a
+    /// skip and contributes nothing here.
+    var loggedAnswers: [String] {
+        (reachLog ?? []).compactMap { row in
+            let cols = row.components(separatedBy: " | ")
+            guard cols.count == 4, cols[3] != "no reason given" else { return nil }
+            return cols[3]
+        }
     }
 }
 

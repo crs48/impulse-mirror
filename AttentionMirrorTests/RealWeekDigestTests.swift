@@ -43,10 +43,10 @@ final class RealWeekDigestTests: XCTestCase {
         let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
         let log = try XCTUnwrap(digest.reachLog)
 
-        let row = try XCTUnwrap(log.first { $0.contains("honestly i do not know") },
+        let row = try XCTUnwrap(log.first { $0.contains("honestly I do not know") },
                                 "the essay answer must appear in the log")
-        XCTAssertTrue(row.hasSuffix(essay.lowercased()),
-                      "carried whole, not clipped: \(row)")
+        XCTAssertTrue(row.hasSuffix(essay),
+                      "carried whole and verbatim, not clipped: \(row)")
         XCTAssertFalse(log.contains { $0.hasSuffix("...") },
                        "nothing in the log is truncated any more")
     }
@@ -96,6 +96,6 @@ final class RealWeekDigestTests: XCTestCase {
 
         let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
         XCTAssertTrue(try XCTUnwrap(digest.reachLog).allSatisfy { $0.hasSuffix("no reason given") })
-        XCTAssertNil(digest.reflections, "no words means no transcript layer")
+        XCTAssertTrue(digest.loggedAnswers.isEmpty, "no words means nothing to quote")
     }
 }

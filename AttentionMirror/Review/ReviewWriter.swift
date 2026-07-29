@@ -171,17 +171,14 @@ extension TemplateWriter {
     /// own: short enough, and clean against the copy rules (the fixtures
     /// include hostile labels on purpose — quoting is not exempt from lint).
     private static func quotableLine(from digest: WeeklyDigest) -> String? {
-        for block in digest.reflections ?? [] {
-            for line in block.split(separator: "\n") where line.hasPrefix("A: ") {
-                let answer = String(line.dropFirst(3))
-                let words = answer.split(whereSeparator: \.isWhitespace)
-                guard (3...28).contains(words.count),
-                      !answer.contains(ReviewLint.emDash),
-                      ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
-                      ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
-                else { continue }
-                return "\u{201C}\(answer)\u{201D}"
-            }
+        for answer in digest.loggedAnswers {
+            let words = answer.split(whereSeparator: \.isWhitespace)
+            guard (3...28).contains(words.count),
+                  !answer.contains(ReviewLint.emDash),
+                  ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
+                  ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
+            else { continue }
+            return "\u{201C}\(answer)\u{201D}"
         }
         return nil
     }

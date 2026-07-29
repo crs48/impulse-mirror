@@ -34,7 +34,7 @@ final class CardDeckTests: XCTestCase {
             XCTAssertEqual(kinds.contains(.clock),
                            CardComposer.dominantHour(digest.hourHistogram) != nil, name)
             XCTAssertEqual(kinds.contains(.ownWords),
-                           digest.reflections?.isEmpty == false, name)
+                           !digest.loggedAnswers.isEmpty, name)
         }
     }
 

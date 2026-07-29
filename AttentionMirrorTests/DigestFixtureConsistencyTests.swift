@@ -60,7 +60,7 @@ final class DigestFixtureConsistencyTests: XCTestCase {
         let week4 = try DigestFixtures.load("saga-week-4")
         XCTAssertEqual(week4.reachLog?.count, 70)
         XCTAssertEqual(week4.hourHistogram[0], 1, "the contradiction week 3 sets up")
-        XCTAssertTrue(week4.reflections?.contains { $0.count > 800 } ?? false,
+        XCTAssertTrue(week4.loggedAnswers.contains { $0.count > 800 },
                       "at least one essay-length answer")
     }
 

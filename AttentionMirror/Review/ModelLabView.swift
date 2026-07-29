@@ -52,7 +52,6 @@ struct ModelLabView: View {
     // 0041 — the layer A/B: strip a layer before rendering to measure whether
     // it earns its tokens (digest-only vs +log vs +reflections).
     @State private var includeReachLog = true
-    @State private var includeReflections = true
     // 0046 — the saga run's ablation control. Chained memory is the mode
     // (each model's own reviews feed its later weeks); this omits the
     // past-review layer entirely to answer "does memory help?".
@@ -156,7 +155,6 @@ struct ModelLabView: View {
                 }
             }
             Toggle("Include reach log", isOn: $includeReachLog)
-            Toggle("Include reflections", isOn: $includeReflections)
             if isSagaRun {
             }
         } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
@@ -500,7 +498,6 @@ struct ModelLabView: View {
         // The layer A/B (0041): strip before rendering so the request is
         // exactly what the toggles claim.
         if !includeReachLog { loaded?.reachLog = nil }
-        if !includeReflections { loaded?.reflections = nil }
         return loaded
     }
 
@@ -611,7 +608,6 @@ struct ModelLabView: View {
         // Snapshot the knobs on the main context, like run() does.
         let config = SagaConfig(temperature: temperature, allowReasoning: allowReasoning,
                                 includeLog: includeReachLog,
-                                includeReflections: includeReflections,
                                 deckMode: deckMode)
 
         var results: [LabCard] = []
@@ -636,7 +632,6 @@ struct ModelLabView: View {
         let temperature: Double
         let allowReasoning: Bool
         let includeLog: Bool
-        let includeReflections: Bool
         let deckMode: Bool
     }
 
@@ -650,7 +645,6 @@ struct ModelLabView: View {
         for (weekIndex, week) in weeks.enumerated() {
             var digest = week.digest
             if !config.includeLog { digest.reachLog = nil }
-            if !config.includeReflections { digest.reflections = nil }
             // 0045×0046 — each week earns its own deck.
             let manifest = config.deckMode ? CardComposer.manifest(for: digest) : nil
 
@@ -715,8 +709,7 @@ struct ModelLabView: View {
         if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
         // All seen: persist the rated and the failed, then reveal names.
         // Skipped cards (no scores, no error) stay out of the dataset.
-        let layers = [includeReachLog ? "log" : nil,
-                      includeReflections ? "reflections" : nil]
+        let layers = [includeReachLog ? "log" : nil]
             .compactMap(\.self).joined(separator: "+")
         let rows = cards.filter { $0.error != nil || $0.scores.complete }.map { card in
             LabRating(fixture: useRealWeek ? "real-week" : (card.weekName ?? fixtureName),

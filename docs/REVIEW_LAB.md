@@ -162,6 +162,11 @@ Two consequences worth knowing before you edit one:
 - **Most reaches have no reflection.** A real week is mostly skips, rendered
   as `no reason given`. Fixtures that answer every prompt (the freeform
   family) are the deliberate exception, not the norm.
+- **The log is the only copy of the words.** There is no separate transcripts
+  section any more: it held the same sentences a second time, ranked and
+  capped at eight a week, which cost tokens to say nothing new and dropped the
+  terse answers that are often the most telling. The log carries every answer
+  in full, in the user's own capitalization.
 
 To change a week, change its reaches and regenerate; do not edit a derived
 number by hand. `ReviewTests.testFixtureNumbersAgreeWithTheirOwnEvidence`

@@ -13,6 +13,8 @@ Two deliberate changes of substance, both from the audit:
   * Most reaches have NO reflection. Across the old 398 rows not one showed a
     skipped answer, yet a real week is mostly skips. Authored answers are kept
     verbatim and land on their original rows; the filler is honest silence.
+  * There is no separate transcripts layer (0055): it held the same sentences
+    a second time. The log is the only copy, and it keeps the user's casing.
 """
 import json, re, os
 from collections import Counter
@@ -39,28 +41,9 @@ def clock(h, m):
 def log_row(day, h, m, app, words):
     """The user's words WHOLE (0055): only the column separator and any
     newlines are edited, because those would break the row."""
-    w = (words or "no reason given").lower().replace(" | ", " / ")
+    w = (words or "no reason given").replace(" | ", " / ")
     w = " ".join(line.strip() for line in w.splitlines() if line.strip())
     return f"{day} | {clock(h, m)} | {app} | {w}"
-
-
-def render_block(app, day, h, m, words):
-    return f"### {app}, {day.lower()} {clock(h, m)}\nA: {words}"
-
-
-def select(rows):
-    """ReflectionSelector.select: >12 chars, <=8 total, <=3 per app,
-    ranked by answer length, then chronological."""
-    cands = [r for r in rows if r["words"] and len(r["words"].strip()) > 12]
-    cands.sort(key=lambda r: -len(r["words"]))
-    kept, per_app = [], Counter()
-    for r in cands:
-        if len(kept) >= 8 or per_app[r["app"]] >= 3:
-            continue
-        kept.append(r)
-        per_app[r["app"]] += 1
-    kept.sort(key=lambda r: (DAYS.index(r["day"]), r["hour"], r["minute"]))
-    return kept
 
 
 def build(week_ending, rows, priors, first_week, last_headline):
@@ -92,10 +75,6 @@ def build(week_ending, rows, priors, first_week, last_headline):
         "hourHistogram": hist,
         "reachLog": [log_row(r["day"], r["hour"], r["minute"], r["app"], r["words"]) for r in rows],
     }
-    blocks = [render_block(r["app"], r["day"], r["hour"], r["minute"], r["words"])
-              for r in select(rows)]
-    if blocks:
-        digest["reflections"] = blocks
     return digest
 
 

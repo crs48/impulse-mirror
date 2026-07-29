@@ -28,7 +28,7 @@ enum CardComposer {
                                  numbers: [digest.hourHistogram[peak]]))
         }
 
-        if digest.reflections?.isEmpty == false {
+        if !digest.loggedAnswers.isEmpty {
             entries.append(.init(kind: .ownWords, numbers: []))
         }
 

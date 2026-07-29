@@ -43,13 +43,13 @@
     1
   ],
   "reachLog": [
-    "Mon | 9:02am | X | just checking",
+    "Mon | 9:02am | X | checking",
     "Mon | 12:33pm | Instagram | lunch",
     "Mon | 9:14pm | Instagram | idk",
     "Tue | 8:47am | X | news",
     "Tue | 12:41pm | X | lunch",
     "Tue | 5:52pm | Instagram | bus",
-    "Tue | 9:31pm | Instagram | habit i guess",
+    "Tue | 9:31pm | Instagram | habit I guess",
     "Wed | 9:05am | X | checking again",
     "Wed | 6:03pm | X | news",
     "Wed | 8:58pm | Instagram | no reason given",
@@ -67,12 +67,5 @@
     "Sun | 9:18am | X | just checking",
     "Sun | 8:29pm | Instagram | sunday",
     "Sun | 9:36pm | Instagram | sunday"
-  ],
-  "reflections": [
-    "### X, mon 9:02am\nA: just checking",
-    "### Instagram, tue 9:31pm\nA: habit I guess",
-    "### X, wed 9:05am\nA: checking again",
-    "### X, thu 9:12am\nA: same as always. checking",
-    "### Instagram, thu 9:44pm\nA: idk. actually no, putting it down"
   ]
 }
