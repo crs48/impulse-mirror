@@ -23,6 +23,15 @@ import Foundation
 /// foreground a screen that says so and how to fix it (the all-apps action is the
 /// right tool for a no-configuration automation). The conditional summary below keeps
 /// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
+/// ⚠️ **DO NOT RENAME THIS TYPE OR ITS `target` PROPERTY** (0055 audit). App
+/// Intents has no separate identifier: the Swift type name IS the action's
+/// persistent id, and a `@Parameter`'s property name IS its stored key. Every
+/// automation a user has already built in Shortcuts refers to both. Renaming
+/// the type gives them "action no longer available"; renaming `target` silently
+/// blanks the App field in every existing automation, so each one falls into
+/// the incomplete-setup branch below. Nothing in Swift, in the tests, or in the
+/// build can detect either — the title and description are safe to reword, the
+/// names are not.
 struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
     static var description = IntentDescription(

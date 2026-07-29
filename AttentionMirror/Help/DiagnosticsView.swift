@@ -154,10 +154,14 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
-                    // The whole tally (0054): app, hour, reach count. No reason,
-                    // no decision speed, no opened count — none of it is measured.
+                    // The WHOLE tally, shown literally (0054; corrected 0055):
+                    // the week, the app's version, the platform, then app × hour ×
+                    // reaches. If a field is added to ResearchPayload it must appear
+                    // here too — "that is every field" is a promise, not a summary.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
+                        Text("app version: 0.1.0").font(.footnote.monospaced())
+                        Text("platform: iOS").font(.footnote.monospaced())
                         Text("instagram · 23:00 · 8 reaches")
                             .font(.footnote.monospaced())
                         Text("youtube · 22:00 · 3 reaches")
@@ -166,7 +170,7 @@ struct ResearchDisclosureView: View {
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
 
-                    Text("That is every field. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
+                    Text("That is every field. The app version and platform are there so we can tell iPhone and Mac trends apart and spot a bad release. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 

@@ -220,7 +220,7 @@ final class CardDeckTests: XCTestCase {
 
     func testDecodeReviewKeepsOneSlotPerKindAndDropsUnknowns() {
         let json = """
-        {"headline":"h","changed":[],"steady":[],"noticing":"n","paragraph":null,
+        {"headline":"h","changed":[],"steady":[],"noticing":"n",
          "cards":[
             {"kind":"essay","title":"a","caption":"b"},
             {"kind":"essay","title":"dupe","caption":"dropped"},
@@ -234,7 +234,7 @@ final class CardDeckTests: XCTestCase {
     }
 
     func testDecodeReviewWithoutDeckFieldsStillWorks() {
-        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n","paragraph":null}"#
+        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n"}"#
         let review = OpenRouterClient.decodeReview(json)
         XCTAssertNotNil(review)
         XCTAssertNil(review?.cards)

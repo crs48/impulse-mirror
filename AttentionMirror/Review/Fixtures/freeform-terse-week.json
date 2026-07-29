@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": false,
   "lastHeadline": "Short answers, long evenings.",
@@ -7,7 +6,7 @@
     {
       "app": "Instagram",
       "reaches": 15,
-      "comparison": "15 reaches, about the same as last week",
+      "comparison": "15 reaches, same as last week",
       "peakHour": 21
     },
     {
@@ -15,13 +14,6 @@
       "reaches": 9,
       "comparison": "9 reaches, up from 6 last week",
       "peakHour": 9
-    }
-  ],
-  "findings": [
-    {
-      "kind": "timeOfDay",
-      "sentence": "11 of your 15 Instagram reaches came after 8pm.",
-      "n": 15
     }
   ],
   "hourHistogram": [
@@ -51,36 +43,36 @@
     1
   ],
   "reachLog": [
-    "Mon | 9:02am | X | \"checking\"",
-    "Mon | 12:33pm | Instagram | \"lunch\"",
-    "Mon | 9:14pm | Instagram | \"idk\"",
-    "Tue | 8:47am | X | \"news\"",
-    "Tue | 12:41pm | X | \"lunch\"",
-    "Tue | 5:52pm | Instagram | \"bus\"",
-    "Tue | 9:31pm | Instagram | \"habit i guess\"",
-    "Wed | 9:05am | X | \"checking again\"",
-    "Wed | 6:03pm | X | \"news\"",
-    "Wed | 8:58pm | Instagram | (no answer)",
-    "Wed | 9:47pm | Instagram | (no answer)",
-    "Thu | 9:12am | X | \"same as always. checking\"",
-    "Thu | 1:08pm | Instagram | \"bored\"",
-    "Thu | 9:44pm | Instagram | \"idk\"",
-    "Fri | 9:07am | X | \"checking\"",
-    "Fri | 9:21pm | Instagram | \"tired\"",
-    "Fri | 10:12pm | Instagram | \"friday\"",
-    "Sat | 9:26am | X | \"coffee\"",
-    "Sat | 3:41pm | Instagram | \"waiting\"",
-    "Sat | 10:07pm | Instagram | \"bored\"",
-    "Sat | 11:02pm | Instagram | \"cant sleep\"",
-    "Sun | 9:18am | X | \"checking\"",
-    "Sun | 8:29pm | Instagram | \"sunday\"",
-    "Sun | 9:36pm | Instagram | \"sunday\""
+    "Mon | 9:02am | X | just checking",
+    "Mon | 12:33pm | Instagram | lunch",
+    "Mon | 9:14pm | Instagram | idk",
+    "Tue | 8:47am | X | news",
+    "Tue | 12:41pm | X | lunch",
+    "Tue | 5:52pm | Instagram | bus",
+    "Tue | 9:31pm | Instagram | habit i guess",
+    "Wed | 9:05am | X | checking again",
+    "Wed | 6:03pm | X | news",
+    "Wed | 8:58pm | Instagram | no reason given",
+    "Wed | 9:47pm | Instagram | no reason given",
+    "Thu | 9:12am | X | same as always. checking",
+    "Thu | 1:08pm | Instagram | bored",
+    "Thu | 9:44pm | Instagram | idk. actually no, putting it down",
+    "Fri | 9:07am | X | just checking",
+    "Fri | 9:21pm | Instagram | tired",
+    "Fri | 10:12pm | Instagram | friday",
+    "Sat | 9:26am | X | coffee",
+    "Sat | 3:41pm | Instagram | waiting",
+    "Sat | 10:07pm | Instagram | bored",
+    "Sat | 11:02pm | Instagram | cant sleep",
+    "Sun | 9:18am | X | just checking",
+    "Sun | 8:29pm | Instagram | sunday",
+    "Sun | 9:36pm | Instagram | sunday"
   ],
   "reflections": [
-    "### X, Mon 9:02am\nQ: Why are you opening X?\nA: checking",
-    "### Instagram, Tue 9:31pm\nQ: Why are you opening Instagram?\nA: habit I guess",
-    "### X, Thu 9:12am\nQ: Why are you opening X?\nA: same as always. checking",
-    "### Instagram, Thu 9:44pm\nQ: Why are you opening Instagram?\nA: idk. actually no, putting it down",
-    "### Instagram, Sun 9:36pm\nQ: Why are you opening Instagram?\nA: sunday"
+    "### X, mon 9:02am\nA: just checking",
+    "### Instagram, tue 9:31pm\nA: habit I guess",
+    "### X, wed 9:05am\nA: checking again",
+    "### X, thu 9:12am\nA: same as always. checking",
+    "### Instagram, thu 9:44pm\nA: idk. actually no, putting it down"
   ]
 }

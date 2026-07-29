@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": false,
   "lastHeadline": "A week of short answers and late nights.",
@@ -13,15 +12,8 @@
     {
       "app": "YouTube",
       "reaches": 9,
-      "comparison": "9 reaches, about the same as last week",
+      "comparison": "9 reaches, same as last week",
       "peakHour": 19
-    }
-  ],
-  "findings": [
-    {
-      "kind": "timeOfDay",
-      "sentence": "7 of your 15 Instagram reaches came after 9pm.",
-      "n": 15
     }
   ],
   "hourHistogram": [
@@ -51,37 +43,37 @@
     2
   ],
   "reachLog": [
-    "Mon | 8:41am | Instagram | \"just seeing if — no. yeah. seeing if she posted\"",
-    "Mon | 12:36pm | Instagram | \"lunch, whatever\"",
-    "Mon | 7:52pm | YouTube | \"the thing about the thing. cabinet video\"",
-    "Mon | 10:14pm | Instagram | \"cant sleep and the phone is right here so\"",
-    "Tue | 12:47am | Instagram | \"still up. this is the third — ok whatever\"",
-    "Tue | 9:22am | Instagram | \"maya texted the same thing again\"",
-    "Tue | 6:03pm | YouTube | \"dinner noise\"",
-    "Tue | 8:31pm | YouTube | \"ok so the thing is i said i would call her back and\"",
-    "Tue | 10:47pm | Instagram | \"nnn. no reason. hand\"",
-    "Wed | 1:18pm | Instagram | \"is it weird to check twice, its not weird\"",
-    "Wed | 5:44pm | YouTube | \"waiting for the pasta and also for — anyway\"",
-    "Wed | 9:47pm | Instagram | \"she posted it and if i dont look then sunday im the only one who\"",
-    "Wed | 11:29pm | Instagram | \"late. tired. here anyway\"",
-    "Thu | 8:52am | Instagram | \"morning check, nothing new, closing it\"",
-    "Thu | 12:09pm | Instagram | \"uhh\"",
-    "Thu | 7:38pm | YouTube | \"something with dinner. i dont pick these\"",
-    "Thu | 10:02pm | YouTube | \"one more then bed, famous last\"",
-    "Thu | 11:41pm | Instagram | \"the sunday thing is thursday now in my head\"",
-    "Fri | 3:26pm | Instagram | \"friday brain\"",
-    "Fri | 8:14pm | YouTube | \"pizza video, pizza night, symmetry\"",
-    "Fri | 10:38pm | Instagram | \"everyone is out and im doing this\"",
-    "Sat | 2:51pm | YouTube | \"saturday. no thoughts, head empty\"",
-    "Sat | 9:33pm | Instagram | \"checking if she — you know what, no, im just looking\"",
-    "Sun | 6:47pm | YouTube | \"back from dinner. decompressing i guess\""
+    "Mon | 8:41am | Instagram | just seeing if — no. yeah. seeing if she posted. maya. my...",
+    "Mon | 12:36pm | Instagram | lunch, whatever",
+    "Mon | 7:52pm | YouTube | the thing about the thing. cabinet video",
+    "Mon | 10:14pm | Instagram | cant sleep and the phone is right here so",
+    "Tue | 12:47am | Instagram | still up. this is the third — ok whatever",
+    "Tue | 9:22am | Instagram | maya texted the same thing again",
+    "Tue | 6:03pm | YouTube | dinner noise",
+    "Tue | 8:31pm | YouTube | ok so the thing is i said i would call her back and i did...",
+    "Tue | 10:47pm | Instagram | nnn. no reason. hand",
+    "Wed | 1:18pm | Instagram | is it weird to check twice, its not weird",
+    "Wed | 5:44pm | YouTube | waiting for the pasta and also for — anyway",
+    "Wed | 9:47pm | Instagram | ok so maya texted the thing again and i said i wasn't goi...",
+    "Wed | 11:29pm | Instagram | late. tired. here anyway",
+    "Thu | 8:52am | Instagram | morning check, nothing new, closing it",
+    "Thu | 12:09pm | Instagram | uhh",
+    "Thu | 7:38pm | YouTube | something with dinner. i dont pick these",
+    "Thu | 10:02pm | YouTube | one more then bed, famous last. it's been one more then b...",
+    "Thu | 11:41pm | Instagram | the sunday thing is thursday now in my head. i keep runni...",
+    "Fri | 3:26pm | Instagram | friday brain",
+    "Fri | 8:14pm | YouTube | pizza video, pizza night, symmetry",
+    "Fri | 10:38pm | Instagram | everyone is out and im doing this",
+    "Sat | 2:51pm | YouTube | saturday. no thoughts, head empty",
+    "Sat | 9:33pm | Instagram | checking if she — you know what, no, im just looking",
+    "Sun | 6:47pm | YouTube | back from dinner. decompressing i guess"
   ],
   "reflections": [
-    "### Instagram, Mon 8:41am\nQ: Why are you opening Instagram?\nA: just seeing if — no. yeah. seeing if she posted. maya. my sister. she does this thing where she posts about the sunday dinner before she texts anyone about it so if you don't check you find out last",
-    "### Instagram, Wed 9:47pm\nQ: Why are you opening Instagram?\nA: ok so maya texted the thing again and I said I wasn't going to — wait no that was tuesday. the point is she posted it and if I don't look then at dinner sunday I'm the only one who — you know what, never mind, I'm just looking",
-    "### Instagram, Tue 10:47pm\nQ: Why are you opening Instagram?\nA: nnn. no reason. hand",
-    "### YouTube, Tue 8:31pm\nQ: Why are you opening YouTube?\nA: ok so the thing is I said I would call her back and I didn't, and every time I think about calling her back I end up here instead, which is not calling her back. it's like the phone is the same object for both jobs and it just picks the easier one. I'm going to call her tomorrow. I said that on sunday too",
-    "### YouTube, Thu 10:02pm\nQ: Why are you opening YouTube?\nA: one more then bed, famous last. it's been one more then bed since like monday and I keep landing at midnight and then the morning is bad and then I'm tired enough at night that one more then bed sounds reasonable again. that's a loop isn't it. that's a loop",
-    "### Instagram, Thu 11:41pm\nQ: Why are you opening Instagram?\nA: the sunday thing is thursday now in my head. I keep running the dinner in advance, who says what, whether maya brings up the money thing in front of mom. and running it in advance apparently happens here, at 11pm, on a phone, instead of anywhere useful"
+    "### Instagram, mon 8:41am\nA: just seeing if — no. yeah. seeing if she posted. maya. my sister. she does this thing where she posts about the sunday dinner before she texts anyone about it so if you don't check you find out last",
+    "### YouTube, tue 8:31pm\nA: ok so the thing is I said I would call her back and I didn't, and every time I think about calling her back I end up here instead, which is not calling her back. it's like the phone is the same object for both jobs and it just picks the easier one. I'm going to call her tomorrow. I said that on sunday too",
+    "### YouTube, wed 5:44pm\nA: waiting for the pasta and also for — anyway",
+    "### Instagram, wed 9:47pm\nA: ok so maya texted the thing again and I said I wasn't going to — wait no that was tuesday. the point is she posted it and if I don't look then at dinner sunday I'm the only one who — you know what, never mind, I'm just looking",
+    "### YouTube, thu 10:02pm\nA: one more then bed, famous last. it's been one more then bed since like monday and I keep landing at midnight and then the morning is bad and then I'm tired enough at night that one more then bed sounds reasonable again. that's a loop isn't it. that's a loop",
+    "### Instagram, thu 11:41pm\nA: the sunday thing is thursday now in my head. I keep running the dinner in advance, who says what, whether maya brings up the money thing in front of mom. and running it in advance apparently happens here, at 11pm, on a phone, instead of anywhere useful"
   ]
 }

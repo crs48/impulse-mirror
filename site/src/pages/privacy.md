@@ -62,6 +62,11 @@ each combination:
 - **which hour** of the day (0–23), not a timestamp;
 - **how many** reaches.
 
+Alongside those, each tally carries the ISO week it covers, the app's marketing
+version, and whether it came from iOS or macOS — so we can tell the two
+platforms apart and notice a bad release. No build number, no device model, no
+OS point release: that combination would be a fingerprint.
+
 That is every field. Earlier versions carried empty placeholder slots for a
 reason category and a decision-speed bucket; neither was ever measured, and as
 of the July 2026 update the slots themselves are gone. Your reflections are

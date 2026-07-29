@@ -81,14 +81,27 @@ struct TemplateWriter: ReviewWriter {
             : digest.apps.compactMap { app in
                 app.comparison.map { "\(app.app): \($0)." }
               }.prefix(3)
-        let steady = digest.findings.dropFirst().prefix(2).map(\.sentence)
-        let noticing = digest.findings.first?.sentence
-            ?? "A quiet week, with not much pattern to speak of."
+        // 0055 — these used to read `digest.findings`, a section the app has
+        // never produced, so `steady` was always empty and `noticing` was always
+        // one hardcoded sentence. Both now come from the same verified digest
+        // facts the essay card quotes: the busiest hour, and the shape of the
+        // week. Still lint-clean by construction — every numeral is the
+        // digest's own.
+        let steady = digest.apps.dropFirst().prefix(2).map { app in
+            "\(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
+        }
+        let noticing: String
+        if let peak = Self.busiestHour(digest) {
+            noticing = "Your reaches cluster around \(peak.twelveHourLabel)."
+        } else if let top = digest.apps.first {
+            noticing = "\(top.app) took more of your week than anything else."
+        } else {
+            noticing = "A quiet week, with not much pattern to speak of."
+        }
         return WeeklyReview(headline: headline,
                             changed: Array(changed),
                             steady: Array(steady),
-                            noticing: noticing,
-                            paragraph: nil)
+                            noticing: noticing)
     }
 }
 
@@ -130,6 +143,12 @@ extension TemplateWriter {
             }
         }
         return (copy, CardComposer.archetype(for: digest))
+    }
+
+    /// The clock card's own derivation, reused verbatim so the review's
+    /// noticing line and the card can never name different hours.
+    fileprivate static func busiestHour(_ digest: WeeklyDigest) -> Int? {
+        CardComposer.dominantHour(digest.hourHistogram)
     }
 
     /// The digest's facts in the essay line protocol (0048): the totals as

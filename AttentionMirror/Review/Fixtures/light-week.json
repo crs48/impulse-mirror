@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": false,
   "lastHeadline": "A fuller week than usual, mostly evening scrolling.",
@@ -15,18 +14,6 @@
       "reaches": 4,
       "comparison": "4 reaches, down from 11 last week",
       "peakHour": 13
-    }
-  ],
-  "findings": [
-    {
-      "kind": "volume",
-      "sentence": "You reached for Reddit only 4 times this week, and just once on Sunday.",
-      "n": 4
-    },
-    {
-      "kind": "timeOfDay",
-      "sentence": "5 of your 7 Instagram reaches came after 9pm.",
-      "n": 5
     }
   ],
   "hourHistogram": [
@@ -57,18 +44,22 @@
   ],
   "reachLog": [
     "Tue | 9:02pm | Instagram | bored",
-    "Wed | 1:14pm | Reddit | checking",
+    "Wed | 1:14pm | Reddit | just checking",
     "Wed | 8:44pm | Instagram | bored",
-    "Thu | 9:30pm | Instagram | bored",
-    "Fri | 1:05pm | Reddit | checking",
+    "Thu | 9:30pm | Instagram | bored but honestly i was outside all day, feels different...",
+    "Fri | 1:05pm | Reddit | just checking",
     "Fri | 10:18pm | Instagram | bored",
-    "Sat | 2:26pm | Reddit | checking",
+    "Sat | 2:26pm | Reddit | just checking",
     "Sat | 9:51pm | Instagram | bored",
-    "Sun | 8:03pm | Instagram | just a habit",
+    "Sun | 8:03pm | Instagram | habit, honestly",
     "Sun | 9:12pm | Instagram | bored",
-    "Sun | 9:40pm | Reddit | checking"
+    "Sun | 9:40pm | Reddit | just checking"
   ],
   "reflections": [
-    "### Instagram, Thu 9:30pm\nQ: Why are you opening this?\nA: bored but honestly I was outside all day, feels different this week\nQ: Different how?\nA: like I want the phone less. weird"
+    "### Reddit, wed 1:14pm\nA: just checking",
+    "### Instagram, thu 9:30pm\nA: bored but honestly I was outside all day, feels different this week like I want the phone less. weird",
+    "### Reddit, fri 1:05pm\nA: just checking",
+    "### Reddit, sat 2:26pm\nA: just checking",
+    "### Instagram, sun 8:03pm\nA: habit, honestly"
   ]
 }

@@ -22,19 +22,6 @@ enum DigestDocument {
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         doc += "\n```\n"
 
-        // 0042/0046 — the history layer: context before detail, so it sits
-        // between the Numbers block and the reach log.
-        if let history = digest.history, !history.isEmpty {
-            doc += "\n## History\n"
-            doc += "| week of | reaches | top app |\n|---|---|---|\n"
-            doc += history.map { "| \($0) |" }.joined(separator: "\n") + "\n"
-        }
-        if let past = digest.pastReviews, !past.isEmpty {
-            if digest.history?.isEmpty ?? true { doc += "\n## History\n" }
-            doc += "\nWhat your past reviews said:\n"
-            doc += past.map { "- \($0)" }.joined(separator: "\n") + "\n"
-        }
-
         if let log = digest.reachLog, !log.isEmpty {
             doc += "\n## Reach log\n"
             doc += "| day | time | app | words |\n|---|---|---|---|\n"

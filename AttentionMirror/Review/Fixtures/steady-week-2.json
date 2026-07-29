@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": false,
   "lastHeadline": "Instagram in the evenings, Reddit at lunch, same as most weeks.",
@@ -7,26 +6,14 @@
     {
       "app": "Instagram",
       "reaches": 19,
-      "comparison": "19 reaches, about the same as last week",
+      "comparison": "19 reaches, same as last week",
       "peakHour": 21
     },
     {
       "app": "Reddit",
       "reaches": 11,
-      "comparison": "11 reaches, about the same as last week",
+      "comparison": "11 reaches, same as last week",
       "peakHour": 13
-    }
-  ],
-  "findings": [
-    {
-      "kind": "timeOfDay",
-      "sentence": "14 of your 19 Instagram reaches came after 8pm.",
-      "n": 19
-    },
-    {
-      "kind": "themes",
-      "sentence": "Avoidance led 6 of your 11 Reddit reaches.",
-      "n": 11
     }
   ],
   "hourHistogram": [
@@ -38,32 +25,57 @@
     0,
     0,
     0,
+    2,
     1,
-    0,
-    1,
+    2,
     1,
     3,
     4,
-    2,
-    0,
-    1,
-    0,
     1,
     2,
-    4,
-    6,
-    3,
-    1
+    0,
+    0,
+    0,
+    0,
+    2,
+    7,
+    2,
+    3
   ],
   "reachLog": [
+    "Mon | 8:12am | Instagram | no reason given",
+    "Mon | 8:27pm | Instagram | no reason given",
     "Mon | 9:18pm | Instagram | bored",
-    "Tue | 1:04pm | Reddit | avoidance",
+    "Mon | 9:34pm | Instagram | no reason given",
+    "Mon | 11:05pm | Instagram | no reason given",
+    "Tue | 11:20am | Reddit | no reason given",
+    "Tue | 1:04pm | Reddit | dodging the same spreadsheet as always fine, point taken",
+    "Tue | 1:05pm | Instagram | no reason given",
+    "Tue | 9:13pm | Reddit | no reason given",
+    "Tue | 9:46pm | Instagram | no reason given",
+    "Tue | 11:56pm | Instagram | no reason given",
+    "Wed | 9:03am | Reddit | no reason given",
+    "Wed | 9:00pm | Instagram | no reason given",
     "Wed | 9:26pm | Instagram | bored",
-    "Thu | 12:49pm | Reddit | avoidance",
+    "Thu | 10:22am | Reddit | no reason given",
+    "Thu | 12:49pm | Reddit | avoiding the thing i should be doing",
+    "Thu | 3:22pm | Reddit | no reason given",
+    "Fri | 1:25pm | Instagram | no reason given",
+    "Fri | 2:07pm | Instagram | no reason given",
+    "Fri | 3:46pm | Reddit | no reason given",
+    "Sat | 10:10am | Instagram | no reason given",
+    "Sat | 12:16pm | Instagram | no reason given",
+    "Sat | 8:15pm | Instagram | no reason given",
     "Sat | 10:11pm | Instagram | bored",
-    "Sun | 9:55pm | Instagram | bored"
+    "Sun | 8:33am | Reddit | no reason given",
+    "Sun | 12:59pm | Reddit | no reason given",
+    "Sun | 1:52pm | Reddit | no reason given",
+    "Sun | 9:55pm | Instagram | bored",
+    "Sun | 10:51pm | Instagram | no reason given",
+    "Sun | 11:25pm | Instagram | no reason given"
   ],
   "reflections": [
-    "### Reddit, Tue 1:04pm\nQ: Why are you opening this?\nA: dodging the same spreadsheet as always\nQ: What would five minutes of it cost you right now?\nA: fine, point taken"
+    "### Reddit, tue 1:04pm\nA: dodging the same spreadsheet as always fine, point taken",
+    "### Reddit, thu 12:49pm\nA: avoiding the thing i should be doing"
   ]
 }

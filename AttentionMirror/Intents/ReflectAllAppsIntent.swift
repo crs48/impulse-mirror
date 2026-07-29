@@ -8,6 +8,10 @@ import Foundation
 /// Same background-first design as the per-app action (0013): run in the background,
 /// check the cooldown, and only foreground when there is a reflection to show — the
 /// deep-link back re-fires the automation and the guard swallows the re-fire silently.
+/// ⚠️ **DO NOT RENAME THIS TYPE** (0055 audit): the Swift type name is the
+/// action's persistent identifier in Shortcuts, so a rename breaks every
+/// automation already built on it, with nothing to detect it. Title and
+/// description are safe to reword.
 struct ReflectAllAppsIntent: AppIntent, PlatformContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening (All Apps)"
     static var description = IntentDescription(

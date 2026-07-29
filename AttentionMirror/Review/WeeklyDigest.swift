@@ -6,16 +6,10 @@ import Foundation
 /// pre-formatted ("34 reaches, up from 17 last week") so the model never does
 /// arithmetic, not even subtraction.
 ///
-/// In the lab phase (0040) digests come from hand-authored fixtures; in
-/// production they will come from a builder over `MirrorStats` + the 0037
-/// `InsightEngine`. Versioned because the prompt is written against a shape.
+/// Built by `RealWeekDigest` from this device's reaches, in both production and
+/// the lab — the fixtures are recordings of that same shape (0055). Everything
+/// here is a count, a pre-formatted comparison, or the user's own words.
 struct WeeklyDigest: Codable, Equatable {
-    struct Finding: Codable, Equatable {
-        var kind: String       // Insight.Kind.rawValue (0037)
-        var sentence: String   // the gated claim, already true
-        var n: Int             // evidence behind it
-    }
-
     struct AppWeek: Codable, Equatable {
         var app: String            // display name, not bundle id
         var reaches: Int
@@ -24,14 +18,12 @@ struct WeeklyDigest: Codable, Equatable {
         var peakHour: Int?         // 0...23
     }
 
-    var version: Int
     var weekEnding: String         // "2026-07-19" — day resolution, deliberately
     var firstWeek: Bool            // true → no priors exist; the model must not compare
     /// Last review's headline, passed back so the model can avoid repeating
     /// itself. The distinctive failure mode of a weekly product (0040).
     var lastHeadline: String?
     var apps: [AppWeek]
-    var findings: [Finding]
     var hourHistogram: [Int]       // 24 buckets, all apps
 
     // 0041 — the two qualitative layers, pre-rendered so fixtures stay
@@ -40,26 +32,10 @@ struct WeeklyDigest: Codable, Equatable {
     /// | bored" (DigestDocument adds the outer pipes). Qualitative
     /// tier: the model may observe patterns here, never derive counts.
     var reachLog: [String]?
-    /// Selected Q&A transcript blocks ("### Instagram, Tue 11:41pm" + Q:/A:
-    /// lines). Sensitive content is excluded before it ever reaches here.
+    /// Selected reflection blocks: "### Instagram, tue 11:41pm" then one
+    /// "A: " line carrying the user's own words. A reach holds one reflection,
+    /// so a block is never a dialogue (0045).
     var reflections: [String]?
-
-    // 0042/0046 — the history layer, pre-rendered like everything else.
-    /// Mid-table rows "week of Jul 12 | 43 | Reddit" for the recent
-    /// past (DigestDocument adds the outer pipes). Numeric history is data,
-    /// so fixtures may carry it; the consistency test holds saga rows to
-    /// their sibling weeks' actual totals.
-    var history: [String]?
-    /// "What your past reviews said" note lines. NEVER stored in a fixture
-    /// (0046): a past review only exists after a generation, so this layer
-    /// is injected at run time — by the lab's chained saga run today, by
-    /// the StoredReview loop in production later.
-    var pastReviews: [String]?
-    /// Cross-row claims ("your reaches have risen three weeks in a row"),
-    /// pre-verified by whoever built the digest so the model quotes streaks
-    /// instead of counting across history rows. Rides inside the Numbers
-    /// block, under the same authority as the comparisons.
-    var trendNotes: [String]?
 }
 
 extension WeeklyDigest {
@@ -87,8 +63,14 @@ extension WeeklyDigest {
             }
             out.formUnion((a.comparison ?? "").numerals)
         }
-        for f in findings { add(f.n); out.formUnion(f.sentence.numerals) }
         hourHistogram.forEach(add)
+        // The clock card's hour, in both 24- and 12-hour forms: the card
+        // renders it and the template quotes it, so it is quotable evidence.
+        if let peak = CardComposer.dominantHour(hourHistogram) {
+            add(peak)
+            let twelve = peak % 12
+            add(twelve == 0 ? 12 : twelve)
+        }
         add(totalReaches); add(apps.count)
         out.formUnion(weekEnding.numerals)
         weekEnding.numerals.compactMap(Int.init).forEach(add)   // "07" also as "7"
@@ -102,23 +84,15 @@ extension WeeklyDigest {
             add(log.count)
             add(max(0, log.count - DigestDocument.maxLogRows))   // the "and N more" line
         }
-        // 0042/0046 — the history layer: table rows, trend notes and injected
-        // past-review notes are all quotable, so their numerals join the set.
-        for row in history ?? [] { out.formUnion(row.numerals) }
-        for note in trendNotes ?? [] { out.formUnion(note.numerals) }
-        for note in pastReviews ?? [] { out.formUnion(note.numerals) }
         return out
     }
 
     /// The digest with the qualitative layers stripped — what goes inside the
     /// fenced JSON block (0041), so the numbers stay the only numeric source.
-    /// Trend notes stay: they are digest-grade quantitative claims (0042).
     var numbersOnly: WeeklyDigest {
         var copy = self
         copy.reachLog = nil
         copy.reflections = nil
-        copy.history = nil
-        copy.pastReviews = nil
         return copy
     }
 }

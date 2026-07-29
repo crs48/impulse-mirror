@@ -3,8 +3,7 @@ import SwiftData
 
 /// Builds a digest from this device's SwiftData (0041): real counts via the
 /// MirrorStats counting boundary, the real reach log, and real reflection
-/// transcripts through ReflectionSelector. `findings` stays empty until
-/// 0037's InsightEngine lands. Promoted out of DEBUG for 0045: the weekly
+/// transcripts through ReflectionSelector. Promoted out of DEBUG for 0045: the weekly
 /// close-out feeds it to the on-device TemplateWriter, which never leaves the
 /// phone; the ship-time consent gates (0038 Stage 4) still stand between this
 /// and any release-build *network* writer.
@@ -36,12 +35,10 @@ enum RealWeekDigest {
         guard !thisWeek.isEmpty else { return nil }
 
         let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty)
-        return WeeklyDigest(version: 1,
-                            weekEnding: dayString(now),
+        return WeeklyDigest(weekEnding: dayString(now),
                             firstWeek: prior.isEmpty,
                             lastHeadline: nil,   // stored reviews arrive with 0038 Stage 3
                             apps: apps,
-                            findings: [],        // 0037's InsightEngine, when it lands
                             hourHistogram: histogram(thisWeek),
                             reachLog: thisWeek.sorted { $0.at < $1.at }.map(logRow),
                             reflections: reflections(for: thisWeek))

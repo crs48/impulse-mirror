@@ -23,7 +23,7 @@ final class ReviewStorePurgeTests: XCTestCase {
                    "apps":[{"app":"Reddit","reaches":18,"opens":11}],
                    "findings":[],"hourHistogram":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,18,0,0,0,0,0]},
          "review":{"headline":"18 reaches.","changed":[],"steady":[],
-                   "noticing":"A week.","paragraph":null,
+                   "noticing":"A week.",
                    "cards":[{"kind":"walkedAway","title":"Walked away",
                              "caption":"You went through 11 of 18."}]},
          "viewedAt":null}
@@ -37,7 +37,7 @@ final class ReviewStorePurgeTests: XCTestCase {
                    "apps":[{"app":"Reddit","reaches":12}],
                    "findings":[],"hourHistogram":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,12,0,0,0,0,0]},
          "review":{"headline":"12 reaches.","changed":[],"steady":[],
-                   "noticing":"A week.","paragraph":null},
+                   "noticing":"A week."},
          "viewedAt":null}
         """
         try current.data(using: .utf8)!.write(to: dir.appendingPathComponent("2026-07-26.json"))
@@ -74,7 +74,7 @@ final class ReviewStorePurgeTests: XCTestCase {
                    "findings":[],"hourHistogram":[3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
                    "reflections":["A: the app opens and I forget why I came"]},
          "review":{"headline":"3 reaches.","changed":[],"steady":[],
-                   "noticing":"A week.","paragraph":null},
+                   "noticing":"A week."},
          "viewedAt":null}
         """
         try file.data(using: .utf8)!.write(to: dir.appendingPathComponent("2026-07-26.json"))
@@ -98,7 +98,7 @@ final class ReviewStorePurgeTests: XCTestCase {
                    "apps":[{"app":"opens","reaches":3}],
                    "findings":[],"hourHistogram":[3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
          "review":{"headline":"3 reaches.","changed":[],"steady":[],
-                   "noticing":"A week.","paragraph":null,
+                   "noticing":"A week.",
                    "cards":[{"kind":"ownWords","title":"walkedAway",
                              "caption":"An app can be called anything."}]},
          "viewedAt":null}

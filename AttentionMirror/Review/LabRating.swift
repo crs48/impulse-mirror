@@ -10,7 +10,6 @@ struct LabRating: Codable, Identifiable {
     var model: String              // model id, or "template"
     var promptVersion: String
     var temperature: Double
-    var paragraphMode: Bool
     // 1...5 each. Grounded, Tone, Specific, Fresh, Human (0040 rubric).
     var grounded: Int
     var tone: Int
@@ -33,7 +32,6 @@ struct LabRating: Codable, Identifiable {
     /// The saga week this card came from ("saga-week-2"); nil outside sagas.
     var weekName: String?
     /// "chained" or "off" for saga rows; nil outside sagas.
-    var memoryMode: String?
     /// The one per-arc progression score, recorded on the arc's last card.
     var arcScore: Int?
 

@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": false,
   "lastHeadline": "A light week, with a little late night Instagram.",
@@ -11,7 +10,6 @@
       "peakHour": 22
     }
   ],
-  "findings": [],
   "hourHistogram": [
     0,
     0,
@@ -21,11 +19,12 @@
     0,
     0,
     0,
+    1,
     0,
     0,
     0,
     0,
-    0,
+    1,
     1,
     0,
     0,
@@ -34,8 +33,15 @@
     0,
     0,
     1,
-    2,
     2,
     0
+  ],
+  "reachLog": [
+    "Tue | 10:28pm | Instagram | no reason given",
+    "Wed | 8:59am | Instagram | no reason given",
+    "Wed | 2:55pm | Instagram | no reason given",
+    "Wed | 9:25pm | Instagram | no reason given",
+    "Sat | 10:06pm | Instagram | no reason given",
+    "Sun | 1:58pm | Instagram | no reason given"
   ]
 }

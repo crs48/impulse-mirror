@@ -80,7 +80,7 @@ final class WrappedReviewTests: XCTestCase {
     }
 
     func testProseCaptionFallsThroughAsASingleLede() {
-        // Stored v8-era decks and the paragraph arm keep their rendering.
+        // A caption with no bullet lines renders as a single lede.
         XCTAssertEqual(EssayLines.parse("One long paragraph, no bullets."),
                        [.lede("One long paragraph, no bullets.")])
         XCTAssertEqual(EssayLines.parse(""), [])
@@ -383,7 +383,7 @@ private actor SlowWriter: ReviewWriter {
 /// recorded rather than a hardcoded "template".
 private struct StubWriter: ReviewWriter {
     static let review = WeeklyReview(headline: "A stubbed week.", changed: [],
-                                     steady: [], noticing: "Nothing.", paragraph: nil)
+                                     steady: [], noticing: "Nothing.")
     var name: String { "stub/model-1" }
     var isAvailable: Bool { true }
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview { Self.review }

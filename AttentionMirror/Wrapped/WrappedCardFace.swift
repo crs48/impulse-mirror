@@ -80,7 +80,7 @@ struct WrappedCardFace: View {
         case .essay:
             // 0048 — the line protocol: a lede row plus "- " bullet rows.
             // Captions without bullet lines (stored v8-era decks, the
-            // paragraph arm) parse as one lede and render as before.
+            // captions) parse as one lede and render as before.
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(EssayLines.parse(card.copy.caption).enumerated()),
                         id: \.offset) { _, line in
