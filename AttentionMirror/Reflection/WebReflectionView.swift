@@ -21,6 +21,11 @@ struct WebReflectionView: View {
     @FocusState private var fieldFocused: Bool
     @State private var reach: Reach?        // the interception, logged on appear (0045)
     @State private var resolved = false     // guards against logging the same open twice
+    /// Counted ONCE, when the reach is logged (0054 review). Computing it in `body`
+    /// double-counted: logging the reach re-rendered the view, and the fetch then
+    /// already included the row the old code was still adding one for, so the first
+    /// reach of the day announced itself as "Reach #2".
+    @State private var reachesToday = 0
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -80,15 +85,9 @@ struct WebReflectionView: View {
 
     /// "3rd time today" — the same honest count the app reflection shows.
     private var todayLine: String {
-        let startOfDay = Calendar.current.startOfDay(for: Date())
-        let id = target.id
-        let d = FetchDescriptor<Reach>(
-            predicate: #Predicate { $0.webTarget?.id == id && $0.at >= startOfDay }
-        )
-        let count = ((try? ctx.fetchCount(d)) ?? 0) + 1
-        switch count {
-        case 1: return "First reach for \(target.displayName) today."
-        default: return "Reach #\(count) for \(target.displayName) today."
+        switch reachesToday {
+        case ...1: return "First reach for \(target.displayName) today."
+        default: return "Reach #\(reachesToday) for \(target.displayName) today."
         }
     }
 
@@ -101,6 +100,18 @@ struct WebReflectionView: View {
                       intercepted: true)
         ctx.insert(r); reach = r
         ctx.saveRecordingFailure()
+        reachesToday = countReachesToday()
+    }
+
+    /// Reaches for this site today, this one included — read after the insert, so
+    /// the row above is exactly the one that makes the count honest.
+    private func countReachesToday() -> Int {
+        let startOfDay = Calendar.current.startOfDay(for: Date())
+        let id = target.id
+        let d = FetchDescriptor<Reach>(
+            predicate: #Predicate { $0.webTarget?.id == id && $0.at >= startOfDay }
+        )
+        return (try? ctx.fetchCount(d)) ?? 1
     }
 
     /// Continue: pass first, then back to Safari — with the pass in the App Group, the

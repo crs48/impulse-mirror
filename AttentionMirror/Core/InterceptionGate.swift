@@ -15,6 +15,13 @@ import Foundation
 ///     (`intercepted == false`), so a screen-share stays clean and honest.
 ///  3. Otherwise, present the reflection (an interception).
 ///
+/// **A paused fire deliberately does NOT arm the cooldown window** (Ananta, 0054
+/// review). The window belongs to an interception: it exists so the re-open that
+/// follows a reflection isn't counted twice. Pausing is a separate mechanism, and
+/// the two coexist — a pause begun inside a live window still defers to rule 1.
+/// So a run of opens while paused records a reach each; that is the intended
+/// reading, not a missing stamp.
+///
 /// A `.silent` decision hands off to `SilentOpen.record`, which mints a reach for
 /// the paused case and nothing for the cooldown echo (0054). A self-open, like
 /// "test this scheme", is swallowed entirely.
