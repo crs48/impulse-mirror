@@ -1,0 +1,146 @@
+# Finding Remnants By Method
+
+## Problem Statement
+
+0054 purged the dead data model. Then four review passes over the same branch
+each found more leftovers — a section the app never fills, a transcript format
+it cannot produce, a test guarding a deleted rule. Ananta, after the fourth:
+
+> I keep asking you to do passes of the app to find things like this where they
+> have remnants of the old app. But it seems like we keep missing stuff. Can you
+> create a plan for how we find all the remnants so that we can destroy them?
+
+The passes were not lazy. They were **searching for the wrong thing**.
+
+## Why Four Passes Missed It
+
+Every pass grepped for the *vocabulary* of the old app: `opens`, `walkedAway`,
+`check-in`, `sensitive`, `time on site`. That finds remnants which still talk
+like the old app. It is structurally blind to remnants that do not:
+
+| What was missed | Why grep could never find it |
+|---|---|
+| `WeeklyDigest.findings` | The word "findings" is not dead vocabulary. The field is dead because **nothing writes it**. |
+| The `Q:` transcript format | "Q:" is not a dead word. The format is dead because **no code path emits it**. |
+| The counting rule's test | Nothing stale in it. It is broken because it **compares a value against itself**. |
+
+A remnant is not a word. It is **a thing with no live producer or no live
+consumer**. So stop searching for the past; verify against the present.
+
+## The Method
+
+Four checks, each mechanical, each producing a list rather than an opinion.
+
+### 1. Every stored field needs a live writer AND a live reader
+
+Enumerate every field of everything persisted, exported, or transmitted. For
+each, find the code that writes it and the code that reads it, and grade each
+site by **release reachability** — `#if DEBUG`, a debug-only screen, a test, or
+a SwiftUI preview does not count.
+
+- No live writer → the app cannot produce it.
+- No live reader → nothing consumes it.
+- Only a constant writer → the field exists but can hold exactly one value.
+
+### 2. Diff real output against everything that describes it
+
+Generate what the app actually produces, then compare it field-by-field and
+format-by-format against every fixture, doc, and consent copy that claims to
+describe it. Any divergence is a remnant by definition.
+
+### 3. Every test assertion must point at live code
+
+If a test pins a string, format, or vocabulary, some production code must emit
+it. When nothing does, the test guards a ghost — and worse, it **defends the
+remnant**, because deleting the dead code fails the suite and makes the dead
+code look load-bearing.
+
+### 4. Pin the values that outlive the process
+
+Anything written to disk or sent over a wire — enum raw values, schema
+versions, JSON keys, cross-language constants — must be asserted as a **literal**
+in one place. A test that asks the code for its own value cannot detect a
+rename: both sides change together, the suite stays green, and rows already on
+disk start meaning something else.
+
+## What The Audit Found
+
+Four read-only audits, ~90 findings. The ones that mattered:
+
+**Broke a promise.** The research disclosure and `privacy.md` both said "that is
+every field" while the payload also carried `appVersion` and `platform`. Fixed
+by naming them; the fields themselves are deliberately minimal and stay.
+
+**Dead weight in the weekly review.** `findings` had no producer, which made
+`steady` always empty and `noticing` always one hardcoded sentence. `version`,
+`history`, `trendNotes`, `pastReviews`, `paragraph` had never had a production
+writer at all. Two whole subsystems (the AI writer, the review lint) are
+debug-only; `ProvisionedKey` had zero callers repo-wide.
+
+**Fixtures describing a richer app than exists.** 17 of 18 carried findings the
+app cannot generate; 14 of 18 carried a Q&A dialogue format removed in 0045; 65
+rows used the retired reason-grid vocabulary as if the user had typed it. And
+the inverse, which was worse: across 398 rows **not one showed a skipped
+reflection**, though a real week is mostly skips.
+
+**Tests that could not fail.** One *required* the dead Q&A format. Eight
+compared a value against itself, including the counting rule — renaming
+`Surface.manual` would have turned every journal entry into a reach with the
+suite green. The web-extension harness printed "all green" while never running
+the Chrome half.
+
+**Renames with no guard rail.** `Surface` raw values, `WebMatchScope` (which
+crosses into JavaScript), and the App Intent type and parameter names, which are
+what every Shortcuts automation a user has already built is bound to.
+
+## What Changed
+
+- The transcripts layer, `ReflectionSelector`, `PastReviewNote`, and the dead
+  digest fields are gone. See the supersession note on
+  [0041](0041_%5B_%5D_REFLECTION_LOG_IN_THE_DIGEST.md).
+- The reach log carries every answer **whole and verbatim** — not clipped to 60
+  characters, not lowercased. It is now the only copy of the user's words.
+- All 18 fixtures are **recordings**: generated by `scripts/regen-fixtures.py`
+  from a week of reaches, so every derived number falls out of the log and a
+  fixture can no longer contradict itself. Change the reaches and regenerate;
+  never edit a derived number by hand.
+- `StoredValueTests` pins every value that outlives the process as a literal.
+  `WebContractTests` reads the extension's real JavaScript and proves Swift and
+  JS still agree. `RealWeekDigestTests` pins what the digest actually writes.
+- `ReviewTests.testFixtureNumbersAgreeWithTheirOwnEvidence` **fails closed**: an
+  unparsable row is a failure, not a skipped assertion.
+
+## Decisions Recorded
+
+- **A paused fire does not arm the cooldown window** (Ananta). The window
+  belongs to an interception; pausing is a separate mechanism and the two
+  coexist. A run of opens while paused records a reach each, by design.
+- **Rambling answers are fine** (Ananta). 0041 rejected sending everything
+  partly to avoid "drowning the signal"; that is reversed. If someone talks for
+  ten minutes, the writer should read it. Measured: a typical week is ~850
+  tokens, a chatty one ~5K, one with several ten-minute answers ~15K.
+- **Shipping the fixtures inside the app bundle is accepted for now** (Ananta).
+- **`reachLog` stays.** It duplicates rows that already exist in SwiftData, but
+  it is reaches, reasons and times — inside the pillars — and it is what keeps a
+  stored review true to its week.
+
+## Standing Discipline
+
+Checks 1 and 2 are the ones that rot silently, so they belong in the suite
+rather than in a future audit:
+
+- [x] A fixture that drifts from real output fails `testFixtureNumbersAgree…`.
+- [x] A rename of a stored value fails `StoredValueTests`.
+- [x] A rename on either side of the Swift/JS contract fails `WebContractTests`.
+- [ ] **Not yet automated:** the field-reachability sweep (check 1). Today it is
+      a manual audit. A future pass could generate the writer/reader table
+      mechanically and fail on a field with neither.
+
+## References
+
+- The four audits (2026-07-29): field reachability, real-output diffing, test
+  ghosts, unpinned wire values.
+- `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md` — the purge
+  this one checks the work of.
+- `docs/explorations/0041_[_]_REFLECTION_LOG_IN_THE_DIGEST.md` — layer 3
+  superseded here.

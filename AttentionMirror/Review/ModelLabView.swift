@@ -155,12 +155,10 @@ struct ModelLabView: View {
                 }
             }
             Toggle("Include reach log", isOn: $includeReachLog)
-            if isSagaRun {
-            }
         } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
             if let note = runNote { Text(note) }
             else if useRealWeek {
-                Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands.")
+                Text("Real counts and the real reach log from this device, carrying your own words exactly as you wrote them.")
             } else if isSagaRun {
                 Text("Runs weeks 1–4 per model so a four-week arc can be judged as a sequence.")
             }
