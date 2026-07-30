@@ -182,7 +182,9 @@ enum WeeklyReviewCoordinator {
                               outbox: ReviewOutbox = .shared,
                               runLog: ReviewRunLog = .shared,
                               source: ReviewRun.Source = .foreground,
-                              announce: Bool = true) async -> StoredReview? {
+                              announce: Bool = true,
+                              announcer: NotificationScheduling = SystemNotificationCenter()
+) async -> StoredReview? {
         // Every close that could still be owed a review, oldest first (0055).
         // Before this, only the most recent close was ever examined, so a week
         // you did not open the app during was skipped permanently — the reaches
@@ -202,7 +204,7 @@ enum WeeklyReviewCoordinator {
         // four; and a failed week gets none, because a push about our own bug is
         // a push the reader cannot act on.
         if announce, let newest {
-            await ReviewAnnounce.announce(newest)
+            await ReviewAnnounce.announce(newest, center: announcer)
         }
         return newest
     }
@@ -454,7 +456,9 @@ enum WeeklyReviewCoordinator {
 @Observable
 final class WrappedReviewRouter {
     static let shared = WrappedReviewRouter()
-    private init() {}
+    /// Not private since 0056: the notification tap routing is testable only if
+    /// a test can hand it a router that is not the app-wide singleton.
+    init() {}
 
     var presented: StoredReview?
     /// Debug affordance: which card the cover opens on (nil = the hero).

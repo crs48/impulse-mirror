@@ -1554,7 +1554,7 @@ L1 — the untested seams:
       429-without / 503 / malformed-body, each asserting the Keychain end state
 - [x] Renewal window edges: day 6 does not ask, day 7 does, day 11 is "no key"
 - [x] A failed renewal rides the overlap; an expired key does not
-- [ ] `BackgroundReviewTaskTests`: `run()` renews then generates; a fresh key
+- [x] `BackgroundReviewTaskTests`: `run()` renews then generates; a fresh key
       skips the desk; a revoked key re-provisions
 - [x] A permanently failing writer abandons the week, records
       `reviewWeekAbandoned`, and stores no review
@@ -1600,11 +1600,11 @@ L4 — receipts and the soak:
 
 Notification:
 
-- [ ] `ReviewAnnounce` with lazy `.provisional` authorization
-- [ ] Called only from `.produced`, after save and latch; never from `.failed`
-- [ ] Suppressed when the app is active
-- [ ] Tap routing via `userInfo["weekEnding"]` → that week, not `latest`
-- [ ] Backfill posts one notification (the newest), not four
+- [x] `ReviewAnnounce` with lazy `.provisional` authorization
+- [x] Called only from `.produced`, after save and latch; never from `.failed`
+- [x] Suppressed when the app is active
+- [x] Tap routing via `userInfo["weekEnding"]` → that week, not `latest`
+- [x] Backfill posts one notification (the newest), not four
 
 ## Validation Checklist
 

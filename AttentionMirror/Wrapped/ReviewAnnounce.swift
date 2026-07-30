@@ -4,6 +4,49 @@ import UserNotifications
 import UIKit
 #endif
 
+/// What `ReviewAnnounce` needs from the notification system.
+///
+/// A protocol rather than `UNUserNotificationCenter` directly because the centre
+/// cannot be constructed or subclassed in a test, and the rules worth pinning
+/// here are rules about *when we post*, not about UserNotifications: only for a
+/// produced week, never for a failed one, never over an app the user is already
+/// looking at, and once per backfill rather than four times.
+protocol NotificationScheduling: Sendable {
+    func authorizationStatus() async -> UNAuthorizationStatus
+    /// Returns whether provisional authorization was granted.
+    func requestProvisional() async -> Bool
+    func post(identifier: String, title: String, body: String, userInfo: [String: String]) async
+}
+
+/// The real one.
+struct SystemNotificationCenter: NotificationScheduling {
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    func requestProvisional() async -> Bool {
+        (try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .provisional])) ?? false
+    }
+
+    func post(identifier: String, title: String, body: String,
+              userInfo: [String: String]) async {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.userInfo = userInfo
+        do {
+            try await UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: identifier, content: content,
+                                      trigger: nil))          // nil = deliver now
+        } catch {
+            // Not worth failing a generation over — the review is already safe
+            // on disk and the home row will show it regardless.
+            Log.review.error("announce failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+}
+
 /// "Your week is ready", posted from the generation that produced it (0056).
 ///
 /// ## Why this is back, and on what terms
@@ -17,8 +60,7 @@ import UIKit
 /// `.provisional`, which since iOS 12 delivers quietly to Notification Center
 /// with Keep / Turn Off attached to the first notification itself. The user
 /// decides after seeing one, rather than being asked to decide about a thing
-/// they have not yet experienced. If they promote it, later ones arrive as
-/// banners; if they turn it off, nothing here ever asks again.
+/// they have not yet experienced.
 ///
 /// ## Why local and not a push
 ///
@@ -26,7 +68,7 @@ import UIKit
 /// push would need a device token and a timezone at the desk — a new per-install
 /// identifier and a new way to reach the phone — to deliver a payload the device
 /// already has. The only thing a server could add is a more reliable *wake*,
-/// which is a separate question the soak is measuring (0056, option F2).
+/// which is a separate question the soak is measuring.
 ///
 /// ## When it fires
 ///
@@ -44,45 +86,45 @@ enum ReviewAnnounce {
     /// older week's notification opening the newest one is simply wrong.
     static let weekKey = "weekEnding"
 
+    /// Whether the app is frontmost. Injectable for tests; on the Mac there is
+    /// no notification path at all, so it is never consulted there.
+    @MainActor
+    static var isAppActive: () -> Bool = {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        true
+        #endif
+    }
+
     @MainActor
     static func announce(_ stored: StoredReview,
-                         center: UNUserNotificationCenter = .current()) async {
+                         center: NotificationScheduling = SystemNotificationCenter()) async {
         #if os(iOS)
         // Already looking at the app? The home row's unviewed dot is right
         // there, and a banner over the screen you are holding is noise.
-        guard UIApplication.shared.applicationState != .active else { return }
+        guard !isAppActive() else { return }
 
-        let settings = await center.notificationSettings()
-        switch settings.authorizationStatus {
+        switch await center.authorizationStatus() {
         case .notDetermined:
             // Lazily, at the first moment there is something worth announcing —
             // never at launch, where the ask would arrive before the feature has
             // shown its worth.
-            guard (try? await center.requestAuthorization(options: [.alert, .provisional]))
-                    == true else { return }
+            guard await center.requestProvisional() else { return }
         case .denied:
             return                                  // asked and answered
         default:
             break
         }
 
-        let content = UNMutableNotificationContent()
-        content.title = "Your week is ready"
-        content.body = stored.review.headline
-        content.userInfo = [weekKey: stored.weekEnding]
-        do {
-            try await center.add(UNNotificationRequest(
-                // Idempotent per week: a second announce for the same week
-                // replaces rather than stacks.
-                identifier: "review.\(stored.weekEnding)",
-                content: content,
-                trigger: nil))                      // nil = deliver now
-            Log.review.notice("announced week \(stored.weekEnding, privacy: .public)")
-        } catch {
-            // Not worth failing a generation over — the review is already safe
-            // on disk and the home row will show it regardless.
-            Log.review.error("announce failed: \(String(describing: error), privacy: .public)")
-        }
+        await center.post(
+            // Idempotent per week: a second announce for the same week replaces
+            // rather than stacks.
+            identifier: "review.\(stored.weekEnding)",
+            title: "Your week is ready",
+            body: stored.review.headline,
+            userInfo: [weekKey: stored.weekEnding])
+        Log.review.notice("announced week \(stored.weekEnding, privacy: .public)")
         #endif
     }
 }
@@ -102,15 +144,26 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo
-        guard let week = info[ReviewAnnounce.weekKey] as? String else { return }
         await MainActor.run {
-            // Reads from disk, so the presentation is instant: there is no
-            // network call anywhere on this path, which is the property that
-            // makes tapping feel like opening a document rather than loading one.
-            guard let stored = ReviewStore.shared.review(for: week) else { return }
-            WrappedReviewRouter.shared.present(stored)
+            Self.route(response.notification.request.content.userInfo)
         }
+    }
+
+    /// Factored out of the delegate plumbing so the routing rule — *that* week,
+    /// not `latest` — is testable without a `UNNotificationResponse`, which
+    /// cannot be constructed.
+    @MainActor
+    @discardableResult
+    static func route(_ userInfo: [AnyHashable: Any],
+                      store: ReviewStore = .shared,
+                      router: WrappedReviewRouter = .shared) -> Bool {
+        guard let week = userInfo[ReviewAnnounce.weekKey] as? String else { return false }
+        // Reads from disk, so the presentation is instant: there is no network
+        // call anywhere on this path, which is the property that makes tapping
+        // feel like opening a document rather than loading one.
+        guard let stored = store.review(for: week) else { return false }
+        router.present(stored)
+        return true
     }
 }
 #endif
