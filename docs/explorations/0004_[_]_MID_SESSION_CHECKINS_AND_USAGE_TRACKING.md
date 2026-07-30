@@ -1,21 +1,28 @@
 # Attention Mirror — Mid‑Session Check‑Ins & Usage Tracking
 
-> **Cancelled by 0054 (July 2026).** Check-ins were built and then removed
-> whole: the `CheckInResponse` model, the scheduler, the notification delegate,
-> the packs, and the settings. Ananta's scope call was that the app is three
+> **Cancelled by [0054](0054_%5B_%5D_DEAD_DATA_PURGE_AND_HONEST_NAMES.md)
+> (July 2026).** Check-ins were built and then removed whole: the
+> `CheckInResponse` model, the scheduler, the notification delegate, the
+> packs, and the settings. Ananta's scope call was that the app is three
 > things — interception, reporting, and settings — and a mid-session nudge is
 > none of them. The `checkin.*` defaults keys are swept at launch by
 > `LegacyCleanup`. This is the record of an idea we tried, not a backlog item.
 > Its `Attempt` vocabulary predates 0045 as well.
 
 > **Status:** Exploration. Builds on
-> [0001 — Interception & Data Architecture](0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)
-> (Shortcuts/App‑Intent launch, `Attempt`, the dismiss‑is‑strongest finding) and
-> [0003 — Custom Question Paths & Journey Marketplace](0003_%5B_%5D_CUSTOM_QUESTION_PATHS_AND_JOURNEY_MARKETPLACE.md)
+> [0001 — Interception & Data
+> Architecture](0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)
+> (Shortcuts/App‑Intent launch, `Attempt`, the dismiss‑is‑strongest finding)
+> and [0003 — Custom Question Paths & Journey
+> Marketplace](0003_%5B_%5D_CUSTOM_QUESTION_PATHS_AND_JOURNEY_MARKETPLACE.md)
 > (the Pack system + on‑device canonical tagging, both reused here). iOS 17/18
 > baseline, mid‑2026.
 
-> **Implemented (partial, this pass):** mid-session check-ins via local notifications (scheduler, delegate, tap-based UI), first-class skip + skip-rate, first-party packs, **force-vs-skip mode**, **adaptive backoff**, and settings. Deferred (entitlement/device): DeviceActivity usage-thresholds, HealthKit, and exact session durations.
+> **Implemented (partial, this pass):** mid-session check-ins via local
+> notifications (scheduler, delegate, tap-based UI), first-class skip +
+> skip-rate, first-party packs, **force-vs-skip mode**, **adaptive backoff**,
+> and settings. Deferred (entitlement/device): DeviceActivity
+> usage-thresholds, HealthKit, and exact session durations.
 
 ## Problem Statement
 

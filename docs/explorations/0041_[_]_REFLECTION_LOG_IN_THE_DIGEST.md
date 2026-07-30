@@ -1,9 +1,9 @@
 # Reflection Log In The Digest
 
-> **Superseded in part by 0055 (2026-07-29).** Layers 1 and 2 stand: the fenced
-> numbers block is still the only source of counts, and the reach log still
-> carries every counted reach so the model can *see* patterns instead of being
-> handed them.
+> **Superseded in part by [0055](0055_%5B_%5D_FINDING_REMNANTS_BY_METHOD.md)
+> (July 2026).** Layers 1 and 2 stand: the fenced numbers block is still the
+> only source of counts, and the reach log still carries every counted reach
+> so the model can *see* patterns instead of being handed them.
 >
 > **Layer 3, the selected Q&A transcripts, is gone.** Its whole premise was
 > dialogue — this doc argues for it on the grounds that `"Bored"` means
