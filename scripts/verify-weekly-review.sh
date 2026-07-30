@@ -270,6 +270,22 @@ pass "the route is absent, not refusing"
 
 # ---------------------------------------------------------------- 6
 
+echo "▸ the stored review is a 0054-era artifact"
+STORED_DIR="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)/Library/Application Support/WeeklyReviews"
+if [ -d "$STORED_DIR" ]; then
+	# 0054's purge holds through this path too: a review written by the 0056
+	# pipeline must carry no trace of the pre-0054 era.
+	if grep -rlq '"opens"' "$STORED_DIR" 2>/dev/null; then
+		fail "a stored review contains an 'opens' key"
+	fi
+	if grep -rlq 'walkedAway' "$STORED_DIR" 2>/dev/null; then
+		fail "a stored review contains a 'walkedAway' card"
+	fi
+	pass "no opens key, no walkedAway card"
+else
+	echo "  ! no stored reviews to inspect"
+fi
+
 echo "▸ the desk log carries the pilot id and nothing else"
 for forbidden in "sk-test-" "sk-fake-management" "verify-internal" "reflection" "headline"; do
 	if grep -qi -- "$forbidden" "$LOGS/desk.log"; then

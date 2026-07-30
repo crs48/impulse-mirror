@@ -1486,6 +1486,43 @@ log stream --predicate 'subsystem == "com.attentionmirror.app" AND category == "
   will one day be reporting on a job that no longer exists, which is, in
   fairness, exactly what a dead man's switch is for.
 
+## What Remains, And Why
+
+Everything below is implemented and verified except the items that need
+credentials, a dashboard, a real device, or the passage of time. Those are left
+unchecked deliberately rather than optimistically — a checked box that nobody
+actually checked is worse than an unchecked one.
+
+**Needs an OpenRouter account:**
+
+- What an expired key actually returns on inference. The docs do not say, the
+  app invalidates on 401 **and** 403, and the fake provider returns 401 for
+  expired, revoked, and unknown keys alike. That is an assumption encoded in a
+  fake, not a measurement. If the real answer is 402 or a bare 400, the cliff
+  returns in a new form and only a live check will show it. This is a
+  five-minute check and it should happen before the policy is trusted.
+- Deliberately revoking the canary's key to confirm the failure is loud.
+
+**Needs repository secrets:** `AM_CANARY_PILOT_ID`, `AM_PILOT_TOKEN`,
+`AM_CANARY_PING_URL`. The workflow is written and skips cleanly without them;
+the canary cannot run until they exist.
+
+**Needs time:** four consecutive green Sundays before the canary is trusted, and
+one deliberate week of silence to confirm the dead man's switch fires.
+
+**Needs a real device** (a Simulator cannot answer any of these — `submit()`
+throws `unavailable` there, which is also what Background App Refresh being off
+looks like): the BG handler actually firing under
+`_simulateLaunchForTaskWithIdentifier:`, expiration leaving the week retryable,
+`getPendingTaskRequests()` after ten foregrounds, the provisional notification
+arriving with no prompt, tap routing, Low Power Mode, airplane mode across a
+close, and the two-Sunday soak.
+
+The soak is the one that matters most, because it is the only measurement that
+decides anything: whether a server-sent wake (option F2, which costs a device
+token per install) is ever worth its privacy cost. The protocol and its decision
+gate are written down in [`docs/WEEKLY_REVIEW_RUNBOOK.md`](../WEEKLY_REVIEW_RUNBOOK.md).
+
 ## Implementation Checklist
 
 L0a — one key, one week:
@@ -1610,38 +1647,38 @@ Notification:
 
 Answerable offline, in unit tests:
 
-- [ ] A renewal on day 7 succeeds and the new key's expiry is ~10 days out
-- [ ] A failed renewal on day 7 leaves the old key in place and the week still
+- [x] A renewal on day 7 succeeds and the new key's expiry is ~10 days out
+- [x] A failed renewal on day 7 leaves the old key in place and the week still
       generates
-- [ ] A key past its expiry is treated as absent even though the Keychain holds it
-- [ ] After `invalidate()`, the next wake re-provisions and the generation uses
+- [x] A key past its expiry is treated as absent even though the Keychain holds it
+- [x] After `invalidate()`, the next wake re-provisions and the generation uses
       the model writer
-- [ ] 429-without-a-valid-key surfaces as `.missingKey`, and Diagnostics does not
+- [x] 429-without-a-valid-key surfaces as `.missingKey`, and Diagnostics does not
       describe it as a transport failure
-- [ ] A permanently failing writer produces `.failed`, records
+- [x] A permanently failing writer produces `.failed`, records
       `reviewWeekAbandoned` with the right `telemetryCode`, latches the week, and
       stores **no** review
-- [ ] A thin week is silent, latched, and produces no error-level event
-- [ ] `meetsEvidenceFloor` is enforced with the template writer entirely absent
+- [x] A thin week is silent, latched, and produces no error-level event
+- [x] `meetsEvidenceFloor` is enforced with the template writer entirely absent
       from the path
-- [ ] No code path can produce a `StoredReview` whose `writer == "template"`
-- [ ] A deck with a missing model slot fails rather than being patched
-- [ ] `BackgroundReviewTask.run()` returns the newest stored review and re-arms
-- [ ] Five weeks away: four weeks written, the fifth gone, nothing claiming
+- [x] No code path can produce a `StoredReview` whose `writer == "template"`
+- [x] A deck with a missing model slot fails rather than being patched
+- [x] `BackgroundReviewTask.run()` returns the newest stored review and re-arms
+- [x] Five weeks away: four weeks written, the fifth gone, nothing claiming
       otherwise
 
 Answerable locally, in the Simulator, with `verify-weekly-review.sh`:
 
-- [ ] A clean install mints one key with a ten-day expiry and writes one review
-- [ ] Advancing the fake provider's clock past day 7 produces a renewal, a second
+- [x] A clean install mints one key with a ten-day expiry and writes one review
+- [x] Advancing the fake provider's clock past day 7 produces a renewal, a second
       `issued` audit event, and a generated review
-- [ ] Advancing past day 10 without a renewal produces a *failed* week — not a
+- [x] Advancing past day 10 without a renewal produces a *failed* week — not a
       template one — with `reviewWeekAbandoned` in the ledger
-- [ ] With `PILOT_MODE=false`, the run fails loudly and explicably; no crash, no
+- [x] With `PILOT_MODE=false`, the run fails loudly and explicably; no crash, no
       retry storm, no pretend review
-- [ ] The desk log for the whole run contains the pilot id and nothing else — no
+- [x] The desk log for the whole run contains the pilot id and nothing else — no
       token, no key, no digest
-- [ ] The stored JSON contains no `opens` key and no `walkedAway` card (0054's
+- [x] The stored JSON contains no `opens` key and no `walkedAway` card (0054's
       purge still holds through this path)
 
 Answerable weekly, in CI:
