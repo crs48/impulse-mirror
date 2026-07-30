@@ -1,5 +1,14 @@
 # Saga Fixtures And Multi-Week Context
 
+> **Partly superseded by 0055 (July 2026).** The four saga fixtures survive and
+> are still the multi-week arc. What is gone is the memory chain they fed: the
+> lab's `memoryOff` ablation, the accumulated past-review notes, and
+> `pastReviewNote`, which had zero callers outside the lab. All eighteen
+> fixtures were also regenerated as *recordings* — produced by
+> `scripts/regen-fixtures.py` from a week of reaches, so every derived number
+> falls out of the log — which is why the "chip-only week" named here is now
+> `short-answers-week`, and why every reach log is complete rather than sampled.
+
 ## Problem Statement
 
 The review lab's fixtures were built to test *edge cases* — the thin week,

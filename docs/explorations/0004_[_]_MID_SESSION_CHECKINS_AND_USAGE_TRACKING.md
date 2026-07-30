@@ -1,5 +1,13 @@
 # Attention Mirror — Mid‑Session Check‑Ins & Usage Tracking
 
+> **Cancelled by 0054 (July 2026).** Check-ins were built and then removed
+> whole: the `CheckInResponse` model, the scheduler, the notification delegate,
+> the packs, and the settings. Ananta's scope call was that the app is three
+> things — interception, reporting, and settings — and a mid-session nudge is
+> none of them. The `checkin.*` defaults keys are swept at launch by
+> `LegacyCleanup`. This is the record of an idea we tried, not a backlog item.
+> Its `Attempt` vocabulary predates 0045 as well.
+
 > **Status:** Exploration. Builds on
 > [0001 — Interception & Data Architecture](0001_%5B_%5D_ATTENTION_MIRROR_INTERCEPTION_AND_DATA_ARCHITECTURE.md)
 > (Shortcuts/App‑Intent launch, `Attempt`, the dismiss‑is‑strongest finding) and

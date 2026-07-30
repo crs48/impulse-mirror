@@ -150,6 +150,27 @@ rather than in a future audit:
       a manual audit. A future pass could generate the writer/reader table
       mechanically and fail on a field with neither.
 
+## Docs This Reversed
+
+Explorations are history and stay as written, but one marked `[_]` reads as a
+live backlog item — so where a decision here cancels one, it now says so at the
+top:
+
+| Doc | What changed |
+|---|---|
+| [0037](0037_%5B_%5D_INSIGHTS_FROM_THE_DATA_WE_ALREADY_HAVE.md) | The `InsightEngine` and the `findings` it would fill: deleted. |
+| [0042](0042_%5B_%5D_HISTORY_LAYER_AND_REVIEW_MEMORY.md) | `history`, `trendNotes`, `pastReviews`: deleted, never had a production writer. |
+| [0046](0046_%5B_%5D_SAGA_FIXTURES_AND_MULTI_WEEK_CONTEXT.md) | Saga fixtures stay; the memory chain they fed is gone. |
+| [0050](0050_%5B_%5D_BACKGROUND_WEEKLY_REVIEW_AND_READY_PUSH.md) | Pre-warm stays; the push is gone (0054), and which weeks generate changed. |
+| [0040](0040_%5B_%5D_OPENROUTER_REVIEW_QUALITY_LAB.md) | Fixture count, prompt version, and the paragraph arm all moved. |
+| [0041](0041_%5B_%5D_REFLECTION_LOG_IN_THE_DIGEST.md) | Layer 3 (transcripts) removed; layers 1 and 2 stand. |
+| [0004](0004_%5B_%5D_MID_SESSION_CHECKINS_AND_USAGE_TRACKING.md) | Check-ins cancelled outright (0054). |
+
+Not revisited, and worth knowing: the dialogue family (0003, 0018, 0024, 0026,
+0027, 0028) describes a conversational reflection the app stopped having in
+0045 — one reach now holds one answer and no question. Those were already built
+and removed before this branch, so they are noted here rather than re-annotated.
+
 ## References
 
 - The four audits (2026-07-29): field reachability, real-output diffing, test

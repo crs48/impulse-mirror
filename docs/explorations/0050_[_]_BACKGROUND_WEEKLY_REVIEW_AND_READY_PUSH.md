@@ -1,5 +1,18 @@
 # Background Weekly Review And The "Ready" Push
 
+> **Half superseded (July 2026).** The *pre-warm* stands and still ships:
+> `BackgroundReviewTask` arms for the next close so the review is already
+> written when you look. The **push does not** — 0054 removed notifications
+> entirely, along with the permission ask that never shipped, so nothing
+> announces a finished review; the home screen's review row and its unviewed dot
+> are how it is discovered. Read every "the notification lands" here as "the
+> next time you open the app".
+>
+> 0055 also changed *which* weeks generate: `generateIfDue` walks the last four
+> closes oldest-first rather than only the most recent, because a week you did
+> not open the app during was skipped permanently. The latch this doc describes
+> as a single considered-week string is now a bounded list.
+
 ## Problem Statement
 
 The weekly review should arrive the way a newspaper arrives: it is *already
