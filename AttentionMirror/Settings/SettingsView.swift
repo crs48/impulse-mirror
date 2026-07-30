@@ -97,7 +97,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Everything stays on this device. Locking puts your mirrors, journal, weekly review, and export behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on.")
+                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, weekly review, and export behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on. When the AI writes your weekly review, that week's reasons go to the AI provider.")
                 }
 
                 Section {

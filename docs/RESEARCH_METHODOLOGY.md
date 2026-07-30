@@ -11,7 +11,8 @@ traced to something on this page, treat the claim as unsupported.
 ## Where the data comes from
 
 Attention Mirror asks people, at the moment they reach for an app, why they are
-reaching for it — in their own words, which never leave the device. If — and
+reaching for it — in their own words. Those words are never part of the research
+tally, and we never receive them. If — and
 only if — a user explicitly turns on **Contribute to research** in Settings →
 Diagnostics & Data, their device sends **one anonymous tally per week**.
 
