@@ -216,6 +216,12 @@ enum WeeklyReviewCoordinator {
         (defaults.stringArray(forKey: consideredKey) ?? []).contains(weekEnding)
     }
 
+    /// Settle a week from outside the generation path — the upgrade sweep reads
+    /// the pre-0055 singular key across with this.
+    static func markConsidered(_ weekEnding: String, _ defaults: UserDefaults = .standard) {
+        latch(weekEnding, defaults)
+    }
+
     /// Settle a week. Kept to the backfill window plus a little slack: the list
     /// only has to outlive the weeks `owedCloses` still examines, and an
     /// unbounded array would grow for the life of the install.

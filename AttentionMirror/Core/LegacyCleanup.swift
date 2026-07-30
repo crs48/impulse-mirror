@@ -1,15 +1,19 @@
 import Foundation
 
 /// One launch-time sweep of leftovers the store migration cannot reach (0054):
-/// the deleted check-in feature's settings keys, stale tmp export/diagnostics
-/// files, and journal audio stranded by a crash mid-recording. Cheap,
-/// idempotent, safe to run on every launch.
+/// the deleted check-in feature's settings keys, the two singular defaults keys
+/// 0055 replaced with lists, stale tmp export/diagnostics files, and journal
+/// audio stranded by a crash mid-recording. Cheap, idempotent, safe to run on
+/// every launch.
 @MainActor
 enum LegacyCleanup {
     static func run() {
+        carryForwardSingularKeys()
+
         for key in ["checkin.enabled", "checkin.cadence", "checkin.paused",
                     "checkin.packs", "checkin.requireAnswer",
-                    // 0055 — both replaced by plural, bounded lists.
+                    // 0055 — both replaced by plural, bounded lists, and both
+                    // read across by `carryForwardSingularKeys` first.
                     "wrapped.lastConsideredWeek",
                     "research.lastContributedWeek"] {
             UserDefaults.standard.removeObject(forKey: key)
@@ -18,5 +22,30 @@ enum LegacyCleanup {
         ReflectionsExport.cleanup()
         LedgerExport.cleanup()
         JournalRecorder.sweepOrphans()
+    }
+
+    /// 0055 turned two singular defaults keys into lists. Dropping the old value
+    /// on the floor is not free, because both keys record *work already done*:
+    ///
+    /// - `wrapped.lastConsideredWeek` — forgetting it re-examines that week, and
+    ///   since 0053 a re-examined week can mean a paid model request.
+    /// - `research.lastContributedWeek` — forgetting it lets a week the corpus
+    ///   already holds be contributed a second time, which double-counts one
+    ///   device inside the k-anonymity gate.
+    ///
+    /// So the old value is read across into the new list before the key goes.
+    /// Idempotent: once the singular key is gone this does nothing, and the
+    /// append is a no-op if the week is already recorded.
+    private static func carryForwardSingularKeys() {
+        let defaults = UserDefaults.standard
+
+        if let week = defaults.string(forKey: "wrapped.lastConsideredWeek"),
+           !WeeklyReviewCoordinator.considered(week, defaults) {
+            WeeklyReviewCoordinator.markConsidered(week, defaults)
+        }
+        if let week = defaults.string(forKey: "research.lastContributedWeek"),
+           !ResearchContribution.contributed(week, defaults) {
+            ResearchContribution.markContributed(week, defaults)
+        }
     }
 }

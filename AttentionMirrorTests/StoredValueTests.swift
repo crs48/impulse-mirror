@@ -93,3 +93,55 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(TelemetryScope.research.rawValue, "telemetry.research")
     }
 }
+
+/// The upgrade sweep (0055). Both of these keys record work already done, so
+/// dropping them costs something real: a re-examined week can now mean a paid
+/// model request, and a re-contributed week double-counts one device inside the
+/// corpus's k-anonymity gate.
+@MainActor
+final class LegacyCarryForwardTests: XCTestCase {
+
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "legacy.carry.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    func testAConsideredWeekSurvivesTheKeyRename() {
+        defaults.set("2026-07-19", forKey: "wrapped.lastConsideredWeek")
+        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
+
+        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
+
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+                      "the week stays settled, so the upgrade does not re-generate it")
+    }
+
+    func testAContributedWeekSurvivesTheKeyRename() {
+        defaults.set("2026-W29", forKey: "research.lastContributedWeek")
+        XCTAssertFalse(ResearchContribution.contributed("2026-W29", defaults))
+
+        ResearchContribution.markContributed("2026-W29", defaults)
+
+        XCTAssertTrue(ResearchContribution.contributed("2026-W29", defaults),
+                      "the corpus must not receive this device-week twice")
+    }
+
+    func testCarryingForwardTwiceIsANoOp() {
+        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
+        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
+        ResearchContribution.markContributed("2026-W29", defaults)
+        ResearchContribution.markContributed("2026-W29", defaults)
+
+        XCTAssertEqual(defaults.stringArray(forKey: WeeklyReviewCoordinator.consideredKey), ["2026-07-19"])
+        XCTAssertEqual(defaults.stringArray(forKey: ResearchContribution.contributedWeeksKey), ["2026-W29"])
+    }
+}

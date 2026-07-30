@@ -82,6 +82,12 @@ enum ResearchContribution {
         (defaults.stringArray(forKey: contributedWeeksKey) ?? []).contains(week)
     }
 
+    /// Record a week as settled from outside the send path — the upgrade sweep
+    /// reads the pre-0055 singular key across with this.
+    static func markContributed(_ week: String, _ defaults: UserDefaults = .standard) {
+        remember(week, defaults)
+    }
+
     /// Record a week as settled, keeping the list bounded.
     private static func remember(_ week: String, _ defaults: UserDefaults) {
         var weeks = defaults.stringArray(forKey: contributedWeeksKey) ?? []
