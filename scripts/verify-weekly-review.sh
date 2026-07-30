@@ -134,10 +134,19 @@ pass "desk healthy on :$DESK_PORT"
 # ---------------------------------------------------------------- the app
 
 echo "▸ booting the Simulator"
+# Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
+# not necessarily have the model this was written against, and the harness is
+# device-agnostic — it drives launch arguments and reads the app container.
 SIM_UDID="$(xcrun simctl list devices available --json | python3 -c "
 import json,sys
-d=json.load(sys.stdin)['devices']
-print(next(x['udid'] for v in d.values() for x in v if '$SIM_NAME' in x['name']))")"
+devices=[x for v in json.load(sys.stdin)['devices'].values() for x in v]
+preferred=[x for x in devices if '$SIM_NAME' in x['name']]
+iphones=[x for x in devices if 'iPhone' in x['name']]
+chosen=(preferred or iphones)
+if not chosen:
+    sys.exit('no available iPhone simulator')
+print(chosen[0]['udid'])")"
+[ -n "$SIM_UDID" ] || fail "no available iPhone simulator"
 xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
 
