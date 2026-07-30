@@ -31,6 +31,15 @@ const schema = z.object({
   BUNDLE_ID: z.string().min(1),
   PRODUCT_ID: z.string().min(1),
   REVIEW_MODEL: z.string().min(1),
+  // 0056 — models to try after `REVIEW_MODEL`, in order, comma-separated. The
+  // grant carries the whole list and the writer walks it, so a retired model id
+  // costs at most one renewal cycle instead of an App Store review. Empty by
+  // default: one model is a valid configuration, and a fallback nobody chose is
+  // a fallback nobody has evaluated.
+  REVIEW_MODEL_FALLBACKS: z
+    .string()
+    .default("")
+    .transform((s) => s.split(",").map((m) => m.trim()).filter(Boolean)),
   PROMPT_VERSION: z.string().min(1).default("v5"),
   WEEKLY_LIMIT_USD: z.coerce.number().positive().default(0.05),
   INTERNAL_TOKEN: z.string().min(1),
@@ -58,7 +67,6 @@ const schema = z.object({
   // defences are the rate limiter, the one-key-per-week rule, and OpenRouter's
   // own cap — and `index.ts` says so loudly in the boot line.
   PILOT_TOKEN: z.string().min(16).optional(),
-  PILOT_EXPIRY_DAYS: z.coerce.number().int().positive().default(90),
   // A global ceiling on pilot issuance per day, across all callers.
   //
   // The per-IP limiter bounds one caller; it does nothing about many. Without
@@ -70,7 +78,18 @@ const schema = z.object({
   // In-process, so it resets on redeploy. Deliberate: a durable counter is a
   // schema and a migration for a temporary route, and a redeploy-shaped hole in
   // a cap whose backstop is a fixed account balance is an acceptable trade.
-  PILOT_DAILY_CAP: z.coerce.number().int().positive().default(50),
+  //
+  // Raised from 50 to 300 for 0056's weekly rotation. The arithmetic changed
+  // underneath it: before rotation the desk minted roughly one key per install
+  // *ever*, so 50/day was orders of magnitude above honest traffic. With every
+  // active install renewing weekly, honest traffic is ~installs/7 per day — 50
+  // would start refusing real users at ~350 installs, and it would refuse them
+  // with a 429 the app has no way to distinguish from the weekly rule.
+  //
+  // 300 is ~2,100 installs of headroom. The worst case if an attacker reaches
+  // the cap AND drains every key is 300 × WEEKLY_LIMIT_USD per day; the true
+  // ceiling remains the account balance with auto-top-up off, exactly as before.
+  PILOT_DAILY_CAP: z.coerce.number().int().positive().default(300),
 });
 
 export type Env = z.infer<typeof schema>;

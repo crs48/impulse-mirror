@@ -137,6 +137,12 @@ const pilotLimiter = makeRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 // nothing about many, which for an optionally-unauthenticated route is the case
 // that matters. Reset by the same daily cron that clears `issuedToday`.
 let pilotIssuedToday = 0;
+// 0056 — split out of `pilotIssuedToday`, which after weekly rotation is
+// dominated by renewals. The two numbers answer different questions: renewals
+// are the weekly heartbeat (how many installs are still alive), first issues are
+// growth. One counter conflating them tells you neither.
+let pilotFirstIssuesToday = 0;
+let pilotRenewalsToday = 0;
 
 app.post("/v1/pilot-key", async (c) => {
   if (!env.PILOT_MODE) return c.json({ error: "not_found" }, 404);
@@ -191,8 +197,15 @@ app.post("/v1/pilot-key", async (c) => {
   // spend the cap on keys it never received.
   issuedToday += 1;
   pilotIssuedToday += 1;
+  if (result.renewal) pilotRenewalsToday += 1;
+  else pilotFirstIssuesToday += 1;
   log.info(
-    { pilot: parsed.data.pilotId, workspace: result.workspaceId ?? "unverified" },
+    {
+      pilot: parsed.data.pilotId,
+      renewal: result.renewal,
+      expiresAt: result.expiresAt.toISOString(),
+      workspace: result.workspaceId ?? "unverified",
+    },
     "pilot key issued",
   );
   // Where it *actually* landed, not where we asked. A silently-ignored
@@ -204,7 +217,16 @@ app.post("/v1/pilot-key", async (c) => {
       `key landed in workspace ${result.workspaceId}, expected ${env.OPENROUTER_WORKSPACE_ID}`,
     );
   }
-  return c.json({ key: result.key, model: result.model });
+  // 0056 — `models` and `expiresAt` join the grant. `model` stays for clients
+  // that predate them: an older build ignores the new fields and keeps working,
+  // which matters because the whole point of a ten-day key is that upgrades
+  // happen while old builds are still renewing.
+  return c.json({
+    key: result.key,
+    model: result.model,
+    models: result.models,
+    expiresAt: result.expiresAt.toISOString(),
+  });
 });
 
 // POST /v1/contribute — the anonymous weekly research tally (0052).
@@ -275,10 +297,13 @@ cron.schedule(
     // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
     // way this flag hurts is by being left on and forgotten, so it appears every
     // day in the line someone already reads.
-    log.info({ issuedToday, pilotIssuedToday, pruned, corpusAccepted,
+    log.info({ issuedToday, pilotIssuedToday, pilotFirstIssuesToday,
+               pilotRenewalsToday, pruned, corpusAccepted,
                corpusRejected, pilotMode: env.PILOT_MODE }, "daily summary");
     issuedToday = 0;
     pilotIssuedToday = 0;
+    pilotFirstIssuesToday = 0;
+    pilotRenewalsToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
   },

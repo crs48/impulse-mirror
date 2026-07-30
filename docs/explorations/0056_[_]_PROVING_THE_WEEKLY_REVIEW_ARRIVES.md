@@ -1492,8 +1492,8 @@ L0a — one key, one week:
 
 - [ ] Confirm empirically what an expired OpenRouter key returns on inference
       (401? 403? 402?) and make `invalidate()` trigger on all of them
-- [ ] `createKey` takes and sends `expires_at`; `PILOT_KEY_LIFE_DAYS = 10`
-- [ ] `issuePilotKey` sets `expiresAt = now + 10d` and stops deleting the prior
+- [x] `createKey` takes and sends `expires_at`; `PILOT_KEY_LIFE_DAYS = 10`
+- [x] `issuePilotKey` sets `expiresAt = now + 10d` and stops deleting the prior
       key on a renewal (first issues still rotate)
 - [ ] The pilot grant response carries `expiresAt`; the app's `Grant` decodes it
       optionally, defaulting to +7d when absent
@@ -1504,8 +1504,8 @@ L0a — one key, one week:
 - [ ] Process-lifetime memo for the key (not a UserDefaults mirror — it is a
       credential), so a locked-device Keychain miss does not read as "no key"
 - [ ] `obtainPilot`: 429 with no *valid* cached key throws `.missingKey`
-- [ ] Raise `PILOT_DAILY_CAP` and split the daily summary into issues vs renewals
-- [ ] Keep `pruneLapsed` as reconciliation; confirm it still reclaims pilot rows
+- [x] Raise `PILOT_DAILY_CAP` and split the daily summary into issues vs renewals
+- [x] Keep `pruneLapsed` as reconciliation; confirm it still reclaims pilot rows
 
 L0b — no floor, loud failures:
 

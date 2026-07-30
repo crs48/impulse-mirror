@@ -39,7 +39,14 @@ export interface MintedKey {
 }
 
 export interface OpenRouterClient {
-  createKey(opts: { name: string; limitUsd: number }): Promise<MintedKey>;
+  createKey(opts: {
+    name: string;
+    limitUsd: number;
+    /// When OpenRouter should stop honouring the key (0056). Optional so the
+    /// entitlement path, whose keys live as long as the subscription, is
+    /// unchanged; the pilot path always sets it.
+    expiresAt?: Date;
+  }): Promise<MintedKey>;
   deleteKey(hash: string): Promise<void>;
   /// The workspaces this management key can see, for the boot-time check that
   /// `OPENROUTER_WORKSPACE_ID` names a real one.
@@ -59,13 +66,22 @@ export function makeOpenRouterClient(
   };
 
   return {
-    async createKey({ name, limitUsd }) {
+    async createKey({ name, limitUsd, expiresAt }) {
       const res = await fetch(BASE, {
         method: "POST",
         headers,
         body: JSON.stringify({
           name,
           limit: limitUsd,
+          // 0056 — the provider enforces this, which is the whole point: the key
+          // dies on schedule even if this desk, its database, and its prune cron
+          // are all down. Desk-enforced expiry is the weaker version of the same
+          // idea and survives only as reconciliation (`pruneLapsed`).
+          //
+          // With a ten-day life `limit_reset` is vestigial — no pilot key lives
+          // to see a reset — but it still applies to entitlement keys, which
+          // pass no expiry at all.
+          ...(expiresAt ? { expires_at: expiresAt.toISOString() } : {}),
           limit_reset: "weekly",
           // Omitted entirely when unset — sending `workspace_id: undefined`
           // would serialize away anyway, but being explicit documents that
