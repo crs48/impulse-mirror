@@ -104,7 +104,7 @@ struct TargetsListView: View {
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
                 NavigationStack {
-                    WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
+                    WrappedReviewView(deck: .render(digest: stored.digest, review: stored.review),
                                       digest: stored.digest,
                                       startAt: wrappedRouter.startCard,
                                       writer: stored.writer) {   // 0053, DEBUG footer
@@ -121,13 +121,15 @@ struct TargetsListView: View {
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
-                        // 0053 — the resolver, not the default: the model writer
-                        // when a desk key is cached, the offline template floor
-                        // otherwise. Provision first, or the first foreground
-                        // after a close spends the week on the floor.
-                        await ReviewWriterResolver.ensureProvisioned()
+                        // 0053 — the resolver, not a default: the model writer
+                        // when a usable desk key is cached, and nothing
+                        // otherwise. 0056 — renew first (a no-op outside the
+                        // window), and a week nobody can write is recorded as
+                        // failed rather than quietly written by something else.
+                        try? await ReviewWriterResolver.ensureProvisioned()
                         await WeeklyReviewCoordinator.generateIfDue(
-                            ctx: ctx, writer: ReviewWriterResolver.current())
+                            ctx: ctx, writer: ReviewWriterResolver.current(),
+                            source: .foreground)
                         BackgroundReviewTask.arm()
                     }
                 }
@@ -135,10 +137,11 @@ struct TargetsListView: View {
             .task {
                 // 0053 — provision before resolving. `current()` reads a cached
                 // key, so without this the first foreground after a close always
-                // resolves to the template floor and latches the week there.
-                await ReviewWriterResolver.ensureProvisioned()
+                // resolves to no writer and settles the week as failed.
+                try? await ReviewWriterResolver.ensureProvisioned()
                 await WeeklyReviewCoordinator.generateIfDue(
-                    ctx: ctx, writer: ReviewWriterResolver.current())
+                    ctx: ctx, writer: ReviewWriterResolver.current(),
+                    source: .foreground)
                 BackgroundReviewTask.arm()
             }
         }

@@ -12,6 +12,8 @@ import Foundation
 enum ProvisionedKey {
     private static let keychainKey = "openrouter.provisioned"
     private static let modelDefaultsKey = "review.provisionedModel"
+    private static let modelsDefaultsKey = "review.provisionedModels"
+    private static let expiryDefaultsKey = "review.provisionedExpiry"
 
     /// The deployed desk. **One URL for both configurations**: 0044 designed a
     /// staging environment (Apple sandbox, its own Postgres, a low-balance
@@ -19,21 +21,117 @@ enum ProvisionedKey {
     /// the same service — and the same ledger and the same balance — as release.
     /// Split this the day a staging service exists; until then a comment beats a
     /// hostname that resolves to nothing, which is what was here before (0053).
+    ///
+    /// DEBUG builds accept `-deskBaseURL http://localhost:PORT` (0056), which is
+    /// what `scripts/verify-weekly-review.sh` points at a locally-booted desk.
+    /// Release ignores the argument entirely — a shipping build must not be
+    /// steerable to another server by anything, including itself.
     static var deskBaseURL: URL {
-        URL(string: "https://attention-mirror-production.up.railway.app")!
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-deskBaseURL"), args.indices.contains(i + 1),
+           let override = URL(string: args[i + 1]) {
+            return override
+        }
+        #endif
+        return URL(string: "https://attention-mirror-production.up.railway.app")!
     }
 
+    /// What the desk hands back. `models` and `expiresAt` arrived with 0056 and
+    /// are optional so a build can talk to a desk that predates them — and, more
+    /// to the point, so a desk rollback does not brick every install mid-week.
     struct Grant: Codable {
         let key: String
         let model: String
+        /// The primary model followed by its fallbacks, in preference order.
+        let models: [String]?
+        /// When the provider stops honouring the key. Absent means an older
+        /// desk; `store` then assumes a week, which errs towards renewing early
+        /// rather than holding a corpse.
+        let expiresAt: Date?
+
+        var modelList: [String] {
+            let list = (models ?? []).filter { !$0.isEmpty }
+            return list.isEmpty ? [model] : list
+        }
     }
 
-    /// The cached key, if we have one. Present after a successful `obtain`.
-    static func current() -> String? { KeychainItem.get(keychainKey) }
+    /// The cached key, if we have one — **regardless of expiry**. Callers that
+    /// care whether it still works want `currentIfValid()`; this one exists for
+    /// the places that need to know a key is physically present, like deciding
+    /// whether a 429 is bad news.
+    ///
+    /// Reads the process memo first. `KeychainItem` stores with
+    /// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, so a read on a locked
+    /// device fails — and the background pre-warm (0050) is the caller most
+    /// likely to be running locked. Without the memo, one locked wake looks
+    /// exactly like "no key", and the app would ask the desk for a replacement
+    /// it already has. Unlike `pilotId`'s mirror, this one is **in memory only**:
+    /// the key is a credential, and a credential does not belong in UserDefaults.
+    static func current() -> String? {
+        if let memo = memoizedKey { return memo }
+        let stored = KeychainItem.get(keychainKey)
+        memoizedKey = stored
+        return stored
+    }
+
+    /// The cached key if it is still inside its lifetime. An expired key is not
+    /// a key: OpenRouter will refuse it, and treating it as present is precisely
+    /// the bug that let a dead credential sit in the Keychain forever (0056).
+    static func currentIfValid(now: Date = Date()) -> String? {
+        guard let key = current(), let expiry = currentExpiry() else { return nil }
+        return now < expiry ? key : nil
+    }
 
     /// The model id the desk last told us to use (server-side model swap, 0038).
     static func currentModel() -> String? {
         UserDefaults.standard.string(forKey: modelDefaultsKey)
+    }
+
+    /// Every model the desk offered, in preference order. The writer walks this
+    /// before giving up on a week, so a retired primary costs one renewal cycle
+    /// rather than an App Store review.
+    static func currentModels() -> [String] {
+        let stored = UserDefaults.standard.stringArray(forKey: modelsDefaultsKey) ?? []
+        if !stored.isEmpty { return stored }
+        return currentModel().map { [$0] } ?? []
+    }
+
+    /// When the cached key stops working, if we know.
+    static func currentExpiry() -> Date? {
+        let seconds = UserDefaults.standard.double(forKey: expiryDefaultsKey)
+        return seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil
+    }
+
+    /// Is it time to ask for the next key? True inside the renewal window — the
+    /// last `renewalWindow` of the key's life — and true whenever there is no
+    /// usable key at all.
+    ///
+    /// The window is deliberately the same width as the desk's overlap
+    /// (`PILOT_KEY_LIFE_DAYS - PILOT_REISSUE_AFTER_DAYS` = 3 days): open it any
+    /// earlier and the desk refuses with a 429 every wake; open it any later and
+    /// there is no slack left for a desk that happens to be down.
+    static let renewalWindow: TimeInterval = 3 * 86_400
+
+    static func needsRenewal(now: Date = Date()) -> Bool {
+        guard current() != nil, let expiry = currentExpiry() else { return true }
+        return now >= expiry.addingTimeInterval(-renewalWindow - renewalJitter())
+    }
+
+    /// Per-install jitter, 0…6 hours, derived from the pilot id so it is stable
+    /// without being stored (0056).
+    ///
+    /// Every install in a timezone becomes renewal-eligible within the same hour
+    /// of Sunday evening, and the desk answers each request with an OpenRouter
+    /// mint. Spreading the *renewal* decision flattens that spike; the
+    /// generation itself is never jittered, because a user is waiting on it.
+    ///
+    /// Added to the window rather than subtracted: jitter may only make a device
+    /// renew **later**, never earlier than the desk will allow.
+    static func renewalJitter() -> TimeInterval {
+        var hash: UInt64 = 5381
+        for byte in pilotId().utf8 { hash = (hash &* 33) &+ UInt64(byte) }
+        return TimeInterval(hash % (6 * 3600))
     }
 
     /// Exchange a subscription JWS for a capped key. Stores it (this device
@@ -53,24 +151,71 @@ enum ProvisionedKey {
         guard status == 200 else {
             throw ReviewError.upstream(status: status, message: "entitlement desk")
         }
-        let grant = try JSONDecoder().decode(Grant.self, from: data)
-        KeychainItem.set(grant.key, for: keychainKey)
-        UserDefaults.standard.set(grant.model, forKey: modelDefaultsKey)
+        let grant = try decodeGrant(data)
+        store(grant)
         return grant
     }
 
     /// Re-provision after OpenRouter rejects the cached key (401/403): a lapse,
     /// a rotation from another device, or a tampered cap. The caller supplies a
-    /// fresh JWS; on failure the review falls to the on-device template floor.
+    /// fresh JWS; on failure there is no model writer, and the week fails
+    /// honestly rather than being written by something else (0056).
     @discardableResult
     static func refresh(jws: String, session: URLSession = .shared) async throws -> Grant {
-        KeychainItem.delete(keychainKey)
+        invalidate()
         return try await obtain(jws: jws, session: session)
     }
 
+    /// Persist a grant. Key in the Keychain, everything else in UserDefaults —
+    /// the model ids and the expiry are not secrets, and the expiry in
+    /// particular has to be readable on a locked device to decide whether a
+    /// background wake should renew.
+    static func store(_ grant: Grant) {
+        memoizedKey = grant.key
+        KeychainItem.set(grant.key, for: keychainKey)
+        UserDefaults.standard.set(grant.model, forKey: modelDefaultsKey)
+        UserDefaults.standard.set(grant.modelList, forKey: modelsDefaultsKey)
+        // A desk that predates 0056 sends no expiry. Assume a week: that renews
+        // early rather than late, which is the safe direction — the desk's own
+        // rule is the thing that stops us asking too often.
+        let expiry = grant.expiresAt ?? Date().addingTimeInterval(7 * 86_400)
+        UserDefaults.standard.set(expiry.timeIntervalSince1970, forKey: expiryDefaultsKey)
+    }
+
+    /// Discard a key the provider has stopped honouring, so the next wake
+    /// re-provisions (0056).
+    ///
+    /// **Nothing did this before, and that was the single longest-lived bug in
+    /// the pipeline.** A key deleted upstream stayed in the Keychain forever,
+    /// `hasProvisionedKey` kept reporting true, and every subsequent week fell
+    /// silently to the template floor — permanently, on every install, with no
+    /// signal anywhere.
+    ///
+    /// Deliberately keeps the pilot id: the desk's one-key-per-week rule is
+    /// counted against it, and minting a fresh id to escape a refusal is exactly
+    /// the abuse the rule exists to bound.
+    static func invalidate() {
+        clear()
+        Log.review.notice("desk key invalidated — re-provisioning on the next wake")
+    }
+
     static func clear() {
+        memoizedKey = nil
         KeychainItem.delete(keychainKey)
         UserDefaults.standard.removeObject(forKey: modelDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: modelsDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: expiryDefaultsKey)
+    }
+
+    /// In-memory only, on purpose — see `current()`.
+    private static var memoizedKey: String?
+
+    /// The desk sends `expiresAt` as an ISO 8601 string; everything else is
+    /// plain. Factored out so `obtain` and `obtainPilot` cannot drift.
+    private static func decodeGrant(_ data: Data) throws -> Grant {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Grant.self, from: data)
     }
 
     // MARK: - Pilot mode (0053)
@@ -132,41 +277,66 @@ enum ProvisionedKey {
     /// configured. It ships in the binary, so it keeps the route off the open
     /// internet and nothing more.
     @discardableResult
-    static func obtainPilot(token: String = "",
-                            session: URLSession = .shared) async throws -> Grant {
+    static func obtainPilot(id: String? = nil,
+                            token: String = "",
+                            session: URLSession = .shared,
+                            now: Date = Date()) async throws -> Grant {
         var req = URLRequest(url: deskBaseURL.appendingPathComponent("v1/pilot-key"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !token.isEmpty { req.setValue(token, forHTTPHeaderField: "x-pilot-token") }
-        req.httpBody = try JSONEncoder().encode(["pilotId": pilotId()])
+        req.httpBody = try JSONEncoder().encode(["pilotId": id ?? pilotId()])
 
         let (data, resp) = try await session.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
 
         // 429 is the weekly rule working, not a failure: this install already
-        // has its key for the week. If it is still in the Keychain, that is the
-        // answer — re-asking is what got us the 429.
-        if status == 429, let cached = current(), let model = currentModel() {
-            return Grant(key: cached, model: model)
+        // has its key for the week. If it is still cached AND still inside its
+        // lifetime, that is the answer — re-asking is what got us the 429.
+        if status == 429 {
+            if let cached = currentIfValid(now: now), let model = currentModel() {
+                return Grant(key: cached, model: model,
+                             models: currentModels(), expiresAt: currentExpiry())
+            }
+            // 429 with nothing usable is still not a transport failure — it is
+            // the weekly rule, and the honest reading is "no key is coming this
+            // week", not "the desk broke". Reported as `.missingKey` so the
+            // ledger and the Diagnostics copy stop calling it a fault (0056).
+            throw ReviewError.missingKey
         }
         // 404 means the desk has PILOT_MODE off. Surfaced as `.missingKey`
         // rather than an upstream error because it is the same situation as
-        // "not entitled" from the caller's point of view: no key is coming, and
-        // the review falls to the on-device template floor.
+        // "not entitled" from the caller's point of view: no key is coming.
         if status == 404 { throw ReviewError.missingKey }
         guard status == 200 else {
             throw ReviewError.upstream(status: status, message: "pilot desk")
         }
 
-        let grant = try JSONDecoder().decode(Grant.self, from: data)
-        KeychainItem.set(grant.key, for: keychainKey)
-        UserDefaults.standard.set(grant.model, forKey: modelDefaultsKey)
+        // Decoded BEFORE anything is written: a 200 whose body we cannot read
+        // must leave the cache exactly as it was. A half-applied grant — key
+        // stored, model missing — is worse than no grant, because the resolver
+        // would then hold a key it cannot use and never ask for another.
+        let grant = try decodeGrant(data)
+        store(grant)
         return grant
     }
 }
 
 extension OpenRouterWriter {
-    /// Build the production writer from a desk-issued key and model id. Same
+    /// Build the production writer from a desk-issued key and the grant's model
+    /// list (0056). One model is the common case and produces a plain
+    /// `OpenRouterWriter`; more than one wraps them in a `ModelChainWriter` so a
+    /// retired primary costs a retry rather than the week.
+    static func provisioned(key: String,
+                            models: [String],
+                            systemPrompt: String) -> ReviewWriter {
+        let writers = models.map {
+            provisioned(key: key, modelId: $0, systemPrompt: systemPrompt)
+        }
+        return writers.count == 1 ? writers[0] : ModelChainWriter(writers: writers)
+    }
+
+    /// Build the production writer from a desk-issued key and one model id. Same
     /// client and wire format as the lab's BYOK path; the only difference is
     /// where the key came from.
     static func provisioned(key: String, modelId: String, systemPrompt: String) -> OpenRouterWriter {

@@ -15,6 +15,15 @@ enum AnalyticsEvent: String, CaseIterable, Sendable {
     case firstTargetAdded      = "target.first_added"
     case reflectionCompleted   = "reflection.completed"
     case weeklyReviewOpened    = "review.opened"
+    // 0056 — the outcome of a generation, not just of a tap. Before these, the
+    // only review signal was `opened`, so a week generated and never opened was
+    // invisible and a week that failed was indistinguishable from one that was
+    // never due. Three cases rather than one with a dimension: `AnalyticsEvent`
+    // is a closed enum with no associated values on purpose, and that property
+    // is worth more than the tidiness of a parameter.
+    case reviewGenerated       = "review.generated"
+    case reviewFailed          = "review.failed"
+    case reviewSkippedThin     = "review.skipped_thin"
     case weeklyReviewCardShared = "review.card_shared"
     case researchOptedIn       = "research.opted_in"
     case researchOptedOut      = "research.opted_out"

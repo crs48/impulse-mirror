@@ -9,14 +9,15 @@ import SwiftData
 /// vocabulary is also what crosses the network in the operational stream (0052),
 /// so its closedness is a privacy property, not a style preference.
 enum FailureCode: String, Codable, CaseIterable, Sendable {
-    // Weekly review (0045/0050/0051)
-    case reviewNoClose        = "review.no_close"
+    // Weekly review (0045/0050/0051/0056)
     case reviewFetchThrew     = "review.fetch_threw"
     case reviewDigestEmpty    = "review.digest_empty"
     case reviewBelowFloor     = "review.below_floor"
     case reviewWriterThrew    = "review.writer_threw"
     case reviewSaveThrew      = "review.save_threw"
-    case reviewRetryScheduled = "review.retry_scheduled"
+    /// The week is lost: every attempt failed and the deadline has passed
+    /// (0056). The only `.error` in the vocabulary — see `severity`.
+    case reviewWeekAbandoned  = "review.week_abandoned"
     // Persistence (0001)
     case dataSaveThrew        = "data.save_threw"
     case dataFetchThrew       = "data.fetch_threw"
@@ -25,6 +26,31 @@ enum FailureCode: String, Codable, CaseIterable, Sendable {
     case webIngestThrew       = "web.ingest_threw"
     // Research contribution (0052)
     case contributeFailed     = "research.contribute_failed"
+
+    // `reviewNoClose` and `reviewRetryScheduled` were removed in 0056: both were
+    // declared and never recorded by shipping code, which makes a closed
+    // vocabulary a lie in a diff. Retries are now visible in `ReviewOutbox`
+    // rather than as a ledger row per attempt.
+
+    /// How loudly this failure should land in the operational stream (0056).
+    ///
+    /// The ledger records everything; severity decides what wakes somebody up.
+    /// A lost week is the one outcome we genuinely want to be interrupted by:
+    /// every other code here describes something the next wake will retry.
+    var severity: FailureSeverity {
+        switch self {
+        case .reviewWeekAbandoned: .error
+        default: .warning
+        }
+    }
+}
+
+/// The two levels the ledger distinguishes. Deliberately not Sentry's full
+/// ladder — a vocabulary with five levels is a vocabulary where nobody agrees
+/// which one to use.
+enum FailureSeverity: Sendable {
+    case warning
+    case error
 }
 
 /// One recorded failure. Deliberately four fields — anything richer is an

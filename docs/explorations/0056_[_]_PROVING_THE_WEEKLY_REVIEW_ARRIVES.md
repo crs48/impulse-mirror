@@ -1495,49 +1495,49 @@ L0a — one key, one week:
 - [x] `createKey` takes and sends `expires_at`; `PILOT_KEY_LIFE_DAYS = 10`
 - [x] `issuePilotKey` sets `expiresAt = now + 10d` and stops deleting the prior
       key on a renewal (first issues still rotate)
-- [ ] The pilot grant response carries `expiresAt`; the app's `Grant` decodes it
+- [x] The pilot grant response carries `expiresAt`; the app's `Grant` decodes it
       optionally, defaulting to +7d when absent
-- [ ] Client stores the expiry; `hasProvisionedKey` requires an unexpired key
-- [ ] `ensureProvisioned` renews inside the window and tolerates failure while
+- [x] Client stores the expiry; `hasProvisionedKey` requires an unexpired key
+- [x] `ensureProvisioned` renews inside the window and tolerates failure while
       the current key is still valid
-- [ ] `ProvisionedKey.invalidate()`, called on an OpenRouter 401/403
-- [ ] Process-lifetime memo for the key (not a UserDefaults mirror — it is a
+- [x] `ProvisionedKey.invalidate()`, called on an OpenRouter 401/403
+- [x] Process-lifetime memo for the key (not a UserDefaults mirror — it is a
       credential), so a locked-device Keychain miss does not read as "no key"
-- [ ] `obtainPilot`: 429 with no *valid* cached key throws `.missingKey`
+- [x] `obtainPilot`: 429 with no *valid* cached key throws `.missingKey`
 - [x] Raise `PILOT_DAILY_CAP` and split the daily summary into issues vs renewals
 - [x] Keep `pruneLapsed` as reconciliation; confirm it still reclaims pilot rows
 
 L0b — no floor, loud failures:
 
-- [ ] Hoist `meetsEvidenceFloor` from `TemplateWriter.write` into `generateWeek`
-- [ ] `ReviewWriterResolver.current()` returns an optional writer; no key is a
+- [x] Hoist `meetsEvidenceFloor` from `TemplateWriter.write` into `generateWeek`
+- [x] `ReviewWriterResolver.current()` returns an optional writer; no key is a
       failure, not a fallback
-- [ ] Delete the past-deadline template fallback; add `.failed(ReviewError)`
-- [ ] Delete `CardDeck.build`'s per-slot template fill; a missing slot fails lint
-- [ ] Keep `TemplateWriter` as a test/lab yardstick only, and say so in its doc
+- [x] Delete the past-deadline template fallback; add `.failed(ReviewError)`
+- [x] Delete `CardDeck.build`'s per-slot template fill; a missing slot fails lint
+- [x] Keep `TemplateWriter` as a test/lab yardstick only, and say so in its doc
       comment
-- [ ] New `FailureCode.reviewWeekAbandoned`; add `severity` and honour it in
+- [x] New `FailureCode.reviewWeekAbandoned`; add `severity` and honour it in
       `CrashReporter.recordFailure`
-- [ ] Record `reviewWriterThrew` per attempt and `reviewBelowFloor` on silence,
+- [x] Record `reviewWriterThrew` per attempt and `reviewBelowFloor` on silence,
       both with `ReviewError.telemetryCode` as the detail
-- [ ] Failed-week latch and stored marker, distinct from the silent latch
-- [ ] `WeeklyReviewStatus` tells the truth about a failed week; add "Try again"
-- [ ] Delete `reviewNoClose` and `reviewRetryScheduled`, or record them
-- [ ] Decide `deadlineHours` deliberately now that the fallback is nothing
+- [x] Failed-week latch and stored marker, distinct from the silent latch
+- [x] `WeeklyReviewStatus` tells the truth about a failed week; add "Try again"
+- [x] Delete `reviewNoClose` and `reviewRetryScheduled`, or record them
+- [x] Decide `deadlineHours` deliberately now that the fallback is nothing
 
 L0c — robustness:
 
-- [ ] Replace the `consideredWeeks` string array with an outbox record per owed
+- [x] Replace the `consideredWeeks` string array with an outbox record per owed
       week: `weekEnding`, `firstAttemptAt`, `attempts`, `lastErrorCode`,
       `nextAttemptAfter`, `state`
-- [ ] Exponential backoff — `min(2^attempts hours, 6h)` — honoured by every wake
+- [x] Exponential backoff — `min(2^attempts hours, 6h)` — honoured by every wake
       source, so ten foregrounds during an outage make one call, not ten
-- [ ] Dead letter view: failed weeks rendered in Diagnostics with their codes
-- [ ] Per-provider circuit breaker: three consecutive transport failures stop
+- [x] Dead letter view: failed weeks rendered in Diagnostics with their codes
+- [x] Per-provider circuit breaker: three consecutive transport failures stop
       further attempts until the next wake
-- [ ] Renewal jitter derived from a hash of the pilot id (±0–6h), applied to the
+- [x] Renewal jitter derived from a hash of the pilot id (±0–6h), applied to the
       renewal decision only, never to generation
-- [ ] Grant carries an ordered `models: [String]`; the writer walks it before
+- [x] Grant carries an ordered `models: [String]`; the writer walks it before
       giving up, so a retired model id is not a lost week
 - [ ] Decide whether the app should consult `/v1/config` at all, or whether the
       grant is the only channel (recommended: the grant — one round trip, and
@@ -1571,7 +1571,7 @@ L1 — the untested seams:
 
 L2 — the local full stack:
 
-- [ ] DEBUG-only `-deskBaseURL` launch argument
+- [x] DEBUG-only `-deskBaseURL` launch argument
 - [ ] `server/test/fake-openrouter.ts`: mints `sk-test-…`, honours `expires_at`
       (401s after it), serves one canned completion
 - [ ] `scripts/verify-weekly-review.sh`: Postgres → `pnpm migrate` → desk →
@@ -1593,9 +1593,9 @@ L3 — the live canary:
 
 L4 — receipts and the soak:
 
-- [ ] `ReviewRunLog`, written from `generateWeek` on every terminal outcome
-- [ ] Diagnostics renders the last ~10 runs
-- [ ] `AnalyticsEvent`: `reviewGenerated`, `reviewFailed`, `reviewSkippedThin`
+- [x] `ReviewRunLog`, written from `generateWeek` on every terminal outcome
+- [x] Diagnostics renders the last ~10 runs
+- [x] `AnalyticsEvent`: `reviewGenerated`, `reviewFailed`, `reviewSkippedThin`
 - [ ] Soak protocol written down: two consecutive real Sundays, two devices
 
 Notification:
