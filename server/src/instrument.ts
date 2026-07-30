@@ -32,11 +32,14 @@ export const DATA_COLLECTION = {
       httpBodies: [],
       // The desk sets and reads no cookies.
       cookies: false,
-      // `x-internal-token` guards /internal/prune and is a real secret. Sentry
-      // filters well-known credential headers, but not custom ones, so deny it
-      // by name alongside the usual suspects.
+      // `x-internal-token` guards /internal/prune and `x-pilot-token` guards
+      // /v1/pilot-key; both are real secrets. Sentry filters well-known
+      // credential headers, but not custom ones, so deny them by name alongside
+      // the usual suspects.
       httpHeaders: {
-        request: { deny: ["authorization", "x-internal-token", "cookie"] },
+        request: {
+          deny: ["authorization", "x-internal-token", "x-pilot-token", "cookie"],
+        },
         response: true,
       },
   // No route takes query parameters; collecting them can only surprise us.

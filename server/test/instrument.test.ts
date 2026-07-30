@@ -32,6 +32,8 @@ describe("Sentry data collection", () => {
     // x-internal-token guards /internal/prune and is a real secret. Sentry filters
     // well-known credential headers but not custom ones, so it must be named.
     expect(denied).toContain("x-internal-token");
+    // 0053 — x-pilot-token guards /v1/pilot-key and is the same kind of secret.
+    expect(denied).toContain("x-pilot-token");
     expect(denied).toContain("authorization");
     expect(denied).toContain("cookie");
   });

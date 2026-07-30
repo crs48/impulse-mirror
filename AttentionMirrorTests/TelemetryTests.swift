@@ -160,9 +160,52 @@ final class TelemetryTests: XCTestCase {
         XCTAssertFalse(json.contains("SomeObscureApp"))
         XCTAssertTrue(payload.cells.contains { $0.app == .other })
         // And no identifier smuggled itself in.
-        for banned in ["uuid", "identifier", "idfv", "deviceid", "originaltransaction"] {
+        for banned in ["uuid", "identifier", "idfv", "deviceid", "originaltransaction",
+                       "pilot"] {
             XCTAssertFalse(json.lowercased().contains(banned), "leaked \(banned)")
         }
+    }
+
+    /// 0053 — the pilot id must never reach the corpus.
+    ///
+    /// 0052's whole claim is that no column can join a `contributions` row to
+    /// the entitlement ledger. A pilot id would be exactly that column: the desk
+    /// stores it as a ledger primary key, so a payload carrying it would make
+    /// every contributed week attributable to a specific install. The rule lives
+    /// in a comment on `ProvisionedKey.pilotId()`; this is the version that
+    /// fails a build.
+    @MainActor
+    func testPilotIdNeverReachesAContribution() throws {
+        let ctx = try inMemoryContext()
+        // Mint one, so a leak would have something real to leak. Reading it
+        // twice also pins the property the desk's one-per-week rule depends on:
+        // the id is STABLE. It is not stable from the Keychain alone — a read on
+        // a locked device fails and a naive read-or-mint returns a fresh uuid
+        // every time — which is why `pilotId()` has a UserDefaults mirror and a
+        // memo. This assertion is what caught that, on a CI runner whose
+        // keychain does not behave like a warm local simulator's.
+        let pilotId = ProvisionedKey.pilotId()
+        XCTAssertEqual(pilotId, ProvisionedKey.pilotId())
+        XCTAssertFalse(pilotId.isEmpty)
+        // The memo alone would satisfy the equality above, so check the durable
+        // layer directly: a mirror that never gets written means the id does not
+        // survive a relaunch, and the weekly rule breaks across process
+        // boundaries instead of within one.
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "pilot.installId.mirror"),
+                       pilotId,
+                       "the pilot id was not persisted outside the in-process memo")
+
+        let payload = try XCTUnwrap(
+            ResearchPayload.build(from: hostileWeek(in: ctx), week: "2026-W30"))
+        let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
+
+        XCTAssertFalse(json.contains(pilotId), "the pilot id reached the corpus payload")
+        // Belt and braces: the payload's key set is closed, so there is nowhere
+        // for an id to live even if someone added one to the Reach model.
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertEqual(Set(object.keys),
+                       ["schema", "week", "appVersion", "platform", "cells"])
     }
 
     @MainActor

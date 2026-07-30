@@ -1,10 +1,32 @@
 import { z } from "zod";
 
+/// An env var that means a boolean. **Not** `z.coerce.boolean()`: that is
+/// `Boolean(value)`, so the string "false" coerces to `true` and a deliberate
+/// opt-out silently becomes an opt-in. Only the listed words are false.
+const envBool = (fallback: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((v) =>
+      v == null || v === ""
+        ? fallback
+        : !["0", "false", "no", "off"].includes(v.trim().toLowerCase()),
+    );
+
 /// Fail fast at boot if the environment is misconfigured, rather than at the
 /// first request (0044). Every field the desk needs, validated once.
 const schema = z.object({
   DATABASE_URL: z.string().url(),
-  OPENROUTER_MANAGEMENT_KEY: z.string().min(1),
+  // Trimmed, because a trailing newline or space pasted into a dashboard field
+  // is a 401 that looks exactly like a wrong key, and no amount of staring at
+  // the value in the UI reveals it.
+  OPENROUTER_MANAGEMENT_KEY: z.string().min(1).transform((s) => s.trim()),
+  // Which OpenRouter workspace minted keys belong to. Optional; absent means
+  // OpenRouter's *default* workspace, which is why this exists — keys for this
+  // product should sit in its own workspace, where its budget, guardrails and
+  // usage are scoped and legible rather than mixed into whatever else the
+  // account does. A uuid; `GET /api/v1/workspaces` lists them (see README).
+  OPENROUTER_WORKSPACE_ID: z.string().uuid().optional(),
   APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production"]),
   BUNDLE_ID: z.string().min(1),
   PRODUCT_ID: z.string().min(1),
@@ -20,6 +42,35 @@ const schema = z.object({
   // rather than silently disabling error reporting; the value is *consumed* in
   // src/instrument.ts, which must run before this module (see the --import flag).
   SENTRY_DSN: z.string().url().optional(),
+
+  // 0053 — pilot mode: the payment-free grant at POST /v1/pilot-key.
+  //
+  // Default ON, which is the opposite of what 0053 first proposed, for one
+  // concrete reason: there is no paywall to bypass. The app contains no StoreKit
+  // code, so `/v1/key` has never issued anything and defaulting off would only
+  // mean the route 404s until someone opens the Railway dashboard. Flip it with
+  // `PILOT_MODE=false` the day a purchase flow exists — that is one variable, no
+  // deploy of new code.
+  PILOT_MODE: envBool(true),
+  // Optional, and enforced when present. Not required-when-on, deliberately:
+  // `loadEnv` throwing takes the WHOLE desk down (healthz, /v1/key, the corpus),
+  // so a missing pilot secret must not be a boot failure. Absent, the route's
+  // defences are the rate limiter, the one-key-per-week rule, and OpenRouter's
+  // own cap — and `index.ts` says so loudly in the boot line.
+  PILOT_TOKEN: z.string().min(16).optional(),
+  PILOT_EXPIRY_DAYS: z.coerce.number().int().positive().default(90),
+  // A global ceiling on pilot issuance per day, across all callers.
+  //
+  // The per-IP limiter bounds one caller; it does nothing about many. Without
+  // this, an open route's worst case is 5/hour × 24 × WEEKLY_LIMIT_USD per
+  // distinct address — which runs past the ~$15/month target inside a week. The
+  // OpenRouter balance is still the true world-ceiling; this is the one that
+  // stops us discovering the problem *via* the balance.
+  //
+  // In-process, so it resets on redeploy. Deliberate: a durable counter is a
+  // schema and a migration for a temporary route, and a redeploy-shaped hole in
+  // a cap whose backstop is a fixed account balance is an acceptable trade.
+  PILOT_DAILY_CAP: z.coerce.number().int().positive().default(50),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -66,6 +66,16 @@ design, and any post that appears to overcome one of them is wrong.
   invisible until we add it in a release. Rising apps are systematically
   under-counted, and adding an app changes the series.
 
+**One thing that did not change when the pilot started (0053).** The app now
+mints a per-install uuid to ask the entitlement desk for a free weekly review
+key, and that uuid is a ledger primary key on the server. It is **not** in the
+corpus and cannot be: the payload has a closed key set, the app sends the id to
+one route and no other, and `TelemetryTests.testPilotIdNeverReachesAContribution`
+fails the build if that stops being true. The "no identifier, therefore no
+contributors count" limitation above is unchanged — and it is worth naming that
+the temptation runs the other way, since a per-install id would make retention
+answerable. It stays out.
+
 ## Who is in it — the selection bias, named
 
 The population is not "phone users". It is not even "Attention Mirror users". It

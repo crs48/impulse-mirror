@@ -276,8 +276,26 @@ enum WeeklyReviewCoordinator {
     #if DEBUG
     /// Forget the latch so the closed week regenerates — the
     /// `-previewWeeklyBackground` affordance, not a shipping path.
+    ///
+    /// **Not sufficient on its own** to force a regeneration: `generateIfDue`
+    /// refuses a week that already has a stored review, so use
+    /// `forgetClosedWeek` when you want the week actually rewritten (0053).
     static func forgetConsideredWeek(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: consideredKey)
+    }
+
+    /// Forget the latch **and** discard the stored review, so the next
+    /// `generateIfDue` genuinely regenerates the closed week. This is what the
+    /// pilot affordances need: a week written by the template floor before a
+    /// desk key existed would otherwise stand forever, and every subsequent run
+    /// would re-present it while looking like it had generated something.
+    @MainActor
+    static func forgetClosedWeek(now: Date = Date(),
+                                 store: ReviewStore = .shared,
+                                 defaults: UserDefaults = .standard) {
+        forgetConsideredWeek(defaults: defaults)
+        guard let close = lastClose(now: now) else { return }
+        store.forget(dayString(close))
     }
     #endif
 

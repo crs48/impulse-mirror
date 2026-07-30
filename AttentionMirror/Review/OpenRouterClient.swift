@@ -79,6 +79,37 @@ struct OpenRouterClient {
     /// thinking budget is for. OpenRouter derives the budget from
     /// `max_tokens` (medium effort ≈ half), so the cap funds the thinking;
     /// the JSON answer itself is unchanged and still schema-bound.
+    /// The routing policy every review request carries (0053).
+    ///
+    /// **`zdr` and `data_collection` are the privacy guardrail, and they are not
+    /// optional.** The digest is the most sensitive thing this app holds — app
+    /// names, hours, and the user's own reflections in their own words — and
+    /// `privacy.md` tells people it goes straight to the provider. That promise
+    /// is only worth what the provider does with it afterwards:
+    ///
+    /// - `data_collection: "deny"` excludes any endpoint that stores or trains
+    ///   on the payload.
+    /// - `zdr: true` narrows further to endpoints that retain nothing at all.
+    ///
+    /// Verified to change routing rather than be quietly ignored: the same model
+    /// serves from `Google AI Studio` unconstrained and from `Google` under
+    /// these two flags.
+    ///
+    /// A deliberate consequence: if no ZDR endpoint exists for the chosen model,
+    /// OpenRouter returns 404 "No endpoints found" and the review falls to the
+    /// on-device template floor. **That is the correct trade** — a week rendered
+    /// by the offline writer is a complete, true review (0038), and it is a much
+    /// smaller loss than sending someone's reflections to an endpoint that keeps
+    /// them. Never relax these to fix a 404; change the model instead.
+    ///
+    /// `require_parameters` is unrelated and pre-existing: it makes every sent
+    /// field a hard routing constraint (see the relaxation ladder below).
+    static let providerPolicy: [String: Any] = [
+        "require_parameters": true,
+        "data_collection": "deny",
+        "zdr": true,
+    ]
+
     func generate(digest: WeeklyDigest,
                   systemPrompt: String,
                   model: Model,
@@ -100,7 +131,7 @@ struct OpenRouterClient {
                 ["role": "user", "content": document],
             ],
             "response_format": Self.reviewSchema(deck: manifest != nil),
-            "provider": ["require_parameters": true],
+            "provider": Self.providerPolicy,
             // The cap funds two things at once (0045/0046): the answer JSON
             // (prose ~200 words; a full deck ~2K, since 900 truncated real
             // responses mid-JSON) and the thinking budget, which OpenRouter
@@ -136,7 +167,16 @@ struct OpenRouterClient {
             attempts.append(keyless)
         }
         if var last = attempts.last {
-            last.removeValue(forKey: "provider")
+            // Drop `require_parameters` ONLY — never the whole `provider`
+            // object. It also carries `data_collection: deny` and `zdr: true`
+            // (0053), and removing it would relax a routing 404 into a request
+            // that ships the digest to an endpoint permitted to retain it. The
+            // ladder exists to widen the *parameter* constraint, not the privacy
+            // one; a week on the template floor is the acceptable outcome here,
+            // a retained reflection is not.
+            var policy = Self.providerPolicy
+            policy.removeValue(forKey: "require_parameters")
+            last["provider"] = policy
             attempts.append(last)
         }
 

@@ -4,19 +4,55 @@
 
 const BASE = "https://openrouter.ai/api/v1/keys";
 
+/// A provisioning call that failed, carrying OpenRouter's status.
+///
+/// The status is the diagnosis: 401 is a bad or missing management key, 402/403
+/// is an account problem (no balance, provisioning not enabled), 429 is their
+/// rate limit. Without it every failure is an indistinguishable 500 and the
+/// operator is left guessing — which is exactly where 0053's first live mint
+/// left us.
+///
+/// `body` is kept for the log and never returned to a caller: it is the
+/// provider's own text, and while it should not contain our management key,
+/// "should not" is not a reason to hand it to a client.
+export class OpenRouterError extends Error {
+  constructor(
+    readonly status: number,
+    readonly operation: "createKey" | "deleteKey",
+    readonly body: string,
+  ) {
+    super(`openrouter ${operation} ${status}`);
+    this.name = "OpenRouterError";
+  }
+}
+
 export interface MintedKey {
   /// The usable inference key (sk-or-v1-…). Returned to the app once.
   key: string;
   /// Stable identifier for later delete/rotate; the raw key is never stored.
   hash: string;
+  /// Where the key actually landed, read back from OpenRouter — **not** what we
+  /// asked for. Only populated when a workspace was requested, because that is
+  /// the only case where the two can disagree. `null` means the read-back
+  /// failed, which is not the same as "the default workspace".
+  workspaceId?: string | null;
 }
 
 export interface OpenRouterClient {
   createKey(opts: { name: string; limitUsd: number }): Promise<MintedKey>;
   deleteKey(hash: string): Promise<void>;
+  /// The workspaces this management key can see, for the boot-time check that
+  /// `OPENROUTER_WORKSPACE_ID` names a real one.
+  workspaces(): Promise<{ id: string; name: string }[]>;
+  /// Is the management key actually accepted? A cheap authenticated read, for
+  /// the boot-time check — see `checkManagementKey` in index.ts.
+  probe(): Promise<{ ok: boolean; status: number }>;
 }
 
-export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
+export function makeOpenRouterClient(
+  managementKey: string,
+  workspaceId?: string,
+): OpenRouterClient {
   const headers = {
     authorization: `Bearer ${managementKey}`,
     "content-type": "application/json",
@@ -27,20 +63,66 @@ export function makeOpenRouterClient(managementKey: string): OpenRouterClient {
       const res = await fetch(BASE, {
         method: "POST",
         headers,
-        body: JSON.stringify({ name, limit: limitUsd, limit_reset: "weekly" }),
+        body: JSON.stringify({
+          name,
+          limit: limitUsd,
+          limit_reset: "weekly",
+          // Omitted entirely when unset — sending `workspace_id: undefined`
+          // would serialize away anyway, but being explicit documents that
+          // absent means OpenRouter's default workspace, not "no workspace".
+          ...(workspaceId ? { workspace_id: workspaceId } : {}),
+        }),
       });
       if (!res.ok) {
-        throw new Error(`openrouter createKey ${res.status}: ${await res.text()}`);
+        throw new OpenRouterError(res.status, "createKey", await res.text());
       }
       const body = (await res.json()) as { key: string; data: { hash: string } };
-      return { key: body.key, hash: body.data.hash };
+      const hash = body.data.hash;
+
+      // Verify placement rather than trust it. `workspace_id` is accepted
+      // silently — a request that never carried it produces a perfectly normal
+      // 200 with the key sitting in the default workspace, which is exactly how
+      // this went unnoticed the first time. One extra GET on a once-a-week
+      // operation is a fair price for the log line saying where it went.
+      let landedIn: string | null | undefined;
+      if (workspaceId) {
+        try {
+          const check = await fetch(`${BASE}/${hash}`, { headers });
+          const got = (await check.json()) as { data?: { workspace_id?: string } };
+          landedIn = got.data?.workspace_id ?? null;
+        } catch {
+          landedIn = null;   // unknown, not "default"
+        }
+      }
+      return { key: body.key, hash, workspaceId: landedIn };
+    },
+
+    async workspaces() {
+      const res = await fetch("https://openrouter.ai/api/v1/workspaces?limit=100", {
+        headers,
+      });
+      if (!res.ok) throw new OpenRouterError(res.status, "createKey", await res.text());
+      const body = (await res.json()) as { data?: { id: string; name: string }[] };
+      return body.data ?? [];
+    },
+
+    /// One authenticated GET, listing nothing useful — the status is the whole
+    /// point. Never throws: this runs at boot, and a desk that refuses to start
+    /// because OpenRouter had a bad minute is worse than one that logs it.
+    async probe() {
+      try {
+        const res = await fetch(`${BASE}?offset=0`, { headers });
+        return { ok: res.ok, status: res.status };
+      } catch {
+        return { ok: false, status: 0 };   // 0 = could not reach them at all
+      }
     },
 
     async deleteKey(hash) {
       const res = await fetch(`${BASE}/${hash}`, { method: "DELETE", headers });
       // 404 means it is already gone — the desired end state, not an error.
       if (!res.ok && res.status !== 404) {
-        throw new Error(`openrouter deleteKey ${res.status}: ${await res.text()}`);
+        throw new OpenRouterError(res.status, "deleteKey", await res.text());
       }
     },
   };

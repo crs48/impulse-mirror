@@ -6,9 +6,9 @@ import { z } from "zod";
 import { makeLogger } from "./log.js";
 import { loadEnv } from "./env.js";
 import { makeAppleVerifier } from "./apple.js";
-import { makeOpenRouterClient } from "./openrouter.js";
+import { makeOpenRouterClient, OpenRouterError } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
-import { issueKey, pruneLapsed, type Deps } from "./desk.js";
+import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
 import { sentry } from "@sentry/hono/node";
@@ -24,7 +24,8 @@ const db = makeDb(env.DATABASE_URL);
 const ledger = makeLedger(db);
 const deps: Deps = {
   apple: await makeAppleVerifier({ environment: env.APPLE_ENVIRONMENT, bundleId: env.BUNDLE_ID }),
-  openrouter: makeOpenRouterClient(env.OPENROUTER_MANAGEMENT_KEY),
+  openrouter: makeOpenRouterClient(env.OPENROUTER_MANAGEMENT_KEY,
+                                   env.OPENROUTER_WORKSPACE_ID),
   ledger,
   env,
 };
@@ -109,6 +110,103 @@ for (const path of ["/v1/key", "/v1/rotate"]) {
   });
 }
 
+// POST /v1/pilot-key — the payment-free grant (0053).
+//
+// Absent, not refusing, when `PILOT_MODE` is off: a 404 means the route is not
+// there, which is what we want an unauthenticated minting endpoint to look like
+// from the outside once the pilot ends.
+//
+// `pilotId` is an opaque uuid the app mints into its own Keychain. It is an
+// identifier — that is the point, it is how one-per-week is counted — and it is
+// the ONLY thing this handler logs. Never the token, never the minted key.
+const pilotBody = z.object({ pilotId: z.string().uuid() });
+// Thirty an hour per caller — a DB-load brake, NOT the minting bound.
+//
+// This started at 5 and that was the wrong number for the wrong job. The
+// limiter counts *requests*, including the ones that mint nothing: a device
+// politely re-asking gets `already_issued_this_week`, and at 5/hour those
+// refusals locked the caller out of even asking. It also locked us out of the
+// live validation this route exists for, which is how the mistake surfaced.
+//
+// What actually bounds cost is `PILOT_DAILY_CAP` (global) and the
+// one-key-per-pilot-per-week rule, both of which sit downstream of a real mint.
+// So this is left loose enough that honest retries never trip it, and tight
+// enough that nobody walks through uuids at speed.
+const pilotLimiter = makeRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
+// The global daily ceiling. The per-IP limiter bounds one caller and says
+// nothing about many, which for an optionally-unauthenticated route is the case
+// that matters. Reset by the same daily cron that clears `issuedToday`.
+let pilotIssuedToday = 0;
+
+app.post("/v1/pilot-key", async (c) => {
+  if (!env.PILOT_MODE) return c.json({ error: "not_found" }, 404);
+  // Enforced only when configured — see the PILOT_TOKEN note in env.ts for why
+  // a missing token is not a boot failure.
+  if (env.PILOT_TOKEN != null && c.req.header("x-pilot-token") !== env.PILOT_TOKEN) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  if (!pilotLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+  if (pilotIssuedToday >= env.PILOT_DAILY_CAP) {
+    // Checked before the body parse and before any OpenRouter call, so a flood
+    // that reaches the cap costs us nothing further. Alerted once, on the
+    // crossing, rather than on every subsequent refusal.
+    if (pilotIssuedToday === env.PILOT_DAILY_CAP) {
+      pilotIssuedToday += 1;
+      await alert(`pilot daily cap (${env.PILOT_DAILY_CAP}) reached — refusing further pilot keys today`);
+    }
+    return c.json({ error: "daily_cap_reached" }, 429);
+  }
+
+  const parsed = pilotBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "bad_request" }, 400);
+
+  // A provisioning failure is upstream's, not a bug in us, and a bare 500 tells
+  // an operator nothing. Catching it here turns "Internal Server Error" into a
+  // status they can act on: 401 = bad management key, 402/403 = account problem
+  // (balance, provisioning not enabled), 429 = their rate limit.
+  let result: Awaited<ReturnType<typeof issuePilotKey>>;
+  try {
+    result = await issuePilotKey(deps, parsed.data.pilotId);
+  } catch (e) {
+    if (e instanceof OpenRouterError) {
+      // The provider's body goes to the log, never to the caller.
+      log.error({ orStatus: e.status, op: e.operation, body: e.body.slice(0, 300) },
+        "pilot key minting failed upstream");
+      return c.json({ error: "upstream_unavailable", orStatus: e.status }, 503);
+    }
+    throw e;   // anything else is ours — let Sentry see it
+  }
+
+  if (!result.ok) {
+    if (result.reason === "already_issued_this_week") {
+      return c.json({ error: result.reason }, 429);
+    }
+    return c.json({ error: result.reason }, 403);
+  }
+
+  // Counted only on a real mint. A 429 from the weekly rule is not an issuance
+  // and must not consume the day's budget, or a device retrying politely would
+  // spend the cap on keys it never received.
+  issuedToday += 1;
+  pilotIssuedToday += 1;
+  log.info(
+    { pilot: parsed.data.pilotId, workspace: result.workspaceId ?? "unverified" },
+    "pilot key issued",
+  );
+  // Where it *actually* landed, not where we asked. A silently-ignored
+  // workspace_id looks like a perfectly successful mint, which is how the first
+  // batch ended up in the default workspace unnoticed.
+  if (env.OPENROUTER_WORKSPACE_ID && result.workspaceId
+      && result.workspaceId !== env.OPENROUTER_WORKSPACE_ID) {
+    await alert(
+      `key landed in workspace ${result.workspaceId}, expected ${env.OPENROUTER_WORKSPACE_ID}`,
+    );
+  }
+  return c.json({ key: result.key, model: result.model });
+});
+
 // POST /v1/contribute — the anonymous weekly research tally (0052).
 //
 // Unauthenticated by design: requiring a credential would mean issuing one, and an
@@ -174,16 +272,110 @@ cron.schedule(
       log.error({ err: String(e) }, "daily prune failed");
       return 0;
     });
-    log.info({ issuedToday, pruned, corpusAccepted, corpusRejected }, "daily summary");
+    // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
+    // way this flag hurts is by being left on and forgotten, so it appears every
+    // day in the line someone already reads.
+    log.info({ issuedToday, pilotIssuedToday, pruned, corpusAccepted,
+               corpusRejected, pilotMode: env.PILOT_MODE }, "daily summary");
     issuedToday = 0;
+    pilotIssuedToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
   },
   { timezone: "UTC" },
 );
 
+/// Is `OPENROUTER_MANAGEMENT_KEY` a key OpenRouter accepts? (0053)
+///
+/// `env.ts` only checks the variable is non-empty, so the `.env.example`
+/// placeholder passes boot and the desk looks perfectly healthy —  `/healthz` is
+/// green, every route answers — right up until the first mint returns 401. That
+/// is a long way to travel for a wrong credential, and it is how the pilot's
+/// first live attempt was spent.
+///
+/// Deliberately not a boot *failure*: an already-keyed device still generates
+/// its review without us, and refusing to start over a third party's bad minute
+/// would take down `/healthz` and the corpus route for no gain. Log and carry on.
+/// Does `OPENROUTER_WORKSPACE_ID` name a workspace this key can see?
+///
+/// A wrong-but-well-formed uuid is the failure worth catching here: key creation
+/// would either fail or quietly land somewhere unintended, and "which workspace
+/// are these keys in" is not a question you want to answer by hunting through a
+/// dashboard later. Unset is fine and says so — that is OpenRouter's default
+/// workspace, which is a choice, just not usually the one you want.
+async function checkWorkspace() {
+  if (!env.OPENROUTER_WORKSPACE_ID) {
+    return log.warn("OPENROUTER_WORKSPACE_ID unset — keys mint into the default workspace");
+  }
+  try {
+    const all = await deps.openrouter.workspaces();
+    const match = all.find((w) => w.id === env.OPENROUTER_WORKSPACE_ID);
+    if (match) {
+      log.info({ workspace: match.name }, "keys will be minted in this workspace");
+    } else {
+      await alert(
+        `OPENROUTER_WORKSPACE_ID does not match any visible workspace (saw ${all.length})`,
+      );
+    }
+  } catch (e) {
+    // Non-fatal, like the key probe: a workspace we cannot confirm is still a
+    // workspace OpenRouter may well accept.
+    log.warn({ err: String(e) }, "workspace check failed");
+  }
+}
+
+async function checkManagementKey() {
+  const { ok, status } = await deps.openrouter.probe();
+  if (ok) {
+    log.info({ status }, "openrouter management key accepted");
+    return checkWorkspace();   // only meaningful once the key is known good
+  }
+  if (status === 401 || status === 403) {
+    // Two booleans, no key material. They name the two mistakes that produce an
+    // indistinguishable 401:
+    //
+    //  - `looksLikeInferenceKey` — an `sk-or-v1-…` key from the API-keys page
+    //    instead of a management key from openrouter.ai/settings/management-keys.
+    //    Inference keys cannot call /api/v1/keys at all. This is the likely one:
+    //    the two pages look alike and only one of them is the right page.
+    //  - `hadSurroundingWhitespace` — a pasted trailing newline. `env.ts` now
+    //    trims, so this reports a fixed problem rather than a live one, which
+    //    still beats wondering.
+    const raw = process.env.OPENROUTER_MANAGEMENT_KEY ?? "";
+    log.error(
+      {
+        status,
+        looksLikeInferenceKey: raw.trim().startsWith("sk-or-v1-"),
+        hadSurroundingWhitespace: raw !== raw.trim(),
+      },
+      "openrouter rejected the management key",
+    );
+    await alert(`OpenRouter rejected the management key (${status}) — no key can be minted until it is fixed`);
+  } else {
+    log.warn({ status }, "openrouter management key probe inconclusive");
+  }
+}
+
 serve({ fetch: app.fetch, port: env.PORT }, (info) =>
-  log.info({ port: info.port, appleEnv: env.APPLE_ENVIRONMENT }, "desk listening"),
+  log.info(
+    {
+      port: info.port,
+      appleEnv: env.APPLE_ENVIRONMENT,
+      // 0053 — the pilot's state, in the first line of every boot. `pilotToken:
+      // false` with `pilotMode: true` is the open-behind-a-rate-limiter posture;
+      // it is legible here rather than something you deduce from a 200.
+      pilotMode: env.PILOT_MODE,
+      // Named `…Configured`, not `pilotToken`: `log.ts` redacts the latter by
+      // name, which would strip this boolean along with any real secret.
+      pilotTokenConfigured: env.PILOT_TOKEN != null,
+    },
+    "desk listening",
+  ),
 );
+
+// After `serve`, not before: the probe is a network round trip and the desk
+// should be answering `/healthz` while it runs. Floating on purpose — nothing
+// downstream waits on the result, it only has to reach the log.
+void checkManagementKey();
 
 export { app };

@@ -106,7 +106,8 @@ struct TargetsListView: View {
                 NavigationStack {
                     WrappedReviewView(deck: .build(digest: stored.digest, review: stored.review),
                                       digest: stored.digest,
-                                      startAt: wrappedRouter.startCard) {
+                                      startAt: wrappedRouter.startCard,
+                                      writer: stored.writer) {   // 0053, DEBUG footer
                         wrappedRouter.dismiss()
                     }
                 }
@@ -120,13 +121,24 @@ struct TargetsListView: View {
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
-                        await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                        // 0053 — the resolver, not the default: the model writer
+                        // when a desk key is cached, the offline template floor
+                        // otherwise. Provision first, or the first foreground
+                        // after a close spends the week on the floor.
+                        await ReviewWriterResolver.ensureProvisioned()
+                        await WeeklyReviewCoordinator.generateIfDue(
+                            ctx: ctx, writer: ReviewWriterResolver.current())
                         BackgroundReviewTask.arm()
                     }
                 }
             }
             .task {
-                await WeeklyReviewCoordinator.generateIfDue(ctx: ctx)
+                // 0053 — provision before resolving. `current()` reads a cached
+                // key, so without this the first foreground after a close always
+                // resolves to the template floor and latches the week there.
+                await ReviewWriterResolver.ensureProvisioned()
+                await WeeklyReviewCoordinator.generateIfDue(
+                    ctx: ctx, writer: ReviewWriterResolver.current())
                 BackgroundReviewTask.arm()
             }
         }
