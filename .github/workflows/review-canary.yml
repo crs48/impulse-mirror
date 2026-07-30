@@ -1,0 +1,86 @@
+name: Weekly Review Canary
+
+# The live canary (0056). Once a week, against the PRODUCTION desk and the REAL
+# model, using the shipping Swift code.
+#
+# This is the layer that answers "will next Sunday work". Every other test in
+# this repo asserts our beliefs against fakes; this one fails when the world
+# changes underneath us with no commit of ours — a retired model id, an
+# exhausted OpenRouter balance, a rotated management key, PILOT_MODE switched
+# off and forgotten, a ZDR endpoint that stopped existing for REVIEW_MODEL.
+#
+# It costs one pilot key and one model call a week, bounded by the same
+# WEEKLY_LIMIT_USD cap as a real install.
+#
+# From week two it exercises a RENEWAL rather than a first mint, because the
+# canary's key expires like everybody else's — which is the path a real install
+# takes fifty-one times a year.
+
+on:
+  schedule:
+    # Monday 03:00 UTC: after Sunday 18:00 has passed in every timezone, so the
+    # canary is asking the desk the same question a real device just asked.
+    - cron: "0 3 * * 1"
+  # Manual, and NOT only for convenience: GitHub disables schedule-triggered
+  # workflows in a repository with 60 days of no activity. A canary that quietly
+  # stops running is worse than no canary — run this by hand monthly, or accept
+  # that the dead man's switch below is what will tell you.
+  workflow_dispatch:
+
+concurrency:
+  group: review-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available --json \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Live end-to-end against the production desk
+        env:
+          AM_LIVE_DESK: "1"
+          # A stable, recognisable id (`pilot:canary-…` in the ledger), so the
+          # canary is never mistaken for a user and does not leave one orphan
+          # row per week.
+          AM_CANARY_PILOT_ID: ${{ secrets.AM_CANARY_PILOT_ID }}
+          AM_PILOT_TOKEN: ${{ secrets.AM_PILOT_TOKEN }}
+        run: |
+          set -o pipefail
+          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:AttentionMirrorTests/LiveDeskCanaryTests \
+            CODE_SIGNING_ALLOWED=NO test
+
+      # The dead man's switch. The ping only happens on success, so the ALERT is
+      # the ABSENCE of a ping past the grace window (~36h) — which catches the
+      # failures a red build cannot: the workflow disabled, the runner never
+      # scheduled, the repository gone quiet.
+      #
+      # Configure the check with a weekly period and a 36-hour grace at whatever
+      # service holds AM_CANARY_PING_URL, and point its notification at the same
+      # webhook the desk's ALERT_WEBHOOK uses.
+      - name: Ping the dead man's switch
+        if: success() && env.PING != ''
+        env:
+          PING: ${{ secrets.AM_CANARY_PING_URL }}
+        run: curl -fsS --retry 3 --max-time 20 "$PING"

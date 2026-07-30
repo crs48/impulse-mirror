@@ -1539,7 +1539,7 @@ L0c — robustness:
       renewal decision only, never to generation
 - [x] Grant carries an ordered `models: [String]`; the writer walks it before
       giving up, so a retired model id is not a lost week
-- [ ] Decide whether the app should consult `/v1/config` at all, or whether the
+- [x] Decide whether the app should consult `/v1/config` at all, or whether the
       grant is the only channel (recommended: the grant — one round trip, and
       rotation already bounds staleness to seven days)
 - [x] Write down the wake-source redundancy property, and add a test that any
@@ -1584,19 +1584,19 @@ L2 — the local full stack:
 
 L3 — the live canary:
 
-- [ ] `obtainPilot(id:token:session:)` overload for a stable canary id
-- [ ] `LiveDeskCanaryTests`, skipped unless `AM_LIVE_DESK == "1"`
-- [ ] `.github/workflows/review-canary.yml`, Monday 03:00 UTC
+- [x] `obtainPilot(id:token:session:)` overload for a stable canary id
+- [x] `LiveDeskCanaryTests`, skipped unless `AM_LIVE_DESK == "1"`
+- [x] `.github/workflows/review-canary.yml`, Monday 03:00 UTC
 - [ ] Secrets: canary pilot id, pilot token, ping URL
-- [ ] Dead man's switch, ~36h grace, alerting into `ALERT_WEBHOOK`
-- [ ] Runbook note: `workflow_dispatch` monthly to defeat the 60-day disable
+- [x] Dead man's switch, ~36h grace, alerting into `ALERT_WEBHOOK`
+- [x] Runbook note: `workflow_dispatch` monthly to defeat the 60-day disable
 
 L4 — receipts and the soak:
 
 - [x] `ReviewRunLog`, written from `generateWeek` on every terminal outcome
 - [x] Diagnostics renders the last ~10 runs
 - [x] `AnalyticsEvent`: `reviewGenerated`, `reviewFailed`, `reviewSkippedThin`
-- [ ] Soak protocol written down: two consecutive real Sundays, two devices
+- [x] Soak protocol written down: two consecutive real Sundays, two devices
 
 Notification:
 
