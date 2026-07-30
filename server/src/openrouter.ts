@@ -2,7 +2,11 @@
 /// per-install inference keys capped at pennies per week with an automatic
 /// weekly reset — the once-a-week cadence enforced by OpenRouter's own metering.
 
-const BASE = "https://openrouter.ai/api/v1/keys";
+/// Overridable only so `scripts/verify-weekly-review.sh` can point a real desk
+/// at a fake provider (0056). Unset everywhere else, including production, where
+/// the default is the only correct value.
+const API = process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1";
+const BASE = `${API}/keys`;
 
 /// A provisioning call that failed, carrying OpenRouter's status.
 ///
@@ -114,7 +118,7 @@ export function makeOpenRouterClient(
     },
 
     async workspaces() {
-      const res = await fetch("https://openrouter.ai/api/v1/workspaces?limit=100", {
+      const res = await fetch(`${API}/workspaces?limit=100`, {
         headers,
       });
       if (!res.ok) throw new OpenRouterError(res.status, "createKey", await res.text());

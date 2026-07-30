@@ -279,11 +279,40 @@ enum ProvisionedKey {
     /// `token` is the optional shared secret; pass "" when the desk has none
     /// configured. It ships in the binary, so it keeps the route off the open
     /// internet and nothing more.
+    /// Grants in flight, so two callers arriving at once ask the desk **once**.
+    ///
+    /// Found by `scripts/verify-weekly-review.sh` on its first run: a clean
+    /// install minted *two* keys. The wake sources race by design — that is the
+    /// redundancy the pipeline depends on — and `obtainPilot` suspends at the
+    /// network call, so a second caller arriving during that suspension sees no
+    /// cached key and asks again. The desk has no lock either, so both requests
+    /// find no prior row and both mint; the device keeps one and the other is an
+    /// orphan burning against the daily cap.
+    ///
+    /// Exactly the shape of `WeeklyReviewCoordinator.inFlight`, and for exactly
+    /// the same reason. `@MainActor`, so check-then-insert is atomic.
+    @MainActor
+    private static var inFlightGrant: Task<Grant, Error>?
+
+    @MainActor
     @discardableResult
     static func obtainPilot(id: String? = nil,
                             token: String = "",
                             session: URLSession = .shared,
                             now: Date = Date()) async throws -> Grant {
+        if let existing = inFlightGrant { return try await existing.value }
+        let task = Task { try await requestPilotGrant(id: id, token: token,
+                                                      session: session, now: now) }
+        inFlightGrant = task
+        defer { inFlightGrant = nil }
+        return try await task.value
+    }
+
+    @MainActor
+    private static func requestPilotGrant(id: String?,
+                                          token: String,
+                                          session: URLSession,
+                                          now: Date) async throws -> Grant {
         var req = URLRequest(url: deskBaseURL.appendingPathComponent("v1/pilot-key"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")

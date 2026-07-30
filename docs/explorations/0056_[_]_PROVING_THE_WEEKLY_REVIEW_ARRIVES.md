@@ -1572,15 +1572,15 @@ L1 — the untested seams:
 L2 — the local full stack:
 
 - [x] DEBUG-only `-deskBaseURL` launch argument
-- [ ] `server/test/fake-openrouter.ts`: mints `sk-test-…`, honours `expires_at`
+- [x] `server/test/fake-openrouter.ts`: mints `sk-test-…`, honours `expires_at`
       (401s after it), serves one canned completion
-- [ ] `scripts/verify-weekly-review.sh`: Postgres → `pnpm migrate` → desk →
+- [x] `scripts/verify-weekly-review.sh`: Postgres → `pnpm migrate` → desk →
       fake provider → `simctl` launch → assert the stored review JSON
-- [ ] A second pass with the fake provider's clock advanced 8 days, asserting a
+- [x] A second pass with the fake provider's clock advanced 8 days, asserting a
       renewal happened and the review still generated
-- [ ] Assert the ledger has one `pilot:` row, `issued_at` advanced, and two
+- [x] Assert the ledger has one `pilot:` row, `issued_at` advanced, and two
       `issued` audit events after the renewal pass
-- [ ] Wire into CI with its own path filter
+- [x] Wire into CI with its own path filter
 
 L3 — the live canary:
 

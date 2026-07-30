@@ -168,6 +168,33 @@ final class KeyRenewalTests: XCTestCase {
         XCTAssertNotNil(ReviewWriterResolver.current())
     }
 
+    /// Concurrent callers ask the desk **once**.
+    ///
+    /// Found by `scripts/verify-weekly-review.sh` on its first run: a clean
+    /// install minted two keys. The wake sources race by design, `obtainPilot`
+    /// suspends at the network call, and the desk has no lock — so both requests
+    /// found no prior row and both minted. The device keeps one; the other is an
+    /// orphan burning against the daily cap, on every install, once weekly
+    /// rotation makes provisioning a routine event rather than a one-off.
+    func testConcurrentCallersAskTheDeskExactlyOnce() async throws {
+        let expiry = Date().addingTimeInterval(10 * 86_400)
+        StubProtocol.respond(status: 200, body: """
+        {"key":"sk-once","model":"m","models":["m"],
+         "expiresAt":"\(ISO8601DateFormatter().string(from: expiry))"}
+        """)
+        StubProtocol.countRequests = true
+
+        let session = StubProtocol.session()
+        async let a = ProvisionedKey.obtainPilot(session: session)
+        async let b = ProvisionedKey.obtainPilot(session: session)
+        async let c = ProvisionedKey.obtainPilot(session: session)
+        let grants = try await [a, b, c]
+
+        XCTAssertEqual(StubProtocol.requestCount, 1,
+                       "three racing wake sources must mint one key, not three")
+        XCTAssertEqual(Set(grants.map(\.key)), ["sk-once"])
+    }
+
     private func store(expiresIn seconds: TimeInterval) {
         ProvisionedKey.store(.init(key: "sk-current", model: "m", models: ["m"],
                                    expiresAt: Date().addingTimeInterval(seconds)))

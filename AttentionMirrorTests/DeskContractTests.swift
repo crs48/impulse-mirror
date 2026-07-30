@@ -187,12 +187,17 @@ final class StubProtocol: URLProtocol {
     nonisolated(unsafe) private static var body = ""
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var lastBody: Data?
+    /// Counts requests, for proving a guard suppresses them rather than merely
+    /// serialising them.
+    nonisolated(unsafe) static var countRequests = false
+    nonisolated(unsafe) static var requestCount = 0
 
     static func respond(status: Int, body: String) {
         Self.status = status
         Self.body = body
         lastRequest = nil
         lastBody = nil
+        requestCount = 0
     }
 
     static func reset() {
@@ -200,6 +205,8 @@ final class StubProtocol: URLProtocol {
         body = ""
         lastRequest = nil
         lastBody = nil
+        countRequests = false
+        requestCount = 0
     }
 
     static func session() -> URLSession {
@@ -213,6 +220,7 @@ final class StubProtocol: URLProtocol {
 
     override func startLoading() {
         Self.lastRequest = request
+        if Self.countRequests { Self.requestCount += 1 }
         // `URLProtocol` strips the body into a stream, so read it back out —
         // otherwise "what did we actually send" is untestable.
         Self.lastBody = request.httpBody ?? request.httpBodyStream.map { stream in
