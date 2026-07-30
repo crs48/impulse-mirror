@@ -127,7 +127,7 @@ extension ModelContext {
     /// `save()`, recording a failure code instead of discarding the error (0051).
     ///
     /// This replaces `try? ctx.save()` on the write paths that matter — a
-    /// reflection, an attempt's outcome, a journal entry, a tracked target. The
+    /// reflection, a reach, a tracked target. The
     /// app's dominant error-handling idiom was *discard*, which meant it could not
     /// tell you whether it had persisted your reflection, and no mechanism existed
     /// by which it ever could.

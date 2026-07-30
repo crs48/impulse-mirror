@@ -1,20 +1,70 @@
 {
-  "version": 1,
   "weekEnding": "2026-07-19",
   "firstWeek": true,
+  "lastHeadline": null,
   "apps": [
-    { "app": "Instagram", "reaches": 15, "opens": 12,
-      "topReason": "bored", "peakHour": 22 },
-    { "app": "YouTube", "reaches": 8, "opens": 7,
-      "topReason": "looking something up", "peakHour": 19 }
+    {
+      "app": "Instagram",
+      "reaches": 15,
+      "comparison": null,
+      "peakHour": 22
+    },
+    {
+      "app": "YouTube",
+      "reaches": 8,
+      "comparison": null,
+      "peakHour": 12
+    }
   ],
-  "findings": [
-    { "kind": "timeOfDay",
-      "sentence": "11 of your 15 Instagram reaches came after 9pm.",
-      "n": 15 },
-    { "kind": "reasonFingerprint",
-      "sentence": "Boredom led 9 of your 15 Instagram reaches.",
-      "n": 15 }
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    3,
+    0,
+    0,
+    0,
+    0,
+    4,
+    0,
+    1,
+    1,
+    4,
+    5,
+    3
   ],
-  "hourHistogram": [0,0,0,0,0,0,0,0,0,1,0,1,1,2,1,0,1,1,2,3,2,4,3,1]
+  "reachLog": [
+    "Mon | 12:13pm | YouTube | no reason given",
+    "Mon | 10:17pm | Instagram | no reason given",
+    "Tue | 12:48pm | YouTube | no reason given",
+    "Tue | 5:14pm | Instagram | no reason given",
+    "Tue | 8:45pm | YouTube | no reason given",
+    "Tue | 9:21pm | Instagram | no reason given",
+    "Wed | 5:16pm | Instagram | no reason given",
+    "Wed | 5:36pm | Instagram | no reason given",
+    "Thu | 7:47am | YouTube | no reason given",
+    "Thu | 7:02pm | Instagram | no reason given",
+    "Thu | 10:28pm | Instagram | no reason given",
+    "Thu | 10:44pm | Instagram | no reason given",
+    "Thu | 10:50pm | Instagram | no reason given",
+    "Fri | 11:51am | YouTube | no reason given",
+    "Fri | 12:30pm | YouTube | no reason given",
+    "Fri | 9:35pm | Instagram | no reason given",
+    "Fri | 11:03pm | Instagram | no reason given",
+    "Sat | 5:22pm | Instagram | no reason given",
+    "Sun | 9:00pm | YouTube | no reason given",
+    "Sun | 9:27pm | Instagram | no reason given",
+    "Sun | 10:17pm | Instagram | no reason given",
+    "Sun | 11:05pm | Instagram | no reason given",
+    "Sun | 11:06pm | YouTube | no reason given"
+  ]
 }

@@ -41,13 +41,6 @@ enum ReviewPrompt {
                            "v9", "v10"]
     static let current = "v10"
 
-    /// Appended to the system prompt when the lab runs the paragraph arm of
-    /// the sections-vs-paragraph A/B (0040).
-    static let paragraphInstruction =
-        "For this review, write one plain paragraph of at most 180 words in " +
-        "the paragraph field, and leave headline, changed, steady and " +
-        "noticing as empty strings and empty arrays."
-
     static func text(version: String) -> String {
         guard let url = DigestFixtures.bundle
                 .url(forResource: "review-prompt-\(version)", withExtension: "txt"),

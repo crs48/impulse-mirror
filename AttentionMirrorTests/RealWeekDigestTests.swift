@@ -1,0 +1,101 @@
+import XCTest
+import SwiftData
+@testable import AttentionMirror
+
+/// What the app actually writes into a weekly digest (0055). The fixtures are
+/// recordings of this, so if these expectations move, the fixtures are wrong
+/// too — and `regen-fixtures.py` has to move with them.
+@MainActor
+final class RealWeekDigestTests: XCTestCase {
+
+    private func makeContext() -> ModelContext {
+        let schema = Schema([Target.self, Reach.self, WebTarget.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: schema, configurations: [config])
+        return ModelContext(container)
+    }
+
+    /// A rambling spoken answer reaches the writer WHOLE. It used to be clipped
+    /// to 60 characters, which cut most answers mid-word — the reflections
+    /// layer only rescues eight a week, so everything else arrived as a
+    /// fragment. The reason in full is the product (Ananta, 0055).
+    func testTheUsersWordsAreCarriedWholeIntoTheLog() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        let essay = "honestly I do not know, I picked it up because the room went "
+            + "quiet and I did not want to sit in that, and then twenty minutes "
+            + "were gone and I still did not want to sit in it"
+        XCTAssertGreaterThan(essay.count, 60, "the answer must exceed the old clip")
+
+        // Enough reaches to clear the evidence floor, one of them the essay.
+        for i in 0..<12 {
+            let r = Reach(target: target,
+                          at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                          surface: Surface.appIntent.rawValue, intercepted: true,
+                          reflection: i == 0 ? essay : nil)
+            ctx.insert(r)
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
+        let log = try XCTUnwrap(digest.reachLog)
+
+        let row = try XCTUnwrap(log.first { $0.contains("honestly I do not know") },
+                                "the essay answer must appear in the log")
+        XCTAssertTrue(row.hasSuffix(essay),
+                      "carried whole and verbatim, not clipped: \(row)")
+        XCTAssertFalse(log.contains { $0.hasSuffix("...") },
+                       "nothing in the log is truncated any more")
+    }
+
+    /// The row is one line of a markdown table, so the separator and any
+    /// newline the user typed are the only things allowed to change.
+    func testAWordyAnswerCannotBreakTheRowFormat() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+
+        let hostile = "first thought | second thought\nand a new line\n\nand another"
+        for i in 0..<12 {
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: i == 0 ? hostile : nil))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
+        for row in try XCTUnwrap(digest.reachLog) {
+            XCTAssertEqual(row.components(separatedBy: " | ").count, 4,
+                           "exactly four columns: \(row)")
+            XCTAssertFalse(row.contains("\n"), "a row is one line: \(row)")
+        }
+        let row = try XCTUnwrap(digest.reachLog?.first { $0.contains("first thought") })
+        XCTAssertTrue(row.contains("first thought / second thought"),
+                      "the separator is escaped, the words survive")
+        XCTAssertTrue(row.contains("and a new line and another"),
+                      "newlines collapse to spaces rather than losing text")
+    }
+
+    /// A skipped reflection is recorded as a skip, in the app's own words.
+    func testASkippedReflectionReadsAsNoReasonGiven() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "TikTok", urlScheme: "tiktok", sortOrder: 0)
+        ctx.insert(target)
+        for i in 0..<12 {
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertTrue(try XCTUnwrap(digest.reachLog).allSatisfy { $0.hasSuffix("no reason given") })
+        XCTAssertTrue(digest.loggedAnswers.isEmpty, "no words means nothing to quote")
+    }
+}

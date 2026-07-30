@@ -52,7 +52,7 @@ struct PauseOptionsSheet: View {
             .padding(.top, 22)
             .padding(.bottom, 2)
 
-            Text("You won't be prompted to reflect while paused. App opens will still be counted in your dashboard.")
+            Text("You won't be prompted to reflect while paused. Reaches are still counted in your mirror.")
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet

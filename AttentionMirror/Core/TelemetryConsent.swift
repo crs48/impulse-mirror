@@ -9,11 +9,11 @@ import SwiftUI
 ///   that silently breaks is not a product we can honestly ship.
 /// - `.product` — counts of fixed, named events. No identifier, no free text,
 ///   **opt-out**.
-/// - `.research` — the weekly tally: app + reason + hour. The reason taxonomy
-///   includes `lonely` and `anxious`, and the app already writes `HKStateOfMind`
-///   to Apple Health, so this is very likely GDPR Art. 9 special-category data.
-///   It therefore requires **explicit, unbundled, revocable** consent and is
-///   **always off** until the user asks for it.
+/// - `.research` — the weekly tally: app + hour + reach counts. Even without a
+///   reason dimension (dropped, 0045/0054), patterns of app use by hour can
+///   border special-category inference, so it keeps the strictest treatment:
+///   **explicit, unbundled, revocable** consent, **always off** until the user
+///   asks for it.
 enum TelemetryScope: String, CaseIterable, Sendable {
     case operational = "telemetry.operational"
     case product     = "telemetry.product"
@@ -38,7 +38,7 @@ enum TelemetryScope: String, CaseIterable, Sendable {
         case .product:
             "Count which screens get used, so we know what to improve. Fixed event names only."
         case .research:
-            "Once a week, send an anonymous tally: which app, which reason, which hour. No names, no identifier, nothing you typed or said."
+            "Once a week, send an anonymous tally: which app, which hour, how many reaches. No names, no identifier, nothing you typed or said."
         }
     }
 }

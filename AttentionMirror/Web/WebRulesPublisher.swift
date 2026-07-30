@@ -6,8 +6,8 @@ import Foundation
 /// handler replies to the JS side's `pullRules` with exactly this array.
 ///
 /// Rule shape (plist/JSON-safe, mirrored into `browser.storage.local`):
-/// `{id, host, path, scope, passMinutes, sensitive}` — `sensitive` tells the
-/// content script to skip duration slices entirely (0002 privacy stance).
+/// `{id, host, path, scope, passMinutes}`. (The `sensitive` flag left with
+/// time-on-site logging, 0054 — its only job was gating duration slices.)
 @MainActor
 enum WebRulesPublisher {
     /// macOS-only upgrade seam (0034): iOS extensions can only *pull*, but the
@@ -24,7 +24,6 @@ enum WebRulesPublisher {
                 "path": t.path,
                 "scope": t.matchScope,
                 "passMinutes": WebGrace.defaultPassMinutes,
-                "sensitive": t.isSensitive,
             ]
         }
         suite.set(rules, forKey: AppGroup.webRulesKey)

@@ -3,8 +3,9 @@
 // Safari source and, when present, the Chrome build emitted by
 // scripts/webext-build — inside `node:vm` with a minimal DOM/browser stub, and
 // asserts the match/grace/interstitial behavior: domain vs subdomain vs the
-// suffix trap, page scope, pass/bounce grace, cold-storage rule pull, proceed
-// granting a pass, and the sensitive-rule no-clock rule.
+// suffix trap, page scope, pass/bounce grace, cold-storage rule pull, and
+// proceed granting a pass. Web targets exist to intercept, not to measure stays
+// (0054), so the harness also holds the line that nothing here starts a timer.
 //
 // Usage: node scripts/webext-check/check.mjs   (exit 0 = all green)
 
@@ -102,7 +103,7 @@ async function suite(label, source) {
   const nowSec = Date.now() / 1000;
   const rules = (over = {}) => [{
     id: "11111111-1111-1111-1111-111111111111", host: "reddit.com", path: "",
-    scope: "domain", passMinutes: 10, sensitive: false, ...over,
+    scope: "domain", passMinutes: 10, ...over,
   }];
 
   let s = await run(source, { url: "https://reddit.com/r/all", storage: { rules: rules() } });
@@ -125,7 +126,7 @@ async function suite(label, source) {
     storage: { rules: rules(), passes: { "11111111-1111-1111-1111-111111111111": nowSec + 300 } },
   });
   check(`${label}: active pass suppresses the prompt`, !s.overlayShown);
-  check(`${label}: active pass starts the visible-time clock`, s.intervals === 1);
+  check(`${label}: an active pass starts no timer`, s.intervals === 0);
 
   s = await run(source, {
     url: "https://reddit.com/",
@@ -155,15 +156,11 @@ async function suite(label, source) {
         typeof s.store.passes?.["11111111-1111-1111-1111-111111111111"] === "number");
   check(`${label}: Proceed reports to native and lifts the overlay`,
         s.sent.some((m) => m.kind === "proceed") && s.overlayRemoved);
-  check(`${label}: Proceed starts the clock`, s.intervals === 1);
-
-  s = await run(source, {
-    url: "https://reddit.com/",
-    storage: { rules: rules({ sensitive: true }) },
-  });
-  await s.shadowButtons[".proceed"]?.();
-  await new Promise((r) => setTimeout(r, 0));
-  check(`${label}: sensitive rules are never measured (no clock)`, s.intervals === 0);
+  // 0054 — time-on-site is gone. Proceeding hands the page back and measures
+  // nothing; a timer reappearing here means duration logging crept back in.
+  check(`${label}: Proceed starts no timer`, s.intervals === 0);
+  check(`${label}: no duration slice is ever reported to native`,
+        !s.sent.some((m) => /visit|slice|duration/i.test(m.kind ?? "")));
 }
 
 await suite("safari", readFileSync(SAFARI_SRC, "utf8"));

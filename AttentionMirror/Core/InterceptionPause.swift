@@ -1,7 +1,7 @@
 import Foundation
 
 /// Global user-requested pause for interceptions (0035). While paused, the App
-/// Intents and deep-link router still *count* fires (as silent "paused" Attempts,
+/// Intents and deep-link router still *count* fires (as silent "paused" Reaches,
 /// see `SilentOpen`) but never foreground — no interactable surface, nothing
 /// visible on screen. That is the whole point: a screen share stays clean.
 ///
@@ -97,7 +97,7 @@ final class PauseState {
 enum PausePhrase {
     /// The one "what pausing does" sentence, shared by the home banner and the
     /// Settings footer so they can't drift apart.
-    static let stillCountedNote = "App opens are still counted. No reflections will appear."
+    static let stillCountedNote = "Reaches are still counted. No reflections will appear."
 
     static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         if until == .distantFuture { return "until you unpause" }

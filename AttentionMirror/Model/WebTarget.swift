@@ -2,16 +2,17 @@ import Foundation
 import SwiftData
 
 /// A website to reflect on (0002/0033): intercepted by the Safari extension's
-/// content script and reflected on in the app. The most private surface —
-/// nothing leaves the device, and sensitive sites inherit the Face ID /
-/// no-share gate (and are excluded from duration logging entirely).
+/// content script and reflected on in the app. Nothing about browsing ever
+/// leaves the device; web reaches are excluded from the corpus wholesale, and
+/// the flat app lock (0054) gates the screens. Time-on-site was removed in 0054.
 @Model
 final class WebTarget {
     @Attribute(.unique) var id: UUID
     var host: String            // e.g. "reddit.com" (lowercased, no "www.")
     var displayName: String
-    var isSensitive: Bool
-    var createdAt: Date
+    /// When tracking started (restored 0054, same rationale as
+    /// `Target.trackedSince`; same V1 name mapping).
+    @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
 
     /// `WebMatchScope.domain` (default) or `.page`. Defaulted so pre-0033
     /// stores migrate lightweight.
@@ -23,12 +24,9 @@ final class WebTarget {
     var isTracked: Bool = true
     var sortOrder: Int = 0
 
-    @Relationship(deleteRule: .cascade, inverse: \WebVisit.webTarget)
-    var visits: [WebVisit] = []
 
     init(host: String,
          displayName: String,
-         isSensitive: Bool = false,
          matchScope: String = WebMatchScope.domain,
          path: String = "",
          isTracked: Bool = true,
@@ -36,8 +34,7 @@ final class WebTarget {
         self.id = UUID()
         self.host = Self.normalizeHost(host)
         self.displayName = displayName
-        self.isSensitive = isSensitive
-        self.createdAt = Date()
+        self.trackedSince = Date()
         self.matchScope = matchScope
         self.path = path
         self.isTracked = isTracked
@@ -45,7 +42,7 @@ final class WebTarget {
     }
 
     /// Lowercased, `www.`-stripped — the same normalization the content script
-    /// applies before matching, so rules and visits agree.
+    /// applies before matching, so rules and pages agree.
     static func normalizeHost(_ raw: String) -> String {
         var h = raw.lowercased()
         if h.hasPrefix("www.") { h.removeFirst(4) }

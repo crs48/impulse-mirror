@@ -1,5 +1,11 @@
 # Reach And Open As First Class Models
 
+> **Superseded in part by 0054 (July 2026).** The `Open` half of this design
+> was removed: whether a reach "opened" is not a metric the product tracks any
+> more, so the `Open` model, the opens counts, and every consumer of them are
+> gone. The `Reach`-as-cooldown-bounded-session concept below still stands.
+> See `0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md`.
+
 ## Problem Statement
 
 Three things about the current data model are confusing or duplicative, and one of

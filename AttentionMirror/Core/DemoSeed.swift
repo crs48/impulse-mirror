@@ -4,21 +4,19 @@ import SwiftData
 /// Seeds plausible demo data so the mirror (heatmap + sparklines) can be captured
 /// for screenshots / marketing. Only invoked from a DEBUG launch argument.
 enum DemoSeed {
-    // The first target leans "bored"; the second leans "notification"/"break", so
-    // per-app reason ranking (0019) is visibly different between apps.
-    private static let boredProfile: [(String, String)] = [
-        ("Bored", "bored"), ("Bored", "bored"), ("Bored", "bored"),
-        ("Just a habit", "habit"), ("Just a habit", "habit"),
-        ("Looking something up", "seeking"),
-        ("Avoiding something", "avoidance"),
-        ("Lonely", "lonely"),
+    // Two distinct voice profiles, so the two seeded apps read differently.
+    private static let boredProfile = [
+        "Bored", "Bored", "Bored",
+        "Just a habit", "Just a habit",
+        "Looking something up",
+        "Avoiding something",
+        "Lonely",
     ]
-    private static let notificationProfile: [(String, String)] = [
-        ("Got a notification", "notification"), ("Got a notification", "notification"),
-        ("Got a notification", "notification"),
-        ("Taking a break", "break"), ("Taking a break", "break"),
-        ("Haven't checked in a while", "checking"),
-        ("Bored", "bored"),
+    private static let notificationProfile = [
+        "Got a notification", "Got a notification", "Got a notification",
+        "Taking a break", "Taking a break",
+        "Haven't checked in a while",
+        "Bored",
     ]
 
     @MainActor
@@ -30,13 +28,13 @@ enum DemoSeed {
         try? ctx.save()
     }
 
-    private static let seedSurface = "demoSeed"   // sentinel so we never seed over real attempts
+    private static let seedSurface = Surface.demoSeed.rawValue   // sentinel so we never seed over real reaches
 
     /// Seed ~12 weeks of weighted reaches for one target. Idempotent per target,
     /// keyed on the sentinel surface so a real user's early reaches are never
     /// buried under synthetic data.
     @MainActor
-    private static func seed(_ target: Target, profile: [(String, String)], ctx: ModelContext) {
+    private static func seed(_ target: Target, profile: [String], ctx: ModelContext) {
         let id = target.id
         let sentinel = seedSurface
         let alreadySeeded = (try? ctx.fetch(FetchDescriptor<Reach>(
@@ -48,20 +46,13 @@ enum DemoSeed {
         for dayOffset in 0..<84 {
             let reachesToday = Int.random(in: 0...5, using: &rng)
             for _ in 0..<reachesToday {
-                let r = profile.randomElement(using: &rng)!
-                let opened = Int.random(in: 0...4, using: &rng) > 0   // ~80% confirmed opens
+                let words = profile.randomElement(using: &rng)!
                 let day = cal.date(byAdding: .day, value: -dayOffset, to: Date())!
                 let started = day.addingTimeInterval(Double(Int.random(in: 0...80_000, using: &rng)))
-                // 0045: each synthetic reach is an interception with words; the "opened"
-                // ones carry an Open a few seconds later.
+                // Each synthetic reach is an interception with words (0045/0054).
                 let reach = Reach(target: target, at: started, surface: seedSurface,
-                                  intercepted: true, reflection: r.0, inputMethod: InputMethod.typed)
+                                  intercepted: true, reflection: words, inputMethod: InputMethod.typed.rawValue)
                 ctx.insert(reach)
-                if opened {
-                    let open = Open(at: started.addingTimeInterval(3))
-                    open.reach = reach
-                    ctx.insert(open)
-                }
             }
         }
     }

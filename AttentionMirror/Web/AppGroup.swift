@@ -3,7 +3,7 @@ import Foundation
 /// The shared App Group (0033) — the first in the project, forced by the Safari
 /// and Share extensions: they run in separate processes and can't see the app's
 /// `UserDefaults.standard` or SwiftData store. Everything the extensions read or
-/// write (tracked web rules, grace passes, the capture inbox, the visits outbox)
+/// write (tracked web rules, grace passes, the capture inbox)
 /// lives in this suite / container; SwiftData stays app-only and the app
 /// reconciles on foreground.
 ///

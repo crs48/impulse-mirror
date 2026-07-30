@@ -81,14 +81,27 @@ struct TemplateWriter: ReviewWriter {
             : digest.apps.compactMap { app in
                 app.comparison.map { "\(app.app): \($0)." }
               }.prefix(3)
-        let steady = digest.findings.dropFirst().prefix(2).map(\.sentence)
-        let noticing = digest.findings.first?.sentence
-            ?? "A quiet week, with not much pattern to speak of."
+        // 0055 — these used to read `digest.findings`, a section the app has
+        // never produced, so `steady` was always empty and `noticing` was always
+        // one hardcoded sentence. Both now come from the same verified digest
+        // facts the essay card quotes: the busiest hour, and the shape of the
+        // week. Still lint-clean by construction — every numeral is the
+        // digest's own.
+        let steady = digest.apps.dropFirst().prefix(2).map { app in
+            "\(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
+        }
+        let noticing: String
+        if let peak = Self.busiestHour(digest) {
+            noticing = "Your reaches cluster around \(peak.twelveHourLabel)."
+        } else if let top = digest.apps.first {
+            noticing = "\(top.app) took more of your week than anything else."
+        } else {
+            noticing = "A quiet week, with not much pattern to speak of."
+        }
         return WeeklyReview(headline: headline,
                             changed: Array(changed),
                             steady: Array(steady),
-                            noticing: noticing,
-                            paragraph: nil)
+                            noticing: noticing)
     }
 }
 
@@ -108,11 +121,9 @@ extension TemplateWriter {
             case .topApp:
                 let top = digest.apps[0]
                 // The face already shows the app and the big reach count;
-                // the caption carries the rest of the story.
-                var caption = "\(top.opens) of them ended in an open."
-                if let comparison = top.comparison {
-                    caption = "\(comparison.capitalizedFirst). " + caption
-                }
+                // the caption carries the comparison when there is one.
+                let caption = top.comparison.map { "\($0.capitalizedFirst)." }
+                    ?? "Your most-reached app this week."
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: "Main character", caption: caption)
             case .clock:
@@ -125,10 +136,6 @@ extension TemplateWriter {
                                 title: "In your own words",
                                 caption: quotableLine(from: digest)
                                     ?? "A week of answers, spoken out loud. They are all still yours.")
-            case .walkedAway:
-                return CardCopy(kind: entry.kind.rawValue,
-                                title: "Walked away",
-                                caption: "Reached, then turned around at the door. Out of \(digest.totalReaches) reaches this week, that is not nothing.")
             case .archetype:
                 return CardCopy(kind: entry.kind.rawValue,
                                 title: CardComposer.archetype(for: digest).rawValue,
@@ -138,13 +145,19 @@ extension TemplateWriter {
         return (copy, CardComposer.archetype(for: digest))
     }
 
+    /// The clock card's own derivation, reused verbatim so the review's
+    /// noticing line and the card can never name different hours.
+    fileprivate static func busiestHour(_ digest: WeeklyDigest) -> Int? {
+        CardComposer.dominantHour(digest.hourHistogram)
+    }
+
     /// The digest's facts in the essay line protocol (0048): the totals as
     /// the lede, one plain fact per "- " bullet line. Numbers verbatim,
     /// comparisons pre-formatted, no adjectives the digest didn't earn —
     /// and the offline deck preview exercises the structured rendering.
     private static func essay(for digest: WeeklyDigest) -> String {
         let appCount = digest.apps.count
-        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week, and went through \(digest.totalOpens) of those times."]
+        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week."]
         lines += digest.apps.prefix(3).map { app in
             "- \(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
         }
@@ -158,17 +171,14 @@ extension TemplateWriter {
     /// own: short enough, and clean against the copy rules (the fixtures
     /// include hostile labels on purpose — quoting is not exempt from lint).
     private static func quotableLine(from digest: WeeklyDigest) -> String? {
-        for block in digest.reflections ?? [] {
-            for line in block.split(separator: "\n") where line.hasPrefix("A: ") {
-                let answer = String(line.dropFirst(3))
-                let words = answer.split(whereSeparator: \.isWhitespace)
-                guard (3...28).contains(words.count),
-                      !answer.contains(ReviewLint.emDash),
-                      ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
-                      ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
-                else { continue }
-                return "\u{201C}\(answer)\u{201D}"
-            }
+        for answer in digest.loggedAnswers {
+            let words = answer.split(whereSeparator: \.isWhitespace)
+            guard (3...28).contains(words.count),
+                  !answer.contains(ReviewLint.emDash),
+                  ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
+                  ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
+            else { continue }
+            return "\u{201C}\(answer)\u{201D}"
         }
         return nil
     }

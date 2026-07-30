@@ -1,9 +1,11 @@
-# Entitlement desk
+# Entitlement desk + research corpus
 
-The production AI-access server for Attention Mirror. It verifies a StoreKit 2
-subscription proof and mints a per-install OpenRouter key capped at pennies per
-week; the weekly review then flows **device → OpenRouter directly**. This
-server never sees review content. Designed in
+Attention Mirror's server does exactly two things (the same two privacy.md
+promises). One: verify a StoreKit 2 subscription proof and mint a per-install
+OpenRouter key capped at pennies per week; the weekly review then flows
+**device → OpenRouter directly**, so this server never sees review content.
+Two: receive the opt-in anonymous weekly research tally (app × hour × reaches,
+wire schema 2, no identifier of any kind). Designed in
 [0043](../docs/explorations/0043_%5B_%5D_PRODUCTION_AI_ACCESS_AND_ENTITLEMENT.md)
 and [0044](../docs/explorations/0044_%5B_%5D_ENTITLEMENT_SERVER_ON_RAILWAY.md).
 
@@ -18,6 +20,7 @@ official `@apple/app-store-server-library` (offline).
 | Route | Purpose |
 |---|---|
 | `POST /v1/key` | JWS in → verify → rotate any prior key → mint capped weekly key → `{ key, model }` |
+| `POST /v1/contribute` | The anonymous weekly research tally (schema 2: app × hour × reaches); strict zod, rate-limited, k-anonymity publish gate in SQL |
 | `POST /v1/rotate` | Alias of `/v1/key` (issuance always rotates) |
 | `POST /v1/pilot-key` | **Temporary (0053).** Pilot uuid in → mint the same capped key, no purchase. 404 when `PILOT_MODE` is off |
 | `GET /v1/config` | `{ model, promptVersion }` — model/prompt swap with no App Store release |

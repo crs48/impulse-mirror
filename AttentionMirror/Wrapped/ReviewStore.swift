@@ -96,14 +96,64 @@ final class ReviewStore {
         directory.appendingPathComponent("\(weekEnding).json")
     }
 
+    /// True when the week exists on disk at all, decodable or not. The
+    /// generation guard uses this instead of `review(for:) != nil` so a file
+    /// that failed to READ or DECODE is never regenerated over (0054 review,
+    /// pass 2 — the latch alone protected that only until defaults were lost).
+    func weekExists(_ weekEnding: String) -> Bool {
+        review(for: weekEnding) != nil
+            || FileManager.default.fileExists(atPath: url(for: weekEnding).path)
+    }
+
     private func load() {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil)) ?? []
         reviews = files
             .filter { $0.pathExtension == "json" }
-            .compactMap { try? JSONDecoder().decode(StoredReview.self,
-                                                    from: Data(contentsOf: $0)) }
+            .compactMap { url -> StoredReview? in
+                // A failed READ keeps the file: transient I/O (data protection
+                // during a background wake, a restore in flight) must never cost
+                // the history. A read that fails to DECODE is skipped, not
+                // deleted (a downgrade should not eat newer files).
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                // But a PRE-0054 artifact is deleted outright (Ananta: no
+                // remnants — the opens era does not get preserved, quoted, or
+                // rendered anywhere).
+                if Self.isPreZeroFiftyFour(data) {
+                    try? FileManager.default.removeItem(at: url)
+                    // Unlatch the purged week (0054 audit): its reaches survived
+                    // migration, so an honest 0054-era review can be generated in
+                    // its place — otherwise the week reads as "not enough logged".
+                    let week = url.deletingPathExtension().lastPathComponent
+                    WeeklyReviewCoordinator.unlatch(week)
+                    return nil
+                }
+                return try? JSONDecoder().decode(StoredReview.self, from: data)
+            }
             .sorted { $0.weekEnding > $1.weekEnding }
+    }
+
+    /// The pre-0054 tell, read STRUCTURALLY rather than as a byte scan (0054
+    /// review): every file of that era carried an `opens` count on each digest
+    /// app, or a `walkedAway` card slot, and nothing has written either since.
+    /// Both checks look at positions the user cannot author — a dictionary KEY,
+    /// and the value of a `kind` field — so a reflection, a headline, or an app
+    /// named "opens" can never be mistaken for the old era. A file that will
+    /// not parse at all is not claimed to be pre-0054; it falls through to the
+    /// decoder, which skips it without deleting.
+    private static func isPreZeroFiftyFour(_ data: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) else { return false }
+
+        func scan(_ node: Any) -> Bool {
+            if let dict = node as? [String: Any] {
+                if dict.keys.contains("opens") { return true }
+                if dict["kind"] as? String == "walkedAway" { return true }
+                return dict.values.contains(where: scan)
+            }
+            if let array = node as? [Any] { return array.contains(where: scan) }
+            return false
+        }
+        return scan(root)
     }
 
     private func write(_ review: StoredReview) throws {

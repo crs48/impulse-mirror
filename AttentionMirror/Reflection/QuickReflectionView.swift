@@ -49,7 +49,7 @@ struct QuickReflectionView: View {
     private static let cursor = Color(hex: 0x1D1D1F, opacity: 0.60)
     private static let gutter: CGFloat = 16   // side margin (Claude-style; lines the ✕ up with the status bar)
 
-    private var isDemo: Bool { surface == "onboardingDemo" }
+    private var isDemo: Bool { surface == Surface.onboardingDemo.rawValue }
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var hasText: Bool { !trimmed.isEmpty }
     private var isRecording: Bool { recorder.isRecording }
@@ -59,9 +59,9 @@ struct QuickReflectionView: View {
 
     private var inputMethod: String {
         switch (usedVoice, usedKeyboard) {
-        case (true, true):  return InputMethod.mixed
-        case (true, false): return InputMethod.spoken
-        default:            return InputMethod.typed   // keyboard-only
+        case (true, true):  return InputMethod.mixed.rawValue
+        case (true, false): return InputMethod.spoken.rawValue
+        default:            return InputMethod.typed.rawValue   // keyboard-only
         }
     }
 
@@ -419,19 +419,18 @@ struct QuickReflectionView: View {
     }
 
     /// Log the interception the moment the screen shows — a reach counts even if the
-    /// user taps nothing (locks the phone, swipes home). Whether it becomes an *open*
-    /// is a separate firing that attaches an `Open` to this reach (0045).
+    /// user taps nothing (locks the phone, swipes home). The reach is the whole
+    /// record; what happens after is deliberately not tracked (0054).
     private func logInterception() {
         guard !isDemo, loggedReach == nil else { return }
         let r = Reach(target: target, at: startedAt, surface: surface,
-                      intercepted: true, isSensitive: target.isSensitive)
+                      intercepted: true)
         ctx.insert(r); loggedReach = r
         try? ctx.save()
     }
 
-    /// Write the words onto the reach. Idempotent; never touches the reach's identity or
-    /// its opens — the *open*, if any, is recorded separately by the re-fire (see
-    /// `openTarget`). Reflection text lives here and nowhere else (0045).
+    /// Write the words onto the reach. Idempotent; never touches the reach's
+    /// identity. Reflection text lives here and nowhere else (0045).
     private func saveContent() {
         guard !isDemo, let r = loggedReach else { return }
         let label = hasText ? trimmed : nil
@@ -471,25 +470,19 @@ struct QuickReflectionView: View {
         return MirrorStats.reaches((try? ctx.fetch(d)) ?? []).count
     }
 
-    /// Continue to the app. We don't log an "open" ourselves — arming the re-trigger
-    /// window and deep-linking makes the OS re-fire the automation, and that silent
-    /// re-fire is recorded as the `cooldown` open resolving this interception (0044).
+    /// Continue to the app. Deep-linking makes the OS re-fire the automation; the
+    /// armed re-trigger window swallows that echo so this same reach isn't
+    /// re-prompted or double-counted (0044/0054).
     private func openTarget() {
         guard !isDemo else { finish(); return }
         saveContent()
-        RetriggerGuard.stamp(target.id)   // so the re-fire slides + resolves this reach
+        RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
         if target.canDeepLink, let url = URL(string: target.urlScheme) {
             openURL(url) { _ in finish() }
             return
         }
-        #if os(macOS)
-        // Reactive on Mac (app already frontmost): no automation echo, so record the
-        // resolving open through the same recorder the silent branches use. It attaches
-        // an Open to this reach via the re-trigger window we just armed (0045).
-        SilentOpen.record(.cooldown, targetId: target.id, surface: surface)
-        #endif
-        // iOS with no scheme: we can't launch it, so no open is confirmed — the
-        // interception stands as a reach with no open.
+        // No scheme (or the Mac): nothing to launch or nothing to record — the
+        // reach stands on its own (0054: whether it opened is not tracked).
         finish()
     }
 
@@ -500,9 +493,9 @@ struct QuickReflectionView: View {
         closeToMirror()
     }
 
-    /// The header ✕ / put-down: keep the words, don't open. Arm the window so if they
-    /// return to the app moments later, that open resolves this reach rather than
-    /// re-prompting.
+    /// The header ✕ / put-down: keep the words, don't open. Arm the window so if
+    /// they slip into the app moments later anyway, it reads as this same reach
+    /// rather than re-prompting.
     private func closeToMirror() {
         discardLiveRecording()
         saveContent()

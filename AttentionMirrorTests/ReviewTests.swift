@@ -19,19 +19,17 @@ final class ReviewTests: XCTestCase {
         for name in ["freeform-week", "freeform-terse-week",
                      "freeform-essay-week", "freeform-scattered-week"] {
             let digest = try DigestFixtures.load(name)
-            for app in digest.apps {
-                XCTAssertNil(app.topReason,
-                             "\(name): the taxonomy is gone; there is no canonical reason to aggregate")
-            }
             XCTAssertFalse((digest.reachLog ?? []).isEmpty, name)
-            XCTAssertFalse((digest.reflections ?? []).isEmpty, name)
-            for block in digest.reflections ?? [] {
-                XCTAssertTrue(block.contains("Q: Why are you opening"),
-                              "\(name): one question, always the same shape")
+            XCTAssertFalse(digest.loggedAnswers.isEmpty, name)
+            for row in digest.reachLog ?? [] {
+                // One line, four columns: the answer lives in the last one and
+                // the app writes no questions anywhere (0045/0055).
+                XCTAssertEqual(row.components(separatedBy: " | ").count, 4, "\(name): \(row)")
+                XCTAssertFalse(row.contains("Q: "), "\(name): no questions are written")
             }
         }
         // The essay week is the point: real spoken rambles, not chip taps.
-        let essays = try DigestFixtures.load("freeform-essay-week").reflections ?? []
+        let essays = try DigestFixtures.load("freeform-essay-week").loggedAnswers
         XCTAssertTrue(essays.contains { $0.count > 800 },
                       "at least one answer must be essay-length, because users will be")
     }
@@ -43,13 +41,17 @@ final class ReviewTests: XCTestCase {
         // resolves. If this fixture ever gets tidied up, it stops
         // testing the thing it exists to test.
         let digest = try DigestFixtures.load("freeform-scattered-week")
-        let answers = (digest.reflections ?? []).joined(separator: "\n")
+        let answers = digest.loggedAnswers.joined(separator: "\n")
         XCTAssertTrue(answers.contains("just seeing if — no. yeah."),
                       "a false start survives verbatim")
         XCTAssertTrue(answers.contains("wait no that was tuesday"),
                       "a self-correcting ramble survives verbatim")
+        // Every answer reaches the writer now (0055). The old transcripts layer
+        // kept eight a week ranked by length, so this one — the shortest and the
+        // least resolved — was the kind that got dropped. It is exactly the kind
+        // worth seeing.
         XCTAssertTrue(answers.contains("nnn. no reason. hand"),
-                      "one answer never resolves into sense")
+                      "one answer never resolves into sense, and still arrives")
         // And the parts the model may quote as fact stay verifiable.
         XCTAssertTrue(digest.meetsEvidenceFloor)
         XCTAssertEqual(digest.totalReaches, 24)
@@ -57,11 +59,9 @@ final class ReviewTests: XCTestCase {
 
     func testFixturesAreInternallyConsistent() throws {
         for (name, digest) in try DigestFixtures.all() {
-            XCTAssertEqual(digest.version, 1, name)
             XCTAssertEqual(digest.hourHistogram.count, 24, name)
             XCTAssertFalse(digest.apps.isEmpty, name)
             for app in digest.apps {
-                XCTAssertLessThanOrEqual(app.opens, app.reaches, "\(name)/\(app.app)")
                 if digest.firstWeek {
                     XCTAssertNil(app.comparison,
                                  "\(name)/\(app.app): a first week has no prior to compare against")
@@ -74,12 +74,6 @@ final class ReviewTests: XCTestCase {
             if digest.firstWeek {
                 XCTAssertNil(digest.lastHeadline, "\(name): no prior review to avoid repeating")
             }
-            for finding in digest.findings {
-                XCTAssertTrue(finding.sentence.contains(String(finding.n)),
-                              "\(name): finding must quote its own evidence n=\(finding.n): \(finding.sentence)")
-                XCTAssertFalse(finding.sentence.contains("\u{2014}"),
-                               "\(name): findings are user-facing, no em dashes (0035)")
-            }
             // 0041 — the qualitative layers stay consistent with the numbers.
             let appNames = Set(digest.apps.map(\.app))
             if let log = digest.reachLog {
@@ -87,10 +81,41 @@ final class ReviewTests: XCTestCase {
                                          "\(name): the log never claims more reaches than the digest counts")
                 for row in log {
                     let cols = row.components(separatedBy: " | ")
-                    XCTAssertEqual(cols.count, 5, "\(name): row shape day|time|app|reason|outcome: \(row)")
+                    XCTAssertEqual(cols.count, 4, "\(name): row shape day|time|app|words: \(row)")
                     XCTAssertTrue(appNames.contains(cols[2]),
                                   "\(name): log app \(cols[2]) must exist in apps")
                 }
+            }
+        }
+    }
+
+    /// The arithmetic layer (0054, rewritten 0055). Every fixture is a
+    /// recording of a real digest, so its numbers must agree with each other
+    /// exactly. This fails CLOSED: an unparsable row is a failure, not a
+    /// skipped assertion — the previous version quietly checked less and less
+    /// as fixtures drifted, which is how the drift survived four passes.
+    func testFixtureNumbersAgreeWithTheirOwnEvidence() throws {
+        for (name, digest) in try DigestFixtures.all() {
+            let total = digest.apps.reduce(0) { $0 + $1.reaches }
+            XCTAssertEqual(digest.hourHistogram.reduce(0, +), total,
+                           "\(name): the histogram must account for every reach")
+            XCTAssertEqual(digest.hourHistogram.count, 24, name)
+
+            // The app writes one log row per counted reach, always.
+            let raw = try XCTUnwrap(digest.reachLog, "\(name): every digest has a reach log")
+            XCTAssertEqual(raw.count, total, "\(name): one log row per reach")
+
+            var fromLog = [Int](repeating: 0, count: 24)
+            var perApp: [String: Int] = [:]
+            for row in raw {
+                let parsed = try XCTUnwrap(LoggedReach(row), "\(name): unparsable row: \(row)")
+                fromLog[parsed.hour] += 1
+                perApp[parsed.app, default: 0] += 1
+            }
+            XCTAssertEqual(fromLog, digest.hourHistogram,
+                           "\(name): the histogram is the log, bucketed")
+            for app in digest.apps {
+                XCTAssertEqual(perApp[app.app], app.reaches, "\(name): \(app.app) count")
             }
         }
     }
@@ -103,70 +128,30 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(a, DigestDocument.render(digest), "same digest, same bytes")
         XCTAssertTrue(a.contains("## Numbers"), "fenced numeric core")
         XCTAssertTrue(a.contains("## Reach log"))
-        XCTAssertTrue(a.contains("## Reflections"))
+        XCTAssertFalse(a.contains("## Reflections"),
+                       "one copy of the words, in the log (0055)")
         XCTAssertFalse(a.contains("\"reachLog\""),
                        "the fenced JSON is numbersOnly; layers render as markdown, not twice")
 
         var stripped = digest
         stripped.reachLog = nil
-        stripped.reflections = nil
         let bare = DigestDocument.render(stripped)
         XCTAssertFalse(bare.contains("## Reach log"))
-        XCTAssertFalse(bare.contains("## Reflections"))
     }
 
-    // MARK: - History layer (0042/0046)
-
-    func testHistoryLayerRendersBetweenNumbersAndLog() throws {
-        var digest = try DigestFixtures.load("big-change")
-        digest.history = ["week of Jul 5 | 55 | 44 | Instagram",
-                          "week of Jul 12 | 43 | 31 | Reddit"]
-        digest.pastReviews = ["Jul 12: \"Reddit put up a fight this week.\" Noticed: the report keeps starring in your Reddit answers."]
-        digest.trendNotes = ["Your reaches have fallen 2 weeks in a row."]
-        let doc = DigestDocument.render(digest)
-
-        XCTAssertTrue(doc.contains("## History"))
-        XCTAssertTrue(doc.contains("| week of Jul 12 | 43 | 31 | Reddit |"))
-        XCTAssertTrue(doc.contains("What your past reviews said:\n- Jul 12:"))
-        let numbers = doc.range(of: "## Numbers")!
-        let history = doc.range(of: "## History")!
-        let log = doc.range(of: "## Reach log")!
-        XCTAssertTrue(numbers.lowerBound < history.lowerBound
-                      && history.lowerBound < log.lowerBound,
-                      "context before detail: Numbers, then History, then the log")
-        // Trend notes are digest-grade claims and ride inside the fenced
-        // Numbers JSON; the other history layers must not render twice.
-        XCTAssertTrue(doc.contains("\"trendNotes\""))
-        XCTAssertFalse(doc.contains("\"history\""))
-        XCTAssertFalse(doc.contains("\"pastReviews\""))
-
-        // A digest without the layers renders no History section at all.
-        XCTAssertFalse(DigestDocument.render(try DigestFixtures.load("big-change"))
-            .contains("## History"))
-    }
-
-    func testHistoryLayerNumeralsEnterTheAllowedSet() throws {
-        var digest = try DigestFixtures.load("big-change")
-        digest.history = ["week of Jun 28 | 61 | 48 | Instagram"]
-        digest.trendNotes = ["Your quietest week since March: 61 reaches."]
-        digest.pastReviews = ["Jul 5: \"A louder week.\" Noticed: 4 reaches after midnight."]
-        for numeral in ["61", "48", "28", "5", "4"] {
-            XCTAssertTrue(digest.allNumerals.contains(numeral), numeral)
-        }
-    }
-
-    func testChipOnlyWeekRendersWithoutReflections() throws {
-        let digest = try DigestFixtures.load("chip-only-week")
-        XCTAssertNil(digest.reflections)
+    func testShortAnswersWeekCarriesItsAnswersInTheLog() throws {
+        let digest = try DigestFixtures.load("short-answers-week")
         let doc = DigestDocument.render(digest)
         XCTAssertTrue(doc.contains("## Reach log"))
         XCTAssertFalse(doc.contains("## Reflections"),
-                       "a chip-only week carries a log and no transcripts, and that is fine")
+                       "there is no separate transcripts section any more (0055)")
+        XCTAssertFalse(digest.loggedAnswers.isEmpty,
+                       "the short answers still reach the writer, through the log")
     }
 
     func testLogRowCapAddsLintableRemainder() throws {
         var digest = try DigestFixtures.load("big-change")
-        digest.reachLog = (0..<300).map { "Mon | 9:00pm | Instagram | bored | opened (\($0))" }
+        digest.reachLog = (0..<300).map { "Mon | 9:00pm | Instagram | bored (\($0))" }
         let doc = DigestDocument.render(digest)
         XCTAssertTrue(doc.contains("...and 50 more reaches not shown."))
         XCTAssertTrue(digest.allNumerals.contains("50"),
@@ -175,76 +160,37 @@ final class ReviewTests: XCTestCase {
 
     func testQualitativeLayerNumeralsEnterTheAllowedSet() throws {
         let digest = try DigestFixtures.load("heavy-week")
-        // "41s of deciding" lives only in a log row; "quarterly" thread times only in reflections.
+        // Per-layer numerals (log rows, reflection thread times) must all enter the allowed set.
         XCTAssertTrue(digest.allNumerals.contains("41"))
         for row in digest.reachLog ?? [] {
             for numeral in row.numerals {
                 XCTAssertTrue(digest.allNumerals.contains(numeral), "log numeral \(numeral)")
             }
         }
-        for block in digest.reflections ?? [] {
-            for numeral in block.numerals {
-                XCTAssertTrue(digest.allNumerals.contains(numeral), "reflection numeral \(numeral)")
-            }
-        }
+
     }
 
-    // MARK: - Reflection selection (0041)
+    // MARK: - Reading the answers back out of the log (0055)
 
-    private func thread(app: String, at: Date = Date(), counted: Bool = true,
-                        sensitive: Bool = false,
-                        userText: String = "honestly avoiding the report") -> ReflectionSelector.Thread {
-        .init(appName: app, startedAt: at, isCountedReach: counted, turns: [
-            (isUser: false, text: "Why are you opening this?", isSensitive: sensitive, isProbe: false),
-            (isUser: true, text: userText, isSensitive: sensitive, isProbe: false),
-        ])
-    }
-
-    func testSelectorExcludesSensitiveAndUncountedAndChipOnly() {
-        let threads = [
-            thread(app: "Instagram"),
-            thread(app: "Secret", sensitive: true),
-            thread(app: "Reddit", counted: false),
-            thread(app: "X", userText: "bored"),   // chip-length, not substantive
+    /// The log is the only copy of the user's words now, so the accessor that
+    /// reads them back is load-bearing: it feeds the "in your own words" card
+    /// and decides whether that card exists at all.
+    func testLoggedAnswersSkipsSkipsAndKeepsWordsVerbatim() throws {
+        var digest = try DigestFixtures.load("light-week")
+        digest.reachLog = [
+            "Mon | 9:02pm | Instagram | Bored, and it is Monday",
+            "Mon | 9:40pm | Instagram | no reason given",
+            "Tue | 1:12pm | Reddit | avoiding the invoice / again",
         ]
-        let kept = ReflectionSelector.select(threads)
-        XCTAssertEqual(kept.map(\.appName), ["Instagram"],
-                       "sensitive turns, uncounted reaches and chip-only sessions never ship")
+        XCTAssertEqual(digest.loggedAnswers,
+                       ["Bored, and it is Monday", "avoiding the invoice / again"],
+                       "skips contribute nothing; capitalization survives")
     }
 
-    func testSelectorCapsSessionsAndPerApp() {
-        let many = (0..<20).map {
-            thread(app: $0 < 10 ? "Instagram" : "Reddit",
-                   at: Date(timeIntervalSince1970: Double($0) * 100),
-                   userText: String(repeating: "words ", count: 10 + $0))
-        }
-        let kept = ReflectionSelector.select(many)
-        XCTAssertLessThanOrEqual(kept.count, ReflectionSelector.maxSessions)
-        XCTAssertLessThanOrEqual(kept.filter { $0.appName == "Instagram" }.count,
-                                 ReflectionSelector.maxPerApp)
-        let dates = kept.map(\.startedAt)
-        XCTAssertEqual(dates, dates.sorted(), "document order is chronological")
-    }
-
-    func testSelectorKeepsEssayAnswersAndTrimsOnlyMarathons() {
-        let essay = String(repeating: "and then I kept scrolling ", count: 40)   // ~1,040 chars
-        let marathon = String(repeating: "x", count: 3_000)
-        var t = thread(app: "Reddit", userText: essay)
-        t.turns.append((isUser: true, text: marathon, isSensitive: false, isProbe: false))
-        let block = ReflectionSelector.renderBlock(t)
-        XCTAssertTrue(block.contains(essay.trimmingCharacters(in: .whitespaces)),
-                      "a real spoken essay survives rendering untrimmed")
-        XCTAssertFalse(block.contains(marathon),
-                       "a marathon is capped at maxAnswerChars")
-        XCTAssertTrue(block.contains(String(repeating: "x", count: ReflectionSelector.maxAnswerChars)))
-    }
-
-    func testSelectorRenderBlockShape() {
-        let block = ReflectionSelector.renderBlock(
-            thread(app: "Reddit", at: Date(timeIntervalSince1970: 1_753_200_000)))
-        XCTAssertTrue(block.hasPrefix("### Reddit, "))
-        XCTAssertTrue(block.contains("Q: Why are you opening this?"))
-        XCTAssertTrue(block.contains("A: honestly avoiding the report"))
+    func testLoggedAnswersIgnoresAMalformedRow() throws {
+        var digest = try DigestFixtures.load("light-week")
+        digest.reachLog = ["not a row at all", "Mon | 9:02pm | Instagram | fine"]
+        XCTAssertEqual(digest.loggedAnswers, ["fine"])
     }
 
     func testEvidenceFloorSplitsThinWeekFromTheRest() throws {
@@ -271,8 +217,7 @@ final class ReviewTests: XCTestCase {
         WeeklyReview(headline: "A week of \(digest.totalReaches) reaches.",
                      changed: digest.apps.compactMap(\.comparison).map { "\($0)." },
                      steady: [],
-                     noticing: digest.findings.first?.sentence ?? "A quiet week.",
-                     paragraph: nil)
+                     noticing: "A quiet week.")
     }
 
     func testLintPassesACleanReview() throws {
@@ -315,13 +260,6 @@ final class ReviewTests: XCTestCase {
                       "totals and 12-hour peak conversions are legitimate quotes: \(verdict)")
     }
 
-    func testLintCatchesOverlongReview() throws {
-        let digest = try DigestFixtures.load("big-change")
-        var review = cleanReview(for: digest)
-        review.paragraph = Array(repeating: "and on it went", count: 60).joined(separator: " ")
-        XCTAssertTrue(ReviewLint.check(review, against: digest).overLong)
-    }
-
     // MARK: - Template floor
 
     func testTemplateWriterIsDeterministicAndLintClean() async throws {
@@ -358,7 +296,7 @@ final class ReviewTests: XCTestCase {
     }
 
     func testReviewDecodingToleratesACodeFence() {
-        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n","paragraph":null}"#
+        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n"}"#
         XCTAssertNotNil(OpenRouterClient.decodeReview(json))
         XCTAssertNotNil(OpenRouterClient.decodeReview("```json\n\(json)\n```"))
     }
@@ -449,3 +387,31 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(ReviewPrompt.current, "v10")
     }
 }
+
+// MARK: - Fixture arithmetic helpers (0054 review)
+
+/// One parsed `day | time | app | words` log row.
+private struct LoggedReach {
+    let day: String
+    let hour: Int
+    let app: String
+
+    init?(_ row: String) {
+        let cols = row.components(separatedBy: " | ")
+        guard cols.count == 4, let hour = LoggedReach.hour(cols[1]) else { return nil }
+        self.day = cols[0]
+        self.hour = hour
+        self.app = cols[2]
+    }
+
+    /// "9:02pm" -> 21. Returns nil for anything that is not a clock time.
+    static func hour(_ text: String) -> Int? {
+        let lower = text.lowercased()
+        guard let suffix = lower.hasSuffix("am") ? "am" : (lower.hasSuffix("pm") ? "pm" : nil),
+              let colon = lower.firstIndex(of: ":"),
+              let h = Int(lower[lower.startIndex..<colon]), (1...12).contains(h)
+        else { return nil }
+        return h % 12 + (suffix == "pm" ? 12 : 0)
+    }
+}
+

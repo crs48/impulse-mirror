@@ -7,7 +7,7 @@ import TelemetryDeck
 ///
 /// The whole safety property is in the type. `AnalyticsEvent` is a **closed enum
 /// with no associated values**, so there is no parameter a caller could stuff a
-/// reason label or an app name into. If a future event needs a dimension, it
+/// reflection or an app name into. If a future event needs a dimension, it
 /// becomes another case — a deliberate act, reviewable in a diff — not a
 /// `[String: String]` that will eventually carry a reflection.
 enum AnalyticsEvent: String, CaseIterable, Sendable {

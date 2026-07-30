@@ -23,6 +23,15 @@ import Foundation
 /// foreground a screen that says so and how to fix it (the all-apps action is the
 /// right tool for a no-configuration automation). The conditional summary below keeps
 /// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
+/// ⚠️ **DO NOT RENAME THIS TYPE OR ITS `target` PROPERTY** (0055 audit). App
+/// Intents has no separate identifier: the Swift type name IS the action's
+/// persistent id, and a `@Parameter`'s property name IS its stored key. Every
+/// automation a user has already built in Shortcuts refers to both. Renaming
+/// the type gives them "action no longer available"; renaming `target` silently
+/// blanks the App field in every existing automation, so each one falls into
+/// the incomplete-setup branch below. Nothing in Swift, in the tests, or in the
+/// build can detect either — the title and description are safe to reword, the
+/// names are not.
 struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
     static var description = IntentDescription(
@@ -71,13 +80,14 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         }
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
-        // clean during a share, a cooldown-window fire stays in the background so the
-        // user remains in the app they opened (the 0013 loop-breaker), and both are
-        // logged as confirmed opens unless it's the echo of our own deep-link-out.
+        // clean during a share, and a cooldown-window fire stays in the background so
+        // the user remains in the app they opened (the 0013 loop-breaker). A paused
+        // fire still records its reach, silently; a re-fire inside the cooldown window
+        // records nothing, because it is the same reach.
         switch InterceptionGate.decide(targetId: target.id) {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
-            await SilentOpen.record(reason, targetId: target.id, surface: "appIntent")
+            await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of
@@ -90,12 +100,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // silently swallow opens for the window with no reflection ever shown.
             RetriggerGuard.stamp(target.id)
             await MainActor.run {
-                // Present the reflection first; scheduleNext (a small SwiftData fetch)
-                // is deferred to its own hop so the UI isn't waiting on it.
-                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "appIntent")
-            }
-            await MainActor.run {
-                CheckInScheduler.scheduleNext()   // event-contingent mid-session check-in (0004)
+                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: Surface.appIntent.rawValue)
             }
             return .result()
         }

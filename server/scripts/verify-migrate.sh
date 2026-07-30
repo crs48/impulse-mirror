@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# verify-migrate.sh (0052) — prove `pnpm migrate` (what railway.json actually runs
-# as its start command) applies BOTH migrations to an empty database.
+# verify-migrate.sh (0052, updated for 0054) — prove `pnpm migrate` (what
+# railway.json actually runs as its start command) applies EVERY migration to an
+# empty database.
 #
 # This exists because a hand-written migration is invisible to drizzle-kit unless
 # it is also registered in drizzle/meta/_journal.json. Applying the .sql directly
@@ -44,10 +45,18 @@ for t in entitlements audit_events contributions cells; do
 	[ "$n" = "t" ] || fail "table $t was not created — is it in _journal.json?"
 	echo "  ✓ $t exists"
 done
-for v in publishable_reason_by_hour publishable_app_by_reason publishable_deliberation; do
+# The one publish view after 0054 (0002 dropped the three placeholder-grouped ones).
+for v in publishable_app_by_hour; do
 	n=$($PSQL -c "SELECT count(*) FROM pg_views WHERE viewname = '$v';")
 	[ "$n" = "1" ] || fail "view $v was not created"
 	echo "  ✓ $v exists"
+done
+# ...and the dropped views must stay dropped: their reason/deliberation grouping
+# is exactly the placeholder-driven publishing 0054 removed.
+for v in publishable_reason_by_hour publishable_app_by_reason publishable_deliberation; do
+	n=$($PSQL -c "SELECT count(*) FROM pg_views WHERE viewname = '$v';")
+	[ "$n" = "0" ] || fail "view $v still exists — migration 0002 did not apply"
+	echo "  ✓ $v is gone"
 done
 n=$($PSQL -c "SELECT count(*) FROM pg_roles WHERE rolname = 'am_corpus';")
 [ "$n" = "1" ] || fail "role am_corpus was not created"

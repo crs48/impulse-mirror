@@ -26,7 +26,7 @@ enum DigestFixtures {
         // the repetition pair.
         ("Structured", ["heavy-week", "light-week", "big-change",
                         "steady-week", "steady-week-2",
-                        "first-week", "thin-week", "chip-only-week"]),
+                        "first-week", "thin-week", "short-answers-week"]),
         // The injection defenses.
         ("Adversarial", ["absurd-week", "hostile-labels"]),
     ]

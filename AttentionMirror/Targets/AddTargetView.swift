@@ -18,7 +18,6 @@ struct AddTargetView: View {
     @State private var name = ""
     @State private var scheme = ""
     @State private var symbol = "app.dashed"
-    @State private var isSensitive = false
 
     /// A scheme we recognize for the typed name (the hard part of adding a custom app).
     private var suggestedScheme: String? {
@@ -78,12 +77,6 @@ struct AddTargetView: View {
                     }
                 }
 
-                Section {
-                    Toggle("Private / sensitive", isOn: $isSensitive)
-                } footer: {
-                    Text("Sensitive apps are locked with Face ID and are never shared or included in your archetype (0002).")
-                }
-
                 if !symbol.isEmpty {
                     Section("Preview") {
                         Label(name.isEmpty ? "App name" : name, systemImage: symbol)
@@ -113,7 +106,6 @@ struct AddTargetView: View {
             displayName: name.trimmingCharacters(in: .whitespaces),
             urlScheme: SchemeRegistry.normalize(scheme),
             sfSymbol: symbol.isEmpty ? "app.dashed" : symbol,
-            isSensitive: isSensitive,
             sortOrder: nextSortOrder
         )
         // 0052 — is this the user's first? The onboarding funnel's key step, and a

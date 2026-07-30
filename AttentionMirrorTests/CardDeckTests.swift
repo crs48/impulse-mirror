@@ -22,7 +22,7 @@ final class CardDeckTests: XCTestCase {
     func testFreeformWeekDealsTheFullDeck() throws {
         let digest = try DigestFixtures.load("freeform-week")
         let kinds = CardComposer.manifest(for: digest).map(\.kind)
-        XCTAssertEqual(kinds, [.essay, .topApp, .clock, .ownWords, .walkedAway, .archetype],
+        XCTAssertEqual(kinds, [.essay, .topApp, .clock, .ownWords, .archetype],
                        "a rich week earns every card, in deck order")
     }
 
@@ -34,10 +34,7 @@ final class CardDeckTests: XCTestCase {
             XCTAssertEqual(kinds.contains(.clock),
                            CardComposer.dominantHour(digest.hourHistogram) != nil, name)
             XCTAssertEqual(kinds.contains(.ownWords),
-                           digest.reflections?.isEmpty == false, name)
-            XCTAssertEqual(kinds.contains(.walkedAway),
-                           digest.totalReaches - digest.totalOpens >= CardComposer.walkedAwayFloor,
-                           name)
+                           !digest.loggedAnswers.isEmpty, name)
         }
     }
 
@@ -64,12 +61,6 @@ final class CardDeckTests: XCTestCase {
         XCTAssertEqual(CardComposer.archetype(for: try DigestFixtures.load("saga-week-3")),
                        .midnightScroller,
                        "the saga's latest-night week peaks at 10pm")
-
-        // Walk away often enough and the resistance rule fires first.
-        digest.apps = digest.apps.map { app in
-            var a = app; a.opens = 0; return a
-        }
-        XCTAssertEqual(CardComposer.archetype(for: digest), .doorTurner)
     }
 
     // MARK: - Template deck floor
@@ -201,17 +192,6 @@ final class CardDeckTests: XCTestCase {
         XCTAssertEqual(verdict.strayNumbers, ["2026"])
     }
 
-    func testDeckLintAllowsTheWalkedAwayCountEverywhere() async throws {
-        let digest = try DigestFixtures.load("freeform-week")
-        var (review, manifest) = try await templateDeckReview(digest)
-        let resisted = digest.totalReaches - digest.totalOpens
-        // The composer derived this number; the essay may quote it even though
-        // the digest's own numeral set never carried it.
-        review.headline = "You turned back \(resisted) times this week."
-        let verdict = ReviewLint.checkDeck(review, against: digest, manifest: manifest)
-        XCTAssertTrue(verdict.passed, "\(verdict)")
-    }
-
     func testDeckLintChecksEssaySlotAtEssayCap() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         var (review, manifest) = try await templateDeckReview(digest)
@@ -240,7 +220,7 @@ final class CardDeckTests: XCTestCase {
 
     func testDecodeReviewKeepsOneSlotPerKindAndDropsUnknowns() {
         let json = """
-        {"headline":"h","changed":[],"steady":[],"noticing":"n","paragraph":null,
+        {"headline":"h","changed":[],"steady":[],"noticing":"n",
          "cards":[
             {"kind":"essay","title":"a","caption":"b"},
             {"kind":"essay","title":"dupe","caption":"dropped"},
@@ -254,7 +234,7 @@ final class CardDeckTests: XCTestCase {
     }
 
     func testDecodeReviewWithoutDeckFieldsStillWorks() {
-        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n","paragraph":null}"#
+        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n"}"#
         let review = OpenRouterClient.decodeReview(json)
         XCTAssertNotNil(review)
         XCTAssertNil(review?.cards)

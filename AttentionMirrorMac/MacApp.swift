@@ -1,7 +1,6 @@
 #if os(macOS)
 import SwiftUI
 import SwiftData
-import UserNotifications
 
 /// The macOS entry point (0034). Same shared views and SwiftData store as iOS;
 /// what differs is the transport — `MacActivationObserver` (NSWorkspace) instead
@@ -10,7 +9,6 @@ import UserNotifications
 /// appears *over* the just-activated app without stealing its focus.
 @main
 struct AttentionMirrorMacApp: App {
-    @State private var checkInRouter = CheckInRouter.shared
     @State private var interception = MacInterception.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -19,11 +17,7 @@ struct AttentionMirrorMacApp: App {
             TargetsListView()
                 .frame(minWidth: 480, minHeight: 520)
                 .task { bootstrap() }
-                // The reflection itself presents in ReflectionPanel (never here);
-                // check-ins ride the main window.
-                .sheet(item: $checkInRouter.pending) { pending in
-                    CheckInView(item: pending.item) { checkInRouter.clear() }
-                }
+                // The reflection itself presents in ReflectionPanel (never here).
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -41,9 +35,18 @@ struct AttentionMirrorMacApp: App {
         }
     }
 
+    /// Process-level, not window-level (0054 review): this `.task` fires for
+    /// every "main" window instance, and a second window running the sweep
+    /// again would delete an export temp file out from under a share sheet
+    /// already open in the first.
+    @MainActor private static var didBootstrap = false
+
     @MainActor
     private func bootstrap() {
-        UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
+        guard !Self.didBootstrap else { return }
+        Self.didBootstrap = true
+
+        LegacyCleanup.run()   // 0054 — pre-0054 residue sweep
         // 0052 — MetricKit (now that the iOS-only guard is gone) plus the
         // operational and product streams. This matters more here than on iOS: a
         // Developer-ID Mac build gets no Xcode Organizer crash reports at all, so
@@ -54,7 +57,7 @@ struct AttentionMirrorMacApp: App {
         // macOS-only upgrade (0034): push a "rules changed" nudge to the running
         // extension whenever the app republishes — iOS can only be pulled from.
         WebRulesPublisher.onPublish = { MacExtensionMessenger.nudgeRulesChanged() }
-        WebIngest.run()               // 0033 — captures, visit slices, fresh rules
+        WebIngest.run()               // 0033 — captures, fresh rules
         WebRulesPublisher.publish()   // keep the (Mac) Safari extension's rules fresh
         MacReflectionPresenter.shared.start()
         MacInterception.shared.reconcile()

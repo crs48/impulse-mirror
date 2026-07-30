@@ -2,23 +2,22 @@ import Foundation
 import SwiftData
 
 /// One distinct attempt to use a tracked app — a cooldown-bounded *session*, not a raw
-/// tap (0045). Repeated foregrounds inside the same cooldown window don't create new
-/// reaches; they attach as `Open` children of the one reach.
+/// tap (0045, slimmed 0054). Repeated foregrounds inside the same cooldown window are
+/// the same reach; they are not recorded separately (whether a reach "opened" is not a
+/// metric this product tracks — 0054 removed the `Open` child model entirely).
 ///
-/// A reach and an open are orthogonal, and `intercepted` is a third independent axis.
-/// The three firing shapes map onto this cleanly:
+/// The firing shapes map onto this cleanly:
 ///
 /// - **interception** — we interposed the reflection screen (`intercepted == true`). A
-///   reach the instant it shows, whether or not the user writes anything. Becomes an
-///   *open* only if a later firing (their "proceed", or a switcher return) attaches an
-///   `Open`.
-/// - **cooldown** — the app opened inside the window a prior reach left; recorded as an
-///   `Open` on *that* reach, not as a new reach.
-/// - **paused** — the app slid open while globally paused, no screen (`intercepted ==
-///   false`): a reach that carries one coincident `Open`.
+///   reach the instant it shows, whether or not the user writes anything.
+/// - **cooldown** — the app opened inside the window a prior reach left; the same
+///   reach, nothing new recorded.
+/// - **paused** — the app slid open while globally paused, no screen
+///   (`intercepted == false`): still a reach.
 ///
 /// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
-/// Reflection text lives here and nowhere else (0045).
+/// Reflection text — the user's own words, the *reason* — lives here and nowhere
+/// else (0045). What we keep is exactly what we care about: reaches, reasons, times.
 @Model
 final class Reach {
     @Attribute(.unique) var id: UUID
@@ -28,22 +27,22 @@ final class Reach {
     var webTarget: WebTarget?
     var at: Date
     var surface: String            // "appIntent" | "safariExt" | "manual" | …
-    var intercepted: Bool          // did we show the reflection screen? false = slid through while paused
+    /// Did the reflection screen appear (true), or did the app slide open
+    /// silently while globally paused (false)? Deliberately dormant (0054,
+    /// Ananta): nothing reads it yet, but it is the only record of the
+    /// paused/slid-through distinction — a future report dimension ("N of
+    /// these slid by while you were paused").
+    var intercepted: Bool
     var reflection: String?        // the user's words (free-form); nil = skipped / not intercepted
     var inputMethod: String?       // "typed" | "spoken" | "mixed"; nil when there are no words
-    var isSensitive: Bool          // from the target; gates sharing/export of `reflection`
-    /// Every actual app-foreground event for this reach. Multiple when the app was
-    /// re-opened inside the cooldown window.
-    @Relationship(deleteRule: .cascade, inverse: \Open.reach) var opens: [Open] = []
 
     init(target: Target? = nil,
          webTarget: WebTarget? = nil,
          at: Date,
-         surface: String = "appIntent",
+         surface: String = Surface.appIntent.rawValue,
          intercepted: Bool,
          reflection: String? = nil,
-         inputMethod: String? = nil,
-         isSensitive: Bool = false) {
+         inputMethod: String? = nil) {
         self.id = UUID()
         self.target = target
         self.webTarget = webTarget
@@ -52,36 +51,45 @@ final class Reach {
         self.intercepted = intercepted
         self.reflection = reflection
         self.inputMethod = inputMethod
-        self.isSensitive = isSensitive
-        self.opens = []
     }
 }
 
-/// One actual app-foreground event, a child of the `Reach` (session) it belongs to
-/// (0045). Every open has a parent reach — to open the app you had to attempt it.
-@Model
-final class Open {
-    @Attribute(.unique) var id: UUID
-    var at: Date
-    var reach: Reach?
 
-    init(at: Date) {
-        self.id = UUID()
-        self.at = at
-    }
+/// Every surface that can start a reach — the closed provenance vocabulary,
+/// typed at last (0054). Raw values are the historical strings, so existing
+/// rows read back losslessly. Storage stays a `String` (a stored-type change
+/// would be a needless migration); writers go through `.rawValue` and readers
+/// through `Reach.surfaceKind`.
+enum Surface: String, CaseIterable {
+    case appIntent          // the per-app Shortcuts automation
+    case appIntentAllApps   // the all-apps automation (asks which app)
+    case safariExt          // the Safari extension's interstitial
+    case deepLink           // attentionmirror:// deep link
+    case macAppOpen         // macOS activation observer
+    /// A reflection the user started deliberately from the mirror (0035):
+    /// journaling, not a reach for the app — never counted (0054). The
+    /// counting rule lives in `MirrorStats.reaches`.
+    case manual
+    case onboardingDemo     // the onboarding walkthrough's fake intercept
+    case preview            // DEBUG launch-argument preview
+    case demoSeed           // DEBUG seeded screenshot data
 }
 
-/// `Reach.surface` values that carry semantics beyond provenance.
-enum Surface {
-    /// A reflection the user started deliberately from the mirror (0035): journaling,
-    /// not a reach for the app. It counts as a reach only if it ended in an open (they
-    /// continued on). The counting rule lives in `MirrorStats.reaches`.
-    static let manual = "manual"
+/// `Reach.inputMethod` — provenance of the words. Deliberately kept (0054,
+/// Ananta): exported today, and destined for the report digest as a
+/// LOW-PRIORITY hint — dictated text has a different error profile than typed
+/// (homophones, run-ons), and telling the model which it was licenses reading
+/// through transcription garble instead of quoting it literally.
+enum InputMethod: String, CaseIterable {
+    case typed              // keyboard only
+    case spoken             // recorded + transcribed, no manual edits
+    case mixed              // both: typed and spoken contributed
 }
 
-/// `Reach.inputMethod` — provenance of the words, for later analysis.
-enum InputMethod {
-    static let typed = "typed"       // keyboard only
-    static let spoken = "spoken"     // recorded + transcribed, no manual edits
-    static let mixed = "mixed"       // both: typed and spoken contributed
+extension Reach {
+    /// The typed surface, when the stored string is a known one. Optional on
+    /// purpose: an old export or store may carry a string this build no longer
+    /// writes, and that must degrade, not trap.
+    var surfaceKind: Surface? { Surface(rawValue: surface) }
+    var inputKind: InputMethod? { inputMethod.flatMap(InputMethod.init(rawValue:)) }
 }

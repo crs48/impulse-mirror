@@ -77,7 +77,7 @@ enum ReviewLint {
         var everything = review.allText
 
         // Every numeral the manifest itself vouches for (the composer computed
-        // them in Swift — e.g. the walked-away count, which is a legitimate
+        // them in Swift — numbers the composer derived, which are legitimate
         // derived fact the digest set alone doesn't carry). Quotable anywhere
         // in the deck, prose fields included.
         let quoteAllowed = digest.allNumerals.union(
@@ -107,7 +107,7 @@ enum ReviewLint {
             let allowed: Set<String>
             switch entry.kind {
             case .essay, .ownWords, .archetype: allowed = quoteAllowed
-            case .topApp, .clock, .walkedAway: allowed = entry.allowedNumerals(in: digest)
+            case .topApp, .clock: allowed = entry.allowedNumerals(in: digest)
             }
             v.strayNumbers += slotText.numerals.filter { !allowed.contains($0) }
         }

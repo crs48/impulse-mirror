@@ -1,42 +1,36 @@
 import Foundation
 import SwiftData
-import UserNotifications
 import Observation
 
-/// The SwiftData reach row, named unambiguously.
-///
-/// `WeeklyReviewCoordinator.Attempt` (the generation outcome) used to shadow the
-/// old top-level `Attempt` @Model inside the enum's scope; post-0045 the model is
-/// `Reach`, which doesn't collide, but the alias keeps the call sites explicit
-/// about which "reach" they mean.
-private typealias ReachRow = Reach
-
-/// The weekly close-out (0045, rescheduled by 0050). A week closes Sunday at
-/// 18:00 local. Several opportunistic wake sources race to generate the closed
-/// week — the background pre-warm (`BackgroundReviewTask`), the next
-/// app-foreground, and a tapped notification — and whichever wins **announces**
-/// the result, so the banner carries the real headline instead of a promise.
-///
-/// iOS has no cron, so nothing here is a schedule. `scheduleBackstop()` keeps a
-/// repeating Sunday-19:00 notification as the floor: if no wake source ran, the
-/// backstop fires with deliberately weak copy and generation happens on the tap,
-/// exactly as it did before 0050. Success cancels it.
+/// The weekly close-out (0045, rescheduled by 0050, denotified by 0054). A week
+/// closes Sunday at 18:00 local. Opportunistic wake sources race to generate the
+/// closed week — the background pre-warm (`BackgroundReviewTask`) and the next
+/// app-foreground — and the home screen's review row (with its unviewed dot) is
+/// how the result is discovered. There are no notifications: 0054 removed the
+/// announce/backstop layer along with the permission ask that never shipped.
 ///
 /// Today's writer is the TemplateWriter with deck slots: deterministic, offline,
 /// nothing leaves the device. The AI writers slot in behind the same
 /// `ReviewWriter` parameter once 0043/0044's entitlement path ships.
 enum WeeklyReviewCoordinator {
     static let closeHour = 18       // Sunday 6pm: the week is over
-    static let notifyHour = 19      // Sunday 7pm: the backstop's hour
     /// How long past the close we keep retrying a failed generation before
     /// falling to the offline floor (0050). ~Monday 09:00 local: late enough
     /// that a flaky Sunday evening gets several more chances, early enough that
     /// the review is waiting when the week starts.
     static let deadlineHours = 15
-    /// The repeating Sunday notification's identifier. Stable, so re-adding
-    /// replaces it instead of stacking — and so `announce` can cancel it.
-    static let backstopId = "weekly-review"
-    private static let consideredKey = "wrapped.lastConsideredWeek"
+    /// Weeks already considered, as `["2026-07-26", …]`. Plural since 0055: a
+    /// single "last considered week" could only ever describe one close, so any
+    /// week you did not open the app during was skipped and could never be
+    /// picked up again. (The pre-0055 single-string key is swept by
+    /// `LegacyCleanup`; the worst it costs is one below-floor week re-examined
+    /// once and re-latched.)
+    static let consideredKey = "wrapped.consideredWeeks"
+
+    /// How far back a returning user's missed weeks are written. Bounded on
+    /// purpose: coming back after a year should not mint fifty two reviews, and
+    /// a month of silence is the realistic case worth covering.
+    static let backfillWeeks = 4
 
     /// The most recent Sunday-18:00 at or before `now`, or nil if the
     /// calendar is being unreasonable.
@@ -50,6 +44,21 @@ enum WeeklyReviewCoordinator {
             if let close = calendar.date(from: comps), close <= now { return close }
         }
         return nil
+    }
+
+    /// The closes that could still be owed a review, **oldest first** — the most
+    /// recent one plus the `backfillWeeks - 1` before it.
+    ///
+    /// Oldest first matters: each week's `lastHeadline` reads the review of the
+    /// week before it, so backfilling forwards gives a returning user the same
+    /// continuity they would have had by opening the app every Sunday.
+    static func owedCloses(now: Date = Date(),
+                           weeks: Int = backfillWeeks,
+                           calendar: Calendar = .current) -> [Date] {
+        guard let latest = lastClose(now: now, calendar: calendar) else { return [] }
+        return (0..<max(1, weeks))
+            .compactMap { calendar.date(byAdding: .day, value: -7 * $0, to: latest) }
+            .reversed()
     }
 
     /// The next Sunday-18:00 strictly after `now` — what the background
@@ -68,12 +77,12 @@ enum WeeklyReviewCoordinator {
 
     // MARK: - Generation
 
-    /// What one generation attempt concluded. The distinction that matters is
+    /// What one generation run concluded. The distinction that matters is
     /// `silent` vs `retry`: a below-floor week is a **terminal** correct answer
     /// and latches, while a transport failure must leave the week open so the
     /// next wake source tries again (0050 — the pre-0050 code latched both and
     /// permanently lost a week to one offline moment).
-    enum Attempt: Equatable {
+    enum GenerationOutcome: Equatable {
         case produced(WeeklyReview, writer: String)
         case silent
         case retry
@@ -81,10 +90,10 @@ enum WeeklyReviewCoordinator {
 
     /// The retry-and-fallback policy for an already-built digest. Free of
     /// SwiftData and the store singleton so every failure edge is unit testable.
-    static func attempt(digest: WeeklyDigest,
-                        close: Date,
-                        now: Date,
-                        writer: ReviewWriter) async -> Attempt {
+    static func generate(digest: WeeklyDigest,
+                         close: Date,
+                         now: Date,
+                         writer: ReviewWriter) async -> GenerationOutcome {
         do {
             return .produced(try await writer.write(digest), writer: writer.name)
         } catch ReviewError.belowEvidenceFloor {
@@ -102,8 +111,8 @@ enum WeeklyReviewCoordinator {
     }
 
     /// Generate the closed week's review if it hasn't been produced yet.
-    /// Returns the stored review when one was written — the caller passes that
-    /// to `announce`. A below-floor week produces nothing, and that is the
+    /// Returns the stored review when one was written. A below-floor week
+    /// produces nothing, and that is the
     /// correct output (0038); the week latches so it isn't re-examined on every
     /// foreground. A *failed* week does not latch.
     @MainActor
@@ -114,10 +123,33 @@ enum WeeklyReviewCoordinator {
                               store: ReviewStore = .shared,
                               defaults: UserDefaults = .standard,
                               consent: TelemetryConsent = .shared) async -> StoredReview? {
-        guard let close = lastClose(now: now) else { return nil }
+        // Every close that could still be owed a review, oldest first (0055).
+        // Before this, only the most recent close was ever examined, so a week
+        // you did not open the app during was skipped permanently — the reaches
+        // survived, but no review was ever written for them and nothing said so.
+        var newest: StoredReview?
+        for close in owedCloses(now: now) {
+            if let stored = await generateWeek(close: close, ctx: ctx, now: now,
+                                               writer: writer, store: store,
+                                               defaults: defaults, consent: consent) {
+                newest = stored
+            }
+        }
+        return newest
+    }
+
+    /// One week, start to finish. Returns the stored review when it wrote one.
+    @MainActor
+    private static func generateWeek(close: Date,
+                                     ctx: ModelContext,
+                                     now: Date,
+                                     writer: ReviewWriter,
+                                     store: ReviewStore,
+                                     defaults: UserDefaults,
+                                     consent: TelemetryConsent) async -> StoredReview? {
         let weekEnding = dayString(close)
-        guard store.review(for: weekEnding) == nil,
-              defaults.string(forKey: consideredKey) != weekEnding,
+        guard !store.weekExists(weekEnding),
+              !considered(weekEnding, defaults),
               !inFlight.contains(weekEnding)
         else { return nil }
         inFlight.insert(weekEnding)
@@ -140,7 +172,7 @@ enum WeeklyReviewCoordinator {
         }
         digest.lastHeadline = store.headlineBefore(weekEnding)   // 0042's guard, wired
 
-        switch await attempt(digest: digest, close: close, now: now, writer: writer) {
+        switch await generate(digest: digest, close: close, now: now, writer: writer) {
         case .retry:
             return nil                      // latch untouched — the next wake retries
         case .silent:
@@ -177,13 +209,41 @@ enum WeeklyReviewCoordinator {
         }
     }
 
+    /// Has this week already been settled — written, or correctly found to have
+    /// nothing to say?
+    static func considered(_ weekEnding: String,
+                           _ defaults: UserDefaults = .standard) -> Bool {
+        (defaults.stringArray(forKey: consideredKey) ?? []).contains(weekEnding)
+    }
+
+    /// Settle a week from outside the generation path — the upgrade sweep reads
+    /// the pre-0055 singular key across with this.
+    static func markConsidered(_ weekEnding: String, _ defaults: UserDefaults = .standard) {
+        latch(weekEnding, defaults)
+    }
+
+    /// Settle a week. Kept to the backfill window plus a little slack: the list
+    /// only has to outlive the weeks `owedCloses` still examines, and an
+    /// unbounded array would grow for the life of the install.
     private static func latch(_ weekEnding: String, _ defaults: UserDefaults) {
-        defaults.set(weekEnding, forKey: consideredKey)
+        var weeks = defaults.stringArray(forKey: consideredKey) ?? []
+        guard !weeks.contains(weekEnding) else { return }
+        weeks.append(weekEnding)
+        weeks.sort(by: >)                      // newest first
+        defaults.set(Array(weeks.prefix(backfillWeeks + 2)), forKey: consideredKey)
+    }
+
+    /// Forget one week, so it can be generated again — used when its stored
+    /// review is purged as a pre-0054 artifact (`ReviewStore.load`).
+    static func unlatch(_ weekEnding: String, _ defaults: UserDefaults = .standard) {
+        let weeks = (defaults.stringArray(forKey: consideredKey) ?? [])
+            .filter { $0 != weekEnding }
+        defaults.set(weeks, forKey: consideredKey)
     }
 
     /// Hand the closed week's reaches to the research contribution (0052).
     ///
-    /// Fetches the attempts directly rather than reading them off the digest: the
+    /// Fetches the reaches directly rather than reading them off the digest: the
     /// digest carries *rendered prose* (`reachLog` rows, reflection transcripts),
     /// and the payload must be built from typed rows so no rendered string can
     /// reach it. Consent, redaction, and the once-per-week latch all live in
@@ -195,14 +255,14 @@ enum WeeklyReviewCoordinator {
                                               consent: TelemetryConsent) async {
         guard consent.isEnabled(.research) else { return }
         let weekStart = Calendar.current.date(byAdding: .day, value: -7, to: close)!
-        let attempts: [ReachRow]
+        let reaches: [Reach]
         do {
-            attempts = try ctx.fetch(FetchDescriptor<ReachRow>())
+            reaches = try ctx.fetch(FetchDescriptor<Reach>())
         } catch {
             FailureLog.shared.record(.dataFetchThrew, detail: "research")
             return
         }
-        let week = attempts.filter { $0.at >= weekStart && $0.at < close }
+        let week = reaches.filter { $0.at >= weekStart && $0.at < close }
         await ResearchContribution.submitIfConsented(
             reaches: week, week: ResearchPayload.isoWeek(close),
             consent: consent, defaults: defaults)
@@ -245,115 +305,6 @@ enum WeeklyReviewCoordinator {
     }
     #endif
 
-    // MARK: - Announcing
-
-    /// What to say about a freshly generated review, and when — pure, so the
-    /// rule is testable without a notification center (0050).
-    ///
-    /// Nothing generated means nothing to say: a below-floor week stays silent.
-    /// Quiet hours don't cancel the announcement, they **delay** it, because the
-    /// pre-warm's natural window is overnight-and-charging and a 3am buzz is not
-    /// the experience this feature is for.
-    static func announcement(for stored: StoredReview?,
-                             now: Date = Date()) -> (body: String, at: Date?)? {
-        guard let stored else { return nil }
-        let body = stored.review.headline.isEmpty
-            ? "Reaches counted, threads found, cards dealt."
-            : stored.review.headline
-        return (body, QuietHours.isQuiet(now) ? QuietHours.end(after: now) : nil)
-    }
-
-    static let announceTitle = "Your week is ready"
-
-    /// Whether re-adding the repeating backstop is safe right now (0050).
-    ///
-    /// False only inside one narrow window: the closed week already has a
-    /// review — so `announce` cancelled the backstop and posted the real
-    /// banner — but today's 19:00 has not passed yet. Re-adding a repeating
-    /// Sunday-19:00 trigger at 18:15 fires it again at 19:00 the same evening,
-    /// a weaker duplicate 45 minutes behind the real thing. Once 19:00 is past,
-    /// the next occurrence is a week out and arming is right again.
-    static func shouldArmBackstop(now: Date,
-                                  hasReviewForLastClose: Bool,
-                                  calendar: Calendar = .current) -> Bool {
-        guard hasReviewForLastClose,
-              let close = lastClose(now: now, calendar: calendar)
-        else { return true }
-        var comps = calendar.dateComponents([.year, .month, .day], from: close)
-        comps.hour = notifyHour
-        guard let fires = calendar.date(from: comps) else { return true }
-        return now >= fires
-    }
-
-    /// The notification as an **output** of generation (0050): cancel the
-    /// backstop so it can't contradict us, then — if there is something to
-    /// show — post a banner carrying the review's own headline.
-    static func announce(_ stored: StoredReview?,
-                         now: Date = Date(),
-                         center: UNUserNotificationCenter = .current()) async {
-        guard let stored,
-              let (body, at) = announcement(for: stored, now: now),
-              await center.notificationSettings().authorizationStatus == .authorized
-        else { return }
-        // Cancel only when we actually have something to say. Cancelling on an
-        // empty result would drop the floor for a user who never foregrounds
-        // again — the backstop is the one notification that survives that.
-        center.removePendingNotificationRequests(withIdentifiers: [backstopId])
-
-        let content = UNMutableNotificationContent()
-        content.title = announceTitle
-        content.body = body                     // verbatim digest facts
-        // The week, so a tap opens *that* review rather than whatever is latest
-        // (0042's history layer will have more than one).
-        content.userInfo = ["weeklyReview": true, "weekEnding": stored.weekEnding]
-
-        // A nil trigger delivers immediately, which is the whole point: the
-        // review is already on disk by the time this lands.
-        let trigger = at.map {
-            UNTimeIntervalNotificationTrigger(
-                timeInterval: max(1, $0.timeIntervalSince(now)), repeats: false)
-        }
-        try? await center.add(UNNotificationRequest(
-            identifier: "weekly-review-\(stored.weekEnding)",
-            content: content, trigger: trigger))
-    }
-
-    /// The backstop: a repeating Sunday-evening notification for the case where
-    /// no wake source ran. Registered whenever the app is already authorized for
-    /// notifications (the check-ins flow owns the permission ask); replaces
-    /// itself by identifier, so it never stacks.
-    ///
-    /// Its copy claims **nothing about content**, because at scheduling time we
-    /// do not know whether the coming week will have a review — that is what
-    /// `announce` is for.
-    ///
-    /// Repeating, so a user who opens the app once keeps getting a Sunday nudge
-    /// forever. The cost of `repeats: true` is that a repeating trigger cannot
-    /// skip a single occurrence, so `shouldArmBackstop` holds it back inside the
-    /// window where re-arming would double up on a review already announced.
-    static func scheduleBackstop(now: Date = Date()) async {
-        let center = UNUserNotificationCenter.current()
-        let announced = await MainActor.run {
-            lastClose(now: now).map { ReviewStore.shared.review(for: dayString($0)) != nil }
-                ?? false
-        }
-        guard await center.notificationSettings().authorizationStatus == .authorized,
-              shouldArmBackstop(now: now, hasReviewForLastClose: announced)
-        else { return }
-
-        let content = UNMutableNotificationContent()
-        content.title = announceTitle
-        content.body = "Come see the mirror."
-        content.userInfo = ["weeklyReview": true]
-
-        var comps = DateComponents()
-        comps.weekday = 1          // Sunday
-        comps.hour = notifyHour
-        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
-        let request = UNNotificationRequest(identifier: backstopId,
-                                            content: content, trigger: trigger)
-        try? await center.add(request)
-    }
 
     private static func dayString(_ date: Date) -> String {
         let df = DateFormatter()
@@ -362,8 +313,7 @@ enum WeeklyReviewCoordinator {
     }
 }
 
-/// Routes a review into the wrapped cover: from the home entry point, or from
-/// a tapped Sunday notification.
+/// Routes a review into the wrapped cover from the home entry point.
 @MainActor
 @Observable
 final class WrappedReviewRouter {
@@ -375,22 +325,11 @@ final class WrappedReviewRouter {
     var startCard: CardKind?
 
     func present(_ review: StoredReview, startAt: CardKind? = nil) {
-        ReviewStore.shared.markViewed(review.weekEnding)
         startCard = startAt
         presented = review
-        // 0052 — "is the weekly review ever actually opened?" is the product
-        // question 0045 could not answer. A count, with no week attached.
-        UsageAnalytics.shared.send(.weeklyReviewOpened)
-    }
-
-    /// The week a notification named, falling back to the newest stored review
-    /// (the backstop carries no week, and 0042's history will have several).
-    func present(weekEnding: String?) {
-        if let weekEnding, let stored = ReviewStore.shared.review(for: weekEnding) {
-            present(stored)
-        } else {
-            presentLatest()
-        }
+        // markViewed + the opened-analytics event moved into WrappedReviewView
+        // (0054 review, pass 2): firing them here spent the unread dot and
+        // counted a "view" before the app lock had admitted anyone.
     }
 
     func presentLatest() {

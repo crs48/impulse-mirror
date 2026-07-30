@@ -8,10 +8,9 @@ import Foundation
 /// `openAppWhenRun = true` used to foreground the app before any check ran, so the
 /// loop was unbreakable from inside the app.)
 ///
-/// A fire swallowed here still *counts*: the intents log it as a silent `cooldown`
-/// open (see `SilentOpen`), because nothing interposed and the app really opened.
-/// `SilentOpen` records it only if it resolves a real interception (0044), so this
-/// guard gates the surface while the linking decides the counting.
+/// A fire swallowed here is the same reach re-firing (0044); nothing new is
+/// recorded for it (0054 — whether a reach opened is not a metric we track), so
+/// this guard purely gates the surface.
 ///
 /// Backed by `UserDefaults` rather than in-memory state so it survives the
 /// background / cold launches the App Intent may run in. The intent and the app
@@ -38,4 +37,8 @@ enum RetriggerGuard {
 
     /// Stamp only the any-window (used when no specific app is known).
     static func stampAny(at: Date = Date()) { stamps.stampAny(at: at) }
+
+    /// Housekeeping for an untracked target (0054): its per-app stamp key would
+    /// otherwise sit in UserDefaults forever.
+    static func forget(_ id: UUID) { stamps.forget(id) }
 }

@@ -99,12 +99,11 @@ targets:
         # No custom crypto — answers TestFlight's export-compliance question up
         # front so every build doesn't prompt for it.
         ITSAppUsesNonExemptEncryption: false
-        NSSupportsLiveActivities: true
         # 0050 — the weekly review's background pre-warm. `processing` buys
-        # minutes for the model call, `fetch` is the cheap second chance.
-        # Neither is the schedule: the Sunday-19:00 backstop notification and
-        # generate-on-foreground remain the floor if iOS never runs the task.
-        # iOS only — the Mac target keeps generate-on-foreground.
+        # minutes for the generation, `fetch` is the cheap second chance.
+        # Neither is the schedule: generate-on-foreground remains the floor if
+        # iOS never runs the task. iOS only — the Mac target keeps
+        # generate-on-foreground.
         UIBackgroundModes:
           - processing
           - fetch
@@ -113,13 +112,9 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.attentionmirror.review.weekly.processing
           - com.attentionmirror.review.weekly.refresh
-        NSFaceIDUsageDescription: Attention Mirror uses Face ID to keep sensitive reflections private.
+        NSFaceIDUsageDescription: Attention Mirror uses Face ID to lock your mirrors, journal, and weekly review when you turn the lock on.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
-        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
-        NSHealthUpdateUsageDescription: Attention Mirror can optionally save your mood-meter answers to Apple Health as State of Mind — only if you turn it on.
-        # Required by App Store validation whenever HealthKit is referenced, even
-        # though the app never reads Health data (write-only State of Mind).
-        NSHealthShareUsageDescription: Attention Mirror does not read your Health data. iOS requires this notice because the app can save State of Mind entries you choose to log.
+        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app
@@ -179,7 +174,7 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
 
   # 0033 — the Safari Web Extension: content-script interstitial on tracked
-  # sites, grace passes, visit slices. The JS in Resources/ is copied flat into
+  # sites and grace passes. The JS in Resources/ is copied flat into
   # the appex root (where Safari expects manifest.json); the handler shares the
   # SwiftData-free Web/ plumbing with the app.
   AttentionMirrorWebExt:
@@ -196,7 +191,6 @@ targets:
       - path: AttentionMirror/Web/WebMatchScope.swift
       - path: AttentionMirror/Web/WebGrace.swift
       - path: AttentionMirror/Web/WebCaptureInbox.swift
-      - path: AttentionMirror/Web/WebVisitOutbox.swift
       - path: AttentionMirror/Web/WebExtensionVerification.swift
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:
@@ -266,7 +260,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
-        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your audio diary entries on-device so you can search them.
+        NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         CFBundleURLTypes:
           - CFBundleURLName: com.attentionmirror.app
             CFBundleURLSchemes:
@@ -290,7 +284,6 @@ targets:
       - path: AttentionMirror/Web/WebMatchScope.swift
       - path: AttentionMirror/Web/WebGrace.swift
       - path: AttentionMirror/Web/WebCaptureInbox.swift
-      - path: AttentionMirror/Web/WebVisitOutbox.swift
       - path: AttentionMirror/Web/WebExtensionVerification.swift
       - path: AttentionMirror/Web/WebBridgeCore.swift
     settings:

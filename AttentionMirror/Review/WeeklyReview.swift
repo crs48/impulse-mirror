@@ -8,11 +8,7 @@ struct WeeklyReview: Codable, Equatable {
     var headline: String       // one sentence, the week in a glance
     var changed: [String]      // up to 3 observations that differ from the prior week
     var steady: [String]       // up to 3 that held
-    var noticing: String       // one sentence, the most interesting single finding
-    /// The sections-vs-paragraph A/B (0040): when the lab asks for paragraph
-    /// mode, the model writes here and leaves the arrays empty. Nullable in the
-    /// schema so strict structured output accepts both shapes.
-    var paragraph: String?
+    var noticing: String       // one sentence, the clearest thread in the week
 
     // 0045 — the wrapped-deck slots, additive so stored reviews and lab
     // comparisons stay stable across prompt versions. Absent outside deck mode.
@@ -27,11 +23,11 @@ struct WeeklyReview: Codable, Equatable {
     /// linted per slot (ReviewLint.checkDeck), not through this blob — the
     /// 230-word prose cap would misfire on a full deck.
     var allText: String {
-        ([headline] + changed + steady + [noticing] + [paragraph ?? ""])
+        ([headline] + changed + steady + [noticing])
             .filter { !$0.isEmpty }
             .joined(separator: " ")
     }
 
     static let empty = WeeklyReview(headline: "", changed: [], steady: [],
-                                    noticing: "", paragraph: nil)
+                                    noticing: "")
 }

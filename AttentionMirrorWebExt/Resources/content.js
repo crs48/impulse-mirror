@@ -1,4 +1,4 @@
-// Attention Mirror — content script (0033).
+// Attention Mirror — content script (0033, slimmed 0054: no time-on-site).
 //
 // Injected at document_start on granted sites. Interception lives HERE (not in
 // webNavigation listeners) because on iOS the background context is usually
@@ -6,19 +6,14 @@
 //
 //   match rule → grace check (local, then native) → interstitial
 //     "Reflect in Attention Mirror" → deep link (the user tap iOS requires)
-//     "Proceed" → grant pass, reveal page, start the visible-time clock
+//     "Proceed" → grant pass, reveal page
 //     "Put it down" → bounce-stamp and back out
-//
-// Duration: accumulated visible seconds, flushed on visibilitychange→hidden,
-// pagehide, and a 30s heartbeat — iOS never reliably delivers a close event,
-// so the last flush IS the close. Sensitive rules never start the clock.
 
 (() => {
   "use strict";
   if (window.top !== window) return; // frames don't prompt or count
 
   const now = () => Date.now() / 1000;
-  const TAB = `${now().toFixed(0)}-${Math.random().toString(36).slice(2, 10)}`;
 
   const host = location.hostname.replace(/^www\./, "").toLowerCase();
   const path = location.pathname;
@@ -62,38 +57,6 @@
   // Background may be dead mid-flight; a failed relay must never break the page.
   function native(message) {
     return browser.runtime.sendMessage(message).catch(() => null);
-  }
-
-  // ---------------------------------------------------------------- clock --
-
-  let clockRule = null;
-  let visibleSince = null;
-  let flushedOfCurrentStretch = 0;
-
-  function flush(kind) {
-    if (!clockRule || visibleSince == null) return;
-    const secs = now() - visibleSince - flushedOfCurrentStretch;
-    if (secs < 1) return;
-    flushedOfCurrentStretch += secs;
-    native({ kind: "slice", ruleId: clockRule.id, secs, at: now(), tab: TAB, sliceKind: kind });
-  }
-
-  function startClock(rule) {
-    if (rule.sensitive || clockRule) return; // sensitive sites are never measured
-    clockRule = rule;
-    visibleSince = document.hidden ? null : now();
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        flush("hidden");
-        visibleSince = null;
-        flushedOfCurrentStretch = 0;
-      } else {
-        visibleSince = now();
-        flushedOfCurrentStretch = 0;
-      }
-    });
-    window.addEventListener("pagehide", () => flush("pagehide"));
-    setInterval(() => flush("heartbeat"), 30_000); // cap loss at ~30s
   }
 
   // ---------------------------------------------------------- interstitial --
@@ -147,7 +110,6 @@
       await grantLocalPass(rule);
       native({ kind: "proceed", ruleId: rule.id, passMinutes: rule.passMinutes || 10 });
       removeOverlay();
-      startClock(rule);
     });
     root.querySelector(".putdown").addEventListener("click", async () => {
       await stampLocalBounce(rule);
@@ -167,7 +129,6 @@
       if (reply && typeof reply.passUntil === "number" && reply.passUntil > now()) {
         await grantLocalPass(rule);
         removeOverlay();
-        startClock(rule);
       }
     });
   }
@@ -195,16 +156,12 @@
     }
     if (!rule) return;
 
-    if (await localGrace(rule.id)) {
-      startClock(rule);
-      return;
-    }
+    if (await localGrace(rule.id)) return;
     // The app (or another tab/device moment) may have granted a pass the local
     // copy hasn't seen — one native round trip before interrupting.
     const reply = await native({ kind: "checkPass", ruleId: rule.id });
     if (reply && typeof reply.passUntil === "number" && reply.passUntil > now()) {
       await grantLocalPass(rule);
-      startClock(rule);
       return;
     }
     showInterstitial(rule);

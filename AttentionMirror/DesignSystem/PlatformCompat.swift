@@ -134,17 +134,3 @@ extension Color {
         #endif
     }
 }
-
-/// Where "open the system settings for this app" lives per platform (0034) —
-/// replaces the app's one former `import UIKit` (`UIApplication.openSettingsURLString`).
-enum SystemSettingsLink {
-    /// A URL that opens this app's notification settings (iOS: the app's
-    /// settings page; macOS: the Notifications pane of System Settings).
-    static var notificationSettingsURL: URL? {
-        #if os(iOS)
-        return URL(string: UIApplication.openSettingsURLString)
-        #else
-        return URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
-        #endif
-    }
-}

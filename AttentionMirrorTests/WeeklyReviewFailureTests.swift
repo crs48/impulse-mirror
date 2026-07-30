@@ -25,7 +25,6 @@ final class WeeklyReviewFailureTests: XCTestCase {
         super.tearDown()
     }
 
-    private static let latchKey = "wrapped.lastConsideredWeek"
 
     // MARK: - "Correctly nothing" is terminal
 
@@ -41,8 +40,8 @@ final class WeeklyReviewFailureTests: XCTestCase {
             defaults: defaults, consent: TelemetryConsent(defaults: defaults))
 
         XCTAssertNil(produced)
-        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19",
-                       "an empty week is terminal — it must not be reconsidered")
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+                      "an empty week is terminal — it must not be reconsidered")
     }
 
     /// Below the evidence floor is also correct output (0038), and also terminal.
@@ -57,7 +56,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
             defaults: defaults, consent: TelemetryConsent(defaults: defaults))
 
         XCTAssertNil(produced)
-        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19")
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
     }
 
     // MARK: - "Broken" is retryable
@@ -81,7 +80,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
             defaults: defaults, consent: TelemetryConsent(defaults: defaults))
 
         XCTAssertNil(produced, "the write failed, so nothing was produced")
-        XCTAssertNil(defaults.string(forKey: Self.latchKey),
+        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
                      "a generated-but-unsaved review must leave the week open to retry")
         XCTAssertTrue(FailureLog.shared.records.contains { $0.code == .reviewSaveThrew },
                       "and it must be knowable afterwards")
@@ -100,7 +99,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
             ctx: ctx, now: date("2026-07-22 09:00"),
             store: ReviewStore(directory: blocker.appendingPathComponent("weeks")),
             defaults: defaults, consent: TelemetryConsent(defaults: defaults))
-        XCTAssertNil(defaults.string(forKey: Self.latchKey))
+        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
 
         // Same week, a store that works.
         let produced = await WeeklyReviewCoordinator.generateIfDue(
@@ -108,7 +107,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
             defaults: defaults, consent: TelemetryConsent(defaults: defaults))
 
         XCTAssertNotNil(produced, "the week was still open, so the retry wrote it")
-        XCTAssertEqual(defaults.string(forKey: Self.latchKey), "2026-07-19")
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
     }
 
     /// A writer that throws leaves the week open (0050's behaviour, pinned here so
@@ -124,8 +123,123 @@ final class WeeklyReviewFailureTests: XCTestCase {
             consent: TelemetryConsent(defaults: defaults))
 
         XCTAssertNil(produced)
-        XCTAssertNil(defaults.string(forKey: Self.latchKey),
-                     "a transport failure inside the deadline must not spend the week")
+        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+                       "a transport failure inside the deadline must not spend the week")
+    }
+
+    // MARK: - The weeks you were away (0055)
+
+    /// The bug this fixes: only the most recent close was ever examined, so a
+    /// week you did not open the app during was skipped and could never be
+    /// picked up again. The reaches survived; no review was ever written for
+    /// them, and nothing said so.
+    @MainActor
+    func testWeeksMissedWhileAwayAreWrittenOnReturn() async throws {
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        // Three weeks of real reaches, ending Sun 2026-07-05, -12 and -19.
+        for close in ["2026-07-05 18:00", "2026-07-12 18:00", "2026-07-19 18:00"] {
+            let end = date(close)
+            for i in 1...14 {
+                ctx.insert(Reach(target: target,
+                                 at: end.addingTimeInterval(-Double(i) * 3_600),
+                                 surface: Surface.appIntent.rawValue, intercepted: true,
+                                 reflection: "week of \(close)"))
+            }
+        }
+        try ctx.save()
+
+        // The user opens the app once, on the Wednesday after the third close.
+        let newest = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        XCTAssertEqual(newest?.weekEnding, "2026-07-19",
+                       "the most recent week is what surfaces")
+        XCTAssertEqual(store.reviews.map(\.weekEnding),
+                       ["2026-07-19", "2026-07-12", "2026-07-05"],
+                       "and the weeks they were away were written too, not skipped")
+    }
+
+    /// Backfill is bounded: coming back after a long absence should not mint a
+    /// review for every week since the install.
+    @MainActor
+    func testBackfillIsBoundedToTheWindow() {
+        // The literal, not `backfillWeeks` on both sides: widening the window is
+        // a decision about how many reviews a returning user is handed, and it
+        // should have to come here and say so.
+        let closes = WeeklyReviewCoordinator.owedCloses(now: date("2026-07-22 09:00"))
+        XCTAssertEqual(closes.count, 4, "four weeks back, about a month")
+        XCTAssertEqual(closes.map { self.dayString($0) },
+                       ["2026-06-28", "2026-07-05", "2026-07-12", "2026-07-19"],
+                       "consecutive Sundays, oldest first")
+    }
+
+    /// EVERY week in the window is settled, not just the newest — the reason the
+    /// latch had to become a list. A single "last considered week" would record
+    /// only 2026-07-19 here, and the three quiet weeks would be re-examined on
+    /// every launch forever.
+    @MainActor
+    func testEveryWeekInTheWindowIsSettledNotJustTheNewest() async throws {
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        // Only the newest week has reaches; the three before it are genuinely
+        // empty, which is the case a single-string latch cannot represent.
+        let end = date("2026-07-19 18:00")
+        for i in 1...14 {
+            ctx.insert(Reach(target: target, at: end.addingTimeInterval(-Double(i) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        try ctx.save()
+
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+
+        for week in ["2026-06-28", "2026-07-05", "2026-07-12", "2026-07-19"] {
+            XCTAssertTrue(WeeklyReviewCoordinator.considered(week, defaults),
+                          "\(week) must be settled, not reconsidered every launch")
+        }
+    }
+
+    /// A week already written is never rewritten, and a week already settled is
+    /// never re-derived — checked by watching the store, and by proving the
+    /// second launch reaches no week at all.
+    @MainActor
+    func testABackfilledWeekIsNotRegeneratedOnTheNextLaunch() async throws {
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        // Reaches in TWO of the window's weeks, so more than one review exists
+        // and the assertion cannot be satisfied by the file guard alone.
+        for close in ["2026-07-12 18:00", "2026-07-19 18:00"] {
+            let end = date(close)
+            for i in 1...14 {
+                ctx.insert(Reach(target: target, at: end.addingTimeInterval(-Double(i) * 3_600),
+                                 surface: Surface.appIntent.rawValue, intercepted: true))
+            }
+        }
+        try ctx.save()
+
+        let consent = TelemetryConsent(defaults: defaults)
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
+            defaults: defaults, consent: consent)
+        XCTAssertEqual(store.reviews.map(\.weekEnding), ["2026-07-19", "2026-07-12"])
+        let afterFirst = store.reviews.map(\.generatedAt)
+
+        let second = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 10:00"), store: store,
+            defaults: defaults, consent: consent)
+        XCTAssertNil(second, "a second launch has nothing left to write")
+        XCTAssertEqual(store.reviews.map(\.generatedAt), afterFirst,
+                       "nothing is rewritten on a second launch")
     }
 
     // MARK: - RealWeekDigest distinguishes empty from broken
@@ -188,7 +302,6 @@ final class WeeklyReviewFailureTests: XCTestCase {
             let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
                           intercepted: true)
             ctx.insert(r)
-            let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
         }
         try? ctx.save()
     }
@@ -201,12 +314,17 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, Open.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let schema = Schema([Target.self, Reach.self, WebTarget.self])
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         return ModelContext(container)
+    }
+
+    private func dayString(_ d: Date) -> String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        return df.string(from: d)
     }
 
     private func date(_ s: String) -> Date {

@@ -80,7 +80,7 @@ final class WrappedReviewTests: XCTestCase {
     }
 
     func testProseCaptionFallsThroughAsASingleLede() {
-        // Stored v8-era decks and the paragraph arm keep their rendering.
+        // A caption with no bullet lines renders as a single lede.
         XCTAssertEqual(EssayLines.parse("One long paragraph, no bullets."),
                        [.lede("One long paragraph, no bullets.")])
         XCTAssertEqual(EssayLines.parse(""), [])
@@ -208,7 +208,7 @@ final class WrappedReviewTests: XCTestCase {
     func testTransportFailureBeforeTheDeadlineRetries() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         let close = date("2026-07-19 18:00")
-        let outcome = await WeeklyReviewCoordinator.attempt(
+        let outcome = await WeeklyReviewCoordinator.generate(
             digest: digest, close: close,
             now: close.addingTimeInterval(3600),          // an hour later
             writer: ThrowingWriter(error: ReviewError.upstream(status: 503, message: "nope")))
@@ -222,7 +222,7 @@ final class WrappedReviewTests: XCTestCase {
         let close = date("2026-07-19 18:00")
         let past = close.addingTimeInterval(
             TimeInterval(WeeklyReviewCoordinator.deadlineHours * 3600) + 60)
-        let outcome = await WeeklyReviewCoordinator.attempt(
+        let outcome = await WeeklyReviewCoordinator.generate(
             digest: digest, close: close, now: past,
             writer: ThrowingWriter(error: ReviewError.truncated))
 
@@ -240,7 +240,7 @@ final class WrappedReviewTests: XCTestCase {
         let close = date("2026-07-19 18:00")
         for now in [close.addingTimeInterval(60),
                     close.addingTimeInterval(TimeInterval(48 * 3600))] {
-            let outcome = await WeeklyReviewCoordinator.attempt(
+            let outcome = await WeeklyReviewCoordinator.generate(
                 digest: digest, close: close, now: now,
                 writer: ThrowingWriter(error: ReviewError.belowEvidenceFloor))
             XCTAssertEqual(outcome, .silent, "before and after the deadline alike")
@@ -250,7 +250,7 @@ final class WrappedReviewTests: XCTestCase {
     func testASucceedingWriterIsRecordedByName() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         let close = date("2026-07-19 18:00")
-        let outcome = await WeeklyReviewCoordinator.attempt(
+        let outcome = await WeeklyReviewCoordinator.generate(
             digest: digest, close: close, now: close, writer: StubWriter())
         XCTAssertEqual(outcome, .produced(StubWriter.review, writer: "stub/model-1"))
     }
@@ -258,8 +258,7 @@ final class WrappedReviewTests: XCTestCase {
     // MARK: - generateIfDue: the latch, end to end
 
     private func makeContext() -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, Open.self,
-                             CheckInResponse.self, WebTarget.self, WebVisit.self])
+        let schema = Schema([Target.self, Reach.self, WebTarget.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)
@@ -282,8 +281,8 @@ final class WrappedReviewTests: XCTestCase {
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: now, store: store, defaults: defaults)
         XCTAssertNil(stored)
-        XCTAssertEqual(defaults.string(forKey: "wrapped.lastConsideredWeek"), "2026-07-19",
-                       "the week is latched, so it isn't re-examined every foreground")
+        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+                      "the week is latched, so it isn't re-examined every foreground")
     }
 
     /// A week already on disk is never regenerated, latch or no latch.
@@ -347,69 +346,12 @@ final class WrappedReviewTests: XCTestCase {
                             -Double(day) * 86_400 + Double(n) * 3_600),
                         surface: "appIntent", intercepted: true)
                     ctx.insert(r)
-                    let o = Open(at: r.at.addingTimeInterval(3)); o.reach = r; ctx.insert(o)
                 }
             }
         }
         try? ctx.save()
     }
 
-    // MARK: - The announcement rule (0050)
-
-    /// Nothing generated means nothing to say. The banner never claims content
-    /// that doesn't exist.
-    func testNothingGeneratedAnnouncesNothing() {
-        XCTAssertNil(WeeklyReviewCoordinator.announcement(for: nil,
-                                                          now: date("2026-07-19 19:00")))
-    }
-
-    func testAnnouncementCarriesTheReviewsOwnHeadline() throws {
-        let review = try stored(week: "2026-07-19", headline: "142 reaches across 4 apps.")
-        let out = try XCTUnwrap(WeeklyReviewCoordinator.announcement(
-            for: review, now: date("2026-07-19 19:00")))
-        XCTAssertEqual(out.body, "142 reaches across 4 apps.")
-        XCTAssertNil(out.at, "outside quiet hours it lands immediately")
-    }
-
-    /// The pre-warm's natural window is overnight, so quiet hours must delay the
-    /// banner rather than swallow it — otherwise a 3am generation announces
-    /// never, and the backstop has already been cancelled.
-    func testQuietHoursDelaysTheAnnouncementToBreakfast() throws {
-        let review = try stored(week: "2026-07-19", headline: "A quiet week.")
-        let out = try XCTUnwrap(WeeklyReviewCoordinator.announcement(
-            for: review, now: date("2026-07-20 03:00")))
-        XCTAssertEqual(out.at, date("2026-07-20 08:00"))
-
-        // 23:30 spills over midnight into the next morning.
-        let late = try XCTUnwrap(WeeklyReviewCoordinator.announcement(
-            for: review, now: date("2026-07-19 23:30")))
-        XCTAssertEqual(late.at, date("2026-07-20 08:00"))
-    }
-
-    // MARK: - The backstop's re-arm rule (0050)
-
-    /// A repeating trigger can't skip one occurrence, so re-arming between the
-    /// announce and 19:00 would fire a weaker duplicate the same evening.
-    func testBackstopIsHeldBackAfterAnAnnounceUntilItsHourPasses() {
-        XCTAssertFalse(WeeklyReviewCoordinator.shouldArmBackstop(
-            now: date("2026-07-19 18:15"), hasReviewForLastClose: true),
-            "the review was just announced and 19:00 is still ahead")
-        XCTAssertTrue(WeeklyReviewCoordinator.shouldArmBackstop(
-            now: date("2026-07-19 19:00"), hasReviewForLastClose: true),
-            "at 19:00 the next occurrence is a week out — arm it")
-        XCTAssertTrue(WeeklyReviewCoordinator.shouldArmBackstop(
-            now: date("2026-07-20 09:00"), hasReviewForLastClose: true),
-            "Monday morning re-arms for the coming Sunday")
-    }
-
-    /// With no review for the closed week the backstop is the only thing that
-    /// will prompt at all, so it always arms.
-    func testBackstopAlwaysArmsWhenNothingWasAnnounced() {
-        for stamp in ["2026-07-19 18:15", "2026-07-19 19:00", "2026-07-22 09:00"] {
-            XCTAssertTrue(WeeklyReviewCoordinator.shouldArmBackstop(
-                now: date(stamp), hasReviewForLastClose: false), stamp)
-        }
-    }
 }
 
 // MARK: - Writer doubles
@@ -441,7 +383,7 @@ private actor SlowWriter: ReviewWriter {
 /// recorded rather than a hardcoded "template".
 private struct StubWriter: ReviewWriter {
     static let review = WeeklyReview(headline: "A stubbed week.", changed: [],
-                                     steady: [], noticing: "Nothing.", paragraph: nil)
+                                     steady: [], noticing: "Nothing.")
     var name: String { "stub/model-1" }
     var isAvailable: Bool { true }
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview { Self.review }

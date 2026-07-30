@@ -85,28 +85,16 @@ struct TrackedSitesView: View {
         }
     }
 
-    /// Today's mirror line per site: reaches (attempts via the interstitial
-    /// hand-off) and time on the site (stitched visit slices). Sensitive sites
-    /// never have visits (excluded end to end), so they show reaches only.
+    /// Today's mirror line per site: reaches via the interstitial hand-off.
+    /// (Time-on-site was removed in 0054 — not a metric we care about.)
     private func todayLine(_ site: WebTarget) -> String? {
         let startOfDay = Calendar.current.startOfDay(for: Date())
         let id = site.id
         let reaches = (try? ctx.fetchCount(FetchDescriptor<Reach>(
             predicate: #Predicate { $0.webTarget?.id == id && $0.at >= startOfDay }
         ))) ?? 0
-        let visits = (try? ctx.fetch(FetchDescriptor<WebVisit>(
-            predicate: #Predicate { $0.webTarget?.id == id && $0.startedAt >= startOfDay }
-        ))) ?? []
-        let seconds = visits.reduce(0) { $0 + $1.seconds }
-
-        var parts: [String] = []
-        if reaches > 0 { parts.append(reaches == 1 ? "1 reach today" : "\(reaches) reaches today") }
-        if seconds >= 60 {
-            parts.append("\(Int(seconds / 60)) min on the site")
-        } else if seconds >= 1 {
-            parts.append("under a minute on the site")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard reaches > 0 else { return nil }
+        return reaches == 1 ? "1 reach today" : "\(reaches) reaches today"
     }
 
     private func setTracked(_ site: WebTarget, _ tracked: Bool) {

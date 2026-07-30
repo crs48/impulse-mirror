@@ -31,7 +31,7 @@ enum DeepLinkRouter {
                 .flatMap(URL.init(string:))
                 .flatMap { $0.scheme == "https" || $0.scheme == "http" ? $0 : nil }
             ReflectionRouter.shared.beginWeb(targetId: webId, returnURL: returnURL,
-                                             startedAt: Date(), surface: "safariExt")
+                                             startedAt: Date(), surface: Surface.safariExt.rawValue)
             return
         }
 
@@ -45,10 +45,10 @@ enum DeepLinkRouter {
         // so a silent decision here withholds the reflection surface, not the app.
         switch InterceptionGate.decide(targetId: targetId) {
         case .silent(let reason):
-            SilentOpen.record(reason, targetId: targetId, surface: "deepLink")
+            SilentOpen.record(reason, targetId: targetId, surface: Surface.deepLink.rawValue)
         case .present:
             RetriggerGuard.stamp(targetId)
-            ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: "deepLink")
+            ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.deepLink.rawValue)
         }
     }
 }

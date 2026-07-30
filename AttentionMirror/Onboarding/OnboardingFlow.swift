@@ -134,14 +134,14 @@ private struct DemoStep: View {
     var onContinue: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            Text("Here's what happens when you go to open an app — tap a reason, type it, or hold to speak.")
+            Text("Here's what happens when you go to open an app — type why, or hold to speak it.")
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
             // The real reflection UI, in demo mode: logs nothing, opens nothing.
-            QuickReflectionView(target: Self.demoTarget, startedAt: Date(), surface: "onboardingDemo") {
+            QuickReflectionView(target: Self.demoTarget, startedAt: Date(), surface: Surface.onboardingDemo.rawValue) {
                 onContinue()
             }
         }

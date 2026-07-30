@@ -115,7 +115,6 @@ struct OpenRouterClient {
                   model: Model,
                   temperature: Double,
                   allowReasoning: Bool = true,
-                  paragraphMode: Bool = false,
                   manifest: [CardManifestEntry]? = nil) async throws -> Generation {
         // 0041 — the three-layer markdown document: fenced numbers JSON, reach
         // log table, reflection transcripts. Still data, still its own turn,
@@ -123,9 +122,7 @@ struct OpenRouterClient {
         // 0045 — deck mode: passing a manifest appends the Cards and
         // Archetypes blocks and switches to the card-slot schema.
         let document = DigestDocument.render(digest, manifest: manifest)
-        let system = paragraphMode
-            ? systemPrompt + "\n" + ReviewPrompt.paragraphInstruction
-            : systemPrompt
+        let system = systemPrompt
 
         var body: [String: Any] = [
             "model": model.id,
@@ -274,7 +271,7 @@ struct OpenRouterClient {
         return e
     }()
 
-    /// The four sections + the nullable paragraph arm (0040), plus the 0045
+    /// The four prose sections, plus the 0045
     /// card slots when deck mode is on. Strict mode requires every property
     /// listed in `required`; optionality is expressed as a nullable type, not
     /// an absent key. Deliberately NO `maxItems`: Anthropic's structured-output
@@ -284,13 +281,12 @@ struct OpenRouterClient {
     /// lint's job. Non-deck requests keep the exact 0040 schema, so v1-v5 lab
     /// runs stay byte-identical.
     static func reviewSchema(deck: Bool) -> [String: Any] {
-        var required = ["headline", "changed", "steady", "noticing", "paragraph"]
+        var required = ["headline", "changed", "steady", "noticing"]
         var properties: [String: Any] = [
             "headline": ["type": "string"],
             "changed": ["type": "array", "items": ["type": "string"]],
             "steady": ["type": "array", "items": ["type": "string"]],
             "noticing": ["type": "string"],
-            "paragraph": ["type": ["string", "null"]],
         ]
         if deck {
             required += ["cards", "archetype"]

@@ -3,7 +3,7 @@ import Foundation
 /// The essay card's line protocol (0048): "- " lines are bullets, anything
 /// else is lede text. A caption with no bullet lines parses as a single
 /// lede, which is exactly how pre-protocol (v8-era) prose captions and the
-/// paragraph A/B arm keep their old rendering. Pure, so the shape is
+/// captions without bullet lines keep their old rendering. Pure, so the shape is
 /// unit-testable without rendering a view.
 enum EssayLines {
     enum Line: Equatable {

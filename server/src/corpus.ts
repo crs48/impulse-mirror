@@ -15,13 +15,6 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Every reason the app can report — mirrors `CanonicalReason.catalog` plus
-/// `none`. Kept as a literal tuple so zod and the CHECK constraint share it.
-export const REASON_CODES = [
-  "bored", "seeking", "habit", "avoidance", "lonely", "anxious", "tired",
-  "connect", "desire", "notification", "break", "checking", "other", "none",
-] as const;
-
 /// Mirrors `AppCode` — the 33 shipped apps plus `other`.
 export const APP_CODES = [
   "instagram", "tiktok", "x", "reddit", "facebook", "threads", "snapchat",
@@ -31,14 +24,13 @@ export const APP_CODES = [
   "temu", "shein", "tinder", "hinge", "bumble", "other",
 ] as const;
 
-export const DELIBERATIONS = ["quick", "considered", "long"] as const;
 export const PLATFORMS = ["iOS", "macOS"] as const;
 
-/// Dating apps are withheld from the publish path (see `publishableViews`): a
-/// published inference of the form "people reach for <dating app> when lonely"
-/// is an Art. 9 inference about sex life, a different special category from the
-/// mood question 0052 analysed. They are stored but not published until that is
-/// settled — mirrors `AppCode.withheldFromPublication`.
+/// Dating apps are withheld from the publish path (see the publishable view): a
+/// published inference of the form "people reach for <dating app> at 11pm"
+/// borders an Art. 9 inference about sex life. They are stored but not
+/// published until that is settled. The withholding lives here and in the SQL,
+/// deliberately server-side only (0054).
 export const WITHHELD_APP_CODES = ["tinder", "hinge", "bumble"] as const;
 
 export const contributions = pgTable("contributions", {
@@ -51,6 +43,9 @@ export const contributions = pgTable("contributions", {
   receivedOn: date("received_on").notNull().defaultNow(),
 });
 
+// 0054: the placeholder dimensions (`reason_code`, always "none";
+// `deliberation`, always "quick") and the `opens` count are gone — the corpus
+// carries only what the app measures: app x hour x reaches.
 export const cells = pgTable(
   "cells",
   {
@@ -59,16 +54,12 @@ export const cells = pgTable(
       .notNull()
       .references(() => contributions.id, { onDelete: "cascade" }),
     appCode: text("app_code").notNull(),
-    reasonCode: text("reason_code").notNull(),
     hour: integer("hour").notNull(),
     reaches: integer("reaches").notNull(),
-    opens: integer("opens").notNull(),
-    deliberation: text("deliberation").notNull(),
   },
   (t) => [
     check("cells_hour_range", sql`${t.hour} between 0 and 23`),
     check("cells_reaches_positive", sql`${t.reaches} > 0`),
-    check("cells_opens_sane", sql`${t.opens} >= 0 and ${t.opens} <= ${t.reaches}`),
   ],
 );
 
@@ -78,18 +69,16 @@ export const cells = pgTable(
 export const cellSchema = z
   .object({
     app: z.enum(APP_CODES),
-    reason: z.enum(REASON_CODES),
     hour: z.number().int().min(0).max(23),
     reaches: z.number().int().positive().max(10_000),
-    opens: z.number().int().min(0).max(10_000),
-    deliberation: z.enum(DELIBERATIONS),
   })
-  .strict()
-  .refine((c) => c.opens <= c.reaches, { message: "opens cannot exceed reaches" });
+  .strict();
 
 export const payloadSchema = z
   .object({
-    schema: z.literal(1),
+    // 2 since 0054 (cells slimmed to app x hour x reaches). Schema-1 payloads
+    // from stale builds are rejected, not coerced — both known clients updated.
+    schema: z.literal(2),
     // "2026-W30" and nothing else — a date would be finer than we collect.
     week: z.string().regex(/^\d{4}-W\d{2}$/),
     appVersion: z.string().min(1).max(32),
@@ -120,11 +109,8 @@ export function makeCorpus(db: NodePgDatabase) {
           payload.cells.map((c) => ({
             contributionId: row!.id,
             appCode: c.app,
-            reasonCode: c.reason,
             hour: c.hour,
             reaches: c.reaches,
-            opens: c.opens,
-            deliberation: c.deliberation,
           })),
         );
         return row!.id;

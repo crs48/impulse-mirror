@@ -7,13 +7,15 @@ title: Privacy Policy
 
 _Last updated: July 24, 2026. This is a plain-language summary, not legal advice._
 
-## What you write stays on your device
+## What you write, and where it goes
 
 Attention Mirror stores everything you log — the apps you reflect on, the reasons
-you pick, your journal entries, and whether you continued or backed out — **only on
+you give in your own words, and your journal entries — **only on
 your device**. There is no account. **We never receive what you reflect on**: not
 your typed or spoken reasons, not your journal transcripts, not the websites you
-track. Your reflections never leave your phone unless **you** choose to export them.
+track. Your reflections stay on your phone unless **you** export them, with one
+exception we spell out below: when the AI writes your weekly review, that week's
+reasons go to the AI provider. Nothing else sends them anywhere.
 
 Because that data lives on your device, **we cannot see it, and we cannot recover
 it** if you delete the app.
@@ -60,24 +62,29 @@ each combination:
 - **which app**, from a fixed list we ship (anything not on that list is reported
   only as "other" — your own app names are never sent);
 - **which hour** of the day (0–23), not a timestamp;
-- **how many** reaches, and how many ended in opening the app.
+- **how many** reaches.
 
-The tally's format also has slots for a reason category and a decision-speed
-bucket, but **neither is measured from you today**: the reason slot is sent as
-"none" (reflections are now your own free-typed or spoken words, which never
-leave the device, and we will not convert them into categories behind your
-back), and the decision-speed slot is filled with a fixed constant that is the
-same for everyone and says nothing about your behavior. If a future version
-measures either again, this page and the in-app disclosure will say so before
+Alongside those, each tally carries the ISO week it covers, the app's marketing
+version, and whether it came from iOS or macOS — so we can tell the two
+platforms apart and notice a bad release. No build number, no device model, no
+OS point release: that combination would be a fingerprint.
+
+That is every field. Earlier versions carried empty placeholder slots for a
+reason category and a decision-speed bucket; neither was ever measured, and as
+of the July 2026 update the slots themselves are gone. Your reflections are your own free-typed
+or spoken words. They are never part of this tally, and we will not convert them
+into categories behind your back. (They are not device-only in every
+case — see "The server" below.) If a future version
+measures anything new, this page and the in-app disclosure will say so before
 it happens.
 
 That is the entire payload. It contains **no identifier of any kind** — no account,
 no device ID, no advertising ID, no random install ID, nothing that links this week's
-tally to last week's or to your subscription. Anything you marked **sensitive** is
-excluded entirely, and so is every website you track.
+tally to last week's or to your subscription. Every website you track is
+excluded entirely.
 
-Because the reasons you pick can touch on how you were feeling, we treat this as
-**health-adjacent information**. That is why it requires your **explicit, separate
+Because even an hour-by-hour pattern of app use can touch on how you were
+feeling, we treat this as **health-adjacent information**. That is why it requires your **explicit, separate
 opt-in**, is never bundled into another switch, is off until you turn it on, and can
 be turned off at any moment.
 
@@ -130,9 +137,13 @@ identifier your device already had. It goes to that one request and nowhere else
 "cannot be joined to your subscription" promise above holds for it too. When the
 pilot ends, this stops and the receipt check above takes over.
 
-When your weekly review is written, the app sends it to the AI provider with
-**zero data retention** required: the request will only be routed to providers
-that keep nothing afterwards and do not train on it. If no such provider is
+When your weekly review is written by the AI rather than on your device, the app
+sends that week to the AI provider: the counts, and **the reasons you wrote or
+spoke that week, in full**. That is the one time your own words leave your
+device without you exporting them. It goes with **zero data retention**
+required, so the request is only routed to providers that keep nothing
+afterwards and do not train on it — but that is a promise about what happens to
+it after it arrives, not a claim that it stayed on your phone. If no such provider is
 available for the model, the app writes your review on your device instead
 rather than sending it somewhere that would keep it.
 
@@ -173,16 +184,15 @@ channel of your own choosing.
 
 Attention Mirror uses Apple's Shortcuts and App Intents to show a reflection when
 you open an app, and can deep-link you back to that app. It does not read your
-messages, contacts, location, or browsing history. If you turn it on, it can write
-your mood-meter answers to Apple Health as State of Mind — that stays on your device
-and in your Health app.
+messages, contacts, location, or browsing history.
 
 ## What we never do
 
 No advertising. No advertising identifier. No selling or sharing of your data. No
 cross-app or cross-site tracking. No personal profile. No session recording of your
 screen. No cookies on this website. **And we never receive the words you write or
-speak in the app.**
+speak in the app** — not on our server, not in any log. The one place they go is
+the AI provider, when the AI writes your weekly review, as described above.
 
 ## Changes
 

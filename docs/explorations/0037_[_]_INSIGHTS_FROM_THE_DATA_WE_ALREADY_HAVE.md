@@ -1,5 +1,17 @@
 # Insights From The Data We Already Have
 
+> **Superseded by [0055](0055_%5B_%5D_FINDING_REMNANTS_BY_METHOD.md) (July
+> 2026).** The `InsightEngine` proposed here was never built, and the field it
+> was to fill — `WeeklyDigest.findings` — is now deleted. The app shipped
+> `findings: []` unconditionally, which made the review's `steady` always
+> empty and its `noticing` always one hardcoded sentence; the eighteen lab
+> fixtures meanwhile carried hand-authored findings the app could never
+> generate, teaching the writer to invent. Those observations now come from
+> the digest facts the cards already quote. The idea — surface trends from
+> data we already have — is still a good one; if it returns it returns as
+> something the app can actually produce, in the vocabulary of reaches,
+> reasons and times rather than reason categories.
+
 ## Problem Statement
 
 The user wants to know what **trends and insights** we can surface from the data

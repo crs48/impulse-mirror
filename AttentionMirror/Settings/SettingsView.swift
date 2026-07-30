@@ -8,6 +8,9 @@ struct SettingsView: View {
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
+    // One disarm prompt at a time (0054 review, pass 2 residuals): rapid
+    // flipping otherwise queues a Face ID prompt per flip.
+    @State private var disarmInFlight = false
 
     var body: some View {
         NavigationStack {
@@ -54,15 +57,47 @@ struct SettingsView: View {
                 }
 
                 // 0052 — the consent screen. Named to match privacy.md, which
-                // now points users here by name.
+                // now points users here by name. 0054 — the flat app lock:
+                // one switch instead of per-app sensitivity.
                 Section {
+                    Toggle(isOn: Binding(
+                        get: { AppLock.shared.enabled },
+                        set: { on in
+                            if on {
+                                AppLock.shared.enabled = true
+                            } else {
+                                // Turning the lock OFF is itself gated (0054
+                                // review): otherwise anyone holding the unlocked
+                                // phone could disarm it here, no Face ID asked.
+                                guard !disarmInFlight else { return }
+                                disarmInFlight = true
+                                Task {
+                                    defer { disarmInFlight = false }
+                                    if await BiometricLock.authenticate(reason: "Turn off the app lock") {
+                                        AppLock.shared.enabled = false
+                                    } else {
+                                        // Same-value store on purpose: the
+                                        // mutation invalidates the view so the
+                                        // switch snaps back to ON after a failed
+                                        // or cancelled auth (pass 2).
+                                        AppLock.shared.enabled = true
+                                    }
+                                }
+                            }
+                        })) {
+                        Label("Lock with \(BiometricLock.uiName)", systemImage: "faceid")
+                    }
+                    // A device that cannot authenticate cannot arm the lock —
+                    // authenticate() fails open there, which would make the
+                    // switch pure decoration (0054 review, pass 2).
+                    .disabled(!BiometricLock.isAvailable && !AppLock.shared.enabled)
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("What the app sends, and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on.")
+                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, weekly review, and export behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on. When the AI writes your weekly review, that week's reasons go to the AI provider.")
                 }
 
                 Section {

@@ -46,18 +46,15 @@ struct ModelLabView: View {
     // 0046 — on by default: synthesis over the layered document is what a
     // thinking budget is for. The toggle stays for the on/off A/B.
     @State private var allowReasoning = true
-    @State private var paragraphMode = false
     // 0045 — deck mode: compose the card manifest, ask for slot copy, lint
     // per slot, and offer the real carousel rendering of every result.
     @State private var deckMode = true
     // 0041 — the layer A/B: strip a layer before rendering to measure whether
     // it earns its tokens (digest-only vs +log vs +reflections).
     @State private var includeReachLog = true
-    @State private var includeReflections = true
     // 0046 — the saga run's ablation control. Chained memory is the mode
     // (each model's own reviews feed its later weeks); this omits the
     // past-review layer entirely to answer "does memory help?".
-    @State private var memoryOff = false
 
     // Run
     private enum Phase { case setup, running, rating, revealed }
@@ -158,18 +155,12 @@ struct ModelLabView: View {
                 }
             }
             Toggle("Include reach log", isOn: $includeReachLog)
-            Toggle("Include reflections", isOn: $includeReflections)
-            if isSagaRun {
-                Toggle("Memory off (ablation)", isOn: $memoryOff)
-            }
         } header: { Text(useRealWeek ? "Source: your last 7 days" : "Fixture") } footer: {
             if let note = runNote { Text(note) }
             else if useRealWeek {
-                Text("Real counts, log and reflection transcripts from this device, through the selection policy. Findings stay empty until the insight engine lands. Sensitive apps and turns are excluded.")
+                Text("Real counts and the real reach log from this device, carrying your own words exactly as you wrote them.")
             } else if isSagaRun {
-                Text(memoryOff
-                     ? "Runs weeks 1–4 per model with no past-review layer: the ablation control."
-                     : "Runs weeks 1–4 per model, chained: each generated review becomes the next week's past-review notes, exactly as the production memory loop will work. The payload preview shows week 4 as authored; notes exist only at run time.")
+                Text("Runs weeks 1–4 per model so a four-week arc can be judged as a sequence.")
             }
         }
 
@@ -219,7 +210,6 @@ struct ModelLabView: View {
                 Text("0.4").tag(0.4); Text("0.6").tag(0.6); Text("0.8").tag(0.8)
             }
             Toggle("Card deck slots (0045)", isOn: $deckMode)
-            Toggle("Paragraph mode (A/B arm)", isOn: $paragraphMode)
             Toggle("Allow reasoning", isOn: $allowReasoning)
         }
 
@@ -506,7 +496,6 @@ struct ModelLabView: View {
         // The layer A/B (0041): strip before rendering so the request is
         // exactly what the toggles claim.
         if !includeReachLog { loaded?.reachLog = nil }
-        if !includeReflections { loaded?.reflections = nil }
         return loaded
     }
 
@@ -537,7 +526,7 @@ struct ModelLabView: View {
         let client = OpenRouterClient(apiKey: apiKey)
         let prompt = ReviewPrompt.text(version: promptVersion)
         let models = catalog.filter { selectedModels.contains($0.id) }
-        let temp = temperature, reasoning = allowReasoning, paragraph = paragraphMode
+        let temp = temperature, reasoning = allowReasoning
         // 0045 — deck mode: same manifest for every model (and the template),
         // so the decks are comparable card for card.
         let manifest = deckMode ? CardComposer.manifest(for: digest) : nil
@@ -550,7 +539,7 @@ struct ModelLabView: View {
                         let g = try await client.generate(
                             digest: digest, systemPrompt: prompt, model: model,
                             temperature: temp, allowReasoning: reasoning,
-                            paragraphMode: paragraph, manifest: manifest)
+                            manifest: manifest)
                         return LabCard(source: model.id, displayName: model.name,
                                        review: g.review,
                                        lint: Self.lint(g.review, digest: digest,
@@ -617,8 +606,7 @@ struct ModelLabView: View {
         // Snapshot the knobs on the main context, like run() does.
         let config = SagaConfig(temperature: temperature, allowReasoning: allowReasoning,
                                 includeLog: includeReachLog,
-                                includeReflections: includeReflections,
-                                memoryOff: memoryOff, deckMode: deckMode)
+                                deckMode: deckMode)
 
         var results: [LabCard] = []
         await withTaskGroup(of: [LabCard].self) { group in
@@ -642,8 +630,6 @@ struct ModelLabView: View {
         let temperature: Double
         let allowReasoning: Bool
         let includeLog: Bool
-        let includeReflections: Bool
-        let memoryOff: Bool
         let deckMode: Bool
     }
 
@@ -652,18 +638,14 @@ struct ModelLabView: View {
                          weeks: [(name: String, digest: WeeklyDigest)],
                          client: OpenRouterClient, prompt: String,
                          config: SagaConfig) async -> [LabCard] {
-        var notes: [String] = []
         var cards: [LabCard] = []
 
         for (weekIndex, week) in weeks.enumerated() {
             var digest = week.digest
             if !config.includeLog { digest.reachLog = nil }
-            if !config.includeReflections { digest.reflections = nil }
-            if !config.memoryOff, !notes.isEmpty { digest.pastReviews = notes }
             // 0045×0046 — each week earns its own deck.
             let manifest = config.deckMode ? CardComposer.manifest(for: digest) : nil
 
-            var noteReview: WeeklyReview?
             var standIn = false
             if let model {
                 do {
@@ -683,7 +665,6 @@ struct ModelLabView: View {
                                          costWasReported: g.costWasReported,
                                          arcIndex: arcIndex, weekIndex: weekIndex,
                                          weekName: week.name))
-                    noteReview = g.review
                 } catch {
                     let message = (error as? ReviewError)?.description
                         ?? error.localizedDescription
@@ -696,8 +677,7 @@ struct ModelLabView: View {
                                          weekName: week.name))
                     // A failed week must not sink the arc: the deterministic
                     // floor stands in for its memory slot, marked as such.
-                    noteReview = try? await TemplateWriter().write(digest)
-                    standIn = noteReview != nil
+                    standIn = ((try? await TemplateWriter().write(digest)) != nil)
                 }
             } else if var review = try? await TemplateWriter().write(digest) {
                 // The unmarked template arc (0038 decision gate), week by
@@ -716,15 +696,8 @@ struct ModelLabView: View {
                                      costWasReported: false,
                                      arcIndex: arcIndex, weekIndex: weekIndex,
                                      weekName: week.name))
-                noteReview = review
             }
 
-            if let noteReview {
-                let note = pastReviewNote(from: noteReview, weekEnding: digest.weekEnding)
-                // Newest first, capped at 3 (0042's window).
-                notes.insert(standIn ? "(template stand-in) " + note : note, at: 0)
-                notes = Array(notes.prefix(3))
-            }
             await MainActor.run { arcProgress[arcIndex] += 1 }
         }
         return cards
@@ -734,14 +707,12 @@ struct ModelLabView: View {
         if ratingIndex < cards.count - 1 { ratingIndex += 1; return }
         // All seen: persist the rated and the failed, then reveal names.
         // Skipped cards (no scores, no error) stay out of the dataset.
-        let layers = [includeReachLog ? "log" : nil,
-                      includeReflections ? "reflections" : nil]
+        let layers = [includeReachLog ? "log" : nil]
             .compactMap(\.self).joined(separator: "+")
         let rows = cards.filter { $0.error != nil || $0.scores.complete }.map { card in
             LabRating(fixture: useRealWeek ? "real-week" : (card.weekName ?? fixtureName),
                       model: card.source,
                       promptVersion: promptVersion, temperature: temperature,
-                      paragraphMode: paragraphMode,
                       grounded: card.scores.grounded, tone: card.scores.tone,
                       specific: card.scores.specific, fresh: card.scores.fresh,
                       human: card.scores.human, lintPassed: card.lint.passed,
@@ -750,7 +721,6 @@ struct ModelLabView: View {
                       error: card.error,
                       layers: layers.isEmpty ? "numbers" : layers,
                       weekName: card.weekName,
-                      memoryMode: card.weekName == nil ? nil : (memoryOff ? "off" : "chained"),
                       arcScore: card.arcScore > 0 ? card.arcScore : nil)
         }
         LabRatingStore.shared.append(rows)
@@ -911,9 +881,6 @@ private struct ReviewCardBody: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(emphasizingNumbers(review.headline))
                 .font(.title3.weight(.semibold))
-            if let paragraph = review.paragraph, !paragraph.isEmpty {
-                Text(emphasizingNumbers(paragraph))
-            }
             if !review.changed.isEmpty {
                 IconLines(icon: "arrow.up.arrow.down", title: "Changed",
                           tint: .orange, lines: review.changed)

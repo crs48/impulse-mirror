@@ -1,5 +1,15 @@
 # History Layer And Review Memory
 
+> **Superseded by [0055](0055_%5B_%5D_FINDING_REMNANTS_BY_METHOD.md) (July
+> 2026).** All three fields this doc adds — `history`, `trendNotes`, and
+> `pastReviews` — are deleted. None ever had a production writer: they were
+> set only by the lab's chained saga run and by fixtures, so the "production
+> memory loop" described here was never wired. What survives is
+> `lastHeadline`, the one crumb of the past the digest still carries. The
+> multi-week idea is not rejected on its merits; it was scaffolding sitting in
+> the persisted schema for a loop nobody built, and 0055's rule is that a
+> field with no live writer does not get to wait there.
+
 ## Problem Statement
 
 The digest is a one-week window. The model sees this week's counts, this

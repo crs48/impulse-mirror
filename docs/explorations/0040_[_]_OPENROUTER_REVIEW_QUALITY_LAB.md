@@ -1,5 +1,16 @@
 # OpenRouter Review Quality Lab: The MVP
 
+> **Amended by [0055](0055_%5B_%5D_FINDING_REMNANTS_BY_METHOD.md) (July 2026);
+> `docs/REVIEW_LAB.md` is how to run the lab today.** Four things here have
+> moved: the fixture count is eighteen, not nine (a full matrix is ~216 runs,
+> not ~110); the current prompt is v10, not v3, whose playful register was
+> retired at v8; the sections-versus-paragraph A/B arm is deleted, along with
+> `WeeklyReview.paragraph` and the lab toggle behind it; and `findings` no
+> longer exists, so the digest the lab sends is counts, the reach log, and the
+> user's words. The two-tier doctrine this doc establishes — the model may
+> *phrase*, never *compute* — stands unchanged, and is still enforced by the
+> stray-number lint.
+
 ## Problem Statement
 
 [0039](0039_%5B_%5D_WEEKLY_REVIEW_WRITER_STACK.md) fixed the architecture. Now

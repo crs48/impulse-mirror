@@ -1,0 +1,61 @@
+{
+  "weekEnding": "2026-07-19",
+  "firstWeek": false,
+  "lastHeadline": "Evenings mostly, Instagram mostly.",
+  "apps": [
+    {
+      "app": "Instagram",
+      "reaches": 9,
+      "comparison": "9 reaches, same as last week",
+      "peakHour": 21
+    },
+    {
+      "app": "YouTube",
+      "reaches": 5,
+      "comparison": "5 reaches, up from 3 last week",
+      "peakHour": 19
+    }
+  ],
+  "hourHistogram": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    3,
+    2,
+    6,
+    0,
+    0
+  ],
+  "reachLog": [
+    "Mon | 9:05pm | Instagram | bored",
+    "Tue | 7:12pm | YouTube | dunno",
+    "Tue | 9:31pm | Instagram | habit",
+    "Wed | 11:20am | Instagram | break",
+    "Wed | 8:47pm | Instagram | waiting",
+    "Thu | 7:02pm | YouTube | no idea",
+    "Thu | 9:16pm | Instagram | meh",
+    "Fri | 6:55pm | YouTube | bored again",
+    "Fri | 9:58pm | Instagram | killing time",
+    "Sat | 12:40pm | Instagram | hmm",
+    "Sat | 8:22pm | YouTube | restless",
+    "Sun | 7:44pm | YouTube | just because",
+    "Sun | 9:03pm | Instagram | bored",
+    "Sun | 9:37pm | Instagram | dunno"
+  ]
+}

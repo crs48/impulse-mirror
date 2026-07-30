@@ -11,7 +11,7 @@ const items = [
   },
   {
     q: "Do you track me or use analytics?",
-    a: "We never build a profile of you and never track you across apps or the web — there's no advertising ID and nothing is sold. What we do collect: crash reports and anonymous counts of which screens get used, so the app actually works. You can turn both off. Separately, and only if you explicitly opt in, the app can contribute an anonymous weekly tally — which app, which reason, which hour, no names and no identifier — to the research we publish. The full details are in our Privacy Policy.",
+    a: "We never build a profile of you and never track you across apps or the web — there's no advertising ID and nothing is sold. What we do collect: crash reports and anonymous counts of which screens get used, so the app actually works. You can turn both off. Separately, and only if you explicitly opt in, the app can contribute an anonymous weekly tally — which app, which hour, how many reaches, no names and no identifier — to the research we publish. The full details are in our Privacy Policy.",
   },
   {
     q: "How does it pop up before I open an app?",

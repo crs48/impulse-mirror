@@ -26,7 +26,7 @@ enum WeeklyReviewStatus {
             return "Ready — written \(when)."
         }
 
-        let latched = defaults.string(forKey: "wrapped.lastConsideredWeek") == weekEnding
+        let latched = WeeklyReviewCoordinator.considered(weekEnding, defaults)
         // A latched week with no stored review is the deliberate silence: the week
         // was below the evidence floor, which is a correct answer, not a fault.
         if latched {

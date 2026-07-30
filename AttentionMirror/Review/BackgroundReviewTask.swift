@@ -3,16 +3,15 @@ import Foundation
 import BackgroundTasks
 #endif
 
-/// The weekly pre-warm (0050). iOS has no cron; this is one of several
-/// opportunistic wake sources racing to satisfy the same latched work, and its
-/// only job is to have the review **already written** by the time the banner
-/// lands.
+/// The weekly pre-warm (0050, denotified by 0054). iOS has no cron; this is one
+/// of several opportunistic wake sources racing to satisfy the same latched
+/// work, and its only job is to have the review **already written** by the time
+/// the user next opens the app (the home row's unviewed dot is the announcement).
 ///
-/// If iOS never runs it, nothing breaks: `WeeklyReviewCoordinator`'s
-/// Sunday-19:00 backstop still fires and generation still happens on the tap or
-/// the next foreground, exactly as it did before this file existed. That is why
-/// adopting `BGTaskScheduler` here does not reopen 0038's "iOS never ran my
-/// task" objection — the failure mode *is* the already-shipped behaviour.
+/// If iOS never runs it, nothing breaks: generation still happens on the next
+/// foreground, exactly as before this file existed. That is why adopting
+/// `BGTaskScheduler` here does not reopen 0038's "iOS never ran my task"
+/// objection — the failure mode *is* the already-shipped behaviour.
 ///
 /// macOS has no `BGTaskScheduler` (the Mac target compiles this whole
 /// directory), so every entry point below is a no-op off iOS. The Mac app keeps
@@ -57,7 +56,8 @@ enum BackgroundReviewTask {
 
         for request in [processing as BGTaskRequest, refresh as BGTaskRequest] {
             // Throws on the Simulator, and when the user has Background App
-            // Refresh switched off. Both are fine: the backstop covers us.
+            // Refresh switched off. Both are fine: generation still happens on
+            // the next foreground.
             try? BGTaskScheduler.shared.submit(request)
         }
         #endif
@@ -65,7 +65,7 @@ enum BackgroundReviewTask {
 
     /// The handler body, factored out of the `BGTask` plumbing so it runs
     /// without the framework — from a unit test, or the
-    /// `-previewWeeklyBackground` launch argument. Generate, announce, re-arm.
+    /// `-previewWeeklyBackground` launch argument. Generate, re-arm.
     @MainActor
     @discardableResult
     static func run(now: Date = Date()) async -> StoredReview? {
@@ -77,8 +77,7 @@ enum BackgroundReviewTask {
         await ReviewWriterResolver.ensureProvisioned()
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: AppDatabase.shared.context, now: now,
-            writer: ReviewWriterResolver.current())
-        await WeeklyReviewCoordinator.announce(stored, now: now)
+            writer: ReviewWriterResolver.current())   // 0053 — model when provisioned
         arm(now: now)
         return stored
     }

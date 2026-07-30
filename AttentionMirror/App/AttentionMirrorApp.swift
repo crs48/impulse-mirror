@@ -1,11 +1,9 @@
 import SwiftUI
 import SwiftData
-import UserNotifications
 
 @main
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
-    @State private var checkInRouter = CheckInRouter.shared
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @State private var debugMirror = false
@@ -31,8 +29,8 @@ struct AttentionMirrorApp: App {
         WindowGroup {
             TargetsListView()
                 .task {
-                    UNUserNotificationCenter.current().delegate = CheckInNotificationDelegate.shared
-                    WebIngest.run()                              // 0033 — captures, visit slices, fresh rules
+                    LegacyCleanup.run()                          // 0054 — pre-0054 residue sweep
+                    WebIngest.run()                              // 0033 — captures, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
@@ -61,15 +59,15 @@ struct AttentionMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewFirstReflection"),
                        let first = TargetStore.shared.all().first {
                         DemoSeed.seedMirror(AppDatabase.shared.context)   // so trends show
-                        ReflectionRouter.shared.begin(targetId: first.id, surface: "preview")
+                        ReflectionRouter.shared.begin(targetId: first.id, surface: Surface.preview.rawValue)
                     }
-                    // Open the reflection for the *second* target (different reason
-                    // profile) — to verify per-app suggestion ranking (0019).
+                    // Open the reflection for the *second* target, whose seeded
+                    // words read differently — to eyeball both voices.
                     if ProcessInfo.processInfo.arguments.contains("-previewSecondReflection") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         let all = TargetStore.shared.all()
                         if all.count > 1 {
-                            ReflectionRouter.shared.begin(targetId: all[1].id, surface: "preview")
+                            ReflectionRouter.shared.begin(targetId: all[1].id, surface: Surface.preview.rawValue)
                         }
                     }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
@@ -80,7 +78,7 @@ struct AttentionMirrorApp: App {
                     // of ledger rows seeded, so its rendering can be validated.
                     if ProcessInfo.processInfo.arguments.contains("-previewDiagnostics") {
                         FailureLog.shared.record(.reviewDigestEmpty, detail: "2026-07-19")
-                        FailureLog.shared.record(.dataSaveThrew, detail: "resolve(outcome:)")
+                        FailureLog.shared.record(.dataSaveThrew, detail: "saveContent()")
                         debugDiagnostics = true
                     }
                     // The two no-app screens (0031): the all-apps ask and the per-app
@@ -107,14 +105,13 @@ struct AttentionMirrorApp: App {
                         WrappedReviewRouter.shared.present(stored, startAt: start)
                     }
                     // 0050 — run the background pre-warm's handler body inline,
-                    // so generate → announce → re-arm is exercisable in the
+                    // so generate → re-arm is exercisable in the
                     // Simulator (where BGTaskScheduler itself won't fire).
                     // Seeds a week and forgets the latch so there is something
                     // to write, then presents what the pre-warm produced.
                     if ProcessInfo.processInfo.arguments.contains("-previewWeeklyBackground") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         WeeklyReviewCoordinator.forgetConsideredWeek()
-                        _ = await CheckInScheduler.requestAuthorization()
                         // `run()` returns nil when TargetsListView's own .task
                         // won the race and already generated this week — which
                         // is the latch working, not a failure. Present whatever
@@ -177,7 +174,7 @@ struct AttentionMirrorApp: App {
                            let first = WebTargetStore.shared.all().first {
                             ReflectionRouter.shared.beginWeb(targetId: first.id,
                                                              returnURL: URL(string: "https://\(first.host)/feed"),
-                                                             surface: "preview")
+                                                             surface: Surface.preview.rawValue)
                         }
                     }
                     #endif
@@ -191,14 +188,10 @@ struct AttentionMirrorApp: App {
                         surface: pending.surface
                     )
                 }
-                .sheet(item: $checkInRouter.pending) { pending in
-                    CheckInView(item: pending.item) { checkInRouter.clear() }
-                        .presentationDetents([.medium])
-                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         // 0033 — fold the extensions' App Group droppings into
-                        // SwiftData: share-sheet captures and Safari visit slices.
+                        // SwiftData: share-sheet captures.
                         WebIngest.run()
                     }
                 }

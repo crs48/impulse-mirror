@@ -48,6 +48,10 @@ struct StampWindow {
     /// Un-arm just the shared any-window (for a one-shot guard that fires once).
     func clearAny() { store.removeObject(forKey: anyKey) }
 
+    /// Drop this app's key without touching the shared any-window — housekeeping
+    /// for a target that is going away (0054), not an un-arm of a live window.
+    func forget(_ id: UUID) { store.removeObject(forKey: key(id)) }
+
     /// Non-nil id → that app's window; nil → the shared any-window.
     func isWithin(_ id: UUID?, now: Date = Date()) -> Bool {
         let last = store.double(forKey: id.map(key) ?? anyKey)

@@ -24,6 +24,22 @@ final class JournalRecorder {
 
     nonisolated static func url(forRelPath rel: String) -> URL { directory.appending(path: rel) }
 
+    /// Delete stranded recordings (0054 audit). Audio should exist only for the
+    /// seconds between recording and transcription; a crash or kill mid-flight
+    /// orphans the file, and nothing else ever cleans this directory. Anything
+    /// older than a day cannot still be in flight.
+    nonisolated static func sweepOrphans(olderThan age: TimeInterval = 86_400) {
+        let fm = FileManager.default
+        let cutoff = Date().addingTimeInterval(-age)
+        let files = (try? fm.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate) ?? .distantPast
+            if modified < cutoff { try? fm.removeItem(at: file) }
+        }
+    }
+
     func requestPermission() async -> Bool {
         #if os(iOS)
         return await AVAudioApplication.requestRecordPermission()

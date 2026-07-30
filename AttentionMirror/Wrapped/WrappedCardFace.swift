@@ -14,7 +14,7 @@ struct ResolvedCard: Identifiable, Equatable {
 }
 
 /// The review's once-a-week costume moment (0045): the app stays neutral and
-/// grayscale everywhere else; these six gradients live only here. Cards are
+/// grayscale everywhere else; these five gradients live only here. Cards are
 /// dark art with white or near-white text — never text tinted with the
 /// surface's own hue (the accent-on-accent rule, generalized).
 enum WrappedPalette {
@@ -33,8 +33,6 @@ enum WrappedPalette {
             [Color(red: 0.04, green: 0.32, blue: 0.36), Color(red: 0.01, green: 0.11, blue: 0.16)]
         case .ownWords:    // plum
             [Color(red: 0.42, green: 0.10, blue: 0.28), Color(red: 0.15, green: 0.03, blue: 0.12)]
-        case .walkedAway:  // moss
-            [Color(red: 0.13, green: 0.34, blue: 0.20), Color(red: 0.03, green: 0.12, blue: 0.08)]
         case .archetype:   // ember
             [Color(red: 0.55, green: 0.20, blue: 0.08), Color(red: 0.20, green: 0.05, blue: 0.04)]
         }
@@ -82,7 +80,7 @@ struct WrappedCardFace: View {
         case .essay:
             // 0048 — the line protocol: a lede row plus "- " bullet rows.
             // Captions without bullet lines (stored v8-era decks, the
-            // paragraph arm) parse as one lede and render as before.
+            // captions) parse as one lede and render as before.
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(EssayLines.parse(card.copy.caption).enumerated()),
                         id: \.offset) { _, line in
@@ -133,11 +131,6 @@ struct WrappedCardFace: View {
                     .italic()
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-        case .walkedAway:
-            VStack(alignment: .leading, spacing: 10) {
-                bigNumber(card.entry.numbers.first ?? 0, unit: "times you walked away")
-                caption
             }
         case .archetype:
             VStack(alignment: .leading, spacing: 14) {
