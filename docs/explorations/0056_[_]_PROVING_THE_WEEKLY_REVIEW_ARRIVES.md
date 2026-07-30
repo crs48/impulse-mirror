@@ -1542,31 +1542,31 @@ L0c — robustness:
 - [ ] Decide whether the app should consult `/v1/config` at all, or whether the
       grant is the only channel (recommended: the grant — one round trip, and
       rotation already bounds staleness to seven days)
-- [ ] Write down the wake-source redundancy property, and add a test that any
+- [x] Write down the wake-source redundancy property, and add a test that any
       single source alone settles the week
-- [ ] Clock-moves-backwards test: a latched week stays latched, and `owedCloses`
+- [x] Clock-moves-backwards test: a latched week stays latched, and `owedCloses`
       never mints an unclosed week
 
 L1 — the untested seams:
 
-- [ ] Injectable `URLSession` on `ensureProvisioned`; `StubSession` helper
-- [ ] `DeskContractTests`: 200 / 403 / 404 / 429-with-valid-cache /
+- [x] Injectable `URLSession` on `ensureProvisioned`; `StubSession` helper
+- [x] `DeskContractTests`: 200 / 403 / 404 / 429-with-valid-cache /
       429-without / 503 / malformed-body, each asserting the Keychain end state
-- [ ] Renewal window edges: day 6 does not ask, day 7 does, day 11 is "no key"
-- [ ] A failed renewal rides the overlap; an expired key does not
+- [x] Renewal window edges: day 6 does not ask, day 7 does, day 11 is "no key"
+- [x] A failed renewal rides the overlap; an expired key does not
 - [ ] `BackgroundReviewTaskTests`: `run()` renews then generates; a fresh key
       skips the desk; a revoked key re-provisions
-- [ ] A permanently failing writer abandons the week, records
+- [x] A permanently failing writer abandons the week, records
       `reviewWeekAbandoned`, and stores no review
-- [ ] A thin week stays silent and produces **no** Sentry event
-- [ ] Five weeks away loses only the fifth (the `Expired` state)
-- [ ] Ten wakes during a simulated outage produce **one** model call, not ten
+- [x] A thin week stays silent and produces **no** Sentry event
+- [x] Five weeks away loses only the fifth (the `Expired` state)
+- [x] Ten wakes during a simulated outage produce **one** model call, not ten
       (backoff), and the breaker opens after three consecutive failures
-- [ ] A retired primary model falls through to the next model in the grant and
+- [x] A retired primary model falls through to the next model in the grant and
       still produces a review
-- [ ] Renewal jitter is stable for a given pilot id and spread across six hours
+- [x] Renewal jitter is stable for a given pilot id and spread across six hours
       over a population of ids
-- [ ] Each wake source, in isolation, settles the week — three tests, one per
+- [x] Each wake source, in isolation, settles the week — three tests, one per
       source, with the other two disabled
 
 L2 — the local full stack:

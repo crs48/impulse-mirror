@@ -115,7 +115,10 @@ enum ProvisionedKey {
 
     static func needsRenewal(now: Date = Date()) -> Bool {
         guard current() != nil, let expiry = currentExpiry() else { return true }
-        return now >= expiry.addingTimeInterval(-renewalWindow - renewalJitter())
+        // `+ jitter`, not `- jitter`. Subtracting would move the renewal EARLIER
+        // than the desk's seven-day rule permits, and the device would collect
+        // 429s for its trouble. Jitter may only ever delay.
+        return now >= expiry.addingTimeInterval(-renewalWindow + renewalJitter())
     }
 
     /// Per-install jitter, 0…6 hours, derived from the pilot id so it is stable
