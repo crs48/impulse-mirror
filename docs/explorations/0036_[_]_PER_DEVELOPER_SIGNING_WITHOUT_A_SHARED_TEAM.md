@@ -2,15 +2,27 @@
 
 > **Update, July 2026 — the roles are flipped, the mechanism is unchanged.**
 > Everything below still describes how signing works; only *whose values are
-> committed* changed. The ship identity is now **Chris** — team `K35FK5NBZB`,
-> bundle prefix **`app.attentionmirror`** (so the app is
-> `app.attentionmirror.app`), App Group `group.app.attentionmirror` — and those
-> are the committed defaults in `Signing.xcconfig`. **Ananta** is now the one
-> who copies `Signing.local.xcconfig.example` (which ships with her team
-> `3FKX973QVA`, prefix `com.attentionmirror`, group
-> `group.com.attentionmirror.app` already filled in) and runs `scripts/gen.sh`.
-> Read every "Ananta"/"Chris" below as the *role* — shipping vs. overriding —
-> not the person.
+> committed* changed, plus one rename. Read every "Ananta"/"Chris" below as the
+> *role* — shipping vs. overriding — not the person.
+>
+> - The ship identity is now **Chris**: team `K35FK5NBZB`, App Group
+>   `group.app.attentionmirror`, and bundle id **`app.attentionmirror`**. Those
+>   are the committed defaults in `Signing.xcconfig`.
+> - **`BUNDLE_ID_PREFIX` is now `BUNDLE_ID_BASE`**, and the meaning changed with
+>   the name: it is the app's *full* bundle id, with nothing appended. The
+>   targets read `$(BUNDLE_ID_BASE)`, `$(BUNDLE_ID_BASE).Share`,
+>   `$(BUNDLE_ID_BASE).WebExtension` — so `app.attentionmirror` is the whole id,
+>   not a stem carrying a second `.app`. (Reverse-DNS of `attentionmirror.app`
+>   already ends in the TLD; appending `.app` repeated it.) `gen.sh` hard-fails
+>   on a local file still setting the dead key rather than silently falling back
+>   to the ship identity.
+> - **Ananta** is now the one who copies `Signing.local.xcconfig.example`, which
+>   ships with her team `3FKX973QVA`, group `group.com.attentionmirror.app`, and
+>   base `com.attentionmirror.app` already filled in. That base deliberately
+>   keeps its `.app` tail so it reproduces her existing App IDs
+>   (`com.attentionmirror.app`, `.app.Share`, `.app.WebExtension`) exactly —
+>   the base model lets each developer's ids keep whatever shape they already
+>   registered.
 
 ## Problem Statement
 

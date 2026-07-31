@@ -40,10 +40,23 @@ mark() {
 }
 
 r=$(resolve DEVELOPMENT_TEAM || true); team=${r#*|}; team_src=${r%%|*}
-r=$(resolve BUNDLE_ID_PREFIX || true); prefix=${r#*|}; prefix_src=${r%%|*}
+r=$(resolve BUNDLE_ID_BASE || true);   base=${r#*|}; base_src=${r%%|*}
 r=$(resolve APP_GROUP_ID || true);     app_group=${r#*|}; group_src=${r%%|*}
 
-if [ -z "$app_group" ] || [ -z "$team" ] || [ -z "$prefix" ]; then
+# BUNDLE_ID_PREFIX was renamed to BUNDLE_ID_BASE when the app's id stopped
+# having a `.app` suffix appended to it (it IS the base now). An old local file
+# still setting the dead key would otherwise fall through to the ship defaults
+# in silence — the worst outcome, since it builds and signs as someone else.
+if legacy=$(resolve BUNDLE_ID_PREFIX); then
+	echo "gen.sh: ${legacy%%|*} sets BUNDLE_ID_PREFIX, which no longer exists." >&2
+	echo "        Rename it to BUNDLE_ID_BASE — and note the meaning changed:" >&2
+	echo "        it is now the app's FULL bundle id, not a prefix to which" >&2
+	echo "        \".app\" is appended. If it read com.you.mirror before, it" >&2
+	echo "        should read com.you.mirror.app now to keep the same id." >&2
+	exit 1
+fi
+
+if [ -z "$app_group" ] || [ -z "$team" ] || [ -z "$base" ]; then
 	echo "gen.sh: could not resolve signing values from Signing.xcconfig" >&2
 	exit 1
 fi
@@ -53,10 +66,10 @@ fi
 # notices immediately.
 echo "gen.sh: signing identity"
 echo "        DEVELOPMENT_TEAM = $team$(mark "$team_src")"
-echo "        BUNDLE_ID_PREFIX = $prefix$(mark "$prefix_src")"
+echo "        BUNDLE_ID_BASE   = $base$(mark "$base_src")"
 echo "        APP_GROUP_ID     = $app_group$(mark "$group_src")"
 if [ "$team_src" = Signing.local.xcconfig ] \
-	|| [ "$prefix_src" = Signing.local.xcconfig ] \
+	|| [ "$base_src" = Signing.local.xcconfig ] \
 	|| [ "$group_src" = Signing.local.xcconfig ]; then
 	echo "        (Signing.local.xcconfig is overriding the ship defaults)"
 else
