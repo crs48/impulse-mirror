@@ -856,7 +856,7 @@ ActionStack {
 - [x] Snapshot tests cover: intercept × 4 states, home × 3 states
       (empty / normal / paused), and each component — light-only until
       phase 5, which doubles the matrix to both appearances
-- [ ] `xcodebuild test` passes — in particular `MigrationTests` and
+- [x] `xcodebuild test` passes — in particular `MigrationTests` and
       `DocumentGoldenTests` are untouched by any of this (they must not be:
       this exploration changes no model and no review document)
 - [x] VoiceOver: the dot-plot reports a summary sentence, not 23 dots
