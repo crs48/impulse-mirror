@@ -4,6 +4,12 @@ import SwiftUI
 /// (replay the intro).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var ctx
+
+    // The export lives here rather than on the home screen: it is a rare,
+    // deliberate act, and the Privacy footer already described it as one of the
+    // things the app lock covers.
+    @State private var exportItem: ExportItem?
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
@@ -94,6 +100,19 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
+                    Button {
+                        // The flat app lock covers the export too (0054): the JSON
+                        // holds every reflection in full.
+                        Task {
+                            if AppLock.shared.isActive,
+                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
+                                return
+                            }
+                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        }
+                    } label: {
+                        Label("Export your reflections", systemImage: "square.and.arrow.up")
+                    }
                 } header: {
                     Text("Privacy")
                 } footer: {
@@ -122,6 +141,18 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
+                ShareLink(item: item.url) {
+                    Label("Share attention-mirror-export.json", systemImage: "doc.text")
+                }
+                .padding()
+                .compatDetents([.medium])
+            }
         }
     }
+}
+
+private struct ExportItem: Identifiable {
+    let id = UUID()
+    let url: URL
 }
