@@ -6,7 +6,7 @@ import Security
 /// sync, not restored to other devices, because a pasted API key should never
 /// ride a backup somewhere its owner didn't put it. Not in UserDefaults, ever.
 enum KeychainItem {
-    private static let service = "com.attentionmirror.review"
+    private static let service = "app.attentionmirror.review"
 
     private static func query(_ key: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

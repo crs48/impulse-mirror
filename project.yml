@@ -1,6 +1,6 @@
 name: AttentionMirror
 options:
-  bundleIdPrefix: com.attentionmirror
+  bundleIdPrefix: app.attentionmirror
   deploymentTarget:
     iOS: "17.0"
     # 0034 — the Mac floor: SwiftData needs 14; cooperative-activation semantics
@@ -110,14 +110,14 @@ targets:
         # Must match BackgroundReviewTask's identifiers exactly, or submit()
         # throws notPermitted.
         BGTaskSchedulerPermittedIdentifiers:
-          - com.attentionmirror.review.weekly.processing
-          - com.attentionmirror.review.weekly.refresh
+          - app.attentionmirror.review.weekly.processing
+          - app.attentionmirror.review.weekly.refresh
         NSFaceIDUsageDescription: Attention Mirror uses Face ID to lock your mirrors, journal, and weekly review when you turn the lock on.
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
         CFBundleURLTypes:
-          - CFBundleURLName: com.attentionmirror.app
+          - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
         LSApplicationQueriesSchemes:
@@ -262,7 +262,7 @@ targets:
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         CFBundleURLTypes:
-          - CFBundleURLName: com.attentionmirror.app
+          - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
 

@@ -1,30 +1,34 @@
 // Signing.local.xcconfig.example — per-developer signing override.
 //
-// Only a NON-shipping collaborator needs this. Ananta (the ship identity) does
-// NOT: the committed Signing.xcconfig defaults are already hers.
+// Only a NON-shipping collaborator needs this. Chris (the ship identity) does
+// NOT: the committed Signing.xcconfig defaults are already his.
 //
-// Setup (Chris):
+// Setup (Ananta):
 //   1. cp Signing.local.xcconfig.example Signing.local.xcconfig
-//   2. Fill in your own values below.
+//   2. The three signing values below are already yours — nothing to fill in.
 //   3. ./scripts/gen.sh
 // The real Signing.local.xcconfig is git-ignored — it is never committed and
 // never overwrites your collaborator's values.
+//
+// Anyone else (a fork, a third machine) replaces all three with their own: the
+// values below are registered to Ananta's team and cannot be re-registered.
 
 // Your 10-character Apple Developer Team ID (Xcode → Settings → Accounts, or
-// developer.apple.com → Membership).
-DEVELOPMENT_TEAM = <YOUR_TEAM_ID>
+// developer.apple.com → Membership). This one is Ananta's.
+DEVELOPMENT_TEAM = 3FKX973QVA
 
 // Your bundle-ID prefix. Must be globally unique to your team — you cannot use
-// com.attentionmirror (Ananta's). e.g. com.smothers.attentionmirror
-BUNDLE_ID_PREFIX = com.smothers.attentionmirror
+// app.attentionmirror (Chris's). This one is Ananta's.
+BUNDLE_ID_PREFIX = com.attentionmirror
 
-// The App Group registered under YOUR team. Chris already owns
-// group.com.attentionmirror.shared; anyone else must register their own.
-APP_GROUP_ID = group.com.attentionmirror.shared
+// The App Group registered under YOUR team. Chris owns
+// group.app.attentionmirror; this one is Ananta's.
+APP_GROUP_ID = group.com.attentionmirror.app
 
 // ---------------------------------------------------------------------------
 // 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
-// nothing at all, which is the right default for a fork and for CI.
+// nothing at all, which is the right default for a fork and for CI. The
+// shipping developer keeps his here too — they stay out of git either way.
 // ---------------------------------------------------------------------------
 
 // Sentry project DSN (crash + error reporting). Without this, CrashReporter
