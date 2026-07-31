@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Drives navigation to a specific app's mirror from outside the view tree (0037).
-/// The quick reflection's "see your mirror instead" sets `pendingTargetId`, then
+/// The quick reflection's "See your … mirror" sets `pendingTargetId`, then
 /// dismisses; the home screen (`TargetsListView`) observes it and pushes that
 /// target's `MirrorView` onto its navigation stack.
 @MainActor

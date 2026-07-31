@@ -16,6 +16,7 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.snappy, value: onboarding.step)
         }
+        .background(Tokens.surface.ignoresSafeArea())   // 0060 phase 4: first impression on the paper ground
         // The live-test reflection (fired by the real automation) must appear
         // ABOVE onboarding, so present it here rather than from the app root.
         .compatFullScreenCover(item: $router.pending) { pending in
@@ -94,15 +95,17 @@ struct OnboardingScaffold<Actions: View>: View {
             Spacer()
             if let systemImage {
                 Image(systemName: systemImage)
+                    // Pinned: a hero glyph, sized as art rather than text.
                     .font(.system(size: 52))
                     .foregroundStyle(.primary)
             }
             Text(title)
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .font(.amDisplay)
+                .foregroundStyle(Tokens.textPrimary)
                 .multilineTextAlignment(.center)
             Text(subtitle)
-                .font(.system(.body, design: .rounded))
-                .foregroundStyle(.secondary)
+                .font(.amBody)
+                .foregroundStyle(Tokens.textSecondary)
                 .multilineTextAlignment(.center)
             Spacer()
             actions()

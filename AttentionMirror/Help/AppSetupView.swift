@@ -55,5 +55,6 @@ struct AppSetupView: View {
             }
             .padding()
         }
+        .utilityGround()   // 0060 phase 4: the ground only; List structure stays
     }
 }

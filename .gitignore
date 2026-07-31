@@ -52,3 +52,6 @@ lab/node_modules/
 lab/dist/
 lab/test-results/
 lab/playwright-report/
+
+# 0060 — snapshot diffs written by a failing ComponentSnapshotTests run
+*.failed.png

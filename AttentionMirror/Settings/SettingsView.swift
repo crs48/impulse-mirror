@@ -116,6 +116,7 @@ struct SettingsView: View {
                 }
                 #endif
             }
+            .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
             .navigationTitle("Settings")
             .inlineNavigationTitle()
             .toolbar {

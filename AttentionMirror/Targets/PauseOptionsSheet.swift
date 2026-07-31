@@ -89,15 +89,9 @@ struct PauseOptionsSheet: View {
         }
     }
 
-    /// The card surface: white over the grouped-gray sheet on iOS, the window
-    /// background on macOS (where sheets have no grouped styling).
-    private var cardFill: Color {
-        #if os(iOS)
-        Color(.secondarySystemGroupedBackground)
-        #else
-        Color.platformBackground
-        #endif
-    }
+    /// The card surface: a raised card over the sheet's paper backdrop
+    /// (0060 — was the system's grouped-gray pairing).
+    private var cardFill: Color { Tokens.surfaceRaised }
 }
 
 private extension View {
@@ -106,7 +100,7 @@ private extension View {
     func drawerChrome() -> some View {
         #if os(iOS)
         return self
-            .presentationBackground(Color(.systemGroupedBackground))
+            .presentationBackground(Tokens.surface)   // 0060: paper, not grouped gray
             .presentationDragIndicator(.hidden)
         #else
         return self

@@ -142,6 +142,7 @@ private struct AskAppView: View {
                     .listRowInsets(EdgeInsets())
                 }
             }
+            .utilityGround()   // 0060: the all-apps flow is an interception surface, so it shares the ground
             .navigationTitle("Reflect")
             .inlineNavigationTitle()
             .toolbar {
@@ -175,6 +176,7 @@ private struct SetupIncompleteView: View {
                     Text("Prefer one automation for all your apps? Use the “Reflect Before Opening (All Apps)” action instead. It asks which app you opened each time.")
                 }
             }
+            .utilityGround()   // 0060: same flow, same ground
             .navigationTitle("Setup incomplete")
             .inlineNavigationTitle()
             .toolbar {

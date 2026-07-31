@@ -139,6 +139,8 @@ struct MirrorView: View {
                 content
             }
         }
+        // The lock screen sits on the same paper as the content it guards.
+        .background(Tokens.surface.ignoresSafeArea())
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review): the unlock must not survive a
@@ -166,131 +168,145 @@ struct MirrorView: View {
         // One explicit tap is the honest surface.
     }
 
+    /// The mirror on the design system (0060): paper ground, raised cards,
+    /// SectionLabel anchors (the List-header hack this page used to need is
+    /// gone with the List). Chart idiom, decided here: Swift Charts stays for
+    /// the mirror's aggregates (14 days of bars, the 24h line); the DotPlot is
+    /// the home screen's today-only mark. Two idioms, one boundary, history
+    /// vs today, rather than two idioms on one screen.
     private var content: some View {
-        List {
-            // No header and no label: the sentence says what the number is, in the same
-            // plain, sentence voice ("you've reached for Reddit 13 times today").
-            Section {
-                Text(todayHeadline)
-                    .font(.system(.title2, design: .rounded).weight(.bold))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .listRowBackground(Color.clear)
-                    // Left-aligned with the section headers below it.
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
-            }
-            // The headline gets its own section so the chart below is a plain card like
-            // every other one. Sharing a section drew a row separator across the card's
-            // top edge, giving it a rule nothing else on the page has.
-            .compatListSectionSpacing(16)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                // No header and no label: the sentence says what the number is, in
+                // the same plain voice ("you've reached for Reddit 13 times today").
+                StatHeadline(todayHeadline)
+                    .padding(.top, Tokens.Space.s)
 
-            if !reaches.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Last 14 days")
-                            .font(.caption2).foregroundStyle(.secondary)
+                if !reaches.isEmpty {
+                    Card {
+                        VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                            Text("Last 14 days")
+                                .font(.amCaption)
+                                .foregroundStyle(Tokens.textSecondary)
 
-                        // The two compared weeks are shaded differently, so the caption's
-                        // claim ("this week vs the week before") is visible in the bars
-                        // rather than being an assertion the eye can't check.
-                        Chart(dailyReaches(lastDays: 14)) { point in
-                            BarMark(
-                                x: .value("Day", point.day, unit: .day),
-                                y: .value("Reaches", point.count)
-                            )
-                            .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
+                            // The two compared weeks are shaded differently, so the
+                            // caption's claim ("this week vs the week before") is
+                            // visible in the bars rather than being an assertion the
+                            // eye can't check.
+                            Chart(dailyReaches(lastDays: 14)) { point in
+                                BarMark(
+                                    x: .value("Day", point.day, unit: .day),
+                                    y: .value("Reaches", point.count)
+                                )
+                                .foregroundStyle(point.isThisWeek ? Tokens.chartPrimary : Tokens.chartMuted)
+                            }
+                            // Grid lines mark OUR two windows (rolling 7-day periods
+                            // ending today), not calendar weeks. Left to itself,
+                            // Charts draws Sunday gridlines, which cut straight
+                            // through the shaded blocks and make the chart argue with
+                            // its own caption.
+                            .chartXAxis {
+                                AxisMarks(values: [priorWeekStart, weekStart].compactMap { $0 }) { value in
+                                    AxisGridLine()
+                                    AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                                }
+                            }
+                            .chartYAxis { AxisMarks(position: .leading) }
+                            .frame(height: 120)
+
+                            Text(trendNote)
+                                .font(.amCaption)
+                                .foregroundStyle(Tokens.textSecondary)
                         }
-                        // Grid lines mark OUR two windows (rolling 7-day periods ending
-                        // today), not calendar weeks. Left to itself, Charts draws Sunday
-                        // gridlines, which cut straight through the shaded blocks and make
-                        // the chart argue with its own caption.
-                        .chartXAxis {
-                            AxisMarks(values: [priorWeekStart, weekStart].compactMap { $0 }) { value in
-                                AxisGridLine()
-                                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                        .padding(Tokens.Space.m)
+                    }
+                    .padding(.top, Tokens.Space.l)
+
+                    // The trigger window: a line, not bars, so the shape of the day
+                    // is what you see.
+                    SectionLabel("When you reach for \(target.displayName)", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
+                    Card {
+                        VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                            Chart(byHour) { point in
+                                LineMark(
+                                    x: .value("Hour", point.hour),
+                                    y: .value("Reaches", point.count)
+                                )
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(Tokens.chartPrimary)
+                            }
+                            .chartXAxis {
+                                AxisMarks(values: [0, 6, 12, 18]) { value in
+                                    AxisGridLine()
+                                    AxisValueLabel {
+                                        if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
+                                    }
+                                }
+                            }
+                            .chartYAxis { AxisMarks(position: .leading) }
+                            .chartXScale(domain: 0...23)
+                            .frame(height: 120)
+
+                            if let peakWindowNote {
+                                Text(peakWindowNote)
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
                             }
                         }
-                        .chartYAxis { AxisMarks(position: .leading) }
-                        .frame(height: 120)
-
-                        Text(trendNote)
-                            .font(.caption).foregroundStyle(.secondary)
+                        .padding(Tokens.Space.m)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.top, 12)
                 }
-            }
 
-            // The trigger window: a line, not bars, so the shape of the day is what you see.
-            if !reaches.isEmpty {
-                Section {
-                    Chart(byHour) { point in
-                        LineMark(
-                            x: .value("Hour", point.hour),
-                            y: .value("Reaches", point.count)
-                        )
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(Color.primary)
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: [0, 6, 12, 18]) { value in
-                            AxisGridLine()
-                            AxisValueLabel {
-                                if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
+                // The qualitative layer: your own sentences, not the tallies. Private
+                // by the same flat rule as everything else: the app lock, when on,
+                // gates this whole screen.
+                if !recentWords.isEmpty {
+                    SectionLabel("Why you reach for \(target.displayName)", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
+                    Card {
+                        ForEach(recentWords, id: \.id) { reach in
+                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                                    .font(.amBody)
+                                    .foregroundStyle(Tokens.textPrimary)
+                                    .lineLimit(3)
+                                Text(reach.at.formatted(.relative(presentation: .named)))
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Tokens.Space.m)
+                            .padding(.vertical, 12)
+                            CardDivider()
                         }
+                        NavigationLink {
+                            JournalsListView()
+                        } label: {
+                            Text("See all journal entries")
+                                .font(.amBody)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Tokens.Space.m)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .chartYAxis { AxisMarks(position: .leading) }
-                    .chartXScale(domain: 0...23)
-                    .frame(height: 120)
-                    .padding(.vertical, 6)
-
-                    if let peakWindowNote {
-                        Text(peakWindowNote)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    sectionHeader("When you reach for \(target.displayName)")
+                    .padding(.top, 12)
                 }
             }
-
-            // The qualitative layer: your own sentences, not the tallies. Private
-            // by the same flat rule as everything else: the app lock, when on,
-            // gates this whole screen.
-            if !recentWords.isEmpty {
-                Section {
-                    ForEach(recentWords, id: \.id) { reach in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                .font(.system(.callout, design: .rounded))
-                                .lineLimit(3)
-                            Text(reach.at.formatted(.relative(presentation: .named)))
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    NavigationLink {
-                        JournalsListView()
-                    } label: {
-                        Text("See all journal entries")
-                            .font(.system(.callout, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                } header: {
-                    sectionHeader("Why you reach for \(target.displayName)")
-                }
-            }
+            .padding(.horizontal, Tokens.gutter)
+            .padding(.bottom, Tokens.Space.l)
         }
-        // The headline is the page's opening line, so it shouldn't start halfway down
-        // the screen: drop the List's default top inset and let it sit under the title.
-        .contentMargins(.top, 4, for: .scrollContent)
+        // The ground is set once on `body`, so it covers the lock screen too.
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .compatTopBarTrailing) {
                 // A deliberate reflection from the reporting view (0035), with the
                 // system's compose glyph: this writes a new entry, it doesn't add a
-                // thing to a list. Its session logs with Surface.manual — journaling,
+                // thing to a list. Its session logs with Surface.manual, journaling,
                 // never counted as a reach (the manual rule in MirrorStats.reaches,
                 // 0054).
                 Button {
@@ -301,19 +317,6 @@ struct MirrorView: View {
                 .accessibilityLabel("New reflection")
             }
         }
-    }
-
-    /// Section headers: dark and rounded rather than the default faint grey caps, so the
-    /// page has real anchors to scan by instead of three washed-out labels.
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.system(.headline, design: .rounded).weight(.semibold))
-            // An explicit Color, not the hierarchical `.primary`: inside a List header
-            // the hierarchy resolves against the header's own secondary style, so
-            // `.foregroundStyle(.primary)` still comes out grey.
-            .foregroundStyle(Color.primary)
-            .textCase(nil)
-            .padding(.bottom, 2)
     }
 
     /// The screen's opening line. A sentence rather than a labelled figure, so nothing

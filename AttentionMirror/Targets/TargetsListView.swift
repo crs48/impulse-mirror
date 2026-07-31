@@ -1,11 +1,13 @@
 import SwiftUI
 import SwiftData
 
-/// Home screen: the list of tracked apps. Tap one to open its mirror; add or manage
-/// apps in Settings → "Apps you track" (the home toolbar carries no + : adding an app
-/// is a rare setup act, not a top-level action). The empty state still offers the way
-/// in, since a first-run user has nothing else to go on. Untracked apps are hidden
-/// here but their data is kept in the store (0016).
+/// Home screen (0060 mockup): date line, greeting, the day's reach sentence,
+/// a dot plot of when, and the "Your mirrors" card of tracked apps. Tap a row
+/// to open its mirror; add or manage apps in Settings → "Apps you track" (the
+/// home carries no + : adding an app is a rare setup act, not a top-level
+/// action). The empty state still offers the way in, since a first-run user
+/// has nothing else to go on. Untracked apps are hidden here but their data
+/// is kept in the store (0016).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
@@ -18,8 +20,12 @@ struct TargetsListView: View {
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
     @State private var path = NavigationPath()
-    // 0037 — the reflection's "see your mirror instead" routes here.
+    // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
+    // 0060 — the reflection cover is presented at the app root, so its
+    // dismissal is invisible to this view's own state. Watched here because
+    // the reach it just logged belongs in today's numbers.
+    @State private var reflectionRouter = ReflectionRouter.shared
 
     // 0035 — the observable pause source; the banner updates on its own when a pause
     // is armed anywhere (e.g. Settings) while this view is off-screen.
@@ -30,36 +36,37 @@ struct TargetsListView: View {
     @State private var reviewStore = ReviewStore.shared
     @State private var wrappedRouter = WrappedReviewRouter.shared
 
+    /// Today's counted reaches, fetched manually (0060). NOT an `@Query`:
+    /// the pushed MirrorView queries `Reach`, and a same-model `@Query` in
+    /// parent and pushed child hangs the app — so the home reads the store
+    /// by hand and refreshes on foreground and on navigation changes.
+    @State private var todayReaches: [Reach] = []
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if targets.isEmpty {
-                    // No list to blend into here, so the banner just stacks above
-                    // the empty state on the plain background.
+                    // No card to blend into here, so the banner just stacks above
+                    // the empty state on the plain ground.
                     VStack(spacing: 0) {
                         if let until = pause.until {
                             pausedBanner(until: until)
-                                .padding(.horizontal)
-                                .padding(.top, 8)
+                                .padding(.horizontal, Tokens.gutter)
+                                .padding(.top, Tokens.Space.s)
                         }
                         emptyState
                     }
                 } else {
-                    list
+                    home
                 }
             }
-            .navigationTitle("Attention Mirror")
+            .background(Tokens.surface.ignoresSafeArea())
+            .navigationTitle("")
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .compatTopBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
-                }
-                ToolbarItem(placement: .compatTopBarTrailing) {
-                    // 0035 — pre-pause without triggering an interception first
-                    // ("meeting in five minutes"). The word, not a zzz glyph: snooze
-                    // implies the reflection comes back; this is a do-not-disturb window.
-                    Button("Pause") { showPauseSheet = true }
-                        .accessibilityLabel("Pause Attention Mirror")
                 }
                 ToolbarItem(placement: .compatBottomBar) {
                     Button {
@@ -118,6 +125,7 @@ struct TargetsListView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     pause.refresh()
+                    refreshToday()
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
@@ -135,6 +143,7 @@ struct TargetsListView: View {
                 }
             }
             .task {
+                refreshToday()
                 // 0053 — provision before resolving. `current()` reads a cached
                 // key, so without this the first foreground after a close always
                 // resolves to no writer and settles the week as failed.
@@ -152,43 +161,77 @@ struct TargetsListView: View {
             path.append(id)
             mirrorRouter.clear()
         }
+        // Popping back from a mirror after a manual reflection changes the
+        // day's numbers: re-read on every stack transition (cheap — one day of
+        // one fetch).
+        .onChange(of: path.count) { _, _ in refreshToday() }
+        // A dismissed reflection leaves a reach behind it. Foregrounding can
+        // run before the intercept logs (the cover's .task fires after this
+        // view's scenePhase handler), and closing with ✕ moves neither the
+        // stack nor the scene phase — so without this the headline and the row
+        // counts sit one reach short until something else happens to refresh.
+        .onChange(of: reflectionRouter.pending == nil) { _, dismissed in
+            if dismissed { refreshToday() }
+        }
     }
 
     private func pausedBanner(until: Date) -> some View {
         PausedBanner(until: until) { pause.resume() }
     }
 
-    private var list: some View {
-        List {
-            // The paused card rides inside the list as a chromeless section (the
-            // AskAppView tip-card pattern), so it shares the grouped background,
-            // aligns with the cards, and scrolls with them.
-            if let until = pause.until {
-                Section {
-                    pausedBanner(until: until)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                }
-            }
-            // 0045 — the latest wrapped review, when one exists. A dot marks an
-            // unviewed week; the row never nags beyond that.
-            if let latest = reviewStore.latest {
-                Section {
-                    Button {
-                        wrappedRouter.present(latest)
-                    } label: {
-                        WeeklyReviewRow(review: latest)
-                    }
-                }
-            }
-            Section {
-                ForEach(targets) { target in
-                    NavigationLink(value: target.id) {
-                        TargetRow(target: target)
-                    }
-                }
-            }
+    // MARK: Today's numbers (0060)
+
+    /// One fetch, filtered through the counting rule; everything on the home
+    /// screen derives from this array.
+    private func refreshToday() {
+        let dayStart = Calendar.current.startOfDay(for: Date())
+        let d = FetchDescriptor<Reach>(predicate: #Predicate { $0.at >= dayStart })
+        todayReaches = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
+    }
+
+    /// Reaches for the apps on this screen. Web reaches live in their sites'
+    /// mirrors; the home headline speaks about "your apps".
+    private var appReaches: [Reach] {
+        let tracked = Set(targets.map(\.id))
+        return todayReaches.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+    }
+
+    private var countsByTarget: [UUID: Int] { MirrorStats.countByTarget(appReaches) }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: return "Good morning."
+        case 12..<17: return "Good afternoon."
+        default: return "Good evening."
         }
+    }
+
+    private var todayHeadline: String {
+        let n = appReaches.count
+        guard n > 0 else { return "You haven't reached for your apps today" }
+        let times = n == 1 ? "once" : "\(n) times"
+        return "You reached for your apps \(times) today"
+    }
+
+    // MARK: The home scroll (0060 mockup)
+
+    private var home: some View {
+        HomeScroll(
+            pausedUntil: pause.until,
+            onResume: { pause.resume() },
+            greeting: greeting,
+            headline: todayHeadline,
+            hourly: appReaches.isEmpty ? nil : MirrorStats.byHour(appReaches),
+            review: reviewStore.latest,
+            onReview: { wrappedRouter.present($0) },
+            onPause: { showPauseSheet = true },
+            rows: targets.map { .init(id: $0.id, name: $0.displayName,
+                                      count: countLabel(for: $0)) })
+    }
+
+    private func countLabel(for target: Target) -> String {
+        let n = countsByTarget[target.id] ?? 0
+        return "\(n) today"
     }
 
     @ViewBuilder
@@ -224,24 +267,126 @@ private struct ExportItem: Identifiable {
     let url: URL
 }
 
+/// The home screen's visual scroll (0060), split from TargetsListView so it
+/// takes plain data and closures: the snapshot tests render its states
+/// without SwiftData or the shared pause/review singletons.
+struct HomeScroll: View {
+    struct Row: Identifiable {
+        let id: UUID
+        let name: String
+        let count: String
+    }
+
+    var pausedUntil: Date?
+    var onResume: () -> Void = {}
+    /// Injectable so the snapshot goldens don't change with the calendar.
+    var date: Date = .now
+    let greeting: String
+    let headline: String
+    /// nil hides the plot (a day with no reaches has no "when" to show).
+    var hourly: [Int]?
+    var review: StoredReview?
+    var onReview: (StoredReview) -> Void = { _ in }
+    var onPause: () -> Void = {}
+    let rows: [Row]
+
+    var body: some View {
+        ScrollView { content }
+    }
+
+    /// The scroll's inner stack, exposed so the snapshot tests can render it
+    /// directly (a ScrollView lays out empty under ImageRenderer).
+    var content: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                // 0045 — the latest wrapped review, when one exists. It rides
+                // above the greeting so a fresh week reads as an in-app
+                // notification rather than a row buried mid-scroll. A dot
+                // marks an unviewed week; it never nags beyond that.
+                if let review {
+                    Card {
+                        Button { onReview(review) } label: {
+                            WeeklyReviewRow(review: review)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, Tokens.Space.s)
+                }
+
+                // Below the review: a pause is a standing state, not news.
+                if let until = pausedUntil {
+                    PausedBanner(until: until, onResume: onResume)
+                        .padding(.top, Tokens.Space.s)
+                }
+
+                Text(date, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.amLabel)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .padding(.top, Tokens.Space.m)
+                Text(greeting)
+                    .font(.amDisplay)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .padding(.top, Tokens.Space.xs)
+
+                StatHeadline(headline)
+                    .padding(.top, Tokens.Space.l)
+
+                if let hourly {
+                    DotPlot(hourly: hourly)
+                        .padding(.top, Tokens.Space.l)
+                }
+
+                HStack {
+                    SectionLabel("Your mirrors")
+                    Spacer()
+                    // 0035 — pre-pause without triggering an interception first
+                    // ("meeting in five minutes"). The word, not a zzz glyph:
+                    // snooze implies the reflection comes back; this is a
+                    // do-not-disturb window. Lives in the section header now
+                    // (0060), where the mockup puts it.
+                    Button("Pause all", action: onPause)
+                        .font(.amLabel)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Pause Attention Mirror")
+                }
+                .padding(.top, Tokens.Space.xl)
+
+                Card {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        NavigationLink(value: row.id) {
+                            AppRow(name: row.name, detail: row.count)
+                        }
+                        .buttonStyle(.plain)
+                        if index < rows.count - 1 {
+                            CardDivider(inset: Tokens.rowDividerInset)
+                        }
+                    }
+                }
+                .padding(.top, 12)
+            }
+            .padding(.horizontal, Tokens.gutter)
+            .padding(.bottom, Tokens.Space.l)
+    }
+}
+
 /// The home row for the latest wrapped week (0045): archetype glyph, week
 /// label, and an unviewed dot. Deliberately quiet — the loud part is inside.
 private struct WeeklyReviewRow: View {
     let review: StoredReview
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Tokens.Space.m) {
             Image(systemName: "sparkles.rectangle.stack")
                 .font(.title3)
                 .frame(width: 30)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Tokens.textPrimary)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your week, mirrored")
-                    .font(.system(.body, design: .rounded).weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textPrimary)
                 Text("Week ending \(review.weekEnding)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.amCaption)
+                    .foregroundStyle(Tokens.textSecondary)
             }
             Spacer()
             if review.viewedAt == nil {
@@ -249,25 +394,11 @@ private struct WeeklyReviewRow: View {
                     .accessibilityLabel("New")
             }
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .font(.amCaption.weight(.semibold))
+                .foregroundStyle(Tokens.textTertiary)
         }
+        .padding(.horizontal, Tokens.Space.m)
+        .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
-    }
-}
-
-private struct TargetRow: View {
-    let target: Target
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: target.sfSymbol)
-                .font(.title3)
-                .frame(width: 30)
-                .foregroundStyle(.primary)
-            Text(target.displayName)
-                .font(.system(.body, design: .rounded).weight(.medium))
-            Spacer()
-        }
     }
 }

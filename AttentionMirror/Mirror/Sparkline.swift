@@ -6,7 +6,7 @@ import Charts
 struct Sparkline: View {
     let values: [Int]
     var height: CGFloat = 22
-    var tint: Color = .primary
+    var tint: Color = Tokens.chartPrimary
 
     var body: some View {
         Chart(Array(values.enumerated()), id: \.offset) { i, v in

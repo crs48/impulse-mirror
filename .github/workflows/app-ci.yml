@@ -154,7 +154,12 @@ jobs:
       - name: Pick a simulator
         id: sim
         run: |
-          # Any available iPhone; the tests are logic-only and device-agnostic.
+          # Any available iPhone. Almost every test is logic-only and
+          # device-agnostic; ComponentSnapshotTests (0060) is the exception,
+          # and it pins ITSELF to the runtime its goldens were recorded on and
+          # skips on any other rather than making this picker load-bearing.
+          # A "skipped" snapshot suite in the log means the runner image moved
+          # to a new iOS major, not that anything is broken.
           udid=$(xcrun simctl list devices available --json \
             | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
           echo "udid=$udid" >> "$GITHUB_OUTPUT"

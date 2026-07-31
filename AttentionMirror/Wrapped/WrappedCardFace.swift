@@ -17,6 +17,11 @@ struct ResolvedCard: Identifiable, Equatable {
 /// grayscale everywhere else; these five gradients live only here. Cards are
 /// dark art with white or near-white text — never text tinted with the
 /// surface's own hue (the accent-on-accent rule, generalized).
+///
+/// Deliberately EXEMPT from the design tokens (0060): these colours and the
+/// `.white` text below are the costume, pinned to dark on purpose, and the
+/// share PNG must render identically in every system appearance. Do not fold
+/// this palette into `Tokens` or "fix" its literals.
 enum WrappedPalette {
     static func gradient(for kind: CardKind) -> LinearGradient {
         LinearGradient(colors: colors(for: kind),

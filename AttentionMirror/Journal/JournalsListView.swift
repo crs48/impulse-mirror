@@ -24,6 +24,7 @@ struct JournalsListView: View {
                 list
             }
         }
+        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Journal")
         .inlineNavigationTitle()
         .task { reload() }

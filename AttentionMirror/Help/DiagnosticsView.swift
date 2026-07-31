@@ -146,6 +146,7 @@ struct DiagnosticsView: View {
                 Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself. What you type there is visible to us, and would become public if the repository is ever opened up. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
             }
         }
+        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Diagnostics & Data")
         .inlineNavigationTitle()
         .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }

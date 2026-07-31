@@ -939,7 +939,7 @@ private struct WeekStrip: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Sparkline(values: digest.hourHistogram, height: 26, tint: .secondary)
+                Sparkline(values: digest.hourHistogram, height: 26, tint: Tokens.chartMuted)
                 HStack {
                     Text("12am"); Spacer(); Text("noon"); Spacer(); Text("11pm")
                 }

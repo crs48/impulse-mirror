@@ -54,6 +54,7 @@ struct TrackedAppsView: View {
             // in two cases, an amendment to the published Contact copy. A more
             // comprehensive answer comes later.
         }
+        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Apps you track")
         .inlineNavigationTitle()
         .toolbar {
