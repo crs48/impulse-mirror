@@ -70,7 +70,7 @@ keeping for the optional telemetry keys; those never go in git.)
 
 ```sh
 cp Signing.local.xcconfig.example Signing.local.xcconfig   # git-ignored
-$EDITOR Signing.local.xcconfig    # set DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / APP_GROUP_ID
+$EDITOR Signing.local.xcconfig    # set DEVELOPMENT_TEAM / BUNDLE_ID_BASE / APP_GROUP_ID
 ./scripts/gen.sh                  # confirms it now signs as YOUR team
 ```
 
@@ -78,9 +78,12 @@ The example file ships with **Ananta's** three values already filled in, so for
 her the copy is the whole setup. Anyone else replaces them with their own.
 
 - **`DEVELOPMENT_TEAM`** — your 10-char Team ID (Xcode ▸ Settings ▸ Accounts).
-- **`BUNDLE_ID_PREFIX`** — your own reverse-domain prefix (e.g.
-  `com.you.attentionmirror`); it can't be `app.attentionmirror` (that's Chris's,
-  the ship identity) or `com.attentionmirror` (Ananta's).
+- **`BUNDLE_ID_BASE`** — your app's **full** bundle id, not a prefix: the
+  extensions hang off it as `.Share` and `.WebExtension`, and nothing is
+  appended to the app itself. Yours must be globally unique, so it can't be
+  `app.attentionmirror` (Chris's, the ship identity) or `com.attentionmirror.app`
+  (Ananta's). If you already have registered App IDs, spell the base so it
+  reproduces them exactly — that's why Ananta's keeps its `.app` tail.
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
   Capabilities** with automatic signing usually creates it on **Try Again**; if
   not, register it at developer.apple.com ▸ Identifiers ▸ **App Groups**, then

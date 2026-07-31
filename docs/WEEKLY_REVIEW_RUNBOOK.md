@@ -120,7 +120,7 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 Watch it with:
 
 ```bash
-log stream --predicate 'subsystem == "app.attentionmirror.app" AND category == "review"' --level info
+log stream --predicate 'subsystem == "app.attentionmirror" AND category == "review"' --level info
 ```
 
 ### On a user's device

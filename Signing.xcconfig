@@ -12,7 +12,10 @@
 // `xcodegen generate` — the App Group is baked into the entitlements there).
 
 DEVELOPMENT_TEAM = K35FK5NBZB
-BUNDLE_ID_PREFIX = app.attentionmirror
+// The app's FULL bundle id, not a prefix — reverse-DNS of attentionmirror.app,
+// so no second `.app` is appended. Extensions hang off it (`.Share`,
+// `.WebExtension`), which is also what Apple requires of an appex id.
+BUNDLE_ID_BASE = app.attentionmirror
 // Chris's App Group. `group.com.attentionmirror.app` is Ananta's (registered
 // under her team, globally unique) — do not use it here.
 APP_GROUP_ID = group.app.attentionmirror
