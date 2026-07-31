@@ -5,6 +5,13 @@
   "description": "Asks “why are you opening this?” before the sites you chose to track.",
   "permissions": ["storage", "nativeMessaging", "activeTab"],
   "host_permissions": ["*://*/*"],
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png",
+    "128": "icon-128.png",
+    "256": "icon-256.png",
+    "512": "icon-512.png"
+  },
   "background": {
     "scripts": ["background.js"],
     "persistent": false
@@ -18,6 +25,13 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Attention Mirror"
+    "default_title": "Attention Mirror",
+    "default_icon": {
+      "48": "icon-48.png",
+      "96": "icon-96.png",
+      "128": "icon-128.png",
+      "256": "icon-256.png",
+      "512": "icon-512.png"
+    }
   }
 }

@@ -7,6 +7,10 @@
 // proceed granting a pass. Web targets exist to intercept, not to measure stays
 // (0054), so the harness also holds the line that nothing here starts a timer.
 //
+// It also checks the manifest's shape, because App Store validation does: a
+// missing `icons` field rejected the whole build (ITMS 90849), and the appex is
+// the last place you find that out.
+//
 // Usage: node scripts/webext-check/check.mjs   (exit 0 = all green)
 
 import { readFileSync, existsSync } from "node:fs";
@@ -15,7 +19,9 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SAFARI_SRC = join(root, "AttentionMirrorWebExt", "Resources", "content.js");
+const RESOURCES = join(root, "AttentionMirrorWebExt", "Resources");
+const SAFARI_SRC = join(RESOURCES, "content.js");
+const MANIFEST = join(RESOURCES, "manifest.json");
 const CHROME_SRC = join(root, "dist", "webext-chrome", "content.js");
 
 let failures = 0;
@@ -163,6 +169,47 @@ async function suite(label, source) {
         !s.sent.some((m) => /visit|slice|duration/i.test(m.kind ?? "")));
 }
 
+/// Read a PNG's IHDR and return [width, height]; null if it isn't a PNG.
+function pngSize(path) {
+  const buf = readFileSync(path);
+  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) return null;
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+/// The manifest shape App Store validation enforces. `icons` is REQUIRED, its
+/// keys must be numeric strings, and every value must resolve to a real file in
+/// the bundle — Resources/ is copied FLAT into the appex root, so a path with a
+/// directory in it would point at nothing once bundled.
+function manifestSuite() {
+  const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+
+  for (const [field, icons] of [
+    ["icons", manifest.icons],
+    ["action.default_icon", manifest.action?.default_icon],
+  ]) {
+    check(`manifest: ${field} is present`, icons && typeof icons === "object");
+    if (!icons) continue;
+
+    const keys = Object.keys(icons);
+    check(`manifest: ${field} keys are all numeric`,
+          keys.length > 0 && keys.every((k) => /^\d+$/.test(k)));
+
+    for (const [size, file] of Object.entries(icons)) {
+      check(`manifest: ${field}["${size}"] is a flat filename`,
+            typeof file === "string" && !file.includes("/"));
+      const path = join(RESOURCES, file);
+      if (!existsSync(path)) {
+        check(`manifest: ${field}["${size}"] → ${file} exists`, false);
+        continue;
+      }
+      const dims = pngSize(path);
+      check(`manifest: ${file} is a ${size}×${size} PNG`,
+            dims !== null && dims[0] === Number(size) && dims[1] === Number(size));
+    }
+  }
+}
+
+manifestSuite();
 await suite("safari", readFileSync(SAFARI_SRC, "utf8"));
 if (existsSync(CHROME_SRC)) {
   await suite("chrome", readFileSync(CHROME_SRC, "utf8"));
