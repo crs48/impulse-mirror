@@ -380,17 +380,24 @@ as a decision rather than an oversight:
 
 ## Validation Checklist
 
+> **Merged 31 July 2026 with four boxes open.** Ananta tested on device — the
+> custom-app UX is gone and existing custom apps still work — and chose to merge
+> rather than run the rest. Outstanding: the grandfathered app's untrack/re-track
+> cycle, whether its Shortcuts automation still fires and mints a `Reach`, whether
+> it still appears in the action's App-field picker, and whether its reflections
+> still reach the mirror, review, and export. All four are grandfathering checks,
+> which is where this change's risk lives; none is blocked by anything in the code.
+
 - [x] No *code* reference to `AddTargetView`, `suggestScheme`, or `SelfOpen` survives. `grep -rn "AddTargetView\|suggestScheme\|SelfOpen" --include="*.swift" .` is expected to return exactly four hits, all tombstone comments: `LegacyCleanup`'s header and its note on the swept `selfOpen.lastAny` key (whose name contains the string, so this can never grep clean), `SilentOpen`'s note where the guard was, and `PauseTests`' note where its test was. Any hit that is not a comment is a miss.
 - [x] The full suite passes, including `ResearchVocabularyTests` and `TelemetryTests`. One test does go with the change — `PauseTests.testSelfOpenIsOneShot`, which pinned the deleted one-shot window — so any *other* failure means something moved that should not have.
 - [x] `testUnknownAndUserTypedAppNamesCollapseToOther` still passes and is still justified by the updated `AppCode` comment.
-- [ ] Fresh install: onboarding's first-app step tracks a catalog app and `target.first_added` fires exactly once.
-- [ ] Fresh install: adding a second app from Settings does **not** fire `target.first_added` again.
-- [ ] Upgrade over a store containing a custom target: the app opens (`MigrationTests`' V1 to V2 path is untouched, but confirm on device).
+- [x] `target.first_added` fires exactly once, on the first app, and not again on the second. **Not device-observable and not made so:** `TELEMETRYDECK_APP_ID` is empty in `Signing.xcconfig` with no local override, so `UsageAnalytics.send` returns before it signals *or* logs. Verified by inspection instead — both call sites read `isFirst` before the insert and send after the save, and `isFirst` is `targets.isEmpty` on an unfiltered `@Query`, matching the deleted `nextSortOrder == 0`.
+- [x] Upgrade over a store containing a custom target: the app opens. Confirmed on device (`MigrationTests`' V1 to V2 path was untouched by this change).
 - [ ] That grandfathered custom app still renders in "Apps you track", still shows its ✓ working status, and can be untracked and re-tracked.
 - [ ] Its existing Shortcuts automation still fires and still mints a `Reach` — the App-field binding resolves by UUID, so it should be untouched.
 - [ ] It still appears in the App-field picker when editing the action in Shortcuts.
 - [ ] Its reflections still appear in the mirror, the weekly review, and the export.
-- [ ] A corpus contribution containing that app reports `.other` and no display name.
+- [x] A corpus contribution containing that app reports `.other` and no display name. Covered at unit level by `testUnknownAndUserTypedAppNamesCollapseToOther`; end-to-end would need research opt-in plus a k-anonymity-gated contribution, so it is not practically device-checkable.
 - [x] No route into a custom-app form remains: onboarding, Settings → Apps you track, and the home row's add sheet all lead only to the catalog.
 
 ## References
