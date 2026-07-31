@@ -9,6 +9,17 @@
 > run in the Simulator). It's the only thing that decides between the two
 > "automatic which-app" mechanisms; both fallbacks are designed so the feature ships
 > either way.
+>
+> **Superseded in part by [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
+> 2026).** Recommendation 5 — the custom-app helpers (scheme discovery, test-return,
+> allow no scheme) — is gone with the form that hosted them, and so is this doc's
+> central claim that "the list no longer gates capability." It does gate it again:
+> `SchemeRegistry.known` is now the only way to track an app, and an app not on it
+> cannot be tracked at all. Recommendation 6's `suggestScheme(forName:)` went with
+> the form. What survives untouched: per-app automations, the runtime-generated
+> actions, per-app verification and the ✓ working status, and the registry itself as
+> metadata — which recommendation 6's **VERIFY SCHEMES ON DEVICE** now makes more
+> load-bearing, not less, since a drifted scheme has no user-side workaround left.
 
 > **On-device resolution (post-implementation).** M1-as-imagined isn't available: a
 > parameterized phrase does **not** create distinct "Reflect before opening Instagram"
