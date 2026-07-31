@@ -26,6 +26,7 @@ on:
       - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
+      - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
@@ -37,6 +38,7 @@ on:
       - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
+      - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
@@ -47,6 +49,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The web bench's drift ratchet (0057). Ubuntu and node-only, so it costs
+  # roughly nothing next to the macOS job and reports in under a minute.
+  #
+  # It has to live in THIS workflow rather than its own: the thing being checked
+  # is that lab/ and AttentionMirror/Review/ still agree, and a change to either
+  # side alone is exactly when they stop agreeing. `lab/**` is in the path
+  # filters above for the same reason — a lab-only push does spin the macOS job
+  # too, which is a real cost knowingly accepted, because the goldens are the
+  # app's contract and half a verification is not one.
+  bench-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # No install step and no lockfile: the bench has zero dependencies and
+      # must keep it that way (it is the page that holds an OpenRouter key).
+      - name: Conformance (lab/ vs lab/goldens/)
+        run: node lab/tools/conformance.mjs
+
   test:
     runs-on: macos-latest
     timeout-minutes: 45

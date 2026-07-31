@@ -159,10 +159,14 @@ async function throwOnHTTPError(response) {
   } catch {
     parts.push((await response.clone().text().catch(() => "")).slice(0, 300));
   }
-  throw new OpenRouterError("upstream", {
+  const error = new OpenRouterError("upstream", {
     status: response.status,
     detail: parts.filter(Boolean).join(" · ") || `HTTP ${response.status}`,
   });
+  // OpenRouter asks callers to honour Retry-After on a 429 rather than guessing.
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfterMs = retryAfter * 1000;
+  throw error;
 }
 
 function headers(apiKey) {
@@ -179,8 +183,8 @@ function headers(apiKey) {
 // MARK: - Catalog
 
 /** One catalog row, with the per-token prices the bench uses for cost math. */
-export async function fetchModels(apiKey) {
-  const response = await fetch(`${BASE}/models`, { headers: headers(apiKey) });
+export async function fetchModels(apiKey, base = BASE) {
+  const response = await fetch(`${base}/models`, { headers: headers(apiKey) });
   await throwOnHTTPError(response);
   const { data } = await response.json();
   return data.map((row) => ({

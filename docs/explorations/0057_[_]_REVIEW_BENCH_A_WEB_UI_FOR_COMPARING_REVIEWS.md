@@ -824,13 +824,13 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
 
 **Phase 0 — scaffolding**
 
-- [ ] Create `lab/` with `index.html`, the CSP meta tag, and the three-region
+- [x] Create `lab/` with `index.html`, the CSP meta tag, and the three-region
       layout shell.
-- [ ] Add `lab/serve.mjs` (static from repo root, localhost-bound) and document
+- [x] Add `lab/serve.mjs` (static from repo root, localhost-bound) and document
       the `python3 -m http.server` alternative.
-- [ ] Add `lab/datasets/` to `.gitignore`; confirm nothing in `lab/` is picked
+- [x] Add `lab/datasets/` to `.gitignore`; confirm nothing in `lab/` is picked
       up by `deploy-site.yml`'s `site/**` path filter.
-- [ ] Key field → `localStorage` with a session-only switch; catalog fetch from
+- [x] Key field → `localStorage` with a session-only switch; catalog fetch from
       `/api/v1/models`, filtered to `structured_outputs`, sorted by price.
 
 **Phase 1 — fidelity (lands with its own tests)**
@@ -847,47 +847,47 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
       `usage.cost` with catalog-price fallback and the `(est)` flag, and the
       `metadata.raw` error surfacing.
 - [x] Write `lab/tools/conformance.mjs`; make it exit non-zero on any diff.
-- [ ] Wire the conformance job into `app-ci.yml` on `AttentionMirror/Review/**`
+- [x] Wire the conformance job into `app-ci.yml` on `AttentionMirror/Review/**`
       and `lab/**`.
 
 **Phase 2 — dataset studio**
 
-- [ ] Fixture loader: fetch and list the 18 fixtures; "fork" into a local
+- [x] Fixture loader: fetch and list the 18 fixtures; "fork" into a local
       dataset.
-- [ ] Reach-row editor: table + bulk `Day | h:mma | App | words` textarea;
+- [x] Reach-row editor: table + bulk `Day | h:mma | App | words` textarea;
       live read-only derived panel (counts, comparisons, histogram, peak hours,
       floor verdict, computed archetype, manifest). No numeric inputs.
-- [ ] `generate.js`: seeded LCG matching `regen-fixtures.py`, hour shapes,
+- [x] `generate.js`: seeded LCG matching `regen-fixtures.py`, hour shapes,
       skip rate, answer styles, planted refrain, prior-week multiplier.
-- [ ] Import: `schemaVersion 5` export → rows for a chosen week window, with
+- [x] Import: `schemaVersion 5` export → rows for a chosen week window, with
       the preceding week becoming `priorCounts`.
-- [ ] Save/load/rename/delete datasets; download in fixture shape; import JSON.
+- [x] Save/load/rename/delete datasets; download in fixture shape; import JSON.
 
 **Phase 3 — prompts and the run**
 
-- [ ] Prompt loader: probe `review-prompt-v1…v40.txt`, dropdown + editable
+- [x] Prompt loader: probe `review-prompt-v1…v40.txt`, dropdown + editable
       textarea + "fork as vN+1" (download; write-back when `serve.mjs` is used).
-- [ ] Document preview panel, always visible, with a token estimate and log-row
+- [x] Document preview panel, always visible, with a token estimate and log-row
       count.
-- [ ] Model slate: search, multi-select, price/context columns, named presets,
+- [x] Model slate: search, multi-select, price/context columns, named presets,
       catalog validation on load.
-- [ ] Run queue: concurrency 6, 429 backoff honouring `Retry-After`, abort,
+- [x] Run queue: concurrency 6, 429 backoff honouring `Retry-After`, abort,
       per-cell relaxation ladder, halt on 401/402.
-- [ ] Budget cap (required), pre-run estimate, live spend counter.
+- [x] Budget cap (required), pre-run estimate, live spend counter.
 
 **Phase 4 — the feed**
 
-- [ ] Card renderer with the five `WrappedPalette` gradients; toggle
+- [x] Card renderer with the five `WrappedPalette` gradients; toggle
       deck / prose / raw JSON. All text via `textContent`.
-- [ ] Badges: incomplete deck ("production would fail"), each lint hit, below
+- [x] Badges: incomplete deck ("production would fail"), each lint hit, below
       floor, `(est)` cost.
-- [ ] Feed view with group-by (dataset / model / prompt / flat), pin, keep,
+- [x] Feed view with group-by (dataset / model / prompt / flat), pin, keep,
       re-roll, copy request, copy response.
-- [ ] Infinite scroll with auto-refill (default off) bounded by the budget cap.
-- [ ] Matrix view (models × prompts) and slot-stack view (one card kind across
+- [x] Infinite scroll with auto-refill (default off) bounded by the budget cap.
+- [x] Matrix view (models × prompts) and slot-stack view (one card kind across
       all results).
-- [ ] "Hide labels" toggle.
-- [ ] Run history in IndexedDB; export a run as JSON.
+- [x] "Hide labels" toggle.
+- [x] Run history in IndexedDB; export a run as JSON.
 
 **Phase 5 — documentation**
 
