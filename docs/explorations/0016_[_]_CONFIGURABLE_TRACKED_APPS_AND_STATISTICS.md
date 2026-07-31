@@ -8,6 +8,18 @@
 > statistics**. Decision locked by the user: **keep the single multi-app
 > Shortcuts automation + in-app chooser (0013); do _not_ go to per-app
 > automations.**
+>
+> **Superseded in part by [0056](0056_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
+> 2026).** Two recommendations here are void. Item 5 (scheme-less apps: "I don't
+> know it / it has none — track anyway") described `AddTargetView`, which is
+> deleted; the optional-scheme *model* change it asked for survives, since the
+> registry ships schemeless-tolerant targets and macOS creates them. Item 6
+> ("Other" → add, promoting an unlisted app from the chooser) can no longer exist:
+> there is no add path to promote into. `WhichAppView` itself was replaced long
+> before this by `AskAppView`, which only picks among tracked targets. The curation
+> thesis this doc is really about — the tracked set is the statistics set — holds,
+> and `TrackedAppsView` is that screen. (This doc's own status note was already
+> stale: the locked decision against per-app automations was reversed by 0031.)
 
 ## Problem Statement
 

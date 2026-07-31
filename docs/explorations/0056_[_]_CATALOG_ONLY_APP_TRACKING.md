@@ -367,15 +367,15 @@ as a decision rather than an oversight:
 - [x] [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift): remove the "Add a custom app" section (:52-56), `showingAdd` (:19), `pendingSetup` (:21-23), and the add `.sheet` with its `onDismiss` staging (:63-68).
 - [x] [`OnboardingFlow.PickAppStep`](../../AttentionMirror/Onboarding/OnboardingFlow.swift): remove the "Add a custom app" section (:187-191), `showingCustom` (:160), and the `.sheet` (:195-197).
 - [x] Move `UsageAnalytics.shared.send(.firstTargetAdded)` into `TrackedAppsView.open(_:)` and `OnboardingFlow.pick(_:)`, gated on "no targets yet" in both.
-- [ ] Delete `SchemeRegistry.suggestScheme(forName:)` ([:87-94](../../AttentionMirror/Core/SchemeRegistry.swift:87)) and fix the enum's header comment, which still says users may enter a custom scheme.
-- [ ] Delete `SelfOpen` in full ([`SilentOpen.swift:32-47`](../../AttentionMirror/Core/SilentOpen.swift:32)) and its `consumeIfActive()` call at `SilentOpen.record` (:14-16).
-- [ ] Add the `selfOpen` `StampWindow` namespace keys to [`LegacyCleanup.run()`](../../AttentionMirror/Core/LegacyCleanup.swift) so its defaults do not linger.
-- [ ] Update the doc comment on `AppCode` ([`ResearchPayload.swift:19-23`](../../AttentionMirror/Core/ResearchPayload.swift:19)) to record why `.other` stays live post-0056: grandfathered targets, macOS bundle-id targets, deleted targets.
-- [ ] Leave the Example Code comment where the "Add a custom app" section was, recording that no replacement surface is intended for this release.
-- [ ] Keep `TrackedAppsView.rows` step 2 (:134-139) and comment it as the grandfathering clause, naming 0056 so it is not read as an accident.
-- [ ] Update `TrackedAppsView`'s header comment (:11-12), which points at `AddTargetView` for "anything else."
-- [ ] Update `OnboardingFlow.PickAppStep`'s header comment (:154-156), which says "pick from the known list or add a custom app."
-- [ ] Supersession notes: [0031](0031_%5Bx%5D_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md) items 5 and 6 (the custom-app helpers), and [0016](0016_%5B_%5D_CONFIGURABLE_TRACKED_APPS_AND_STATISTICS.md) items 5 and 6 (scheme-less apps, "Other → add").
+- [x] Delete `SchemeRegistry.suggestScheme(forName:)` ([:87-94](../../AttentionMirror/Core/SchemeRegistry.swift:87)) and fix the enum's header comment, which still says users may enter a custom scheme.
+- [x] Delete `SelfOpen` in full ([`SilentOpen.swift:32-47`](../../AttentionMirror/Core/SilentOpen.swift:32)) and its `consumeIfActive()` call at `SilentOpen.record` (:14-16).
+- [x] Add the `selfOpen` `StampWindow` namespace keys to [`LegacyCleanup.run()`](../../AttentionMirror/Core/LegacyCleanup.swift) so its defaults do not linger.
+- [x] Update the doc comment on `AppCode` ([`ResearchPayload.swift:19-23`](../../AttentionMirror/Core/ResearchPayload.swift:19)) to record why `.other` stays live post-0056: grandfathered targets, macOS bundle-id targets, deleted targets.
+- [x] Leave the Example Code comment where the "Add a custom app" section was, recording that no replacement surface is intended for this release.
+- [x] Keep `TrackedAppsView.rows` step 2 (:134-139) and comment it as the grandfathering clause, naming 0056 so it is not read as an accident.
+- [x] Update `TrackedAppsView`'s header comment (:11-12), which points at `AddTargetView` for "anything else."
+- [x] Update `OnboardingFlow.PickAppStep`'s header comment (:154-156), which says "pick from the known list or add a custom app."
+- [x] Supersession notes: [0031](0031_%5Bx%5D_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md) items 5 and 6 (the custom-app helpers), and [0016](0016_%5B_%5D_CONFIGURABLE_TRACKED_APPS_AND_STATISTICS.md) items 5 and 6 (scheme-less apps, "Other → add").
 - [ ] Re-verify the 33 catalog schemes on device, and consider growing the catalog in the same pass now that it is the ceiling.
 
 ## Validation Checklist
