@@ -35,6 +35,18 @@ settings:
 # Attached to the iOS and Mac app targets ONLY. The Share, Web Extension, and
 # Widget targets have no need for them, and an appex that phones home is a much
 # harder thing to reason about.
+#
+# NOTE on the "Upload Symbols Failed … no dSYM for Sentry.framework" mail App
+# Store Connect sends after every upload: it is a warning, not a rejection, and
+# nothing here can fix it. Sentry's `Sentry` SPM product is a *binaryTarget* —
+# a prebuilt static framework shipped with its debug info already stripped (no
+# __debug_info, no OSO stabs), which Xcode then wraps in a generated dynamic
+# `Sentry.framework`. `dsymutil --dump-debug-map` on that wrapper comes back
+# empty, so no dSYM exists to include, at any DEBUG_INFORMATION_FORMAT. Our own
+# three bundles do produce dSYMs and upload-dsyms.sh ships them. The only cost
+# is that Apple's Organizer can't symbolicate frames *inside the SDK*; the fix,
+# if it ever matters, is building sentry-cocoa from source instead of the
+# release binary — which would give up the deliberate exact-version pin below.
 packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
@@ -47,7 +59,12 @@ targets:
     type: application
     platform: iOS
     sources:
+      # `*.entitlements*` catches the rendered file AND its committed template —
+      # both are build inputs, and without the exclude Xcode sweeps them into
+      # Copy Bundle Resources and ships them inside the .app.
       - path: AttentionMirror
+        excludes:
+          - "*.entitlements*"
     dependencies:
       - target: AttentionMirrorShare
         embed: true
@@ -149,7 +166,7 @@ targets:
     sources:
       - path: AttentionMirrorShare
         excludes:
-          - "*.entitlements"
+          - "*.entitlements*"
       - path: AttentionMirror/Web/AppGroup.swift
       - path: AttentionMirror/Web/WebCaptureInbox.swift
       - path: AttentionMirror/Web/WebMatchScope.swift
@@ -181,9 +198,14 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # The plists are wired via `info.path` below (INFOPLIST_FILE), so leaving
+      # them in sources only got the *Mac* one copied into the iOS appex as a
+      # stray resource. Same reason as the entitlements exclude.
       - path: AttentionMirrorWebExt
         excludes:
-          - "*.entitlements"
+          - "*.entitlements*"
+          - "Info.plist"
+          - "InfoMac.plist"
           - "Resources/**"
       - path: AttentionMirrorWebExt/Resources
         buildPhase: resources
@@ -221,9 +243,10 @@ targets:
       - path: AttentionMirror
         excludes:
           - "App/AttentionMirrorApp.swift"
+          - "*.entitlements*"
       - path: AttentionMirrorMac
         excludes:
-          - "*.entitlements"
+          - "*.entitlements*"
     dependencies:
       - target: AttentionMirrorWebExtMac
         embed: true
@@ -274,9 +297,12 @@ targets:
     type: app-extension
     platform: macOS
     sources:
+      # See the iOS twin — the plists come in via `info.path`, not sources.
       - path: AttentionMirrorWebExt
         excludes:
-          - "*.entitlements"
+          - "*.entitlements*"
+          - "Info.plist"
+          - "InfoMac.plist"
           - "Resources/**"
       - path: AttentionMirrorWebExt/Resources
         buildPhase: resources

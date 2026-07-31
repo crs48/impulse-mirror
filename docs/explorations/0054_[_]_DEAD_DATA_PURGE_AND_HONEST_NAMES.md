@@ -371,6 +371,7 @@ outside them goes):
 - [x] Move the survivors to the review side (`Wrapped/ReviewNotifications.swift`): the notification delegate (it also routes "your week is ready" taps), the authorization helper, and `QuietHours`.
 - [x] Delete the dormant reason-tagger experiment: `CanonicalTagger`, `CanonicalReason`, `TaggerTestView`, and the debug links in `MirrorView`/`JournalsListView`.
 - [x] Drop unbuilt capability strings from `project.yml`: `NSSupportsLiveActivities` (no ActivityKit code) and both HealthKit usage strings (no HealthKit code — resolves the phase-1 open item as "drop").
+- [x] Drop the HealthKit **entitlement** too (`AttentionMirror.entitlements.template`). Missed above, and dropping only the strings was the worse of the two halves: App Store validation rejected the first upload with ITMS 90683 twice over, demanding `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` — an entitlement that *permits* access requires the strings whether or not a single HealthKit call exists. (2026-07-31)
 
 - [x] Remove the notification layer entirely (Ananta: "there's nothing we notify for now"): the permission ask, the review announce banner, the Sunday backstop, the tap-routing delegate, and `QuietHours`. The weekly review is discovered via the home row's unviewed dot; the background pre-warm stays (it just precomputes).
 
