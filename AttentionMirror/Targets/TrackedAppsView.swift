@@ -140,6 +140,12 @@ struct TrackedAppsView: View {
     /// Tap: track the app if needed, then route into its setup card — tracking must
     /// lead into setup, not just flip a checkmark (0031).
     private func open(_ row: Row) {
+        // 0056 — the onboarding funnel's key step. This lived in the deleted custom-app
+        // form, which meant it only ever fired for the rare user whose *first* app was
+        // a custom one. Read before the insert, and sent only once the save succeeds:
+        // a conversion we report but did not persist is worse than one we miss. The
+        // event carries no app name — see AnalyticsEvent.
+        let isFirst = targets.isEmpty
         let target: Target
         if let t = row.target {
             if !t.isTracked { t.isTracked = true }
@@ -150,15 +156,10 @@ struct TrackedAppsView: View {
                             urlScheme: row.scheme,
                             sfSymbol: row.symbol,
                             sortOrder: targets.count)
-            // 0056 — the onboarding funnel's key step. This lived in the deleted
-            // custom-app form, which meant it only ever fired for the rare user whose
-            // *first* app was a custom one. Read before the insert, and the event
-            // carries no app name — see AnalyticsEvent.
-            let isFirst = targets.isEmpty
             ctx.insert(target)
-            if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         }
         ctx.saveRecordingFailure()
+        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         setupTarget = target
     }
 

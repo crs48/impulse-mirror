@@ -203,7 +203,8 @@ private struct PickAppStep: View {
         let target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, sortOrder: targets.count)
         // 0056 — the funnel's key step, moved here from the deleted custom-app form.
-        // The event carries no app name — see AnalyticsEvent.
+        // Read before the insert, sent after the save. The event carries no app name
+        // — see AnalyticsEvent.
         let isFirst = targets.isEmpty
         ctx.insert(target)
         try? ctx.save()
