@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  The Review Bench (0057). Local only: serve the REPO ROOT and open /lab/.
+
+      node lab/serve.mjs          # http://localhost:8787/lab/
+      python3 -m http.server 8787 # then http://localhost:8787/lab/
+
+  This page holds an OpenRouter key, so it has no dependencies at all: no CDN,
+  no fonts, no analytics, no framework. The policy below pins the only host it
+  may talk to. If you are about to add a script tag pointing somewhere else,
+  don't.
+-->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none';
+               script-src 'self';
+               style-src 'self';
+               img-src 'self' data:;
+               font-src 'self';
+               connect-src 'self' https://openrouter.ai;
+               form-action 'none';
+               base-uri 'none';">
+<title>Review Bench</title>
+<link rel="stylesheet" href="./deck.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <strong>Review Bench</strong>
+    <span class="muted" id="fidelity-note">document + request body match the app</span>
+  </div>
+
+  <div class="datasets">
+    <span class="label">Week</span>
+    <div id="dataset-chips" class="chips"></div>
+    <button id="new-dataset" class="ghost" type="button">Studio…</button>
+  </div>
+
+  <label class="group-by muted">group
+    <select id="group-by" aria-label="Group the feed by">
+      <option value="dataset">by week</option>
+      <option value="model">by model</option>
+      <option value="prompt">by prompt</option>
+      <option value="flat">flat</option>
+    </select>
+  </label>
+
+  <div class="views" role="group" aria-label="View">
+    <button type="button" class="view-button on" data-view="feed">Feed</button>
+    <button type="button" class="view-button" data-view="matrix">Matrix</button>
+    <button type="button" class="view-button" data-view="stack">Slot stack</button>
+  </div>
+
+  <div class="spend">
+    <output id="spend">$0.0000</output>
+    <span class="muted" id="spend-cap">of $2.00</span>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="rail">
+
+    <section>
+      <h2>Key</h2>
+      <input id="key-input" type="password" autocomplete="off" spellcheck="false"
+             placeholder="sk-or-…">
+      <label class="row"><input id="key-session" type="checkbox"> session only</label>
+      <p class="muted" id="key-status">
+        Stays in this browser. Use a dedicated key with a credit limit.
+      </p>
+    </section>
+
+    <section>
+      <h2>Models <span class="muted" id="model-count"></span></h2>
+      <input id="model-search" type="search" placeholder="search the catalog"
+             autocomplete="off">
+      <label class="row"><input id="model-structured" type="checkbox" checked>
+        structured outputs only</label>
+      <div id="model-list" class="model-list"></div>
+      <div class="row gap">
+        <select id="slate-select" aria-label="Saved slates"></select>
+        <button id="slate-save" class="ghost" type="button">Save slate</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Prompt</h2>
+      <div class="row gap">
+        <select id="prompt-select" aria-label="Prompt version"></select>
+        <button id="prompt-fork" class="ghost" type="button">Fork…</button>
+      </div>
+      <textarea id="prompt-text" spellcheck="false" rows="10"></textarea>
+      <div class="row gap">
+        <button id="prompt-save" class="ghost" type="button">Save to repo</button>
+        <button id="prompt-download" class="ghost" type="button">Download</button>
+        <button id="prompt-revert" class="ghost" type="button">Revert</button>
+      </div>
+      <p class="muted" id="prompt-status"></p>
+    </section>
+
+    <section>
+      <h2>Parameters</h2>
+      <label class="row spread">Temperature
+        <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.6">
+      </label>
+      <label class="row"><input id="deck-mode" type="checkbox" checked> deck mode</label>
+      <label class="row"><input id="reasoning" type="checkbox" checked> allow reasoning</label>
+      <p class="muted">
+        Routing is fixed at <code>zdr</code> + <code>data_collection: deny</code>,
+        exactly as the app sends it. Not a setting.
+      </p>
+    </section>
+
+    <section>
+      <h2>Run</h2>
+      <label class="row spread">Concurrency
+        <input id="concurrency" type="number" min="1" max="16" step="1" value="6">
+      </label>
+      <label class="row spread">Budget (USD)
+        <input id="budget" type="number" min="0.01" step="0.25" value="2.00">
+      </label>
+      <label class="row"><input id="auto-refill" type="checkbox">
+        auto-refill on scroll</label>
+      <label class="row"><input id="hide-labels" type="checkbox">
+        hide model labels</label>
+      <div class="row gap">
+        <button id="run" class="primary" type="button">Run</button>
+        <button id="stop" class="ghost" type="button" disabled>Stop</button>
+      </div>
+      <p class="muted" id="run-status"></p>
+      <div class="row gap">
+        <button id="export-run" class="ghost" type="button">Export run</button>
+        <button id="clear-feed" class="ghost" type="button"
+                title="Clears the cards, not the spend counter — that money is already gone">Clear feed</button>
+      </div>
+    </section>
+
+  </aside>
+
+  <main>
+    <details id="preview" class="preview">
+      <summary>Document preview <span class="muted" id="preview-stats"></span></summary>
+      <pre id="preview-doc"></pre>
+    </details>
+
+    <div id="floor-note" class="floor-note hidden"></div>
+    <div id="feed" class="feed"></div>
+    <!-- The auto-refill trigger. It must have real height: a zero-area element
+         never intersects, so a bare <div> here silently disables the feature. -->
+    <div id="sentinel" class="sentinel"></div>
+  </main>
+</div>
+
+<dialog id="studio">
+  <form method="dialog" class="studio-close"><button class="ghost">Close</button></form>
+  <h2>Dataset studio</h2>
+  <p class="muted">
+    Reach rows are the only thing you can edit. Every number below them is
+    derived, the same way the app derives it — which is the only way a made-up
+    week can be trusted not to contradict itself.
+  </p>
+
+  <div class="tabs" role="group">
+    <button type="button" class="tab on" data-tab="generate">Generate</button>
+    <button type="button" class="tab" data-tab="edit">Edit rows</button>
+    <button type="button" class="tab" data-tab="import">Import</button>
+  </div>
+
+  <section class="tab-panel" data-panel="generate">
+    <div class="grid">
+      <label>Seed <input id="gen-seed" type="number" step="1"></label>
+      <label>Reaches <input id="gen-total" type="number" min="1" max="4000"></label>
+      <label>Hour shape <select id="gen-shape"></select></label>
+      <label>Answer style <select id="gen-style"></select></label>
+      <label>Skip rate <input id="gen-skip" type="number" min="0" max="1" step="0.05"></label>
+      <label>Weekend skew <input id="gen-weekend" type="number" min="0" max="4" step="0.1"></label>
+      <label>Refrain <input id="gen-refrain" type="text"></label>
+      <label>Refrain % <input id="gen-refrain-pct" type="number" min="0" max="100" step="1"></label>
+      <label>Apps <input id="gen-apps" type="text"
+        placeholder="Instagram:5, Reddit:3, TikTok:2"></label>
+      <label>Week ending <input id="gen-week" type="text" placeholder="2026-07-19"></label>
+      <label>Prior week × <input id="gen-prior" type="number" min="0" max="4" step="0.1"></label>
+      <label>Last headline <input id="gen-headline" type="text"></label>
+      <label class="row"><input id="gen-first" type="checkbox"> first week (no comparisons)</label>
+    </div>
+    <div class="row gap">
+      <button id="gen-run" class="primary" type="button">Generate</button>
+      <button id="gen-reseed" class="ghost" type="button">New seed</button>
+    </div>
+  </section>
+
+  <section class="tab-panel hidden" data-panel="edit">
+    <p class="muted">
+      One row per reach: <code>Day | h:mmam | App | words</code>. An empty
+      answer is a skip, and most of a real week is skips.
+    </p>
+    <div class="row gap">
+      <button type="button" class="tab on" id="rows-mode-table">Table</button>
+      <button type="button" class="tab" id="rows-mode-text">Bulk text</button>
+      <button type="button" class="ghost" id="rows-add">Add row</button>
+    </div>
+    <div id="rows-table" class="rows-table"></div>
+    <textarea id="rows-text" class="hidden" spellcheck="false" rows="16"></textarea>
+    <p class="muted" id="rows-status"></p>
+  </section>
+
+  <section class="tab-panel hidden" data-panel="import">
+    <p class="muted">
+      Paste the app's export (<code>schemaVersion 5</code>) or a fixture JSON.
+      An export is sliced to one week; the preceding week becomes the prior
+      counts, so the comparisons are real.
+    </p>
+    <textarea id="import-text" spellcheck="false" rows="10"
+              placeholder='{"schemaVersion": 5, "reflections": [...] }'></textarea>
+    <div class="row gap">
+      <label>Week ending <input id="import-week" type="text" placeholder="2026-07-19"></label>
+      <button id="import-run" class="primary" type="button">Import</button>
+    </div>
+    <p class="muted" id="import-status"></p>
+  </section>
+
+  <hr>
+
+  <h3>Derived <span class="muted">read-only</span></h3>
+  <div id="derived" class="derived"></div>
+
+  <div class="row gap studio-actions">
+    <input id="studio-name" type="text" placeholder="dataset name">
+    <button id="studio-save" class="primary" type="button">Save</button>
+    <button id="studio-download" class="ghost" type="button">Download fixture JSON</button>
+    <button id="studio-write" class="ghost" type="button">Write to lab/datasets/</button>
+    <button id="studio-delete" class="ghost danger" type="button">Delete</button>
+  </div>
+  <p class="muted" id="studio-status"></p>
+</dialog>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

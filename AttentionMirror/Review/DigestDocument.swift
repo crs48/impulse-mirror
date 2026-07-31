@@ -46,6 +46,19 @@ enum DigestDocument {
         return doc
     }
 
+    /// What a request for this digest would carry — the document exactly as
+    /// `OpenRouterClient.generate` builds it, given the same deck setting.
+    ///
+    /// One expression, in one place, because two of them drifted (0057): the
+    /// lab's "preview what gets sent" screen rendered without the manifest, so
+    /// it had been hiding the Cards and Archetypes blocks that every deck-mode
+    /// request has carried since 0045. A preview that quietly disagrees with
+    /// the request is worse than no preview at all, and the web bench's preview
+    /// is a third caller that has to agree with both.
+    static func preview(for digest: WeeklyDigest, deckMode: Bool) -> String {
+        render(digest, manifest: deckMode ? CardComposer.manifest(for: digest) : nil)
+    }
+
     /// One manifest row, with the facts the card is about. The numbers repeat
     /// what the digest already vouches for; nothing new enters here.
     private static func cardLine(_ entry: CardManifestEntry) -> String {

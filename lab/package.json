@@ -1,0 +1,10 @@
+{
+  "name": "attention-mirror-review-bench",
+  "private": true,
+  "type": "module",
+  "description": "0057 — the local web bench. No dependencies, and it must stay that way: this page holds an OpenRouter key.",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "conformance": "node tools/conformance.mjs"
+  }
+}
