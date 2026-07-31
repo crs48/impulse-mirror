@@ -1,0 +1,38 @@
+{
+  "archetype" : "Midnight Scroller",
+  "cards" : [
+    {
+      "caption" : "A caption that stays inside its cap.",
+      "kind" : "essay",
+      "title" : "A title"
+    },
+    {
+      "caption" : "A caption that stays inside its cap.",
+      "kind" : "topApp",
+      "title" : "A title"
+    },
+    {
+      "caption" : "A caption that stays inside its cap.",
+      "kind" : "clock",
+      "title" : "A title"
+    },
+    {
+      "caption" : "A caption that stays inside its cap.",
+      "kind" : "ownWords",
+      "title" : "A title"
+    },
+    {
+      "caption" : "A caption that stays inside its cap.",
+      "kind" : "archetype",
+      "title" : "A title"
+    }
+  ],
+  "changed" : [
+    "Instagram: more than last week."
+  ],
+  "headline" : "A week of quick reaches.",
+  "noticing" : "You keep saying it will be quick.",
+  "steady" : [
+    "Reddit: about the same."
+  ]
+}

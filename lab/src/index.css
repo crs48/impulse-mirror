@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/* The Review Bench's tokens (0058).
+ *
+ * Two visual registers on one page, deliberately:
+ *
+ *   The instrument — neutral, dense, monospaced numbers. It is a workbench.
+ *   The cards      — the five gradients from
+ *                    AttentionMirror/Wrapped/WrappedCardFace.swift, because
+ *                    judging "would I screenshot this" from raw JSON is a
+ *                    different task than judging it from the artifact.
+ *
+ * Tailwind v4 is CSS-first: tokens live in @theme under a recognised namespace
+ * (--color-*, --radius-*) or they generate no utilities at all. Values that are
+ * app state rather than design tokens belong in :root instead.
+ *
+ * No web fonts. The CSP forbids fetching any, and the system stack is fine.
+ */
+
+@theme {
+  /* The instrument. */
+  --color-bg: #0d0f13;
+  --color-panel: #14171d;
+  --color-panel-2: #1b1f27;
+  --color-line: #262c37;
+  --color-ink: #e7eaf0;
+  --color-ink-dim: #98a1b3;
+  --color-accent: #7aa2ff;
+  --color-good: #4fbf8b;
+  --color-warn: #e0a44a;
+  --color-bad: #e56a6a;
+
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+
+  --radius-card: 10px;
+
+  /* WrappedPalette.colors(for:), one for one. Ported from Swift — if a card's
+   * art changes there, change it here and nowhere else. */
+  --color-wrapped-essay-from: #1a1c47;
+  --color-wrapped-essay-to: #050519;
+  --color-wrapped-topapp-from: #612680;
+  --color-wrapped-topapp-to: #210d47;
+  --color-wrapped-clock-from: #0a525c;
+  --color-wrapped-clock-to: #031c29;
+  --color-wrapped-ownwords-from: #6b1a47;
+  --color-wrapped-ownwords-to: #26081f;
+  --color-wrapped-archetype-from: #8c3315;
+  --color-wrapped-archetype-to: #330d0a;
+}
+
+/* The bench is dark, full stop — the cards are dark art with white text and a
+ * light mode would be a second design to maintain for no reader. */
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* The wrapped card faces. Written once here rather than as five arbitrary
+ * gradient utilities scattered through the components. */
+.wrapped-essay { background-image: linear-gradient(135deg, var(--color-wrapped-essay-from), var(--color-wrapped-essay-to)); }
+.wrapped-topApp { background-image: linear-gradient(135deg, var(--color-wrapped-topapp-from), var(--color-wrapped-topapp-to)); }
+.wrapped-clock { background-image: linear-gradient(135deg, var(--color-wrapped-clock-from), var(--color-wrapped-clock-to)); }
+.wrapped-ownWords { background-image: linear-gradient(135deg, var(--color-wrapped-ownwords-from), var(--color-wrapped-ownwords-to)); }
+.wrapped-archetype { background-image: linear-gradient(135deg, var(--color-wrapped-archetype-from), var(--color-wrapped-archetype-to)); }
+
+/* Model names, blurred until hover, for the self-blind toggle. */
+.anonymous .model-name { filter: blur(5px); }
+.anonymous .model-name:hover { filter: none; }

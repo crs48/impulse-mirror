@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+
+    // House style, copied from server/tsconfig.json.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+
+    // Every import carries its .ts/.tsx extension. That is not a style choice:
+    // `node tools/conformance.ts` runs under Node's native type stripping,
+    // which does no extension resolution, and the whole point of the
+    // conformance runner is that it needs no bundler and no install.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+
+    "types": ["vite/client"],
+
+    // The UI layer only. src/core/ stays on relative, extension-explicit
+    // imports because Node's type stripper does no path mapping.
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx",
+              "tools/**/*.ts", "server/**/*.ts", "e2e/**/*.ts",
+              "vite.config.ts", "vitest.config.ts"]
+}

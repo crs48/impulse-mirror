@@ -3,7 +3,7 @@
 #
 # Run this after ANY change to DigestDocument.render, CardComposer.manifest,
 # OpenRouterClient.requestBody/reviewSchema/providerPolicy, or the fixtures.
-# Then run `node lab/tools/conformance.mjs` and fix the JavaScript port until
+# Then run `node lab/tools/conformance.ts` and fix the TypeScript port until
 # it passes: the goldens are the contract between the app and the web bench.
 #
 # The TEST_RUNNER_ prefix is not decoration. `xcodebuild test` runs the tests in
@@ -28,4 +28,4 @@ TEST_RUNNER_RECORD_GOLDENS=1 xcodebuild \
 
 echo ""
 echo "record-goldens: wrote lab/goldens/. Now run:"
-echo "    node lab/tools/conformance.mjs"
+echo "    node lab/tools/conformance.ts"

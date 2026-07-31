@@ -1,23 +1,23 @@
-// Port of DigestDocument.swift (0057).
+// Port of DigestDocument.swift (0057, TypeScript in 0058).
 //
 // The model-facing markdown document: a fenced JSON block for the numbers (the
 // only quantitative source), a complete reach-log table, and — in deck mode —
-// the card manifest and the closed archetype list. Markdown because it measures
-// 30 to 40 percent fewer tokens than JSON for the same content and models read
-// tables natively (0041).
+// the card manifest and the closed archetype list.
 //
 // THIS FILE IS UNDER GOLDEN CONTROL. Every byte it emits is compared against
 // lab/goldens/*.md, which AttentionMirrorTests/DocumentGoldenTests.swift writes
 // from the Swift original. Do not "improve" the formatting here: change
 // DigestDocument.swift, re-record with scripts/record-goldens.sh, then follow.
 
-import { ARCHETYPES } from "./composer.js";
-import { numbersOnly } from "./digest.js";
+import type { CardManifestEntry, Tuning, WeeklyDigest } from "./types.ts";
+import { APP_TUNING, ARCHETYPES } from "./types.ts";
+import { numbersOnly } from "./digest.ts";
 
-/** A 4,000-reach week would otherwise render a 40K-token log. */
-export const MAX_LOG_ROWS = 250;
-
-export function renderDocument(digest, manifest = null) {
+export function renderDocument(
+  digest: WeeklyDigest,
+  manifest: CardManifestEntry[] | null = null,
+  tuning: Tuning = APP_TUNING,
+): string {
   let doc = `# Week ending ${digest.weekEnding}\n\n`;
   doc += "## Numbers (the only source for counts)\n```json\n";
   doc += canonicalJSON(numbersOnly(digest));
@@ -27,9 +27,9 @@ export function renderDocument(digest, manifest = null) {
   if (log.length > 0) {
     doc += "\n## Reach log\n";
     doc += "| day | time | app | words |\n|---|---|---|---|\n";
-    doc += log.slice(0, MAX_LOG_ROWS).map((row) => `| ${row} |`).join("\n");
-    if (log.length > MAX_LOG_ROWS) {
-      doc += `\n\n...and ${log.length - MAX_LOG_ROWS} more reaches not shown.`;
+    doc += log.slice(0, tuning.maxLogRows).map((row) => `| ${row} |`).join("\n");
+    if (log.length > tuning.maxLogRows) {
+      doc += `\n\n...and ${log.length - tuning.maxLogRows} more reaches not shown.`;
     }
     doc += "\n";
   }
@@ -44,17 +44,31 @@ export function renderDocument(digest, manifest = null) {
 }
 
 /**
+ * What a request for this digest would carry — the document exactly as the
+ * client builds it, given the same deck setting. Mirrors
+ * `DigestDocument.preview(for:deckMode:)`, which exists because the app's own
+ * preview once drifted from its request (0057).
+ */
+export function previewDocument(
+  digest: WeeklyDigest,
+  manifest: CardManifestEntry[] | null,
+  deckMode: boolean,
+  tuning: Tuning = APP_TUNING,
+): string {
+  return renderDocument(digest, deckMode ? manifest : null, tuning);
+}
+
+/**
  * One manifest row, with the facts the card is about. The numbers repeat what
  * the digest already vouches for; nothing new enters here.
  */
-function cardLine(entry) {
+function cardLine(entry: CardManifestEntry): string {
   switch (entry.kind) {
-    case "essay":     return "essay: the whole week on one screen";
-    case "topApp":    return `topApp: ${entry.app ?? "?"}`;
-    case "clock":     return `clock: peak hour ${entry.peakHour ?? 0}`;
-    case "ownWords":  return "ownWords: their best verbatim line";
+    case "essay": return "essay: the whole week on one screen";
+    case "topApp": return `topApp: ${entry.app ?? "?"}`;
+    case "clock": return `clock: peak hour ${entry.peakHour ?? 0}`;
+    case "ownWords": return "ownWords: their best verbatim line";
     case "archetype": return "archetype: the label for the week";
-    default:          return String(entry.kind);
   }
 }
 
@@ -70,24 +84,27 @@ function cardLine(entry) {
  * 3. Forward slashes are escaped (`x\/y`). Foundation does this; JavaScript
  *    does not, and a single app name with a slash in it would otherwise split
  *    the two implementations apart.
+ *
+ * All three look like bugs. They are the reason 18 goldens pass.
  */
-export function canonicalJSON(value) {
+export function canonicalJSON(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (Array.isArray(value)) return `[${value.map(canonicalJSON).join(",")}]`;
   switch (typeof value) {
-    case "string":  return escapeString(value);
-    case "number":  return JSON.stringify(value);
+    case "string": return escapeString(value);
+    case "number": return JSON.stringify(value);
     case "boolean": return value ? "true" : "false";
     case "object": {
-      const keys = Object.keys(value)
-        .filter((k) => value[k] !== undefined && value[k] !== null)
+      const record = value as Record<string, unknown>;
+      const keys = Object.keys(record)
+        .filter((k) => record[k] !== undefined && record[k] !== null)
         .sort();
-      return `{${keys.map((k) => `${escapeString(k)}:${canonicalJSON(value[k])}`).join(",")}}`;
+      return `{${keys.map((k) => `${escapeString(k)}:${canonicalJSON(record[k])}`).join(",")}}`;
     }
     default: return "null";
   }
 }
 
-function escapeString(s) {
+function escapeString(s: string): string {
   return JSON.stringify(s).replace(/\//g, "\\/");
 }

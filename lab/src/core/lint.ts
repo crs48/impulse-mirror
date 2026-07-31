@@ -1,12 +1,16 @@
-// Port of ReviewLint.swift + CardDeck.build (0057).
+// Port of ReviewLint.swift + CardDeck.build (0057, TypeScript in 0058).
 //
 // Post-generation checks, deterministic and cheap. In the app a failed review
 // is a failed generation; in the bench a failed check is a badge, because the
 // point of looking at a bad card is seeing HOW it is bad.
 
-import { allowedNumeralsFor, ARCHETYPES } from "./composer.js";
-import { allNumerals } from "./digest.js";
-import { allText } from "./openrouter.js";
+import type {
+  CardDeck, CardKind, CardManifestEntry, LintVerdict, Tuning, WeeklyDigest,
+  WeeklyReview,
+} from "./types.ts";
+import { APP_TUNING, ARCHETYPES } from "./types.ts";
+import { allNumerals } from "./digest.ts";
+import { allowedNumeralsFor } from "./composer.ts";
 
 /** Coach-voice tells. The review describes; it never advises, praises, or scolds. */
 export const BANNED_PHRASES = [
@@ -24,22 +28,30 @@ export const SHAME_VOCABULARY = [
 ];
 
 export const EM_DASH = "—";
-export const MAX_WORDS = 230;
-export const TITLE_MAX_WORDS = 8;      // prompt: six words or fewer
-export const CAPTION_MAX_WORDS = 40;   // prompt: thirty words or fewer
-export const ESSAY_MAX_WORDS = 140;    // prompt: 90 to 120, one screen
 
-const words = (s) => String(s ?? "").split(/\s+/).filter(Boolean);
-const numeralsIn = (s) => String(s ?? "").match(/\d+/g) ?? [];
+const words = (s: string | undefined) => String(s ?? "").split(/\s+/).filter(Boolean);
+const numeralsIn = (s: string | undefined) => String(s ?? "").match(/\d+/g) ?? [];
 
-export function check(review, digest) {
+/** The five prose fields, joined for linting and word counts. */
+export function allText(review: WeeklyReview): string {
+  return [review.headline, ...(review.changed ?? []), ...(review.steady ?? []),
+    review.noticing]
+    .filter((s) => typeof s === "string" && s.length > 0)
+    .join(" ");
+}
+
+export function check(
+  review: WeeklyReview,
+  digest: WeeklyDigest,
+  tuning: Tuning = APP_TUNING,
+): LintVerdict {
   const text = allText(review);
   const lowered = text.toLowerCase();
-  const allowed = allNumerals(digest);
+  const allowed = allNumerals(digest, tuning);
   return {
     emDash: text.includes(EM_DASH),
     bannedPhrase: BANNED_PHRASES.find((p) => lowered.includes(p)) ?? null,
-    overLong: words(text).length > MAX_WORDS,
+    overLong: words(text).length > tuning.maxWords,
     strayNumbers: numeralsIn(text).filter((n) => !allowed.has(n)),
     overLongSlots: [],
     shameWord: null,
@@ -51,22 +63,27 @@ export function check(review, digest) {
  * per-card numeral scoping from the manifest, and the shame ban across
  * everything user-visible.
  */
-export function checkDeck(review, digest, manifest) {
-  const verdict = check(review, digest);
+export function checkDeck(
+  review: WeeklyReview,
+  digest: WeeklyDigest,
+  manifest: CardManifestEntry[],
+  tuning: Tuning = APP_TUNING,
+): LintVerdict {
+  const verdict = check(review, digest, tuning);
   let everything = allText(review);
 
   // Every numeral the manifest itself vouches for — numbers the composer
   // derived, legitimate fact the digest set alone doesn't carry.
-  const quoteAllowed = new Set(allNumerals(digest));
+  const quoteAllowed = new Set(allNumerals(digest, tuning));
   for (const entry of manifest) {
-    for (const n of allowedNumeralsFor(entry, digest)) quoteAllowed.add(n);
+    for (const n of allowedNumeralsFor(entry, digest, tuning)) quoteAllowed.add(n);
   }
   verdict.strayNumbers = numeralsIn(allText(review))
     .filter((n) => !quoteAllowed.has(n));
 
   for (const entry of manifest) {
     const slot = (review.cards ?? []).find((c) => c.kind === entry.kind);
-    if (!slot) continue;   // a missing slot is the deck builder's problem
+    if (!slot) continue; // a missing slot is the deck builder's problem
     const slotText = `${slot.title} ${slot.caption}`;
     everything += ` ${slotText}`;
 
@@ -75,16 +92,18 @@ export function checkDeck(review, digest, manifest) {
     verdict.bannedPhrase = verdict.bannedPhrase
       ?? BANNED_PHRASES.find((p) => lowered.includes(p)) ?? null;
 
-    if (words(slot.title).length > TITLE_MAX_WORDS) {
+    if (words(slot.title).length > tuning.titleMaxWords) {
       verdict.overLongSlots.push(`${entry.kind} title`);
     }
-    const captionCap = entry.kind === "essay" ? ESSAY_MAX_WORDS : CAPTION_MAX_WORDS;
+    const captionCap = entry.kind === "essay"
+      ? tuning.essayMaxWords
+      : tuning.captionMaxWords;
     if (words(slot.caption).length > captionCap) {
       verdict.overLongSlots.push(entry.kind);
     }
 
     const allowed = entry.kind === "topApp" || entry.kind === "clock"
-      ? allowedNumeralsFor(entry, digest)
+      ? allowedNumeralsFor(entry, digest, tuning)
       : quoteAllowed;
     verdict.strayNumbers.push(
       ...numeralsIn(slotText).filter((n) => !allowed.has(n)));
@@ -95,15 +114,15 @@ export function checkDeck(review, digest, manifest) {
   return verdict;
 }
 
-export function passed(verdict) {
+export function passed(verdict: LintVerdict): boolean {
   return !verdict.emDash && !verdict.bannedPhrase && !verdict.overLong
     && verdict.strayNumbers.length === 0 && verdict.overLongSlots.length === 0
     && !verdict.shameWord;
 }
 
 /** Human-readable badge labels for a verdict. */
-export function lintBadges(verdict) {
-  const badges = [];
+export function lintBadges(verdict: LintVerdict): string[] {
+  const badges: string[] = [];
   if (verdict.emDash) badges.push("em dash");
   if (verdict.bannedPhrase) badges.push(`coach phrase "${verdict.bannedPhrase.trim()}"`);
   if (verdict.overLong) badges.push("over length");
@@ -127,21 +146,32 @@ export function lintBadges(verdict) {
  * The archetype keeps its deterministic fallback: it is a classification of the
  * week's own numbers, not copy the model was asked to write.
  */
-export function buildDeck(digest, review, manifest, fallbackArchetype) {
-  const copy = [];
+export function buildDeck(
+  digest: WeeklyDigest,
+  review: WeeklyReview,
+  manifest: CardManifestEntry[],
+  fallbackArchetype: CardDeck["archetype"],
+): CardDeck | null {
+  const copy: CardDeck["copy"] = [];
   for (const entry of manifest) {
     const written = (review.cards ?? []).find((c) => c.kind === entry.kind);
     if (!written || !written.title || !written.caption) return null;
     copy.push(written);
   }
-  const archetype = ARCHETYPES.includes(review.archetype)
-    ? review.archetype
-    : fallbackArchetype;
-  return { weekEnding: digest.weekEnding, manifest, copy, archetype };
+  const chosen = review.archetype;
+  return {
+    weekEnding: digest.weekEnding,
+    manifest,
+    copy,
+    archetype: chosen && ARCHETYPES.includes(chosen) ? chosen : fallbackArchetype,
+  };
 }
 
 /** Which manifest slots a model left empty — the diagnosis behind a null deck. */
-export function missingSlots(review, manifest) {
+export function missingSlots(
+  review: WeeklyReview,
+  manifest: CardManifestEntry[],
+): CardKind[] {
   return manifest
     .filter((entry) => {
       const written = (review.cards ?? []).find((c) => c.kind === entry.kind);

@@ -11,12 +11,12 @@ import XCTest
 /// app never sends and a shortlist that does not survive production.
 ///
 /// So the two implementations are pinned to the same files. This test WRITES
-/// `lab/goldens/` from Swift; `lab/tools/conformance.mjs` asserts the JS
+/// `lab/goldens/` from Swift; `lab/tools/conformance.ts` asserts the
 /// reproduces them. The ratchet has two sides:
 ///
 /// - Change the Swift format, and this test fails until the goldens are
 ///   re-recorded (`RECORD_GOLDENS`).
-/// - Re-record the goldens, and conformance fails until `lab/document.js`
+/// - Re-record the goldens, and conformance fails until `lab/src/core/`
 ///   is updated to match.
 ///
 /// Neither side can move alone. Recording (the `TEST_RUNNER_` prefix is how
@@ -128,6 +128,32 @@ final class DocumentGoldenTests: XCTestCase {
         }
     }
 
+    /// A decoded `WeeklyReview`, written for the bench's zod schema to check
+    /// itself against (0058).
+    ///
+    /// The document golden pins what we SEND. Nothing pinned what comes BACK,
+    /// so a Swift-side change to `reviewSchema` — a renamed field, a new card
+    /// kind — would break the bench's parser at runtime with no test failing
+    /// first. This is the smallest artefact that closes that: one review with
+    /// every field populated, including one card per kind.
+    func testDecodedReviewGoldenIsCurrent() throws {
+        let review = WeeklyReview(
+            headline: "A week of quick reaches.",
+            changed: ["Instagram: more than last week."],
+            steady: ["Reddit: about the same."],
+            noticing: "You keep saying it will be quick.",
+            cards: CardKind.allCases.map {
+                CardCopy(kind: $0.rawValue, title: "A title",
+                         caption: "A caption that stays inside its cap.")
+            },
+            archetype: Archetype.midnightScroller.rawValue)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let json = String(decoding: try encoder.encode(review), as: UTF8.self) + "\n"
+        try compare(json, against: "decoded-review.json", label: "decoded review")
+    }
+
     // MARK: - Plumbing
 
     private func compare(_ produced: String, against file: String,
@@ -142,7 +168,7 @@ final class DocumentGoldenTests: XCTestCase {
         guard let golden = try? String(contentsOf: url, encoding: .utf8) else {
             return XCTFail("""
                 \(label): missing golden \(file). Record with \
-                scripts/record-goldens.sh, then update lab/document.js to match.
+                scripts/record-goldens.sh, then update lab/src/core/ to match.
                 """)
         }
         guard produced != golden else { return }
@@ -154,14 +180,14 @@ final class DocumentGoldenTests: XCTestCase {
             \(Self.firstDifference(produced, golden))
 
             Fix: run scripts/record-goldens.sh, then update the JavaScript port
-            in lab/ (document.js / composer.js / openrouter.js) until
-            `node lab/tools/conformance.mjs` passes again. Both sides move
+            in lab/src/core/ (document.ts / composer.ts / request.ts) until
+            `node lab/tools/conformance.ts` passes again. Both sides move
             together or neither moves.
             """)
     }
 
     /// Line, offset, and both sides in context — the same shape
-    /// `lab/tools/conformance.mjs` prints, so the two halves of the ratchet
+    /// `lab/tools/conformance.ts` prints, so the two halves of the ratchet
     /// read alike when they fail.
     private static func firstDifference(_ produced: String, _ golden: String) -> String {
         let a = Array(produced), b = Array(golden)

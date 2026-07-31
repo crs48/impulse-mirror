@@ -1,48 +1,58 @@
 # The Review Bench
 
-A local web page for comparing weekly reviews: set the week, pick a slate of
+A local web app for comparing weekly reviews: set the week, pick a slate of
 models, edit the prompt, and read what came back — labeled, side by side, as
 fast as you can scroll.
 
-Built by [0057](../docs/explorations/0057_%5B_%5D_REVIEW_BENCH_A_WEB_UI_FOR_COMPARING_REVIEWS.md).
+Built by [0057](../docs/explorations/0057_%5B_%5D_REVIEW_BENCH_A_WEB_UI_FOR_COMPARING_REVIEWS.md)
+and rebuilt as a React app by
+[0058](../docs/explorations/0058_%5B_%5D_THE_BENCH_AS_A_DURABLE_APP.md).
 It is a **development tool and it is local only**: it takes your OpenRouter key,
 and it is never deployed anywhere.
 
-## Running it
+## Two commands, and they are not interchangeable
 
 ```bash
-node lab/serve.mjs
+pnpm install
 ```
-
-Then open <http://localhost:8787/lab/>.
-
-A plain static server works too, as long as it serves the **repo root** and not
-`lab/`:
 
 ```bash
-python3 -m http.server 8787
+pnpm dev
 ```
 
-The root matters. The page fetches `AttentionMirror/Review/Prompts/*.txt` and
-`AttentionMirror/Review/Fixtures/*.json` off disk at runtime, so editing a
+UI work. <http://localhost:8787/?fake=1> — hot reload, offline stand-in, **no
+key**.
+
+```bash
+pnpm build && pnpm preview
+```
+
+Real models. <http://localhost:8788/> — the hashed bundle under
+`script-src 'self'`. **This is the only place a key belongs.**
+
+**Why the split.** Vite's dev server relaxes `script-src` so HMR can inject
+code, and that policy is exactly what protects a credential sitting in
+`localStorage`. So the key never meets the dev server: paste one there and the
+rail refuses to run and says why. The build has the strict policy the bench has
+always had, and it is what you use the moment real money is involved.
+
+Either way the page reads `AttentionMirror/Review/Prompts/*.txt` and
+`Fixtures/*.json` **off disk, live**, through `server/plugin.ts`. Editing a
 prompt in your editor and hitting reload is the whole iteration loop, and no
-prompt text is ever duplicated into `lab/`. Opening `index.html` with
-`file://` cannot work — `fetch` has nothing to read.
-
-`serve.mjs` adds two things a static server cannot: it can write a prompt draft
-back into the repo (**Save to repo**), and it hosts an offline stand-in for
-OpenRouter (below).
+prompt text is ever duplicated into `lab/`.
 
 ## Your key
 
 Paste it into the **Key** field. It goes to `localStorage`, or to
 `sessionStorage` if you tick **session only**.
 
-The page is built to make that a defensible place for it: no CDN, no fonts, no
-analytics, no framework, no dependencies at all, and a `Content-Security-Policy`
-that permits connections to exactly two origins — itself and
-`https://openrouter.ai`. Every string that comes from a model or from someone's
-own words is rendered with `textContent`, never `innerHTML`.
+The page is built to make that defensible: no CDN, no web fonts, no analytics,
+a `Content-Security-Policy` that permits connections to exactly two origins
+(itself and `https://openrouter.ai`), and React escaping every string that came
+from a model or from someone's own words. The dependency tree is **build-time**
+— React itself has zero runtime dependencies, `react-dom` has one, Zustand has
+none — and none of it runs in the page you paste a key into unless you ignore
+the rule above.
 
 It is still a secret in a browser. **Use a dedicated key with a hard credit
 limit** ([openrouter.ai/keys](https://openrouter.ai/keys)), not your main one.
@@ -57,24 +67,31 @@ number of models, times the number of weeks, times every round.
 - **Auto-refill** is off by default. Turned on, sitting at the bottom of the
   feed keeps running the slate again — which is the point, and also how you
   spend $40 while reading something else.
-- The pre-run estimate is deliberately pessimistic: OpenRouter derives the
-  thinking budget from `max_tokens`, so a medium-effort run bills tokens that
-  never appear in the answer.
+- The estimate is deliberately pessimistic: OpenRouter derives the thinking
+  budget from `max_tokens`, so a medium-effort run bills tokens that never
+  appear in the answer.
 - Clearing the feed does not reset the spend counter. That money is gone.
 
 ## What it is faithful to, and how you know
 
 The bench is only useful if the request it measures is the request the app
-sends. Two implementations of the same format drift, so they are pinned to
-`lab/goldens/`:
+sends. Two implementations of one format drift, so they are pinned:
 
 ```bash
-node lab/tools/conformance.mjs
+node lab/tools/conformance.ts
 ```
 
-That checks three things: all eighteen fixture documents byte for byte against
-goldens written by Swift, the full request body structurally, and every
-fixture's digest re-derived from its own reach log.
+**That runs with no install at all.** Node strips TypeScript natively, and
+`src/core/` is deliberately *erasable* — no enums, no decorators, no JSX — so
+the check that proves the bench honest needs no package manager, no lockfile,
+and no network. `test/boundary.test.ts` fails if anyone breaks that, or imports
+React, or reaches for the DOM, from inside `core/`.
+
+It checks four things: all eighteen fixture documents byte for byte against
+goldens written by Swift, the full request body structurally, every fixture's
+digest re-derived from its own reach log, and the `zdr`/`data_collection` pair
+on the outgoing body. A fifth lives in `test/schemas.test.ts`: the decoded-review
+golden, so a change to what the app *accepts back* fails here too.
 
 The goldens are written by `AttentionMirrorTests/DocumentGoldenTests`:
 
@@ -84,13 +101,13 @@ scripts/record-goldens.sh
 
 **The loop when you change the format:** change `DigestDocument.swift` (or
 `CardComposer`, or `OpenRouterClient.requestBody`) → the Swift golden test
-fails → re-record → conformance fails → update `lab/document.js` (or
-`composer.js`, `openrouter.js`) until it passes. Neither side can move alone,
-and CI runs the JS half on every PR touching either.
+fails → re-record → conformance fails → update `src/core/` until it passes.
+Neither side moves alone, and CI runs the JS half on every PR touching either.
 
 The routing policy — `zdr: true`, `data_collection: "deny"` — rides on every
-request and has no UI to weaken it. Relaxing it would measure endpoints the app
-can never use, on someone's own words.
+rung of the relaxation ladder and has no UI to weaken it. The offline provider
+*rejects* any request that arrives without it, so a regression shows up the
+first time anyone runs the harness.
 
 ## The dataset studio
 
@@ -98,9 +115,10 @@ Double-click any week chip to open it.
 
 **Reach rows are the only thing you can edit.** Counts, comparison strings, the
 hour histogram, peak hours, the archetype, and the card manifest are all
-computed from the rows and shown read-only. There is no input anywhere bound to
-a derived number, which is the only way a made-up week can be trusted not to
-contradict itself — see 0055 for what happens otherwise.
+computed from the rows and shown read-only — a component test asserts there is
+no editable control in the derived panel at all. This is the only way a made-up
+week can be trusted not to contradict itself; see 0055 for what happens
+otherwise.
 
 Three ways in:
 
@@ -118,9 +136,9 @@ Three ways in:
 **Download fixture JSON** writes the week in exactly the fixture shape. Drop it
 in `AttentionMirror/Review/Fixtures/`, list it in `DigestFixtures.families`, and
 `ReviewTests.testFixturesAreInternallyConsistent` will check it like any other.
-(Two more things follow from adding one: `ReviewTests.testAllFixturesLoad`
-asserts the count, and `lab/goldens/` needs a re-record — the conformance run
-reads the fixtures directory, so a fixture with no golden fails loudly.)
+(Two more follow: `testAllFixturesLoad` asserts the count, and `lab/goldens/`
+needs a re-record — conformance reads the fixtures directory, so a fixture with
+no golden fails loudly.)
 
 ### A warning about imported weeks
 
@@ -130,13 +148,34 @@ and saved datasets live in your browser. Do not commit one, and remember that
 running it sends those words to a model, under the same routing policy the app
 uses.
 
+## Experiment mode
+
+The **Algorithm** section of the rail makes the composer's gates and the lint's
+caps editable: `topAppFloor`, `clockPeakFloor`, the evidence floor, the word
+caps. Change any one of them and every cell produced under it is badged **"not
+the app's algorithm"**, the top bar shows `experiment`, and a baseline diff that
+mixes tuned and faithful runs says so.
+
+That is the whole point: refining the *algorithm* and not just the prompt is
+worth doing, and it necessarily diverges from what ships. Conformance still
+tests the unmodified constants, so fidelity is proven for the default path no
+matter what you are experimenting with.
+
+## Baselines
+
+Pin a run, run again, and the bar above the feed diffs them **per model and per
+card slot**: which decks went from building to failing, which slots changed
+copy, and what it cost. This is the answer to "did v11 beat v10?" that is not a
+memory of having read both.
+
 ## Offline mode
 
 ```
-http://localhost:8787/lab/?fake=1
+http://localhost:8787/?fake=1     (dev)
+http://localhost:8788/?fake=1     (build)
 ```
 
-Points every request at `lab/serve.mjs`'s stand-in instead of OpenRouter. Same
+Points every request at the plugin's stand-in instead of OpenRouter. Same
 origin, so the CSP allows it; no key is needed and none is sent. The model id
 picks the behaviour:
 
@@ -150,14 +189,14 @@ picks the behaviour:
 | `fake/no-endpoint` | 404 on every rung of the relaxation ladder |
 | `fake/slow` | two seconds, for watching concurrency work |
 
-This is the same idea as `OpenRouterClient`'s DEBUG-only `-openRouterBaseURL`
-override (0056): the behaviours most worth testing are the ones a real provider
-will not produce on demand.
+Same idea as `OpenRouterClient`'s DEBUG-only `-openRouterBaseURL` override
+(0056): the behaviours most worth testing are the ones a real provider will not
+produce on demand. The whole e2e suite runs against it.
 
 ## Reading the feed
 
-- **Feed** — one card per result, newest first, grouped by week / model /
-  prompt / not at all.
+- **Feed** — one card per result, grouped by week / model / prompt / not at all,
+  and virtualized so auto-refill can run as long as the budget allows.
 - **Matrix** — models down, prompt × temperature × week across. The view that
   settles a choice once there are forty results.
 - **Slot stack** — one card kind across every result at once. The fastest way
@@ -167,8 +206,9 @@ Badges are the bench refusing to flatter you:
 
 - **production would fail · missing X** — the model did not fill every
   manifested slot, so `CardDeck.build` returns nil and the app would record a
-  failed week. What it *did* write is shown below, clearly marked.
+  failed week. What it *did* write is shown below, dimmed.
 - **stray "9137"** and friends — `ReviewLint`, one for one with the app's.
+- **not the app's algorithm** — a tuned constant; see Experiment mode.
 - **relaxed ×N** — the routing ladder gave up a parameter to find an endpoint.
 
 ## This is not the blind lab
@@ -185,20 +225,38 @@ template" gate still get made in the app's Review Lab
 **Hide labels** is the middle ground: it blurs every model name until you hover,
 so a close call can be self-blinded without leaving the page.
 
-## Files
+## Layout
 
-| file | what it is |
+```
+lab/
+  src/
+    core/        NO react, NO dom, NO store — the golden-controlled port
+    run/         the queue, the estimate, baselines, history — imperative
+    store/       Zustand slices; components read, the queue writes
+    components/  ui/ (vendored primitives) · rail/ · feed/ · deck/ · studio/
+  server/        the Vite plugin: repo files, prompt write-back, the stand-in
+  tools/         conformance.ts — runs under plain node, no install
+  test/          conformance · boundary · core · schemas · components
+  e2e/           Playwright, against the built page and the stand-in
+  goldens/       written by Swift, asserted by tools and tests
+```
+
+Four rules make that layout mean something:
+
+| Rule | Enforced by |
 |---|---|
-| `index.html`, `deck.css` | the page and its two visual registers |
-| `app.js` | wiring, the run queue, the three views |
-| `studio.js` | the dataset studio |
-| `cards.js` | result cards and the wrapped deck faces |
-| `digest.js` | rows → digest (port of `WeeklyDigest` + `RealWeekDigest`) |
-| `document.js` | digest → markdown (port of `DigestDocument`) — **golden-controlled** |
-| `composer.js` | the card manifest (port of `CardComposer`) |
-| `openrouter.js` | catalog, request body, relaxation ladder (port of `OpenRouterClient`) |
-| `lint.js` | port of `ReviewLint` + `CardDeck.build` |
-| `generate.js` | the procedural week generator |
-| `store.js` | localStorage + IndexedDB |
-| `serve.mjs` | the dev server, prompt write-back, and the offline stand-in |
-| `goldens/` | written by Swift, asserted by `tools/conformance.mjs` |
+| `core/` imports nothing but `core/` | `test/boundary.test.ts` |
+| `core/` is erasable TypeScript | `node tools/conformance.ts` runs with no install |
+| the queue never runs inside a component | it is a module; `run/` exports no hooks |
+| a key is never used against the dev server | a runtime refusal, not a convention |
+
+## Commands
+
+| | |
+|---|---|
+| `pnpm dev` | UI work, offline, hot reload |
+| `pnpm build && pnpm preview` | the strict-CSP build; where a key belongs |
+| `pnpm test` | unit, component, conformance and schema tests |
+| `pnpm typecheck` | `tsc --noEmit`, strict + `noUncheckedIndexedAccess` |
+| `pnpm e2e` | Playwright against the built page and the stand-in |
+| `pnpm conformance` | the goldens, with no install needed |
