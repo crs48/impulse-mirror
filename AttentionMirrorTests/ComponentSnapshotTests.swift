@@ -21,9 +21,10 @@ import UIKit
 ///   -only-testing:AttentionMirrorTests/ComponentSnapshotTests test
 /// ```
 ///
-/// The comparison tolerates tiny anti-aliasing drift (per-channel delta ≤ 4,
-/// up to 0.5% of pixels) so an OS point release doesn't flake the suite; a
-/// real layout or colour change still fails loudly.
+/// The suite pins itself to the simulator runtime the goldens were recorded
+/// on (`goldenMajorOS`) and skips elsewhere, because text rasterization is
+/// not portable across runtimes. Within that runtime the comparison is
+/// deliberately tight: per-channel delta ≤ 4, at most 0.05% of pixels.
 @MainActor
 final class ComponentSnapshotTests: XCTestCase {
 
@@ -174,13 +175,42 @@ final class ComponentSnapshotTests: XCTestCase {
 
     // MARK: - Harness
 
-    /// Renders the case in both appearances against its own golden.
+    /// The OS the goldens were recorded against. Text rasterization differs
+    /// between runtimes — measured, not assumed: replaying iOS 26 goldens on
+    /// iOS 18.1 drifts ~0.6% of pixels on text-heavy cases, enough to fail a
+    /// tight comparison while being nothing at all like a real change (the
+    /// render-path switch that recorded these moved 40-60%).
+    ///
+    /// So the suite pins itself rather than widening the tolerance until
+    /// cross-OS noise fits: on any other major version it SKIPS, visibly.
+    /// CI picks whatever iPhone the runner image happens to have, so without
+    /// this the pixel suite would be a coin flip. Re-record (and bump this)
+    /// when the project moves to a new simulator baseline.
+    private static let goldenMajorOS = 26
+
+    /// Renders the case in both appearances against its own golden. Both
+    /// passes always run: a light-mode failure must not hide a dark one.
     private func snapshot<V: View>(_ name: String, width: CGFloat,
                                    height: CGFloat? = nil,
                                    type: DynamicTypeSize = .large,
                                    @ViewBuilder _ content: @escaping () -> V) throws {
-        try one(name, scheme: .light, width: width, height: height, type: type, content)
-        try one("\(name)-dark", scheme: .dark, width: width, height: height, type: type, content)
+        let os = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        try XCTSkipUnless(os == Self.goldenMajorOS, """
+            snapshot goldens are recorded on iOS \(Self.goldenMajorOS); \
+            this runtime is iOS \(os). Skipped rather than compared, because \
+            text rasterization is not portable across runtimes.
+            """)
+
+        var failures: [Error] = []
+        for (suffix, scheme) in [("", ColorScheme.light), ("-dark", .dark)] {
+            do {
+                try one(name + suffix, scheme: scheme, width: width,
+                        height: height, type: type, content)
+            } catch {
+                failures.append(error)
+            }
+        }
+        if let first = failures.first { throw first }
     }
 
     private func one<V: View>(_ name: String, scheme: ColorScheme, width: CGFloat,
@@ -259,9 +289,16 @@ final class ComponentSnapshotTests: XCTestCase {
         .deletingLastPathComponent()
         .appendingPathComponent("ComponentSnapshots")
 
+    /// The share of pixels allowed to differ. Tight on purpose: the runtime
+    /// is pinned above, so same-runtime renders are essentially identical and
+    /// this only has to absorb GPU jitter. It used to be 0.5%, which was
+    /// simultaneously too loose and too tight — a hairline colour regression
+    /// on the tall home golden is only ~0.26% of its pixels and would have
+    /// hidden under it, while cross-OS text noise sat just above it.
+    private static let pixelTolerance = 0.0005   // 0.05%
+
     /// nil when the images match; otherwise a human-readable reason.
-    /// Byte-equal short-circuits; otherwise decode and compare pixels with a
-    /// small anti-aliasing tolerance.
+    /// Byte-equal short-circuits; otherwise decode and compare pixels.
     private static func compare(_ current: Data, _ golden: Data) -> String? {
         if current == golden { return nil }
         guard let a = rgba(current), let b = rgba(golden) else {
@@ -277,7 +314,7 @@ final class ComponentSnapshotTests: XCTestCase {
             }
         }
         let total = a.pixels.count / 4
-        let limit = Int(Double(total) * 0.005)
+        let limit = Int(Double(total) * pixelTolerance)
         guard differing > limit else { return nil }
         return "\(differing) of \(total) pixels differ (allowed \(limit))"
     }

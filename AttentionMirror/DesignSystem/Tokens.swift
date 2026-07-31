@@ -10,9 +10,15 @@ import SwiftUI
 /// may name a colour literal.
 ///
 /// The night palette's principles (from design, 2026-07-31): every dark value
-/// keeps the warm cast, never a pure black, white, or grey; sand shifts from
-/// "lit paper" to "umber shadow" rather than merely darkening; and shadows
+/// keeps the warm cast, never a pure black, white, or grey, and shadows
 /// disappear, so a card separates from the ground by its lighter tone alone.
+///
+/// Sand is the deliberate exception (2026-07-31, second pass): it does NOT
+/// darken at night. The chip stays `#ECE5D8` in both appearances, so a
+/// monogram or a mic disc reads as a lit object on the dark ground rather
+/// than a shadow of itself. That is why `onChip` exists — content on sand is
+/// always dark ink, never `textPrimary`, which inverts to bone at night and
+/// would vanish against it.
 ///
 /// The wrapped review is deliberately exempt: its five gradients are a
 /// once-a-week costume (0045), pinned to dark on purpose. Do not fold
@@ -29,7 +35,6 @@ enum Tokens {
 
     private static let night900: UInt = 0x171614   // warm near-black, brown-tinted
     private static let night800: UInt = 0x211F1C   // raised card, no shadow
-    private static let umber700: UInt = 0x3B362C   // sand in shadow
     private static let bone100: UInt  = 0xF4F1EA   // warm off-white ink
     private static let bone300: UInt  = 0xEBE6DA   // the secondary/tertiary family
 
@@ -40,9 +45,12 @@ enum Tokens {
     static let surface       = Color(light: paper50, dark: night900)
     /// A raised card on the ground (the home mockup's floating card).
     static let surfaceRaised = Color(light: paper100, dark: night800)
-    /// The chip: mic disc, check disc, letter avatars. Lit paper by day,
-    /// umber shadow by night.
-    static let chip          = Color(light: sand200, dark: umber700)
+    /// The chip: mic disc, check disc, letter avatars. The same sand in both
+    /// appearances, so at night it reads as a lit object on the dark ground.
+    static let chip          = Color(light: sand200, dark: sand200)
+    /// Content ON a chip. Always dark ink, because the chip never darkens;
+    /// `textPrimary` would invert to bone at night and disappear into sand.
+    static let onChip        = Color(light: ink900, dark: ink900)
 
     // MARK: Text
 

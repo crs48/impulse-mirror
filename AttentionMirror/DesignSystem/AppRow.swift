@@ -12,7 +12,7 @@ struct AppRow: View {
         HStack(spacing: Tokens.Space.m) {
             Text(String(name.prefix(1)).uppercased())
                 .font(.amLabel)
-                .foregroundStyle(Tokens.textPrimary)
+                .foregroundStyle(Tokens.onChip)
                 .frame(width: 44, height: 44)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

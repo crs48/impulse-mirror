@@ -248,7 +248,7 @@ struct QuickReflectionView: View {
             Image(systemName: "mic")
                 // Pinned: the hero glyph inside a fixed 104pt disc.
                 .font(.system(size: 32, weight: .regular))
-                .foregroundStyle(Tokens.textPrimary)
+                .foregroundStyle(Tokens.onChip)
                 .frame(width: 104, height: 104)
                 .background(Circle().fill(Tokens.chip))   // flat fill, no shadow
         }
@@ -312,7 +312,7 @@ struct QuickReflectionView: View {
             Image(systemName: "mic")
                 // Pinned: a glyph inside the fixed 44pt sand disc below.
                 .font(.system(size: 18))
-                .foregroundStyle(Tokens.textPrimary)
+                .foregroundStyle(Tokens.onChip)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Tokens.chip))
         }
@@ -342,7 +342,7 @@ struct QuickReflectionView: View {
                     Image(systemName: "checkmark")
                         // Pinned: a glyph inside the fixed 56pt disc below.
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Tokens.textPrimary)
+                        .foregroundStyle(Tokens.onChip)
                         .frame(width: 56, height: 56)
                         .background(Circle().fill(Tokens.chip))
                 }
