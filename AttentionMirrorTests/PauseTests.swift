@@ -155,13 +155,9 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(phrase.contains("tomorrow"))
     }
 
-    // MARK: - SelfOpen guard (0044: our own "Test return" launch isn't a reach)
-
-    func testSelfOpenIsOneShot() {
-        SelfOpen.mark()
-        XCTAssertTrue(SelfOpen.consumeIfActive(), "the fire our launch provokes is swallowed")
-        XCTAssertFalse(SelfOpen.consumeIfActive(), "one-shot — a genuine open right after is not")
-    }
+    // 0056 — `testSelfOpenIsOneShot` sat here, guarding the one-shot window that the
+    // custom-app form's "Test return" armed. Its subject is deleted, and a test that
+    // outlives its production code defends the remnant rather than the behaviour.
 
     // MARK: - Reaches (0045, slimmed 0054)
 

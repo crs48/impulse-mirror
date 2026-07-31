@@ -8,19 +8,16 @@ import SwiftData
 /// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
 /// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
 /// just drops from the mirror and its generated action goes away; re-tracking restores
-/// it. Common apps come from [`SchemeRegistry`](../Core/SchemeRegistry.swift); anything
-/// else is added via `AddTargetView`.
+/// it. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
+/// nothing else (0056) — plus whatever custom targets a pre-0056 build already created,
+/// which are grandfathered (see `rows`).
 ///
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
-    @State private var showingAdd = false
     @State private var setupTarget: Target?
-    // A just-added custom app waiting for the add sheet to finish dismissing before we
-    // present its setup sheet — presenting both in one tick makes SwiftUI drop the second.
-    @State private var pendingSetup: Target?
 
     var body: some View {
         Form {
@@ -49,22 +46,18 @@ struct TrackedAppsView: View {
                 Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
             }
 
-            Section {
-                Button { showingAdd = true } label: {
-                    Label("Add a custom app", systemImage: "plus")
-                }
-            }
+            // 0056 — the "Add a custom app" form lived here. Tracking is the shipped
+            // catalog only now, which means an app we do not ship cannot be tracked and
+            // we get no signal about which one the user wanted. That is deliberate for
+            // this release: a request row (GitHub issue, mailto, site form) was weighed
+            // and declined, since each buys a thin signal for a permanent surface and,
+            // in two cases, an amendment to the published Contact copy. A more
+            // comprehensive answer comes later.
         }
         .navigationTitle("Apps you track")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-        }
-        .sheet(isPresented: $showingAdd, onDismiss: {
-            // Present setup only once the add sheet is fully dismissed.
-            if let t = pendingSetup { pendingSetup = nil; setupTarget = t }
-        }) {
-            AddTargetView(nextSortOrder: targets.count) { pendingSetup = $0 }
         }
         .sheet(item: $setupTarget) { target in
             NavigationStack {
@@ -106,7 +99,11 @@ struct TrackedAppsView: View {
 
     // MARK: Rows
 
-    /// A unified, stable row: every known app plus any custom targets the user added.
+    /// A unified, stable row: every known app plus any custom targets a pre-0056 build
+    /// created. That second group is the **grandfathering clause** (0056), not an
+    /// oversight: the form that made them is gone, but the apps themselves are the
+    /// user's, with the user's reflections attached, so they keep their row, their
+    /// history, and their automation.
     private struct Row: Identifiable {
         let id: String          // normalized scheme (stable across launches)
         let name: String
@@ -131,7 +128,7 @@ struct TrackedAppsView: View {
             result.append(Row(id: scheme, name: entry.name, symbol: entry.symbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
-        // 2) Custom targets not represented by a known entry.
+        // 2) Grandfathered custom targets not represented by a known entry (0056).
         for t in targets where !seen.contains(t.urlScheme) {
             result.append(Row(id: t.urlScheme.isEmpty ? t.id.uuidString : t.urlScheme,
                               name: t.displayName, symbol: t.sfSymbol,
@@ -153,7 +150,13 @@ struct TrackedAppsView: View {
                             urlScheme: row.scheme,
                             sfSymbol: row.symbol,
                             sortOrder: targets.count)
+            // 0056 — the onboarding funnel's key step. This lived in the deleted
+            // custom-app form, which meant it only ever fired for the rare user whose
+            // *first* app was a custom one. Read before the insert, and the event
+            // carries no app name — see AnalyticsEvent.
+            let isFirst = targets.isEmpty
             ctx.insert(target)
+            if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         }
         ctx.saveRecordingFailure()
         setupTarget = target

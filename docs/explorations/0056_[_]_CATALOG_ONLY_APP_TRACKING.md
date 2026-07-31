@@ -363,10 +363,10 @@ as a decision rather than an oversight:
 
 ## Implementation Checklist
 
-- [ ] Delete [`AttentionMirror/Targets/AddTargetView.swift`](../../AttentionMirror/Targets/AddTargetView.swift). `project.yml` globs the folder, so no project-file edit.
-- [ ] [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift): remove the "Add a custom app" section (:52-56), `showingAdd` (:19), `pendingSetup` (:21-23), and the add `.sheet` with its `onDismiss` staging (:63-68).
-- [ ] [`OnboardingFlow.PickAppStep`](../../AttentionMirror/Onboarding/OnboardingFlow.swift): remove the "Add a custom app" section (:187-191), `showingCustom` (:160), and the `.sheet` (:195-197).
-- [ ] Move `UsageAnalytics.shared.send(.firstTargetAdded)` into `TrackedAppsView.open(_:)` and `OnboardingFlow.pick(_:)`, gated on "no targets yet" in both.
+- [x] Delete [`AttentionMirror/Targets/AddTargetView.swift`](../../AttentionMirror/Targets/AddTargetView.swift). `project.yml` globs the folder, so no project-file edit.
+- [x] [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift): remove the "Add a custom app" section (:52-56), `showingAdd` (:19), `pendingSetup` (:21-23), and the add `.sheet` with its `onDismiss` staging (:63-68).
+- [x] [`OnboardingFlow.PickAppStep`](../../AttentionMirror/Onboarding/OnboardingFlow.swift): remove the "Add a custom app" section (:187-191), `showingCustom` (:160), and the `.sheet` (:195-197).
+- [x] Move `UsageAnalytics.shared.send(.firstTargetAdded)` into `TrackedAppsView.open(_:)` and `OnboardingFlow.pick(_:)`, gated on "no targets yet" in both.
 - [ ] Delete `SchemeRegistry.suggestScheme(forName:)` ([:87-94](../../AttentionMirror/Core/SchemeRegistry.swift:87)) and fix the enum's header comment, which still says users may enter a custom scheme.
 - [ ] Delete `SelfOpen` in full ([`SilentOpen.swift:32-47`](../../AttentionMirror/Core/SilentOpen.swift:32)) and its `consumeIfActive()` call at `SilentOpen.record` (:14-16).
 - [ ] Add the `selfOpen` `StampWindow` namespace keys to [`LegacyCleanup.run()`](../../AttentionMirror/Core/LegacyCleanup.swift) so its defaults do not linger.

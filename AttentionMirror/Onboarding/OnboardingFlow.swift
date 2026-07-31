@@ -152,12 +152,12 @@ private struct DemoStep: View {
 }
 
 /// Connect the first app — the *same* add-app flow used later (0031): pick from the
-/// known list or add a custom app; either way we create its `Target`, regenerate the
-/// per-app actions, and hand it back so the setup step can teach + test it.
+/// shipped catalog, which since 0056 is the only way to track an app. We create its
+/// `Target`, regenerate the per-app actions, and hand it back so the setup step can
+/// teach + test it.
 private struct PickAppStep: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \Target.sortOrder) private var targets: [Target]
-    @State private var showingCustom = false
     var onPick: (Target) -> Void
 
     var body: some View {
@@ -184,16 +184,10 @@ private struct PickAppStep: View {
                         }
                     }
                 }
-                Section {
-                    Button { showingCustom = true } label: {
-                        Label("Add a custom app", systemImage: "plus")
-                    }
-                }
+                // 0056 — an "Add a custom app" row lived here. The catalog above is the
+                // whole offer now; see TrackedAppsView for why nothing replaced it.
             }
             .compatInsetGroupedListStyle()
-        }
-        .sheet(isPresented: $showingCustom) {
-            AddTargetView(nextSortOrder: targets.count) { onPick($0) }
         }
     }
 
@@ -208,8 +202,12 @@ private struct PickAppStep: View {
         }
         let target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, sortOrder: targets.count)
+        // 0056 — the funnel's key step, moved here from the deleted custom-app form.
+        // The event carries no app name — see AnalyticsEvent.
+        let isFirst = targets.isEmpty
         ctx.insert(target)
         try? ctx.save()
+        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         onPick(target)
     }
 }

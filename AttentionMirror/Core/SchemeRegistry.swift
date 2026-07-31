@@ -1,8 +1,12 @@
 import Foundation
 
 /// Built-in URL schemes for common target apps, used to deep-link the user
-/// back after they choose to proceed (0001). Users can also enter a custom
-/// scheme when adding a target.
+/// back after they choose to proceed (0001).
+///
+/// Since 0056 this list is also the **ceiling**: the custom-app form is gone, so an
+/// app that is not here cannot be tracked at all (targets a pre-0056 build created
+/// are grandfathered, but no new ones can be made). Adding an app is a code change,
+/// and a scheme that drifts is our bug rather than the user's workaround.
 enum SchemeRegistry {
     /// Grouping for the add-app pickers (0031) — metadata only; every app gets the
     /// same runtime-generated per-app action regardless of category.
@@ -33,7 +37,7 @@ enum SchemeRegistry {
     /// back after they choose to proceed (0001) — a metadata head-start only (0031).
     /// These aren't published by Apple and can drift between app versions — `openURL`
     /// just no-ops if a scheme is wrong, so they're worth re-verifying occasionally.
-    /// Any app not listed can still be added with a custom or empty scheme (0016/0031).
+    /// An app not listed here cannot be tracked at all since 0056.
     static let known: [Entry] = [
         // Social & feed
         Entry(name: "Instagram", scheme: "instagram://",   symbol: "camera", category: .social),
@@ -84,16 +88,7 @@ enum SchemeRegistry {
         }
     }
 
-    /// Suggest a known scheme from a typed app name (0031) — the hardest part of
-    /// adding a custom app is finding its scheme, so offer one when the name matches.
-    static func suggestScheme(forName raw: String) -> String? {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !name.isEmpty else { return nil }
-        if let exact = known.first(where: { $0.name.lowercased() == name }) { return exact.scheme }
-        return known.first(where: { $0.name.lowercased().hasPrefix(name) || name.hasPrefix($0.name.lowercased()) })?.scheme
-    }
-
-    /// Normalize user-entered schemes like "myapp" → "myapp://".
+    /// Normalize a scheme like "myapp" → "myapp://".
     static func normalize(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
