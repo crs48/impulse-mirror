@@ -93,15 +93,75 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - The home screen's states (0060)
+
+    private static let homeRows: [HomeScroll.Row] = [
+        .init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+              name: "Reddit", count: "14 today"),
+        .init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+              name: "Instagram", count: "4 today"),
+        .init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
+              name: "Slack", count: "5 today"),
+    ]
+
+    /// A pinned Tuesday for the date line, so goldens survive the calendar.
+    private static var pinnedDate: Date {
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 7; parts.day = 21; parts.hour = 12
+        return Calendar.current.date(from: parts)!
+    }
+
+    private static var homeHistogram: [Int] {
+        var hourly = Array(repeating: 0, count: 24)
+        hourly[9] = 1; hourly[11] = 3; hourly[12] = 4; hourly[13] = 2
+        hourly[14] = 6; hourly[16] = 2; hourly[18] = 1; hourly[19] = 1
+        return hourly
+    }
+
+    func testHomeNormal() throws {
+        try snapshot("home-normal", width: 390, height: 700) {
+            HomeScroll(date: Self.pinnedDate,
+                       greeting: "Good evening.",
+                       headline: "You reached for your apps 23 times today",
+                       hourly: Self.homeHistogram,
+                       rows: Self.homeRows).content
+        }
+    }
+
+    func testHomeQuietDay() throws {
+        try snapshot("home-quiet", width: 390, height: 700) {
+            HomeScroll(date: Self.pinnedDate,
+                       greeting: "Good morning.",
+                       headline: "You haven't reached for your apps today",
+                       hourly: nil,
+                       rows: Self.homeRows).content
+        }
+    }
+
+    func testHomePaused() throws {
+        // `.distantFuture` hits PausePhrase's "until you unpause" branch, the
+        // only wording that is independent of the wall clock.
+        try snapshot("home-paused", width: 390, height: 700) {
+            HomeScroll(pausedUntil: .distantFuture,
+                       date: Self.pinnedDate,
+                       greeting: "Good evening.",
+                       headline: "You reached for your apps 23 times today",
+                       hourly: Self.homeHistogram,
+                       rows: Self.homeRows).content
+        }
+    }
+
     // MARK: - Harness
 
     private func snapshot<V: View>(_ name: String, width: CGFloat,
+                                   height: CGFloat? = nil,
                                    @ViewBuilder _ content: () -> V) throws {
         // Deterministic ground and appearance: every component sits on the
         // token surface, pinned to light and .large type like a device at
-        // default settings.
+        // default settings. `height` pins scrolling content to a viewport.
         let view = ZStack(alignment: .top) { Tokens.surface; content() }
             .frame(width: width)
+            .frame(height: height)
             .environment(\.colorScheme, .light)
             .dynamicTypeSize(.large)
 

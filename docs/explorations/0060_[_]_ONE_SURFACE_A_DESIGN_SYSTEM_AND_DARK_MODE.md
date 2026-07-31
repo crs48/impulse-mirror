@@ -796,15 +796,15 @@ ActionStack {
 
 **Phase 2 — home screen**
 
-- [ ] Add an all-apps reach count + hourly histogram to `MirrorStats`
+- [x] Add an all-apps reach count + hourly histogram to `MirrorStats`
       (per-app versions already exist)
-- [ ] Rebuild `TargetsListView` as `ScrollView` + tokens: date line, greeting,
+- [x] Rebuild `TargetsListView` as `ScrollView` + tokens: date line, greeting,
       `StatHeadline`, `DotPlot`, "Your mirrors" / "Pause all" row, `Card` of
       `AppRow`s
-- [ ] Carry the paused banner across as a card above the fold
-- [ ] Carry the weekly-review row across (unviewed dot intact)
-- [ ] Keep the empty state (`ContentUnavailableView`) working on the new ground
-- [ ] Move "Pause all" from the toolbar into the section header; keep the
+- [x] Carry the paused banner across as a card above the fold
+- [x] Carry the weekly-review row across (unviewed dot intact)
+- [x] Keep the empty state (`ContentUnavailableView`) working on the new ground
+- [x] Move "Pause all" from the toolbar into the section header; keep the
       toolbar's Settings and Export
 
 **Phase 3 — mirror screen**

@@ -39,6 +39,25 @@ enum MirrorStats {
 
     // MARK: - Breakdowns
 
+    /// The reaches on `now`'s day — the home screen's substrate (0060): its
+    /// headline, dot plot, and per-app counts all read one day of one fetch.
+    @MainActor
+    static func today(_ reaches: [Reach], now: Date = Date(),
+                      calendar: Calendar = .current) -> [Reach] {
+        let dayStart = calendar.startOfDay(for: now)
+        return reaches.filter { $0.at >= dayStart }
+    }
+
+    /// Per-app counts keyed by target id (0060, the home rows' "14 today").
+    /// Web reaches carry no `target` and fall out — the home card lists apps.
+    @MainActor
+    static func countByTarget(_ reaches: [Reach]) -> [UUID: Int] {
+        reaches.reduce(into: [:]) { counts, r in
+            guard let id = r.target?.id else { return }
+            counts[id, default: 0] += 1
+        }
+    }
+
     /// 24 buckets, index == hour.
     @MainActor
     static func byHour(_ reaches: [Reach], calendar: Calendar = .current) -> [Int] {
