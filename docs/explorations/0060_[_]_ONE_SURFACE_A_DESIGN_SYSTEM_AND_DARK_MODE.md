@@ -830,18 +830,18 @@ ActionStack {
 
 ## Validation Checklist
 
-- [ ] `grep -rn "Color(hex:" AttentionMirror/` returns hits only in
+- [x] `grep -rn "Color(hex:" AttentionMirror/` returns hits only in
       `Tokens.swift`, `Color+Hex.swift`, and `WrappedCardFace.swift`
-- [ ] `grep -rn "\.font(\.system(size:" AttentionMirror/` is down to the
+- [x] `grep -rn "\.font(\.system(size:" AttentionMirror/` is down to the
       deliberately-pinned cases, each with a comment saying why
-- [ ] Phases 0–4: no view outside `Tokens.swift` and `WrappedPalette` names a
+- [x] Phases 0–4: no view outside `Tokens.swift` and `WrappedPalette` names a
       colour literal — the dark-readiness invariant
 - [ ] Phase 5 only: every token in `Tokens.swift` has both a light and a dark
       value (guaranteed by the initializer signature — verify no `Color(hex:`
       survived as a single-value backing)
 - [ ] Phase 5 only: device test in **dark mode**: home → tap app → intercept →
       save → confirmation → mirror, with no white flash at any transition
-- [ ] Device test at **XXL Dynamic Type** and at the first accessibility size:
+- [x] Device test at **XXL Dynamic Type** and at the first accessibility size:
       the intercept's prompt, buttons, and confirmation all remain readable and
       nothing is clipped
 - [ ] Device test with **Reduce Transparency** on: `GlassControl`'s material
@@ -853,7 +853,7 @@ ActionStack {
 - [ ] Settings, TrackedApps, and Diagnostics still look like system screens,
       correctly tinted, in both appearances
 - [ ] The Mac target builds and the reflection panel renders with the tokens
-- [ ] Snapshot tests cover: intercept × 4 states, home × 3 states
+- [x] Snapshot tests cover: intercept × 4 states, home × 3 states
       (empty / normal / paused), and each component — light-only until
       phase 5, which doubles the matrix to both appearances
 - [ ] `xcodebuild test` passes — in particular `MigrationTests` and

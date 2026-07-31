@@ -101,9 +101,10 @@ struct QuickReflectionView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Image(systemName: "rectangle.portrait")
+                // Pinned: a glyph sized to the wordmark beside it, not text.
                 .font(.system(size: 12, weight: .regular))
             Text("Attention Mirror")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.amCaption.weight(.semibold))
         }
         .foregroundStyle(Tokens.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,6 +115,7 @@ struct QuickReflectionView: View {
                 // the flat off-white background.
                 GlassControl(shape: Circle(), interactive: false) {
                     Image(systemName: "xmark")
+                        // Pinned: a glyph inside a fixed 44pt glass circle.
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Tokens.textPrimary)
                         .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
@@ -130,9 +132,9 @@ struct QuickReflectionView: View {
 
     private var promptBlock: some View {
         Text("Why are you reaching for \(target.displayName)?")
-            .font(.system(size: 25, weight: .semibold))
+            .font(.amHeadline)
             .tracking(-0.4)
-            .lineSpacing(3)                       // ~1.35 line-height at 25pt
+            .lineSpacing(3)
             .foregroundStyle(Tokens.textPrimary.opacity(0.75))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)   // hug the gutter, wrap at it
@@ -150,7 +152,7 @@ struct QuickReflectionView: View {
     private var savedConfirmation: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(reachHeadline)
-                .font(.system(size: 25, weight: .semibold))
+                .font(.amHeadline)
                 .tracking(-0.4)
                 .lineSpacing(3)
                 .foregroundStyle(Tokens.textPrimary.opacity(0.75))
@@ -196,8 +198,8 @@ struct QuickReflectionView: View {
     /// the controls and scrolls to reveal all of it.
     private var answerScroll: some View {
         TextEditor(text: $draft)
-            .font(.system(size: 21))
-            .lineSpacing(6)                       // ~1.5 line-height at 21pt
+            .font(.amBody)
+            .lineSpacing(6)
             .foregroundStyle(Tokens.textPrimary)
             .tint(Tokens.cursor)                    // cursor: ink 60%
             .scrollContentBackground(.hidden)     // drop the editor's default fill
@@ -211,7 +213,7 @@ struct QuickReflectionView: View {
             .overlay(alignment: .topLeading) {
                 if draft.isEmpty {
                     Text("say it however it comes out")
-                        .font(.system(size: 21))
+                        .font(.amBody)
                         .foregroundStyle(Tokens.textTertiary)
                         .padding(.leading, Tokens.gutter)
                         .padding(.top, 14)
@@ -244,6 +246,7 @@ struct QuickReflectionView: View {
     private var heroMic: some View {
         Button { startRecording() } label: {
             Image(systemName: "mic")
+                // Pinned: the hero glyph inside a fixed 104pt disc.
                 .font(.system(size: 32, weight: .regular))
                 .foregroundStyle(Tokens.textPrimary)
                 .frame(width: 104, height: 104)
@@ -261,7 +264,7 @@ struct QuickReflectionView: View {
                 recordingControls
             } else if transcribing {
                 Text("Transcribing…")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.amLabel)
                     .foregroundStyle(Tokens.textSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -294,6 +297,7 @@ struct QuickReflectionView: View {
     private var keyboardToggle: some View {
         Button { raiseKeyboard() } label: {
             Image(systemName: "keyboard")
+                // Pinned: a glyph inside the fixed 44pt tap target below.
                 .font(.system(size: 22))
                 .foregroundStyle(Tokens.textSecondary)   // muted at rest, so it doesn't rival the mic
                 .frame(width: 44, height: 44)
@@ -306,6 +310,7 @@ struct QuickReflectionView: View {
     private var smallMic: some View {
         Button { startRecording() } label: {
             Image(systemName: "mic")
+                // Pinned: a glyph inside the fixed 44pt sand disc below.
                 .font(.system(size: 18))
                 .foregroundStyle(Tokens.textPrimary)
                 .frame(width: 44, height: 44)
@@ -318,12 +323,13 @@ struct QuickReflectionView: View {
     private var recordingControls: some View {
         VStack(spacing: 16) {
             Text("Listening…")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.amLabel)
                 .foregroundStyle(Tokens.textSecondary)
             HStack(spacing: 44) {
                 Button { cancelRecording() } label: {
                     GlassControl(shape: Circle(), interactive: false) {
                         Image(systemName: "xmark")
+                            // Pinned: a glyph inside the fixed 56pt disc below.
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(Tokens.textPrimary)
                             .frame(width: 56, height: 56)   // match the check button in the pair
@@ -334,6 +340,7 @@ struct QuickReflectionView: View {
 
                 Button { confirmRecording() } label: {
                     Image(systemName: "checkmark")
+                        // Pinned: a glyph inside the fixed 56pt disc below.
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Tokens.textPrimary)
                         .frame(width: 56, height: 56)

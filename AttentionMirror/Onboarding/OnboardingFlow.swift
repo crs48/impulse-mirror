@@ -95,6 +95,7 @@ struct OnboardingScaffold<Actions: View>: View {
             Spacer()
             if let systemImage {
                 Image(systemName: systemImage)
+                    // Pinned: a hero glyph, sized as art rather than text.
                     .font(.system(size: 52))
                     .foregroundStyle(.primary)
             }

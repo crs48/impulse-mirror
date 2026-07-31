@@ -33,6 +33,7 @@ struct WebReflectionView: View {
         VStack(spacing: 0) {
             VStack(spacing: 24) {
                 Image(systemName: "globe")
+                    // Pinned: a hero glyph, sized as art rather than text.
                     .font(.system(size: 44))
                     .foregroundStyle(Color.accentColor)
                 Text("Why are you opening \(target.displayName)?")

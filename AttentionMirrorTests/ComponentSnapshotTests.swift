@@ -151,19 +151,42 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - Dynamic Type (0060 phase 0 moved the intercept onto text styles)
+
+    /// The intercept's headline and actions at the largest non-accessibility
+    /// size and at the first accessibility size. These goldens are the
+    /// regression guard for the reflow the type migration introduced.
+    func testActionStackAtXXL() throws {
+        try snapshot("action-stack-xxl", width: 390, type: .xxLarge) {
+            ActionStack {
+                SecondaryAction("See your Reddit mirror") {}
+                PrimaryAction("Open Reddit") {}
+            }
+        }
+    }
+
+    func testStatHeadlineAtAccessibilityMedium() throws {
+        try snapshot("stat-headline-a11y", width: 390, type: .accessibility1) {
+            StatHeadline("You've reached for Reddit 14 times today.")
+                .padding(Tokens.gutter)
+        }
+    }
+
     // MARK: - Harness
 
     private func snapshot<V: View>(_ name: String, width: CGFloat,
                                    height: CGFloat? = nil,
+                                   type: DynamicTypeSize = .large,
                                    @ViewBuilder _ content: () -> V) throws {
         // Deterministic ground and appearance: every component sits on the
-        // token surface, pinned to light and .large type like a device at
-        // default settings. `height` pins scrolling content to a viewport.
+        // token surface, pinned to light and (by default) .large type like a
+        // device at default settings. `height` pins scrolling content to a
+        // viewport.
         let view = ZStack(alignment: .top) { Tokens.surface; content() }
             .frame(width: width)
             .frame(height: height)
             .environment(\.colorScheme, .light)
-            .dynamicTypeSize(.large)
+            .dynamicTypeSize(type)
 
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
