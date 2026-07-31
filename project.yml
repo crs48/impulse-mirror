@@ -117,7 +117,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
         CFBundleURLTypes:
-          - CFBundleURLName: app.attentionmirror
+          - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
         LSApplicationQueriesSchemes:
@@ -262,7 +262,7 @@ targets:
         NSMicrophoneUsageDescription: Attention Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Attention Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         CFBundleURLTypes:
-          - CFBundleURLName: app.attentionmirror
+          - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
 

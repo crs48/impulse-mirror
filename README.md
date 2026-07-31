@@ -81,7 +81,7 @@ her the copy is the whole setup. Anyone else replaces them with their own.
 - **`BUNDLE_ID_BASE`** — your app's **full** bundle id, not a prefix: the
   extensions hang off it as `.Share` and `.WebExtension`, and nothing is
   appended to the app itself. Yours must be globally unique, so it can't be
-  `app.attentionmirror` (Chris's, the ship identity) or `com.attentionmirror.app`
+  `app.attentionmirror.app` (Chris's, the ship identity) or `com.attentionmirror.app`
   (Ananta's). If you already have registered App IDs, spell the base so it
   reproduces them exactly — that's why Ananta's keeps its `.app` tail.
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &

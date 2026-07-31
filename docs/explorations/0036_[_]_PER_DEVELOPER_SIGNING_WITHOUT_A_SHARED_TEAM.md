@@ -6,16 +6,18 @@
 > *role* — shipping vs. overriding — not the person.
 >
 > - The ship identity is now **Chris**: team `K35FK5NBZB`, App Group
->   `group.app.attentionmirror`, and bundle id **`app.attentionmirror`**. Those
+>   `group.app.attentionmirror`, and bundle id **`app.attentionmirror.app`**. Those
 >   are the committed defaults in `Signing.xcconfig`.
 > - **`BUNDLE_ID_PREFIX` is now `BUNDLE_ID_BASE`**, and the meaning changed with
 >   the name: it is the app's *full* bundle id, with nothing appended. The
 >   targets read `$(BUNDLE_ID_BASE)`, `$(BUNDLE_ID_BASE).Share`,
->   `$(BUNDLE_ID_BASE).WebExtension` — so `app.attentionmirror` is the whole id,
->   not a stem carrying a second `.app`. (Reverse-DNS of `attentionmirror.app`
->   already ends in the TLD; appending `.app` repeated it.) `gen.sh` hard-fails
->   on a local file still setting the dead key rather than silently falling back
->   to the ship identity.
+>   `$(BUNDLE_ID_BASE).WebExtension`, so the whole id is whatever the base says —
+>   the `.app` tail is now part of the value rather than something the spec
+>   appends. That is the point of a base over a prefix: each developer's ids keep
+>   whatever shape they already registered, and changing the shape is a one-line
+>   value edit with no structural change. `gen.sh` hard-fails on a local file
+>   still setting the dead key rather than silently falling back to the ship
+>   identity.
 > - **Ananta** is now the one who copies `Signing.local.xcconfig.example`, which
 >   ships with her team `3FKX973QVA`, group `group.com.attentionmirror.app`, and
 >   base `com.attentionmirror.app` already filled in. That base deliberately

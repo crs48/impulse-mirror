@@ -19,7 +19,7 @@ DEVELOPMENT_TEAM = 3FKX973QVA
 
 // Your app's FULL bundle id — the base the extensions hang off (`.Share`,
 // `.WebExtension`), NOT a prefix with `.app` appended. Must be globally unique
-// to your team: you cannot use app.attentionmirror (Chris's).
+// to your team: you cannot use app.attentionmirror.app (Chris's).
 //
 // This one is Ananta's, and it deliberately keeps the `.app` tail: her existing
 // App IDs are com.attentionmirror.app / .app.Share / .app.WebExtension, so
