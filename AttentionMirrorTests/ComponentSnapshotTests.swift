@@ -139,6 +139,26 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The weekly review rides above the greeting as an in-app notification
+    /// (2026-07-31). Unviewed, so the dot shows.
+    func testHomeWithUnviewedReview() throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let stored = StoredReview(weekEnding: "2026-07-19",
+                                  generatedAt: Self.pinnedDate,
+                                  writer: "template",
+                                  digest: digest,
+                                  review: .empty,
+                                  viewedAt: nil)
+        return try snapshot("home-review", width: 390, height: 700) {
+            HomeScroll(date: Self.pinnedDate,
+                       greeting: "Good evening.",
+                       headline: "You reached for your apps 23 times today",
+                       hourly: Self.homeHistogram,
+                       review: stored,
+                       rows: Self.homeRows).content
+        }
+    }
+
     func testHomePaused() throws {
         // `.distantFuture` hits PausePhrase's "until you unpause" branch, the
         // only wording that is independent of the wall clock.

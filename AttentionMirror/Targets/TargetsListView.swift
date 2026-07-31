@@ -298,6 +298,21 @@ struct HomeScroll: View {
     /// directly (a ScrollView lays out empty under ImageRenderer).
     var content: some View {
             VStack(alignment: .leading, spacing: 0) {
+                // 0045 — the latest wrapped review, when one exists. It rides
+                // above the greeting so a fresh week reads as an in-app
+                // notification rather than a row buried mid-scroll. A dot
+                // marks an unviewed week; it never nags beyond that.
+                if let review {
+                    Card {
+                        Button { onReview(review) } label: {
+                            WeeklyReviewRow(review: review)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, Tokens.Space.s)
+                }
+
+                // Below the review: a pause is a standing state, not news.
                 if let until = pausedUntil {
                     PausedBanner(until: until, onResume: onResume)
                         .padding(.top, Tokens.Space.s)
@@ -318,18 +333,6 @@ struct HomeScroll: View {
                 if let hourly {
                     DotPlot(hourly: hourly)
                         .padding(.top, Tokens.Space.l)
-                }
-
-                // 0045 — the latest wrapped review, when one exists. A dot marks
-                // an unviewed week; the row never nags beyond that.
-                if let review {
-                    Card {
-                        Button { onReview(review) } label: {
-                            WeeklyReviewRow(review: review)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, Tokens.Space.l)
                 }
 
                 HStack {
