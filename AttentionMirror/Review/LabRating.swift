@@ -1,3 +1,7 @@
+// The Review Lab's rating store — DEBUG only, like the lab itself
+// (`ModelLabView`), which is its only caller. Nothing here has a shipping
+// path, so nothing here belongs in a shipping binary.
+#if DEBUG
 import Foundation
 
 /// One blind rating (0040): the five rubric axes plus everything needed to
@@ -77,3 +81,4 @@ final class LabRatingStore {
         return e
     }()
 }
+#endif
