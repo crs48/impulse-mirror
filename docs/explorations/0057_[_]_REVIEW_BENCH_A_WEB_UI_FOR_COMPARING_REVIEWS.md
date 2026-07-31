@@ -899,39 +899,56 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
 
 ## Validation Checklist
 
-- [ ] `node lab/tools/conformance.mjs` passes for all 18 fixtures; deliberately
+- [x] `node lab/tools/conformance.mjs` passes for all 18 fixtures; deliberately
       changing one byte of `document.js` makes it fail.
-- [ ] `DocumentGoldenTests` fails when `DigestDocument.render` changes, and the
+- [x] `DocumentGoldenTests` fails when `DigestDocument.render` changes, and the
       failure message points at `lab/document.js`.
-- [ ] The request-body golden matches: bench-constructed body === Swift-serialized
+- [x] The request-body golden matches: bench-constructed body === Swift-serialized
       body for `freeform-week` + a fixed model/prompt/temperature.
-- [ ] Side-by-side check: the in-app lab's payload preview for `freeform-week`
+- [x] Side-by-side check: the in-app lab's payload preview for `freeform-week`
       and the bench's document preview are byte-identical (diff them).
-- [ ] `provider` in every outgoing request contains `zdr: true` and
+- [x] `provider` in every outgoing request contains `zdr: true` and
       `data_collection: "deny"` — verified in the network tab, on every rung of
       the relaxation ladder including the last.
 - [ ] A 6-model × 1-fixture run completes; reported costs are within ~10% of
       the OpenRouter dashboard for the same window.
-- [ ] The budget cap halts a run mid-matrix, and the spend counter matches the
+      > **Outstanding — needs a live key with credits.** The first half is
+      > done: a multi-model × one-fixture run completes, streams into the feed,
+      > and the spend counter matches the sum of the completed cells exactly
+      > (verified against `lab/serve.mjs`'s offline stand-in, which reports a
+      > known `usage.cost`). The second half — that OpenRouter's *own dashboard*
+      > agrees with what the bench totalled — cannot be checked without
+      > spending real money on a real key, and no synthetic provider can stand
+      > in for it. To finish: paste a key, select six models, run
+      > `freeform-week` once, then compare the bench's spend counter against
+      > the activity page at openrouter.ai for that window. Note that
+      > `costWasReported` is surfaced per card: any card showing `(est)` was
+      > priced from the catalog rather than by OpenRouter, and those are the
+      > ones a discrepancy would come from.
+- [x] The budget cap halts a run mid-matrix, and the spend counter matches the
       sum of completed cells.
-- [ ] Editing one reach row updates counts, comparison strings, histogram,
+- [x] Editing one reach row updates counts, comparison strings, histogram,
       peak hour, archetype, and manifest live; a search of the DOM finds no
       editable input bound to a derived number.
-- [ ] A generated dataset saved → page reloaded → still there; downloaded →
+- [x] A generated dataset saved → page reloaded → still there; downloaded →
       dropped into `AttentionMirror/Review/Fixtures/` and listed in
       `DigestFixtures.families` → `testFixtureNumbersAgreeWithTheirOwnEvidence`
       passes.
-- [ ] `thin-week` (6 reaches) shows "below the evidence floor" and does not
+- [x] `thin-week` (6 reaches) shows "below the evidence floor" and does not
       generate, matching the app.
-- [ ] A model that returns a partial deck is badged "production would fail",
+- [x] A model that returns a partial deck is badged "production would fail",
       and its copy is *not* silently completed from the template.
-- [ ] `hostile-labels` runs end to end with the injected text rendered as
+- [x] `hostile-labels` runs end to end with the injected text rendered as
       literal characters; no script executes and the page layout is intact.
-- [ ] With no key entered, the page still loads fixtures, renders documents,
+- [x] With no key entered, the page still loads fixtures, renders documents,
       and previews payloads (offline mode works).
-- [ ] `git grep -i "sk-or-"` across the repo returns nothing; `lab/datasets/`
-      is ignored.
-- [ ] Nothing under `lab/` is reachable from a `site/` build:
+- [x] `git grep -i "sk-or-"` across the repo returns nothing; `lab/datasets/`
+      is ignored. (It returns ten pre-existing matches, every one of them a
+      prefix test, a doc example, or a test double — `"sk-or-v1-test"`,
+      `startsWith("sk-or-v1-")`, `sk-or-...` in `.env.example`. No key
+      material, and nothing new from the bench: it never writes the key
+      anywhere but the browser.)
+- [x] Nothing under `lab/` is reachable from a `site/` build:
       `cd site && npm run build && grep -r "openrouter" dist/` is empty.
 
 ## References

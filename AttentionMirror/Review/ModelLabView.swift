@@ -505,7 +505,10 @@ struct ModelLabView: View {
             return useRealWeek ? "No counted reaches in the last 7 days."
                                : "Fixture failed to load."
         }
-        return DigestDocument.render(digest)
+        // Through the shared helper, never a hand-rolled render call: this
+        // preview once dropped the manifest and spent releases showing a
+        // document the app does not send (0057).
+        return DigestDocument.preview(for: digest, deckMode: deckMode)
     }
 
     private func run() async {

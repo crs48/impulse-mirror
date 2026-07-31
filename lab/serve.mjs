@@ -150,8 +150,14 @@ const FAKE_MODELS = [
 ];
 
 const rateLimitHits = new Map();
+/** Every request the stand-in has seen, for inspection at /__fake/received. */
+const received = [];
 
 async function handleFake(req, res, rel) {
+  if (rel.endsWith("/received")) {
+    if (req.method === "DELETE") { received.length = 0; return json(res, 200, { cleared: true }); }
+    return json(res, 200, { requests: received });
+  }
   if (rel.endsWith("/models")) {
     return json(res, 200, {
       data: FAKE_MODELS.map(([id, price]) => ({
@@ -174,6 +180,22 @@ async function handleFake(req, res, rel) {
 
   const model = body.model ?? "";
   const kinds = cardKindsFrom(body);
+
+  // The privacy guardrail, enforced rather than trusted. Every rung of the
+  // relaxation ladder must still carry zdr + data_collection: deny (0053); only
+  // require_parameters may be given up. Refusing here means a regression shows
+  // up the first time anyone runs the offline harness, instead of silently
+  // shipping someone's reflections to an endpoint allowed to keep them.
+  received.push({ model, provider: body.provider ?? null, reasoning: body.reasoning ?? null });
+  const policy = body.provider ?? {};
+  if (policy.zdr !== true || policy.data_collection !== "deny") {
+    return json(res, 400, {
+      error: {
+        message: "the bench sent a request without the zdr/data_collection " +
+                 `policy: ${JSON.stringify(policy)}`,
+      },
+    });
+  }
 
   if (model === "fake/broke") return json(res, 402, { error: { message: "Insufficient credits" } });
   if (model === "fake/no-endpoint") {

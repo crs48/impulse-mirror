@@ -109,6 +109,25 @@ final class DocumentGoldenTests: XCTestCase {
                        "generate() must send exactly what requestBody() builds")
     }
 
+    /// The lab's "preview what gets sent" and the web bench's document panel
+    /// must show the same bytes the request carries. All three go through
+    /// `DigestDocument.preview`, and this pins that expression to the goldens
+    /// the bench is checked against — so "the two previews agree" is a
+    /// property, not a coincidence someone re-checks by eye.
+    func testThePreviewIsTheRequestDocument() throws {
+        for (name, digest) in try DigestFixtures.all() {
+            let preview = DigestDocument.preview(for: digest, deckMode: true)
+            try compare(preview, against: "\(name).md", label: "\(name) preview")
+
+            // Deck mode off is the other half of the toggle: no Cards block,
+            // and nothing else different.
+            let plain = DigestDocument.preview(for: digest, deckMode: false)
+            XCTAssertFalse(plain.contains("## Cards"), name)
+            XCTAssertTrue(preview.hasPrefix(plain.trimmingCharacters(in: .newlines)),
+                          "\(name): deck mode only APPENDS; it must not change the rest")
+        }
+    }
+
     // MARK: - Plumbing
 
     private func compare(_ produced: String, against file: String,
@@ -123,15 +142,41 @@ final class DocumentGoldenTests: XCTestCase {
         guard let golden = try? String(contentsOf: url, encoding: .utf8) else {
             return XCTFail("""
                 \(label): missing golden \(file). Record with \
-                RECORD_GOLDENS=1 and update lab/document.js to match.
+                scripts/record-goldens.sh, then update lab/document.js to match.
                 """)
         }
-        XCTAssertEqual(produced, golden, """
-            \(label): the model-facing format changed. Re-record with \
-            RECORD_GOLDENS=1, then update the JavaScript port in lab/ \
-            (document.js / composer.js / openrouter.js) until \
-            `node lab/tools/conformance.mjs` passes again.
+        guard produced != golden else { return }
+
+        // Deliberately NOT XCTAssertEqual: these documents run to 12 KB, and a
+        // full dump of both sides buries the one line that says what to do.
+        XCTFail("""
+            \(label): the model-facing format changed.
+            \(Self.firstDifference(produced, golden))
+
+            Fix: run scripts/record-goldens.sh, then update the JavaScript port
+            in lab/ (document.js / composer.js / openrouter.js) until
+            `node lab/tools/conformance.mjs` passes again. Both sides move
+            together or neither moves.
             """)
+    }
+
+    /// Line, offset, and both sides in context — the same shape
+    /// `lab/tools/conformance.mjs` prints, so the two halves of the ratchet
+    /// read alike when they fail.
+    private static func firstDifference(_ produced: String, _ golden: String) -> String {
+        let a = Array(produced), b = Array(golden)
+        var i = 0
+        while i < a.count, i < b.count, a[i] == b[i] { i += 1 }
+        let line = a[0..<i].filter { $0 == "\n" }.count + 1
+        func context(_ chars: [Character]) -> String {
+            let lower = max(0, i - 40), upper = min(chars.count, i + 60)
+            return String(chars[lower..<upper]).debugDescription
+        }
+        return """
+            first difference at line \(line) (offset \(i))
+              produced: \(context(a))
+              golden:   \(context(b))
+            """
     }
 
     private func canonical(_ object: Any) throws -> String {

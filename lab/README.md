@@ -117,8 +117,10 @@ Three ways in:
 
 **Download fixture JSON** writes the week in exactly the fixture shape. Drop it
 in `AttentionMirror/Review/Fixtures/`, list it in `DigestFixtures.families`, and
-`ReviewTests.testFixtureNumbersAgreeWithTheirOwnEvidence` will check it like any
-other.
+`ReviewTests.testFixturesAreInternallyConsistent` will check it like any other.
+(Two more things follow from adding one: `ReviewTests.testAllFixturesLoad`
+asserts the count, and `lab/goldens/` needs a re-record — the conformance run
+reads the fixtures directory, so a fixture with no golden fails loudly.)
 
 ### A warning about imported weeks
 
