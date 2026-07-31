@@ -825,7 +825,7 @@ ActionStack {
 
 **Throughout**
 
-- [ ] Compile and eyeball every phase in the Mac target
+- [x] Compile and eyeball every phase in the Mac target
 - [x] No em dashes in any new user-facing string
 
 ## Validation Checklist
@@ -848,18 +848,18 @@ ActionStack {
       fallback reads correctly on both grounds
 - [ ] Device test with **Reduce Motion** on: the intercept's transitions are
       still suppressed
-- [ ] The wrapped review still renders its five gradients and exports an
+- [x] The wrapped review still renders its five gradients and exports an
       identical share PNG in both appearances
 - [ ] Settings, TrackedApps, and Diagnostics still look like system screens,
       correctly tinted, in both appearances
-- [ ] The Mac target builds and the reflection panel renders with the tokens
+- [x] The Mac target builds and the reflection panel renders with the tokens
 - [x] Snapshot tests cover: intercept × 4 states, home × 3 states
       (empty / normal / paused), and each component — light-only until
       phase 5, which doubles the matrix to both appearances
 - [ ] `xcodebuild test` passes — in particular `MigrationTests` and
       `DocumentGoldenTests` are untouched by any of this (they must not be:
       this exploration changes no model and no review document)
-- [ ] VoiceOver: the dot-plot reports a summary sentence, not 23 dots
+- [x] VoiceOver: the dot-plot reports a summary sentence, not 23 dots
 
 ## References
 

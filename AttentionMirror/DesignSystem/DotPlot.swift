@@ -60,8 +60,11 @@ struct DotPlot: View {
         return hourly[hour]
     }
 
-    /// A sentence, not 23 dots, for VoiceOver.
-    private var summary: String {
+    private var summary: String { Self.summary(hourly) }
+
+    /// A sentence, not 23 dots, for VoiceOver. Static so the accessibility
+    /// contract is unit-testable without rendering.
+    static func summary(_ hourly: [Int]) -> String {
         let total = hourly.reduce(0, +)
         guard total > 0,
               let peak = hourly.indices.max(by: { hourly[$0] < hourly[$1] }),
@@ -69,7 +72,7 @@ struct DotPlot: View {
             return "No reaches today."
         }
         let times = total == 1 ? "once" : "\(total) times"
-        return "Reached \(times) today, most between \(Self.hourLabel(peak)) and \(Self.hourLabel((peak + 1) % 24))."
+        return "Reached \(times) today, most between \(hourLabel(peak)) and \(hourLabel((peak + 1) % 24))."
     }
 
     /// Locale-aware hour label ("9 AM" or "09", per the user's clock).
