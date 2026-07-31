@@ -61,11 +61,17 @@ That makes the work far smaller than "unify the app's design" usually is:
 
 | Phase | What | Size |
 |---|---|---|
-| 0 | Extract the seven colours + spacing + type scale into `DesignSystem/` tokens, each with a dark value | Small |
-| 1 | Ship dark mode: token pairs + an `AccentColor` asset (there is none — the app's accent is accidental system blue) | Small |
-| 2 | Build the six components the mockup implies (`Card`, `AppRow`, `ActionStack`, `StatHeadline`, `DotPlot`, `SectionLabel`) | Medium |
-| 3 | Rebuild home per the mockup on those components | Medium |
-| 4 | Bring the mirror screen onto the same components | Medium |
+| 0 | Extract the seven colours + spacing + type scale into `DesignSystem/` tokens (light values only, but the token set is dark-*complete* — see below), plus an `AccentColor` asset (there is none — the app's accent is accidental system blue) | Small |
+| 1 | Build the six components the mockup implies (`Card`, `AppRow`, `ActionStack`, `StatHeadline`, `DotPlot`, `SectionLabel`) | Medium |
+| 2 | Rebuild home per the mockup on those components | Medium |
+| 3 | Bring the mirror screen onto the same components | Medium |
+| 4 | Utility screens inherit ground + tint only | Small |
+| 5 | Dark mode: design the night palette, then swap token backings inside `Tokens.swift` — no view changes | Small code, real design |
+
+Dark mode is deliberately **last-but-independent**: phase 0 plumbs every view
+through semantic tokens, so phase 5 can land any time after it, in parallel
+with 1–4. The values wait until someone has chosen them on a real screen at
+night; the plumbing doesn't wait for the values.
 
 Recommended: **code-defined semantic tokens** (a `Tokens.swift` in
 `DesignSystem/`, built on a `Color(light:dark:)` helper over
@@ -389,12 +395,12 @@ Ship in five phases, each independently mergeable and device-testable. Phases
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>Tokens<br/><i>no visual change</i>"] --> P1["Phase 1<br/>Dark mode<br/>+ AccentColor"]
-    P1 --> P2["Phase 2<br/>Components<br/>Card / ActionStack / …"]
-    P2 --> P3["Phase 3<br/>Home per mockup"]
-    P2 --> P4["Phase 4<br/>Mirror on components"]
-    P3 --> P5["Phase 5<br/>Utility screens inherit<br/>ground + tint only"]
-    P4 --> P5
+    P0["Phase 0<br/>Tokens + AccentColor<br/><i>light values, dark-ready</i>"] --> P1["Phase 1<br/>Components<br/>Card / ActionStack / …"]
+    P1 --> P2["Phase 2<br/>Home per mockup"]
+    P1 --> P3["Phase 3<br/>Mirror on components"]
+    P2 --> P4["Phase 4<br/>Utility screens inherit<br/>ground + tint only"]
+    P3 --> P4
+    P0 -.->|any time after 0| P5["Phase 5<br/>Dark mode<br/><i>night values, Tokens.swift only</i>"]
 ```
 
 ### The token architecture
@@ -431,9 +437,13 @@ Rules, in order of importance:
 1. **A view never names a primitive.** `Tokens.ink900` is `private`;
    `Tokens.textPrimary` is what a view sees. This is the whole reason dark
    mode becomes a one-line change per token.
-2. **Every semantic colour is declared as a light/dark pair at the point of
-   definition.** No token can exist without a dark value — enforce it by
-   making the initializer require both.
+2. **The token set is dark-complete even while the values are light-only.**
+   Phase 0 ships plain light values, but every token dark mode will *need*
+   must exist from day one — `onInk` (not `.white`), `chartPrimary` (not
+   `.primary`) — so that phase 5 is a diff inside `Tokens.swift` and never a
+   view hunt. When the night palette is chosen, each backing swaps to a
+   `Color(light:dark:)` pair whose initializer requires both values; from
+   that point a token without a dark value cannot compile.
 3. **Type is expressed in text styles, not points.** `.display`, `.headline`,
    `.body`, `.caption` map to `(TextStyle, weight, design)`. Fixed sizes
    survive only where a design genuinely pins them (the hero mic glyph, the
@@ -463,7 +473,12 @@ which is the actual point of a design system.
 
 ## Example Code
 
-### `DesignSystem/DynamicColor.swift`
+### `DesignSystem/DynamicColor.swift` — phase 5, shown here for shape
+
+This file does not exist until the dark phase; during phases 0–4 every token
+is backed by a plain `Color(hex:)`. It is included so the destination is
+concrete: when the night values are chosen, each token's backing swaps to
+this initializer and nothing outside `Tokens.swift` changes.
 
 ```swift
 import SwiftUI
@@ -746,31 +761,26 @@ ActionStack {
 
 ## Implementation Checklist
 
-**Phase 0 — tokens (no visual change in light mode)**
+**Phase 0 — tokens (light values, dark-ready; no visual change except the accent)**
 
-- [ ] Add `DesignSystem/DynamicColor.swift` with the required-pair
-      `Color(light:dark:)` initializer; verify against the SDK whether a
-      built-in equivalent exists at iOS 17
 - [ ] Add `DesignSystem/Tokens.swift` with private primitives + semantic
-      surfaces, text, chart, and layout tokens
+      surfaces, text, chart, and layout tokens — plain `Color(hex:)` backings
+      for now, but the token *set* is dark-complete (`onInk`, `chartPrimary`,
+      `divider` all exist from day one)
 - [ ] Add the `Font.am*` type scale in text styles
 - [ ] Replace the seven `private static let`s in `QuickReflectionView.swift:44-50`
       with token references; confirm light mode is pixel-identical
-- [ ] Add a `WrappedPalette` doc comment stating it is exempt from tokens
-
-**Phase 1 — dark mode**
-
-- [ ] Create `AccentColor` colour set in `Assets.xcassets` with light + dark
-      variants (resolves the accidental system blue)
 - [ ] Replace `.foregroundStyle(.white)` on ink capsules with `Tokens.onInk`
       (3 sites)
 - [ ] Point `MirrorView`'s chart colours and `Sparkline`'s default at
       `Tokens.chartPrimary` / `chartMuted` instead of `.primary` / `.secondary`
+- [ ] Choose the accent; create `AccentColor` colour set in `Assets.xcassets`
+      (Any Appearance variant only — dark variant arrives in phase 5)
 - [ ] Audit every `Color(hex:` and `.white` / `.black` literal to zero outside
       `Tokens.swift` and `WrappedPalette`
-- [ ] Verify the wrapped share PNG is byte-identical in both appearances
+- [ ] Add a `WrappedPalette` doc comment stating it is exempt from tokens
 
-**Phase 2 — components**
+**Phase 1 — components**
 
 - [ ] `ActionStack` + `.Primary` + `.Secondary`; migrate
       `QuickReflectionView` and `WebReflectionView` onto it
@@ -783,7 +793,7 @@ ActionStack {
 - [ ] `SectionLabel` (replaces the `MirrorView.swift:306-317` header hack)
 - [ ] Snapshot tests for each component, light + dark
 
-**Phase 3 — home screen**
+**Phase 2 — home screen**
 
 - [ ] Add an all-apps reach count + hourly histogram to `MirrorStats`
       (per-app versions already exist)
@@ -796,13 +806,13 @@ ActionStack {
 - [ ] Move "Pause all" from the toolbar into the section header; keep the
       toolbar's Settings and Export
 
-**Phase 4 — mirror screen**
+**Phase 3 — mirror screen**
 
 - [ ] Rebuild `MirrorView.content` on `Card` + `SectionLabel` + `StatHeadline`
 - [ ] Decide and apply one chart idiom (see open questions)
 - [ ] Keep the lock screen path (`AppLock`) and its no-auto-auth rule intact
 
-**Phase 5 — utility screens inherit, not re-skin**
+**Phase 4 — utility screens inherit, not re-skin**
 
 - [ ] Apply `Tokens.surface` as the scroll background and the new accent tint
       to `SettingsView`, `TrackedAppsView`, `TrackedSitesView`,
@@ -823,11 +833,13 @@ ActionStack {
       `Tokens.swift`, `Color+Hex.swift`, and `WrappedCardFace.swift`
 - [ ] `grep -rn "\.font(\.system(size:" AttentionMirror/` is down to the
       deliberately-pinned cases, each with a comment saying why
-- [ ] Every token in `Tokens.swift` has both a light and a dark value
-      (guaranteed by the initializer signature — verify no `Color(hex:` slipped
-      in as a single-value token)
-- [ ] Device test in **dark mode**: home → tap app → intercept → save →
-      confirmation → mirror, with no white flash at any transition
+- [ ] Phases 0–4: no view outside `Tokens.swift` and `WrappedPalette` names a
+      colour literal — the dark-readiness invariant
+- [ ] Phase 5 only: every token in `Tokens.swift` has both a light and a dark
+      value (guaranteed by the initializer signature — verify no `Color(hex:`
+      survived as a single-value backing)
+- [ ] Phase 5 only: device test in **dark mode**: home → tap app → intercept →
+      save → confirmation → mirror, with no white flash at any transition
 - [ ] Device test at **XXL Dynamic Type** and at the first accessibility size:
       the intercept's prompt, buttons, and confirmation all remain readable and
       nothing is clipped
@@ -840,8 +852,9 @@ ActionStack {
 - [ ] Settings, TrackedApps, and Diagnostics still look like system screens,
       correctly tinted, in both appearances
 - [ ] The Mac target builds and the reflection panel renders with the tokens
-- [ ] Snapshot tests cover: intercept × 4 states × 2 appearances, home × 3
-      states (empty / normal / paused) × 2 appearances, and each component
+- [ ] Snapshot tests cover: intercept × 4 states, home × 3 states
+      (empty / normal / paused), and each component — light-only until
+      phase 5, which doubles the matrix to both appearances
 - [ ] `xcodebuild test` passes — in particular `MigrationTests` and
       `DocumentGoldenTests` are untouched by any of this (they must not be:
       this exploration changes no model and no review document)
