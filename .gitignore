@@ -48,3 +48,7 @@ dist/
 # accident. Exported runs are scratch.
 lab/datasets/
 lab/runs/
+lab/node_modules/
+lab/dist/
+lab/test-results/
+lab/playwright-report/

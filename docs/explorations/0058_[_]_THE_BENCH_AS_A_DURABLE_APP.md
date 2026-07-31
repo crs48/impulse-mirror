@@ -805,32 +805,32 @@ if (isDevServer && hasKey && !offline) {
 
 **Phase 0 — tooling, with the old page still working**
 
-- [ ] `lab/package.json` (pnpm, `"type": "module"`, Node ≥24 so native TS
+- [x] `lab/package.json` (pnpm, `"type": "module"`, Node ≥24 so native TS
       stripping is on), `tsconfig.json` extending `server/`'s strictness
       (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`),
       `vite.config.ts`, `vitest.config.ts`.
-- [ ] Install React 19.2, react-dom, zustand 5, zod, tailwindcss 4.3 +
+- [x] Install React 19.2, react-dom, zustand 5, zod, tailwindcss 4.3 +
       `@tailwindcss/vite`, vite, typescript 5.7, vitest 4,
       @testing-library/react 16, happy-dom.
-- [ ] `build.assetsInlineLimit: 0` so no asset becomes a `data:` URI — it lets
+- [x] `build.assetsInlineLimit: 0` so no asset becomes a `data:` URI — it lets
       `img-src` drop `data:` from the policy the bench ships today.
-- [ ] Commit the lockfile; disable install scripts; add `pnpm audit` to CI.
+- [x] Commit the lockfile; disable install scripts; add `pnpm audit` to CI.
 - [ ] `pnpm typecheck`, `pnpm test`, `pnpm build` all runnable and green on an
       empty app.
 
 **Phase 1 — the core, in TypeScript, still pinned**
 
-- [ ] `src/core/types.ts` mirroring `WeeklyDigest`, `WeeklyReview`,
+- [x] `src/core/types.ts` mirroring `WeeklyDigest`, `WeeklyReview`,
       `CardManifestEntry`, `CardCopy`, plus the `CellStatus`/`BenchError` unions.
-- [ ] Port `digest.js`, `composer.js`, `document.js` (including `canonicalJSON`
+- [x] Port `digest.js`, `composer.js`, `document.js` (including `canonicalJSON`
       unchanged in behaviour), `lint.js`, `generate.js`, `openrouter.js`.
-- [ ] `src/core/schemas.ts`: zod at the wire boundary; `decodeReview` becomes a
+- [x] `src/core/schemas.ts`: zod at the wire boundary; `decodeReview` becomes a
       parse.
-- [ ] `tools/conformance.ts`: the three existing checks, runnable as
+- [x] `tools/conformance.ts`: the three existing checks, runnable as
       **`node tools/conformance.ts` with no install** (erasable TS only), and
       re-exported as a vitest suite so it also reports with the rest.
-- [ ] `test/boundary.test.ts`: core imports nothing but itself.
-- [ ] Unit tests for the parts the goldens do not cover: the relaxation ladder's
+- [x] `test/boundary.test.ts`: core imports nothing but itself.
+- [x] Unit tests for the parts the goldens do not cover: the relaxation ladder's
       rung order, `Retry-After` handling, generator determinism from a seed,
       lint verdicts, `buildDeck` returning null on a missing slot.
 - [ ] Extend `DocumentGoldenTests` to emit a decoded-`WeeklyReview` sample;
