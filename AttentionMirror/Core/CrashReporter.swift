@@ -129,7 +129,10 @@ final class CrashReporter {
     func recordFailure(_ code: FailureCode, detail: String?) {
         guard TelemetryConsent.shared.isEnabled(.operational), Self.dsn != nil else { return }
         #if canImport(Sentry)
-        let event = Event(level: .warning)
+        // 0056 — the level comes from the code, not from every event being a
+        // warning. An abandoned week is the one thing here worth an alert, and
+        // it was previously indistinguishable from a retryable blip.
+        let event = Event(level: code.severity == .error ? .error : .warning)
         // The code IS the message, so grouping is by failure kind, not by string.
         event.message = SentryMessage(formatted: code.rawValue)
         event.logger = "failure-ledger"

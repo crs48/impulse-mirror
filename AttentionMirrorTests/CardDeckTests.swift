@@ -118,28 +118,56 @@ final class CardDeckTests: XCTestCase {
 
     // MARK: - Resolver (CardDeck.build)
 
-    func testBuildFillsEverySlotWhenTheModelWroteNothing() async throws {
+    /// 0056 — inverted. `build` used to patch missing slots from the template,
+    /// which is the subtlest way a broken generation looked like a good one: a
+    /// model returning no card copy produced a carousel byte-identical to the
+    /// offline floor while `StoredReview.writer` named the model. An incomplete
+    /// deck is now an incomplete generation.
+    func testBuildRefusesADeckTheModelDidNotFill() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         let review = try await TemplateWriter().write(digest)   // no cards, no archetype
-        let deck = CardDeck.build(digest: digest, review: review)
+        XCTAssertNil(CardDeck.build(digest: digest, review: review),
+                     "a deck with no model copy must not be patched into looking finished")
+    }
+
+    /// A slot present but empty is just as incomplete as one that is absent —
+    /// the model answering `{"title": "", "caption": ""}` was the shape that
+    /// slipped through before.
+    func testBuildRefusesAnEmptySlot() async throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        var review = try await TemplateWriter().write(digest)
+        let manifest = CardComposer.manifest(for: digest)
+        review.cards = manifest.map {
+            CardCopy(kind: $0.kind.rawValue, title: "A title", caption: "A caption.")
+        }
+        XCTAssertNotNil(CardDeck.build(digest: digest, review: review))
+        review.cards?[1] = CardCopy(kind: manifest[1].kind.rawValue, title: "", caption: "")
+        XCTAssertNil(CardDeck.build(digest: digest, review: review))
+    }
+
+    /// Rendering something already on disk is a display concern, not a
+    /// generation one: a reader looking at last week's cards must never be shown
+    /// a hole because a slot has since gone missing.
+    func testRenderStillFillsEverySlotForAStoredWeek() async throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let review = try await TemplateWriter().write(digest)
+        let deck = CardDeck.render(digest: digest, review: review)
         XCTAssertEqual(deck.copy.count, deck.manifest.count)
         for entry in deck.manifest {
-            let copy = deck.copy(for: entry)
-            XCTAssertNotNil(copy, entry.kind.rawValue)
-            XCTAssertFalse(copy?.caption.isEmpty ?? true, entry.kind.rawValue)
+            XCTAssertFalse(deck.copy(for: entry)?.caption.isEmpty ?? true, entry.kind.rawValue)
         }
         XCTAssertEqual(deck.archetype, CardComposer.archetype(for: digest))
     }
 
-    func testBuildPrefersModelCopyAndDropsInventions() async throws {
+    func testBuildTakesModelCopyAndDropsInventions() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         var review = try await TemplateWriter().write(digest)
-        review.cards = [
-            CardCopy(kind: "essay", title: "The week", caption: "A model-written essay."),
-            CardCopy(kind: "sudoku", title: "Nope", caption: "Not a card we asked for."),
-        ]
+        let manifest = CardComposer.manifest(for: digest)
+        review.cards = manifest.map {
+            CardCopy(kind: $0.kind.rawValue, title: "The week", caption: "A model-written essay.")
+        } + [CardCopy(kind: "sudoku", title: "Nope", caption: "Not a card we asked for.")]
         review.archetype = "Chaos Gremlin"   // not in the closed list
-        let deck = CardDeck.build(digest: digest, review: review)
+        let deck = try XCTUnwrap(CardDeck.build(digest: digest, review: review))
         XCTAssertEqual(deck.copy(for: deck.manifest[0])?.caption, "A model-written essay.")
         XCTAssertFalse(deck.copy.contains { $0.kind == "sudoku" },
                        "an invented card never reaches the carousel")

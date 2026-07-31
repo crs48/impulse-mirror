@@ -1,12 +1,20 @@
 import Foundation
 
-/// "Where's my weekly review?" answered in a sentence (0051).
+/// "Where's my weekly review?" answered in a sentence (0051, made truthful by
+/// 0056).
 ///
-/// This is the user-facing half of the ledger. The generation path has three
+/// This is the user-facing half of the ledger. The generation path has several
 /// terminal-ish states that used to be indistinguishable from the outside —
 /// produced, correctly-nothing, and broken — and a user could only ever observe
-/// the absence. Reading the same latch and store the coordinator writes turns
-/// that absence into an explanation.
+/// the absence. Reading the same outbox the coordinator writes turns that
+/// absence into an explanation.
+///
+/// The "last attempt failed" branch was **unreachable before 0056**: it looked
+/// for `reviewWriterThrew` in the ledger, and nothing in shipping code ever
+/// recorded it. A user whose model call failed every Sunday was told, forever,
+/// that their review "hasn't been written yet". Both halves are fixed — the code
+/// is recorded now, and a week past the deadline says so outright instead of
+/// implying one more foreground will fix it.
 ///
 /// Deliberately reads state rather than recording new state: nothing here is a
 /// second source of truth that could drift from `WeeklyReviewCoordinator`.
@@ -15,7 +23,7 @@ enum WeeklyReviewStatus {
     static func describe(now: Date = Date(),
                          store: ReviewStore = .shared,
                          ledger: FailureLog = .shared,
-                         defaults: UserDefaults = .standard) -> String {
+                         outbox: ReviewOutbox = .shared) -> String {
         guard let close = WeeklyReviewCoordinator.lastClose(now: now) else {
             return "No week has closed yet."
         }
@@ -26,10 +34,18 @@ enum WeeklyReviewStatus {
             return "Ready — written \(when)."
         }
 
-        let latched = WeeklyReviewCoordinator.considered(weekEnding, defaults)
-        // A latched week with no stored review is the deliberate silence: the week
-        // was below the evidence floor, which is a correct answer, not a fault.
-        if latched {
+        switch outbox.record(for: weekEnding)?.state {
+        case .failed:
+            // 0056 — the honest version. No template stood in, so there is
+            // genuinely nothing to show, and saying so beats a sentence that
+            // promises the next foreground will fix it.
+            return "The week ending \(weekEnding) couldn't be written"
+                + reason(outbox.record(for: weekEnding)?.lastErrorCode)
+                + ". We've been told about it — you can try again below."
+
+        case .silent:
+            // A settled-silent week is the deliberate silence: below the
+            // evidence floor, which is a correct answer, not a fault.
             if ledger.records.contains(where: { $0.code == .reviewDigestEmpty
                                                 && $0.detail == weekEnding }) {
                 return "Nothing to review for the week ending \(weekEnding) — "
@@ -38,19 +54,54 @@ enum WeeklyReviewStatus {
             }
             return "The week ending \(weekEnding) didn't have enough logged to be "
                 + "worth a review. Next week will."
-        }
 
-        // Not latched and not stored: still open. Either the week is mid-generation
-        // or an attempt failed and a later one will retry.
-        if let failure = ledger.records.first(where: {
-            [.reviewWriterThrew, .reviewSaveThrew, .reviewFetchThrew].contains($0.code)
-        }) {
-            return "Still working on the week ending \(weekEnding). The last "
-                + "attempt failed (\(failure.code.rawValue)); it will try again "
+        case .produced:
+            // Settled as produced with no stored review is a contradiction —
+            // the store is the authority, so report the absence plainly.
+            return "The week ending \(weekEnding) was written but can't be found."
+
+        case .open, .none:
+            // Still open: mid-generation, or an attempt failed and a later one
+            // will retry. Say which, and when.
+            if let record = outbox.record(for: weekEnding), record.attempts > 0 {
+                let again = record.nextAttemptAfter.map {
+                    " It will try again after \($0.formatted(date: .omitted, time: .shortened))."
+                } ?? " It will try again the next time you open the app."
+                return "Still working on the week ending \(weekEnding). "
+                    + "The last attempt failed\(reason(record.lastErrorCode))."
+                    + again
+            }
+            return "The week ending \(weekEnding) hasn't been written yet — it will be "
                 + "the next time you open the app."
         }
-        return "The week ending \(weekEnding) hasn't been written yet — it will be "
-            + "the next time you open the app."
+    }
+
+    /// Whether the closed week is one the user can ask to retry.
+    @MainActor
+    static func failedWeek(now: Date = Date(),
+                           outbox: ReviewOutbox = .shared) -> String? {
+        guard let close = WeeklyReviewCoordinator.lastClose(now: now) else { return nil }
+        let weekEnding = dayString(close)
+        return outbox.record(for: weekEnding)?.state == .failed ? weekEnding : nil
+    }
+
+    /// Plain-English for a telemetry code. Deliberately a closed mapping: the
+    /// codes are a closed vocabulary, and an interpolated `error` description
+    /// would be one careless day away from putting provider text on screen.
+    private static func reason(_ code: String?) -> String {
+        switch code {
+        case "missing_key":        " (we couldn't get a key for the writing service)"
+        case "upstream_401", "upstream_403":
+                                   " (the writing service refused our key)"
+        case "upstream_429":       " (the writing service was rate limiting us)"
+        case "truncated":          " (the writing service cut off mid-sentence)"
+        case "malformed_response": " (the writing service sent something we couldn't read)"
+        case "save_threw":         " (it was written but couldn't be saved)"
+        case "fetch_threw":        " (your week's data couldn't be read)"
+        case let other? where other.hasPrefix("upstream_"):
+                                   " (the writing service was unavailable)"
+        default:                   ""
+        }
     }
 
     private static func dayString(_ date: Date) -> String {

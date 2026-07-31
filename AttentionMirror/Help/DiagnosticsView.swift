@@ -11,8 +11,10 @@ import SwiftUI
 struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
+    @State private var runLog = ReviewRunLog.shared
     @State private var showResearchDetail = false
     @State private var diagnosticsFile: DiagnosticsFile?
+    @State private var retried = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -22,8 +24,43 @@ struct DiagnosticsView: View {
             Section {
                 Text(WeeklyReviewStatus.describe())
                     .font(.footnote)
+                // 0056 — with no template floor, a failed week is genuinely
+                // absent, so the user needs a way to act once the outage is
+                // over. Re-opens the week and clears its backoff; the next wake
+                // does the work.
+                if let week = WeeklyReviewStatus.failedWeek() {
+                    Button(retried ? "Will try again shortly" : "Try again") {
+                        WeeklyReviewCoordinator.retry(week)
+                        retried = true
+                    }
+                    .disabled(retried)
+                }
             } header: {
                 Text("Last weekly review")
+            }
+
+            // 0056 — the receipts. Every wake attempt and what came of it, which
+            // is what turns "did anything happen last Sunday?" from a guess into
+            // a lookup. Codes and enums only, like the failure ledger below.
+            if !runLog.runs.isEmpty {
+                Section {
+                    ForEach(runLog.runs.prefix(10)) { run in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(run.weekEnding) · \(run.outcome.rawValue) · \(run.source.rawValue)")
+                                .font(.footnote.monospaced())
+                            Text([run.writer, run.errorCode]
+                                    .compactMap { $0 }
+                                    .joined(separator: " · "))
+                                .font(.caption2).foregroundStyle(.secondary)
+                            Text(run.at.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Weekly review attempts")
+                } footer: {
+                    Text("Which trigger ran, which week it was for, and how it ended. Never what the review said.")
+                }
             }
 
             Section {

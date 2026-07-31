@@ -1,6 +1,10 @@
 import Foundation
 
-enum ReviewError: Error {
+/// Equatable since 0056: `GenerationOutcome` now carries the error that caused a
+/// retry or an abandonment, and a test asserting *which* failure happened is the
+/// difference between "the week failed" and "the week failed for the reason we
+/// think it did".
+enum ReviewError: Error, Equatable {
     case belowEvidenceFloor
     case upstream(status: Int, message: String?)
     case malformedResponse
@@ -61,10 +65,69 @@ protocol ReviewWriter {
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview
 }
 
-/// The deterministic floor (0038/0040). Always available, needs no network,
+/// Try each writer in turn, stopping at the first that produces a review (0056).
+///
+/// This is the **only** fallback left in the generation path, and the distinction
+/// matters: a different model still writes a real review, whereas the template
+/// floor this replaced wrote something that merely looked like one. Falling
+/// sideways is honest; falling downwards was not.
+///
+/// A class, not a struct, for one reason: `name` must report the model that
+/// *actually* wrote the week, not the one we hoped would. A stored review whose
+/// `writer` names the primary while a fallback did the work would hide exactly
+/// the problem the fallback exists to survive — a primary that has been quietly
+/// broken for a month.
+///
+/// Errors that are about the request rather than the model — a below-floor
+/// digest, a missing key — stop the walk immediately. There is no point asking
+/// four models the same malformed question.
+final class ModelChainWriter: ReviewWriter {
+    private let writers: [ReviewWriter]
+    private(set) var name: String
+
+    init(writers: [ReviewWriter]) {
+        precondition(!writers.isEmpty, "a chain with no writers can never produce a review")
+        self.writers = writers
+        self.name = writers[0].name
+    }
+
+    var isAvailable: Bool { writers.contains { $0.isAvailable } }
+
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        var lastError: Error = ReviewError.missingKey
+        for writer in writers {
+            do {
+                let review = try await writer.write(digest)
+                name = writer.name
+                return review
+            } catch ReviewError.belowEvidenceFloor {
+                throw ReviewError.belowEvidenceFloor      // the digest, not the model
+            } catch ReviewError.missingKey {
+                throw ReviewError.missingKey              // the credential, not the model
+            } catch {
+                if writer.name != writers.last?.name {
+                    Log.review.notice(
+                        "model \(writer.name, privacy: .public) failed, trying the next")
+                }
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+}
+
+/// The deterministic yardstick (0038/0040). Always available, needs no network,
 /// quotes the digest verbatim, and is the bar every model must beat: it rides
 /// along as an unmarked card in every lab session, and if it ever wins blind,
 /// that is the 0038 "don't ship AI" decision gate firing.
+///
+/// **Not a shipping writer since 0056.** It is deliberately unreachable from
+/// `WeeklyReviewCoordinator`: as the past-deadline fallback it made a broken
+/// pipeline indistinguishable from a healthy one — the user got a polished
+/// review either way, and `StoredReview.writer` was the only witness. It stays
+/// here as the lab's baseline and as the canary's "the model's copy must not be
+/// this" assertion, which is the only thing keeping it honest. Nothing in the
+/// generation path may construct one.
 struct TemplateWriter: ReviewWriter {
     var name: String { "template" }
     var isAvailable: Bool { true }

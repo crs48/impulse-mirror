@@ -33,7 +33,25 @@ struct OpenRouterClient {
     var apiKey: String
     var session: URLSession = .shared
 
-    static let base = URL(string: "https://openrouter.ai/api/v1")!
+    /// DEBUG builds accept `-openRouterBaseURL http://localhost:PORT/api/v1`,
+    /// which is what `scripts/verify-weekly-review.sh` points at the fake
+    /// provider (0056). The device talks to OpenRouter *directly* — review
+    /// content never goes through our desk — so a full-stack harness has to be
+    /// able to redirect this leg too, or it can only test half the loop.
+    ///
+    /// Release ignores the argument. A shipping build must not be steerable to
+    /// another inference host by anything, including itself: that would be a way
+    /// to make the app send a user's reflections somewhere they did not choose.
+    static var base: URL {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-openRouterBaseURL"), args.indices.contains(i + 1),
+           let override = URL(string: args[i + 1]) {
+            return override
+        }
+        #endif
+        return URL(string: "https://openrouter.ai/api/v1")!
+    }
     /// Attribution headers OpenRouter shows on its dashboards. Harmless, useful.
     private var headers: [String: String] {
         ["Authorization": "Bearer \(apiKey)",

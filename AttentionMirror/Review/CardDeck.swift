@@ -108,8 +108,10 @@ struct CardDeck: Codable, Equatable {
         copy.first { $0.kind == entry.kind.rawValue }
     }
 
-    /// The all-template deck: what renders with no model at all (the floor),
-    /// and what the lab's deck preview shows.
+    /// The all-template deck: the lab's baseline, and the last resort for
+    /// rendering something already on disk.
+    ///
+    /// **Not reachable from generation since 0056.** See `build`.
     static func template(for digest: WeeklyDigest) -> CardDeck {
         let manifest = CardComposer.manifest(for: digest)
         let fallback = TemplateWriter.deckCopy(for: digest, manifest: manifest)
@@ -117,24 +119,44 @@ struct CardDeck: Codable, Equatable {
                         copy: fallback.copy, archetype: fallback.archetype)
     }
 
-    static func build(digest: WeeklyDigest, review: WeeklyReview) -> CardDeck {
+    /// The deck a generation may store, or nil when the model did not fill every
+    /// manifested slot (0056).
+    ///
+    /// This used to patch missing slots from `TemplateWriter.deckCopy`, and that
+    /// was the subtlest version of the problem 0056 exists to remove: a model
+    /// that returned nothing usable produced a carousel byte-identical to the
+    /// offline floor while `StoredReview.writer` named the model. A successful
+    /// run and a failed one looked the same — 0053 hit exactly this with
+    /// `deckMode` off and could only tell by diffing against a template run.
+    ///
+    /// An incomplete deck is now an incomplete generation. The archetype keeps
+    /// its deterministic fallback: it is a *classification* of the week's own
+    /// numbers, not copy the model was asked to write, so falling back to the
+    /// computed pick hides nothing.
+    static func build(digest: WeeklyDigest, review: WeeklyReview) -> CardDeck? {
         let manifest = CardComposer.manifest(for: digest)
-        let fallback = TemplateWriter.deckCopy(for: digest, manifest: manifest)
-        // Model copy where it exists and names a manifested card; template
-        // copy everywhere else. Extra model cards (never asked for) drop.
-        let copy = manifest.map { entry -> CardCopy in
-            if let written = review.cards?.first(where: { $0.kind == entry.kind.rawValue }),
-               !written.title.isEmpty, !written.caption.isEmpty {
-                return written
-            }
-            return fallback.copy.first { $0.kind == entry.kind.rawValue }
-                ?? CardCopy(kind: entry.kind.rawValue, title: "", caption: "")
+        var copy: [CardCopy] = []
+        for entry in manifest {
+            // Extra model cards (never asked for) drop; missing ones fail.
+            guard let written = review.cards?.first(where: { $0.kind == entry.kind.rawValue }),
+                  !written.title.isEmpty, !written.caption.isEmpty
+            else { return nil }
+            copy.append(written)
         }
         // An archetype outside the closed list is treated as not chosen —
         // the deterministic pick stands in. The enum is the guardrail.
         let archetype = review.archetype.flatMap(Archetype.init(rawValue:))
-            ?? fallback.archetype
+            ?? TemplateWriter.deckCopy(for: digest, manifest: manifest).archetype
         return CardDeck(weekEnding: digest.weekEnding, manifest: manifest,
                         copy: copy, archetype: archetype)
+    }
+
+    /// The deck for a review that is **already stored**, which is a display
+    /// concern rather than a generation one: the copy passed `build` when it was
+    /// written, and a reader looking at last week's cards should never be shown
+    /// a hole because a slot has since gone missing. Pre-0056 stored weeks, whose
+    /// slots may have been template-filled at write time, render through here.
+    static func render(digest: WeeklyDigest, review: WeeklyReview) -> CardDeck {
+        build(digest: digest, review: review) ?? template(for: digest)
     }
 }

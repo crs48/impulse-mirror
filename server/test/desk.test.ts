@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
-import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "../src/desk.js";
+import {
+  issueKey,
+  issuePilotKey,
+  pruneLapsed,
+  PILOT_KEY_LIFE_DAYS,
+  PILOT_REISSUE_AFTER_DAYS,
+  type Deps,
+} from "../src/desk.js";
 import { OpenRouterError } from "../src/openrouter.js";
 import type { Env } from "../src/env.js";
 
@@ -14,14 +21,14 @@ const env: Env = {
   BUNDLE_ID: "com.attentionmirror.app",
   PRODUCT_ID: "com.attentionmirror.app.pro.monthly",
   REVIEW_MODEL: "google/gemini-3.1-flash-lite",
+  REVIEW_MODEL_FALLBACKS: ["google/gemini-3.1-flash"],
   PROMPT_VERSION: "v5",
   WEEKLY_LIMIT_USD: 0.05,
   INTERNAL_TOKEN: "tok",
   ISSUANCE_ALERT_THRESHOLD: 200,
   PORT: 3000,
   PILOT_MODE: true,
-  PILOT_EXPIRY_DAYS: 90,
-  PILOT_DAILY_CAP: 50,
+  PILOT_DAILY_CAP: 300,
 };
 
 const NOW = new Date("2026-07-24T00:00:00Z");
@@ -151,17 +158,33 @@ describe("issuePilotKey", () => {
   const PILOT = "3f8b1c2e-0d4a-4f1b-9c7e-2a5d6b8e0f31";
   const rowId = `pilot:${PILOT}`;
 
-  it("mints a capped key under a pilot: id with product_id 'pilot'", async () => {
+  it("mints a capped, ten-day key under a pilot: id with product_id 'pilot'", async () => {
     const f = makeFakes();
     const res = await issuePilotKey(deps(f, async () => txn()), PILOT);
-    expect(res).toEqual({ ok: true, key: "sk-or-live-1", model: env.REVIEW_MODEL });
-    expect(f.openrouter.createKey).toHaveBeenCalledWith({ name: rowId, limitUsd: 0.05 });
+    const expiresAt = new Date(NOW.getTime() + PILOT_KEY_LIFE_DAYS * 86_400_000);
+    expect(res).toEqual({
+      ok: true,
+      key: "sk-or-live-1",
+      model: env.REVIEW_MODEL,
+      models: [env.REVIEW_MODEL, "google/gemini-3.1-flash"],
+      expiresAt,
+      renewal: false,
+      workspaceId: undefined,
+    });
+    // 0056 — the expiry reaches the provider. Desk-enforced expiry would not
+    // survive this desk being down, which is exactly when it matters.
+    expect(f.openrouter.createKey).toHaveBeenCalledWith({
+      name: rowId,
+      limitUsd: 0.05,
+      expiresAt,
+    });
 
     const row = f.rows.get(rowId);
     expect(row?.productId).toBe("pilot");
     expect(row?.keyHash).toBe(`hash-${rowId}-1`);
-    // 90 days out, so the existing prune cron reclaims it unattended.
-    expect(row?.expiresAt.getTime()).toBe(NOW.getTime() + 90 * 86_400_000);
+    // The key's own expiry, so the prune cron reconciles a week after the
+    // provider already stopped honouring it.
+    expect(row?.expiresAt.getTime()).toBe(expiresAt.getTime());
     expect(f.audits).toContainEqual({ kind: "issued", id: rowId });
   });
 
@@ -190,7 +213,12 @@ describe("issuePilotKey", () => {
     expect(f.rows.get(rowId)?.keyHash).toBe("live-hash");
   });
 
-  it("rotates once the week has passed: old key deleted, audit says rotated", async () => {
+  /// 0056 — the renewal, and the overlap that makes it safe. The old key is
+  /// deliberately LEFT ALIVE: the provider expires it three days from now, and
+  /// deleting it here would strand a device that renews successfully but fails
+  /// to persist the new key (a locked-device Keychain write) with no working key
+  /// and a desk that refuses to mint for a week.
+  it("renews once the week has passed WITHOUT deleting the key in flight", async () => {
     const f = makeFakes({
       [rowId]: {
         keyHash: "old-hash",
@@ -199,10 +227,34 @@ describe("issuePilotKey", () => {
       },
     });
     const res = await issuePilotKey(deps(f, async () => txn()), PILOT);
-    expect(res.ok).toBe(true);
-    expect(f.deleted).toEqual(["old-hash"]);
+    expect(res).toMatchObject({ ok: true, renewal: true });
+    expect(f.deleted).toEqual([]);
     expect(f.audits).toContainEqual({ kind: "rotated", id: rowId });
     expect(f.rows.get(rowId)?.issuedAt).toEqual(NOW);
+  });
+
+  /// The overlap arithmetic, pinned. Ten-day keys against a seven-day re-issue
+  /// rule is what gives a device three days to survive an unreachable desk;
+  /// moving either number silently shrinks that window to nothing.
+  it("leaves a three-day overlap between renewal eligibility and expiry", () => {
+    expect(PILOT_KEY_LIFE_DAYS - PILOT_REISSUE_AFTER_DAYS).toBe(3);
+  });
+
+  it("refuses the day before the week is up, and mints the day after", async () => {
+    const at = (days: number) =>
+      makeFakes({
+        [rowId]: {
+          keyHash: "old-hash",
+          expiresAt: new Date(future),
+          issuedAt: new Date(NOW.getTime() - days * 86_400_000),
+        },
+      });
+    const early = at(6.9);
+    expect(await issuePilotKey(deps(early, async () => txn()), PILOT))
+      .toEqual({ ok: false, reason: "already_issued_this_week" });
+    const due = at(7.1);
+    expect(await issuePilotKey(deps(due, async () => txn()), PILOT))
+      .toMatchObject({ ok: true, renewal: true });
   });
 
   it("keeps pilots separate from each other", async () => {
@@ -211,7 +263,7 @@ describe("issuePilotKey", () => {
       [rowId]: { keyHash: "h", expiresAt: new Date(future), issuedAt: NOW },
     });
     const res = await issuePilotKey(deps(f, async () => txn()), other);
-    expect(res.ok).toBe(true);
+    expect(res).toMatchObject({ ok: true, renewal: false });
     expect(f.rows.get(`pilot:${other}`)?.keyHash).toBe(`hash-pilot:${other}-1`);
   });
 

@@ -72,12 +72,18 @@ enum BackgroundReviewTask {
         // 0053 — the resolver, like every other wake source. This is in fact the
         // wake source the model writer was designed for: `processing` buys
         // minutes, which is what a network generation wants, and the review is
-        // then already on disk when the banner lands. Provision first — a cached
-        // key makes this a no-op, and without one there is no model writer.
-        await ReviewWriterResolver.ensureProvisioned()
+        // then already on disk when the notification lands.
+        //
+        // 0056 — renew first, and a fresh key makes this a no-op with no
+        // request. A renewal that fails while the current key is still inside
+        // its three-day overlap is swallowed; one that fails with nothing usable
+        // left throws, and the generation below then records an honest failure
+        // rather than writing a template week.
+        try? await ReviewWriterResolver.ensureProvisioned()
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: AppDatabase.shared.context, now: now,
-            writer: ReviewWriterResolver.current())   // 0053 — model when provisioned
+            writer: ReviewWriterResolver.current(now: now),
+            source: .background)
         arm(now: now)
         return stored
     }

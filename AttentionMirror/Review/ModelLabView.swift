@@ -264,7 +264,7 @@ struct ModelLabView: View {
                     // the writer. Rate what the product would actually render.
                     if deckMode, let digest = runDigest {
                         NavigationLink("View as cards") {
-                            WrappedReviewView(deck: .build(digest: digest, review: card.review),
+                            WrappedReviewView(deck: .render(digest: digest, review: card.review),
                                               digest: digest)
                         }
                     }
@@ -337,7 +337,7 @@ struct ModelLabView: View {
                         if !card.lint.passed { LintBadge(verdict: card.lint) }
                         if deckMode, let digest = runDigest {
                             NavigationLink("View as cards") {
-                                WrappedReviewView(deck: .build(digest: digest, review: card.review),
+                                WrappedReviewView(deck: .render(digest: digest, review: card.review),
                                                   digest: digest)
                             }
                         }
@@ -386,7 +386,7 @@ struct ModelLabView: View {
                                        let digest = card.weekName.flatMap({ sagaDigests[$0] }) {
                                         NavigationLink("View as cards") {
                                             WrappedReviewView(
-                                                deck: .build(digest: digest, review: card.review),
+                                                deck: .render(digest: digest, review: card.review),
                                                 digest: digest)
                                         }
                                     }

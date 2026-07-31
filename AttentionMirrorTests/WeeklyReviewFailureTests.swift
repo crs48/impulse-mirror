@@ -13,11 +13,19 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
     private var defaults: UserDefaults!
     private var suiteName: String!
+    /// 0056 — the settled-week ledger the string array became. Per-test, so the
+    /// backoff state of one case cannot suppress the attempt in the next.
+    private var outbox: ReviewOutbox!
+    private var runLog: ReviewRunLog!
 
+    @MainActor
     override func setUp() {
         super.setUp()
         suiteName = "review.failure.tests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        outbox = ReviewOutbox(defaults: defaults)
+        runLog = ReviewRunLog(defaults: defaults)
+        ProviderBreaker.reset()
     }
 
     override func tearDown() {
@@ -36,11 +44,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         let store = tempStore()
 
         let produced = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertNil(produced)
-        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+        XCTAssertTrue(outbox.isSettled("2026-07-19"),
                       "an empty week is terminal — it must not be reconsidered")
     }
 
@@ -52,11 +61,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         let store = tempStore()
 
         let produced = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertNil(produced)
-        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
+        XCTAssertTrue(outbox.isSettled("2026-07-19"))
     }
 
     // MARK: - "Broken" is retryable
@@ -76,11 +86,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         let store = ReviewStore(directory: blocker.appendingPathComponent("weeks"))
 
         let produced = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertNil(produced, "the write failed, so nothing was produced")
-        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+        XCTAssertFalse(outbox.isSettled("2026-07-19"),
                      "a generated-but-unsaved review must leave the week open to retry")
         XCTAssertTrue(FailureLog.shared.records.contains { $0.code == .reviewSaveThrew },
                       "and it must be knowable afterwards")
@@ -96,18 +107,24 @@ final class WeeklyReviewFailureTests: XCTestCase {
         try Data("not a directory".utf8).write(to: blocker)
 
         _ = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"),
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
             store: ReviewStore(directory: blocker.appendingPathComponent("weeks")),
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
-        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
+        XCTAssertFalse(outbox.isSettled("2026-07-19"))
 
-        // Same week, a store that works.
+        // Same week, a store that works — and a later clock, because 0056's
+        // backoff is now in force. That is the point of it: the retry after a
+        // failure is spaced rather than immediate, so ten launches during an
+        // outage make one call. `nextAttemptAfter` is two hours out after one
+        // failed attempt.
         let produced = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: tempStore(),
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 12:00"), writer: StubWriter(),
+            store: tempStore(), defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertNotNil(produced, "the week was still open, so the retry wrote it")
-        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
+        XCTAssertTrue(outbox.isSettled("2026-07-19"))
     }
 
     /// A writer that throws leaves the week open (0050's behaviour, pinned here so
@@ -120,10 +137,11 @@ final class WeeklyReviewFailureTests: XCTestCase {
         let produced = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: date("2026-07-19 19:00"), writer: BrokenWriter(),
             store: tempStore(), defaults: defaults,
-            consent: TelemetryConsent(defaults: defaults))
+            consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertNil(produced)
-        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+        XCTAssertFalse(outbox.isSettled("2026-07-19"),
                        "a transport failure inside the deadline must not spend the week")
     }
 
@@ -154,8 +172,9 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
         // The user opens the app once, on the Wednesday after the third close.
         let newest = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         XCTAssertEqual(newest?.weekEnding, "2026-07-19",
                        "the most recent week is what surfaces")
@@ -198,11 +217,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         try ctx.save()
 
         _ = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         for week in ["2026-06-28", "2026-07-05", "2026-07-12", "2026-07-19"] {
-            XCTAssertTrue(WeeklyReviewCoordinator.considered(week, defaults),
+            XCTAssertTrue(outbox.isSettled(week),
                           "\(week) must be settled, not reconsidered every launch")
         }
     }
@@ -229,14 +249,16 @@ final class WeeklyReviewFailureTests: XCTestCase {
 
         let consent = TelemetryConsent(defaults: defaults)
         _ = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: consent)
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: consent,
+            outbox: outbox, runLog: runLog, announce: false)
         XCTAssertEqual(store.reviews.map(\.weekEnding), ["2026-07-19", "2026-07-12"])
         let afterFirst = store.reviews.map(\.generatedAt)
 
         let second = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 10:00"), store: store,
-            defaults: defaults, consent: consent)
+            ctx: ctx, now: date("2026-07-22 10:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: consent,
+            outbox: outbox, runLog: runLog, announce: false)
         XCTAssertNil(second, "a second launch has nothing left to write")
         XCTAssertEqual(store.reviews.map(\.generatedAt), afterFirst,
                        "nothing is rewritten on a second launch")
@@ -269,11 +291,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
         let store = tempStore()
         _ = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
-                                              store: store, defaults: defaults)
+                                              store: store, outbox: outbox)
         XCTAssertTrue(text.hasPrefix("Ready"), "got: \(text)")
     }
 
@@ -283,11 +306,12 @@ final class WeeklyReviewFailureTests: XCTestCase {
         seed(ctx, reaches: 2, at: date("2026-07-15 21:00"))
         let store = tempStore()
         _ = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store,
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults))
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
 
         let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
-                                              store: store, defaults: defaults)
+                                              store: store, outbox: outbox)
         XCTAssertFalse(text.contains("failed"), "a thin week is not a failure: \(text)")
         XCTAssertTrue(text.contains("2026-07-19"))
     }
