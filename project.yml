@@ -48,6 +48,11 @@ targets:
     platform: iOS
     sources:
       - path: AttentionMirror
+        excludes:
+          # A signing *input*, not a resource. Without this it lands in the
+          # bundle root next to the binary (see the same exclude on every
+          # other target).
+          - "*.entitlements.template"
     dependencies:
       - target: AttentionMirrorShare
         embed: true
@@ -74,6 +79,40 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+      configs:
+        # Keep the Review Lab's test data out of the shipping app.
+        #
+        # `- path: AttentionMirror` sweeps every non-source file into Copy
+        # Bundle Resources, so a Release build was carrying all 18 hand-authored
+        # digest fixtures and all 10 prompt versions in its bundle root. The
+        # lab that reads them (`ModelLabView`, `PilotDeskView`, every
+        # `-preview*` launch argument) is already `#if DEBUG`, so in Release
+        # they were pure, inspectable dead weight.
+        #
+        # EXCLUDED_SOURCE_FILE_NAMES is honoured by Copy Bundle Resources, not
+        # just Compile Sources, which is what makes a per-configuration
+        # resource set possible at all — XcodeGen's `sources` has no
+        # configuration axis.
+        #
+        # Only `review-prompt-v10.txt` survives into Release: it is
+        # `ReviewPrompt.current`, the one version the shipping weekly review
+        # ever loads. v1–v9 stay in the repo and in Debug because the lab's
+        # whole point is attributing prompt regressions across them. Bumping
+        # `ReviewPrompt.current` means editing this list too — `scripts/gen.sh`
+        # refuses to generate a project where the two disagree.
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: &labResources >-
+            $(inherited)
+            */Review/Fixtures/*.json
+            review-prompt-v1.txt
+            review-prompt-v2.txt
+            review-prompt-v3.txt
+            review-prompt-v4.txt
+            review-prompt-v5.txt
+            review-prompt-v6.txt
+            review-prompt-v7.txt
+            review-prompt-v8.txt
+            review-prompt-v9.txt
     scheme:
       testTargets:
         - AttentionMirrorTests
@@ -150,6 +189,7 @@ targets:
       - path: AttentionMirrorShare
         excludes:
           - "*.entitlements"
+          - "*.entitlements.template"
       - path: AttentionMirror/Web/AppGroup.swift
       - path: AttentionMirror/Web/WebCaptureInbox.swift
       - path: AttentionMirror/Web/WebMatchScope.swift
@@ -184,6 +224,10 @@ targets:
       - path: AttentionMirrorWebExt
         excludes:
           - "*.entitlements"
+          - "*.entitlements.template"
+          # The other platform's Info.plist — a build input for the sibling
+          # target, and otherwise copied into this appex's root as a resource.
+          - "InfoMac.plist"
           - "Resources/**"
       - path: AttentionMirrorWebExt/Resources
         buildPhase: resources
@@ -221,9 +265,11 @@ targets:
       - path: AttentionMirror
         excludes:
           - "App/AttentionMirrorApp.swift"
+          - "*.entitlements.template"
       - path: AttentionMirrorMac
         excludes:
           - "*.entitlements"
+          - "*.entitlements.template"
     dependencies:
       - target: AttentionMirrorWebExtMac
         embed: true
@@ -246,6 +292,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_BASE)
         CODE_SIGN_ENTITLEMENTS: AttentionMirrorMac/AttentionMirrorMac.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
+      configs:
+        # Same sweep, same exclusion — see the iOS target for the reasoning.
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: *labResources
     info:
       path: AttentionMirrorMac/Info.plist
       properties:
@@ -277,6 +327,10 @@ targets:
       - path: AttentionMirrorWebExt
         excludes:
           - "*.entitlements"
+          - "*.entitlements.template"
+          # The other platform's Info.plist — a build input for the sibling
+          # target, and otherwise copied into this appex's root as a resource.
+          - "Info.plist"
           - "Resources/**"
       - path: AttentionMirrorWebExt/Resources
         buildPhase: resources

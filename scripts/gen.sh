@@ -109,4 +109,45 @@ for t in \
 	sed "s|__APP_GROUP_ID__|${app_group}|g" "$tmpl" > "${t}.entitlements"
 done
 
+# The Release bundle carries exactly one prompt: ReviewPrompt.current.
+# project.yml names the OTHER versions (EXCLUDED_SOURCE_FILE_NAMES), so bumping
+# `current` without editing that list ships a build whose only prompt file is
+# the one nobody loads — a weekly review that returns "" for its system prompt,
+# in Release only, discovered by a user. Checked here because this is the one
+# step between editing either file and having a project to build.
+python3 - <<'PY' || exit 1
+import re, sys, pathlib
+
+current = re.search(r'static let current = "(v\d+)"',
+                    pathlib.Path('AttentionMirror/Review/ReviewPrompt.swift').read_text()).group(1)
+on_disk = {p.stem.removeprefix('review-prompt-')
+           for p in pathlib.Path('AttentionMirror/Review/Prompts').glob('review-prompt-*.txt')}
+# Comment lines are stripped first: the block right above the list explains
+# which version ships by naming it, and a regex over the raw file would read
+# that prose as an exclusion.
+project = '\n'.join(line for line in pathlib.Path('project.yml').read_text().splitlines()
+                    if not line.lstrip().startswith('#'))
+excluded = set(re.findall(r'review-prompt-(v\d+)\.txt', project))
+
+problems = []
+if current not in on_disk:
+    problems.append(f"ReviewPrompt.current is {current}, but Prompts/review-prompt-{current}.txt does not exist")
+if current in excluded:
+    problems.append(f"project.yml excludes review-prompt-{current}.txt from Release — that is the one version that must ship")
+for missing in sorted(on_disk - excluded - {current}):
+    problems.append(f"review-prompt-{missing}.txt is not in project.yml's Release exclusion list — it would ship as dead weight")
+for ghost in sorted(excluded - on_disk):
+    problems.append(f"project.yml excludes review-prompt-{ghost}.txt, which does not exist")
+
+if problems:
+    print("gen.sh: the Release prompt set is inconsistent.", file=sys.stderr)
+    for p in problems:
+        print(f"        - {p}", file=sys.stderr)
+    print("        Fix project.yml's EXCLUDED_SOURCE_FILE_NAMES (iOS target) and re-run.",
+          file=sys.stderr)
+    sys.exit(1)
+print(f"gen.sh: Release ships review-prompt-{current}.txt only "
+      f"({len(on_disk) - 1} lab-only versions excluded)")
+PY
+
 exec xcodegen generate
