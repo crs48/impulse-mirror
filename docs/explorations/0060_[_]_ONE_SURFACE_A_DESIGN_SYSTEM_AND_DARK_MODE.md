@@ -763,22 +763,23 @@ ActionStack {
 
 **Phase 0 — tokens (light values, dark-ready; no visual change except the accent)**
 
-- [ ] Add `DesignSystem/Tokens.swift` with private primitives + semantic
+- [x] Add `DesignSystem/Tokens.swift` with private primitives + semantic
       surfaces, text, chart, and layout tokens — plain `Color(hex:)` backings
       for now, but the token *set* is dark-complete (`onInk`, `chartPrimary`,
       `divider` all exist from day one)
-- [ ] Add the `Font.am*` type scale in text styles
-- [ ] Replace the seven `private static let`s in `QuickReflectionView.swift:44-50`
+- [x] Add the `Font.am*` type scale in text styles
+- [x] Replace the seven `private static let`s in `QuickReflectionView.swift:44-50`
       with token references; confirm light mode is pixel-identical
-- [ ] Replace `.foregroundStyle(.white)` on ink capsules with `Tokens.onInk`
+- [x] Replace `.foregroundStyle(.white)` on ink capsules with `Tokens.onInk`
       (3 sites)
-- [ ] Point `MirrorView`'s chart colours and `Sparkline`'s default at
+- [x] Point `MirrorView`'s chart colours and `Sparkline`'s default at
       `Tokens.chartPrimary` / `chartMuted` instead of `.primary` / `.secondary`
-- [ ] Choose the accent; create `AccentColor` colour set in `Assets.xcassets`
-      (Any Appearance variant only — dark variant arrives in phase 5)
-- [ ] Audit every `Color(hex:` and `.white` / `.black` literal to zero outside
+- [x] Accent decision (2026-07-31): deferred, system blue stays for now. No
+      `AccentColor` asset yet; when a hue is chosen it lands as the asset plus
+      a `Tokens.accent` mirror, with the dark variant arriving in phase 5
+- [x] Audit every `Color(hex:` and `.white` / `.black` literal to zero outside
       `Tokens.swift` and `WrappedPalette`
-- [ ] Add a `WrappedPalette` doc comment stating it is exempt from tokens
+- [x] Add a `WrappedPalette` doc comment stating it is exempt from tokens
 
 **Phase 1 — components**
 

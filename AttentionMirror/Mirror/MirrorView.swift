@@ -199,7 +199,7 @@ struct MirrorView: View {
                                 x: .value("Day", point.day, unit: .day),
                                 y: .value("Reaches", point.count)
                             )
-                            .foregroundStyle(point.isThisWeek ? Color.primary : Color.secondary.opacity(0.45))
+                            .foregroundStyle(point.isThisWeek ? Tokens.chartPrimary : Tokens.chartMuted)
                         }
                         // Grid lines mark OUR two windows (rolling 7-day periods ending
                         // today), not calendar weeks. Left to itself, Charts draws Sunday
@@ -230,7 +230,7 @@ struct MirrorView: View {
                             y: .value("Reaches", point.count)
                         )
                         .interpolationMethod(.catmullRom)
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Tokens.chartPrimary)
                     }
                     .chartXAxis {
                         AxisMarks(values: [0, 6, 12, 18]) { value in
