@@ -51,24 +51,15 @@ struct WebReflectionView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
-            .background(Color.platformBackground)
 
-            VStack(spacing: 10) {
-                Button { proceed() } label: {
-                    Label("Continue to \(target.displayName)", systemImage: "safari")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button { closeReflection() } label: {
-                    Text("Put it down")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
+            // ActionStack (0060): the put-down ghost above the continue capsule,
+            // same slots as the app intercept, so the primary never moves.
+            ActionStack {
+                SecondaryAction("Put it down") { closeReflection() }
+                PrimaryAction("Continue to \(target.displayName)") { proceed() }
             }
-            .padding()
-            .background(Color.platformBackground)
         }
+        .background(Tokens.surface.ignoresSafeArea())
         .overlay(alignment: .topLeading) {
             Button { closeReflection() } label: {
                 Image(systemName: "chevron.down")

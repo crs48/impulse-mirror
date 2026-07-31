@@ -161,32 +161,13 @@ struct QuickReflectionView: View {
 
             Spacer(minLength: 0)
 
-            // Secondary above primary, and the same spacing / heights / bottom inset
-            // as the footer's accessory row + action: the ink capsule lands on the
-            // exact same pixels here as "Save reflection" did on the screen before,
-            // so the primary never moves under the thumb.
-            VStack(spacing: 16) {
-                Button { seeMirror() } label: {
-                    Text("See your \(target.displayName) mirror")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Tokens.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                }
-                .buttonStyle(.plain)
-
-                Button { openTarget() } label: {
-                    Text("Open \(target.displayName)")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Tokens.onInk)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Capsule().fill(Tokens.textPrimary))
-                }
-                .buttonStyle(.plain)
+            // ActionStack owns the invariant: secondary above primary, so the
+            // ink capsule lands on the exact same pixels here as "Save
+            // reflection" did on the screen before.
+            ActionStack {
+                SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
+                PrimaryAction("Open \(target.displayName)") { openTarget() }
             }
-            .padding(.horizontal, Tokens.gutter)
-            .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -275,7 +256,7 @@ struct QuickReflectionView: View {
     // MARK: Footer — recording controls, or the accessory row + action
 
     private var footer: some View {
-        VStack(spacing: 16) {
+        ActionStack {
             if isRecording {
                 recordingControls
             } else if transcribing {
@@ -289,8 +270,6 @@ struct QuickReflectionView: View {
                 actionButton
             }
         }
-        .padding(.horizontal, Tokens.gutter)
-        .padding(.bottom, 10)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
     }
@@ -368,34 +347,24 @@ struct QuickReflectionView: View {
     }
 
     private var actionButton: some View {
-        Button { if showField { save() } else { skipAndOpen() } } label: {
-            Group {
-                if showField {
-                    // Keyboard raised (or words already present): the full solid ink
-                    // capsule, always enabled — no dimmed/disabled in-between. Tapping
-                    // it commits whatever's there, even nothing, and shows the
-                    // reached-count confirmation with the mirror option.
-                    Text("Save reflection")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Tokens.onInk)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Capsule().fill(Tokens.textPrimary))
-                } else {
-                    // Audio-first main state: the Skip ghost, 16pt regular, muted grey.
-                    // Tapping opens the app straight away.
-                    Text("Skip & Open \(target.displayName)")
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(Tokens.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                }
+        Group {
+            if showField {
+                // Keyboard raised (or words already present): the full solid ink
+                // capsule, always enabled — no dimmed/disabled in-between. Tapping
+                // it commits whatever's there, even nothing, and shows the
+                // reached-count confirmation with the mirror option.
+                PrimaryAction("Save reflection") { save() }
+            } else {
+                // Audio-first main state: the Skip ghost, muted grey. It occupies
+                // the primary slot (it morphs into Save in place), so it keeps
+                // that slot's height. Tapping opens the app straight away.
+                SecondaryAction("Skip & Open \(target.displayName)",
+                                      height: Tokens.primaryHeight) { skipAndOpen() }
             }
-            .id(showField)
-            .transition(.opacity)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         }
-        .buttonStyle(.plain)
+        .id(showField)
+        .transition(.opacity)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         .disabled(isRecording || transcribing)
     }
 

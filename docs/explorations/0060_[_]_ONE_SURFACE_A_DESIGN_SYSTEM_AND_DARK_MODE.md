@@ -783,16 +783,16 @@ ActionStack {
 
 **Phase 1 — components**
 
-- [ ] `ActionStack` + `.Primary` + `.Secondary`; migrate
+- [x] `ActionStack` + `.Primary` + `.Secondary`; migrate
       `QuickReflectionView` and `WebReflectionView` onto it
-- [ ] `Card` (raised surface, `Tokens.cardRadius`, hairline `divider` between
+- [x] `Card` (raised surface, `Tokens.cardRadius`, hairline `divider` between
       rows)
-- [ ] `AppRow` (sand letter-avatar chip, name, trailing count, chevron)
-- [ ] `StatHeadline` (the sentence-shaped stat; generalize
+- [x] `AppRow` (sand letter-avatar chip, name, trailing count, chevron)
+- [x] `StatHeadline` (the sentence-shaped stat; generalize
       `MirrorView.todayHeadline:321-326`)
-- [ ] `DotPlot` (24-bucket input, accessible summary label)
-- [ ] `SectionLabel` (replaces the `MirrorView.swift:306-317` header hack)
-- [ ] Snapshot tests for each component, light + dark
+- [x] `DotPlot` (24-bucket input, accessible summary label)
+- [x] `SectionLabel` (replaces the `MirrorView.swift:306-317` header hack)
+- [x] Snapshot tests for each component, light + dark
 
 **Phase 2 — home screen**
 
