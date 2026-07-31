@@ -100,6 +100,14 @@ export function FeedView() {
                 <div className="border-b border-line pb-1 text-xs uppercase tracking-[0.08em] text-ink-dim">
                   {row.label}
                 </div>
+              ) : !datasets[row.cell.datasetId] ? (
+                // A cell can outlive its week — deleted from the studio, or
+                // restored from history before the fixtures finish loading.
+                // Rendering a note beats throwing and taking the feed with it.
+                <div className="rounded-card border border-line bg-panel p-2.5 text-xs text-ink-dim">
+                  <span className="model-name font-mono">{row.cell.modelId}</span>
+                  {" · "}the week “{row.cell.datasetName}” is no longer loaded
+                </div>
               ) : (
                 <ResultCell
                   cell={row.cell}

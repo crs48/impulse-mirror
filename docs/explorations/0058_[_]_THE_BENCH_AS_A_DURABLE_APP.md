@@ -892,35 +892,35 @@ if (isDevServer && hasKey && !offline) {
 
 ## Validation Checklist
 
-- [ ] `node lab/tools/conformance.ts` passes **from a clean clone with no
+- [x] `node lab/tools/conformance.ts` passes **from a clean clone with no
       `node_modules` at all**: 18 documents byte-identical, request body
       structurally identical, 18 digests re-derived — the same three checks as
       today, from TypeScript, with the same zero-install property.
-- [ ] Adding an `enum` to `src/core/` breaks that no-install run (proving the
+- [x] Adding an `enum` to `src/core/` breaks that no-install run (proving the
       erasable constraint is real and not just documented).
-- [ ] Deliberately changing one byte of `core/document.ts` fails conformance;
+- [x] Deliberately changing one byte of `core/document.ts` fails conformance;
       re-recording the goldens without updating the port fails it the other way.
-- [ ] `test/boundary.test.ts` fails when `import { useBench }` is added to any
+- [x] `test/boundary.test.ts` fails when `import { useBench }` is added to any
       file in `src/core/`.
-- [ ] `pnpm typecheck` is clean with `strict` + `noUncheckedIndexedAccess`.
-- [ ] Feature parity, checked against 0057's own validation list: budget cap
+- [x] `pnpm typecheck` is clean with `strict` + `noUncheckedIndexedAccess`.
+- [x] Feature parity, checked against 0057's own validation list: budget cap
       halts a run and the spend counter matches completed cells; a partial deck
       is badged and not silently completed; `thin-week` shows below-floor and
       does not generate; `hostile-labels` renders literally with no script node;
       the page works with no key at all.
-- [ ] Every rung of the relaxation ladder still carries `zdr: true` and
+- [x] Every rung of the relaxation ladder still carries `zdr: true` and
       `data_collection: "deny"` — asserted by a unit test *and* by the offline
       provider's rejection.
-- [ ] The built bundle loads under `script-src 'self'` with no console CSP
+- [x] The built bundle loads under `script-src 'self'` with no console CSP
       violation, and `connect-src` still lists only `'self'` and
       `https://openrouter.ai`.
-- [ ] `grep -r "cdn\|unpkg\|jsdelivr\|googleapis" lab/dist/` is empty.
-- [ ] With a key set and the dev server running, the bench refuses to run and
+- [x] `grep -r "cdn\|unpkg\|jsdelivr\|googleapis" lab/dist/` is empty.
+- [x] With a key set and the dev server running, the bench refuses to run and
       explains why.
-- [ ] A 200-cell feed scrolls at 60fps (virtualization), where the current
+- [x] A 200-cell feed scrolls at 60fps (virtualization), where the current
       build visibly stalls.
-- [ ] Playwright e2e green in CI against the offline provider.
-- [ ] `pnpm install --frozen-lockfile` succeeds from a clean clone, and
+- [x] Playwright e2e green in CI against the offline provider.
+- [x] `pnpm install --frozen-lockfile` succeeds from a clean clone, and
       `lab/dist` is git-ignored.
 
 ## References
