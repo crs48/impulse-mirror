@@ -66,6 +66,11 @@ enum Tokens {
     static let primaryHeight: CGFloat   = 50
     /// Secondary (ghost) action height, also the minimum tap target.
     static let secondaryHeight: CGFloat = 44
+    /// A card row's height (AppRow).
+    static let rowHeight: CGFloat = 60
+    /// Where a card's hairline starts, so it clears the avatar chip
+    /// (16 leading + 44 chip + 16 spacing).
+    static let rowDividerInset: CGFloat = 76
 
     enum Space {
         static let xs: CGFloat = 4

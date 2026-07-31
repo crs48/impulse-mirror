@@ -38,10 +38,3 @@ struct AppRow: View {
         .contentShape(Rectangle())
     }
 }
-
-extension Tokens {
-    /// AppRow's height; also the divider inset that starts the hairline past
-    /// the avatar chip (16 leading + 44 chip + 16 spacing).
-    static let rowHeight: CGFloat = 60
-    static let rowDividerInset: CGFloat = 76
-}

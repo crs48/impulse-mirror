@@ -22,6 +22,10 @@ struct TargetsListView: View {
     @State private var path = NavigationPath()
     // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
+    // 0060 — the reflection cover is presented at the app root, so its
+    // dismissal is invisible to this view's own state. Watched here because
+    // the reach it just logged belongs in today's numbers.
+    @State private var reflectionRouter = ReflectionRouter.shared
 
     // 0035 — the observable pause source; the banner updates on its own when a pause
     // is armed anywhere (e.g. Settings) while this view is off-screen.
@@ -157,10 +161,18 @@ struct TargetsListView: View {
             path.append(id)
             mirrorRouter.clear()
         }
-        // Popping back from a mirror after a manual reflection, or landing home
-        // after an intercept, both change the day's numbers: re-read on every
-        // stack transition (cheap — one day of one fetch).
+        // Popping back from a mirror after a manual reflection changes the
+        // day's numbers: re-read on every stack transition (cheap — one day of
+        // one fetch).
         .onChange(of: path.count) { _, _ in refreshToday() }
+        // A dismissed reflection leaves a reach behind it. Foregrounding can
+        // run before the intercept logs (the cover's .task fires after this
+        // view's scenePhase handler), and closing with ✕ moves neither the
+        // stack nor the scene phase — so without this the headline and the row
+        // counts sit one reach short until something else happens to refresh.
+        .onChange(of: reflectionRouter.pending == nil) { _, dismissed in
+            if dismissed { refreshToday() }
+        }
     }
 
     private func pausedBanner(until: Date) -> some View {

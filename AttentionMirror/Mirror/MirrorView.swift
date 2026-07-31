@@ -299,7 +299,7 @@ struct MirrorView: View {
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
         }
-        .background(Tokens.surface.ignoresSafeArea())
+        // The ground is set once on `body`, so it covers the lock screen too.
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
         .toolbar {
