@@ -23,7 +23,12 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
 
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+
+    // The UI layer only. src/core/ stays on relative, extension-explicit
+    // imports because Node's type stripper does no path mapping.
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx",
               "tools/**/*.ts", "server/**/*.ts", "e2e/**/*.ts",

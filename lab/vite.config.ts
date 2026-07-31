@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -8,6 +9,9 @@ import { benchServer } from "./server/plugin.ts";
 // preview alike, along with the prompt write-back and the offline provider.
 export default defineConfig({
   plugins: [react(), tailwindcss(), benchServer()],
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
   server: { port: 8787, strictPort: true },
   preview: { port: 8788, strictPort: true },
   build: {
