@@ -1,5 +1,23 @@
 # Review Lab: Getting It Running
 
+> **Two instruments, one question (0057).** There are now two ways to look at
+> generated reviews, and they answer different halves of "which model, which
+> prompt":
+>
+> | | **The web bench** (`lab/`) | **The blind lab** (in the app) |
+> |---|---|---|
+> | For | iterating — change a week, change a prompt, see six models at once | deciding — the shortlist, and the 0038 template-beats-AI gate |
+> | Shows | model names, cost, latency, lint badges, all side by side | one unlabeled card at a time, then a five-axis score |
+> | Data | the 18 fixtures **plus** generated, hand-edited, or imported weeks | the 18 fixtures |
+> | Prompt | any file in `Prompts/`, editable in the browser | bundled at build time |
+> | Loop | edit a file, reload the page | xcodegen, rebuild, boot a simulator |
+> | Records | nothing (export a run if you want it) | `LabRating`, which is the dataset the decision rests on |
+>
+> Use the bench to find the two or three candidates. Use the blind lab to
+> choose between them — a labeled read is biased, which is the whole reason the
+> in-app flow hides the names. Start at [`lab/README.md`](../lab/README.md);
+> the rest of this document is the blind lab.
+
 Everything you need to go from a fresh checkout to rating real model outputs
 in the blind lab. The lab ships in the app already (0040, merged in
 [PR #30](https://github.com/crs48/attention-mirror/pull/30)); the only thing

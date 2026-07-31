@@ -11,6 +11,20 @@
 > *phrase*, never *compute* — stands unchanged, and is still enforced by the
 > stray-number lint.
 
+
+> **Update (0057): a second instrument exists, and it does not replace this
+> one.** The web bench in `lab/` runs the same request against a slate of
+> models with the names showing, on weeks you can generate or edit, with the
+> prompt editable in the browser. It is much faster to iterate in, and it
+> cannot produce the thing this document's exit criteria need: a blind rating.
+> Knowing which model wrote a card changes how the card reads, which is why the
+> flow described below is blind and scored.
+>
+> So: use the bench to narrow the field and to find where a prompt breaks; come
+> back here to decide. The exit criteria below stand unchanged, and the
+> `LabRating` dataset is still the record. See
+> [0057](0057_%5B_%5D_REVIEW_BENCH_A_WEB_UI_FOR_COMPARING_REVIEWS.md).
+
 ## Problem Statement
 
 [0039](0039_%5B_%5D_WEEKLY_REVIEW_WRITER_STACK.md) fixed the architecture. Now

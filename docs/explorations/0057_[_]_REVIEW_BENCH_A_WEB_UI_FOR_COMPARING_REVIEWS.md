@@ -891,11 +891,11 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
 
 **Phase 5 — documentation**
 
-- [ ] `docs/REVIEW_LAB.md`: new section splitting the two instruments — bench
+- [x] `docs/REVIEW_LAB.md`: new section splitting the two instruments — bench
       for iteration, in-app lab for the blind shortlist decision.
-- [ ] `lab/README.md`: how to serve it, where the key goes, the cost warning,
+- [x] `lab/README.md`: how to serve it, where the key goes, the cost warning,
       and how to promote a dataset into `Fixtures/`.
-- [ ] Note in 0040 that the bench exists and does not replace its exit criteria.
+- [x] Note in 0040 that the bench exists and does not replace its exit criteria.
 
 ## Validation Checklist
 
