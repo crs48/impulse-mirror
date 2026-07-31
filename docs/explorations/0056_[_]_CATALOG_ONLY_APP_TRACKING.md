@@ -43,10 +43,11 @@ surrounds it.
 | **Free** | Grandfathering. Every path that serves a custom target is keyed on `Target`, not on the registry. Nothing needs writing |
 | **Grows** | The catalog is now the ceiling. 33 entries, 6 declared query schemes |
 
-Recommended: do the deletion as scoped (Option A), alone. A hard ceiling with
-no pressure valve gives us no way to learn what it excluded, so a **missing-app
-request form is wanted — deferred to a follow-up task** (Ananta, this pass).
-The cheap version of it does not work; see Option B for why.
+Recommended: do the deletion as scoped (Option A), alone, with **no replacement
+surface of any kind** — no request form, no missing-app row, no tap-count event.
+The ceiling is deliberately silent for now; a more comprehensive solution comes
+later (Ananta, this pass). Options B through D are recorded as considered and
+declined, not as deferred work.
 
 ## Current State In The Repository
 
@@ -240,9 +241,17 @@ Two ways to unblock it, both bigger than "a few lines":
   only way to reach us. A site form additionally puts a third party between the
   user and us, which the app's "we send nothing" posture has so far avoided.
 
-Ananta wants the form. It is deferred rather than dropped, because it is a
-scoped piece of work with its own privacy-copy consequences and it does not
-block the deletion.
+**None of these ship.** Ananta, having seen the account gate and the two ways
+around it:
+
+> I don't want any of those. Just don't support custom for now. We will later
+> create a more comprehensive solution.
+
+So the ceiling is silent by choice. Every half-measure here buys a thin signal
+at the cost of a permanent surface plus, in two of three cases, an amendment to
+the published Contact copy. Better to carry the blindness openly for a release
+than to spend a row and a privacy-policy edit on a signal that cannot name an
+app.
 
 **C** contradicts the point. A gated form is still a form to maintain, minus the
 users who would have found its bugs.
@@ -257,15 +266,15 @@ stateDiagram-v2
     [*] --> Catalog: user wants an app
     Catalog --> Tracked: in the 33
     Catalog --> Blocked: not in the 33
-    Blocked --> [*]: this branch, silent
-    Blocked --> Requested: follow-up, request form
-    Requested --> CatalogGrows: we add it in a release
+    Blocked --> [*]: this branch, silent by choice
+    Blocked --> Later: a comprehensive solution, unscoped
+    Later --> CatalogGrows: someday
     CatalogGrows --> Tracked
 ```
 
 ## Recommendation
 
-**Ship Option A alone. Take the missing-app form as a follow-up.**
+**Ship Option A alone, with nothing in its place.**
 
 The form goes: it asks users to know a URL scheme we cannot validate for them,
 to type an SF Symbol name from memory, and to verify the result by leaving the
@@ -273,16 +282,17 @@ app. Every one of those is a place to fail silently, and the whole surface
 exists to serve the tail of a 33-app catalog. Deleting it makes tracking an app
 exactly one tap, always.
 
-A alone does leave us blind to what the ceiling excludes, and the fix is a
-request form — but the cheap version of it (Option B, a prefilled GitHub issue)
-gates ordinary users behind an account, and the versions that don't need one
-carry privacy-copy changes of their own. That is a follow-up task with its own
-scope, not a rider on this branch. Nothing in A forecloses it: the row it would
-occupy is the one the delete vacates.
+A alone leaves us blind to what the ceiling excludes, and that is accepted. The
+half-measures that would restore a signal each cost a permanent surface, and the
+two that work without a GitHub account also cost an amendment to the published
+Contact copy. None is worth it for a signal that, in the cheapest case, cannot
+even name the app. The blindness gets carried openly until the comprehensive
+solution exists. Nothing here forecloses it: the row it would occupy is the one
+the delete vacates, and the intent lives in a code comment there plus this doc.
 
 Explicitly **not** doing: purging grandfathered targets, touching macOS,
-touching sites, or reducing `SchemeRegistry` (the opposite — see the checklist's
-catalog item).
+touching sites, adding any replacement surface, or reducing `SchemeRegistry`
+(the opposite — see the checklist's catalog item).
 
 ## Example Code
 
@@ -310,30 +320,27 @@ targets yet" the same way the deleted line was:
 `showingAdd`, no `pendingSetup`, no `onDismiss` staging — `setupTarget` alone,
 set directly by `open(_:)`.
 
-**For the follow-up, not this branch:** the request row would sit in the section
-the add button vacates, and its copy has to say the quiet part rather than imply
-the app becomes trackable now.
+**The only thing left where the button was** is a comment, so the silence reads
+as a decision rather than an oversight:
 
 ```swift
-// Deferred to the missing-app request task. Destination TBD: a published
-// mailto:, or a form on the site. Not a GitHub issue, which walls ordinary
-// users behind an account.
-Section {
-    Button { /* request destination */ } label: {
-        Label("Missing an app?", systemImage: "envelope")
-    }
-} footer: {
-    Text("We add apps to this list in updates. Tell us which one you want and we will look at it. You cannot track it yet.")
-}
+// 0056 — the "Add a custom app" form lived here. Tracking is the shipped
+// catalog only now, which means an app we do not ship cannot be tracked and
+// we get no signal about which one the user wanted. That is deliberate for
+// this release: a request row (GitHub issue, mailto, site form) was weighed
+// and declined, since each buys a thin signal for a permanent surface and,
+// in two cases, an amendment to the published Contact copy. A more
+// comprehensive answer comes later.
 ```
 
 ## Risks And Open Questions
 
-- **Deferred, decided: the missing-app request form.** Ananta wants it; it is
-  its own task. The open question it inherits is the destination — a published
-  email behind a `mailto:`, or a form on the site — and both answers require
-  amending the Contact sections of `privacy.md` and `terms.md`, which today name
-  GitHub issues as the only channel. Until it ships, the ceiling is silent.
+- **Accepted, not deferred: we will not know which apps are missing.** No
+  request form, no tap-count, no signal at all until the comprehensive solution
+  lands. The risk is real and one-directional: a user whose app is not in the 33
+  hits a dead end, and the only trace is a support message they may never send.
+  Recorded here and in a code comment where the button was, so the next person
+  finds a decision instead of a gap.
 - **A grandfathered custom app with a broken scheme is now unfixable.** The
   form was the only place `urlScheme` could be edited. A user whose scheme
   drifted keeps reflecting (the reflection never needed the scheme) but loses
@@ -364,6 +371,7 @@ Section {
 - [ ] Delete `SelfOpen` in full ([`SilentOpen.swift:32-47`](../../AttentionMirror/Core/SilentOpen.swift:32)) and its `consumeIfActive()` call at `SilentOpen.record` (:14-16).
 - [ ] Add the `selfOpen` `StampWindow` namespace keys to [`LegacyCleanup.run()`](../../AttentionMirror/Core/LegacyCleanup.swift) so its defaults do not linger.
 - [ ] Update the doc comment on `AppCode` ([`ResearchPayload.swift:19-23`](../../AttentionMirror/Core/ResearchPayload.swift:19)) to record why `.other` stays live post-0056: grandfathered targets, macOS bundle-id targets, deleted targets.
+- [ ] Leave the Example Code comment where the "Add a custom app" section was, recording that no replacement surface is intended for this release.
 - [ ] Keep `TrackedAppsView.rows` step 2 (:134-139) and comment it as the grandfathering clause, naming 0056 so it is not read as an accident.
 - [ ] Update `TrackedAppsView`'s header comment (:11-12), which points at `AddTargetView` for "anything else."
 - [ ] Update `OnboardingFlow.PickAppStep`'s header comment (:154-156), which says "pick from the known list or add a custom app."
