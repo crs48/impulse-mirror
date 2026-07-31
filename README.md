@@ -62,8 +62,9 @@ are globally unique per Apple team and **can't be shared** between two individua
 Developer accounts, so each developer signs with their own. `scripts/gen.sh`
 prints which identity it is about to use, so you always know where you stand.
 
-**Shipping developer (Ananta):** the committed defaults are already yours —
-nothing to configure. Just `./scripts/gen.sh`.
+**Shipping developer (Chris):** the committed defaults are already yours —
+nothing to configure. Just `./scripts/gen.sh`. (A local file is still worth
+keeping for the optional telemetry keys; those never go in git.)
 
 **Everyone else — one-time setup:**
 
@@ -73,9 +74,13 @@ $EDITOR Signing.local.xcconfig    # set DEVELOPMENT_TEAM / BUNDLE_ID_PREFIX / AP
 ./scripts/gen.sh                  # confirms it now signs as YOUR team
 ```
 
+The example file ships with **Ananta's** three values already filled in, so for
+her the copy is the whole setup. Anyone else replaces them with their own.
+
 - **`DEVELOPMENT_TEAM`** — your 10-char Team ID (Xcode ▸ Settings ▸ Accounts).
 - **`BUNDLE_ID_PREFIX`** — your own reverse-domain prefix (e.g.
-  `com.you.attentionmirror`); it can't be `com.attentionmirror` (that's Ananta's).
+  `com.you.attentionmirror`); it can't be `app.attentionmirror` (that's Chris's,
+  the ship identity) or `com.attentionmirror` (Ananta's).
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
   Capabilities** with automatic signing usually creates it on **Try Again**; if
   not, register it at developer.apple.com ▸ Identifiers ▸ **App Groups**, then
@@ -192,7 +197,7 @@ stream's methodology and publication gate are in
 over one subsystem, one category per seam:
 
 ```bash
-log stream --predicate 'subsystem BEGINSWITH "com.attentionmirror"' --style compact
+log stream --predicate 'subsystem BEGINSWITH "app.attentionmirror"' --style compact
 ```
 
 Interpolated values default to **private** in `os.Logger` — so forgetting an

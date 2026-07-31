@@ -117,8 +117,8 @@ start_desk() {
 		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
 		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
 		APPLE_ENVIRONMENT=Sandbox \
-		BUNDLE_ID=com.attentionmirror.app \
-		PRODUCT_ID=com.attentionmirror.app.pro.monthly \
+		BUNDLE_ID=app.attentionmirror.app \
+		PRODUCT_ID=app.attentionmirror.app.pro.monthly \
 		REVIEW_MODEL=fake/model \
 		INTERNAL_TOKEN=verify-internal \
 		npx tsx src/index.ts >>"$LOGS/desk.log" 2>&1) &

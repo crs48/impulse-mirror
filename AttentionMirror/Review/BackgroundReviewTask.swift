@@ -21,8 +21,8 @@ enum BackgroundReviewTask {
     /// call; `refresh` is a cheap ~30s second chance. Both must appear in
     /// `BGTaskSchedulerPermittedIdentifiers` (see project.yml) or `submit`
     /// throws `notPermitted`.
-    static let processingId = "com.attentionmirror.review.weekly.processing"
-    static let refreshId = "com.attentionmirror.review.weekly.refresh"
+    static let processingId = "app.attentionmirror.review.weekly.processing"
+    static let refreshId = "app.attentionmirror.review.weekly.refresh"
 
     /// Register the launch handlers. **Must** run before the app finishes
     /// launching — so from `AttentionMirrorApp.init()`, not a `.task`.

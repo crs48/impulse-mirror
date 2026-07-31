@@ -1,5 +1,17 @@
 # Per-Developer Signing Without A Shared Team
 
+> **Update, July 2026 — the roles are flipped, the mechanism is unchanged.**
+> Everything below still describes how signing works; only *whose values are
+> committed* changed. The ship identity is now **Chris** — team `K35FK5NBZB`,
+> bundle prefix **`app.attentionmirror`** (so the app is
+> `app.attentionmirror.app`), App Group `group.app.attentionmirror` — and those
+> are the committed defaults in `Signing.xcconfig`. **Ananta** is now the one
+> who copies `Signing.local.xcconfig.example` (which ships with her team
+> `3FKX973QVA`, prefix `com.attentionmirror`, group
+> `group.com.attentionmirror.app` already filled in) and runs `scripts/gen.sh`.
+> Read every "Ananta"/"Chris" below as the *role* — shipping vs. overriding —
+> not the person.
+
 ## Problem Statement
 
 Two people collaborate on Attention Mirror. Each has an **independent,
