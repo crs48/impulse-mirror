@@ -12,6 +12,16 @@ final class AppDatabase {
     private init() {
         let schema = Schema(versionedSchema: SchemaV2.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        // The store lands in the App Group container (CoreData's default
+        // directory follows the app-groups entitlement), and a *fresh* group
+        // container has no `Library/Application Support` yet. SwiftData does
+        // recover — but only after several hundred lines of CoreData stat/statfs
+        // errors walking the path to the volume root, which reads like a crash
+        // in a first-launch log and buries anything real. Creating the directory
+        // first is the whole fix; it is a no-op once it exists.
+        try? FileManager.default.createDirectory(
+            at: config.url.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         do {
             // 0054 — a real migration plan at last: a pre-0054 (V1) store
             // migrates in place instead of being wiped. Every future model
