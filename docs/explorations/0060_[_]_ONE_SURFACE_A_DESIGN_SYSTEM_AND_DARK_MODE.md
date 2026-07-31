@@ -809,9 +809,9 @@ ActionStack {
 
 **Phase 3 — mirror screen**
 
-- [ ] Rebuild `MirrorView.content` on `Card` + `SectionLabel` + `StatHeadline`
-- [ ] Decide and apply one chart idiom (see open questions)
-- [ ] Keep the lock screen path (`AppLock`) and its no-auto-auth rule intact
+- [x] Rebuild `MirrorView.content` on `Card` + `SectionLabel` + `StatHeadline`
+- [x] Decide and apply one chart idiom (see open questions)
+- [x] Keep the lock screen path (`AppLock`) and its no-auto-auth rule intact
 
 **Phase 4 — utility screens inherit, not re-skin**
 
