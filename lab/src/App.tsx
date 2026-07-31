@@ -13,6 +13,7 @@ import { manifestFor } from "@/core/composer.ts";
 import { previewDocument } from "@/core/document.ts";
 import { WeeklyDigestSchema } from "@/core/schemas.ts";
 import { FeedView, MatrixView, SlotStackView } from "@/components/feed/Feed.tsx";
+import { BaselineBar } from "@/components/feed/BaselineBar.tsx";
 import { Rail } from "@/components/rail/Rail.tsx";
 import { Studio } from "@/components/studio/Studio.tsx";
 import { Badge, Button, Muted, Select, ToggleGroup } from "@/components/ui/primitives.tsx";
@@ -117,6 +118,7 @@ export function App() {
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 overflow-hidden p-3.5">
           {booted ? <Preview /> : <Muted>reading prompts and fixtures…</Muted>}
           <FloorNote />
+          <BaselineBar />
           <Views />
         </main>
       </div>

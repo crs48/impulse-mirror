@@ -11,6 +11,7 @@
 > | Data | the 18 fixtures **plus** generated, hand-edited, or imported weeks | the 18 fixtures |
 > | Prompt | any file in `Prompts/`, editable in the browser | bundled at build time |
 > | Loop | edit a file, reload the page | xcodegen, rebuild, boot a simulator |
+> | Also does | run baselines (did v11 beat v10?) and experiment mode (tuning the composer's own gates) | — |
 > | Records | nothing (export a run if you want it) | `LabRating`, which is the dataset the decision rests on |
 >
 > Use the bench to find the two or three candidates. Use the blind lab to

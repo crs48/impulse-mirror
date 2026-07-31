@@ -16,7 +16,8 @@ import {
 } from "../src/core/digest.ts";
 import { generateDataset, generateRows, rng } from "../src/core/generate.ts";
 import { APP_TUNING, isExperiment } from "../src/core/types.ts";
-import type { Tuning, WeeklyDigest, WeeklyReview } from "../src/core/types.ts";
+import { diffCells } from "../src/run/baseline.ts";
+import type { Cell, Tuning, WeeklyDigest, WeeklyReview } from "../src/core/types.ts";
 
 const digest: WeeklyDigest = {
   weekEnding: "2026-07-19",
@@ -361,5 +362,57 @@ describe("the generator", () => {
     expect(counted).toBe(generated.rows.length);
     expect(built.hourHistogram.reduce((a, b) => a + b, 0)).toBe(generated.rows.length);
     expect(built.reachLog).toHaveLength(generated.rows.length);
+  });
+});
+
+describe("run baselines", () => {
+  const cell = (over: Partial<Cell>): Cell => ({
+    id: "c", runId: "r", datasetId: "d", datasetName: "week", modelId: "a/b",
+    promptVersion: "v10", temperature: 0.6, round: 1, deckMode: true,
+    experiment: false, status: { kind: "queued" }, ...over,
+  });
+  const usage = {
+    promptTokens: 1, completionTokens: 1, reasoningTokens: null,
+    costUSD: 0.002, costWasReported: true, latencyMs: 100,
+  };
+  const deck = { weekEnding: "2026-07-19", manifest: [], copy: [],
+    archetype: "The Regular" as const };
+  const lint = { emDash: false, bannedPhrase: null, overLong: false,
+    strayNumbers: [], overLongSlots: [], shameWord: null };
+
+  test("a deck that used to build and now does not is ranked first", () => {
+    const before = [
+      cell({ modelId: "a/ok", status: { kind: "complete", deck, lint, usage } }),
+      cell({ modelId: "b/was-fine", status: { kind: "complete", deck, lint, usage } }),
+    ];
+    const after = [
+      cell({ modelId: "a/ok", status: { kind: "complete", deck, lint, usage } }),
+      cell({ modelId: "b/was-fine",
+        status: { kind: "incomplete", missing: ["ownWords"], lint, usage } }),
+    ];
+    const diffs = diffCells(before, after);
+    expect(diffs[0]?.modelId).toBe("b/was-fine");
+    expect(diffs[0]?.verdict).toBe("now failing");
+  });
+
+  test("a changed card slot is reported per slot", () => {
+    const withCopy = (caption: string) => cell({
+      review: { headline: "h", changed: [], steady: [], noticing: "n",
+        cards: [{ kind: "essay", title: "t", caption }] },
+      status: { kind: "complete", deck, lint, usage },
+    });
+    const diffs = diffCells([withCopy("before")], [withCopy("after")]);
+    const slot = diffs[0]?.slots.find((s) => s.kind === "essay");
+    expect(slot?.changed).toBe(true);
+    expect(slot?.before).toContain("before");
+    expect(slot?.after).toContain("after");
+  });
+
+  test("identical runs report no change at all", () => {
+    const same = [cell({ status: { kind: "complete", deck, lint, usage } })];
+    const diffs = diffCells(same, same);
+    expect(diffs[0]?.verdict).toBe("unchanged");
+    expect(diffs[0]?.slots.every((s) => !s.changed)).toBe(true);
+    expect(diffs[0]?.costDeltaUSD).toBe(0);
   });
 });

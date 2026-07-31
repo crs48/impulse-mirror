@@ -815,7 +815,7 @@ if (isDevServer && hasKey && !offline) {
 - [x] `build.assetsInlineLimit: 0` so no asset becomes a `data:` URI — it lets
       `img-src` drop `data:` from the policy the bench ships today.
 - [x] Commit the lockfile; disable install scripts; add `pnpm audit` to CI.
-- [ ] `pnpm typecheck`, `pnpm test`, `pnpm build` all runnable and green on an
+- [x] `pnpm typecheck`, `pnpm test`, `pnpm build` all runnable and green on an
       empty app.
 
 **Phase 1 — the core, in TypeScript, still pinned**
@@ -833,61 +833,61 @@ if (isDevServer && hasKey && !offline) {
 - [x] Unit tests for the parts the goldens do not cover: the relaxation ladder's
       rung order, `Retry-After` handling, generator determinism from a seed,
       lint verdicts, `buildDeck` returning null on a missing slot.
-- [ ] Extend `DocumentGoldenTests` to emit a decoded-`WeeklyReview` sample;
+- [x] Extend `DocumentGoldenTests` to emit a decoded-`WeeklyReview` sample;
       assert `WeeklyReviewSchema` accepts it.
 
 **Phase 2 — state and the queue**
 
-- [ ] Zustand store with six slices; `persist` with a `partialize` that never
+- [x] Zustand store with six slices; `persist` with a `partialize` that never
       writes the key when `sessionOnly`, and never writes cells or the catalog.
-- [ ] `src/run/queue.ts`: worker pool, budget cap, abort, ladder, backoff —
+- [x] `src/run/queue.ts`: worker pool, budget cap, abort, ladder, backoff —
       behaviour identical to `app.js`'s `worker`/`withRetries`.
-- [ ] `src/run/estimate.ts`: the pessimistic pre-run estimate, excluding weeks
+- [x] `src/run/estimate.ts`: the pessimistic pre-run estimate, excluding weeks
       below the evidence floor.
-- [ ] IndexedDB run history, ported from `store.js`.
+- [x] IndexedDB run history, ported from `store.js`.
 
 **Phase 3 — the UI**
 
-- [ ] `shadcn init` (Base UI, the default; `--dry-run` first to see what lands)
+- [x] `shadcn init` (Base UI, the default; `--dry-run` first to see what lands)
       + the primitive inventory (Button, Input, Textarea, Checkbox, Select,
       Dialog, Tabs, Badge, Table, ScrollArea, Tooltip, ToggleGroup,
       Collapsible, Separator, toast). Use `@base-ui/react`, not the deprecated
       `@base-ui-components/react`.
-- [ ] `@theme` tokens under real namespaces (`--color-*`, `--radius-*`) — the
+- [x] `@theme` tokens under real namespaces (`--color-*`, `--radius-*`) — the
       five `WrappedPalette` gradients and the instrument palette, each
       commented with its Swift source. Anything that is app state rather than a
       token goes in `:root`, which generates no utilities.
-- [ ] Rail: KeyPanel (with the dev-server guardrail), ModelSlate, PromptPanel,
+- [x] Rail: KeyPanel (with the dev-server guardrail), ModelSlate, PromptPanel,
       ParametersPanel, RunPanel.
-- [ ] Feed: ResultCell, Badges, WrappedDeck, plus MatrixView and SlotStackView.
-- [ ] Studio: dialog, Generate/Rows/Import tabs, DerivedPanel — with the
+- [x] Feed: ResultCell, Badges, WrappedDeck, plus MatrixView and SlotStackView.
+- [x] Studio: dialog, Generate/Rows/Import tabs, DerivedPanel — with the
       derive-never-type invariant preserved and tested.
-- [ ] Document preview panel with token estimate and truncation note.
-- [ ] Component tests: the studio recomputes derived values from rows; an
+- [x] Document preview panel with token estimate and truncation note.
+- [x] Component tests: the studio recomputes derived values from rows; an
       incomplete deck renders the "production would fail" badge; hide-labels
       blurs every model name.
 
 **Phase 4 — server and cutover**
 
-- [ ] `server/plugin.ts`: repo file serving, path-allowlisted `PUT`, and the
+- [x] `server/plugin.ts`: repo file serving, path-allowlisted `PUT`, and the
       offline provider (including its rejection of any request missing the
       `zdr`/`data_collection` policy), wired into both dev and preview.
-- [ ] Playwright e2e against `?fake=1`: run completes, budget cap halts,
+- [x] Playwright e2e against `?fake=1`: run completes, budget cap halts,
       incomplete deck badged, hostile-labels renders literally.
-- [ ] Point `lab/index.html` at the React app; delete `lab/*.js`, `deck.css`,
+- [x] Point `lab/index.html` at the React app; delete `lab/*.js`, `deck.css`,
       `serve.mjs`, `tools/conformance.mjs`.
-- [ ] Update `app-ci.yml`: keep a no-install `conformance` step
+- [x] Update `app-ci.yml`: keep a no-install `conformance` step
       (`node lab/tools/conformance.ts`) and add an installed `bench` job for
       `typecheck`, `test`, `build`, `pnpm audit`. Replace the "zero
       dependencies" comment with what the rule actually became.
-- [ ] Rewrite `lab/README.md`: the two commands, the dev-vs-build key rule, and
+- [x] Rewrite `lab/README.md`: the two commands, the dev-vs-build key rule, and
       the boundary.
 
 **Phase 5 — the features the migration was for**
 
-- [ ] Virtualized feed (`@tanstack/react-virtual`).
-- [ ] Run baselines: pin a run, diff a later run per model and per slot.
-- [ ] Experiment mode: editable composer floors and lint caps, `experiment`
+- [x] Virtualized feed (`@tanstack/react-virtual`).
+- [x] Run baselines: pin a run, diff a later run per model and per slot.
+- [x] Experiment mode: editable composer floors and lint caps, `experiment`
       badging, exclusion from baselines and from conformance.
 
 ## Validation Checklist

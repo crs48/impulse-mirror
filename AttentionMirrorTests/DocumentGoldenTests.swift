@@ -128,6 +128,32 @@ final class DocumentGoldenTests: XCTestCase {
         }
     }
 
+    /// A decoded `WeeklyReview`, written for the bench's zod schema to check
+    /// itself against (0058).
+    ///
+    /// The document golden pins what we SEND. Nothing pinned what comes BACK,
+    /// so a Swift-side change to `reviewSchema` — a renamed field, a new card
+    /// kind — would break the bench's parser at runtime with no test failing
+    /// first. This is the smallest artefact that closes that: one review with
+    /// every field populated, including one card per kind.
+    func testDecodedReviewGoldenIsCurrent() throws {
+        let review = WeeklyReview(
+            headline: "A week of quick reaches.",
+            changed: ["Instagram: more than last week."],
+            steady: ["Reddit: about the same."],
+            noticing: "You keep saying it will be quick.",
+            cards: CardKind.allCases.map {
+                CardCopy(kind: $0.rawValue, title: "A title",
+                         caption: "A caption that stays inside its cap.")
+            },
+            archetype: Archetype.midnightScroller.rawValue)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let json = String(decoding: try encoder.encode(review), as: UTF8.self) + "\n"
+        try compare(json, against: "decoded-review.json", label: "decoded review")
+    }
+
     // MARK: - Plumbing
 
     private func compare(_ produced: String, against file: String,
