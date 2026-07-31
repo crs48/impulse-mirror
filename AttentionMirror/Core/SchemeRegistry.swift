@@ -3,8 +3,8 @@ import Foundation
 /// Built-in URL schemes for common target apps, used to deep-link the user
 /// back after they choose to proceed (0001).
 ///
-/// Since 0056 this list is also the **ceiling**: the custom-app form is gone, so an
-/// app that is not here cannot be tracked at all (targets a pre-0056 build created
+/// Since 0059 this list is also the **ceiling**: the custom-app form is gone, so an
+/// app that is not here cannot be tracked at all (targets a pre-0059 build created
 /// are grandfathered, but no new ones can be made). Adding an app is a code change,
 /// and a scheme that drifts is our bug rather than the user's workaround.
 enum SchemeRegistry {
@@ -37,7 +37,7 @@ enum SchemeRegistry {
     /// back after they choose to proceed (0001) — a metadata head-start only (0031).
     /// These aren't published by Apple and can drift between app versions — `openURL`
     /// just no-ops if a scheme is wrong, so they're worth re-verifying occasionally.
-    /// An app not listed here cannot be tracked at all since 0056.
+    /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
         Entry(name: "Instagram", scheme: "instagram://",   symbol: "camera", category: .social),

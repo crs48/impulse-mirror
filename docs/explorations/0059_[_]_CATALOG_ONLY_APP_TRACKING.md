@@ -307,7 +307,7 @@ targets yet" the same way the deleted line was:
                     urlScheme: row.scheme,
                     sfSymbol: row.symbol,
                     sortOrder: targets.count)
-    // 0056 — the funnel's key step, previously fired only from the deleted
+    // 0059 — the funnel's key step, previously fired only from the deleted
     // custom-app form. Counted before the insert, and the event carries no
     // app name (see AnalyticsEvent).
     let isFirst = targets.isEmpty
@@ -324,7 +324,7 @@ set directly by `open(_:)`.
 as a decision rather than an oversight:
 
 ```swift
-// 0056 — the "Add a custom app" form lived here. Tracking is the shipped
+// 0059 — the "Add a custom app" form lived here. Tracking is the shipped
 // catalog only now, which means an app we do not ship cannot be tracked and
 // we get no signal about which one the user wanted. That is deliberate for
 // this release: a request row (GitHub issue, mailto, site form) was weighed
@@ -370,9 +370,9 @@ as a decision rather than an oversight:
 - [x] Delete `SchemeRegistry.suggestScheme(forName:)` ([:87-94](../../AttentionMirror/Core/SchemeRegistry.swift:87)) and fix the enum's header comment, which still says users may enter a custom scheme.
 - [x] Delete `SelfOpen` in full ([`SilentOpen.swift:32-47`](../../AttentionMirror/Core/SilentOpen.swift:32)) and its `consumeIfActive()` call at `SilentOpen.record` (:14-16).
 - [x] Add the `selfOpen` `StampWindow` namespace keys to [`LegacyCleanup.run()`](../../AttentionMirror/Core/LegacyCleanup.swift) so its defaults do not linger.
-- [x] Update the doc comment on `AppCode` ([`ResearchPayload.swift:19-23`](../../AttentionMirror/Core/ResearchPayload.swift:19)) to record why `.other` stays live post-0056: grandfathered targets, macOS bundle-id targets, deleted targets.
+- [x] Update the doc comment on `AppCode` ([`ResearchPayload.swift:19-23`](../../AttentionMirror/Core/ResearchPayload.swift:19)) to record why `.other` stays live post-0059: grandfathered targets, macOS bundle-id targets, deleted targets.
 - [x] Leave the Example Code comment where the "Add a custom app" section was, recording that no replacement surface is intended for this release.
-- [x] Keep `TrackedAppsView.rows` step 2 (:134-139) and comment it as the grandfathering clause, naming 0056 so it is not read as an accident.
+- [x] Keep `TrackedAppsView.rows` step 2 (:134-139) and comment it as the grandfathering clause, naming 0059 so it is not read as an accident.
 - [x] Update `TrackedAppsView`'s header comment (:11-12), which points at `AddTargetView` for "anything else."
 - [x] Update `OnboardingFlow.PickAppStep`'s header comment (:154-156), which says "pick from the known list or add a custom app."
 - [x] Supersession notes: [0031](0031_%5Bx%5D_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md) items 5 and 6 (the custom-app helpers), and [0016](0016_%5B_%5D_CONFIGURABLE_TRACKED_APPS_AND_STATISTICS.md) items 5 and 6 (scheme-less apps, "Other → add").

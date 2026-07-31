@@ -18,10 +18,10 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case tinder, hinge, bumble
     /// Anything not on the shipped list. **Never a display name.**
     ///
-    /// 0056 deleted the iOS custom-app form, so no iOS surface can mint a new
+    /// 0059 deleted the iOS custom-app form, so no iOS surface can mint a new
     /// off-registry name any more. This case and the collapse below are still
     /// **live**, and a remnant sweep must not read them as dead: targets a
-    /// pre-0056 build created are grandfathered and still contribute, macOS
+    /// pre-0059 build created are grandfathered and still contribute, macOS
     /// tracks by bundle id with arbitrary display names (0034), and a deleted
     /// target reaches `init` as `nil`.
     case other

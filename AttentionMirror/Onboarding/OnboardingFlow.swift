@@ -152,7 +152,7 @@ private struct DemoStep: View {
 }
 
 /// Connect the first app — the *same* add-app flow used later (0031): pick from the
-/// shipped catalog, which since 0056 is the only way to track an app. We create its
+/// shipped catalog, which since 0059 is the only way to track an app. We create its
 /// `Target`, regenerate the per-app actions, and hand it back so the setup step can
 /// teach + test it.
 private struct PickAppStep: View {
@@ -184,7 +184,7 @@ private struct PickAppStep: View {
                         }
                     }
                 }
-                // 0056 — an "Add a custom app" row lived here. The catalog above is the
+                // 0059 — an "Add a custom app" row lived here. The catalog above is the
                 // whole offer now; see TrackedAppsView for why nothing replaced it.
             }
             .compatInsetGroupedListStyle()
@@ -202,7 +202,7 @@ private struct PickAppStep: View {
         }
         let target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, sortOrder: targets.count)
-        // 0056 — the funnel's key step, moved here from the deleted custom-app form.
+        // 0059 — the funnel's key step, moved here from the deleted custom-app form.
         // Read before the insert, sent after the save. The event carries no app name
         // — see AnalyticsEvent.
         let isFirst = targets.isEmpty

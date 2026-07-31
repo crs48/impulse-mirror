@@ -9,7 +9,7 @@
 > Shortcuts automation + in-app chooser (0013); do _not_ go to per-app
 > automations.**
 >
-> **Superseded in part by [0056](0056_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
+> **Superseded in part by [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
 > 2026).** Two recommendations here are void. Item 5 (scheme-less apps: "I don't
 > know it / it has none — track anyway") described `AddTargetView`, which is
 > deleted; the optional-scheme *model* change it asked for survives, since the

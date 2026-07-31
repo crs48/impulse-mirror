@@ -10,7 +10,7 @@
 > "automatic which-app" mechanisms; both fallbacks are designed so the feature ships
 > either way.
 >
-> **Superseded in part by [0056](0056_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
+> **Superseded in part by [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) (July
 > 2026).** Recommendation 5 — the custom-app helpers (scheme discovery, test-return,
 > allow no scheme) — is gone with the form that hosted them, and so is this doc's
 > central claim that "the list no longer gates capability." It does gate it again:

@@ -11,7 +11,7 @@ import SwiftData
 enum SilentOpen {
     @MainActor
     static func record(_ reason: InterceptionGate.Reason, targetId: UUID?, surface: String) {
-        // 0056 — a `SelfOpen` guard sat here, swallowing the one automation fire that
+        // 0059 — a `SelfOpen` guard sat here, swallowing the one automation fire that
         // the custom-app form's "Test return" button provoked. That button was the
         // only thing in the app that ever launched another app on purpose, so with it
         // gone the guard had no producer and went with it.

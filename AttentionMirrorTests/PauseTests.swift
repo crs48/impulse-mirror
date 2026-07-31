@@ -155,7 +155,7 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(phrase.contains("tomorrow"))
     }
 
-    // 0056 — `testSelfOpenIsOneShot` sat here, guarding the one-shot window that the
+    // 0059 — `testSelfOpenIsOneShot` sat here, guarding the one-shot window that the
     // custom-app form's "Test return" armed. Its subject is deleted, and a test that
     // outlives its production code defends the remnant rather than the behaviour.
 

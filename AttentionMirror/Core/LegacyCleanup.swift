@@ -2,7 +2,7 @@ import Foundation
 
 /// One launch-time sweep of leftovers the store migration cannot reach (0054):
 /// the deleted check-in feature's settings keys, the two singular defaults keys
-/// 0055 replaced with lists, `SelfOpen`'s window (0056), stale tmp
+/// 0055 replaced with lists, `SelfOpen`'s window (0059), stale tmp
 /// export/diagnostics files, and journal audio stranded by a crash mid-recording.
 /// Cheap, idempotent, safe to run on every launch.
 @MainActor
@@ -16,7 +16,7 @@ enum LegacyCleanup {
                     // read across by `carryForwardSingularKeys` first.
                     "wrapped.lastConsideredWeek",
                     "research.lastContributedWeek",
-                    // 0056 — `SelfOpen`'s one-shot window, armed only by the deleted
+                    // 0059 — `SelfOpen`'s one-shot window, armed only by the deleted
                     // custom-app form's "Test return". `mark()` stamped the shared
                     // any-key and nothing else, so this is the whole namespace.
                     "selfOpen.lastAny"] {

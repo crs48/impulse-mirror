@@ -9,7 +9,7 @@ import SwiftData
 /// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
 /// just drops from the mirror and its generated action goes away; re-tracking restores
 /// it. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
-/// nothing else (0056) — plus whatever custom targets a pre-0056 build already created,
+/// nothing else (0059) — plus whatever custom targets a pre-0059 build already created,
 /// which are grandfathered (see `rows`).
 ///
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
@@ -46,7 +46,7 @@ struct TrackedAppsView: View {
                 Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
             }
 
-            // 0056 — the "Add a custom app" form lived here. Tracking is the shipped
+            // 0059 — the "Add a custom app" form lived here. Tracking is the shipped
             // catalog only now, which means an app we do not ship cannot be tracked and
             // we get no signal about which one the user wanted. That is deliberate for
             // this release: a request row (GitHub issue, mailto, site form) was weighed
@@ -99,8 +99,8 @@ struct TrackedAppsView: View {
 
     // MARK: Rows
 
-    /// A unified, stable row: every known app plus any custom targets a pre-0056 build
-    /// created. That second group is the **grandfathering clause** (0056), not an
+    /// A unified, stable row: every known app plus any custom targets a pre-0059 build
+    /// created. That second group is the **grandfathering clause** (0059), not an
     /// oversight: the form that made them is gone, but the apps themselves are the
     /// user's, with the user's reflections attached, so they keep their row, their
     /// history, and their automation.
@@ -128,7 +128,7 @@ struct TrackedAppsView: View {
             result.append(Row(id: scheme, name: entry.name, symbol: entry.symbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
-        // 2) Grandfathered custom targets not represented by a known entry (0056).
+        // 2) Grandfathered custom targets not represented by a known entry (0059).
         for t in targets where !seen.contains(t.urlScheme) {
             result.append(Row(id: t.urlScheme.isEmpty ? t.id.uuidString : t.urlScheme,
                               name: t.displayName, symbol: t.sfSymbol,
@@ -140,7 +140,7 @@ struct TrackedAppsView: View {
     /// Tap: track the app if needed, then route into its setup card — tracking must
     /// lead into setup, not just flip a checkmark (0031).
     private func open(_ row: Row) {
-        // 0056 — the onboarding funnel's key step. This lived in the deleted custom-app
+        // 0059 — the onboarding funnel's key step. This lived in the deleted custom-app
         // form, which meant it only ever fired for the rare user whose *first* app was
         // a custom one. Read before the insert, and sent only once the save succeeds:
         // a conversion we report but did not persist is worse than one we miss. The
