@@ -840,13 +840,13 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
 - [x] Add `AttentionMirrorTests/DocumentGoldenTests.swift`: writes/asserts
       `lab/goldens/<fixture>.md` for all 18 fixtures plus
       `lab/goldens/request-body.json`.
-- [ ] Port `digest.js` (rows → digest, `allNumerals`, `evidenceFloor`,
+- [x] Port `digest.js` (rows → digest, `allNumerals`, `evidenceFloor`,
       `loggedAnswers`), `composer.js` (manifest, `dominantHour`, archetype),
       `document.js` (render).
-- [ ] Port `openrouter.js`: catalog, `requestBody`, the relaxation ladder,
+- [x] Port `openrouter.js`: catalog, `requestBody`, the relaxation ladder,
       `usage.cost` with catalog-price fallback and the `(est)` flag, and the
       `metadata.raw` error surfacing.
-- [ ] Write `lab/tools/conformance.mjs`; make it exit non-zero on any diff.
+- [x] Write `lab/tools/conformance.mjs`; make it exit non-zero on any diff.
 - [ ] Wire the conformance job into `app-ci.yml` on `AttentionMirror/Review/**`
       and `lab/**`.
 
