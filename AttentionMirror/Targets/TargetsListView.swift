@@ -18,7 +18,7 @@ struct TargetsListView: View {
     @State private var showingSettings = false
     @State private var exportItem: ExportItem?
     @State private var path = NavigationPath()
-    // 0037 — the reflection's "see your mirror instead" routes here.
+    // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
 
     // 0035 — the observable pause source; the banner updates on its own when a pause

@@ -166,7 +166,20 @@ struct QuickReflectionView: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 14) {
+            // Secondary above primary, and the same spacing / heights / bottom inset
+            // as the footer's accessory row + action: the ink capsule lands on the
+            // exact same pixels here as "Save reflection" did on the screen before,
+            // so the primary never moves under the thumb.
+            VStack(spacing: 16) {
+                Button { seeMirror() } label: {
+                    Text("See your \(target.displayName) mirror")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Self.secondaryLabel)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                }
+                .buttonStyle(.plain)
+
                 Button { openTarget() } label: {
                     Text("Open \(target.displayName)")
                         .font(.system(size: 17, weight: .semibold))
@@ -174,15 +187,6 @@ struct QuickReflectionView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
                         .background(Capsule().fill(Self.ink))
-                }
-                .buttonStyle(.plain)
-
-                Button { seeMirror() } label: {
-                    Text("or see your mirror instead")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Self.secondaryLabel)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
                 }
                 .buttonStyle(.plain)
             }
@@ -486,7 +490,7 @@ struct QuickReflectionView: View {
         finish()
     }
 
-    /// "See your mirror instead": don't open the app — land on *this* app's mirror.
+    /// "See your … mirror": don't open the app — land on *this* app's mirror.
     /// Route first, then close; the home screen pushes the mirror once the cover drops.
     private func seeMirror() {
         MirrorRouter.shared.show(target.id)
