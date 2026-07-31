@@ -835,9 +835,9 @@ No CDN, no fonts, no analytics, no third-party script anywhere near the key.
 
 **Phase 1 — fidelity (lands with its own tests)**
 
-- [ ] Extract `OpenRouterClient.requestBody(...)` out of `generate` (no
+- [x] Extract `OpenRouterClient.requestBody(...)` out of `generate` (no
       behaviour change) so it can be serialized by a test.
-- [ ] Add `AttentionMirrorTests/DocumentGoldenTests.swift`: writes/asserts
+- [x] Add `AttentionMirrorTests/DocumentGoldenTests.swift`: writes/asserts
       `lab/goldens/<fixture>.md` for all 18 fixtures plus
       `lab/goldens/request-body.json`.
 - [ ] Port `digest.js` (rows → digest, `allNumerals`, `evidenceFloor`,
