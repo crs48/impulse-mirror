@@ -13,6 +13,14 @@ struct Card<Content: View>: View {
                     .fill(Tokens.surfaceRaised)
             )
             .clipShape(RoundedRectangle(cornerRadius: Tokens.cardRadius, style: .continuous))
+            // Elevation, per appearance (0060 phase 5): a soft shadow under the
+            // white card by day, and nothing at night, where the lighter card
+            // tone does the separating on its own. The token carries zero
+            // opacity in dark, so this stays one expression rather than a
+            // branch on colorScheme. After the clip, or the clip eats it.
+            .shadow(color: Tokens.cardShadow,
+                    radius: Tokens.cardShadowRadius,
+                    y: Tokens.cardShadowY)
     }
 }
 

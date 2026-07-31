@@ -4,11 +4,15 @@ import SwiftUI
 /// private primitives below exist so a colour can never be spent without a
 /// meaning attached to it.
 ///
-/// Dark-readiness, not dark mode (0060 phase 0): every token dark mode will
-/// need exists here already, but each is backed by a plain light value. When
-/// the night palette is chosen (phase 5), the backings swap to light/dark
-/// pairs inside this file and nothing outside it changes. Until then, no view
-/// outside this file and WrappedPalette may name a colour literal.
+/// Every token is a light/dark pair (0060 phase 5). Views name semantics, so
+/// the whole night palette lives in this file and nothing outside it knows
+/// which appearance is showing. No view outside this file and WrappedPalette
+/// may name a colour literal.
+///
+/// The night palette's principles (from design, 2026-07-31): every dark value
+/// keeps the warm cast, never a pure black, white, or grey; sand shifts from
+/// "lit paper" to "umber shadow" rather than merely darkening; and shadows
+/// disappear, so a card separates from the ground by its lighter tone alone.
 ///
 /// The wrapped review is deliberately exempt: its five gradients are a
 /// once-a-week costume (0045), pinned to dark on purpose. Do not fold
@@ -23,34 +27,46 @@ enum Tokens {
     private static let ink900: UInt   = 0x1D1D1F   // near-black ink
     private static let ink600: UInt   = 0x3C3C43   // system label grey, pre-opacity
 
+    private static let night900: UInt = 0x171614   // warm near-black, brown-tinted
+    private static let night800: UInt = 0x211F1C   // raised card, no shadow
+    private static let umber700: UInt = 0x3B362C   // sand in shadow
+    private static let bone100: UInt  = 0xF4F1EA   // warm off-white ink
+    private static let bone300: UInt  = 0xEBE6DA   // the secondary/tertiary family
+
     // MARK: Surfaces
 
-    /// The warm paper ground every canvas screen sits on (was the intercept's
+    /// The warm ground every canvas screen sits on (was the intercept's
     /// `screenBG`).
-    static let surface       = Color(hex: paper50)
-    /// A raised card on the ground (the home mockup's floating white card).
-    static let surfaceRaised = Color(hex: paper100)
-    /// The sand chip: mic disc, check disc, letter avatars.
-    static let chip          = Color(hex: sand200)
+    static let surface       = Color(light: paper50, dark: night900)
+    /// A raised card on the ground (the home mockup's floating card).
+    static let surfaceRaised = Color(light: paper100, dark: night800)
+    /// The chip: mic disc, check disc, letter avatars. Lit paper by day,
+    /// umber shadow by night.
+    static let chip          = Color(light: sand200, dark: umber700)
 
     // MARK: Text
 
-    static let textPrimary   = Color(hex: ink900)
-    static let textSecondary = Color(hex: ink600, opacity: 0.55)
-    static let textTertiary  = Color(hex: ink600, opacity: 0.45)
-    /// Text ON the ink capsule. Not `.white`: in dark mode the capsule
-    /// inverts to bone and this becomes near-black (phase 5).
-    static let onInk         = Color(hex: paper100)
-    static let cursor        = Color(hex: ink900, opacity: 0.60)
-    /// Hairline between rows inside a raised card.
-    static let divider       = Color(hex: ink600, opacity: 0.12)
+    static let textPrimary   = Color(light: ink900, dark: bone100)
+    static let textSecondary = Color(light: ink600, dark: bone300,
+                                     lightOpacity: 0.55, darkOpacity: 0.55)
+    static let textTertiary  = Color(light: ink600, dark: bone300,
+                                     lightOpacity: 0.45, darkOpacity: 0.40)
+    /// Text ON the primary capsule. Not `.white`: the capsule is filled with
+    /// `textPrimary`, so at night it is a bone capsule and this is the ground.
+    static let onInk         = Color(light: paper100, dark: night900)
+    static let cursor        = Color(light: ink900, dark: bone100,
+                                     lightOpacity: 0.60, darkOpacity: 0.60)
+    /// Hairline between rows inside a raised card, and the dot plot's baseline.
+    static let divider       = Color(light: ink600, dark: bone300,
+                                     lightOpacity: 0.12, darkOpacity: 0.10)
 
     // MARK: Charts
 
     /// Chart marks sit on token grounds, so they use token ink, never the
     /// system `.primary`/`.secondary` (which resolve against system white).
-    static let chartPrimary  = Color(hex: ink900)
-    static let chartMuted    = Color(hex: ink600, opacity: 0.30)
+    static let chartPrimary  = Color(light: ink900, dark: bone100)
+    static let chartMuted    = Color(light: ink600, dark: bone300,
+                                     lightOpacity: 0.30, darkOpacity: 0.30)
 
     // MARK: Layout
 
@@ -71,6 +87,18 @@ enum Tokens {
     /// Where a card's hairline starts, so it clears the avatar chip
     /// (16 leading + 44 chip + 16 spacing).
     static let rowDividerInset: CGFloat = 76
+
+    // MARK: Elevation
+    //
+    // A card lifts off the ground differently in each appearance: by day a
+    // soft shadow under white, by night the lighter `surfaceRaised` tone on
+    // its own. Shadows in the dark read as grime, not lift, so there are
+    // none. `Card` is the only reader.
+
+    static let cardShadow        = Color(light: ink900, dark: night900,
+                                         lightOpacity: 0.06, darkOpacity: 0)
+    static let cardShadowRadius: CGFloat = 12
+    static let cardShadowY: CGFloat      = 4
 
     enum Space {
         static let xs: CGFloat = 4

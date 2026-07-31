@@ -715,11 +715,16 @@ ActionStack {
    default settings. Expect to re-tune, and check XXL and the accessibility
    sizes on device — the prompt block already uses `fixedSize(vertical:)` and
    will grow rather than truncate.
-3. **A warm dark palette is a real design decision, not an inversion.**
-   `#FBFAF7` inverted is `#040508` — a cold near-black that throws away the
-   paper feel. The `night900 = 0x131211` above is a proposal, not a
-   verified value; it needs eyes on a real OLED screen at night, which is
-   precisely when this screen fires.
+3. ~~**A warm dark palette is a real design decision, not an inversion.**~~
+   **Resolved (2026-07-31).** Design supplied the night palette, and it is
+   the one now in `Tokens.swift`: ground `#171614`, card `#211F1C`, ink
+   `#F4F1EA`, and sand shifted to umber `#3B362C` rather than merely
+   darkened. Secondary/tertiary/hairline all derive from `#EBE6DA` at
+   0.55 / 0.40 / 0.10. The stated principles — keep the warm cast, never a
+   pure black or grey; treat sand as shadow rather than dimmed paper; drop
+   shadows entirely so a card separates by tone — are recorded in the
+   `Tokens` doc comment, because they are what a future token must satisfy.
+   Still worth an on-device look at night, but it is no longer a guess.
 4. **Glass over the paper ground already misbehaved once.**
    `QuickReflectionView.swift:117-119` documents the halo that
    `.interactive()` glass cast on the flat background. Phase 3's floating
@@ -836,7 +841,7 @@ ActionStack {
       deliberately-pinned cases, each with a comment saying why
 - [x] Phases 0–4: no view outside `Tokens.swift` and `WrappedPalette` names a
       colour literal — the dark-readiness invariant
-- [ ] Phase 5 only: every token in `Tokens.swift` has both a light and a dark
+- [x] Phase 5 only: every token in `Tokens.swift` has both a light and a dark
       value (guaranteed by the initializer signature — verify no `Color(hex:`
       survived as a single-value backing)
 - [ ] Phase 5 only: device test in **dark mode**: home → tap app → intercept →

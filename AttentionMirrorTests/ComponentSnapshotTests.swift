@@ -6,9 +6,9 @@ import SwiftUI
 import UIKit
 
 /// Pixel goldens for the design-system components (0060) — the visual
-/// regression guard the token/component refactor otherwise lacks. Light
-/// appearance only until the night palette exists (phase 5 doubles the
-/// matrix).
+/// regression guard the token/component refactor otherwise lacks. Every
+/// case renders in BOTH appearances (phase 5): `<name>.png` is light and
+/// `<name>-dark.png` is night, so the palette cannot rot unnoticed.
 ///
 /// Goldens live in `AttentionMirrorTests/ComponentSnapshots/`, located via
 /// `#filePath` like the review goldens. A missing golden is recorded and the
@@ -174,25 +174,65 @@ final class ComponentSnapshotTests: XCTestCase {
 
     // MARK: - Harness
 
+    /// Renders the case in both appearances against its own golden.
     private func snapshot<V: View>(_ name: String, width: CGFloat,
                                    height: CGFloat? = nil,
                                    type: DynamicTypeSize = .large,
-                                   @ViewBuilder _ content: () -> V) throws {
+                                   @ViewBuilder _ content: @escaping () -> V) throws {
+        try one(name, scheme: .light, width: width, height: height, type: type, content)
+        try one("\(name)-dark", scheme: .dark, width: width, height: height, type: type, content)
+    }
+
+    private func one<V: View>(_ name: String, scheme: ColorScheme, width: CGFloat,
+                              height: CGFloat?, type: DynamicTypeSize,
+                              @ViewBuilder _ content: () -> V) throws {
         // Deterministic ground and appearance: every component sits on the
-        // token surface, pinned to light and (by default) .large type like a
-        // device at default settings. `height` pins scrolling content to a
-        // viewport.
-        let view = ZStack(alignment: .top) { Tokens.surface; content() }
-            .frame(width: width)
-            .frame(height: height)
-            .environment(\.colorScheme, .light)
+        // token surface, pinned to one scheme and (by default) .large type
+        // like a device at default settings. `height` pins scrolling content
+        // to a viewport.
+        //
+        // `.environment(\.colorScheme,)` alone does NOT reach the trait
+        // collection that resolves a dynamic UIColor, so under ImageRenderer
+        // every token came out light. `overrideUserInterfaceStyle` on the
+        // hosting view is what actually flips them; the environment value is
+        // still set so SwiftUI's own semantic styles agree with it.
+        //
+        // The ground is a `.background`, not a ZStack layer: a Color is
+        // infinitely flexible and would otherwise drive the measured height.
+        // A nil height hugs the content; a set one pins it to the top of a
+        // viewport (so a scrolling screen renders from its first line rather
+        // than centred in the frame).
+        let view = content()
+            .frame(width: width, height: height, alignment: .top)
+            .background(Tokens.surface)
+            .environment(\.colorScheme, scheme)
             .dynamicTypeSize(type)
 
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        guard let image = renderer.uiImage, let png = image.pngData() else {
-            XCTFail("\(name): render produced no image"); return
-        }
+        let host = UIHostingController(rootView: view)
+        host.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+        host.view.backgroundColor = .clear
+        // No safe area: a golden is the component, not a device screen.
+        host.safeAreaRegions = []
+
+        let fitted = host.sizeThatFits(in: CGSize(width: width,
+                                                  height: .greatestFiniteMagnitude))
+        host.view.frame = CGRect(x: 0, y: 0, width: width, height: height ?? fitted.height)
+        host.view.layoutIfNeeded()
+
+        // A real window: SwiftUI commits a hosting view's content on being
+        // added to one, and both `layer.render` (blank) and an unhosted
+        // `drawHierarchy` are unreliable without it.
+        let window = UIWindow(frame: host.view.bounds)
+        window.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+        window.rootViewController = host
+        window.isHidden = false
+        window.layoutIfNeeded()
+        defer { window.isHidden = true; window.rootViewController = nil }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let png = UIGraphicsImageRenderer(size: host.view.bounds.size, format: format)
+            .pngData { _ in host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true) }
 
         let url = Self.goldensDir.appendingPathComponent("\(name).png")
         let record = ProcessInfo.processInfo.environment["RECORD_SNAPSHOTS"] == "1"
