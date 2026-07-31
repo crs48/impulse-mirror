@@ -76,6 +76,17 @@ enum Tokens {
     }
 }
 
+extension View {
+    /// Utility screens inherit the ground and nothing else (0060 phase 4):
+    /// the system Form/List structure stays — those screens SHOULD look like
+    /// system screens — but the grouped grey swaps for the paper the rest of
+    /// the app sits on.
+    func utilityGround() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Tokens.surface.ignoresSafeArea())
+    }
+}
+
 /// The type scale (0060), in text styles so Dynamic Type works for free.
 /// `.rounded` is the app typeface; fixed point sizes survive only where a
 /// design pins them on purpose (the hero mic glyph, the wrapped cards).

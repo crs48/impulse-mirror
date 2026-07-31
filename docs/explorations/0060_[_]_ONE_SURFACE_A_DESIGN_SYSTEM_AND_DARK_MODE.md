@@ -815,18 +815,18 @@ ActionStack {
 
 **Phase 4 — utility screens inherit, not re-skin**
 
-- [ ] Apply `Tokens.surface` as the scroll background and the new accent tint
+- [x] Apply `Tokens.surface` as the scroll background and the new accent tint
       to `SettingsView`, `TrackedAppsView`, `TrackedSitesView`,
       `JournalsListView`, `SafariSetupView`, `AppSetupView`, `DiagnosticsView`
-- [ ] Leave `Form`/`List` structure alone by design; note this in the file
+- [x] Leave `Form`/`List` structure alone by design; note this in the file
       headers so a future pass doesn't "finish the job"
-- [ ] `OnboardingFlow` uses the type scale and ground (it's the first
+- [x] `OnboardingFlow` uses the type scale and ground (it's the first
       impression, and it's currently stock)
 
 **Throughout**
 
 - [ ] Compile and eyeball every phase in the Mac target
-- [ ] No em dashes in any new user-facing string
+- [x] No em dashes in any new user-facing string
 
 ## Validation Checklist
 

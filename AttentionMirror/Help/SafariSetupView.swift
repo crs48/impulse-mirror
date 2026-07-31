@@ -56,6 +56,7 @@ struct SafariSetupView: View {
                      : "Open a tracked site in Safari — you should see “why are you opening this?” — then come back here.")
             }
         }
+        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Safari extension")
         .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
