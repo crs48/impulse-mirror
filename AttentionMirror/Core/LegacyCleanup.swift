@@ -40,13 +40,26 @@ enum LegacyCleanup {
     /// So the old value is read across into the new list before the key goes.
     /// Idempotent: once the singular key is gone this does nothing, and the
     /// append is a no-op if the week is already recorded.
+    @MainActor
     private static func carryForwardSingularKeys() {
         let defaults = UserDefaults.standard
 
-        if let week = defaults.string(forKey: "wrapped.lastConsideredWeek"),
-           !WeeklyReviewCoordinator.considered(week, defaults) {
-            WeeklyReviewCoordinator.markConsidered(week, defaults)
+        // 0056 — the pre-0055 singular key first, into the pre-0056 array, which
+        // `ReviewOutbox.carryAcross` then reads across in the same pass. Two
+        // hops rather than one because the array's meaning ("settled") is what
+        // the outbox needs, and a device upgrading from before 0055 has both.
+        if let week = defaults.string(forKey: "wrapped.lastConsideredWeek") {
+            var weeks = defaults.stringArray(forKey: ReviewOutbox.legacyConsideredKey) ?? []
+            if !weeks.contains(week) {
+                weeks.append(week)
+                defaults.set(weeks, forKey: ReviewOutbox.legacyConsideredKey)
+            }
         }
+        // The array itself, into the outbox. Without this every install
+        // re-examines its recent weeks once — which for a settled week means a
+        // paid model request it should not make.
+        ReviewOutbox.shared.carryAcross()
+
         if let week = defaults.string(forKey: "research.lastContributedWeek"),
            !ResearchContribution.contributed(week, defaults) {
             ResearchContribution.markContributed(week, defaults)

@@ -68,11 +68,42 @@ export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
 /// like 'pilot:%'` and not an archaeology exercise.
 export const PILOT_PREFIX = "pilot:";
 
+/// How long a pilot key lives (0056). Ten days against the seven-day re-issue
+/// rule below, which leaves a **three-day overlap**: a device can obtain its next
+/// key while the current one still works.
+///
+/// The overlap is the point. Without it, one unreachable Sunday costs a whole
+/// week's review — the device would be refused a new key until day seven and
+/// hold a dead one from day seven. Widening it widens the leak window by the
+/// same amount, which is why it is three days and not three weeks.
+export const PILOT_KEY_LIFE_DAYS = 10;
+
+/// How old a key must be before the desk will replace it. Unchanged from 0053 —
+/// it is the other half of the overlap arithmetic and moving it moves the
+/// overlap.
+export const PILOT_REISSUE_AFTER_DAYS = 7;
+
 export type PilotResult =
   /// `workspaceId` is where OpenRouter says the key landed — read back, not
   /// assumed. Undefined when no workspace was configured, null when the
   /// read-back failed. The route logs and alerts on a mismatch.
-  | { ok: true; key: string; model: string; workspaceId?: string | null }
+  | {
+      ok: true;
+      key: string;
+      /// The primary model, kept for clients that predate 0056.
+      model: string;
+      /// The primary model followed by its fallbacks, in preference order. The
+      /// writer walks this before declaring a week lost, so a retired model id
+      /// costs at most one renewal cycle rather than an app release.
+      models: string[];
+      /// When the provider will stop honouring this key. The client renews
+      /// three days before it.
+      expiresAt: Date;
+      /// True when this replaced an existing key rather than being a first
+      /// issue — the renewal/first-issue split the daily summary reports.
+      renewal: boolean;
+      workspaceId?: string | null;
+    }
   | { ok: false; reason: "disabled" | "already_issued_this_week" };
 
 /// The payment-free grant (0053). Deliberately a separate function from
@@ -98,30 +129,48 @@ export async function issuePilotKey(
   // key issued to this pilot within the last 7 days", not "has this pilot ever
   // been seen". Not audited as `refused`: this is the rule working as designed,
   // and an audit row per retry would bury the events that matter.
-  if (prior && now.getTime() - prior.issuedAt.getTime() < 7 * 86_400_000) {
+  //
+  // Since 0056 this column is also the desk's only per-week signal: with weekly
+  // rotation, an `issued_at` inside the last eight days means that install woke
+  // up and tried to write a review. It is the closest thing to "are the reviews
+  // still being created" that costs no new endpoint and no new identifier.
+  if (prior && now.getTime() - prior.issuedAt.getTime()
+      < PILOT_REISSUE_AFTER_DAYS * 86_400_000) {
     return { ok: false, reason: "already_issued_this_week" };
   }
-  if (prior?.keyHash) await deps.openrouter.deleteKey(prior.keyHash);
+
+  // 0056 — deliberately NOT deleting the prior key. The provider expires it on
+  // its own three days from now, and deleting it here would destroy the overlap:
+  // a device that renews successfully but fails to persist the new key (a
+  // locked-device Keychain write, the failure `pilotId()` already documents) is
+  // then left with no working key and a desk that refuses to mint for a week.
+  const renewal = prior != null;
+  const expiresAt = new Date(now.getTime() + PILOT_KEY_LIFE_DAYS * 86_400_000);
 
   const minted = await deps.openrouter.createKey({
     name: id,
     limitUsd: deps.env.WEEKLY_LIMIT_USD,
+    expiresAt,
   });
 
   await deps.ledger.upsert({
     originalTransactionId: id,
     keyHash: minted.hash,
     productId: "pilot",
-    // A real expiry, so the existing prune cron reclaims pilot keys on its own
-    // schedule without needing to know what a pilot is.
-    expiresAt: new Date(now.getTime() + deps.env.PILOT_EXPIRY_DAYS * 86_400_000),
+    // The key's own expiry, so `pruneLapsed` reconciles a week after the
+    // provider already stopped honouring it — belt and braces, not the
+    // mechanism.
+    expiresAt,
   });
-  await deps.ledger.audit(prior ? "rotated" : "issued", id);
+  await deps.ledger.audit(renewal ? "rotated" : "issued", id);
 
   return {
     ok: true,
     key: minted.key,
     model: deps.env.REVIEW_MODEL,
+    models: [deps.env.REVIEW_MODEL, ...deps.env.REVIEW_MODEL_FALLBACKS],
+    expiresAt,
+    renewal,
     workspaceId: minted.workspaceId,
   };
 }

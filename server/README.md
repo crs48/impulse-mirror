@@ -40,7 +40,9 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
   -H 'content-type: application/json' \
   -H 'x-pilot-token: <PILOT_TOKEN, if configured>' \
   -d '{"pilotId":"<uuid the app minted into its Keychain>"}'
-# → 200 {"key":"sk-or-v1-…","model":"google/gemini-3.1-flash-lite"}
+# → 200 {"key":"sk-or-v1-…","model":"google/gemini-3.1-flash-lite",
+#        "models":["google/gemini-3.1-flash-lite", …],
+#        "expiresAt":"2026-08-03T18:00:00.000Z"}
 ```
 
 | Status | Meaning |
@@ -50,7 +52,7 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 | `429 rate_limited` | more than 30 requests from this caller in an hour — a DB-load brake, not the minting bound |
 | `503 upstream_unavailable` | OpenRouter refused. `orStatus` says which: 401 bad management key, 402/403 account (balance / provisioning off), 429 their rate limit |
 | `429 daily_cap_reached` | `PILOT_DAILY_CAP` pilot keys already minted today, across all callers |
-| `429 already_issued_this_week` | this pilot id got a key less than 7 days ago; keep using it |
+| `429 already_issued_this_week` | this pilot id got a key less than 7 days ago; keep using it — it is valid for three more days |
 | `400 bad_request` | body is not `{"pilotId": "<uuid>"}` |
 
 **Variables** (`PILOT_*`; the same block belongs in `.env.example`):
@@ -59,16 +61,45 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 |---|---|---|
 | `PILOT_MODE` | **`true`** | String-aware: `0/false/no/off` are false. Defaults on because there is no paywall to bypass yet — the app has no StoreKit code, so defaulting off would only mean the route 404s until someone opened the dashboard |
 | `PILOT_TOKEN` | unset | Optional, min 16 chars, enforced **only when set**. Not required-when-on deliberately: `loadEnv` throwing takes down `/healthz`, `/v1/key`, and the corpus route too, and a pilot secret is not worth the whole desk |
-| `PILOT_EXPIRY_DAYS` | `90` | Ledger row expiry, so the existing daily prune reclaims pilot keys unattended |
-| `PILOT_DAILY_CAP` | `50` | Pilot keys mintable per day **across all callers**. In-process, so it resets on redeploy |
+| `PILOT_DAILY_CAP` | `300` | Pilot keys mintable per day **across all callers**. In-process, so it resets on redeploy. Raised from 50 for weekly rotation: honest traffic is now ~`installs / 7` per day, and 50 would start refusing real users at ~350 installs |
+| `REVIEW_MODEL_FALLBACKS` | unset | Comma-separated models to try after `REVIEW_MODEL`, in order. The grant carries the whole list; the app walks it before declaring a week lost, so a retired model id costs one renewal cycle instead of an App Store review |
+
+### Key lifetime (0056)
+
+A pilot key lives **ten days**, enforced by OpenRouter via `expires_at` — not by
+this desk. That distinction is the point: the key dies on schedule even if the
+desk, its database, and its prune cron are all down.
+
+The desk still refuses to re-issue inside **seven days**, which leaves a
+**three-day overlap** where a device can obtain its next key while the current
+one still works. One unreachable Sunday therefore costs nothing; only an outage
+lasting longer than the overlap costs a week's review.
+
+```
+day 0        7            10
+ |-----------|------------|
+ |  in use   |  renewable |  dead (provider-enforced)
+ |           |  and still valid
+```
+
+Two consequences worth knowing:
+
+- **A renewal does not delete the key in flight.** Deleting it would strand a
+  device that renews successfully but fails to persist the new key — a
+  locked-device Keychain write — with no working key and a desk that refuses to
+  mint for a week. The old key ages out inside the overlap instead.
+- **`issued_at` is now a weekly heartbeat.** Every active install renews once a
+  week, so `select count(*) from entitlements where issued_at > now() -
+  interval '8 days'` is "installs that woke up and tried to write a review this
+  week". `pruneLapsed` stays as reconciliation only.
 
 **What bounds the damage.** The token ships inside the app binary, so it is a
 doorman, not a lock. In order of how much they actually matter:
 
 1. the OpenRouter **account balance** with auto-top-up off — the world ceiling,
    and the only one that holds against anything
-2. `PILOT_DAILY_CAP` × `WEEKLY_LIMIT_USD` — the daily exposure, ~$2.50 at the
-   defaults. The per-IP limiter bounds one caller and says nothing about many,
+2. `PILOT_DAILY_CAP` × `WEEKLY_LIMIT_USD` — the daily exposure, ~$15 at the
+   defaults, and only if an attacker reaches the cap *and* drains every key. The per-IP limiter bounds one caller and says nothing about many,
    which for an optionally-unauthenticated route is the case that matters
 3. `WEEKLY_LIMIT_USD` on every minted key, enforced by OpenRouter
 4. the one-key-per-pilot-per-week rule — honest-user only: a caller who mints a
@@ -159,9 +190,11 @@ about it — only the request carrying the digest can.
 Verified to change routing rather than be ignored: the same model serves from
 `Google AI Studio` unconstrained and from `Google` under those flags.
 
-If no ZDR endpoint exists for `REVIEW_MODEL`, generation fails and the app writes
-the week with its offline template floor. **That is the intended trade** — do not
-relax the policy to fix it, change the model. Worth re-checking whenever
+If no ZDR endpoint exists for `REVIEW_MODEL`, generation fails — and since 0056
+there is no template floor beneath it, so the week is reported as failed rather
+than quietly written by something else. **That is the intended trade** — do not
+relax the policy to fix it, change the model (or add one to
+`REVIEW_MODEL_FALLBACKS`). Worth re-checking whenever
 `REVIEW_MODEL` changes, since it is a per-model property.
 
 ## Is the management key actually working?

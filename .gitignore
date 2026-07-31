@@ -42,3 +42,13 @@ site/.astro/
 .playwright-mcp/
 am-*.png
 dist/
+
+# Web bench (0057). Saved datasets can hold a real person's own words — that is
+# the most sensitive thing this project touches, and it must not be committed by
+# accident. Exported runs are scratch.
+lab/datasets/
+lab/runs/
+lab/node_modules/
+lab/dist/
+lab/test-results/
+lab/playwright-report/

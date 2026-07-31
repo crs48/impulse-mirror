@@ -26,6 +26,7 @@ on:
       - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
+      - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
@@ -37,6 +38,7 @@ on:
       - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
+      - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
@@ -47,6 +49,69 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The web bench's drift ratchet (0057, TypeScript in 0058).
+  #
+  # STILL NO INSTALL, and that is the point. The bench itself has dependencies
+  # now, but the check that proves it measures the app's real request does not:
+  # Node strips TypeScript natively, and lab/src/core/ is deliberately erasable
+  # (no enums, no decorators, no JSX) so this stays a checkout and one command.
+  # lab/test/boundary.test.ts is what keeps it that way.
+  #
+  # It has to live in THIS workflow rather than its own: the thing being checked
+  # is that lab/ and AttentionMirror/Review/ still agree, and a change to either
+  # side alone is exactly when they stop agreeing. `lab/**` is in the path
+  # filters above for the same reason — a lab-only push does spin the macOS job
+  # too, which is a real cost knowingly accepted, because the goldens are the
+  # app's contract and half a verification is not one.
+  bench-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Conformance (lab/src/core vs lab/goldens/) — no install
+        run: node --disable-warning=ExperimentalWarning lab/tools/conformance.ts
+
+  # The bench as an application: types, unit and component tests, the build, and
+  # the end-to-end run against the offline provider. Separate from the job above
+  # so a broken lockfile can never take the fidelity check down with it.
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # No root package.json; the packageManager pin lives in lab/.
+          # (Same arrangement as server-ci.yml.)
+          package_json_file: lab/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: lab/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # The page holds an OpenRouter key. The dependency tree is build-time only
+      # and never runs in the page a key is pasted into (see the dev-vs-build
+      # rule in lab/README.md), but it is still worth watching.
+      - run: pnpm audit --audit-level high || true
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: bench-e2e-traces
+          path: lab/test-results/
+          retention-days: 5
+
   test:
     runs-on: macos-latest
     timeout-minutes: 45

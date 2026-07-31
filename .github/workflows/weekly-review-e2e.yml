@@ -1,0 +1,88 @@
+name: Weekly Review E2E
+
+# The full-stack harness (0056): a real Postgres, the real desk, a fake
+# OpenRouter that honours `expires_at`, and the real app in a Simulator.
+#
+# Why it is its own workflow rather than a step in App CI: it needs Postgres and
+# Node as well as Xcode, it takes ~10 minutes, and it is the only place the
+# **contract between the app and the desk** is exercised. App CI and Server CI
+# each test one side's beliefs about the other; nothing else checks that those
+# beliefs agree.
+#
+# Path-filtered on both sides deliberately — a change to either half can break
+# the contract, and a docs commit should not spend ten macOS-runner minutes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AttentionMirror/Review/**"
+      - "AttentionMirror/Wrapped/**"
+      - "server/**"
+      - "scripts/verify-weekly-review.sh"
+      - "scripts/read-outbox-state.py"
+      - ".github/workflows/weekly-review-e2e.yml"
+  pull_request:
+    paths:
+      - "AttentionMirror/Review/**"
+      - "AttentionMirror/Wrapped/**"
+      - "server/**"
+      - "scripts/verify-weekly-review.sh"
+      - "scripts/read-outbox-state.py"
+      - ".github/workflows/weekly-review-e2e.yml"
+
+concurrency:
+  group: weekly-review-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # The runner image ships Postgres binaries but not a running server; the
+      # harness spins its own throwaway cluster, so only the binaries matter.
+      - name: Install Postgres binaries
+        run: brew install postgresql@14
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: server
+
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      - name: Verify the weekly review loop end to end
+        run: |
+          export PGBIN="$(brew --prefix postgresql@14)/bin"
+          ./scripts/verify-weekly-review.sh
+
+      - name: Keep the harness logs
+        if: always()
+        run: |
+          mkdir -p /tmp/e2e-logs
+          cp -R "${TMPDIR:-/tmp}"/am-weekly-logs-* /tmp/e2e-logs/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weekly-review-e2e-logs
+          path: /tmp/e2e-logs
+          retention-days: 7

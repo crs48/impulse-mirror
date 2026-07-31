@@ -381,7 +381,9 @@ final class TelemetryTests: XCTestCase {
         let stored = await WeeklyReviewCoordinator.generateIfDue(
             ctx: ctx, now: date("2026-07-19 19:00"),
             writer: AlwaysThrowingWriter(), store: store,
-            defaults: defaults, consent: consent)
+            defaults: defaults, consent: consent,
+            outbox: ReviewOutbox(defaults: defaults),
+            runLog: ReviewRunLog(defaults: defaults), announce: false)
 
         XCTAssertNil(stored, "the writer threw, so nothing was produced")
         XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
@@ -402,8 +404,10 @@ final class TelemetryTests: XCTestCase {
         // No CORPUS_BASE_URL override in tests, so the real POST is attempted
         // against a host that does not resolve — the failure path, for real.
         let stored = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-19 19:00"),
-            store: store, defaults: defaults, consent: consent)
+            ctx: ctx, now: date("2026-07-19 19:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: consent,
+            outbox: ReviewOutbox(defaults: defaults),
+            runLog: ReviewRunLog(defaults: defaults), announce: false)
 
         XCTAssertNotNil(stored, "the review is the user's, and it must survive")
         XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),

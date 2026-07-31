@@ -212,12 +212,16 @@ final class WrappedReviewTests: XCTestCase {
             digest: digest, close: close,
             now: close.addingTimeInterval(3600),          // an hour later
             writer: ThrowingWriter(error: ReviewError.upstream(status: 503, message: "nope")))
-        XCTAssertEqual(outcome, .retry)
+        XCTAssertEqual(outcome, .retry(.upstream(status: 503, message: "nope")),
+                       "and it carries WHY, so the status copy can say so")
     }
 
-    /// Past the deadline the offline floor beats saying nothing — and the
-    /// stored writer must say "template", not the model that failed.
-    func testTransportFailurePastTheDeadlineFallsToTheTemplateFloor() async throws {
+    /// 0056 — inverted, and this is the central assertion of the whole change.
+    /// Past the deadline the week is **lost, loudly**: no template stands in, so
+    /// a broken pipeline can no longer produce a polished review that makes
+    /// success and failure indistinguishable.
+    @MainActor
+    func testTransportFailurePastTheDeadlineAbandonsTheWeek() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         let close = date("2026-07-19 18:00")
         let past = close.addingTimeInterval(
@@ -226,12 +230,47 @@ final class WrappedReviewTests: XCTestCase {
             digest: digest, close: close, now: past,
             writer: ThrowingWriter(error: ReviewError.truncated))
 
-        guard case .produced(let review, let writer) = outcome else {
-            return XCTFail("expected the floor to produce a review: \(outcome)")
+        XCTAssertEqual(outcome, .failed(.truncated))
+        if case .produced = outcome {
+            XCTFail("the template floor is back — nothing may write a week but a model")
         }
-        XCTAssertEqual(writer, "template",
-                       "a fallback review records who actually wrote it")
-        XCTAssertFalse(review.headline.isEmpty)
+    }
+
+    /// No key is not a writer choice. Retryable before the deadline (a renewal
+    /// may yet land), a failed week after it — never a template week.
+    @MainActor
+    func testNoWriterIsRetryableThenFailed() async throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let close = date("2026-07-19 18:00")
+        let soon = await WeeklyReviewCoordinator.generate(
+            digest: digest, close: close, now: close.addingTimeInterval(3600), writer: nil)
+        XCTAssertEqual(soon, .retry(.missingKey))
+
+        let late = await WeeklyReviewCoordinator.generate(
+            digest: digest, close: close,
+            now: close.addingTimeInterval(TimeInterval(WeeklyReviewCoordinator.deadlineHours * 3600) + 60),
+            writer: nil)
+        XCTAssertEqual(late, .failed(.missingKey))
+    }
+
+    /// A 401 from the provider means the key is dead, and nothing else in the
+    /// app clears it. Before 0056 the corpse sat in the Keychain forever and
+    /// every subsequent week fell silently to the floor — permanently.
+    @MainActor
+    func testAnUnauthorizedProviderInvalidatesTheCachedKey() async throws {
+        ProvisionedKey.store(.init(key: "sk-dead", model: "m", models: ["m"],
+                                   expiresAt: Date().addingTimeInterval(5 * 86_400)))
+        XCTAssertNotNil(ProvisionedKey.currentIfValid())
+
+        let digest = try DigestFixtures.load("freeform-week")
+        let close = date("2026-07-19 18:00")
+        _ = await WeeklyReviewCoordinator.generate(
+            digest: digest, close: close, now: close.addingTimeInterval(60),
+            writer: ThrowingWriter(error: ReviewError.upstream(status: 401, message: nil)))
+
+        XCTAssertNil(ProvisionedKey.currentIfValid(),
+                     "a key the provider rejects must not survive to be reused forever")
+        ProvisionedKey.clear()
     }
 
     /// A below-floor week is a terminal, correct "nothing" — never a retry.
@@ -247,12 +286,49 @@ final class WrappedReviewTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testASucceedingWriterIsRecordedByName() async throws {
         let digest = try DigestFixtures.load("freeform-week")
         let close = date("2026-07-19 18:00")
         let outcome = await WeeklyReviewCoordinator.generate(
             digest: digest, close: close, now: close, writer: StubWriter())
-        XCTAssertEqual(outcome, .produced(StubWriter.review, writer: "stub/model-1"))
+        guard case .produced(let review, let writer) = outcome else {
+            return XCTFail("expected a produced week: \(outcome)")
+        }
+        XCTAssertEqual(writer, "stub/model-1")
+        XCTAssertEqual(review.headline, StubWriter.review.headline)
+    }
+
+    /// 0056 — the chain walks past a model that fails and reports the one that
+    /// actually wrote the week. Reporting the primary would hide exactly the
+    /// problem the chain exists to survive: a primary quietly broken for a month.
+    @MainActor
+    func testTheModelChainFallsToTheNextModelAndSaysWhichWrote() async throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let chain = ModelChainWriter(writers: [
+            ThrowingWriter(error: ReviewError.upstream(status: 404, message: "retired")),
+            StubWriter(),
+        ])
+        let review = try await chain.write(digest)
+        XCTAssertEqual(review.headline, StubWriter.review.headline)
+        XCTAssertEqual(chain.name, "stub/model-1",
+                       "the stored week must name the model that wrote it")
+    }
+
+    /// A missing credential is about the request, not the model — asking four
+    /// models the same unauthorised question wastes three calls.
+    @MainActor
+    func testTheModelChainStopsImmediatelyOnAMissingKey() async throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let counter = CountingWriter(error: ReviewError.missingKey)
+        let chain = ModelChainWriter(writers: [counter, counter, counter])
+        do {
+            _ = try await chain.write(digest)
+            XCTFail("expected a throw")
+        } catch ReviewError.missingKey {
+            let calls = await counter.calls
+            XCTAssertEqual(calls, 1, "the walk stops at a credential failure")
+        }
     }
 
     // MARK: - generateIfDue: the latch, end to end
@@ -269,20 +345,34 @@ final class WrappedReviewTests: XCTestCase {
         return defaults
     }
 
+    @MainActor
+    private func scratchOutbox() -> ReviewOutbox {
+        ReviewOutbox(defaults: scratchDefaults())
+    }
+
+    @MainActor
+    private func scratchRunLog() -> ReviewRunLog {
+        ReviewRunLog(defaults: scratchDefaults())
+    }
+
     /// An empty store has no reaches, so there is no week to review: terminal,
-    /// silent, and latched so it isn't rebuilt on every foreground.
+    /// silent, and settled so it isn't rebuilt on every foreground.
     @MainActor
     func testAWeekWithNoReachesLatchesAndStaysSilent() async {
         let ctx = makeContext()
         let store = await tempStore()
         let defaults = scratchDefaults()
+        let outbox = scratchOutbox()
         let now = date("2026-07-22 09:00")
 
         let stored = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: now, store: store, defaults: defaults)
+            ctx: ctx, now: now, writer: StubWriter(), store: store, defaults: defaults,
+            outbox: outbox, runLog: scratchRunLog(), announce: false)
         XCTAssertNil(stored)
-        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
-                      "the week is latched, so it isn't re-examined every foreground")
+        XCTAssertTrue(outbox.isSettled("2026-07-19"),
+                      "the week is settled, so it isn't re-examined every foreground")
+        XCTAssertEqual(outbox.record(for: "2026-07-19")?.state, .silent,
+                       "silent, not failed — nothing to say is a correct answer")
     }
 
     /// A week already on disk is never regenerated, latch or no latch.
@@ -294,7 +384,9 @@ final class WrappedReviewTests: XCTestCase {
         try store.save(try stored(week: "2026-07-19", headline: "The first write."))
 
         let again = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: date("2026-07-22 09:00"), store: store, defaults: defaults)
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(),
+            store: store, defaults: defaults, outbox: scratchOutbox(),
+            runLog: scratchRunLog(), announce: false)
         XCTAssertNil(again)
         XCTAssertEqual(store.review(for: "2026-07-19")?.review.headline, "The first write.",
                        "the stored week is untouched")
@@ -316,12 +408,17 @@ final class WrappedReviewTests: XCTestCase {
 
         // A writer that suspends, so every caller is inside the window at once.
         let writer = SlowWriter()
+        let outbox = scratchOutbox()
+        let runLog = scratchRunLog()
         async let a = WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults,
+            outbox: outbox, runLog: runLog, announce: false)
         async let b = WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults,
+            outbox: outbox, runLog: runLog, announce: false)
         async let c = WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults)
+            ctx: ctx, now: now, writer: writer, store: store, defaults: defaults,
+            outbox: outbox, runLog: runLog, announce: false)
         let produced = await [a, b, c].compactMap { $0 }
 
         XCTAssertEqual(produced.count, 1, "exactly one caller writes the week")
@@ -375,16 +472,51 @@ private actor SlowWriter: ReviewWriter {
     func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
         writeCount += 1
         try? await Task.sleep(nanoseconds: 60_000_000)
-        return try await TemplateWriter().write(digest)
+        return .deckComplete(for: digest, headline: "A slow week.")
+    }
+}
+
+/// Counts how many times the chain asked it.
+private actor CountingWriter: ReviewWriter {
+    let error: ReviewError
+    private(set) var calls = 0
+
+    init(error: ReviewError) { self.error = error }
+
+    nonisolated var name: String { "counting" }
+    nonisolated var isAvailable: Bool { true }
+
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        calls += 1
+        throw error
     }
 }
 
 /// A writer that always succeeds, to prove the writer's name is what gets
 /// recorded rather than a hardcoded "template".
-private struct StubWriter: ReviewWriter {
+struct StubWriter: ReviewWriter {
     static let review = WeeklyReview(headline: "A stubbed week.", changed: [],
                                      steady: [], noticing: "Nothing.")
     var name: String { "stub/model-1" }
     var isAvailable: Bool { true }
-    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview { Self.review }
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        // 0056 — deck-complete, because an incomplete deck is now a failed
+        // generation rather than one patched from the template. A stub that
+        // returned bare prose would be testing the failure path by accident.
+        .deckComplete(for: digest, headline: Self.review.headline)
+    }
+}
+
+extension WeeklyReview {
+    /// A review with every manifested slot filled — what a working model
+    /// returns, and the minimum `CardDeck.build` will now accept.
+    static func deckComplete(for digest: WeeklyDigest, headline: String) -> WeeklyReview {
+        var review = WeeklyReview(headline: headline, changed: [], steady: [],
+                                  noticing: "Nothing.")
+        review.cards = CardComposer.manifest(for: digest).map {
+            CardCopy(kind: $0.kind.rawValue, title: "A title",
+                     caption: "A caption for \($0.kind.rawValue).")
+        }
+        return review
+    }
 }

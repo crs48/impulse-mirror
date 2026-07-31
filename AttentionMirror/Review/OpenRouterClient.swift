@@ -33,7 +33,25 @@ struct OpenRouterClient {
     var apiKey: String
     var session: URLSession = .shared
 
-    static let base = URL(string: "https://openrouter.ai/api/v1")!
+    /// DEBUG builds accept `-openRouterBaseURL http://localhost:PORT/api/v1`,
+    /// which is what `scripts/verify-weekly-review.sh` points at the fake
+    /// provider (0056). The device talks to OpenRouter *directly* — review
+    /// content never goes through our desk — so a full-stack harness has to be
+    /// able to redirect this leg too, or it can only test half the loop.
+    ///
+    /// Release ignores the argument. A shipping build must not be steerable to
+    /// another inference host by anything, including itself: that would be a way
+    /// to make the app send a user's reflections somewhere they did not choose.
+    static var base: URL {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-openRouterBaseURL"), args.indices.contains(i + 1),
+           let override = URL(string: args[i + 1]) {
+            return override
+        }
+        #endif
+        return URL(string: "https://openrouter.ai/api/v1")!
+    }
     /// Attribution headers OpenRouter shows on its dashboards. Harmless, useful.
     private var headers: [String: String] {
         ["Authorization": "Bearer \(apiKey)",
@@ -110,6 +128,42 @@ struct OpenRouterClient {
         "zdr": true,
     ]
 
+    /// The wire body for one generation, in one place so it can be *inspected*
+    /// rather than only sent (0057). The web bench reimplements this in
+    /// JavaScript, and `DocumentGoldenTests` serializes what this returns into
+    /// `lab/goldens/request-body.json` so the port is held to it byte for byte:
+    /// a bench that measures a different request measures nothing.
+    ///
+    /// Pure and side-effect free — every network concern (the ladder, retries,
+    /// decoding) stays in `generate`.
+    static func requestBody(model: String,
+                            system: String,
+                            document: String,
+                            deck: Bool,
+                            temperature: Double,
+                            allowReasoning: Bool) -> [String: Any] {
+        [
+            "model": model,
+            "messages": [
+                ["role": "system", "content": system],
+                ["role": "user", "content": document],
+            ],
+            "response_format": reviewSchema(deck: deck),
+            "provider": providerPolicy,
+            // The cap funds two things at once (0045/0046): the answer JSON
+            // (prose ~200 words; a full deck ~2K, since 900 truncated real
+            // responses mid-JSON) and the thinking budget, which OpenRouter
+            // derives FROM max_tokens (medium effort ≈ half). 8,000 keeps
+            // ~4K of answer room under the worst (deck + long think) case —
+            // a ceiling, not a target: only generated tokens bill, and the
+            // truncation rung below catches any model that still overruns.
+            "max_tokens": 8_000,
+            "temperature": temperature,
+            "usage": ["include": true],
+            "reasoning": allowReasoning ? ["effort": "medium"] : ["enabled": false],
+        ]
+    }
+
     func generate(digest: WeeklyDigest,
                   systemPrompt: String,
                   model: Model,
@@ -122,29 +176,13 @@ struct OpenRouterClient {
         // 0045 — deck mode: passing a manifest appends the Cards and
         // Archetypes blocks and switches to the card-slot schema.
         let document = DigestDocument.render(digest, manifest: manifest)
-        let system = systemPrompt
 
-        var body: [String: Any] = [
-            "model": model.id,
-            "messages": [
-                ["role": "system", "content": system],
-                ["role": "user", "content": document],
-            ],
-            "response_format": Self.reviewSchema(deck: manifest != nil),
-            "provider": Self.providerPolicy,
-            // The cap funds two things at once (0045/0046): the answer JSON
-            // (prose ~200 words; a full deck ~2K, since 900 truncated real
-            // responses mid-JSON) and the thinking budget, which OpenRouter
-            // derives FROM max_tokens (medium effort ≈ half). 8,000 keeps
-            // ~4K of answer room under the worst (deck + long think) case —
-            // a ceiling, not a target: only generated tokens bill, and the
-            // truncation rung below catches any model that still overruns.
-            "max_tokens": 8_000,
-            "temperature": temperature,
-            "usage": ["include": true],
-        ]
-        body["reasoning"] = allowReasoning ? ["effort": "medium"]
-                                           : ["enabled": false]
+        let body = Self.requestBody(model: model.id,
+                                    system: systemPrompt,
+                                    document: document,
+                                    deck: manifest != nil,
+                                    temperature: temperature,
+                                    allowReasoning: allowReasoning)
 
         // The relaxation ladder. `require_parameters` makes every sent field a
         // hard routing constraint, and the catalog's supported_parameters is a

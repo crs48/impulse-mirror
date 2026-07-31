@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  The Review Bench (0057, rebuilt in 0058). Local only.
+
+      pnpm dev                     UI work, offline: http://localhost:8787/?fake=1
+      pnpm build && pnpm preview   real models:      http://localhost:8788/
+
+  The two commands are not interchangeable. The dev server relaxes script-src
+  for HMR, and that policy is what protects an API key — so the key only ever
+  goes into the build. The banner in the rail enforces it.
+
+  The policy below is the built page's. Vite injects a matching relaxed one in
+  dev; nothing here reaches for a CDN, a font, or an analytics script, and if
+  you are about to add a tag that does, don't.
+-->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none';
+               script-src 'self';
+               style-src 'self' 'unsafe-inline';
+               img-src 'self';
+               font-src 'self';
+               connect-src 'self' https://openrouter.ai;
+               form-action 'none';
+               base-uri 'none';">
+<title>Review Bench</title>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

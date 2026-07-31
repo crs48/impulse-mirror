@@ -15,6 +15,14 @@ struct AttentionMirrorApp: App {
         // below: BGTaskScheduler requires every handler to be registered before
         // the app finishes launching.
         BackgroundReviewTask.register()
+        #if os(iOS)
+        // 0056 — the ready notification's tap routing. Also in init, and for the
+        // same class of reason: a tap that cold-starts the app is delivered
+        // before any `.task` runs, and without a delegate installed by then it
+        // is dropped. No permission is requested here — that happens lazily, at
+        // the first moment there is a review worth announcing.
+        ReviewNotificationDelegate.shared.install()
+        #endif
         #if DEBUG
         // 0035 — arm a 1-hour pause so the home banner (and the Settings row's
         // paused state) can be validated in the Simulator. In init, not the .task
@@ -150,10 +158,11 @@ struct AttentionMirrorApp: App {
                         WeeklyReviewCoordinator.forgetClosedWeek()
                         let stored = await WeeklyReviewCoordinator.generateIfDue(
                             ctx: AppDatabase.shared.context,
-                            writer: ReviewWriterResolver.current())
-                        // The assertion under test. "template" here means the model
-                        // path failed and `attempt`'s fallback saved the week —
-                        // correct product behaviour, and a failed E2E run.
+                            writer: ReviewWriterResolver.current(),
+                            source: .debug)
+                        // The assertion under test. Since 0056 there is no
+                        // template floor to mask a failure: "nothing" means the
+                        // model path failed and the week was recorded as failed.
                         Log.review.info("pilot run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
                         WrappedReviewRouter.shared.presentLatest()
                     }

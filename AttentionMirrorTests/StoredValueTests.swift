@@ -115,14 +115,29 @@ final class LegacyCarryForwardTests: XCTestCase {
         super.tearDown()
     }
 
-    func testAConsideredWeekSurvivesTheKeyRename() {
-        defaults.set("2026-07-19", forKey: "wrapped.lastConsideredWeek")
-        XCTAssertFalse(WeeklyReviewCoordinator.considered("2026-07-19", defaults))
+    /// 0056 — the array became a `ReviewOutbox`, so the carry-across is now two
+    /// hops: the pre-0055 singular key into the array, and the array into the
+    /// outbox. Both matter for the same reason — a settled week that comes back
+    /// unsettled is a paid model request the upgrade should not make.
+    func testAConsideredWeekSurvivesBothKeyRenames() {
+        defaults.set(["2026-07-19"], forKey: ReviewOutbox.legacyConsideredKey)
+        let outbox = ReviewOutbox(defaults: defaults)
+        XCTAssertFalse(outbox.isSettled("2026-07-19"))
 
-        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
+        outbox.carryAcross()
 
-        XCTAssertTrue(WeeklyReviewCoordinator.considered("2026-07-19", defaults),
+        XCTAssertTrue(outbox.isSettled("2026-07-19"),
                       "the week stays settled, so the upgrade does not re-generate it")
+        XCTAssertNil(defaults.stringArray(forKey: ReviewOutbox.legacyConsideredKey),
+                     "the pre-0056 key is removed once read across")
+    }
+
+    func testCarryingAcrossTwiceIsANoOp() {
+        defaults.set(["2026-07-19"], forKey: ReviewOutbox.legacyConsideredKey)
+        let outbox = ReviewOutbox(defaults: defaults)
+        outbox.carryAcross()
+        outbox.carryAcross()
+        XCTAssertEqual(outbox.records.count, 1)
     }
 
     func testAContributedWeekSurvivesTheKeyRename() {
@@ -135,13 +150,10 @@ final class LegacyCarryForwardTests: XCTestCase {
                       "the corpus must not receive this device-week twice")
     }
 
-    func testCarryingForwardTwiceIsANoOp() {
-        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
-        WeeklyReviewCoordinator.markConsidered("2026-07-19", defaults)
+    func testContributedCarryForwardTwiceIsANoOp() {
         ResearchContribution.markContributed("2026-W29", defaults)
         ResearchContribution.markContributed("2026-W29", defaults)
 
-        XCTAssertEqual(defaults.stringArray(forKey: WeeklyReviewCoordinator.consideredKey), ["2026-07-19"])
         XCTAssertEqual(defaults.stringArray(forKey: ResearchContribution.contributedWeeksKey), ["2026-W29"])
     }
 }
