@@ -18,7 +18,6 @@ struct TargetsListView: View {
 
     @State private var showingAdd = false
     @State private var showingSettings = false
-    @State private var exportItem: ExportItem?
     @State private var path = NavigationPath()
     // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
@@ -63,25 +62,14 @@ struct TargetsListView: View {
             .background(Tokens.surface.ignoresSafeArea())
             .navigationTitle("")
             .inlineNavigationTitle()
+            // One item, one bar. The export moved to Settings → Privacy, which
+            // is where its footer already said it lived; a bottom bar carrying
+            // a single rare action was the last thing keeping a second toolbar
+            // on the home screen.
             .toolbar {
                 ToolbarItem(placement: .compatTopBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
-                }
-                ToolbarItem(placement: .compatBottomBar) {
-                    Button {
-                        // The flat app lock covers the export too (0054): the JSON
-                        // holds every reflection in full.
-                        Task {
-                            if AppLock.shared.isActive,
-                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
-                                return
-                            }
-                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
-                        }
-                    } label: {
-                        Label("Export data", systemImage: "square.and.arrow.up")
-                    }
                 }
             }
             .sheet(isPresented: $showingAdd) {
@@ -99,13 +87,6 @@ struct TargetsListView: View {
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showPauseSheet) {
                 PauseOptionsSheet { pause.pause($0) }
-            }
-            .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
-                ShareLink(item: item.url) {
-                    Label("Share attention-mirror-export.json", systemImage: "doc.text")
-                }
-                .padding()
-                .compatDetents([.medium])
             }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
             // 0045 — the wrapped review cover, presented from the home row.
@@ -260,11 +241,6 @@ struct TargetsListView: View {
         }
     }
 
-}
-
-private struct ExportItem: Identifiable {
-    let id = UUID()
-    let url: URL
 }
 
 /// The home screen's visual scroll (0060), split from TargetsListView so it

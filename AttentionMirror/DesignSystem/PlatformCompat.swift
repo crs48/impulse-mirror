@@ -104,15 +104,6 @@ extension ToolbarItemPlacement {
         .primaryAction
         #endif
     }
-
-    /// `.bottomBar` is iOS-only; macOS puts the action in the toolbar proper.
-    static var compatBottomBar: ToolbarItemPlacement {
-        #if os(iOS)
-        .bottomBar
-        #else
-        .automatic
-        #endif
-    }
 }
 
 extension Color {
