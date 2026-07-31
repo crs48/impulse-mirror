@@ -34,8 +34,12 @@ export type Archetype = (typeof ARCHETYPES)[number];
 export interface AppWeek {
   app: string;
   reaches: number;
-  /** Pre-formatted week-over-week phrase. Absent on a first week. */
-  comparison?: string;
+  /**
+   * Pre-formatted week-over-week phrase. Absent on a first week — and `null`
+   * in the checked-in fixtures, because Swift wrote a nil optional there.
+   * canonicalJSON drops both, so the two are the same document.
+   */
+  comparison?: string | null;
   peakHour?: number | null;
 }
 
