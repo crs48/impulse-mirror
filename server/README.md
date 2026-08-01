@@ -40,8 +40,8 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
   -H 'content-type: application/json' \
   -H 'x-pilot-token: <PILOT_TOKEN, if configured>' \
   -d '{"pilotId":"<uuid the app minted into its Keychain>"}'
-# → 200 {"key":"sk-or-v1-…","model":"google/gemini-3.1-flash-lite",
-#        "models":["google/gemini-3.1-flash-lite", …],
+# → 200 {"key":"sk-or-v1-…","model":"z-ai/glm-5.2",
+#        "models":["z-ai/glm-5.2", …],
 #        "expiresAt":"2026-08-03T18:00:00.000Z"}
 ```
 

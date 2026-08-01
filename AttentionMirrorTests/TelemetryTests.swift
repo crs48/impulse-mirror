@@ -18,6 +18,7 @@ final class TelemetryTests: XCTestCase {
         super.setUp()
         suiteName = "telemetry.tests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        pinReviewSchedule(.weekly)   // this suite reasons in Sunday-shaped closes
     }
 
     override func tearDown() {

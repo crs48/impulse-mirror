@@ -27,7 +27,11 @@ enum WeeklyReviewStatus {
         guard let close = WeeklyReviewCoordinator.lastClose(now: now) else {
             return "No week has closed yet."
         }
-        let weekEnding = dayString(close)
+        // The key identifies the close; the label is what a person reads. They
+        // differ only under a cadence that closes more than once a day, where a
+        // bare key ("2026-08-01-08") would leak an internal format into copy.
+        let weekEnding = WeeklyReviewCoordinator.closeKey(close)
+        let label = WeeklyReviewCoordinator.label(forKey: weekEnding)
 
         if let review = store.review(for: weekEnding) {
             let when = review.generatedAt.formatted(date: .abbreviated, time: .shortened)
@@ -39,7 +43,7 @@ enum WeeklyReviewStatus {
             // 0056 — the honest version. No template stood in, so there is
             // genuinely nothing to show, and saying so beats a sentence that
             // promises the next foreground will fix it.
-            return "The week ending \(weekEnding) couldn't be written"
+            return "The week ending \(label) couldn't be written"
                 + reason(outbox.record(for: weekEnding)?.lastErrorCode)
                 + ". We've been told about it — you can try again below."
 
@@ -48,17 +52,17 @@ enum WeeklyReviewStatus {
             // evidence floor, which is a correct answer, not a fault.
             if ledger.records.contains(where: { $0.code == .reviewDigestEmpty
                                                 && $0.detail == weekEnding }) {
-                return "Nothing to review for the week ending \(weekEnding) — "
+                return "Nothing to review for the week ending \(label) — "
                     + "no reaches were logged. That is not a fault; there was "
                     + "simply nothing to say."
             }
-            return "The week ending \(weekEnding) didn't have enough logged to be "
+            return "The week ending \(label) didn't have enough logged to be "
                 + "worth a review. Next week will."
 
         case .produced:
             // Settled as produced with no stored review is a contradiction —
             // the store is the authority, so report the absence plainly.
-            return "The week ending \(weekEnding) was written but can't be found."
+            return "The week ending \(label) was written but can't be found."
 
         case .open, .none:
             // Still open: mid-generation, or an attempt failed and a later one
@@ -67,11 +71,11 @@ enum WeeklyReviewStatus {
                 let again = record.nextAttemptAfter.map {
                     " It will try again after \($0.formatted(date: .omitted, time: .shortened))."
                 } ?? " It will try again the next time you open the app."
-                return "Still working on the week ending \(weekEnding). "
+                return "Still working on the week ending \(label). "
                     + "The last attempt failed\(reason(record.lastErrorCode))."
                     + again
             }
-            return "The week ending \(weekEnding) hasn't been written yet — it will be "
+            return "The week ending \(label) hasn't been written yet — it will be "
                 + "the next time you open the app."
         }
     }
@@ -81,7 +85,7 @@ enum WeeklyReviewStatus {
     static func failedWeek(now: Date = Date(),
                            outbox: ReviewOutbox = .shared) -> String? {
         guard let close = WeeklyReviewCoordinator.lastClose(now: now) else { return nil }
-        let weekEnding = dayString(close)
+        let weekEnding = WeeklyReviewCoordinator.closeKey(close)
         return outbox.record(for: weekEnding)?.state == .failed ? weekEnding : nil
     }
 
@@ -102,11 +106,5 @@ enum WeeklyReviewStatus {
                                    " (the writing service was unavailable)"
         default:                   ""
         }
-    }
-
-    private static func dayString(_ date: Date) -> String {
-        let df = DateFormatter()
-        df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: date)
     }
 }
