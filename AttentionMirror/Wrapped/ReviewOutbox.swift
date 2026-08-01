@@ -185,7 +185,7 @@ final class ReviewOutbox {
         let keep = records.values
             .sorted { ($0.state == .failed ? "1" : "0") + $0.weekEnding
                     > ($1.state == .failed ? "1" : "0") + $1.weekEnding }
-            .prefix(WeeklyReviewCoordinator.backfillWeeks + 4)
+            .prefix(WeeklyReviewCoordinator.backfillCloses + 4)
         records = Dictionary(uniqueKeysWithValues: keep.map { ($0.weekEnding, $0) })
         guard let data = try? JSONEncoder().encode(Array(records.values)) else { return }
         defaults.set(data, forKey: Self.storageKey)

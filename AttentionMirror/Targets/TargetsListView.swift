@@ -360,7 +360,10 @@ private struct WeeklyReviewRow: View {
                 Text("Your week, mirrored")
                     .font(.amBody)
                     .foregroundStyle(Tokens.textPrimary)
-                Text("Week ending \(review.weekEnding)")
+                // The label, not the key: under a cadence that closes more than
+                // once a day the identity carries an hour, and "2026-08-01-08"
+                // is a file name, not a sentence.
+                Text("Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))")
                     .font(.amCaption)
                     .foregroundStyle(Tokens.textSecondary)
             }

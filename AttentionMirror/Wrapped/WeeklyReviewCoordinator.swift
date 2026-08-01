@@ -3,7 +3,11 @@ import SwiftData
 import Observation
 
 /// The weekly close-out (0045, rescheduled by 0050, denotified by 0054,
-/// renotified and de-floored by 0056). A week closes Sunday at 18:00 local.
+/// renotified and de-floored by 0056). **When** a period closes is no longer
+/// spelled out here — it is `ReviewSchedule.active`, which currently carries the
+/// twice-daily testing cadence rather than Sunday at 18:00 local. Everything
+/// below is written in terms of "a close"; the schedule decides which instants
+/// those are.
 ///
 /// ## Wake-source redundancy — the property this file exists to preserve
 ///
@@ -15,7 +19,7 @@ import Observation
 /// | `BGProcessingTask` | device idle, post-close | the user who never opens the app on Sunday |
 /// | `BGAppRefresh` | cheap ~30s window, post-close | the same, when processing is never scheduled |
 /// | foreground `.task` / `scenePhase` | every launch and return to active | everybody, eventually |
-/// | `owedCloses` backfill | any of the above | up to four missed weeks at once |
+/// | `owedCloses` backfill | any of the above | up to four missed closes at once |
 ///
 /// The background pre-warm is therefore a **latency optimisation, not the
 /// guarantee**. Apple's own Screen Time weekly report cannot promise a
@@ -32,7 +36,6 @@ import Observation
 /// write is now recorded as `failed`, reported at error level, and said out loud
 /// in the UI.
 enum WeeklyReviewCoordinator {
-    static let closeHour = 18       // Sunday 6pm: the week is over
     /// How long past the close we keep retrying before declaring the week lost
     /// (0050, re-chosen by 0056).
     ///
@@ -47,52 +50,96 @@ enum WeeklyReviewCoordinator {
     /// abandonment is the only error-level event in the ledger — and a week's
     /// silence before an alert would defeat the point of raising it.
     static let deadlineHours = 48
-    /// How far back a returning user's missed weeks are written. Bounded on
+    /// How far back a returning user's missed closes are written. Bounded on
     /// purpose: coming back after a year should not mint fifty two reviews, and
     /// a month of silence is the realistic case worth covering.
-    static let backfillWeeks = 4
+    ///
+    /// Counted in **closes**, not weeks — under a twice-daily cadence four
+    /// closes is two days, not a month, which is the honest reading of "up to
+    /// four missed reviews are written at once".
+    static let backfillCloses = 4
 
-    /// The most recent Sunday-18:00 at or before `now`, or nil if the
-    /// calendar is being unreasonable.
+    /// The most recent close at or before `now`, or nil if the calendar is being
+    /// unreasonable.
     static func lastClose(now: Date = Date(),
-                          calendar: Calendar = .current) -> Date? {
-        for daysBack in 0...7 {
-            guard let day = calendar.date(byAdding: .day, value: -daysBack, to: now),
-                  calendar.component(.weekday, from: day) == 1 else { continue }
-            var comps = calendar.dateComponents([.year, .month, .day], from: day)
-            comps.hour = closeHour
-            if let close = calendar.date(from: comps), close <= now { return close }
-        }
-        return nil
+                          calendar: Calendar = .current,
+                          schedule: ReviewSchedule = .active) -> Date? {
+        closesThrough(now, calendar: calendar, schedule: schedule,
+                      daysBack: schedule.daysBetweenCloseDays + 1).last
     }
 
     /// The closes that could still be owed a review, **oldest first** — the most
-    /// recent one plus the `backfillWeeks - 1` before it.
+    /// recent one plus the `count - 1` before it.
     ///
-    /// Oldest first matters: each week's `lastHeadline` reads the review of the
-    /// week before it, so backfilling forwards gives a returning user the same
-    /// continuity they would have had by opening the app every Sunday.
+    /// Oldest first matters: each review's `lastHeadline` reads the review
+    /// before it, so backfilling forwards gives a returning user the same
+    /// continuity they would have had by opening the app at every close.
     static func owedCloses(now: Date = Date(),
-                           weeks: Int = backfillWeeks,
-                           calendar: Calendar = .current) -> [Date] {
-        guard let latest = lastClose(now: now, calendar: calendar) else { return [] }
-        return (0..<max(1, weeks))
-            .compactMap { calendar.date(byAdding: .day, value: -7 * $0, to: latest) }
-            .reversed()
+                           count: Int = backfillCloses,
+                           calendar: Calendar = .current,
+                           schedule: ReviewSchedule = .active) -> [Date] {
+        let wanted = max(1, count)
+        // Enough days to contain `wanted` closes at this cadence, plus a day of
+        // slack for the one that may already have passed today. Over-reaching is
+        // free — the suffix trims — and under-reaching silently shortens the
+        // backfill window, so the arithmetic errs upward.
+        let daysBack = (wanted / schedule.closesPerDay + 1) * schedule.daysBetweenCloseDays + 1
+        return Array(closesThrough(now, calendar: calendar, schedule: schedule,
+                                   daysBack: daysBack).suffix(wanted))
     }
 
-    /// The next Sunday-18:00 strictly after `now` — what the background
-    /// requests arm for (0050).
+    /// The next close strictly after `now` — what the background requests arm
+    /// for (0050).
     static func nextClose(now: Date = Date(),
-                          calendar: Calendar = .current) -> Date? {
-        for daysAhead in 0...7 {
-            guard let day = calendar.date(byAdding: .day, value: daysAhead, to: now),
-                  calendar.component(.weekday, from: day) == 1 else { continue }
-            var comps = calendar.dateComponents([.year, .month, .day], from: day)
-            comps.hour = closeHour
-            if let close = calendar.date(from: comps), close > now { return close }
-        }
-        return nil
+                          calendar: Calendar = .current,
+                          schedule: ReviewSchedule = .active) -> Date? {
+        (0...(schedule.daysBetweenCloseDays + 1))
+            .compactMap { calendar.date(byAdding: .day, value: $0, to: now) }
+            .flatMap { schedule.closes(on: $0, calendar: calendar) }
+            .first { $0 > now }
+    }
+
+    /// Every close at or before `now` within the last `daysBack` days, ascending.
+    /// The one place the day-walk lives, so `lastClose` and `owedCloses` cannot
+    /// disagree about what counts as a close.
+    private static func closesThrough(_ now: Date,
+                                      calendar: Calendar,
+                                      schedule: ReviewSchedule,
+                                      daysBack: Int) -> [Date] {
+        (0...max(0, daysBack)).reversed()
+            .compactMap { calendar.date(byAdding: .day, value: -$0, to: now) }
+            .flatMap { schedule.closes(on: $0, calendar: calendar) }
+            .filter { $0 <= now }
+    }
+
+    /// The identity of one close: the name of its review file, its outbox key,
+    /// its run-log key.
+    ///
+    /// **Carries the hour when the cadence closes more than once a day.** Two
+    /// closes sharing a day would otherwise share an identity, `weekExists`
+    /// would refuse the second as a review already written, and the afternoon
+    /// run would do nothing while reporting itself healthy. One close a day —
+    /// the shipping weekly cadence — keeps the plain `yyyy-MM-dd` key it has
+    /// always had, so reverting the schedule does not orphan a single stored
+    /// review.
+    ///
+    /// Lexicographic order is chronological order either way, which
+    /// `ReviewStore.headlineBefore` and the store's own sort both depend on;
+    /// the zero-padded hour is what keeps that true.
+    static func closeKey(_ date: Date, schedule: ReviewSchedule = .active) -> String {
+        let df = DateFormatter()
+        df.dateFormat = schedule.closesPerDay > 1 ? "yyyy-MM-dd-HH" : "yyyy-MM-dd"
+        return df.string(from: date)
+    }
+
+    /// A close identity rendered for a person: `2026-08-01-08` → `2026-08-01
+    /// 08:00`. A day-resolution key is already readable and comes back
+    /// unchanged, which is also what happens to reviews stored before the
+    /// cadence changed.
+    static func label(forKey key: String) -> String {
+        let parts = key.split(separator: "-")
+        guard parts.count == 4 else { return key }
+        return "\(parts[0])-\(parts[1])-\(parts[2]) \(parts[3]):00"
     }
 
     // MARK: - Generation
@@ -221,7 +268,7 @@ enum WeeklyReviewCoordinator {
                                      outbox: ReviewOutbox,
                                      runLog: ReviewRunLog,
                                      source: ReviewRun.Source) async -> StoredReview? {
-        let weekEnding = dayString(close)
+        let weekEnding = closeKey(close)
         guard !store.weekExists(weekEnding),
               !outbox.isSettled(weekEnding),
               !inFlight.contains(weekEnding)
@@ -439,16 +486,9 @@ enum WeeklyReviewCoordinator {
         forgetConsideredWeek(outbox: outbox)
         ProviderBreaker.reset()
         guard let close = lastClose(now: now) else { return }
-        store.forget(dayString(close))
+        store.forget(closeKey(close))
     }
     #endif
-
-
-    private static func dayString(_ date: Date) -> String {
-        let df = DateFormatter()
-        df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: date)
-    }
 }
 
 /// Routes a review into the wrapped cover from the home entry point.

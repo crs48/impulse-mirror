@@ -24,6 +24,7 @@ final class PipelineRobustnessTests: XCTestCase {
         outbox = ReviewOutbox(defaults: defaults)
         runLog = ReviewRunLog(defaults: defaults)
         ProviderBreaker.reset()
+        pinReviewSchedule(.weekly)   // this suite reasons in Sunday-shaped closes
     }
 
     override func tearDown() {
