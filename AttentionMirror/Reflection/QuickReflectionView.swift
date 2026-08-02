@@ -324,6 +324,11 @@ struct QuickReflectionView: View {
         if isMain {
             heroRow
                 .frame(maxWidth: .infinity)
+                // Lifts the row off the Skip action (ActionStack's own 16 plus
+                // this). Padding here rather than a wider ActionStack spacing:
+                // the stack's whole job is keeping the primary button on the
+                // same pixels everywhere, so the slack goes above it.
+                .padding(.bottom, Tokens.Space.l)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
         } else {
             HStack(spacing: 12) {
