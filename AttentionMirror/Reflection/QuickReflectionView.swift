@@ -233,22 +233,24 @@ struct QuickReflectionView: View {
                 ProgressView()
                     .tint(Tokens.textPrimary)
                     .transition(.opacity)
-            } else if isMain {
-                heroRow
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
+            // The main state's mic and its two flanking options are NOT here:
+            // they live in the footer, at thumb height. The middle stays empty
+            // so the prompt has room to breathe above them.
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
     }
 
-    /// The ways in, flanking the hero: guided on the left, speak in the
-    /// middle, type on the right. Bottom-aligned so the two 44pt targets sit
-    /// against the mic disc's lower edge rather than at its centre.
+    /// The three ways in: guided on the left, speak in the middle, type on
+    /// the right. Bottom-aligned so the two 44pt targets sit against the mic
+    /// disc's lower edge rather than at its centre.
     ///
-    /// The keyboard used to live below, centred over the Skip action; it
-    /// moves up here so the three read as one row of choices.
+    /// It sits in the FOOTER, not the middle: every way into a reflection
+    /// should be reachable without shifting your grip, and the intercept
+    /// fires one-handed by definition. The mic used to float in the centre of
+    /// the screen with the keyboard stranded below it.
     private var heroRow: some View {
         HStack(alignment: .bottom, spacing: 32) {
             guidedPlaceholder
@@ -308,16 +310,21 @@ struct QuickReflectionView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        // The mic lives here now, so the main-to-typing swap is a footer
+        // change and has to animate here rather than in `hero`.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
     }
 
-    /// Under the action: the keyboard toggle (when the words are down) and the small
-    /// mic — the always-there "speak instead", pinned right. The bare main screen
-    /// has nothing here: its keyboard toggle moved up to flank the hero mic
-    /// (`heroRow`), so the Skip action stands alone above the home indicator.
+    /// Above the action. On the bare main screen this is the whole choice of
+    /// ways in (`heroRow`, mic included) sitting at thumb height. Once there
+    /// are words, it shrinks to the keyboard toggle and the small mic — the
+    /// always-there "speak instead" — pinned right.
     @ViewBuilder
     private var accessoryRow: some View {
         if isMain {
-            EmptyView()
+            heroRow
+                .frame(maxWidth: .infinity)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
         } else {
             HStack(spacing: 12) {
                 Spacer(minLength: 0)
