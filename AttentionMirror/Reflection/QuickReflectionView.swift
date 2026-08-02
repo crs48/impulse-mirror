@@ -234,13 +234,46 @@ struct QuickReflectionView: View {
                     .tint(Tokens.textPrimary)
                     .transition(.opacity)
             } else if isMain {
-                heroMic
+                heroRow
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+    }
+
+    /// The ways in, flanking the hero: guided on the left, speak in the
+    /// middle, type on the right. Bottom-aligned so the two 44pt targets sit
+    /// against the mic disc's lower edge rather than at its centre.
+    ///
+    /// The keyboard used to live below, centred over the Skip action; it
+    /// moves up here so the three read as one row of choices.
+    private var heroRow: some View {
+        HStack(alignment: .bottom, spacing: 32) {
+            guidedPlaceholder
+            heroMic
+            keyboardToggle
+        }
+    }
+
+    /// A LOOK-ONLY third option (2026-08-02), for the guided flow that does
+    /// not exist yet. It is here to answer one question before the flow is
+    /// built: does a third affordance crowd this screen or sit fine?
+    ///
+    /// Deliberately an Image, not a Button: a control that does nothing when
+    /// tapped is worse than an obviously inert one, and VoiceOver should not
+    /// offer it. Styled exactly like the keyboard toggle, because a dimmed
+    /// or faded placeholder would feel lighter than the real thing and give
+    /// the wrong answer to the question it exists to ask.
+    ///
+    /// Delete this, or give it a real destination, once that is decided.
+    private var guidedPlaceholder: some View {
+        Image(systemName: "text.bubble")
+            .font(.system(size: 22))
+            .foregroundStyle(Tokens.textSecondary)
+            .frame(width: 44, height: 44)
+            .accessibilityHidden(true)
     }
 
     private var heroMic: some View {
@@ -278,13 +311,13 @@ struct QuickReflectionView: View {
     }
 
     /// Under the action: the keyboard toggle (when the words are down) and the small
-    /// mic — the always-there "speak instead", pinned right. On the bare main screen
-    /// it's just the centered keyboard toggle (the hero mic owns speaking).
+    /// mic — the always-there "speak instead", pinned right. The bare main screen
+    /// has nothing here: its keyboard toggle moved up to flank the hero mic
+    /// (`heroRow`), so the Skip action stands alone above the home indicator.
     @ViewBuilder
     private var accessoryRow: some View {
         if isMain {
-            keyboardToggle
-                .frame(maxWidth: .infinity)   // centered above the Skip action
+            EmptyView()
         } else {
             HStack(spacing: 12) {
                 Spacer(minLength: 0)
