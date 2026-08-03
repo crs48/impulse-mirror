@@ -99,9 +99,10 @@ So the work is in five places, none of them the interception engine:
    search, and it is the only surface that has to hold the whole catalog. The
    *tracked* set stays small — a typical user wants a handful — so every other
    picker is unaffected by catalog size.
-5. **Adult apps are in.** Decided: porn apps *and* adjacent creator platforms
-   (OnlyFans and similar, which are not pornography as such but sit in the same
-   reach). Treatment under Risks.
+5. **Adult apps turn out to be a non-task.** Apple bans pornography from the
+   App Store, so there is nothing to catalog; the reach is already trackable as
+   a *site*, and web reaches never enter the corpus at all. What is left is a
+   copy decision about whether to mention it.
 
 Recommended: **add the failure hook, rebuild the add screen search-first,
 then grow the catalog to ~175–200 hand-checked schemes with one
@@ -487,6 +488,99 @@ flowchart TD
     end
 ```
 
+### F. The proposed catalog, by category
+
+~195 entries. **Every scheme still needs hand-confirming** — this is the
+to-check list, not a verified one. Existing entries are marked ·, everything
+else is new.
+
+**Social & feed (19)** — · Instagram · TikTok · X · Reddit · Facebook ·
+Threads · Snapchat · Pinterest · LinkedIn · Tumblr · BeReal, Bluesky,
+Mastodon, Nextdoor, Quora, 9GAG, RedNote (Xiaohongshu), Truth Social, Clubhouse
+
+**Video & streaming (15)** — · YouTube · Netflix · Twitch · Disney+ · Hulu,
+Prime Video, Max, Apple TV, Peacock, Paramount+, Crunchyroll, Kick, Vimeo,
+Plex, Tubi
+
+**Music & audio (10, new category)** — · Spotify (moved out of Video, where it
+never belonged), Apple Music, YouTube Music, SoundCloud, Audible, Pocket Casts,
+Overcast, Amazon Music, Tidal, Pandora
+
+**Messaging (13)** — · WhatsApp · Messenger · Telegram · Discord · Slack ·
+iMessage, Signal, WeChat, LINE, KakaoTalk, Viber, Microsoft Teams, GroupMe
+
+**Mail (8, new)** — Gmail, Outlook, Apple Mail, Spark, Proton Mail, Superhuman,
+Yahoo Mail, HEY
+
+**AI & chat (10, new)** — ChatGPT, Claude, Gemini, Grok, Perplexity, Microsoft
+Copilot, DeepSeek, Meta AI, Character.AI, Replika
+
+**News & reading (15)** — · Apple News · Substack · Medium, NYT, Washington
+Post, BBC News, The Guardian, Flipboard, Feedly, Pocket, Kindle, Libby, Google
+News, Apple Books, Wikipedia
+
+**Games (25, new)** — Roblox, Minecraft, Fortnite, Candy Crush Saga, Clash
+Royale, Clash of Clans, Brawl Stars, Pokémon GO, Royal Match, Monopoly Go, Coin
+Master, Subway Surfers, Among Us, Call of Duty Mobile, PUBG Mobile, Genshin
+Impact, Honkai Star Rail, Free Fire, 8 Ball Pool, NYT Games, Chess.com, Words
+with Friends, Solitaire, Township, Gardenscapes
+
+**Shopping (13)** — · Amazon · eBay · Temu · Shein, Etsy, Walmart, Target,
+AliExpress, Depop, Poshmark, Vinted, Mercari, StockX
+
+**Finance & trading (12, new)** — Robinhood, Coinbase, Webull, E*TRADE,
+Fidelity, Cash App, Venmo, PayPal, Binance, Crypto.com, Revolut, Monzo
+
+**Sports (8, new)** — ESPN, The Athletic, Bleacher Report, Sofascore, FotMob,
+theScore, NFL, NBA
+
+**Gambling & betting (8, new)** — DraftKings, FanDuel, bet365, Stake, BetMGM,
+Caesars Sportsbook, PrizePicks, Underdog Fantasy
+
+**Dating (11)** — · Tinder · Hinge · Bumble, Grindr, Feeld, OkCupid, Match,
+Raya, Coffee Meets Bagel, Happn, Scruff
+
+**Adult (0 apps — see below)**
+
+#### Why the adult category has no apps in it
+
+**Apple does not allow pornography on the App Store.** Pornhub, XVideos,
+xHamster and the rest have no iOS apps to deep-link into; OnlyFans and Fansly
+are web products with no native iOS client either. There is essentially nothing
+to put in an adult *app* category, and that is a platform fact rather than a
+choice this doc is making.
+
+The adult reach is real and worth mirroring, and the app **already supports
+it** — as a tracked **site**, through the Safari extension and
+[`TrackedSitesView`](../../AttentionMirror/Targets/TrackedSitesView.swift),
+where the user types any domain they like. No catalog entry needed, and none
+possible.
+
+That route is also *stronger* on privacy than the withhold list this doc spent
+several passes designing. Web reaches are excluded from the research payload
+outright at [`ResearchPayload.swift:137`](../../AttentionMirror/Core/ResearchPayload.swift)
+(`r.webTarget == nil && r.target != nil`), so an adult site never reaches the
+corpus at all — nothing to withhold, no codes to add, no server list to keep in
+step. The Art. 9 problem does not need solving because the data never leaves
+the device.
+
+**So the adult decision simplifies to: nothing to build.** What remains is a
+docs/onboarding question — do we *tell* people that adult sites are trackable
+via the Safari extension, and if so, where? That is worth deciding, and it is a
+copy decision rather than an engineering one.
+
+#### Two notes on the dating additions
+
+- **Grindr and Scruff are more sensitive than the three already shipped.**
+  Tinder, Hinge and Bumble are orientation-neutral; Grindr and Scruff are not,
+  so a reach for one is close to a direct Art. 9 inference about sexual
+  orientation rather than an indirect one about sex life. They belong on the
+  withhold list from the moment they are added — which the existing dating
+  policy already does, but for a weaker reason than applies to them.
+- Adding eight dating apps roughly quadruples that category, which makes the
+  server's withheld-code list the single most important thing to keep correct
+  in this whole change.
+
 ### E. Categories to add
 
 Current: social, video, messaging, news, shopping, dating, other (unused).
@@ -499,7 +593,7 @@ Proposed additions, each with a corpus-code decision attached:
 | Mail | 6 | Per-app codes (Gmail, Outlook, Spark…) |
 | AI & chat | 8 | Per-app codes (ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot…) — a genuinely new behaviour worth studying |
 | Gambling & betting | 8 | Per-app codes (DraftKings, FanDuel, bet365, Stake…) — see the note below |
-| Adult | 15 | Per-app codes, **collected and never published** (see Risks) |
+| Adult | **0** | Not possible as apps — see the listing above; tracked sites already cover it, and are excluded from the corpus entirely |
 | Finance & trading | 6 | Per-app codes — the "check the portfolio" reach is real |
 | Sports scores | 5 | Per-app codes |
 
