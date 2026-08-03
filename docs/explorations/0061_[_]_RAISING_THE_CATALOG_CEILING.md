@@ -549,12 +549,15 @@ rather than hiding:
   open-close-open-again pattern the charts are built for. Candy Crush at 14
   reaches reads correctly.
 - **Session games** produce few reaches and a lot of elapsed time. Fortnite at
-  2 reaches is a truthful count and a misleading summary, because 0054 removed
-  duration tracking on purpose — the product measures reaches, not time. The
-  intercept still fires and still does its job; the *chart* just undersells it.
+  2 reaches is a smaller number than Candy Crush at 14, and that is fine.
 
-That is a real limitation of the metric, not of the catalog, and it applies to
-any long-session app (Netflix has it too). Recorded under Risks.
+An earlier pass of this doc filed that second point as a limitation to solve.
+It is not one (Ananta): **the unit of this product is the reach, not the
+time.** The thing being made conscious is the moment of turning to the phone
+and what the person was looking for. Two seconds on Reddit and three hours on
+Fortnite are the same event by that measure, because the reach is the thing,
+and 0054 removed duration tracking for exactly this reason rather than as a
+sacrifice.
 
 **Shopping (13)** — · Amazon · eBay · Temu · Shein, Etsy, Walmart, Target,
 AliExpress, Depop, Poshmark, Vinted, Mercari, StockX
@@ -643,6 +646,132 @@ copy decision rather than an engineering one.
 - Adding eight dating apps roughly quadruples that category, which makes the
   server's withheld-code list the single most important thing to keep correct
   in this whole change.
+
+### G. Candidate schemes — the verification worklist
+
+**Read this before using the table.** I cannot test any of these. Nothing below
+is verified; it is a starting point for the device pass, tiered by how much I
+would trust it:
+
+| Tier | Meaning |
+|---|---|
+| **✓** | Already shipping in `SchemeRegistry` — presumed working, still worth a re-check |
+| **H** | Widely documented; I would expect it to work |
+| **M** | Commonly cited; plausible, check it |
+| **?** | **I do not know it. Do not ship the guess.** Look it up |
+
+The `?` rows are the honest half of this table. Guessing `candycrush://` from
+the app's name would produce something that looks like data and is probably
+wrong, which is worse than an empty cell — it turns "find this scheme" into
+"disprove this scheme." Games are almost entirely `?`, and the Shortcuts
+community lists are the right place to start on them.
+
+**Social & feed** — Instagram `instagram://` ✓ · TikTok `tiktok://` ✓ · X
+`twitter://` ✓ · Reddit `reddit://` ✓ · Facebook `fb://` ✓ · Threads
+`barcelona://` ✓ · Snapchat `snapchat://` ✓ · Pinterest `pinterest://` ✓ ·
+LinkedIn `linkedin://` ✓ · Tumblr `tumblr://` ✓ · BeReal `bereal://` ✓ ·
+Nextdoor `nextdoor://` M · Quora `quora://` M · RedNote `xhsdiscover://` M ·
+Bluesky ? · Mastodon ? (client-dependent) · Lemon8 ?
+
+**Video & streaming** — YouTube `youtube://` ✓ · Netflix `nflx://` ✓ · Twitch
+`twitch://` ✓ · Disney+ `disneyplus://` ✓ · Hulu `hulu://` ✓ · Apple TV
+`videos://` M · Prime Video `aiv://` M · Max `hbomax://` M · Crunchyroll
+`crunchyroll://` M · Vimeo `vimeo://` M · Plex `plex://` M · Peacock ? ·
+Paramount+ ? · Kick ? · Tubi ?
+
+**Music & audio** — Spotify `spotify://` ✓ · Apple Music `music://` H · Apple
+Books `ibooks://` H · SoundCloud `soundcloud://` M · Audible `audible://` M ·
+Overcast `overcast://` M · Tidal `tidal://` M · Pandora `pandora://` M ·
+YouTube Music ? · Pocket Casts ? · Amazon Music ?
+
+**Messaging** — WhatsApp `whatsapp://` ✓ · Messenger `fb-messenger://` ✓ ·
+Telegram `tg://` ✓ · Discord `discord://` ✓ · Slack `slack://` ✓ · iMessage
+`sms://` ✓ · WeChat `weixin://` H · LINE `line://` H · Signal `sgnl://` M ·
+Viber `viber://` M · Teams `msteams://` M · KakaoTalk `kakaotalk://` M ·
+GroupMe ?
+
+**Mail** — Gmail `googlegmail://` H · Outlook `ms-outlook://` H · Spark
+`readdle-spark://` M · Proton Mail `protonmail://` M · Yahoo Mail `ymail://` M ·
+Apple Mail `message://` M (opens the app; `mailto:` composes) · Superhuman ? ·
+HEY ?
+
+**AI & chat** — **all `?`.** ChatGPT, Claude, Gemini, Grok, Perplexity,
+Copilot, DeepSeek, Meta AI, Character.AI, Replika. Too new and too undocumented
+for me to offer anything but name-guesses, and this is the category where a
+wrong guess is most likely: several of these ship under a vendor-prefixed
+scheme rather than the product name.
+
+**News & reading** — Apple News `applenews://` ✓ · Substack `substack://` ✓ ·
+Medium `medium://` ✓ · NYT `nytimes://` M · BBC News `bbcnews://` M · Flipboard
+`flipboard://` M · Feedly `feedly://` M · Pocket `pocket://` M · Kindle
+`kindle://` M · Wikipedia `wikipedia://` M · Washington Post ? · Guardian ? ·
+Libby ? · Google News ?
+
+**Games** — Roblox `roblox://` M · Minecraft `minecraft://` M · **everything
+else `?`**: Candy Crush Saga, Royal Match, Monopoly Go, Coin Master,
+Gardenscapes, Homescapes, Toon Blast, Township, Hay Day, Clash of Clans, Clash
+Royale, Brawl Stars, Pokémon GO, Genshin Impact, Honkai Star Rail, Marvel Snap,
+Dice Dreams, Solitaire Grand Harvest, Bingo Blitz, 8 Ball Pool, Words with
+Friends, Chess.com, NYT Games, Subway Surfers, Fortnite, Call of Duty Mobile,
+PUBG Mobile, Free Fire, Among Us.
+
+Game schemes are the least documented corner of this whole exercise. Supercell,
+King and Playrix titles in particular tend to use internal identifiers rather
+than the product name.
+
+**Shopping** — Amazon `com.amazon.mobile.shopping://` ✓ · eBay `ebay://` ✓ ·
+Temu `temu://` ✓ · Shein `shein://` ✓ · Etsy `etsy://` M · Walmart `walmart://`
+M · Target `target://` M · AliExpress `aliexpress://` M · Poshmark ? · Depop ? ·
+Vinted ? · Mercari ? · StockX ?
+
+**Finance & trading** — Robinhood `robinhood://` M · Coinbase `coinbase://` M ·
+Cash App `cashme://` M · Venmo `venmo://` M · PayPal `paypal://` M · Revolut
+`revolut://` M · Binance ? · Crypto.com ? · Webull ? · E*TRADE ? · Fidelity ? ·
+Monzo ?
+
+**Sports** — ESPN `sportscenter://` M · NBA ? · NFL ? · The Athletic ? ·
+Bleacher Report ? · Sofascore ? · FotMob ? · theScore ?
+
+**Gambling & prediction markets** — **all `?`.** DraftKings, FanDuel, bet365,
+Stake, BetMGM, Caesars, ESPN Bet, Fanatics, PrizePicks, Underdog, Sleeper,
+Polymarket, Kalshi.
+
+**Dating** — Tinder `tinder://` ✓ · Hinge `hinge://` ✓ · Bumble `bumble://` ✓ ·
+Grindr `grindr://` M · OkCupid `okcupid://` M · Match ? · Feeld ? · Raya ? ·
+Coffee Meets Bagel ? · Happn ? · Scruff ?
+
+**Habit & streak** — Duolingo `duolingo://` M · Strava `strava://` M ·
+MyFitnessPal `mfp://` M · Apple Fitness ? · Finch ?
+
+**Food delivery** — DoorDash `doordash://` M · Uber Eats `ubereats://` M ·
+Deliveroo `deliveroo://` M · Instacart ? · Just Eat ?
+
+**Browsing & lurking** — Zillow `zillow://` M · Redfin `redfin://` M ·
+Rightmove ? · Autotrader ?
+
+#### Roughly where that leaves us
+
+| Tier | Count | What to do |
+|---|---|---|
+| ✓ shipping | 33 | Re-check opportunistically |
+| H | ~6 | Confirm once |
+| M | ~60 | Confirm on device; expect most to hold |
+| ? | ~110 | Look up first, then confirm |
+
+**More than half the catalog needs a lookup before it needs a test.** That is
+the real shape of the job, and it is concentrated in three places: games,
+gambling, and AI. Those three are ~60 of the unknowns between them, and all
+three are recent or undocumented by nature.
+
+Two ways to shorten it, neither requiring a decision now:
+
+1. **Ship in waves.** The ~100 apps at ✓/H/M are a complete, useful catalog on
+   their own and roughly triple what exists today. The `?` tail can follow.
+2. **Let the tail ship without schemes.** An entry with no scheme still tracks,
+   still charts, still appears in the weekly review; only the "Open" shortcut
+   is missing, and `target.open_failed` never even fires because nothing was
+   attempted. This contradicts nothing decided above — the decision was that we
+   do not ship *guesses*, not that every entry must have a link.
 
 ### E. Categories to add
 
@@ -881,13 +1010,6 @@ The consequences to carry deliberately rather than discover later:
 
 ### Other open questions
 
-- **Reach count undersells long-session apps.** The product measures reaches,
-  not time (0054, deliberately). For Fortnite, Netflix, or any app someone
-  opens twice and stays in for hours, the chart is accurate and misleading at
-  once. Nothing in this doc changes that, and it is not a reason to exclude
-  those apps — but if the mirror ever wants to speak honestly about them, it
-  needs something the data model currently refuses to collect. Worth its own
-  exploration rather than a footnote here.
 - **A biased published slice.** With per-app codes and no buckets, thin apps
   never clear the publication threshold, so what gets published is the popular
   head of the catalog. Accepted (see Option B), but any writing about the
@@ -949,7 +1071,8 @@ The consequences to carry deliberately rather than discover later:
 **Phase 3 — the catalog data**
 
 - [ ] Add categories: games, mail, ai, finance, sports, gambling, adult
-- [ ] Assemble candidates from the community lists as a to-check list
+- [ ] Work the `?` rows in section G first: look up before testing
+- [ ] Assemble remaining candidates from the community lists
 - [ ] **Hand-verify every scheme on a device before it ships**
 - [ ] Add ~150 non-game entries and ~25 game entries
 - [ ] Retire or populate `Category.other`
