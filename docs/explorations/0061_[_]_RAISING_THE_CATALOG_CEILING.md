@@ -494,9 +494,15 @@ flowchart TD
 to-check list, not a verified one. Existing entries are marked ·, everything
 else is new.
 
-**Social & feed (19)** — · Instagram · TikTok · X · Reddit · Facebook ·
+**Social & feed (17)** — · Instagram · TikTok · X · Reddit · Facebook ·
 Threads · Snapchat · Pinterest · LinkedIn · Tumblr · BeReal, Bluesky,
-Mastodon, Nextdoor, Quora, 9GAG, RedNote (Xiaohongshu), Truth Social, Clubhouse
+Mastodon, Nextdoor, Quora, RedNote (Xiaohongshu), Lemon8
+
+Deliberately **not** expanded much further. The apps that own compulsive
+feed-reaching are already all here, and the long tail (Clubhouse, Truth Social,
+9GAG — cut from the first draft) adds catalog length without adding anyone's
+actual habit. Social is the category where the top ten genuinely is the
+category.
 
 **Video & streaming (15)** — · YouTube · Netflix · Twitch · Disney+ · Hulu,
 Prime Video, Max, Apple TV, Peacock, Paramount+, Crunchyroll, Kick, Vimeo,
@@ -519,11 +525,26 @@ Copilot, DeepSeek, Meta AI, Character.AI, Replika
 Post, BBC News, The Guardian, Flipboard, Feedly, Pocket, Kindle, Libby, Google
 News, Apple Books, Wikipedia
 
-**Games (25, new)** — Roblox, Minecraft, Fortnite, Candy Crush Saga, Clash
-Royale, Clash of Clans, Brawl Stars, Pokémon GO, Royal Match, Monopoly Go, Coin
-Master, Subway Surfers, Among Us, Call of Duty Mobile, PUBG Mobile, Genshin
-Impact, Honkai Star Rail, Free Fire, 8 Ball Pool, NYT Games, Chess.com, Words
-with Friends, Solitaire, Township, Gardenscapes
+**Games (25, new)** — Candy Crush Saga, Royal Match, Monopoly Go, Coin Master,
+Gardenscapes, Homescapes, Toon Blast, Township, Hay Day, Clash of Clans, Clash
+Royale, Brawl Stars, Pokémon GO, Genshin Impact, Honkai Star Rail, Marvel Snap,
+Dice Dreams, Solitaire Grand Harvest, Bingo Blitz, 8 Ball Pool, Words with
+Friends, Chess.com, NYT Games, Subway Surfers, Roblox
+
+**Chosen by reach mechanic, not by chart position** — this is the one place the
+obvious list is the wrong list. Fortnite, Minecraft, Call of Duty Mobile, PUBG
+and Among Us are enormous and deliberately absent: they are *session* games.
+You open them, play for half an hour, and close them. Nobody reaches for
+Fortnite fourteen times a day, so they would sit in the catalog contributing
+nothing to a product about reaching.
+
+What is here instead are the games built on a **return loop**: lives that
+refill on a timer (Candy Crush, Royal Match, the Playrix match-3s), build
+timers (Clash of Clans, Township, Hay Day), daily login and resin (Genshin,
+Honkai, Marvel Snap), and streak or daily-puzzle mechanics (NYT Games,
+Chess.com, Words with Friends). Those are the ones a person opens, closes, and
+opens again twenty minutes later — the exact behaviour the mirror exists to
+show them.
 
 **Shopping (13)** — · Amazon · eBay · Temu · Shein, Etsy, Walmart, Target,
 AliExpress, Depop, Poshmark, Vinted, Mercari, StockX
@@ -548,6 +569,29 @@ identity. Anyone browsing for one will find the other two rows away.
 
 **Dating (11)** — · Tinder · Hinge · Bumble, Grindr, Feeld, OkCupid, Match,
 Raya, Coffee Meets Bagel, Happn, Scruff
+
+**Habit & streak (5, new)** — **Duolingo**, Strava, MyFitnessPal, Finch, Apple
+Fitness
+
+The single biggest omission in the first draft was Duolingo. Its streak is
+probably the most effective compulsion loop shipped in consumer software, and
+it is *not* a game in the sense the games section means — nobody plays it, they
+answer it, daily, from guilt. Strava is a social feed wearing running shoes.
+These do not fit any existing category, which is itself a sign they belong.
+
+**Food delivery (5, new)** — DoorDash, Uber Eats, Deliveroo, Just Eat,
+Instacart
+
+Ordering food is a genuine compulsive-reach loop — browsing when not hungry,
+re-checking an order's progress every ninety seconds — and it is one of the few
+where the reach has a direct cost attached. Split out of Shopping rather than
+buried in it, because the behaviour is nothing like buying a lamp.
+
+**Browsing & lurking (4, new)** — Zillow, Redfin, Rightmove, Autotrader
+
+"Zillow surfing" is a named behaviour for a reason. Nobody is buying a house
+fourteen times; they are looking at houses they will not buy, which is exactly
+the aimless reach this product mirrors back.
 
 **Adult (0 apps — see below)**
 
@@ -598,7 +642,10 @@ Proposed additions, each with a corpus-code decision attached:
 
 | Category | ~Count | Corpus treatment |
 |---|---|---|
-| Games | 25 | Per-app codes |
+| Games | 25 | Per-app codes — selected by return loop, not chart position |
+| Habit & streak | 5 | Per-app codes — Duolingo above all |
+| Food delivery | 5 | Per-app codes |
+| Browsing & lurking | 4 | Per-app codes |
 | Mail | 6 | Per-app codes (Gmail, Outlook, Spark…) |
 | AI & chat | 8 | Per-app codes (ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot…) — a genuinely new behaviour worth studying |
 | Gambling, betting & prediction markets | 13 | Per-app codes (DraftKings, FanDuel, Polymarket, Kalshi…) — see the note below |
@@ -821,11 +868,6 @@ The consequences to carry deliberately rather than discover later:
   But shipping adult titles makes that flat model considerably more
   load-bearing, and it is now a knowingly re-affirmed decision rather than an
   inherited one.
-- **App Store age rating.** A catalog naming adult titles will likely push the
-  rating to 17+, even though the app hosts no adult content and merely lists
-  names. Noted, and explicitly **not a gate** (Ananta, this pass): it is a
-  metadata field on the submission, changed in an afternoon if review asks. It
-  does not block the category, the codes, or the entries.
 
 ### Other open questions
 
@@ -897,10 +939,12 @@ The consequences to carry deliberately rather than discover later:
 - [ ] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
       and `target.open_failed` is how we hear about drift after
 
-**Phase 4 — adult category logistics**
+**Phase 4 — adult, which is a copy task not a code one**
 
-- [ ] Set the age rating if review asks (noted, not a gate — see Risks)
-- [ ] Re-affirm the flat privacy model in `CLAUDE.md`, naming this case
+- [ ] Decide whether onboarding or the Safari-setup screen mentions that any
+      site can be tracked, adult ones included
+- [ ] No catalog entries, no codes, no withhold-list changes: web reaches never
+      reach the corpus
 
 ## Validation Checklist
 
