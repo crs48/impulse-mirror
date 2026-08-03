@@ -534,8 +534,17 @@ Fidelity, Cash App, Venmo, PayPal, Binance, Crypto.com, Revolut, Monzo
 **Sports (8, new)** — ESPN, The Athletic, Bleacher Report, Sofascore, FotMob,
 theScore, NFL, NBA
 
-**Gambling & betting (8, new)** — DraftKings, FanDuel, bet365, Stake, BetMGM,
-Caesars Sportsbook, PrizePicks, Underdog Fantasy
+**Gambling, betting & prediction markets (13, new)** — DraftKings, FanDuel,
+bet365, Stake, BetMGM, Caesars Sportsbook, ESPN Bet, Fanatics Sportsbook,
+PrizePicks, Underdog Fantasy, Sleeper, **Polymarket**, **Kalshi**
+
+Prediction markets sit here rather than in Finance deliberately. Legally
+Polymarket and Kalshi are event-contract venues regulated as derivatives, not
+as bookmakers — but this catalog groups by *what the reaching feels like*, and
+refreshing a market you have a position in is the same loop as refreshing a
+bet. The boundary is genuinely porous in both directions: Robinhood now sells
+event contracts too, and stays under Finance because that is still its primary
+identity. Anyone browsing for one will find the other two rows away.
 
 **Dating (11)** — · Tinder · Hinge · Bumble, Grindr, Feeld, OkCupid, Match,
 Raya, Coffee Meets Bagel, Happn, Scruff
@@ -592,15 +601,17 @@ Proposed additions, each with a corpus-code decision attached:
 | Games | 25 | Per-app codes |
 | Mail | 6 | Per-app codes (Gmail, Outlook, Spark…) |
 | AI & chat | 8 | Per-app codes (ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot…) — a genuinely new behaviour worth studying |
-| Gambling & betting | 8 | Per-app codes (DraftKings, FanDuel, bet365, Stake…) — see the note below |
+| Gambling, betting & prediction markets | 13 | Per-app codes (DraftKings, FanDuel, Polymarket, Kalshi…) — see the note below |
 | Adult | **0** | Not possible as apps — see the listing above; tracked sites already cover it, and are excluded from the corpus entirely |
 | Finance & trading | 6 | Per-app codes — the "check the portfolio" reach is real |
 | Sports scores | 5 | Per-app codes |
 
 **On gambling:** added at Ananta's request, and it belongs — compulsive
-reaching for a betting app is squarely what this product mirrors. Unlike adult
-and dating, it is **not** an Art. 9 special category, so the default is to
-publish it normally. Worth a moment's thought anyway, since "reaches for a
+reaching for a betting app is squarely what this product mirrors, and
+prediction markets (Polymarket, Kalshi) belong with it for the same reason even
+though they are regulated as derivatives rather than as gambling. Unlike adult
+and dating, none of it is an Art. 9 special category, so the default is to
+publish normally. Worth a moment's thought anyway, since "reaches for a
 betting app 40 times a day" is sensitive in a different way (problem gambling)
 even though the law does not classify it. Recommendation: publish normally,
 revisit only if a specific finding looks like it identifies harm in a small
