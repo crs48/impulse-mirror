@@ -303,7 +303,8 @@ PAGE = """<!doctype html>
   .tier {{ font-size:10px; text-transform:uppercase; letter-spacing:.6px;
     color:var(--tertiary); }}
   .tier.guess {{ color:var(--bad); opacity:.75; }}
-  .state {{ font-size:22px; width:30px; text-align:center; }}
+  .state {{ font-size:22px; width:38px; height:38px; line-height:38px;
+    text-align:center; border-radius:10px; background:rgba(127,127,127,.08); }}
   .skip {{ border:1px solid var(--rule); background:transparent; color:var(--secondary);
     border-radius:999px; padding:7px 11px; font-size:12px; }}
   .bar {{ position:fixed; left:0; right:0; bottom:0; background:var(--card);
@@ -316,8 +317,9 @@ PAGE = """<!doctype html>
 </style></head><body>
 
 <h1>Scheme testbed</h1>
-<p class="lede">Tap a row to open it. Back here = it failed. Not installed?
-Hit <b>skip</b> — a tap proves nothing without the app.</p>
+<p class="lede">Tap a row to open it. Not installed? Hit <b>skip</b> — a tap
+proves nothing without the app. Scoring is a guess: <b>tap the mark on the
+right to correct any row</b> (cycles ✅ ❌ — blank).</p>
 
 {body}
 
@@ -330,7 +332,8 @@ Hit <b>skip</b> — a tap proves nothing without the app.</p>
 <script>
 const KEY = 'scheme-testbed-v1';
 let results = JSON.parse(localStorage.getItem(KEY) || '{{}}');
-let pending = null, timer = null;
+let pending = null, pendingAt = 0, timer = null;
+const LAUNCH_WINDOW = 8000;   // a tap can only explain a backgrounding this soon after it
 
 function mark(name, state) {{
   results[name] = state;
@@ -338,16 +341,48 @@ function mark(name, state) {{
   render();
 }}
 
-// A scheme that works backgrounds Safari, so the page goes hidden. If it is
-// still visible ~1.4s after the tap, nothing handled the URL.
+// A scheme that works backgrounds Safari, so the page goes hidden. That is the
+// only trustworthy signal; the timer below is just a guess that nothing
+// happened.
+//
+// The catch iOS adds: tapping a scheme raises a native "Open in <App>?"
+// confirmation FIRST, and the page stays *visible* the whole time it is up. So
+// the timeout will often fire while the user is still looking at the dialog.
+// It therefore marks FAILED **provisionally and keeps `pending` set**, so if
+// the user then confirms and the app launches, visibilitychange still upgrades
+// the row to OPENED. Nulling `pending` here was the bug: a correct scheme
+// scored as a failure and could never recover.
+//
+// `pending` must also be *bounded*, which the first fix missed: a failed row
+// kept it set forever, so the next time Safari was backgrounded for any
+// unrelated reason — switching apps, locking the phone, coming back to the
+// page later — that stale row was upgraded to OPENED. Hence two guards: only
+// a backgrounding within LAUNCH_WINDOW of the tap can count, and `pending`
+// clears on BOTH visibility transitions, since a completed round trip cannot
+// explain a later one.
 document.addEventListener('visibilitychange', () => {{
-  if (document.hidden && pending) {{ clearTimeout(timer); mark(pending, 'OPENED'); pending = null; }}
+  if (document.hidden && pending && Date.now() - pendingAt < LAUNCH_WINDOW) {{
+    clearTimeout(timer);
+    mark(pending, 'OPENED');
+  }}
+  pending = null;
 }});
 
 function tap(name) {{
   pending = name;
+  pendingAt = Date.now();
   clearTimeout(timer);
-  timer = setTimeout(() => {{ if (pending === name) {{ mark(name, 'FAILED'); pending = null; }} }}, 1400);
+  timer = setTimeout(() => {{ if (pending === name) mark(name, 'FAILED'); }}, 2500);
+}}
+
+// The manual override, and the reason the auto-detect never has to be perfect:
+// tap a row's state cell to cycle it. Any row can be corrected by hand.
+const CYCLE = ['OPENED', 'FAILED', 'SKIPPED', ''];
+function cycle(name, ev) {{
+  ev.stopPropagation();
+  const next = CYCLE[(CYCLE.indexOf(results[name] || '') + 1) % CYCLE.length];
+  if (next) mark(name, next);
+  else {{ delete results[name]; localStorage.setItem(KEY, JSON.stringify(results)); render(); }}
 }}
 
 function render() {{
@@ -401,7 +436,7 @@ def build() -> str:
                 f"<div class='scheme'>{scheme}</div>"
                 f"<div class='tier{cls}'>{label}</div></a>"
                 f"<button class='skip' onclick=\"mark('{name}','SKIPPED')\">skip</button>"
-                f"<div class='state'></div></div>"
+                f"<div class='state' onclick=\"cycle('{name}',event)\"></div></div>"
             )
         out.append("</div>")
     return PAGE.format(body="\n".join(out))
