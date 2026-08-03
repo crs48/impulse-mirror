@@ -50,23 +50,26 @@ every app, so the return trip actually works.**
 
 Two facts make full coverage tractable rather than a scraping death march.
 
-**First: there are two kinds of link, and the easy one is the one nobody thinks
-of.** A custom scheme (`reddit://`) is undocumented, drifts between app
-versions, and has to be discovered. A **Universal Link** (`https://reddit.com`)
-is public, stable, and trivially known for every app that has a website —
-which is nearly every app outside games. Opened with
-`universalLinksOnly: true`, iOS launches the app if it is installed and claims
-the domain, and *declines* otherwise rather than dumping the user in Safari.
-So the sourcing problem for the top ~150 non-game apps is "look up a website",
-not "reverse-engineer a scheme."
+**First: there are two kinds of link, and they are good at different things.**
+A custom scheme (`reddit://`) is the precise instrument: it means "open the
+Reddit app", full stop. It is also undocumented, drifts between app versions,
+and has to be discovered app by app. A **Universal Link**
+(`https://reddit.com`) is the opposite: trivially known for anything with a
+website, stable for years, but weaker at runtime — it only reaches the app if
+the app claims that domain *and* the user has not previously chosen "open in
+Safari" for it, a stored preference we cannot see or reset.
+
+So the scheme is preferred **where we have one**, and the universal link is
+what gives coverage for the ~150 apps where we never will. Sourcing ease
+decides which apps get which; it does not decide runtime order.
 
 **Second: verification does not have to happen at build time.** `openURL`'s
 completion handler already reports whether the launch succeeded, and
 `openTarget()` currently throws that away — it calls `openURL(url) { _ in finish() }`.
 Capturing it turns one unverifiable promise into a chain that tries the next
-thing: universal link → custom scheme → close quietly. The catalog stops having
-to be right about 300 schemes on the day it ships, and a scheme that drifts
-degrades instead of breaking.
+thing: custom scheme → universal link → close quietly. The catalog stops having
+to be right about every scheme on the day it ships, and a scheme that drifts
+degrades into the fallback instead of breaking.
 
 The third fact is a non-problem worth stating: **Apple's 50-entry
 `LSApplicationQueriesSchemes` cap does not bind us**, because it governs
@@ -89,7 +92,7 @@ What costs something per app:
 So the work is in five places, none of them the interception engine:
 
 1. **The link chain.** `openTarget()` tries one scheme and discards the result.
-   It should try a universal link, then a scheme, then close — and the entry
+   It should try the scheme, then a universal link, then close — and the entry
    should carry both.
 2. **The corpus vocabulary.** `AppCode` is 1:1 with the registry and a test
    enforces it. 100 games means 100 enum cases, a wire-schema change, and a
@@ -100,12 +103,13 @@ So the work is in five places, none of them the interception engine:
    sand letter-monogram chip, which scales to any number of apps and ships no
    trademarked artwork.
 4. **The add screen.** `TrackedAppsView` is one flat `Form` section with no
-   search. So is `AskAppView`, the "which app did you open?" picker, which gets
-   *worse* as the tracked set grows.
+   search, and it is the only surface that has to hold the whole catalog. The
+   *tracked* set stays small — a typical user wants a handful — so every other
+   picker is unaffected by catalog size.
 5. **Porn, specifically.** This is the one that needs a decision rather than an
    implementation, and it is discussed at length under Risks.
 
-Recommended: **build the link chain first, then grow the catalog to ~250–300
+Recommended: **build the link chain first, then grow the catalog to ~175–200
 apps with a link on every entry, cap the corpus enum with category codes, adopt
 monogram rows, and rebuild both pickers around search-first with category
 sections underneath.** Do *not* pivot to Apple's Screen Time API for this — it
@@ -117,8 +121,8 @@ flowchart LR
     subgraph now["Today: 33 apps"]
         A["One scheme, unverified<br/>flat list, no search"]
     end
-    subgraph next["This doc: ~250-300 apps"]
-        B["Universal link -> scheme -> close<br/>search-first picker<br/>monogram rows"]
+    subgraph next["This doc: ~175-200 apps"]
+        B["Scheme -> universal link -> close<br/>search-first add screen<br/>monogram rows"]
     end
     subgraph later["Possible future"]
         C["FamilyControls picker<br/>every app, opaque tokens,<br/>no names anywhere"]
@@ -322,10 +326,12 @@ and games are exactly where the community Shortcuts lists are strongest.
 1. **A URL scheme is not required to *track* an app** — `canDeepLink` gates
    only the return trip — but the return trip is what the user feels, so full
    link coverage is treated here as in scope, not optional.
-2. **Universal links are the scalable half of the answer.** Public, stable, one
-   per app, and free to source. With `universalLinksOnly: true` they open the
-   app or decline; without it they fall into Safari, which is worse than doing
-   nothing.
+2. **Universal links are the scalable half of the answer, and the weaker half.**
+   Free to source and stable, but they only reach the app if it claims the
+   domain and the user has not previously sent that domain to Safari. So they
+   are the fallback, not the primary. With `universalLinksOnly: true` they open
+   the app or decline; without it they land in Safari, which is worse than
+   doing nothing.
 3. **`openURL`'s completion already reports success and the code discards it.**
    Capturing it turns an unverifiable catalog into a self-correcting chain.
 4. **The `LSApplicationQueriesSchemes` cap does not apply**, because
@@ -335,10 +341,12 @@ and games are exactly where the community Shortcuts lists are strongest.
    three published privacy copies.
 6. **SF Symbols do not scale.** They are already strained; 100 games has no
    plausible symbol vocabulary. Monogram rows (`AppRow`, 0060) do scale.
-7. **Per-app automations do not scale, but the all-apps action already exists.**
-   `ReflectAllAppsIntent` covers many apps with one automation. A large catalog
-   makes all-apps the default path, which in turn makes `AskAppView` the most
-   important screen to redesign — and it is currently the least designed.
+7. **Catalog size and tracked-set size are different numbers, and only the
+   first one grows.** A bigger catalog is a bigger menu, not a bigger meal:
+   users track a handful (Ananta: "I only want 6"). `AskAppView` and the
+   Shortcuts App field both list *tracked* apps, so they are unaffected. This
+   corrects an earlier draft of this doc, which wrongly predicted `AskAppView`
+   would become the product's most-used screen.
 8. **`TrackedAppsView` ignores `SchemeRegistry.grouped`.** Category metadata is
    already there and unused.
 9. **Porn is a policy decision, not an engineering one**, and the codebase has
@@ -351,12 +359,12 @@ and games are exactly where the community Shortcuts lists are strongest.
 | Option | Apps | Pros | Cons |
 |---|---|---|---|
 | **A1. Curated ~150** | Top ~10–15 per category | Every entry hand-checked | Leaves the stated ask (100 games) unmet |
-| **A2. Full coverage ~250–300** | Top ~10–20 per category **plus ~100 games** | Meets the ask; the long tail is where compulsive reaching actually lives | More link data to source and keep alive |
+| **A2. Full coverage ~175–200** | Top ~10–20 per category **plus ~25 games** | Meets the ask; the long tail is where compulsive reaching actually lives | More link data to source and keep alive |
 | **A3. Scraped ~1000+** | App Store charts wholesale | Nobody is ever missing | Unverifiable at that volume; name collisions; a catalog nobody has read |
 
 **A2 recommended**, matching the request as stated. The reason it is affordable
 is the split sourcing: the ~150 non-game apps come from their websites
-(universal links, no scraping), and the ~100 games come from the community
+(universal links, no scraping), and the ~25 games come from the community
 Shortcuts lists (custom schemes, scraped once and then allowed to degrade
 gracefully via the chain).
 
@@ -365,13 +373,13 @@ A game with neither a claimed domain nor a published scheme still tracks
 perfectly — it just closes the intercept instead of launching. That is a
 reasonable floor, and the chain makes it the exception rather than the norm.
 
-### A′. How the return trip survives 300 apps
+### A′. How the return trip survives a catalog nobody can verify
 
 | Option | Shape | Pros | Cons |
 |---|---|---|---|
-| **A′1. One scheme, as today** | `openURL(scheme)` | Nothing to build | Every wrong scheme is a dead button, and at 300 apps some are always wrong |
-| **A′2. Verify at build time** | Check schemes on a device before shipping | Honest catalog | Needs 300 apps installed; `canOpenURL` is capped at 50 and App-Review-limited; rots the day an app updates |
-| **A′3. Runtime chain** | universal link → scheme → close | Self-correcting; sources are easy; drift degrades instead of breaking | Two link fields per entry; one extra hop on failure |
+| **A′1. One scheme, as today** | `openURL(scheme)` | Nothing to build | Every wrong scheme is a dead button, and across 200 apps some are always wrong |
+| **A′2. Verify at build time** | Check schemes on a device before shipping | Honest catalog | Needs every app installed; `canOpenURL` is capped at 50 and App-Review-limited; rots the day an app updates |
+| **A′3. Runtime chain** | scheme → universal link → close | Self-correcting; sources are easy; drift degrades instead of breaking | Two link fields per entry; one extra hop on failure |
 | **A′4. Chain + consented reporting** | A′3, plus report which link worked | The catalog *heals*: we learn which schemes died | Adds an app-identifying signal to telemetry — needs care |
 
 **A′3 recommended, A′4 declined for now.** The chain is the whole fix. A′4 is
@@ -383,16 +391,19 @@ with a periodic manual audit of the top 20, not a live feed.
 
 ```mermaid
 flowchart TD
-    Tap["User taps 'Open Reddit'"] --> UL{"universalLink?"}
-    UL -->|yes| TryUL["open(https://reddit.com,<br/>universalLinksOnly: true)"]
-    TryUL -->|accepted| Done["App opens"]
-    TryUL -->|declined| SCH
-    UL -->|none| SCH{"scheme?"}
+    Tap["User taps 'Open Reddit'"] --> SCH{"scheme?"}
     SCH -->|yes| TrySch["open(reddit://)"]
-    TrySch -->|accepted| Done
-    TrySch -->|declined| Close["finish() — reach already recorded"]
-    SCH -->|none| Close
+    TrySch -->|accepted| Done["App opens"]
+    TrySch -->|declined| UL
+    SCH -->|none| UL{"universalLink?"}
+    UL -->|yes| TryUL["open(https://reddit.com,<br/>universalLinksOnly: true)"]
+    TryUL -->|accepted| Done
+    TryUL -->|declined| Close["finish() — reach already recorded"]
+    UL -->|none| Close
 ```
+
+Scheme first because it is unambiguous and has no user-preference failure mode.
+The universal link is the fallback that makes the long tail work at all.
 
 The critical detail is `universalLinksOnly: true`. Without it, an https URL for
 an app the user does not have installed opens **Safari** — silently turning
@@ -437,10 +448,10 @@ changes are a two-party decision.
 **D3 recommended**, with `.searchable` over `SchemeRegistry.grouped` — the
 grouping helper that already exists and is currently unused.
 
-The same treatment must be applied to `AskAppView`, with one addition:
-**most-recently-reached apps first**. During an interception the user almost
-always wants an app they reach for often, and the store already knows which
-those are.
+`AskAppView` does **not** need the same treatment. It lists tracked apps, and
+that set stays small no matter how big the catalog gets — it is a menu of the
+six apps you chose, not of the two hundred you didn't. Worth revisiting only if
+someone actually tracks dozens; a recently-reached sort is the cheap fix if so.
 
 ```mermaid
 flowchart TD
@@ -452,9 +463,7 @@ flowchart TD
         G3 --> G4["… 10 categories"]
     end
     subgraph ask["Which app did you open? (interception)"]
-        S2[".searchable"] --> R2["Results"]
-        S2 -.->|"empty query"| Q1["Recently reached (top 5)"]
-        Q1 --> Q2["Everything else tracked"]
+        Q1["Unchanged: the handful you track"]
     end
 ```
 
@@ -466,7 +475,7 @@ Proposed additions, each with a corpus-code decision attached:
 
 | Category | ~Count | Corpus treatment |
 |---|---|---|
-| Games | 15 | `gameOther` tail code |
+| Games | 25 | `gameOther` tail code |
 | Mail | 6 | Named (Gmail, Outlook, Spark…) |
 | AI & chat | 8 | Named (ChatGPT, Claude, Gemini…) — a genuinely new behaviour worth studying |
 | Adult | 10 | **Collected, never published** (see Risks) |
@@ -482,29 +491,29 @@ Ship the catalog growth as data plus two picker rewrites, and treat the corpus
 as a separate, negotiated change.
 
 1. **Build the link chain.** Add `universalLink` to `Entry`/`Target`, rewrite
-   `openTarget()` as universal link → scheme → close, and use
-   `universalLinksOnly: true` so a missing app never lands in Safari.
+   `openTarget()` as scheme → universal link → close, and use
+   `universalLinksOnly: true` on the fallback so a missing app never lands in
+   Safari.
 2. **Rebuild `TrackedAppsView`** as search-first over `SchemeRegistry.grouped`,
    with tracked apps pinned to the top and `AppRow` monograms.
-3. **Rebuild `AskAppView`** the same way, ranked by recent reaches.
-4. **Add category tail codes to `AppCode` (B2)** and keep the sync test, amended
+3. **Add category tail codes to `AppCode` (B2)** and keep the sync test, amended
    so an app in a tail-coded category satisfies it via its category rather than
    its own case.
-5. **Grow `SchemeRegistry` to ~250–300 entries across ~11 categories**, every
+4. **Grow `SchemeRegistry` to ~175–200 entries across ~11 categories**, every
    entry carrying at least one link where one exists: a universal link for
    anything with a website, a community-sourced scheme for games.
-6. **Delete `LSApplicationQueriesSchemes`** from `project.yml`.
-7. **Do not add a request surface.** 0059 declined it deliberately; a 300-app
+5. **Delete `LSApplicationQueriesSchemes`** from `project.yml`.
+6. **Do not add a request surface.** 0059 declined it deliberately; a 300-app
    catalog weakens the case further.
 
-Sequencing matters: **1–3 ship before 5.** The chain has to exist before a
+Sequencing matters: **1 and 2 ship before 4.** The chain has to exist before a
 catalog of mixed-quality links is worth shipping, and the pickers are worth
 rebuilding at 33 apps. Doing them first makes the catalog growth a pure data
 commit landing on surfaces already built to hold it.
 
 ```mermaid
 flowchart LR
-    P1["1. Link chain<br/>universal -> scheme -> close"] --> P3["3. Catalog data<br/>~250-300 entries"]
+    P1["1. Link chain<br/>scheme -> universal -> close"] --> P3["3. Catalog data<br/>~175-200 entries"]
     P2["2. Pickers<br/>search + monogram"] --> P3
     P0["Corpus tail codes<br/>(needs Chris)"] --> P3
     P3 --> P4["Adult category<br/>(needs a policy call)"]
@@ -520,15 +529,15 @@ struct Entry: Identifiable, Hashable {
     var id: String { name }
     let name: String
 
-    /// The app's own https URL, tried FIRST with `universalLinksOnly: true`.
-    /// Public, stable, and known for anything with a website — no scraping.
-    /// Empty for most games, which claim no domain.
-    var universalLink: String = ""
-
-    /// Custom scheme, the fallback. Undocumented and drift-prone, so it is a
-    /// candidate rather than a promise: if it fails, the chain closes quietly
-    /// instead of stranding the user.
+    /// Custom scheme, tried FIRST — the precise instrument. Undocumented and
+    /// drift-prone, so it is a candidate rather than a promise: if it fails,
+    /// the chain falls through rather than stranding the user.
     var scheme: String = ""
+
+    /// The app's own https URL, the fallback, opened with
+    /// `universalLinksOnly: true`. Public, stable, and known for anything with
+    /// a website — no scraping. Empty for most games, which claim no domain.
+    var universalLink: String = ""
 
     /// Legacy. New entries use the monogram row instead (0060 AppRow).
     var symbol: String = "app.dashed"
@@ -552,7 +561,12 @@ Entry(name: "Some Puzzle Game", category: .games),
 ### The chain
 
 ```swift
-/// Continue to the app: universal link, then scheme, then close.
+/// Continue to the app: custom scheme, then universal link, then close.
+///
+/// Scheme first because it is the precise instrument — `reddit://` means "the
+/// Reddit app" and nothing else. The universal link is the fallback: it only
+/// reaches the app if the app claims the domain AND the user has not already
+/// sent that domain to Safari, a preference we cannot read.
 ///
 /// `universalLinksOnly: true` is load-bearing. Without it an https URL for an
 /// app the user does not have opens SAFARI — turning "open the app you were
@@ -705,9 +719,9 @@ should be made explicitly rather than arriving as a side effect of a catalog PR.
   would make `AskAppView` the most-used screen in the product.
 - **k-anonymity with a longer tail.** More apps means thinner per-app cells.
   Tail codes help; the server's existing gate should be re-checked against a
-  realistic 150-app distribution rather than assumed to hold.
+  realistic 200-app distribution rather than assumed to hold.
 - **Scheme drift at scale.** 33 schemes are already "worth re-verifying
-  occasionally" and nobody does. At 300 nobody ever will. The chain is the
+  occasionally" and nobody does. At 200 nobody ever will. The chain is the
   answer — drift degrades to a quiet close rather than a dead button — but it
   means the catalog is explicitly a set of *candidates*. The doc comment on
   `SchemeRegistry` should say so, so a future reader does not mistake it for a
@@ -740,8 +754,7 @@ should be made explicitly rather than arriving as a side effect of a catalog PR.
 - [ ] Drive it from `SchemeRegistry.grouped` instead of a flat list
 - [ ] Add `.searchable` with prefix-biased ranking
 - [ ] Pin tracked apps to a "Tracked" section at the top
-- [ ] Rebuild `AskAppView` the same way, ranked by recent reaches
-- [ ] Snapshot goldens for both, light and dark, empty/searching/results
+- [ ] Snapshot goldens, light and dark, for empty/searching/results
 - [ ] Delete `LSApplicationQueriesSchemes` from `project.yml`
 
 **Phase 2 — the corpus (needs Chris)**
@@ -760,7 +773,7 @@ should be made explicitly rather than arriving as a side effect of a catalog PR.
 - [ ] Import candidate links from the community registries; record which
       source each came from so a bad source can be re-audited later
 - [ ] Add ~150 non-game entries, each with a universal link from its website
-- [ ] Add ~100 game entries, each with a community-sourced scheme where one
+- [ ] Add ~25 game entries, each with a community-sourced scheme where one
       exists and nothing where it does not
 - [ ] Spot-verify the top 20 by hand on a device; do not claim the rest
 - [ ] Retire or populate `Category.other`
@@ -786,13 +799,11 @@ should be made explicitly rather than arriving as a side effect of a catalog PR.
       `LSApplicationQueriesSchemes` deletion
 - [ ] Search finds "Roblox" from "rob", and "Messenger" ranks above "Facebook"
       for the query "mess"
-- [ ] `AskAppView` shows recently-reached apps first with no query typed
-- [ ] Device test: the add screen at 150 entries scrolls at 60fps and
+- [ ] Device test: the add screen at 200 entries scrolls at 60fps and
       Dynamic Type XXL does not clip a monogram row
-- [ ] Device test: an interception with 150 tracked apps still resolves in
-      one tap for a frequently-reached app
+- [ ] `AskAppView` is unchanged and still lists only tracked apps
 - [ ] The server's k-anonymity gate still withholds correctly against a
-      simulated 150-app distribution
+      simulated 200-app distribution
 - [ ] `adultOther` never appears in any publishable view
 - [ ] Grandfathered pre-0059 custom targets still track and still collapse to
       `.other`
