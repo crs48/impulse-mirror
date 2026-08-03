@@ -836,6 +836,77 @@ The three shortening options stand, sharpened by the findings: ship the
 IPA inspection as wave two; and any entry whose scheme resists discovery ships
 without one — it tracks, charts, and reviews, minus only the Open shortcut.
 
+### H. The pre-merge scheme test (Ananta's device pass)
+
+Every scheme — ✓, H, M, and a best-guess for every `?` — gets opened on a real
+iPhone before the catalog merges. Guesses are allowed **in the testbed**
+precisely because the testbed is where guesses go to die; the no-guessing rule
+applies to what ships, not to what gets tested.
+
+#### The testbed page
+
+Hand-typing 200 schemes into Safari is not a plan. Instead, a tiny generator
+script (`scripts/scheme-testbed.py`, to be written in phase 3) reads the
+candidate table and emits **one self-contained HTML page** with a tappable row
+per app, grouped by category. AirDrop it to the phone or serve it from the Mac
+(`python3 -m http.server`) and walk the list.
+
+The page can even score itself. When a scheme opens an app, Safari backgrounds
+the page, so `visibilitychange` fires; if the page is still visible ~1.5s
+after a tap, the scheme failed. Each row records ✅/❌ automatically into
+`localStorage`, and an "Export results" button copies the whole run as text to
+paste back into this doc. (If the auto-detect proves flaky, the fallback is the
+same page with a manual ✅/❌ toggle per row — the export button is the part
+that matters.)
+
+```mermaid
+flowchart LR
+    REG["Candidate table<br/>(G above, ? filled with guesses)"] --> GEN["scheme-testbed.py"]
+    GEN --> HTML["one HTML page"]
+    HTML -->|AirDrop| PHONE["iPhone Safari"]
+    PHONE --> TAP["Tap each row"]
+    TAP --> EXPORT["Export results -> paste back"]
+    EXPORT --> FOLD["Fold into SchemeRegistry:<br/>OPENED ships, FAILED to IPA pile"]
+```
+
+#### The protocol, per app
+
+1. **Is the app installed?** If not, the tap proves nothing — "not installed"
+   and "wrong scheme" fail identically (no App Store fallback exists for
+   schemes). Either install it first (free apps: get, test, delete) or mark the
+   row **SKIPPED** and leave it for the IPA route.
+2. **Tap the row.** Opens the app → **OPENED**. Safari's "address is invalid"
+   error with the app installed → **FAILED**, the guess is wrong.
+3. Move on. One pass, no debugging mid-run; failures get investigated later.
+
+#### Result vocabulary (what gets pasted back)
+
+| Mark | Meaning | What happens to the entry |
+|---|---|---|
+| **OPENED** | App installed, scheme launched it | Ships with the scheme |
+| **FAILED** | App installed, scheme errored | Guess is dead: GitHub code search, then IPA inspection |
+| **SKIPPED** | App not installed | IPA inspection on the Mac (no phone install needed) |
+
+The paste-back format is one line per app, `Name: MARK`, in any order. Results
+get folded into the worklist in section G, sources noted, and only OPENED
+entries ship with a scheme — a FAILED or SKIPPED app can still ship, just
+linkless until its scheme is found.
+
+#### Practicalities
+
+- **Batch by category** and do gambling last: sportsbooks are region- and
+  age-gated, several demand location permission at first launch, and a few
+  will not even install outside their licensed states. Expect SKIPPEDs there.
+- **Second tap on iMessage-style schemes:** `sms://` and friends open a
+  compose surface rather than "the app"; OPENED still counts.
+- **The ✓ tier is in the run too.** The 33 shipping schemes have never been
+  systematically re-verified; this is the cheapest chance to catch drift.
+- **Cooldown interference:** none — the testbed opens apps directly from
+  Safari, no Attention Mirror involvement, so no reaches are logged and no
+  automations fire beyond the user's own existing ones. (If an automation IS
+  set up for a tapped app, the intercept will appear mid-test; that is the
+  product working, not a test failure. Skip through it.)
+
 ### E. Categories to add
 
 Current: social, video, messaging, news, shopping, dating, other (unused).
@@ -1134,9 +1205,13 @@ The consequences to carry deliberately rather than discover later:
 **Phase 3 — the catalog data**
 
 - [ ] Add categories: games, mail, ai, finance, sports, gambling, adult
-- [ ] Work the `?` rows in section G first: look up before testing
+- [ ] Write `scripts/scheme-testbed.py` and generate the testbed page from the
+      candidate table, `?` rows filled with name-guesses (test-only)
+- [ ] Ananta's device pass per section H; paste results back into this doc
+- [ ] FAILED/SKIPPED rows: GitHub code search, then IPA inspection on the Mac
 - [ ] Assemble remaining candidates from the community lists
-- [ ] **Hand-verify every scheme on a device before it ships**
+- [ ] **Every shipped scheme is OPENED in the section-H run** — FAILED and
+      SKIPPED entries ship linkless or wait
 - [ ] Add ~150 non-game entries and ~25 game entries
 - [ ] Retire or populate `Category.other`
 - [ ] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
