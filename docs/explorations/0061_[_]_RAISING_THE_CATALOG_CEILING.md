@@ -525,26 +525,36 @@ Copilot, DeepSeek, Meta AI, Character.AI, Replika
 Post, BBC News, The Guardian, Flipboard, Feedly, Pocket, Kindle, Libby, Google
 News, Apple Books, Wikipedia
 
-**Games (25, new)** — Candy Crush Saga, Royal Match, Monopoly Go, Coin Master,
-Gardenscapes, Homescapes, Toon Blast, Township, Hay Day, Clash of Clans, Clash
-Royale, Brawl Stars, Pokémon GO, Genshin Impact, Honkai Star Rail, Marvel Snap,
-Dice Dreams, Solitaire Grand Harvest, Bingo Blitz, 8 Ball Pool, Words with
-Friends, Chess.com, NYT Games, Subway Surfers, Roblox
+**Games (31, new)** — *Return-loop games:* Candy Crush Saga, Royal Match,
+Monopoly Go, Coin Master, Gardenscapes, Homescapes, Toon Blast, Township, Hay
+Day, Clash of Clans, Clash Royale, Brawl Stars, Pokémon GO, Genshin Impact,
+Honkai Star Rail, Marvel Snap, Dice Dreams, Solitaire Grand Harvest, Bingo
+Blitz, 8 Ball Pool, Words with Friends, Chess.com, NYT Games, Subway Surfers.
+*Session games:* Roblox, Minecraft, Fortnite, Call of Duty Mobile, PUBG Mobile,
+Free Fire, Among Us
 
-**Chosen by reach mechanic, not by chart position** — this is the one place the
-obvious list is the wrong list. Fortnite, Minecraft, Call of Duty Mobile, PUBG
-and Among Us are enormous and deliberately absent: they are *session* games.
-You open them, play for half an hour, and close them. Nobody reaches for
-Fortnite fourteen times a day, so they would sit in the catalog contributing
-nothing to a product about reaching.
+**Both kinds, on purpose.** An earlier draft of this doc excluded the session
+games — Fortnite, Minecraft, CoD Mobile — on the grounds that nobody reaches
+for them fourteen times a day, so they would contribute nothing to a product
+about reaching. That reasoning was wrong, and worth recording as wrong
+(Ananta): **the intercept's value is not proportional to reach frequency.**
+Pausing before a three-hour session is plausibly worth more than pausing before
+a thirty-second feed check. Ranking by how often an app is opened confused the
+*measurement* with the *intervention*.
 
-What is here instead are the games built on a **return loop**: lives that
-refill on a timer (Candy Crush, Royal Match, the Playrix match-3s), build
-timers (Clash of Clans, Township, Hay Day), daily login and resin (Genshin,
-Honkai, Marvel Snap), and streak or daily-puzzle mechanics (NYT Games,
-Chess.com, Words with Friends). Those are the ones a person opens, closes, and
-opens again twenty minutes later — the exact behaviour the mirror exists to
-show them.
+The two kinds do behave differently in the mirror, and that is worth knowing
+rather than hiding:
+
+- **Return-loop games** (timers, daily logins, streaks) produce exactly the
+  open-close-open-again pattern the charts are built for. Candy Crush at 14
+  reaches reads correctly.
+- **Session games** produce few reaches and a lot of elapsed time. Fortnite at
+  2 reaches is a truthful count and a misleading summary, because 0054 removed
+  duration tracking on purpose — the product measures reaches, not time. The
+  intercept still fires and still does its job; the *chart* just undersells it.
+
+That is a real limitation of the metric, not of the catalog, and it applies to
+any long-session app (Netflix has it too). Recorded under Risks.
 
 **Shopping (13)** — · Amazon · eBay · Temu · Shein, Etsy, Walmart, Target,
 AliExpress, Depop, Poshmark, Vinted, Mercari, StockX
@@ -642,7 +652,7 @@ Proposed additions, each with a corpus-code decision attached:
 
 | Category | ~Count | Corpus treatment |
 |---|---|---|
-| Games | 25 | Per-app codes — selected by return loop, not chart position |
+| Games | 31 | Per-app codes — return-loop and session games both |
 | Habit & streak | 5 | Per-app codes — Duolingo above all |
 | Food delivery | 5 | Per-app codes |
 | Browsing & lurking | 4 | Per-app codes |
@@ -871,6 +881,13 @@ The consequences to carry deliberately rather than discover later:
 
 ### Other open questions
 
+- **Reach count undersells long-session apps.** The product measures reaches,
+  not time (0054, deliberately). For Fortnite, Netflix, or any app someone
+  opens twice and stays in for hours, the chart is accurate and misleading at
+  once. Nothing in this doc changes that, and it is not a reason to exclude
+  those apps — but if the mirror ever wants to speak honestly about them, it
+  needs something the data model currently refuses to collect. Worth its own
+  exploration rather than a footnote here.
 - **A biased published slice.** With per-app codes and no buckets, thin apps
   never clear the publication threshold, so what gets published is the popular
   head of the catalog. Accepted (see Option B), but any writing about the
