@@ -688,8 +688,9 @@ The consequences to carry deliberately rather than discover later:
   inherited one.
 - **App Store age rating.** A catalog naming adult titles will likely push the
   rating to 17+, even though the app hosts no adult content and merely lists
-  names. Worth confirming before the entries are written; it is a metadata
-  change, not a code one, but it is easier to plan for than to be surprised by.
+  names. Noted, and explicitly **not a gate** (Ananta, this pass): it is a
+  metadata field on the submission, changed in an afternoon if review asks. It
+  does not block the category, the codes, or the entries.
 
 ### Other open questions
 
@@ -762,7 +763,7 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 4 — adult category logistics**
 
-- [ ] Confirm the App Store age-rating implication before submitting
+- [ ] Set the age rating if review asks (noted, not a gate — see Risks)
 - [ ] Re-affirm the flat privacy model in `CLAUDE.md`, naming this case
 
 ## Validation Checklist
