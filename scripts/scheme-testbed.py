@@ -49,7 +49,7 @@ CATALOG: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("BeReal", "bereal://", "ship"),
         ("Nextdoor", "nextdoor://", "med"),
         ("Quora", "quora://", "med"),
-        ("RedNote", "xhsdiscover://", "med"),
+        ("RedNote", "xhsdiscover://", "high"),   # device-confirmed 2026-08-03
         ("Bluesky", "bluesky://", "guess"),
         ("Mastodon", "mastodon://", "guess"),
         ("Lemon8", "lemon8://", "guess"),

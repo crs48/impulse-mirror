@@ -785,6 +785,7 @@ categories the lists don't cover. Results:
 | Viber | `viber://` | officially documented (developers.viber.com) |
 | Teams | `msteams:` | officially documented (Microsoft Learn) |
 | Walmart | `walmart://` | confirmed via URLgenius |
+| RedNote | `xhsdiscover://` | **device-confirmed**, first result of the section-H run |
 
 **Three of those are the cautionary tale in miniature:** `WordsWithFriends3`,
 `com.coinbase.consumer`, and `squarecash` are what the guessable names are
