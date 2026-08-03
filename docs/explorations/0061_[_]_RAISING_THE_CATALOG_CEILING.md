@@ -84,8 +84,8 @@ What costs something per app:
 So the work is in five places, none of them the interception engine:
 
 1. **The failure hook.** `openTarget()` discards the Bool that says whether the
-   app opened. Capture it and record a `FailureCode` so a dead scheme is
-   visible instead of silent.
+   app opened. Capture it, record a `FailureCode` naming the app, and tell the
+   user instead of dismissing into silence.
 2. **The corpus vocabulary.** `AppCode` is 1:1 with the registry and a test
    enforces it. ~200 apps means ~200 cases, a schema-version bump, and a server
    migration. Decided: **one code per app, no buckets** — some apps will fall
@@ -367,32 +367,46 @@ between app versions, so the question is not "how do we avoid a bad scheme" but
 | Option | Shape | Pros | Cons |
 |---|---|---|---|
 | **A′1. Nothing, as today** | `openURL(scheme)`, result discarded | Zero work | A dead scheme is a dead button and nobody ever learns |
-| **A′2. Tell the user** | An alert on failure | Honest in the moment | Blames the user for our stale data, mid-interception — the worst possible moment |
-| **A′3. Ledger row** | `FailureCode.targetOpenFailed` | Uses machinery that exists; visible in Diagnostics; aggregatable in the operational stream | One new code, one decision about app identity |
+| **A′2. Ledger row only** | `FailureCode.targetOpenFailed`, silent UI | Nothing interrupts the user | The user taps and nothing happens, which is the most confusing outcome available |
+| **A′3. Ledger row + tell the user** | Both | The failure is legible to us *and* to the person it happened to | Copy has to be written carefully so it does not read as the user's fault |
 
-**A′3 recommended.** [`FailureLog`](../../AttentionMirror/Core/FailureLog.swift)
-is already a closed vocabulary of dotted codes, already surfaced in
-Diagnostics, and already crosses the network in the operational stream (0052).
-A new `target.open_failed` fits it exactly.
+**A′3 decided** (Ananta, this pass). Both halves:
 
-The intercept itself should stay silent: the reach is recorded either way, and
-an error alert at the moment someone is trying to open an app punishes them for
-our stale catalog. Fail closed, log it, move on.
+**The ledger.** [`FailureLog`](../../AttentionMirror/Core/FailureLog.swift) is
+already a closed vocabulary of dotted codes, already surfaced in Diagnostics,
+and already crosses the network in the operational stream (0052). A new
+`target.open_failed` fits it exactly, and **the row names the app** (decided) —
+without that the signal is "a scheme died somewhere," which is useless for
+repair. The operational stream gains app identity, but the research stream
+carries per-app codes anyway by the decision above, so nothing new about the
+user is revealed and `AppCode` is the right closed vocabulary to reuse.
 
-**One decision inside this:** does the row carry *which* app failed? Without it
-the signal is "some scheme died somewhere," which is nearly useless for repair.
-With it, the operational stream gains app identity — but the research stream
-already carries per-app codes by the decision above, so this reveals nothing
-new about the user, and `AppCode` is exactly the closed vocabulary to reuse.
-Recommended: carry the `AppCode`.
+**The message.** A failed open is a failed UX, and silence is worse than a
+sentence: the user pressed a button and the app did nothing. Two rules for it:
+
+1. **Do not call `finish()` on failure.** Dismissing the intercept after a
+   failed open drops the user somewhere with no explanation — the mystery,
+   compounded. Stay on the screen and swap the message in where the action was.
+2. **Own the failure.** "We couldn't open Reddit," not "Reddit failed to open"
+   and certainly not anything implying the user did something wrong. The cause
+   is our stale catalog roughly every time.
+
+The remaining way forward is already on screen: the mirror link, and the
+header's close button. The user's words are saved either way, and the reach was
+recorded when the screen appeared, so nothing is lost but the shortcut.
 
 ```mermaid
 flowchart TD
     Tap["User taps 'Open Reddit'"] --> Try["open(reddit://)"]
     Try -->|accepted| Done["App opens"]
     Try -->|declined| Log["FailureLog.record(.targetOpenFailed, app: .reddit)"]
-    Log --> Close["finish() — quietly; the reach is already recorded"]
+    Log --> Msg["Stay on screen; replace the action with<br/>'We couldn't open Reddit.'"]
+    Msg --> User["User closes, or taps through to the mirror"]
 ```
+
+The same path covers "Skip & Open", which calls `openTarget()` too — and where
+staying put matters even more, since there is no confirmation screen behind it
+to fall back to.
 
 ### B. What to do about `AppCode`
 
@@ -482,8 +496,8 @@ Ship the catalog growth as data, behind a failure hook and a search-first add
 screen.
 
 1. **Add the failure hook.** Capture `openURL`'s `accepted` Bool, record
-   `FailureCode.targetOpenFailed` carrying the `AppCode`, keep the intercept
-   silent, and surface it in Diagnostics.
+   `FailureCode.targetOpenFailed` carrying the `AppCode`, surface it in
+   Diagnostics, and show the user a plain message instead of dismissing.
 2. **Rebuild `TrackedAppsView`** as search-first over `SchemeRegistry.grouped`,
    with tracked apps pinned to the top and `AppRow` monograms.
 3. **Add one `AppCode` case per new app**, bump the payload schema version, and
@@ -543,11 +557,22 @@ that test.
 
 ```swift
 // FailureLog.swift — one new code in the closed vocabulary.
-/// A tracked app's scheme did not open anything (0061). Almost always a
-/// scheme that drifted with an app update; occasionally an app the user
-/// uninstalled. The intercept stays silent either way — the reach is already
-/// recorded, and an alert would blame the user for our stale catalog.
+/// A tracked app's scheme did not open anything (0061). Almost always a scheme
+/// that drifted with an app update; occasionally an app the user uninstalled.
+/// Carries the AppCode, because "a scheme died somewhere" cannot be repaired.
 case targetOpenFailed = "target.open_failed"
+```
+
+```swift
+// The message, where the action was. No em dashes, and it takes the blame.
+if openFailed {
+    Text("We couldn't open \(target.displayName). Your reflection is saved.")
+        .font(.amBody)
+        .foregroundStyle(Tokens.textSecondary)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: Tokens.primaryHeight)
+}
 ```
 
 ```swift
@@ -562,9 +587,15 @@ private func openTarget() {
     }
     openURL(url) { opened in
         // The Bool this used to discard. A dead scheme is now a ledger row
-        // instead of a button that silently does nothing.
-        if !opened {
-            FailureLog.record(.targetOpenFailed, app: AppCode(displayName: target.displayName))
+        // AND a sentence, instead of a button that silently does nothing.
+        guard opened else {
+            FailureLog.record(.targetOpenFailed,
+                              app: AppCode(displayName: target.displayName))
+            // Deliberately NOT finish(): dismissing after a failed open drops
+            // the user somewhere with no explanation, which is the confusion
+            // this is meant to fix. Stay put and say so.
+            openFailed = true
+            return
         }
         finish()
     }
@@ -683,9 +714,12 @@ The consequences to carry deliberately rather than discover later:
 **Phase 0 — the failure hook (ships at 33 apps)**
 
 - [ ] Add `FailureCode.targetOpenFailed = "target.open_failed"` to the closed vocabulary
-- [ ] Decide and document whether the row carries the `AppCode` (recommended: yes)
+- [ ] The row carries the `AppCode` (decided)
 - [ ] Capture `openURL`'s `accepted` Bool in `openTarget()`; record on false
-- [ ] Keep the intercept silent on failure — no alert, no retry prompt
+- [ ] On failure do NOT `finish()`: stay on screen, replace the action with the
+      message, leave the mirror link and the close button as the ways out
+- [ ] Copy takes the blame ("We couldn't open X"), and carries no em dash
+- [ ] Same handling on the "Skip & Open" path, which shares `openTarget()`
 - [ ] Surface the code in `DiagnosticsView` alongside the existing ledger rows
 - [ ] Confirm the macOS path still compiles behind its `#if`
 
@@ -729,9 +763,10 @@ The consequences to carry deliberately rather than discover later:
 ## Validation Checklist
 
 - [ ] A tracked app with a working scheme opens, and logs nothing
-- [ ] A tracked app with a deliberately broken scheme: the intercept closes
-      quietly, the reach is still recorded, and exactly one
-      `target.open_failed` row appears in Diagnostics
+- [ ] A tracked app with a deliberately broken scheme: the intercept STAYS
+      OPEN, shows "We couldn't open X", the reach is still recorded, the words
+      are still saved, and exactly one `target.open_failed` row appears
+- [ ] The same from "Skip & Open", where there is no confirmation screen behind
 - [ ] That row names the app (if the `AppCode` decision was yes) and carries
       no free-form string
 - [ ] `grep -rn "canOpenURL" AttentionMirror/` stays empty after the
