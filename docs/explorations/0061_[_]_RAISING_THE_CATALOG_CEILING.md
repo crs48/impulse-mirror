@@ -749,29 +749,73 @@ Deliveroo `deliveroo://` M · Instacart ? · Just Eat ?
 **Browsing & lurking** — Zillow `zillow://` M · Redfin `redfin://` M ·
 Rightmove ? · Autotrader ?
 
+#### What the lookup pass found (2026-08-03)
+
+The community sources were pulled and cross-checked: the gadgethacks list (via
+the roachhd gist, 1.5k lines), davidblue's mirror of it, the url-schemes-store
+repo, and ThirdPartyMailer's client table. Targeted searches followed for the
+categories the lists don't cover. Results:
+
+**Confirmed from sources (upgraded to H):**
+
+| App | Scheme | Note |
+|---|---|---|
+| Gmail | `googlegmail://` | |
+| Outlook | `ms-outlook://` | |
+| Spark | `readdle-spark://` | |
+| Proton Mail | `protonmail://` | |
+| Yahoo Mail | `ymail://` | |
+| Fastmail | `fastmail://` | worth adding to Mail |
+| Signal | `sgnl://` | |
+| Telegram | `tg://` ✓, also `telegram://` | |
+| Pocket | `pocket://` | |
+| Vimeo | `vimeo://` | |
+| Hulu | `hulu://` ✓ | re-confirmed |
+| ESPN | `sportscenter://` | not `espn://` |
+| Duolingo | `duolingo://` | |
+| DoorDash | `doordash://` | |
+| Strava | `strava://` | community-documented, incl. deep paths |
+| Venmo | `venmo://` | reverse-engineered, widely used |
+| PayPal | `paypal://` | |
+| Cash App | `squarecash://` (also `cashme://`) | not `cashapp://` |
+| Clash of Clans | `clashofclans://` | the one game the lists had |
+| Words with Friends | `WordsWithFriends3://` | case-sensitive, versioned |
+| Coinbase | `com.coinbase.consumer://` | not `coinbase://` |
+| WeChat | `weixin://` | not `wechat://` |
+
+**Three of those are the cautionary tale in miniature:** `WordsWithFriends3`,
+`com.coinbase.consumer`, and `squarecash` are what the guessable names are
+actually not. Every one of them would have failed as a guess, which is the
+whole argument for not shipping guesses.
+
+**Confirmed absent from every public source:** the AI apps (ChatGPT was
+searched directly, including its developer forum — OpenAI has published no
+scheme), every gambling and prediction-market app, and effectively all games
+beyond Clash of Clans. Zillow too. These are not obscure apps; their schemes
+are simply not public. The lists cover the 2015–2021 era of documented apps,
+and the newer or more locked-down half of this catalog post-dates that era.
+
+**The remaining ~85 therefore need on-device discovery, not more searching.**
+The reliable method, which fits the decision that every scheme is
+hand-confirmed anyway: obtain the IPA via Apple Configurator, unzip it, and
+read `CFBundleURLSchemes` out of the app's `Info.plist` — that is the app
+declaring its own schemes, no guessing anywhere. Then confirm the scheme opens
+the app. Tedious, roughly a minute or two per app, and it produces exactly one
+tier: verified.
+
 #### Roughly where that leaves us
 
 | Tier | Count | What to do |
 |---|---|---|
 | ✓ shipping | 33 | Re-check opportunistically |
-| H | ~6 | Confirm once |
-| M | ~60 | Confirm on device; expect most to hold |
-| ? | ~110 | Look up first, then confirm |
+| H (confirmed from sources) | ~25 | Confirm once on device |
+| M | ~50 | Confirm on device; expect most to hold |
+| ? | ~85 | **IPA inspection** — searching is exhausted |
 
-**More than half the catalog needs a lookup before it needs a test.** That is
-the real shape of the job, and it is concentrated in three places: games,
-gambling, and AI. Those three are ~60 of the unknowns between them, and all
-three are recent or undocumented by nature.
-
-Two ways to shorten it, neither requiring a decision now:
-
-1. **Ship in waves.** The ~100 apps at ✓/H/M are a complete, useful catalog on
-   their own and roughly triple what exists today. The `?` tail can follow.
-2. **Let the tail ship without schemes.** An entry with no scheme still tracks,
-   still charts, still appears in the weekly review; only the "Open" shortcut
-   is missing, and `target.open_failed` never even fires because nothing was
-   attempted. This contradicts nothing decided above — the decision was that we
-   do not ship *guesses*, not that every entry must have a link.
+The three shortening options stand, sharpened by the findings: ship the
+✓/H/M ~110 as wave one (a tripled catalog, near-term); work the `?` tail by
+IPA inspection as wave two; and any entry whose scheme resists discovery ships
+without one — it tracks, charts, and reviews, minus only the Open shortcut.
 
 ### E. Categories to add
 
