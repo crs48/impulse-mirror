@@ -782,6 +782,9 @@ categories the lists don't cover. Results:
 | Words with Friends | `WordsWithFriends3://` | case-sensitive, versioned |
 | Coinbase | `com.coinbase.consumer://` | not `coinbase://` |
 | WeChat | `weixin://` | not `wechat://` |
+| Viber | `viber://` | officially documented (developers.viber.com) |
+| Teams | `msteams:` | officially documented (Microsoft Learn) |
+| Walmart | `walmart://` | confirmed via URLgenius |
 
 **Three of those are the cautionary tale in miniature:** `WordsWithFriends3`,
 `com.coinbase.consumer`, and `squarecash` are what the guessable names are
@@ -795,7 +798,23 @@ beyond Clash of Clans. Zillow too. These are not obscure apps; their schemes
 are simply not public. The lists cover the 2015–2021 era of documented apps,
 and the newer or more locked-down half of this catalog post-dates that era.
 
-**The remaining ~85 therefore need on-device discovery, not more searching.**
+A second pass (2026-08-03, same day) chased the sources AI search answers
+appear to draw from: URLgenius's per-app marketing pages (no public per-app
+index; their FAQ confirmed only `walmart://`), public code search over
+committed `Info.plist`s (grep.app and searchcode are both bot-walled now), the
+Chinese scheme communities (nothing current surfaced), and official developer
+docs (which is where Viber and Teams above came from — the only two vendors in
+the missing set that publish their schemes).
+
+**Why AI search answers seem to "know" these schemes:** mostly they are
+pattern-completing `appname://` from the same few public lists this pass
+already mined. That guess is exactly what the confirmed misses disprove —
+`WordsWithFriends3`, `com.coinbase.consumer`, `squarecash`, `weixin`,
+`sportscenter` — so a confident AI answer for an undocumented app is a
+candidate at best, and should go through the same device check as any other
+guess.
+
+**The remaining ~80 therefore need on-device discovery, not more searching.**
 The reliable method, which fits the decision that every scheme is
 hand-confirmed anyway: obtain the IPA via Apple Configurator, unzip it, and
 read `CFBundleURLSchemes` out of the app's `Info.plist` — that is the app
