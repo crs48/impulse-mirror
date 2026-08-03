@@ -655,10 +655,15 @@ var body: some View {
 
 ### The adult category — decided, with consequences to carry
 
-**Decided (Ananta, this pass): the category ships**, and it covers both
-pornography apps and adjacent creator platforms — OnlyFans and similar, which
-are not pornography as such but occupy the same reach. Per-app codes like
-everything else.
+**Decided (Ananta, this pass): the category ships, treated exactly as the
+dating codes are today.** Collected per app, withheld at publish, no
+client-side gate, no new machinery. It covers both pornography apps and
+adjacent creator platforms — OnlyFans and similar, which are not pornography as
+such but occupy the same reach.
+
+The parity is the whole design: dating already proved the pattern, so this is
+~15 more codes on the same `WHERE app_code NOT IN (...)` list rather than a
+second privacy mechanism to keep in step with the first.
 
 The consequences to carry deliberately rather than discover later:
 
