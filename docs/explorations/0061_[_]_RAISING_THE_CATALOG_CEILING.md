@@ -845,10 +845,13 @@ applies to what ships, not to what gets tested.
 
 #### The testbed page
 
-Hand-typing 200 schemes into Safari is not a plan. Instead, a tiny generator
-script (`scripts/scheme-testbed.py`, to be written in phase 3) reads the
-candidate table and emits **one self-contained HTML page** with a tappable row
-per app, grouped by category. AirDrop it to the phone or serve it from the Mac
+Hand-typing 200 schemes into Safari is not a plan. Instead,
+[`scripts/scheme-testbed.py`](../../scripts/scheme-testbed.py) (**written**;
+zero-dep, `python3 scripts/scheme-testbed.py > testbed.html`) emits **one
+self-contained 62KB HTML page** with a tappable row per app, grouped by
+category: 191 rows, 32 shipping / 26 confirmed / 37 plausible / 96 guesses,
+each row labelled with its tier so the tester knows how much to trust it before
+tapping. AirDrop it to the phone or serve it from the Mac
 (`python3 -m http.server`) and walk the list.
 
 The page can even score itself. When a scheme opens an app, Safari backgrounds
