@@ -78,7 +78,7 @@ What costs something per app:
 | `SchemeRegistry.Entry` | — | Yes, it's a line of data |
 | A custom scheme, hand-checked | Ananta, before it ships | Yes, but it is the per-app labour |
 | An `AppCode` case | `testEveryTrackedAppInTheRegistryHasAnAppCode` | Yes — one case per app, by decision |
-| An SF Symbol | — | **No — symbols run out of metaphors fast** |
+| An SF Symbol | — | Poorly, but deferred to design |
 | A Shortcuts automation | The user's patience | Unaffected — users track a handful |
 
 So the work is in five places, none of them the interception engine:
@@ -86,14 +86,15 @@ So the work is in five places, none of them the interception engine:
 1. **The failure hook.** `openTarget()` discards the Bool that says whether the
    app opened. Capture it, record a `FailureCode` naming the app, and tell the
    user instead of dismissing into silence.
-2. **The corpus vocabulary.** `AppCode` is 1:1 with the registry and a test
-   enforces it. ~200 apps means ~200 cases, a schema-version bump, and a server
-   migration. Decided: **one code per app, no buckets** — some apps will fall
-   below the publication threshold and that is acceptable.
-3. **Iconography.** SF Symbols already strain at 33 (`gamecontroller.fill` is
-   doing duty as Twitch). 0060 shipped the answer without knowing it: `AppRow`'s
-   sand letter-monogram chip, which scales to any number of apps and ships no
-   trademarked artwork.
+2. **The corpus vocabulary.** `AppCode` is already 1:1 with the registry (33
+   cases, 33 entries) and a test enforces it. So "one code per app" is the
+   **status quo, not a change** — the only decision here was declining a
+   bucketing scheme this doc had proposed. The work is mechanical: ~170 more
+   cases, a schema-version bump, and a server migration.
+3. **Iconography.** Deferred (Ananta, this pass): SF Symbols stay for now and
+   design revisits later. Recorded because it will strain — `gamecontroller.fill`
+   is already doing duty as Twitch, and 25 games have no distinguishable
+   symbols between them — but it blocks nothing.
 4. **The add screen.** `TrackedAppsView` is one flat `Form` section with no
    search, and it is the only surface that has to hold the whole catalog. The
    *tracked* set stays small — a typical user wants a handful — so every other
@@ -102,8 +103,8 @@ So the work is in five places, none of them the interception engine:
    (OnlyFans and similar, which are not pornography as such but sit in the same
    reach). Treatment under Risks.
 
-Recommended: **add the failure hook, rebuild the add screen search-first with
-monogram rows, then grow the catalog to ~175–200 hand-checked schemes with one
+Recommended: **add the failure hook, rebuild the add screen search-first,
+then grow the catalog to ~175–200 hand-checked schemes with one
 corpus code each.** Do *not* pivot to Apple's Screen Time API for this — it
 is the right long-term answer to a different question, and it would cost the
 app its ability to name an app at all.
@@ -114,7 +115,7 @@ flowchart LR
         A["One scheme, unverified<br/>flat list, no search"]
     end
     subgraph next["This doc: ~175-200 apps"]
-        B["Scheme, failure logged<br/>search-first add screen<br/>monogram rows"]
+        B["Scheme, failure logged<br/>search-first add screen"]
     end
     subgraph later["Possible future"]
         C["FamilyControls picker<br/>every app, opaque tokens,<br/>no names anywhere"]
@@ -292,9 +293,14 @@ coverage. Recorded here so the decision is deliberate rather than forgotten.
 
 Apple publishes no registry, and a sandboxed app cannot read another app's
 `CFBundleURLTypes`. Schemes come from each app's own deep-link documentation,
-from community lists, or from inspection. The maintained community lists are
-the realistic starting corpus — a set of *candidates* to check, never a source
-to ship from directly:
+from community lists, or from inspection.
+
+**The community lists are where the schemes come from.** They are the source —
+just not the *authority*. The distinction that matters: copy a scheme from a
+list and ship it, and the first person to find out it is wrong is a user
+pressing a dead button. Copy it, open it once on a device, and it is verified.
+The lists turn "find a scheme" into "confirm a scheme," which over ~200 apps is
+the difference between a research project and an afternoon:
 
 - [Tanaschita/ios-known-url-schemes-and-universal-links](https://github.com/Tanaschita/ios-known-url-schemes-and-universal-links)
 - [bhagyas/app-urls](https://github.com/bhagyas/app-urls) — long, cross-platform
@@ -303,10 +309,9 @@ to ship from directly:
   — the most useful for games, because Shortcuts users maintain them for
   exactly our use case
 
-Since every scheme is hand-checked before it ships (decided), these lists are a
-starting point for the checking, not a substitute for it. Their value is
-turning "find a scheme" into "confirm a scheme," which is a much shorter job
-about 200 times over.
+So: pull candidates from the lists freely, then confirm each on a device
+before it ships (decided). Nothing here says avoid them — only that a list
+entry is a lead, not a fact.
 
 ## Key Findings
 
@@ -324,8 +329,9 @@ about 200 times over.
 5. **`AppCode` is the true ceiling**, not the registry. It is closed, welded to
    the catalog by a test, and part of a wire schema shared with the server and
    three published privacy copies.
-6. **SF Symbols do not scale.** They are already strained; 100 games has no
-   plausible symbol vocabulary. Monogram rows (`AppRow`, 0060) do scale.
+6. **SF Symbols do not scale, and that is accepted for now.** Already strained
+   at 33; 25 games have no distinguishable vocabulary. Deferred to design —
+   names carry the identification in a search-first list.
 7. **Catalog size and tracked-set size are different numbers, and only the
    first one grows.** A bigger catalog is a bigger menu, not a bigger meal:
    users track a handful (Ananta: "I only want 6"). `AskAppView` and the
@@ -412,15 +418,21 @@ to fall back to.
 
 | Option | Shape | Pros | Cons |
 |---|---|---|---|
-| **B1. One case per app** | ~200 cases | Every app is its own row in the research; no new concepts; the existing sync test keeps working unchanged | Long enum; a schema bump and a server migration; thin apps fall below the publication threshold |
-| **B2. Category buckets for the tail** | `gameOther`, `adultOther`… | Smaller enum; fatter, more publishable cells | Loses per-app resolution exactly where the interesting behaviour is |
+**First, the fact this section was missing:** there are **no buckets today**.
+`AppCode` has 33 cases for 33 registry entries, one each, plus `.other` for
+anything off-registry. One-code-per-app is what already ships.
+
+| Option | Shape | Pros | Cons |
+|---|---|---|---|
+| **B1. Keep 1:1 (status quo)** | ~200 cases | No new concepts; the existing sync test keeps working unchanged; full per-app resolution | Long enum; a schema bump and a server migration; thin apps fall below the publication threshold |
+| **B2. Introduce buckets** | `gameOther`, `adultOther`… | Smaller enum; fatter, more publishable cells | A new concept, and it loses per-app resolution exactly where the interesting behaviour is |
 | **B3. Named apps only** | New apps collapse to `.other` | No schema work | A whole category of behaviour vanishes — the failure the sync test exists to prevent |
 
-**B1 decided** (Ananta, this pass): one code per app, no buckets, and it is
-acceptable that some apps never clear the publication bar. The reasoning is
-that a bucket is a permanent loss of resolution to buy a temporary gain in
-publishability — an app that is too thin this year may not be next year,
-whereas `gameOther` can never be un-bucketed retroactively.
+**B1 decided** (Ananta, this pass): keep the model exactly as it is. A bucket
+would be a permanent loss of resolution to buy a temporary gain in
+publishability — an app too thin this year may not be next year, whereas
+`gameOther` can never be un-bucketed retroactively. It is acceptable that some
+apps never clear the publication bar.
 
 The consequence to accept knowingly: **the corpus will have a long tail of
 codes that are collected but never published.** That is not waste; it is the
@@ -428,18 +440,21 @@ same shape as the dating codes today, which are collected and withheld. It does
 mean the published slice is a *biased* view — the popular apps — and any
 writing about the corpus should say so rather than implying full coverage.
 
-### C. Iconography
+### C. Iconography — deferred
+
+**Decided: no change.** SF Symbols stay; design picks this up later. Recorded
+only so the constraint is on the table when they do:
 
 | Option | Pros | Cons |
 |---|---|---|
-| **C1. SF Symbol per app** | Status quo | No plausible symbols at scale; already strained |
-| **C2. Monogram chip (`AppRow`)** | Ships today, scales infinitely, no trademark exposure, matches 0060 | Less instantly scannable than real icons |
-| **C3. Bundled real icons** | Most scannable | Trademarked artwork; App Store risk; bundle size; ongoing maintenance |
-| **C4. Symbol where good, monogram otherwise** | Best of both | Two visual languages in one list — exactly what 0060 spent five phases removing |
+| **C1. SF Symbol per app (status quo)** | Ships today | No plausible distinct symbols across 25 games; already strained at 33 apps |
+| **C2. Monogram chip (`AppRow`, 0060)** | Scales infinitely; no trademark exposure | Less scannable than a real icon |
+| **C3. Bundled real icons** | Most scannable | Trademarked artwork; bundle size; ongoing maintenance |
 
-**C2 recommended**, and it deletes the `symbol` field's growth pressure. Keep
-`symbol` on existing entries for the few places that still take a
-`systemImage`, but stop requiring it for new ones.
+The practical consequence of C1 at 200 apps is that many entries share a
+symbol, so the *name* does all the identifying work. That is survivable —
+search-first browsing means people read rather than scan — and it is why the
+add-screen rebuild matters more than the icon question.
 
 ### D. The add screen
 
@@ -482,10 +497,25 @@ Proposed additions, each with a corpus-code decision attached:
 |---|---|---|
 | Games | 25 | Per-app codes |
 | Mail | 6 | Per-app codes (Gmail, Outlook, Spark…) |
-| AI & chat | 8 | Per-app codes (ChatGPT, Claude, Gemini…) — a genuinely new behaviour worth studying |
+| AI & chat | 8 | Per-app codes (ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot…) — a genuinely new behaviour worth studying |
+| Gambling & betting | 8 | Per-app codes (DraftKings, FanDuel, bet365, Stake…) — see the note below |
 | Adult | 15 | Per-app codes, **collected and never published** (see Risks) |
 | Finance & trading | 6 | Per-app codes — the "check the portfolio" reach is real |
 | Sports scores | 5 | Per-app codes |
+
+**On gambling:** added at Ananta's request, and it belongs — compulsive
+reaching for a betting app is squarely what this product mirrors. Unlike adult
+and dating, it is **not** an Art. 9 special category, so the default is to
+publish it normally. Worth a moment's thought anyway, since "reaches for a
+betting app 40 times a day" is sensitive in a different way (problem gambling)
+even though the law does not classify it. Recommendation: publish normally,
+revisit only if a specific finding looks like it identifies harm in a small
+group — which the k-anonymity gate should already prevent.
+
+**On AI:** the most interesting addition in the list, because it is the one
+behaviour here with no established baseline. Reaching for ChatGPT compulsively
+is new enough that nobody knows what normal looks like, which makes it the
+category most worth having per-app resolution on.
 
 Also: retire `.other` as a category, or give it entries. A dead case in a
 `CaseIterable` that drives UI is a small trap.
@@ -499,7 +529,7 @@ screen.
    `FailureCode.targetOpenFailed` carrying the `AppCode`, surface it in
    Diagnostics, and show the user a plain message instead of dismissing.
 2. **Rebuild `TrackedAppsView`** as search-first over `SchemeRegistry.grouped`,
-   with tracked apps pinned to the top and `AppRow` monograms.
+   with tracked apps pinned to the top. Keep the existing SF Symbol rows.
 3. **Add one `AppCode` case per new app**, bump the payload schema version, and
    migrate the server. No buckets.
 4. **Grow `SchemeRegistry` to ~175–200 entries across ~11 categories**, every
@@ -515,7 +545,7 @@ unverified-in-the-wild schemes land, and the add screen is worth rebuilding at
 ```mermaid
 flowchart LR
     P1["1. Failure hook<br/>FailureLog row"] --> P3["4. Catalog data<br/>~175-200 entries"]
-    P2["2. Add screen<br/>search + monogram"] --> P3
+    P2["2. Add screen<br/>search-first"] --> P3
     P0["3. One AppCode per app<br/>+ server migration"] --> P3
     P3 --> P4["Adult category<br/>(needs a policy call)"]
     P2 -.->|"independent"| P5["Delete dead<br/>LSApplicationQueriesSchemes"]
@@ -702,9 +732,9 @@ The consequences to carry deliberately rather than discover later:
 - **Scheme drift.** 33 schemes are already "worth re-verifying occasionally"
   and nobody does. Hand-verification fixes the ship-day state; only the failure
   ledger tells us about month six.
-- **Community scheme lists are other people's homework.** Unlicensed,
-  unversioned, occasionally wrong. They are a to-check list, not a source to
-  ship from — which is exactly how hand-verification treats them.
+- **Community scheme lists are unlicensed, unversioned, and occasionally
+  wrong.** Fine as the place candidates come from; the hand-check is what turns
+  a candidate into something we are willing to ship.
 - **Who checks 200 schemes, and when do they check them again?** The first pass
   is a known, finite job. The second pass has no trigger. `target.open_failed`
   is the trigger: it is worth deciding up front what threshold of failures
@@ -731,7 +761,8 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 1 — the add screen (ships at 33 apps, no catalog change)**
 
-- [ ] Rebuild `TrackedAppsView` on `ScrollView` + `Card` + `AppRow` + `SectionLabel`
+- [ ] Rebuild `TrackedAppsView` on `ScrollView` + `Card` + `SectionLabel`,
+      keeping the existing SF Symbol rows (iconography is design's, later)
 - [ ] Drive it from `SchemeRegistry.grouped` instead of a flat list
 - [ ] Add `.searchable` with prefix-biased ranking
 - [ ] Pin tracked apps to a "Tracked" section at the top
@@ -753,7 +784,7 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 3 — the catalog data**
 
-- [ ] Add categories: games, mail, ai, finance, sports, adult
+- [ ] Add categories: games, mail, ai, finance, sports, gambling, adult
 - [ ] Assemble candidates from the community lists as a to-check list
 - [ ] **Hand-verify every scheme on a device before it ships**
 - [ ] Add ~150 non-game entries and ~25 game entries
@@ -783,7 +814,7 @@ The consequences to carry deliberately rather than discover later:
       for the query "mess"
 - [ ] `AskAppView` is unchanged and still lists only tracked apps
 - [ ] Device test: the add screen at 200 entries scrolls at 60fps and
-      Dynamic Type XXL does not clip a monogram row
+      Dynamic Type XXL does not clip a row
 - [ ] Grandfathered pre-0059 custom targets still track and still collapse to
       `.other`
 
