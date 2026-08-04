@@ -199,15 +199,24 @@ final class ComponentSnapshotTests: XCTestCase {
         .padding(.top, 12)
     }
 
+    /// Alphabetical sections with the letter rail (2026-08-04, App Library
+    /// shape). The rail is rendered alongside so the goldens carry the whole
+    /// arrangement, not just the rows.
     func testAddScreenBrowsing() throws {
         try snapshot("catalog-browsing", width: 390) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Tracked").padding(.top, Tokens.Space.xl)
-                Self.catalogCard(["Reddit", "Instagram"], tracked: ["Reddit", "Instagram"])
-                SectionLabel("Social & feed").padding(.top, Tokens.Space.xl)
-                Self.catalogCard(["TikTok", "X", "Facebook"])
+                SectionLabel("A").padding(.top, Tokens.Space.xl)
+                Self.catalogCard(["AP News", "Amazon", "Apple Music"], tracked: ["Amazon"])
+                SectionLabel("B").padding(.top, Tokens.Space.xl)
+                Self.catalogCard(["BeReal", "Best Buy", "Bloomberg"])
             }
-            .padding(.horizontal, Tokens.gutter)
+            .padding(.leading, Tokens.gutter)
+            .padding(.trailing, Tokens.gutter + 24)
+            .overlay(alignment: .trailing) {
+                SectionIndexBar(letters: ["A", "B", "C", "D", "E", "F", "G", "H",
+                                          "I", "J", "K", "L", "M", "N", "#"]) { _ in }
+                    .frame(height: 300)
+            }
         }
     }
 

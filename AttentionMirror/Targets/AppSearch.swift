@@ -39,30 +39,37 @@ enum AppSearch {
     /// "search finds nothing" to be a plausible bug report rather than an
     /// immediately answerable question.
     ///
-    /// - A non-empty query collapses everything to one ranked "Results" list.
-    /// - An empty query pins tracked apps to the top, then lists each
-    ///   category's *untracked* apps, so no app appears twice.
-    static func sections<T>(_ items: [T],
-                            name: (T) -> String,
-                            isTracked: (T) -> Bool,
-                            category: (T) -> String?,
-                            categoryOrder: [String],
-                            query: String) -> [(title: String, rows: [T])] {
+    /// Browsing is **alphabetical**, not by category (2026-08-04), matching
+    /// the App Library: at 220 apps the question is "where is the app I have
+    /// in mind", and a name is what somebody has in mind. Categories still
+    /// exist and still matter — they are what the corpus buckets on — they
+    /// are just not how this list is read.
+    ///
+    /// A non-empty query collapses everything to one ranked "Results" list.
+    static func sections<T>(_ items: [T], name: (T) -> String, query: String)
+        -> [(title: String, rows: [T])] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty else {
             let hits = items.filter { matches(name($0), trimmed) }
             return hits.isEmpty ? [] : [("Results", rank(hits, key: name, for: trimmed))]
         }
-
-        var out: [(String, [T])] = []
-        let tracked = items.filter(isTracked)
-        if !tracked.isEmpty { out.append(("Tracked", tracked)) }
-        for title in categoryOrder {
-            let rows = items.filter { category($0) == title && !isTracked($0) }
-            if !rows.isEmpty { out.append((title, rows)) }
+        let sorted = items.sorted {
+            name($0).localizedCaseInsensitiveCompare(name($1)) == .orderedAscending
         }
-        let orphans = items.filter { category($0) == nil && !isTracked($0) }
-        if !orphans.isEmpty { out.append(("Your own", orphans)) }
-        return out
+        return Dictionary(grouping: sorted, by: { indexLetter(name($0)) })
+            .sorted { lhs, rhs in
+                // "#" sorts last, the way the App Library puts it after Z.
+                if lhs.key == "#" { return false }
+                if rhs.key == "#" { return true }
+                return lhs.key < rhs.key
+            }
+            .map { ($0.key, $0.value) }
+    }
+
+    /// The section a name belongs to: its first letter, or "#" for anything
+    /// that does not start with one (8 Ball Pool, 9GAG).
+    static func indexLetter(_ name: String) -> String {
+        guard let first = name.first, first.isLetter else { return "#" }
+        return String(first).uppercased()
     }
 }

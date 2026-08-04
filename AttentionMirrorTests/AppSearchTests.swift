@@ -127,18 +127,12 @@ final class CatalogIdentityTests: XCTestCase {
 /// answer at the time, because the grouping lived inside a SwiftData view.
 final class CatalogSectionsTests: XCTestCase {
 
-    private struct Row { let name: String; let isTracked: Bool }
+    private struct Row { let name: String }
 
     @MainActor
-    private func sections(query: String, tracked: Set<String> = [])
-        -> [(title: String, rows: [Row])] {
-        let byName = Dictionary(uniqueKeysWithValues:
-            SchemeRegistry.known.map { ($0.name, $0.category.title) })
-        let rows = SchemeRegistry.known.map { Row(name: $0.name, isTracked: tracked.contains($0.name)) }
-        return AppSearch.sections(rows, name: \.name, isTracked: \.isTracked,
-                                  category: { byName[$0.name] },
-                                  categoryOrder: SchemeRegistry.grouped.map { $0.category.title },
-                                  query: query)
+    private func sections(query: String) -> [(title: String, rows: [Row])] {
+        AppSearch.sections(SchemeRegistry.known.map { Row(name: $0.name) },
+                           name: \.name, query: query)
     }
 
     @MainActor
@@ -163,12 +157,53 @@ final class CatalogSectionsTests: XCTestCase {
         }
     }
 
+    // MARK: - Alphabetical browsing (2026-08-04, the App Library shape)
+
     @MainActor
     func testBrowsingShowsEveryAppExactlyOnce() {
-        let out = sections(query: "", tracked: ["Reddit"])
-        let all = out.flatMap { $0.rows.map(\.name) }
+        let all = sections(query: "").flatMap { $0.rows.map(\.name) }
         XCTAssertEqual(Set(all).count, all.count, "an app appears in two sections")
-        XCTAssertEqual(Set(all).count, SchemeRegistry.known.count, "an app is missing entirely")
-        XCTAssertEqual(out.first?.title, "Tracked")
+        XCTAssertEqual(Set(all).count, SchemeRegistry.known.count, "an app is missing")
+    }
+
+    @MainActor
+    func testSectionsAreLettersInOrderWithHashLast() {
+        let titles = sections(query: "").map(\.title)
+        XCTAssertEqual(titles, titles.sorted { a, b in
+            if a == "#" { return false }
+            if b == "#" { return true }
+            return a < b
+        }, "sections are not in A-Z order with # last")
+        for title in titles where title != "#" {
+            XCTAssertEqual(title.count, 1)
+            XCTAssertTrue(title.first!.isUppercase)
+        }
+    }
+
+    @MainActor
+    func testEveryRowSitsUnderItsOwnInitial() {
+        for section in sections(query: "") {
+            for row in section.rows {
+                XCTAssertEqual(AppSearch.indexLetter(row.name), section.title,
+                               "\(row.name) is filed under \(section.title)")
+            }
+        }
+    }
+
+    /// "8 Ball Pool" and "9GAG" have no letter to file under.
+    func testNonLetterNamesFileUnderHash() {
+        XCTAssertEqual(AppSearch.indexLetter("8 Ball Pool"), "#")
+        XCTAssertEqual(AppSearch.indexLetter("9GAG"), "#")
+        XCTAssertEqual(AppSearch.indexLetter("eBay"), "E")
+    }
+
+    @MainActor
+    func testRowsWithinASectionAreAlphabetical() {
+        for section in sections(query: "") {
+            let names = section.rows.map(\.name)
+            XCTAssertEqual(names, names.sorted {
+                $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+            }, "section \(section.title) is unsorted")
+        }
     }
 }

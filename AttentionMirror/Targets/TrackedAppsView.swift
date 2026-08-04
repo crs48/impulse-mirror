@@ -30,76 +30,103 @@ struct TrackedAppsView: View {
     /// Anchor for the scroll reset below.
     private enum Anchor { static let top = "top" }
 
+    /// True while browsing, false while searching — the rail only makes sense
+    /// over an A-Z list.
+    private var showsIndex: Bool {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// What the rail occupies on the trailing edge: its own width plus a gap.
+    /// The content is inset by this so a row's status chip never ends up
+    /// underneath the letters.
+    private static let indexWidth: CGFloat = 24
+
     var body: some View {
         ScrollViewReader { proxy in
-        ScrollView {
-            // One evaluation per render: `groups` walks the whole catalog, and
-            // the body used to ask for it twice (once to list, once to test for
-            // empty), doubling that on every keystroke.
-            let sections = groups
-            LazyVStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 0).id(Anchor.top)
-                ForEach(sections, id: \.title) { group in
-                    SectionLabel(group.title)
-                        .padding(.top, Tokens.Space.xl)
-                        .padding(.horizontal, Tokens.gutter)
-                    Card {
-                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
-                            Button { open(row) } label: { appRow(row) }
-                                .buttonStyle(.plain)
-                            if index < group.rows.count - 1 {
-                                CardDivider(inset: Tokens.rowDividerInset)
+            ZStack(alignment: .trailing) {
+                ScrollView {
+                    // One evaluation per render: `groups` walks the whole
+                    // catalog, and the body used to ask for it twice.
+                    let sections = groups
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        Color.clear.frame(height: 0).id(Anchor.top)
+                        ForEach(sections, id: \.title) { section in
+                            Section {
+                                Card {
+                                    ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
+                                        Button { open(row) } label: { appRow(row) }
+                                            .buttonStyle(.plain)
+                                        if index < section.rows.count - 1 {
+                                            CardDivider(inset: Tokens.rowDividerInset)
+                                        }
+                                    }
+                                }
+                                .padding(.top, 12)
+                                .padding(.leading, Tokens.gutter)
+                                .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+                            } header: {
+                                SectionLabel(section.title)
+                                    .padding(.top, Tokens.Space.xl)
+                                    .padding(.bottom, Tokens.Space.xs)
+                                    .padding(.leading, Tokens.gutter)
+                                    .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+                                    .background(Tokens.surface)
+                                    .id(section.title)
                             }
                         }
+                        if sections.isEmpty {
+                            Text("No apps match \u{201C}\(query)\u{201D}.")
+                                .font(.amBody)
+                                .foregroundStyle(Tokens.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Tokens.gutter)
+                                .padding(.top, Tokens.Space.xl)
+                        }
                     }
-                    // 12, matching the home screen's label-to-card gap so the
-                    // two read as one system rather than two arrangements.
-                    .padding(.top, 12)
-                    .padding(.horizontal, Tokens.gutter)
+                    .padding(.bottom, Tokens.Space.l)
                 }
-                if sections.isEmpty {
-                    Text("No apps match \u{201C}\(query)\u{201D}.")
-                        .font(.amBody)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Tokens.gutter)
-                        .padding(.top, Tokens.Space.xl)
+
+                // Hidden while searching: the results are one short list, and
+                // an A-Z rail over three rows is furniture pretending to be a
+                // control.
+                if showsIndex {
+                    SectionIndexBar(letters: groups.map(\.title)) { letter in
+                        proxy.scrollTo(letter, anchor: .top)
+                    }
+                    .padding(.trailing, 2)
                 }
             }
-            .padding(.bottom, Tokens.Space.l)
-        }
-        .background(Tokens.surface.ignoresSafeArea())
-        .searchable(text: $query, prompt: "Search apps")
-        // Reset to the top whenever the results change. Without this the
-        // scroll offset survives the query: search from halfway down a
-        // 190-app list and the two matching rows render above the viewport,
-        // so a working search looks like it found nothing. Reported as
-        // exactly that, and every test passed because the data was right.
-        .onChange(of: query) { _, _ in
-            proxy.scrollTo(Anchor.top, anchor: .top)
-        }
-        .navigationTitle("Apps you track")
-        .inlineNavigationTitle()
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-        }
-        .sheet(item: $setupTarget) { target in
-            NavigationStack {
-                AppSetupView(target: target,
-                             onDone: { setupTarget = nil },
-                             onUntrack: {
-                                 target.isTracked = false
-                                 Target.pruneResidue(for: target.id)
-                                 ctx.saveRecordingFailure()
-                                 setupTarget = nil
-                             })
-                    .navigationTitle("Set up \(target.displayName)")
-                    .inlineNavigationTitle()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
-                    }
+            .background(Tokens.surface.ignoresSafeArea())
+            .searchable(text: $query, prompt: "Search apps")
+            // Reset to the top whenever the results change. Without this the
+            // scroll offset survives the query: search from halfway down a
+            // 220-app list and the matching rows render above the viewport, so
+            // a working search looks like it found nothing.
+            .onChange(of: query) { _, _ in
+                proxy.scrollTo(Anchor.top, anchor: .top)
             }
-        }
+            .navigationTitle("Apps you track")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(item: $setupTarget) { target in
+                NavigationStack {
+                    AppSetupView(target: target,
+                                 onDone: { setupTarget = nil },
+                                 onUntrack: {
+                                     target.isTracked = false
+                                     Target.pruneResidue(for: target.id)
+                                     ctx.saveRecordingFailure()
+                                     setupTarget = nil
+                                 })
+                        .navigationTitle("Set up \(target.displayName)")
+                        .inlineNavigationTitle()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+                        }
+                }
+            }
         }
     }
 
@@ -124,23 +151,10 @@ struct TrackedAppsView: View {
 
     // MARK: Grouping and search
 
-    /// Sections, in the order they are read. The logic is `AppSearch.sections`
-    /// so it can be tested without SwiftData; this only supplies the shape.
+    /// Alphabetical sections, or one ranked list while searching. The logic
+    /// is `AppSearch.sections` so it can be tested without SwiftData.
     private var groups: [(title: String, rows: [Row])] {
-        // `uniqueKeysWithValues` traps on a duplicate key rather than
-        // returning nil, so this would crash the picker if two catalog entries
-        // ever shared a name. `CatalogIdentityTests.testAppNamesAreUnique`
-        // holds that line; the merging form is the belt to its braces, because
-        // a wrong category is a far better outcome than a crash on launch.
-        let byName = Dictionary(SchemeRegistry.known.map { ($0.name, $0.category.title) },
-                                uniquingKeysWith: { first, _ in first })
-        return AppSearch.sections(
-            rows,
-            name: \.name,
-            isTracked: \.isTracked,
-            category: { byName[$0.name] },
-            categoryOrder: SchemeRegistry.grouped.map { $0.category.title },
-            query: query)
+        AppSearch.sections(rows, name: \.name, query: query)
     }
 
     private func rank(_ rows: [Row], for query: String) -> [Row] {
