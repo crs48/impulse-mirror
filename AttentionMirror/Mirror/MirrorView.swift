@@ -195,17 +195,13 @@ struct MirrorView: View {
 
                 if !reaches.isEmpty {
                     // The same anchor treatment as the sections below, so the
-                    // page reads how often / when / why in one voice.
-                    SectionLabel("How often you reach for \(target.displayName)", tone: .strong)
+                    // page reads how often / when / why in one voice. "Each
+                    // day" carries what a bar is; the axis dates carry the
+                    // span; no caption inside the card.
+                    SectionLabel("How often you reach for \(target.displayName) each day", tone: .strong)
                         .padding(.top, Tokens.Space.xl)
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                            // The bars say their own span (the axis dates), so the
-                            // caption's job is to say what a bar is.
-                            Text("Reaches per day")
-                                .font(.amCaption)
-                                .foregroundStyle(Tokens.textSecondary)
-
                             // The two compared weeks are shaded differently, so the
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
