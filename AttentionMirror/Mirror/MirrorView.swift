@@ -96,16 +96,11 @@ struct MirrorView: View {
         var id: Int { hour }
     }
 
-    /// The hourly shape of the last 14 days — the same span as the bars above,
-    /// so the card's "Last 14 days" caption is true. It used to be all time,
-    /// which let a stale era outvote the current habit.
+    /// The hourly shape of every counted reach, all time (decision 2026-08-04,
+    /// on review: the trigger window is a trait, not a trend, so the whole
+    /// history gets a vote and the chart carries no span label).
     private var byHour: [HourPoint] {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -13,
-                                           to: Calendar.current.startOfDay(for: Date()))
-        let recent = cutoff.map { c in reaches.filter { $0.at >= c } } ?? reaches
-        return MirrorStats.byHour(recent).enumerated().map {
-            HourPoint(hour: $0.offset, count: $0.element)
-        }
+        MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
 
     /// The heaviest 3-hour window (wrapping past midnight), as a caption. This is the
@@ -204,8 +199,7 @@ struct MirrorView: View {
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
                             // The bars say their own span (the axis dates), so the
-                            // caption's job is to say what a bar is. The span label
-                            // lives on the hourly chart below, which has no dates.
+                            // caption's job is to say what a bar is.
                             Text("Reaches per day")
                                 .font(.amCaption)
                                 .foregroundStyle(Tokens.textSecondary)
@@ -249,10 +243,6 @@ struct MirrorView: View {
                         .padding(.top, Tokens.Space.xl)
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                            Text("Last 14 days")
-                                .font(.amCaption)
-                                .foregroundStyle(Tokens.textSecondary)
-
                             Chart(byHour) { point in
                                 LineMark(
                                     x: .value("Hour", point.hour),
