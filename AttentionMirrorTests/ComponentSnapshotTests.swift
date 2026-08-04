@@ -83,7 +83,7 @@ final class ComponentSnapshotTests: XCTestCase {
 
     func testDotPlot() throws {
         // A fixed histogram: quiet morning, midday cluster, evening tail,
-        // plus out-of-window reaches (7am, 11pm) that fold into the edges.
+        // plus out-of-window reaches (7am, 11pm) that land in the gutters.
         var hourly = Array(repeating: 0, count: 24)
         hourly[7] = 1; hourly[9] = 1; hourly[11] = 3; hourly[12] = 4
         hourly[13] = 2; hourly[14] = 6; hourly[16] = 2; hourly[18] = 1

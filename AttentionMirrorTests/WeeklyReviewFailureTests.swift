@@ -26,6 +26,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
         outbox = ReviewOutbox(defaults: defaults)
         runLog = ReviewRunLog(defaults: defaults)
         ProviderBreaker.reset()
+        pinReviewSchedule(.weekly)   // this suite reasons in Sunday-shaped closes
     }
 
     override func tearDown() {
@@ -187,7 +188,7 @@ final class WeeklyReviewFailureTests: XCTestCase {
     /// review for every week since the install.
     @MainActor
     func testBackfillIsBoundedToTheWindow() {
-        // The literal, not `backfillWeeks` on both sides: widening the window is
+        // The literal, not `backfillCloses` on both sides: widening the window is
         // a decision about how many reviews a returning user is handed, and it
         // should have to come here and say so.
         let closes = WeeklyReviewCoordinator.owedCloses(now: date("2026-07-22 09:00"))

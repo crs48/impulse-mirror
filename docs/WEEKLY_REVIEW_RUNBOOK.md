@@ -5,7 +5,30 @@ isn't, and how to run the checks by hand. Written for 0056, which removed the
 template floor and made the key expire weekly.
 
 The one-line version: **late is fine, missing is not.** The background pre-warm
-is a latency optimisation; the four-week backfill is the guarantee.
+is a latency optimisation; the four-close backfill is the guarantee.
+
+## The cadence is currently a testing one (1 Aug 2026)
+
+`ReviewSchedule.active` is `.twiceDaily` — a review closes **every day at 08:00
+and 14:00 local** instead of Sunday at 18:00, so the whole pipeline can be
+watched twice a day rather than once a week. Set `ReviewSchedule.active` back to
+`.weekly` to ship; that one line is the whole switch.
+
+What the testing cadence does and does not change:
+
+| | Under `.twiceDaily` |
+| --- | --- |
+| Digest window | still the **trailing seven days**. A six-hour window would sit under the evidence floor and settle silently, which would exercise the give-up path rather than the working one — so consecutive reviews deliberately overlap |
+| Close identity | `2026-08-01-08`, not `2026-08-01`. Two closes a day need two identities or the afternoon one is refused as already written. Reverting to `.weekly` restores the plain day key, so no stored review is orphaned |
+| Backfill | still four closes — which is **two days**, not a month |
+| Notifications | one per close, so up to two a day |
+| Desk keys | unchanged. Renewal is driven by key expiry, not by the cadence, so a tighter close schedule does not mint more keys |
+| Research corpus | unchanged. Contribution latches per ISO week, so extra closes inside a week contribute nothing extra |
+
+The soak protocol below is written in Sundays. While the testing cadence is on,
+read "Sunday" as "close" — its questions about which wake source wins are still
+the right ones, but a twice-daily schedule flatters the foreground path, because
+people open their phones more often than iOS grants background time.
 
 ## Is it working?
 

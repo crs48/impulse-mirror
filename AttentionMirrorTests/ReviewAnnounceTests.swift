@@ -22,6 +22,7 @@ final class ReviewAnnounceTests: XCTestCase {
         defaults = UserDefaults(suiteName: suiteName)
         ReviewAnnounce.isAppActive = { false }        // backgrounded, by default
         ProviderBreaker.reset()
+        pinReviewSchedule(.weekly)   // this suite reasons in Sunday-shaped closes
     }
 
     override func tearDown() {

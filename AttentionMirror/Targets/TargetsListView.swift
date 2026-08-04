@@ -274,6 +274,7 @@ struct HomeScroll: View {
     /// directly (a ScrollView lays out empty under ImageRenderer).
     var content: some View {
             VStack(alignment: .leading, spacing: 0) {
+                // A pause is a standing state, not news: it leads the page.
                 if let until = pausedUntil {
                     PausedBanner(until: until, onResume: onResume)
                         .padding(.top, Tokens.Space.s)
@@ -360,7 +361,10 @@ private struct WeeklyReviewRow: View {
                 Text("Your week, mirrored")
                     .font(.amBody)
                     .foregroundStyle(Tokens.textPrimary)
-                Text("Week ending \(review.weekEnding)")
+                // The label, not the key: under a cadence that closes more than
+                // once a day the identity carries an hour, and "2026-08-01-08"
+                // is a file name, not a sentence.
+                Text("Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))")
                     .font(.amCaption)
                     .foregroundStyle(Tokens.textSecondary)
             }

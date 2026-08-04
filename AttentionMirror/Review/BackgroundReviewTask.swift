@@ -36,9 +36,15 @@ enum BackgroundReviewTask {
         #endif
     }
 
-    /// Arm for the next Sunday close. Safe to call on every foreground:
+    /// Arm for the next close, whatever the cadence says that is
+    /// (`ReviewSchedule.active` — twice daily while the pipeline is under test,
+    /// Sunday evening when it ships). Safe to call on every foreground:
     /// submitting an identifier that is already pending replaces it, so the
     /// requests cannot stack.
+    ///
+    /// A tighter cadence does not make iOS run us more often — `earliestBegin`
+    /// is a floor, never a promise — which is exactly why the foreground path
+    /// remains the guarantee and this remains an optimisation.
     static func arm(now: Date = Date()) {
         #if os(iOS)
         guard let next = WeeklyReviewCoordinator.nextClose(now: now) else { return }
@@ -46,7 +52,7 @@ enum BackgroundReviewTask {
         let processing = BGProcessingTaskRequest(identifier: processingId)
         processing.earliestBeginDate = next
         processing.requiresNetworkConnectivity = true
-        // Deliberately false: most people are not charging on a Sunday evening,
+        // Deliberately false: most people are not charging at a given close,
         // and the work is one HTTP request plus a JSON write, not on-device
         // training. A longer window isn't worth excluding half the users.
         processing.requiresExternalPower = false

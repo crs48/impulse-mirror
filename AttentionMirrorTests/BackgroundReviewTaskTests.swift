@@ -27,6 +27,7 @@ final class BackgroundReviewTaskTests: XCTestCase {
         ProvisionedKey.clear()
         ProviderBreaker.reset()
         ReviewAnnounce.isAppActive = { true }        // suppress notifications here
+        pinReviewSchedule(.weekly)   // this suite reasons in Sunday-shaped closes
     }
 
     override func tearDown() {

@@ -7,6 +7,15 @@ import SwiftData
 /// the share-export geometry.
 final class WrappedReviewTests: XCTestCase {
 
+    override func setUp() {
+        super.setUp()
+        // Every close assertion below is written in Sundays and 18:00s, so the
+        // cadence is pinned rather than inherited from whatever
+        // `ReviewSchedule.active` happens to be. `ReviewScheduleTests` is where
+        // the *active* cadence is proved.
+        pinReviewSchedule(.weekly)
+    }
+
     private func tempStore() async -> ReviewStore {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("WrappedReviewTests-\(UUID().uuidString)")
