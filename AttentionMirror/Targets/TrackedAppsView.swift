@@ -162,7 +162,13 @@ struct TrackedAppsView: View {
     /// user's, with the user's reflections attached, so they keep their row, their
     /// history, and their automation.
     private struct Row: Identifiable {
-        let id: String          // normalized scheme (stable across launches)
+        /// The app **name**, not its scheme (0061). The scheme was the natural
+        /// key while every entry had one; the catalog is now explicitly allowed
+        /// to ship an app with no scheme — it still tracks, charts, and
+        /// reviews, and only the "Open" shortcut is missing — and two of those
+        /// would have collided on the empty string, giving `ForEach` duplicate
+        /// ids and SwiftUI a reason to drop rows. Names are unique by test.
+        let id: String
         let name: String
         let symbol: String
         let scheme: String
@@ -182,13 +188,13 @@ struct TrackedAppsView: View {
             let scheme = SchemeRegistry.normalize(entry.scheme)
             seen.insert(scheme)
             let t = byScheme[scheme]
-            result.append(Row(id: scheme, name: entry.name,
+            result.append(Row(id: entry.name, name: entry.name,
                               symbol: SchemeRegistry.symbol(for: entry),
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
         for t in targets where !seen.contains(t.urlScheme) {
-            result.append(Row(id: t.urlScheme.isEmpty ? t.id.uuidString : t.urlScheme,
+            result.append(Row(id: t.displayName.isEmpty ? t.id.uuidString : t.displayName,
                               name: t.displayName, symbol: t.sfSymbol,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }

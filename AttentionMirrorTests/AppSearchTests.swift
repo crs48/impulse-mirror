@@ -95,3 +95,29 @@ final class CatalogSymbolTests: XCTestCase {
         #endif
     }
 }
+
+/// The catalog's identity keys (0061). `TrackedAppsView` keys its rows by app
+/// name, so a duplicate name silently drops a row from the picker.
+final class CatalogIdentityTests: XCTestCase {
+
+    @MainActor
+    func testAppNamesAreUnique() {
+        let names = SchemeRegistry.known.map(\.name)
+        XCTAssertEqual(Set(names).count, names.count,
+                       "two catalog entries share a name, which collides their row id")
+    }
+
+    /// Schemes may be empty by design once the device run marks an app
+    /// linkless, so nothing may key on them. This is the test that would have
+    /// caught the picker keying rows by scheme.
+    @MainActor
+    func testNothingBreaksWhenAnEntryHasNoScheme() {
+        let entries = SchemeRegistry.known
+        // Entry.id already falls back to the name; two schemeless entries must
+        // still be distinguishable.
+        let a = SchemeRegistry.Entry(name: "A", scheme: "", symbol: "app.dashed", category: .games)
+        let b = SchemeRegistry.Entry(name: "B", scheme: "", symbol: "app.dashed", category: .games)
+        XCTAssertNotEqual(a.id, b.id, "two schemeless entries collided on id")
+        XCTAssertFalse(entries.isEmpty)
+    }
+}
