@@ -325,10 +325,29 @@ reaches our server is three structured fields with no free text in them.
 
 Declined for the first pass, recorded so it is not re-invented: it puts a
 third-party API on the critical path of a feature whose whole job is "tell us a
-name", it is undocumented outside the affiliate programme and rate-limited, and
-it needs network to do the one thing a text field does offline. It is, however,
-the obvious phase 3, and it composes with C rather than replacing it — same
-endpoint, richer body.
+name", it needs network to do the one thing a text field does offline, and it is
+**not a supported developer API**. It is a real, Apple-run, unauthenticated HTTP
+endpoint, but it is published for the affiliate programme, rate-limited around
+20 requests a minute per address, and carries no compatibility promise — it can
+throttle or change shape without a deprecation cycle, and there is no forum to
+complain to when it does. That is a different risk class from the share path,
+which is a first-class iOS extension point we already use.
+
+### What E and the sixth option are not
+
+Both are frequently misread as replacing the catalog. They do not.
+`SchemeRegistry.known` remains the list of apps a user can **track**; these
+change only how a user tells us **which app is missing** — that is, they replace
+the *typed name* in the request field, not the list above it. The request
+endpoint is the same either way; only the body gets richer.
+
+|  | Option C (recommended) | E · App Store share | Sixth · Search picker |
+|---|---|---|---|
+| What the user does | Types a name | Shares an App Store page to us | Searches and taps a result |
+| What we receive | 64 chars of text | An exact App Store id | `trackId` + `trackName` + `bundleId` |
+| Ambiguity | "Twitter" or "X"? A typo? | None | None |
+| Apple support | n/a | First-class extension point, already built | Affiliate API, no compatibility promise |
+| Friction | Lowest | Highest (App Store detour) | Low, but needs network |
 
 ## Recommendation
 
@@ -443,10 +462,11 @@ and still hold the latch. A user who requested an app and then deleted Attention
 Mirror is unreachable, and no channel short of email reaches them. That is the
 whole case for the email field, and it is a narrower case than it first appears.
 
-**Recommended:** build the arrival notice, not the email, and treat the
-unreachable-lapsed-user as an accepted loss. Scheduled as a follow-up rather
-than part of the first PR — it has no value until at least one requested app has
-actually shipped.
+**Decided (Ananta, this pass):** build the arrival notice, not the email, and
+treat the unreachable-lapsed-user as an accepted loss. Scheduled as a follow-up
+rather than part of the first PR — it has no value until at least one requested
+app has actually shipped. The email analysis below is kept as the record of what
+was declined and what it would cost to change our minds.
 
 ### The email question
 
@@ -465,7 +485,7 @@ The honest summary: the email field is not one text field, it is a mailing list.
 It is the correct answer if and only if reaching users who have since deleted the
 app is worth a privacy-label category, a retention policy, and an email vendor.
 
-**Recommended:** ship without it, ship the arrival notice, and revisit with real
+**Decided:** ship without it, ship the arrival notice, and revisit with real
 numbers — specifically, how many requests we get and how many are for apps that
 take more than one release to land. If it goes in later, it goes in as a
 deliberate, labelled act with all five rows above handled in the same PR, which
