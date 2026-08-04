@@ -29,6 +29,13 @@
       "when": 1785000000002,
       "tag": "0003_catalog_expansion",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785000000003,
+      "tag": "0004_category_dimension",
+      "breakpoints": true
     }
   ]
 }

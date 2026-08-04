@@ -61,8 +61,13 @@ each combination:
 
 - **which app**, from a fixed list we ship (anything not on that list is reported
   only as "other" — your own app names are never sent). That list grew from 33
-  apps to around 190 in the August 2026 update, so an app that used to be
+  apps to around 220 in the August 2026 update, so an app that used to be
   reported only as "other" may now be reported as itself;
+- **which category** it belongs to (social, games, shopping and so on). For
+  **dating and news apps, the category is all that is sent** — the app itself
+  is not. A reach for a dating app is reported as "dating", and a reach for a
+  news app as "news", so which dating app or which news outlet never leaves
+  your device at all;
 - **which hour** of the day (0–23), not a timestamp;
 - **how many** reaches.
 

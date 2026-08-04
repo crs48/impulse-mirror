@@ -20,7 +20,8 @@ The tally is a set of counted buckets. Each bucket is:
 
 | Field | Domain | Notes |
 |---|---|---|
-| app | 190 shipped codes + `other` (0061; was 33) | Anything off the list is `other`. Never a name. |
+| app | 221 shipped codes + `other` (0061; was 33) | Anything off the list is `other`. Never a name. **Absent entirely for dating and news** — see below. |
+| category | 16 codes + `other` | The app's category. Sent on every cell. |
 | hour | 0–23 | Local hour. Not a timestamp. |
 | reaches | count | How many reaches in that app × hour bucket. |
 
@@ -47,6 +48,18 @@ to another's or to a subscription. Every tracked website is excluded entirely.
 Face ID lock. Off-registry apps collapse to `other` and dating-app codes are
 withheld at publish, so no exclusion dimension was lost that names could leak
 through.)
+
+**Dating and news bucket on the device (0061).** For those two categories the
+payload carries the category and no app: which dating app, or which news
+outlet, is never sent. The reasoning is worth stating because an earlier draft
+of 0061 got it wrong. A *published* finding here is aggregate statistics over
+at least 50 contributions from rows with no identifier of any kind — that is
+not personal data, so Art. 9 does not reach it, and "dating apps peak at 11pm"
+is publishable. The exposure was always the single weekly payload, the one
+place the data is about one person. Bucketing closes that directly, which is a
+better guarantee than sending the app and promising not to publish it. It also
+retires the hand-maintained withheld-code list, which had to be edited every
+time the catalog grew and had already gone stale once.
 
 One consequence of a per-app code vocabulary, stated plainly (0061): the
 published slice is the **popular head** of the catalog, not everything people

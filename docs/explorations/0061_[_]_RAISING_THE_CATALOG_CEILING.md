@@ -1159,37 +1159,51 @@ The consequences to carry deliberately rather than discover later:
   load-bearing, and it is now a knowingly re-affirmed decision rather than an
   inherited one.
 
-### News apps raise the Art. 9 question a second time — OPEN
+### The Art. 9 reasoning, corrected — RESOLVED
 
-The catalog now carries ~30 news apps including CNN, Fox News, Newsmax,
-MSNBC, Politico and The Hill, added because reaching for them compulsively is
-exactly the behaviour this product mirrors. But **"political opinions" is on
-the Art. 9 list**, alongside sex life, and a published finding of the form
-"people who reach for `<partisan outlet>` do so at 2am" is a good deal closer
-to profiling by political leaning than anything else in the corpus.
+Three passes of this doc leaned on Art. 9 to justify withholding dating, and
+then news, from publication. Ananta pushed on it:
 
-This is the same shape as the dating decision, with one difference that makes
-it harder: withholding *partisan* outlets requires **us to classify outlets
-politically**, which is both a political act and an unmaintainable line. CNN
-and Fox are the easy case; The Hill, Ground News and Reuters are not.
+> I don't really get the Article 9 problem here with bucketing all dating app
+> usage. Because this is for the corpus, right? So it's not even individual
+> information?
 
-Three ways out:
+**That is correct, and the earlier framing was wrong.** A contribution row
+carries `week`, `appVersion`, `platform` and `receivedOn` — no identifier, no
+IP, no join key — and a published view requires at least 50 distinct
+contributions across at least 4 weeks. What comes out is aggregate statistics
+about a population. Anonymous statistics are not personal data at all, so
+Art. 9 has nothing to attach to: "people reach for dating apps at 11pm" is a
+fact about attention, not a special-category inference about anyone.
 
-| Option | Pros | Cons |
-|---|---|---|
-| **N1. Publish news normally** | Keeps a genuinely interesting slice; reading is not believing | A published inference about political leaning, which is precisely what Art. 9 covers |
-| **N2. Withhold outlets we judge partisan** | Targeted | We become the arbiter of which outlets are political; the line moves and someone has to keep moving it |
-| **N3. Withhold the whole news category** | One rule, no judgement calls, consistent with dating and adult | Loses news from the published corpus entirely |
+The framing was inherited from 0052's comment, which was itself written about
+publication, and repeated here without checking whether it survived
+aggregation. It does not.
 
-**N3 recommended.** It is the only option that does not require us to
-politically classify news organisations, it reuses the mechanism already built
-and tested, and the loss is bounded: news stops appearing in published
-findings while still appearing in every user's own mirror, which is where it
-matters. Reading is not believing — but a corpus cannot make that distinction,
-and the safe reading of Art. 9 is that it does not have to.
+**Where the exposure actually is: collection.** The single weekly payload is
+the only place the data is ever about one person, and a week of 220 apps × 24
+hours is a reasonably distinctive pattern even without an identifier attached.
+That is the layer worth protecting, and withholding at publish time does
+nothing for it.
 
-**Needs Ananta's decision.** Until it is made the news codes publish normally,
-which is N1 by default rather than by choice.
+**So the design inverted (Ananta's proposal, implemented):** cells gain a
+`category`, sent on every cell, and dating and news apps report their category
+*and no app at all*. The specific app never leaves the phone. That is strictly
+stronger than storing it and promising not to publish it, and it means both
+categories can be published normally, keeping findings that would otherwise
+have been discarded for a reason that did not hold.
+
+Three things fall out of it:
+
+- **The withheld-code list retires.** It was hand-maintained, had to be edited
+  every time the catalog grew, and had already gone stale once when its
+  migration was not registered in the drizzle journal.
+- **k-anonymity improves for the long tail.** A category cell is fat where a
+  per-app cell is thin, so "shopping at 11pm" clears the floor that forty
+  individual retail apps never would.
+- **The published slice caveat softens.** The methodology still notes that
+  per-app findings are the popular head, but category findings now cover
+  everything.
 
 ### Other open questions
 

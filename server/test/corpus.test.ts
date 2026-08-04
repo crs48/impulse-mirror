@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  APP_CODES, WITHHELD_APP_CODES, payloadSchema,
+  APP_CODES, CATEGORY_CODES, WITHHELD_APP_CODES, payloadSchema,
 } from "../src/corpus.js";
 import { makeRateLimiter } from "../src/ratelimit.js";
 
@@ -10,18 +10,23 @@ import { makeRateLimiter } from "../src/ratelimit.js";
 /// are not something a mock can attest to.
 
 const validPayload = {
-  schema: 3 as const,
+  schema: 4 as const,
   week: "2026-W30",
   appVersion: "0.1.0",
   platform: "iOS" as const,
   cells: [
     {
       app: "instagram" as const,
+      category: "social" as const,
       hour: 23,
       reaches: 8,
     },
   ],
 };
+
+/// A cell from a category that buckets on the device: category, no app. This
+/// is the shape every dating and news reach arrives in (0061).
+const bucketedCell = { category: "dating" as const, hour: 23, reaches: 4 };
 
 describe("payload schema", () => {
   it("accepts a well-formed tally", () => {
@@ -72,10 +77,10 @@ describe("payload schema", () => {
   });
 
   it("rejects an unknown schema version rather than coercing it", () => {
-    // 1 is the pre-0054 shape with placeholder dimensions; 2 is the 33-app
-    // vocabulary that 0061 replaced. Both are gone, and a future 4 is not
-    // something this build can be trusted to understand.
-    for (const schema of [1, 2, 4]) {
+    // 1 is the pre-0054 shape; 2 is the 33-app vocabulary; 3 is the per-app
+    // shape before categories. All gone, and a future 5 is not something this
+    // build can be trusted to understand.
+    for (const schema of [1, 2, 3, 5]) {
       expect(payloadSchema.safeParse({ ...validPayload, schema }).success).toBe(false);
     }
   });
@@ -86,14 +91,37 @@ describe("payload schema", () => {
     expect(payloadSchema.safeParse({ ...validPayload, cells: [] }).success).toBe(false);
   });
 
+  it("accepts a bucketed cell, which carries no app at all", () => {
+    // The whole point of the category dimension: a dating reach arrives as
+    // its category. An absent app is the design, not a malformed client.
+    expect(payloadSchema.safeParse({ ...validPayload, cells: [bucketedCell] }).success)
+      .toBe(true);
+  });
+
+  it("still rejects a cell with neither an app nor a category", () => {
+    const { category, ...noCategory } = bucketedCell;
+    expect(payloadSchema.safeParse({ ...validPayload, cells: [noCategory] }).success)
+      .toBe(false);
+  });
+
+  it("rejects an unknown category", () => {
+    expect(payloadSchema.safeParse({
+      ...validPayload,
+      cells: [{ ...bucketedCell, category: "astrology" }],
+    }).success).toBe(false);
+  });
+
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
     // the two drifting apart. 221 SchemeRegistry apps + `other` (0061; was 33).
     expect(APP_CODES).toHaveLength(222);
-    // Every withheld code is a real app code.
-    for (const code of WITHHELD_APP_CODES) {
-      expect(APP_CODES).toContain(code);
-    }
+    // Nothing is withheld at publish time any more (0061): the sensitive
+    // categories bucket on the device, so nothing sensitive arrives.
+    expect(WITHHELD_APP_CODES).toHaveLength(0);
+    // Every category the client can send is one this schema accepts.
+    expect(CATEGORY_CODES).toContain("dating");
+    expect(CATEGORY_CODES).toContain("news");
+    expect(CATEGORY_CODES).toContain("other");
   });
 });
 

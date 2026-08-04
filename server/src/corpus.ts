@@ -60,24 +60,34 @@ export const APP_CODES = [
   "zillow", "redfin", "rightmove", "autotrader", "other",
 ] as const;
 
+/// Mirrors `CategoryCode`. Sent on every cell (0061); for the categories that
+/// bucket on device it is the *only* thing sent.
+export const CATEGORY_CODES = [
+  "social", "video", "music", "messaging", "mail", "ai", "news", "games",
+  "shopping", "finance", "sports", "gambling", "dating", "habit", "delivery",
+  "browsing", "other",
+] as const;
+
 export const PLATFORMS = ["iOS", "macOS"] as const;
 
-/// Dating apps are withheld from the publish path (see the publishable view):
-/// a published inference of the form "people reach for <dating app> at 11pm"
-/// borders an Art. 9 inference about sex life. They are stored but not
-/// published. The withholding lives here and in the SQL, deliberately
-/// server-side only (0054).
+/// Nothing is withheld at publish time any more (0061), because nothing
+/// sensitive arrives to withhold.
 ///
-/// 0061 quadrupled the category. Grindr and Scruff are the reason to be
-/// careful with it: they are *more* directly Art. 9 than the original
-/// three, since a reach for one infers orientation rather than sex life.
-/// Adult apps are deliberately absent from the catalog entirely — Apple
-/// bans them from the App Store, so that reach is tracked as a *site*, and
-/// web reaches never enter the corpus at all.
-export const WITHHELD_APP_CODES = [
-  "tinder", "hinge", "bumble", "grindr", "okcupid", "match", "feeld",
-  "raya", "coffeemeetsbagel", "happn", "scruff",
-] as const;
+/// This used to be a hand-maintained list of dating app codes, filtered out of
+/// the publishable views on the reasoning that "people reach for <dating app>
+/// at 11pm" borders an Art. 9 inference. That reasoning does not survive
+/// contact with what publication actually is: a view gated at >= 50 distinct
+/// contributions over >= 4 weeks, built from rows carrying no identifier of any
+/// kind, is aggregate statistics rather than personal data, and Art. 9 has
+/// nothing to attach to.
+///
+/// The real exposure was always the single weekly payload, and the client now
+/// closes it directly: `CategoryCode.bucketsOnDevice` means a dating or news
+/// app is reported as its category and never as itself. The specific app does
+/// not leave the phone, so there is nothing here to keep a list about — which
+/// also retires a list that had to be edited by hand every time the catalog
+/// grew, and had already gone stale once.
+export const WITHHELD_APP_CODES = [] as const;
 
 export const contributions = pgTable("contributions", {
   id: serial("id").primaryKey(),
@@ -99,7 +109,8 @@ export const cells = pgTable(
     contributionId: integer("contribution_id")
       .notNull()
       .references(() => contributions.id, { onDelete: "cascade" }),
-    appCode: text("app_code").notNull(),
+    appCode: text("app_code"),
+    categoryCode: text("category_code").notNull(),
     hour: integer("hour").notNull(),
     reaches: integer("reaches").notNull(),
   },
@@ -114,7 +125,10 @@ export const cells = pgTable(
 /// not agree to, we want a 400, not a quiet write.
 export const cellSchema = z
   .object({
-    app: z.enum(APP_CODES),
+    // Absent for a category that buckets on device — that is the design, not
+    // a client bug, so it is optional rather than nullable-and-rejected.
+    app: z.enum(APP_CODES).optional(),
+    category: z.enum(CATEGORY_CODES),
     hour: z.number().int().min(0).max(23),
     reaches: z.number().int().positive().max(10_000),
   })
@@ -124,7 +138,7 @@ export const payloadSchema = z
   .object({
     // 2 since 0054 (cells slimmed to app x hour x reaches). Schema-1 payloads
     // from stale builds are rejected, not coerced — both known clients updated.
-    schema: z.literal(3),
+    schema: z.literal(4),
     // "2026-W30" and nothing else — a date would be finer than we collect.
     week: z.string().regex(/^\d{4}-W\d{2}$/),
     appVersion: z.string().min(1).max(32),
@@ -154,7 +168,8 @@ export function makeCorpus(db: NodePgDatabase) {
         await tx.insert(cells).values(
           payload.cells.map((c) => ({
             contributionId: row!.id,
-            appCode: c.app,
+            appCode: c.app ?? null,
+            categoryCode: c.category,
             hour: c.hour,
             reaches: c.reaches,
           })),
