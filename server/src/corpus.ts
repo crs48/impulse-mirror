@@ -15,7 +15,7 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 190 shipped apps plus `other` (0061; was 33).
+/// Mirrors `AppCode` — the 204 shipped apps plus `other` (0061; was 33).
 /// One code per app, no buckets: see ResearchPayload.swift for why, and
 /// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
 /// popular head of the catalog, not everything tracked).
@@ -25,34 +25,36 @@ export const APP_CODES = [
   "rednote", "bluesky", "mastodon", "youtube", "netflix", "twitch",
   "disney", "hulu", "vimeo", "appletv", "primevideo", "max", "crunchyroll",
   "plex", "peacock", "paramount", "kick", "tubi", "spotify", "applemusic",
-  "applebooks", "soundcloud", "audible", "overcast", "tidal", "pandora",
-  "youtubemusic", "pocketcasts", "amazonmusic", "whatsapp", "messenger",
-  "telegram", "discord", "slack", "imessage", "signal", "viber", "teams",
-  "wechat", "line", "kakaotalk", "groupme", "gmail", "outlook", "spark",
+  "soundcloud", "audible", "overcast", "tidal", "pandora", "youtubemusic",
+  "pocketcasts", "amazonmusic", "whatsapp", "messenger", "telegram",
+  "discord", "slack", "imessage", "signal", "viber", "teams", "wechat",
+  "line", "kakaotalk", "groupme", "gmail", "outlook", "spark",
   "protonmail", "yahoomail", "fastmail", "applemail", "superhuman", "hey",
   "chatgpt", "claude", "gemini", "grok", "perplexity", "copilot",
   "deepseek", "metaai", "characterai", "replika", "applenews", "substack",
-  "medium", "pocket", "nyt", "bbcnews", "flipboard", "feedly", "kindle",
-  "wikipedia", "washingtonpost", "theguardian", "libby", "googlenews",
-  "clashofclans", "wordswithfriends", "roblox", "minecraft",
-  "candycrushsaga", "royalmatch", "monopolygo", "coinmaster",
+  "medium", "pocket", "applebooks", "nyt", "bbcnews", "flipboard",
+  "feedly", "kindle", "wikipedia", "washingtonpost", "theguardian",
+  "libby", "googlenews", "clashofclans", "wordswithfriends", "roblox",
+  "minecraft", "candycrushsaga", "royalmatch", "monopolygo", "coinmaster",
   "gardenscapes", "homescapes", "toonblast", "township", "hayday",
   "clashroyale", "brawlstars", "pokémongo", "genshinimpact",
   "honkaistarrail", "marvelsnap", "dicedreams", "solitairegrandharvest",
   "bingoblitz", "8ballpool", "chesscom", "nytgames", "subwaysurfers",
   "fortnite", "callofdutymobile", "pubgmobile", "freefire", "amongus",
   "amazon", "ebay", "temu", "shein", "walmart", "etsy", "target",
-  "aliexpress", "poshmark", "depop", "vinted", "mercari", "stockx",
-  "venmo", "paypal", "cashapp", "coinbase", "robinhood", "revolut",
-  "binance", "cryptocom", "webull", "etrade", "fidelity", "monzo", "espn",
-  "nba", "nfl", "theathletic", "bleacherreport", "sofascore", "fotmob",
+  "aliexpress", "poshmark", "depop", "vinted", "mercari", "stockx", "asos",
+  "zara", "hm", "bestbuy", "costco", "wayfair", "sephora", "venmo",
+  "paypal", "cashapp", "coinbase", "robinhood", "revolut", "binance",
+  "cryptocom", "webull", "etrade", "fidelity", "monzo", "espn", "nba",
+  "nfl", "theathletic", "bleacherreport", "sofascore", "fotmob",
   "thescore", "draftkings", "fanduel", "bet365", "stake", "betmgm",
   "caesars", "espnbet", "fanatics", "prizepicks", "underdog", "sleeper",
   "polymarket", "kalshi", "tinder", "hinge", "bumble", "grindr", "okcupid",
   "match", "feeld", "raya", "coffeemeetsbagel", "happn", "scruff",
   "duolingo", "strava", "myfitnesspal", "applefitness", "finch",
-  "doordash", "ubereats", "deliveroo", "instacart", "justeat", "zillow",
-  "redfin", "rightmove", "autotrader", "other",
+  "doordash", "ubereats", "deliveroo", "instacart", "justeat", "grubhub",
+  "postmates", "seamless", "wolt", "zomato", "swiggy", "starbucks",
+  "zillow", "redfin", "rightmove", "autotrader", "other",
 ] as const;
 
 export const PLATFORMS = ["iOS", "macOS"] as const;

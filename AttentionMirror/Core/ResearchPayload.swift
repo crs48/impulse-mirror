@@ -154,6 +154,13 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case vinted
     case mercari
     case stockx
+    case asos
+    case zara
+    case hm
+    case bestbuy
+    case costco
+    case wayfair
+    case sephora
     // Finance & trading
     case venmo
     case paypal
@@ -214,6 +221,13 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case deliveroo
     case instacart
     case justeat
+    case grubhub
+    case postmates
+    case seamless
+    case wolt
+    case zomato
+    case swiggy
+    case starbucks
     // Browsing & lurking
     case zillow
     case redfin

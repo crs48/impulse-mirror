@@ -88,8 +88,8 @@ describe("payload schema", () => {
 
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
-    // the two drifting apart. 190 SchemeRegistry apps + `other` (0061; was 33).
-    expect(APP_CODES).toHaveLength(191);
+    // the two drifting apart. 204 SchemeRegistry apps + `other` (0061; was 33).
+    expect(APP_CODES).toHaveLength(205);
     // Every withheld code is a real app code.
     for (const code of WITHHELD_APP_CODES) {
       expect(APP_CODES).toContain(code);
