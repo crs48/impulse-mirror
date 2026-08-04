@@ -896,6 +896,15 @@ get folded into the worklist in section G, sources noted, and only OPENED
 entries ship with a scheme — a FAILED or SKIPPED app can still ship, just
 linkless until its scheme is found.
 
+#### The testbed is temporary
+
+`scripts/scheme-testbed.py` exists to be deleted (Ananta, 2026-08-04). It lives
+on the branch so the run can be paused and resumed alongside other work, and it
+comes out **before the catalog merges** — its whole output is the results table,
+and once those are folded into `SchemeRegistry` the generator is a script that
+tests a thing that no longer needs testing. A row on the phase-3 checklist
+covers the deletion so it does not quietly become permanent.
+
 #### Practicalities
 
 - **Batch by category** and do gambling last: sportsbooks are region- and
@@ -1220,6 +1229,7 @@ The consequences to carry deliberately rather than discover later:
 - [ ] Retire or populate `Category.other`
 - [ ] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
       and `target.open_failed` is how we hear about drift after
+- [ ] **Delete `scripts/scheme-testbed.py`** once results are folded in
 
 **Phase 4 — adult, which is a copy task not a code one**
 
