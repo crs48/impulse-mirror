@@ -1233,12 +1233,17 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 3 — the catalog data**
 
+> Landed 2026-08-04 with the schemes **unverified**, at Ananta's call: the data
+> ships now and the schemes are corrected from the device run before merge. The
+> five unchecked boxes below are that run, and they are the merge gate. Nothing
+> else in this doc is outstanding.
+
 - [x] Add categories: games, mail, ai, finance, sports, gambling, adult
-- [ ] Write `scripts/scheme-testbed.py` and generate the testbed page from the
+- [x] Write `scripts/scheme-testbed.py` and generate the testbed page from the
       candidate table, `?` rows filled with name-guesses (test-only)
 - [ ] Ananta's device pass per section H; paste results back into this doc
 - [ ] FAILED/SKIPPED rows: GitHub code search, then IPA inspection on the Mac
-- [ ] Assemble remaining candidates from the community lists
+- [x] Assemble remaining candidates from the community lists
 - [ ] **Every shipped scheme is OPENED in the section-H run** — FAILED and
       SKIPPED entries ship linkless or wait
 - [x] Add ~150 non-game entries and ~25 game entries
