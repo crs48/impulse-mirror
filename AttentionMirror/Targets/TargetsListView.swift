@@ -274,21 +274,7 @@ struct HomeScroll: View {
     /// directly (a ScrollView lays out empty under ImageRenderer).
     var content: some View {
             VStack(alignment: .leading, spacing: 0) {
-                // 0045 — the latest wrapped review, when one exists. It rides
-                // above the greeting so a fresh week reads as an in-app
-                // notification rather than a row buried mid-scroll. A dot
-                // marks an unviewed week; it never nags beyond that.
-                if let review {
-                    Card {
-                        Button { onReview(review) } label: {
-                            WeeklyReviewRow(review: review)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, Tokens.Space.s)
-                }
-
-                // Below the review: a pause is a standing state, not news.
+                // A pause is a standing state, not news: it leads the page.
                 if let until = pausedUntil {
                     PausedBanner(until: until, onResume: onResume)
                         .padding(.top, Tokens.Space.s)
@@ -339,6 +325,20 @@ struct HomeScroll: View {
                     }
                 }
                 .padding(.top, 12)
+
+                // The latest wrapped review closes the page (moved from the
+                // top, 2026-08-04): today's mirror is the news; the week is
+                // the read-when-ready coda. The unviewed dot still marks a
+                // fresh week; it never nags beyond that.
+                if let review {
+                    Card {
+                        Button { onReview(review) } label: {
+                            WeeklyReviewRow(review: review)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, Tokens.Space.l)
+                }
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
