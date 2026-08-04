@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(UIKit)
+import UIKit
+#endif
 @testable import AttentionMirror
 
 /// The add screen's search, pinned (0061). At 33 apps ranking barely matters;
@@ -52,5 +55,43 @@ final class AppSearchTests: XCTestCase {
         XCTAssertEqual(ranked(names, "redd").first, "Reddit")
         XCTAssertEqual(ranked(names, "insta").first, "Instagram")
         XCTAssertEqual(ranked(names, "slac").first, "Slack")
+    }
+}
+
+/// The catalog's iconography (0061). Symbols are the design, so a blank row is
+/// a visible defect, not a cosmetic one.
+final class CatalogSymbolTests: XCTestCase {
+
+    @MainActor
+    func testEveryEntryHasItsOwnSymbol() {
+        let symbols = SchemeRegistry.known.map(\.symbol)
+        XCTAssertFalse(symbols.contains(""), "an entry shipped with no symbol")
+        // Distinct, so the list is scannable rather than 190 identical glyphs.
+        XCTAssertEqual(Set(symbols).count, symbols.count,
+                       "two apps share a symbol: \(Dictionary(grouping: symbols, by: { $0 }).filter { $0.value.count > 1 }.keys)")
+    }
+
+    /// Names are validated against the SDK at authoring time, but availability
+    /// floors are not machine-checkable offline. This proves the net works:
+    /// whatever the OS version, resolution yields something renderable.
+    @MainActor
+    func testASymbolAlwaysResolvesToSomethingRenderable() throws {
+        #if canImport(UIKit)
+        for entry in SchemeRegistry.known {
+            let name = SchemeRegistry.symbol(for: entry)
+            XCTAssertNotNil(UIImage(systemName: name),
+                            "\(entry.name) resolved to an unrenderable symbol: \(name)")
+        }
+        #endif
+    }
+
+    @MainActor
+    func testEveryCategoryFallbackIsItselfRenderable() throws {
+        #if canImport(UIKit)
+        for category in SchemeRegistry.Category.allCases {
+            XCTAssertNotNil(UIImage(systemName: category.fallbackSymbol),
+                            "\(category) has an unrenderable fallback")
+        }
+        #endif
     }
 }

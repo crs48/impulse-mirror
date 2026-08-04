@@ -49,7 +49,6 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     // Music & audio
     case spotify
     case applemusic
-    case applebooks
     case soundcloud
     case audible
     case overcast
@@ -98,6 +97,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case substack
     case medium
     case pocket
+    case applebooks
     case nyt
     case bbcnews
     case flipboard

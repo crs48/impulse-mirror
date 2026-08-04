@@ -73,7 +73,6 @@ CATALOG: list[tuple[str, list[tuple[str, str, str]]]] = [
     ("Music & audio", [
         ("Spotify", "spotify://", "ship"),
         ("Apple Music", "music://", "high"),
-        ("Apple Books", "ibooks://", "high"),
         ("SoundCloud", "soundcloud://", "med"),
         ("Audible", "audible://", "med"),
         ("Overcast", "overcast://", "med"),
@@ -126,6 +125,7 @@ CATALOG: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("Substack", "substack://", "ship"),
         ("Medium", "medium://", "ship"),
         ("Pocket", "pocket://", "high"),
+        ("Apple Books", "ibooks://", "high"),
         ("NYT", "nytimes://", "med"),
         ("BBC News", "bbcnews://", "med"),
         ("Flipboard", "flipboard://", "med"),

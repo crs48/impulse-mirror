@@ -182,7 +182,8 @@ struct TrackedAppsView: View {
             let scheme = SchemeRegistry.normalize(entry.scheme)
             seen.insert(scheme)
             let t = byScheme[scheme]
-            result.append(Row(id: scheme, name: entry.name, symbol: entry.symbol,
+            result.append(Row(id: scheme, name: entry.name,
+                              symbol: SchemeRegistry.symbol(for: entry),
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
