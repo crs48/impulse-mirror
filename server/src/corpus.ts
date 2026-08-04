@@ -15,7 +15,7 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 204 shipped apps plus `other` (0061; was 33).
+/// Mirrors `AppCode` — the 221 shipped apps plus `other` (0061; was 33).
 /// One code per app, no buckets: see ResearchPayload.swift for why, and
 /// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
 /// popular head of the catalog, not everything tracked).
@@ -34,8 +34,11 @@ export const APP_CODES = [
   "deepseek", "metaai", "characterai", "replika", "applenews", "substack",
   "medium", "pocket", "applebooks", "nyt", "bbcnews", "flipboard",
   "feedly", "kindle", "wikipedia", "washingtonpost", "theguardian",
-  "libby", "googlenews", "clashofclans", "wordswithfriends", "roblox",
-  "minecraft", "candycrushsaga", "royalmatch", "monopolygo", "coinmaster",
+  "libby", "googlenews", "cnn", "reuters", "apnews", "bloomberg", "wsj",
+  "financialtimes", "npr", "aljazeera", "skynews", "groundnews",
+  "smartnews", "newsbreak", "foxnews", "newsmax", "msnbc", "politico",
+  "thehill", "clashofclans", "wordswithfriends", "roblox", "minecraft",
+  "candycrushsaga", "royalmatch", "monopolygo", "coinmaster",
   "gardenscapes", "homescapes", "toonblast", "township", "hayday",
   "clashroyale", "brawlstars", "pokémongo", "genshinimpact",
   "honkaistarrail", "marvelsnap", "dicedreams", "solitairegrandharvest",

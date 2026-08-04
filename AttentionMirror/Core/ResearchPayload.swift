@@ -108,6 +108,23 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case theguardian
     case libby
     case googlenews
+    case cnn
+    case reuters
+    case apnews
+    case bloomberg
+    case wsj
+    case financialtimes
+    case npr
+    case aljazeera
+    case skynews
+    case groundnews
+    case smartnews
+    case newsbreak
+    case foxnews
+    case newsmax
+    case msnbc
+    case politico
+    case thehill
     // Games
     case clashofclans
     case wordswithfriends

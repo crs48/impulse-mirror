@@ -1159,6 +1159,38 @@ The consequences to carry deliberately rather than discover later:
   load-bearing, and it is now a knowingly re-affirmed decision rather than an
   inherited one.
 
+### News apps raise the Art. 9 question a second time — OPEN
+
+The catalog now carries ~30 news apps including CNN, Fox News, Newsmax,
+MSNBC, Politico and The Hill, added because reaching for them compulsively is
+exactly the behaviour this product mirrors. But **"political opinions" is on
+the Art. 9 list**, alongside sex life, and a published finding of the form
+"people who reach for `<partisan outlet>` do so at 2am" is a good deal closer
+to profiling by political leaning than anything else in the corpus.
+
+This is the same shape as the dating decision, with one difference that makes
+it harder: withholding *partisan* outlets requires **us to classify outlets
+politically**, which is both a political act and an unmaintainable line. CNN
+and Fox are the easy case; The Hill, Ground News and Reuters are not.
+
+Three ways out:
+
+| Option | Pros | Cons |
+|---|---|---|
+| **N1. Publish news normally** | Keeps a genuinely interesting slice; reading is not believing | A published inference about political leaning, which is precisely what Art. 9 covers |
+| **N2. Withhold outlets we judge partisan** | Targeted | We become the arbiter of which outlets are political; the line moves and someone has to keep moving it |
+| **N3. Withhold the whole news category** | One rule, no judgement calls, consistent with dating and adult | Loses news from the published corpus entirely |
+
+**N3 recommended.** It is the only option that does not require us to
+politically classify news organisations, it reuses the mechanism already built
+and tested, and the loss is bounded: news stops appearing in published
+findings while still appearing in every user's own mirror, which is where it
+matters. Reading is not believing — but a corpus cannot make that distinction,
+and the safe reading of Art. 9 is that it does not have to.
+
+**Needs Ananta's decision.** Until it is made the news codes publish normally,
+which is N1 by default rather than by choice.
+
 ### Other open questions
 
 - ~~**A biased published slice.**~~ **Resolved (2026-08-04):** accepted, and
