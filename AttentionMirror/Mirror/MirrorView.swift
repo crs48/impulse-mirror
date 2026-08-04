@@ -72,7 +72,9 @@ struct MirrorView: View {
         let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
         let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
-            return "You tried to open \(app) \(times(now)) this week. Not enough history yet to compare it with the week before."
+            // Too little history to compare: the count stands alone, no
+            // apology about what the app can't say yet.
+            return "You tried to open \(app) \(times(now)) this week."
         }
         let delta = now - before
         guard delta != 0 else {
