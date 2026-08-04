@@ -33,9 +33,13 @@ struct TrackedAppsView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
+            // One evaluation per render: `groups` walks the whole catalog, and
+            // the body used to ask for it twice (once to list, once to test for
+            // empty), doubling that on every keystroke.
+            let sections = groups
             LazyVStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: 0).id(Anchor.top)
-                ForEach(groups, id: \.title) { group in
+                ForEach(sections, id: \.title) { group in
                     SectionLabel(group.title)
                         .padding(.top, Tokens.Space.xl)
                         .padding(.horizontal, Tokens.gutter)
@@ -53,7 +57,7 @@ struct TrackedAppsView: View {
                     .padding(.top, 12)
                     .padding(.horizontal, Tokens.gutter)
                 }
-                if groups.isEmpty {
+                if sections.isEmpty {
                     Text("No apps match \u{201C}\(query)\u{201D}.")
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
@@ -123,8 +127,13 @@ struct TrackedAppsView: View {
     /// Sections, in the order they are read. The logic is `AppSearch.sections`
     /// so it can be tested without SwiftData; this only supplies the shape.
     private var groups: [(title: String, rows: [Row])] {
-        let byName = Dictionary(uniqueKeysWithValues:
-            SchemeRegistry.known.map { ($0.name, $0.category.title) })
+        // `uniqueKeysWithValues` traps on a duplicate key rather than
+        // returning nil, so this would crash the picker if two catalog entries
+        // ever shared a name. `CatalogIdentityTests.testAppNamesAreUnique`
+        // holds that line; the merging form is the belt to its braces, because
+        // a wrong category is a far better outcome than a crash on launch.
+        let byName = Dictionary(SchemeRegistry.known.map { ($0.name, $0.category.title) },
+                                uniquingKeysWith: { first, _ in first })
         return AppSearch.sections(
             rows,
             name: \.name,
@@ -165,12 +174,16 @@ struct TrackedAppsView: View {
     /// user's, with the user's reflections attached, so they keep their row, their
     /// history, and their automation.
     private struct Row: Identifiable {
-        /// The app **name**, not its scheme (0061). The scheme was the natural
-        /// key while every entry had one; the catalog is now explicitly allowed
-        /// to ship an app with no scheme — it still tracks, charts, and
-        /// reviews, and only the "Open" shortcut is missing — and two of those
-        /// would have collided on the empty string, giving `ForEach` duplicate
-        /// ids and SwiftUI a reason to drop rows. Names are unique by test.
+        /// Catalog rows key on the app **name**; grandfathered ones key on the
+        /// target's UUID (0061).
+        ///
+        /// Not the scheme, which was the natural key while every entry had one:
+        /// the catalog now explicitly permits a schemeless app — it still
+        /// tracks, charts, and reviews, only the "Open" shortcut is missing —
+        /// and two of those would collide on the empty string. Names are unique
+        /// across the catalog by test; they are *not* unique against a
+        /// grandfathered target that happens to share one, which is why those
+        /// use a UUID instead.
         let id: String
         let name: String
         let symbol: String
@@ -196,8 +209,16 @@ struct TrackedAppsView: View {
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
+        //
+        // Keyed by the target's UUID, never its name. Grandfathering dedupes by
+        // *scheme*, so a pre-0059 custom app called "Reddit" with its own scheme
+        // survives this filter and would collide with the catalog's Reddit now
+        // that catalog rows are keyed by name — the same duplicate-id fault the
+        // name change was made to fix, arriving from the other direction. Two
+        // rows with one label is a cosmetic oddity; two rows with one id is
+        // SwiftUI dropping one.
         for t in targets where !seen.contains(t.urlScheme) {
-            result.append(Row(id: t.displayName.isEmpty ? t.id.uuidString : t.displayName,
+            result.append(Row(id: t.id.uuidString,
                               name: t.displayName, symbol: t.sfSymbol,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }
