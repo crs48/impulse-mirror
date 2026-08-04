@@ -1221,7 +1221,7 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 2 — the corpus**
 
-- [ ] Add one `AppCode` case per new app; no buckets
+- [x] Add one `AppCode` case per new app; no buckets
 - [ ] Bump the payload `schema` version
 - [ ] Server migration accepting the new codes
 - [ ] Add every adult and creator-platform code to the server's withheld list,
@@ -1233,7 +1233,7 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 3 — the catalog data**
 
-- [ ] Add categories: games, mail, ai, finance, sports, gambling, adult
+- [x] Add categories: games, mail, ai, finance, sports, gambling, adult
 - [ ] Write `scripts/scheme-testbed.py` and generate the testbed page from the
       candidate table, `?` rows filled with name-guesses (test-only)
 - [ ] Ananta's device pass per section H; paste results back into this doc
@@ -1241,9 +1241,9 @@ The consequences to carry deliberately rather than discover later:
 - [ ] Assemble remaining candidates from the community lists
 - [ ] **Every shipped scheme is OPENED in the section-H run** — FAILED and
       SKIPPED entries ship linkless or wait
-- [ ] Add ~150 non-game entries and ~25 game entries
-- [ ] Retire or populate `Category.other`
-- [ ] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
+- [x] Add ~150 non-game entries and ~25 game entries
+- [x] Retire or populate `Category.other`
+- [x] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
       and `target.open_failed` is how we hear about drift after
 - [ ] **Delete `scripts/scheme-testbed.py`** once results are folded in
 

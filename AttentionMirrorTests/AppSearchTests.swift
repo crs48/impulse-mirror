@@ -20,9 +20,19 @@ final class AppSearchTests: XCTestCase {
         XCTAssertEqual(ranked(["Reddit", "Roblox", "Royal Match"], "rob"), ["Roblox"])
     }
 
-    func testTiesFallBackToAlphabetical() {
+    /// Ties keep catalog order, which is hand-ordered by prominence — see
+    /// `AppSearch.rank`. Alphabetical would be the neutral-looking wrong answer.
+    func testTiesKeepCatalogOrder() {
         XCTAssertEqual(ranked(["Tumblr", "TikTok", "Threads"], "t"),
-                       ["Threads", "TikTok", "Tumblr"])
+                       ["Tumblr", "TikTok", "Threads"])
+    }
+
+    /// The collision the expanded catalog created: Instacart and Instagram are
+    /// both prefix matches for "insta", and alphabetical put the wrong one first.
+    @MainActor
+    func testProminenceBeatsAlphabeticalOnACollision() {
+        let names = SchemeRegistry.known.map(\.name)
+        XCTAssertEqual(ranked(names, "insta").first, "Instagram")
     }
 
     func testSearchIsCaseInsensitiveInBothDirections() {

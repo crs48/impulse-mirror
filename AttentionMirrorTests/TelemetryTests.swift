@@ -101,7 +101,12 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     private func hostileWeek(in ctx: ModelContext) -> [Reach] {
         let instagram = Target(displayName: "Instagram", urlScheme: "instagram")
-        let secret = Target(displayName: "Grindr", urlScheme: "grindr")
+        // An off-registry app whose *name* is the sensitive part, standing in
+        // for anything a person tracks that we do not ship. It used to be
+        // Grindr; 0061 put Grindr in the catalog, which moved it from the
+        // collapse path to the server's withhold list and left this fixture
+        // testing nothing. The name has to stay off-registry to test collapse.
+        let secret = Target(displayName: "A Private Clinic", urlScheme: "clinic")
         let obscure = Target(displayName: "SomeObscureApp", urlScheme: "obscure")
         let site = WebTarget(host: "embarrassing-forum.example", displayName: "a forum")
         for t in [instagram, secret, obscure] { ctx.insert(t) }
@@ -154,7 +159,8 @@ final class TelemetryTests: XCTestCase {
             XCTAssertFalse(json.contains(words), "leaked a reflection: \(words)")
         }
         // No off-registry app name, and no web host at all.
-        XCTAssertFalse(json.lowercased().contains("grindr"))
+        XCTAssertFalse(json.lowercased().contains("clinic"))
+        XCTAssertFalse(json.lowercased().contains("private"))
         XCTAssertFalse(json.contains("embarrassing-forum.example"))
         // An unregistered app collapses rather than leaking its name.
         XCTAssertFalse(json.contains("SomeObscureApp"))

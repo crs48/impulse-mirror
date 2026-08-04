@@ -32,9 +32,15 @@ final class FailureLogTests: XCTestCase {
             log.record(.targetOpenFailed, app: app)
         }
 
-        let report = log.reportLines(limit: FailureLog.cap).joined(separator: "\n")
+        // The failure code itself is scrubbed before scanning: `target.open_failed`
+        // legitimately contains "target", which is also Target-the-shop's app
+        // code (0061 put it in the catalog). Without this the test fails on its
+        // own vocabulary rather than on a leak.
+        let report = log.reportLines(limit: FailureLog.cap)
+            .map { $0.replacingOccurrences(of: FailureCode.targetOpenFailed.rawValue, with: "") }
+            .joined(separator: "\n")
         for app in AppCode.allCases where app != .other {
-            XCTAssertFalse(report.contains(app.rawValue),
+            XCTAssertFalse(report.lowercased().contains(app.rawValue),
                            "the bug report named an app: \(app.rawValue)")
         }
         // It is still on the device, which is the whole point of the field.

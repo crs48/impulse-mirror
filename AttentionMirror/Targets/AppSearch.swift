@@ -9,15 +9,21 @@ import Foundation
 enum AppSearch {
     /// `key` keeps this usable from any row type — the view has its own `Row`,
     /// the tests use plain strings.
+    ///
+    /// Ties break on **input order**, not alphabetically, because the input is
+    /// `SchemeRegistry.known` and that list is hand-ordered by prominence
+    /// within each category. Alphabetical looks neutral and is worse: once the
+    /// catalog grew past 33 apps, "insta" started returning *Instacart* above
+    /// Instagram purely because a letter sorts earlier, which is not what
+    /// anybody typing four letters means.
     static func rank<T>(_ items: [T], key: (T) -> String, for query: String) -> [T] {
         let q = query.lowercased()
-        return items.sorted { a, b in
-            let an = key(a), bn = key(b)
-            let ap = an.lowercased().hasPrefix(q)
-            let bp = bn.lowercased().hasPrefix(q)
+        return items.enumerated().sorted { a, b in
+            let ap = key(a.element).lowercased().hasPrefix(q)
+            let bp = key(b.element).lowercased().hasPrefix(q)
             if ap != bp { return ap }
-            return an.localizedCaseInsensitiveCompare(bn) == .orderedAscending
-        }
+            return a.offset < b.offset
+        }.map(\.element)
     }
 
     /// Case- and diacritic-insensitive substring match, the filter that runs

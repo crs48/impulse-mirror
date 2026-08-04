@@ -5,17 +5,231 @@ import Foundation
 /// `ResearchVocabularyTests` — if someone adds a tracked app and forgets this
 /// list, the test fails rather than the corpus silently reporting `.other`.
 enum AppCode: String, Codable, CaseIterable, Sendable {
-    case instagram, tiktok, x, reddit, facebook, threads, snapchat, pinterest
-    case linkedin, tumblr, bereal, youtube, netflix, twitch, disney, hulu
-    case spotify, whatsapp, messenger, telegram, discord, slack, imessage
-    case applenews, substack, medium, amazon, ebay, temu, shein
+    // One code per app, no buckets (0061). The catalog grew to ~190 and
+    // this list grew with it: a bucket would be a permanent loss of
+    // resolution to buy a temporary gain in publishability, and an app too
+    // thin to publish this year may not be next year. The consequence,
+    // accepted and documented in RESEARCH_METHODOLOGY.md: the published
+    // slice is the popular head of the catalog, not everything tracked.
+    //
+    // Kept in sync with `SchemeRegistry.known` by `ResearchVocabularyTests`.
+    // Social & feed
+    case instagram
+    case tiktok
+    case x
+    case reddit
+    case facebook
+    case threads
+    case snapchat
+    case pinterest
+    case linkedin
+    case tumblr
+    case bereal
+    case nextdoor
+    case quora
+    case rednote
+    case bluesky
+    case mastodon
+    // Video & streaming
+    case youtube
+    case netflix
+    case twitch
+    case disney
+    case hulu
+    case vimeo
+    case appletv
+    case primevideo
+    case max
+    case crunchyroll
+    case plex
+    case peacock
+    case paramount
+    case kick
+    case tubi
+    // Music & audio
+    case spotify
+    case applemusic
+    case applebooks
+    case soundcloud
+    case audible
+    case overcast
+    case tidal
+    case pandora
+    case youtubemusic
+    case pocketcasts
+    case amazonmusic
+    // Messaging
+    case whatsapp
+    case messenger
+    case telegram
+    case discord
+    case slack
+    case imessage
+    case signal
+    case viber
+    case teams
+    case wechat
+    case line
+    case kakaotalk
+    case groupme
+    // Mail
+    case gmail
+    case outlook
+    case spark
+    case protonmail
+    case yahoomail
+    case fastmail
+    case applemail
+    case superhuman
+    case hey
+    // AI & chat
+    case chatgpt
+    case claude
+    case gemini
+    case grok
+    case perplexity
+    case copilot
+    case deepseek
+    case metaai
+    case characterai
+    case replika
+    // News & reading
+    case applenews
+    case substack
+    case medium
+    case pocket
+    case nyt
+    case bbcnews
+    case flipboard
+    case feedly
+    case kindle
+    case wikipedia
+    case washingtonpost
+    case theguardian
+    case libby
+    case googlenews
+    // Games
+    case clashofclans
+    case wordswithfriends
+    case roblox
+    case minecraft
+    case candycrushsaga
+    case royalmatch
+    case monopolygo
+    case coinmaster
+    case gardenscapes
+    case homescapes
+    case toonblast
+    case township
+    case hayday
+    case clashroyale
+    case brawlstars
+    case pokémongo
+    case genshinimpact
+    case honkaistarrail
+    case marvelsnap
+    case dicedreams
+    case solitairegrandharvest
+    case bingoblitz
+    case eightBallPool = "8ballpool"
+    case chesscom
+    case nytgames
+    case subwaysurfers
+    case fortnite
+    case callofdutymobile
+    case pubgmobile
+    case freefire
+    case amongus
+    // Shopping
+    case amazon
+    case ebay
+    case temu
+    case shein
+    case walmart
+    case etsy
+    case target
+    case aliexpress
+    case poshmark
+    case depop
+    case vinted
+    case mercari
+    case stockx
+    // Finance & trading
+    case venmo
+    case paypal
+    case cashapp
+    case coinbase
+    case robinhood
+    case revolut
+    case binance
+    case cryptocom
+    case webull
+    case etrade
+    case fidelity
+    case monzo
+    // Sports
+    case espn
+    case nba
+    case nfl
+    case theathletic
+    case bleacherreport
+    case sofascore
+    case fotmob
+    case thescore
+    // Gambling & prediction
+    case draftkings
+    case fanduel
+    case bet365
+    case stake
+    case betmgm
+    case caesars
+    case espnbet
+    case fanatics
+    case prizepicks
+    case underdog
+    case sleeper
+    case polymarket
+    case kalshi
+    // Dating
+    case tinder
+    case hinge
+    case bumble
+    case grindr
+    case okcupid
+    case match
+    case feeld
+    case raya
+    case coffeemeetsbagel
+    case happn
+    case scruff
+    // Habit & streak
+    case duolingo
+    case strava
+    case myfitnesspal
+    case applefitness
+    case finch
+    // Food delivery
+    case doordash
+    case ubereats
+    case deliveroo
+    case instacart
+    case justeat
+    // Browsing & lurking
+    case zillow
+    case redfin
+    case rightmove
+    case autotrader
+
     // NOTE (0052 risk): dating apps. A published inference of the form "people
     // reach for <dating app> at 11pm" borders an Art. 9 inference about sex
-    // life. These codes are collected because the registry tracks them; they
-    // are withheld from publication by the server's publishable views (the
-    // `WHERE app_code NOT IN (...)` clauses in server/drizzle) — there is no
-    // client-side gate, deliberately: withholding is a publish-time policy.
-    case tinder, hinge, bumble
+    // life. 0061 quadrupled this category and added Grindr and Scruff, which
+    // are *more* directly Art. 9 than the original three: orientation rather
+    // than sex life. All of them are collected because the registry tracks
+    // them, and all are withheld from publication by the server's publishable
+    // views (the `WHERE app_code NOT IN (...)` clauses in server/drizzle) —
+    // there is no client-side gate, deliberately: withholding is a publish-time
+    // policy.
+
     /// Anything not on the shipped list. **Never a display name.**
     ///
     /// 0059 deleted the iOS custom-app form, so no iOS surface can mint a new
