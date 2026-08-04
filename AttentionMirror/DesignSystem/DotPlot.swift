@@ -35,6 +35,10 @@ struct DotPlot: View {
                 dotColumn(countAfter, muted: true)
                     .padding(.leading, gutterGap)
             }
+            // A floor under the dot area: a quiet day is still a plot, not a
+            // stray dot pressed against its own baseline. Four dots' worth of
+            // air, whether or not any column uses it.
+            .frame(minHeight: dot * 4 + 5 * 3, alignment: .bottom)
             // The full-width rule: the day's line, running under the gutters
             // too, so the window is visibly a stretch of a longer day.
             Rectangle()
