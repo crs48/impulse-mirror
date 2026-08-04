@@ -117,7 +117,7 @@ activates on `NSExtensionActivationSupportsWebURLWithMaxCount: 1`
 ([project.yml:225](../../project.yml:225)). An App Store link *is* a web URL, so
 sharing an app from the App Store into Attention Mirror today lands in the
 tracked-**sites** flow and offers to intercept `apps.apple.com`. That is a
-latent mismatch, and also a free half-built path — see Option E.
+latent mismatch worth fixing on its own, unrelated to this feature.
 
 ### The copy that constrains this
 
@@ -303,51 +303,29 @@ many requests from many users with votes. We have a 33-app catalog and no
 launch. It also inverts the privacy posture: the request the user types would be
 visible to everyone, hosted by someone else.
 
-**E is the most elegant and the wrong first move.** The user shares an app from
-the App Store into Attention Mirror; we get a canonical App Store id, no typing,
-no free text, and therefore no privacy-label question at all. Two problems.
-First, the friction is real: leave the app, open the App Store, search, share,
-choose — against "type six letters". Second, the existing share extension
-activates on any web URL and would currently offer to track `apps.apple.com` as
-a *site*, so this needs a branch in `ShareViewController` regardless. Worth
-building second, as the precision path, once we know whether the free-text names
-are actually ambiguous in practice.
+**E, and every other scheme for getting a more precise answer than a typed name,
+is declined — not deferred.** The family includes sharing an app's App Store
+page into our existing share extension (which yields an exact App Store id) and
+an in-app picker over Apple's iTunes Search API (which yields `trackId` and
+`bundleId`). Both remove ambiguity, both cost real friction, and the second is
+an affiliate-programme API with no compatibility promise. Ananta, this pass:
 
-### A sixth option worth naming: no free text at all
+> I just want the text field, and we will figure it out if there's a typo. We
+> will search for the url scheme so they don't have to.
 
-An in-app App Store search using the public
-[iTunes Search API](https://performance-partners.apple.com/search-api)
-(`entity=software`) would let the user *pick* rather than type. The response
-carries `trackId`, `trackName` and `bundleId` — an exact identity, plus the
-bundle id, which is a far better starting point for a scheme hunt than a
-typo'd name. The user's search term goes to Apple rather than to us, and what
-reaches our server is three structured fields with no free text in them.
+That is the correct call and it is worth stating why, because the reasoning is
+not "later". A typo or an ambiguous name costs *us* thirty seconds of judgement,
+once, on a request we were going to hand-verify anyway — we already have to find
+and test the URL scheme on a device before the app can join the catalog. Paying
+for machine-precision at the user's end, in taps or in a third-party dependency,
+buys nothing the human step does not already cover. The asymmetry only inverts
+at a volume of requests we do not have and may never have.
 
-Declined for the first pass, recorded so it is not re-invented: it puts a
-third-party API on the critical path of a feature whose whole job is "tell us a
-name", it needs network to do the one thing a text field does offline, and it is
-**not a supported developer API**. It is a real, Apple-run, unauthenticated HTTP
-endpoint, but it is published for the affiliate programme, rate-limited around
-20 requests a minute per address, and carries no compatibility promise — it can
-throttle or change shape without a deprecation cycle, and there is no forum to
-complain to when it does. That is a different risk class from the share path,
-which is a first-class iOS extension point we already use.
-
-### What E and the sixth option are not
-
-Both are frequently misread as replacing the catalog. They do not.
-`SchemeRegistry.known` remains the list of apps a user can **track**; these
-change only how a user tells us **which app is missing** — that is, they replace
-the *typed name* in the request field, not the list above it. The request
-endpoint is the same either way; only the body gets richer.
-
-|  | Option C (recommended) | E · App Store share | Sixth · Search picker |
-|---|---|---|---|
-| What the user does | Types a name | Shares an App Store page to us | Searches and taps a result |
-| What we receive | 64 chars of text | An exact App Store id | `trackId` + `trackName` + `bundleId` |
-| Ambiguity | "Twitter" or "X"? A typo? | None | None |
-| Apple support | n/a | First-class extension point, already built | Affiliate API, no compatibility promise |
-| Friction | Lowest | Highest (App Store detour) | Low, but needs network |
+One finding survives the decline, because it is a bug rather than an option: the
+share extension activates on any web URL
+([project.yml:225](../../project.yml:225)), so sharing an App Store page to
+Attention Mirror today offers to track `apps.apple.com` as a *site*. Unrelated
+to this feature and worth fixing on its own.
 
 ## Recommendation
 
@@ -387,12 +365,14 @@ The shape, stated as rules:
    leave and never be heard from), so the signal is worth catching; a row with a
    plus icon would compete with the list that step exists to get one tap on,
    which is why it is text. Revisit if onboarding completion dips.
-2. **One field.** An app name, capped at 64 characters, trimmed, charset-limited.
-   No email, no name, no free-form "anything else". This is what keeps the App
-   Store privacy label unchanged, and it is a hard design constraint, not a
-   starting point. (For what an optional email would cost, see "The email
-   question" below — it is a bigger change than it looks and it is the reason
-   this rule is stated as a rule.)
+2. **One field, and the user types a name into it.** Capped at 64 characters,
+   trimmed, charset-limited. No email, no name, no free-form "anything else", and
+   no scheme, id, bundle id or picker — **finding the URL scheme is our job, not
+   theirs.** That is the same principle 0059 deleted the custom-app form for: the
+   old form asked the user to know a scheme we could not validate for them. A
+   request that asked for anything more precise than a name would be that mistake
+   in a new costume. One field also keeps the App Store privacy label unchanged;
+   see "The email question" below for what the one plausible second field costs.
 3. **No reply promise.** The confirmation says we read every request and that new
    apps arrive in updates. It does not say "we'll add it", and it does not warn
    that some apps are unsupportable — that case is absorbed silently for now
@@ -425,9 +405,9 @@ this volume the mixing is a mild annoyance, and the right fix (a second webhook,
 or a daily digest POST that reads the day's rows back out of the table) is worth
 choosing once we know the volume.
 
-**Explicitly not in this pass:** an optional email field, a public board, the
-App Store share path (Option E), the iTunes Search picker, macOS
-(`MacAppPicker` is a separate product decision), and the remote catalog.
+**Explicitly not in this pass:** an optional email field, a public board,
+anything more precise than a typed name, macOS (`MacAppPicker` is a separate
+product decision), and the remote catalog.
 
 ### Telling a requester their app arrived
 
@@ -741,10 +721,11 @@ stateDiagram-v2
   [`MacAppPicker`](../../AttentionMirrorMac/MacAppPicker.swift) enumerates
   installed apps and has no catalog ceiling at all, so the row would be
   meaningless there. Named so the asymmetry is a decision.
-- **The name we receive may not identify an app.** "Twitter" versus "X",
-  "Threads" versus the `barcelona://` scheme, a misspelling, a local-market app.
-  This is precisely the ambiguity Option E and the iTunes Search picker remove,
-  and the argument for scheduling one of them once we have seen real data.
+- **The name we receive may not identify an app.** "Twitter" versus "X", a
+  misspelling, a local-market app we have never heard of. Settled: we absorb it.
+  Triage already includes finding and testing a URL scheme on a device, so
+  resolving an ambiguous name is a small addition to a step that exists anyway.
+  The alternatives were declined above.
 - **`.other` in the corpus is about to get a second meaning.** Post-0059 it
   meant "grandfathered custom app". If the catalog starts growing between
   releases it will also mean "an app newer than this build's `AppCode`". The doc
@@ -818,4 +799,4 @@ stateDiagram-v2
 - [Fider](https://fider.io) — the self-hosted open-source board
 - [Opal community forum](https://community.opal.so/) — a competitor's public feature-request board
 - [one sec — apps without a URL scheme](https://tutorials.one-sec.app/en/articles/3378626) — the shape of the requests we cannot fulfil
-- [Apple — iTunes Search API](https://performance-partners.apple.com/search-api) — the no-free-text phase 3
+- [Apple — iTunes Search API](https://performance-partners.apple.com/search-api) — the no-free-text picker, declined
