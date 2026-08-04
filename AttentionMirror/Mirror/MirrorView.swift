@@ -65,9 +65,9 @@ struct MirrorView: View {
         }
     }
 
-    /// The trend caption, written as a sentence in the same voice as the headline. States
-    /// both totals so the claim is checkable against the bars, and refuses to compute a
-    /// percentage until there's a full week to compare against.
+    /// The trend caption, written as a sentence in the same voice as the headline.
+    /// With a full prior week it states both totals, so the claim is checkable
+    /// against the bars; younger histories get the week's count alone.
     private var trendNote: String {
         let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
         let app = target.displayName
