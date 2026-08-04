@@ -177,8 +177,11 @@ final class ComponentSnapshotTests: XCTestCase {
     /// `TrackedAppsView` needs SwiftData, so these pin the pieces it composes
     /// rather than the view: the same Card + row + SectionLabel arrangement in
     /// its three states. The ranking itself is covered by `AppSearchTests`.
-    private static func catalogCard(_ names: [String], tracked: Set<String> = []) -> some View {
-        Card {
+    /// The plain-list shape (2026-08-04): no card, hairlines inset past the
+    /// icon, letter headers tight above their rows.
+    private static func catalogRows(_ names: [String], tracked: Set<String> = [],
+                                    indexInset: CGFloat = 22) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 HStack(spacing: Tokens.Space.m) {
                     Image(systemName: "square.grid.2x2")
@@ -191,12 +194,14 @@ final class ComponentSnapshotTests: XCTestCase {
                         Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
                     }
                 }
-                .padding(.horizontal, Tokens.Space.m)
+                .padding(.leading, Tokens.gutter)
+                .padding(.trailing, Tokens.gutter + indexInset)
                 .frame(minHeight: Tokens.rowHeight)
-                if i < names.count - 1 { CardDivider(inset: Tokens.rowDividerInset) }
+                if i < names.count - 1 {
+                    CardDivider(inset: Tokens.rowDividerInset).padding(.trailing, indexInset)
+                }
             }
         }
-        .padding(.top, 12)
     }
 
     /// Alphabetical sections with the letter rail (2026-08-04, App Library
@@ -205,13 +210,15 @@ final class ComponentSnapshotTests: XCTestCase {
     func testAddScreenBrowsing() throws {
         try snapshot("catalog-browsing", width: 390) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("A").padding(.top, Tokens.Space.xl)
-                Self.catalogCard(["AP News", "Amazon", "Apple Music"], tracked: ["Amazon"])
-                SectionLabel("B").padding(.top, Tokens.Space.xl)
-                Self.catalogCard(["BeReal", "Best Buy", "Bloomberg"])
+                SectionLabel("A", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["AP News", "Amazon", "Apple Music"], tracked: ["Amazon"])
+                SectionLabel("B", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["BeReal", "Best Buy", "Bloomberg"])
             }
-            .padding(.leading, Tokens.gutter)
-            .padding(.trailing, Tokens.gutter + 24)
             .overlay(alignment: .trailing) {
                 SectionIndexBar(letters: ["A", "B", "C", "D", "E", "F", "G", "H",
                                           "I", "J", "K", "L", "M", "N", "#"]) { _ in }
@@ -223,10 +230,11 @@ final class ComponentSnapshotTests: XCTestCase {
     func testAddScreenSearchResults() throws {
         try snapshot("catalog-results", width: 390) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Results").padding(.top, Tokens.Space.xl)
-                Self.catalogCard(["Messenger", "Facebook Messenger"])
+                SectionLabel("Results", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["Messenger", "Facebook Messenger"], indexInset: 0)
             }
-            .padding(.horizontal, Tokens.gutter)
         }
     }
 

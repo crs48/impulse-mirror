@@ -39,7 +39,7 @@ struct TrackedAppsView: View {
     /// What the rail occupies on the trailing edge: its own width plus a gap.
     /// The content is inset by this so a row's status chip never ends up
     /// underneath the letters.
-    private static let indexWidth: CGFloat = 30
+    private static let indexWidth: CGFloat = 22
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -60,21 +60,25 @@ struct TrackedAppsView: View {
                         Color.clear.frame(height: 0).id(Anchor.top)
                         ForEach(sections, id: \.title) { section in
                             Section {
-                                Card {
-                                    ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-                                        Button { open(row) } label: { appRow(row) }
-                                            .buttonStyle(.plain)
-                                        if index < section.rows.count - 1 {
-                                            CardDivider(inset: Tokens.rowDividerInset)
-                                        }
+                                // No Card. A card earns its keep on the home
+                                // screen, where three rows are one group worth
+                                // drawing a box around. Here there are 220 rows
+                                // in 27 groups, and the boxes become a drumbeat:
+                                // two corner radii and 12pt of padding per
+                                // section, which is most of the air between the
+                                // letters and the apps. A plain list with
+                                // hairlines is what a long index wants.
+                                ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
+                                    Button { open(row) } label: { appRow(row) }
+                                        .buttonStyle(.plain)
+                                    if index < section.rows.count - 1 {
+                                        CardDivider(inset: Tokens.rowDividerInset)
+                                            .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                     }
                                 }
-                                .padding(.top, 12)
-                                .padding(.leading, Tokens.gutter)
-                                .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
                             } header: {
-                                SectionLabel(section.title)
-                                    .padding(.top, Tokens.Space.xl)
+                                SectionLabel(section.title, tone: .strong)
+                                    .padding(.top, Tokens.Space.l)
                                     .padding(.bottom, Tokens.Space.xs)
                                     .padding(.leading, Tokens.gutter)
                                     .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
@@ -151,7 +155,8 @@ struct TrackedAppsView: View {
             Spacer(minLength: Tokens.Space.s)
             status(row)
         }
-        .padding(.horizontal, Tokens.Space.m)
+        .padding(.leading, Tokens.gutter)
+        .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
     }
