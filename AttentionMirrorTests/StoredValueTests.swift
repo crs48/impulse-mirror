@@ -81,8 +81,9 @@ final class StoredValueTests: XCTestCase {
     /// this process: the corpus server, and whatever reads a user's export.
     func testFormatVersionsAreExactlyThese() {
         XCTAssertEqual(ResearchPayload(week: "2026-W30", appVersion: "0.1.0",
-                                       platform: .iOS, cells: []).schema, 2,
-                       "the server's zod schema pins the literal 2")
+                                       platform: .iOS, cells: []).schema, 3,
+                       "the server's zod schema pins the literal 3 (0061: the "
+                       + "vocabulary went from 33 app codes to 190)")
     }
 
     /// Consent keys ARE the stored UserDefaults keys: change a raw value and a

@@ -20,7 +20,7 @@ The tally is a set of counted buckets. Each bucket is:
 
 | Field | Domain | Notes |
 |---|---|---|
-| app | 33 shipped codes + `other` | Anything off the list is `other`. Never a name. |
+| app | 190 shipped codes + `other` (0061; was 33) | Anything off the list is `other`. Never a name. |
 | hour | 0–23 | Local hour. Not a timestamp. |
 | reaches | count | How many reaches in that app × hour bucket. |
 

@@ -367,7 +367,7 @@ final class TelemetryTests: XCTestCase {
         // The server rejects unknown keys, so client and server agree by
         // construction — but only if this stays true.
         XCTAssertEqual(object["week"] as? String, "2026-W30")
-        XCTAssertEqual(object["schema"] as? Int, 2)
+        XCTAssertEqual(object["schema"] as? Int, 3)
     }
 
     // MARK: - The close-out only contributes a week the user actually saw

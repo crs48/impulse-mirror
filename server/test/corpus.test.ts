@@ -10,7 +10,7 @@ import { makeRateLimiter } from "../src/ratelimit.js";
 /// are not something a mock can attest to.
 
 const validPayload = {
-  schema: 2 as const,
+  schema: 3 as const,
   week: "2026-W30",
   appVersion: "0.1.0",
   platform: "iOS" as const,
@@ -72,9 +72,12 @@ describe("payload schema", () => {
   });
 
   it("rejects an unknown schema version rather than coercing it", () => {
-    // Schema 1 (the pre-0054 shape with placeholder dimensions) is gone too.
-    expect(payloadSchema.safeParse({ ...validPayload, schema: 1 }).success).toBe(false);
-    expect(payloadSchema.safeParse({ ...validPayload, schema: 3 }).success).toBe(false);
+    // 1 is the pre-0054 shape with placeholder dimensions; 2 is the 33-app
+    // vocabulary that 0061 replaced. Both are gone, and a future 4 is not
+    // something this build can be trusted to understand.
+    for (const schema of [1, 2, 4]) {
+      expect(payloadSchema.safeParse({ ...validPayload, schema }).success).toBe(false);
+    }
   });
 
   it("bounds the cell count so one request cannot bulk-load the corpus", () => {
@@ -85,8 +88,8 @@ describe("payload schema", () => {
 
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
-    // the two drifting apart. 33 SchemeRegistry apps + `other`.
-    expect(APP_CODES).toHaveLength(34);
+    // the two drifting apart. 190 SchemeRegistry apps + `other` (0061; was 33).
+    expect(APP_CODES).toHaveLength(191);
     // Every withheld code is a real app code.
     for (const code of WITHHELD_APP_CODES) {
       expect(APP_CODES).toContain(code);

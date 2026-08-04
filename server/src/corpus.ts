@@ -15,23 +15,64 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 33 shipped apps plus `other`.
+/// Mirrors `AppCode` — the 190 shipped apps plus `other` (0061; was 33).
+/// One code per app, no buckets: see ResearchPayload.swift for why, and
+/// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
+/// popular head of the catalog, not everything tracked).
 export const APP_CODES = [
   "instagram", "tiktok", "x", "reddit", "facebook", "threads", "snapchat",
-  "pinterest", "linkedin", "tumblr", "bereal", "youtube", "netflix", "twitch",
-  "disney", "hulu", "spotify", "whatsapp", "messenger", "telegram", "discord",
-  "slack", "imessage", "applenews", "substack", "medium", "amazon", "ebay",
-  "temu", "shein", "tinder", "hinge", "bumble", "other",
+  "pinterest", "linkedin", "tumblr", "bereal", "nextdoor", "quora",
+  "rednote", "bluesky", "mastodon", "youtube", "netflix", "twitch",
+  "disney", "hulu", "vimeo", "appletv", "primevideo", "max", "crunchyroll",
+  "plex", "peacock", "paramount", "kick", "tubi", "spotify", "applemusic",
+  "applebooks", "soundcloud", "audible", "overcast", "tidal", "pandora",
+  "youtubemusic", "pocketcasts", "amazonmusic", "whatsapp", "messenger",
+  "telegram", "discord", "slack", "imessage", "signal", "viber", "teams",
+  "wechat", "line", "kakaotalk", "groupme", "gmail", "outlook", "spark",
+  "protonmail", "yahoomail", "fastmail", "applemail", "superhuman", "hey",
+  "chatgpt", "claude", "gemini", "grok", "perplexity", "copilot",
+  "deepseek", "metaai", "characterai", "replika", "applenews", "substack",
+  "medium", "pocket", "nyt", "bbcnews", "flipboard", "feedly", "kindle",
+  "wikipedia", "washingtonpost", "theguardian", "libby", "googlenews",
+  "clashofclans", "wordswithfriends", "roblox", "minecraft",
+  "candycrushsaga", "royalmatch", "monopolygo", "coinmaster",
+  "gardenscapes", "homescapes", "toonblast", "township", "hayday",
+  "clashroyale", "brawlstars", "pokémongo", "genshinimpact",
+  "honkaistarrail", "marvelsnap", "dicedreams", "solitairegrandharvest",
+  "bingoblitz", "8ballpool", "chesscom", "nytgames", "subwaysurfers",
+  "fortnite", "callofdutymobile", "pubgmobile", "freefire", "amongus",
+  "amazon", "ebay", "temu", "shein", "walmart", "etsy", "target",
+  "aliexpress", "poshmark", "depop", "vinted", "mercari", "stockx",
+  "venmo", "paypal", "cashapp", "coinbase", "robinhood", "revolut",
+  "binance", "cryptocom", "webull", "etrade", "fidelity", "monzo", "espn",
+  "nba", "nfl", "theathletic", "bleacherreport", "sofascore", "fotmob",
+  "thescore", "draftkings", "fanduel", "bet365", "stake", "betmgm",
+  "caesars", "espnbet", "fanatics", "prizepicks", "underdog", "sleeper",
+  "polymarket", "kalshi", "tinder", "hinge", "bumble", "grindr", "okcupid",
+  "match", "feeld", "raya", "coffeemeetsbagel", "happn", "scruff",
+  "duolingo", "strava", "myfitnesspal", "applefitness", "finch",
+  "doordash", "ubereats", "deliveroo", "instacart", "justeat", "zillow",
+  "redfin", "rightmove", "autotrader", "other",
 ] as const;
 
 export const PLATFORMS = ["iOS", "macOS"] as const;
 
-/// Dating apps are withheld from the publish path (see the publishable view): a
-/// published inference of the form "people reach for <dating app> at 11pm"
+/// Dating apps are withheld from the publish path (see the publishable view):
+/// a published inference of the form "people reach for <dating app> at 11pm"
 /// borders an Art. 9 inference about sex life. They are stored but not
-/// published until that is settled. The withholding lives here and in the SQL,
-/// deliberately server-side only (0054).
-export const WITHHELD_APP_CODES = ["tinder", "hinge", "bumble"] as const;
+/// published. The withholding lives here and in the SQL, deliberately
+/// server-side only (0054).
+///
+/// 0061 quadrupled the category. Grindr and Scruff are the reason to be
+/// careful with it: they are *more* directly Art. 9 than the original
+/// three, since a reach for one infers orientation rather than sex life.
+/// Adult apps are deliberately absent from the catalog entirely — Apple
+/// bans them from the App Store, so that reach is tracked as a *site*, and
+/// web reaches never enter the corpus at all.
+export const WITHHELD_APP_CODES = [
+  "tinder", "hinge", "bumble", "grindr", "okcupid", "match", "feeld",
+  "raya", "coffeemeetsbagel", "happn", "scruff",
+] as const;
 
 export const contributions = pgTable("contributions", {
   id: serial("id").primaryKey(),
@@ -78,7 +119,7 @@ export const payloadSchema = z
   .object({
     // 2 since 0054 (cells slimmed to app x hour x reaches). Schema-1 payloads
     // from stale builds are rejected, not coerced — both known clients updated.
-    schema: z.literal(2),
+    schema: z.literal(3),
     // "2026-W30" and nothing else — a date would be finer than we collect.
     week: z.string().regex(/^\d{4}-W\d{2}$/),
     appVersion: z.string().min(1).max(32),

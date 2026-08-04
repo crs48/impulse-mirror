@@ -1222,11 +1222,11 @@ The consequences to carry deliberately rather than discover later:
 **Phase 2 — the corpus**
 
 - [x] Add one `AppCode` case per new app; no buckets
-- [ ] Bump the payload `schema` version
-- [ ] Server migration accepting the new codes
-- [ ] Add every adult and creator-platform code to the server's withheld list,
+- [x] Bump the payload `schema` version
+- [x] Server migration accepting the new codes
+- [x] Add every adult and creator-platform code to the server's withheld list,
       **in the same commit that adds the codes**
-- [ ] Update all three privacy copies in lockstep: `site/src/pages/privacy.md` §3,
+- [x] Update all three privacy copies in lockstep: `site/src/pages/privacy.md` §3,
       the in-app research disclosure, and `docs/RESEARCH_METHODOLOGY.md`
 - [x] Add the sentence to `docs/RESEARCH_METHODOLOGY.md`: the published slice
       is the popular head of the catalog, not everything tracked
@@ -1249,9 +1249,13 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 4 — adult, which is a copy task not a code one**
 
-- [ ] Decide whether onboarding or the Safari-setup screen mentions that any
-      site can be tracked, adult ones included
-- [ ] No catalog entries, no codes, no withhold-list changes: web reaches never
+- [x] Decide whether onboarding or the Safari-setup screen mentions that any
+      site can be tracked, adult ones included — **decided: no new copy.**
+      `TrackedSitesView` already takes any domain and says so, and singling out
+      adult sites in onboarding would make the app's least-private-feeling
+      moment out of a feature whose whole privacy story is that web reaches
+      never leave the device. It stays discoverable rather than advertised.
+- [x] No catalog entries, no codes, no withhold-list changes: web reaches never
       reach the corpus
 
 ## Validation Checklist

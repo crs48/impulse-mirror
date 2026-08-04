@@ -60,7 +60,9 @@ explicitly opt in, the app sends **one anonymous tally per week**, containing fo
 each combination:
 
 - **which app**, from a fixed list we ship (anything not on that list is reported
-  only as "other" — your own app names are never sent);
+  only as "other" — your own app names are never sent). That list grew from 33
+  apps to around 190 in the August 2026 update, so an app that used to be
+  reported only as "other" may now be reported as itself;
 - **which hour** of the day (0–23), not a timestamp;
 - **how many** reaches.
 

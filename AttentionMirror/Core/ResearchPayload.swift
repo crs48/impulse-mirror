@@ -278,7 +278,7 @@ struct ResearchPayload: Codable, Equatable, Sendable {
     /// than coercing them. 2 since 0054: cells slimmed to app × hour × reaches
     /// (the placeholder reason/deliberation dimensions and the opens count are
     /// gone — none of them was a measurement we cared about).
-    var schema: Int = 2
+    var schema: Int = 3
 
     /// ISO week, not a date — "2026-W30". Coarser than a timestamp on purpose.
     var week: String
