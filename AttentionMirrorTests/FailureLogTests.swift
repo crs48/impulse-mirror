@@ -16,6 +16,41 @@ final class FailureLogTests: XCTestCase {
             .appendingPathComponent("ledger-\(UUID().uuidString)")
     }
 
+    // MARK: - The app a failure concerns never leaves the device (0061)
+
+    /// `FailureRecord.app` exists so the *user* can see which app's scheme
+    /// broke, on their own device. It must never reach the two paths that
+    /// leave it: the bug report, and the operational stream.
+    ///
+    /// This is a published promise, not a preference — privacy.md says a report
+    /// "never contains the apps you track" — so it is worth a test that fails
+    /// the moment someone helpfully adds the app to `reportLines`.
+    @MainActor
+    func testTheAppOnAFailureNeverReachesAReport() {
+        let log = FailureLog(directory: scratchDir())
+        for app in AppCode.allCases {
+            log.record(.targetOpenFailed, app: app)
+        }
+
+        let report = log.reportLines(limit: FailureLog.cap).joined(separator: "\n")
+        for app in AppCode.allCases where app != .other {
+            XCTAssertFalse(report.contains(app.rawValue),
+                           "the bug report named an app: \(app.rawValue)")
+        }
+        // It is still on the device, which is the whole point of the field.
+        XCTAssertEqual(log.records.first?.app, AppCode.allCases.last)
+    }
+
+    /// The transmitted half of a record is `detail`, and `record(app:)` must not
+    /// quietly populate it — that is the field CrashReporter forwards to Sentry.
+    @MainActor
+    func testRecordingAnAppLeavesTheTransmittedDetailEmpty() {
+        let log = FailureLog(directory: scratchDir())
+        log.record(.targetOpenFailed, app: .instagram)
+        XCTAssertNil(log.records.first?.detail,
+                     "app identity leaked into the transmitted detail field")
+    }
+
     // MARK: - The no-content lint
 
     /// Drive **every** code through the ledger with hostile detail available, then

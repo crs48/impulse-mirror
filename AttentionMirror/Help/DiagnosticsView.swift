@@ -108,15 +108,26 @@ struct DiagnosticsView: View {
                     ForEach(ledger.records.prefix(10)) { record in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.code.rawValue).font(.footnote.monospaced())
-                            Text(record.at.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption2).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Text(record.at.formatted(date: .abbreviated, time: .shortened))
+                                // 0061 — shown to the user, on their own
+                                // device, because "a scheme failed" without
+                                // naming the app is not something anyone can
+                                // act on. It is NOT in the bug report the
+                                // button below builds: privacy.md promises a
+                                // report never names the apps you track.
+                                if let app = record.app {
+                                    Text("· \(app.rawValue)").monospaced()
+                                }
+                            }
+                            .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     Button("Clear", role: .destructive) { ledger.clear() }
                 } header: {
                     Text("Recent internal failures")
                 } footer: {
-                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
+                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content. An app name here stays on this device; it is not included when you report a problem.")
                 }
             }
 

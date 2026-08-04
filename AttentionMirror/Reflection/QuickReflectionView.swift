@@ -33,6 +33,7 @@ struct QuickReflectionView: View {
     @State private var dismissed = false
     @State private var typing = false     // keyboard raised via the toggle / tap (vs. the audio-first main)
     @State private var saved = false      // words saved → the "reached N times / open" confirmation
+    @State private var openFailed = false // the scheme opened nothing; say so rather than vanish
     @State private var reachCountToday = 0
 
     // Provenance of the words, for later analysis (typed vs spoken vs mixed).
@@ -168,10 +169,29 @@ struct QuickReflectionView: View {
             // reflection" did on the screen before.
             ActionStack {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                PrimaryAction("Open \(target.displayName)") { openTarget() }
+                if openFailed { openFailedNote } else {
+                    PrimaryAction("Open \(target.displayName)") { openTarget() }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Shown in the primary slot once a scheme has failed to open anything.
+    ///
+    /// It takes the blame, because a stale scheme is our fault essentially every
+    /// time, and it says the words are safe, because that is the thing a person
+    /// would actually worry about at this moment. The mirror link above it and
+    /// the header's close button remain the ways out; nothing traps anyone here.
+    private var openFailedNote: some View {
+        Text("We couldn't open \(target.displayName). Your reflection is saved.")
+            .font(.amBody)
+            .foregroundStyle(Tokens.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: Tokens.primaryHeight)
+            .accessibilityAddTraits(.isStaticText)
     }
 
     // MARK: The flexible middle — answer scroll (with words) or the centered hero
@@ -414,7 +434,7 @@ struct QuickReflectionView: View {
                                       height: Tokens.primaryHeight) { skipAndOpen() }
             }
         }
-        .id(showField)
+        .id("\(showField)-\(openFailed)")
         .transition(.opacity)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         .disabled(isRecording || transcribing)
@@ -493,17 +513,37 @@ struct QuickReflectionView: View {
     /// Continue to the app. Deep-linking makes the OS re-fire the automation; the
     /// armed re-trigger window swallows that echo so this same reach isn't
     /// re-prompted or double-counted (0044/0054).
+    ///
+    /// 0061 — the completion's Bool used to be discarded (`{ _ in finish() }`).
+    /// A scheme that no longer opens anything is invisible without it: iOS shows
+    /// no alert of its own when `openURL` finds no handler, so the user pressed
+    /// a button and *nothing happened at all*. Now the failure both lands in the
+    /// ledger and stays on screen as a sentence.
     private func openTarget() {
         guard !isDemo else { finish(); return }
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
-        if target.canDeepLink, let url = URL(string: target.urlScheme) {
-            openURL(url) { _ in finish() }
+        guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
+            // No scheme (or the Mac): nothing to launch, and nothing failed —
+            // we never attempted it, so this is not a `targetOpenFailed`. The
+            // reach stands on its own (0054: whether it opened is not tracked).
+            finish()
             return
         }
-        // No scheme (or the Mac): nothing to launch or nothing to record — the
-        // reach stands on its own (0054: whether it opened is not tracked).
-        finish()
+        openURL(url) { opened in
+            guard opened else {
+                // The app is on the device's side of this record: `app:` is
+                // written to the local ledger only, never transmitted.
+                FailureLog.shared.record(.targetOpenFailed,
+                                         app: AppCode(displayName: target.displayName))
+                // Deliberately NOT finish(). Dismissing after a failed open
+                // drops the user somewhere with no explanation, which is the
+                // confusion this whole path exists to fix.
+                openFailed = true
+                return
+            }
+            finish()
+        }
     }
 
     /// "See your … mirror": don't open the app — land on *this* app's mirror.

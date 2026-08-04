@@ -1196,16 +1196,16 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 0 — the failure hook (ships at 33 apps)**
 
-- [ ] Add `FailureCode.targetOpenFailed = "target.open_failed"` to the closed
+- [x] Add `FailureCode.targetOpenFailed = "target.open_failed"` to the closed
       vocabulary, at `.warning` (NOT `.error` — a dead scheme is not a page)
-- [ ] Add its row to `docs/WEEKLY_REVIEW_RUNBOOK.md`'s "Is it working?" table
-- [ ] The row carries the `AppCode` (decided)
-- [ ] Capture `openURL`'s `accepted` Bool in `openTarget()`; record on false
-- [ ] On failure do NOT `finish()`: stay on screen, replace the action with the
+- [x] Add its row to `docs/WEEKLY_REVIEW_RUNBOOK.md`'s "Is it working?" table
+- [x] The row carries the `AppCode` (decided)
+- [x] Capture `openURL`'s `accepted` Bool in `openTarget()`; record on false
+- [x] On failure do NOT `finish()`: stay on screen, replace the action with the
       message, leave the mirror link and the close button as the ways out
-- [ ] Copy takes the blame ("We couldn't open X"), and carries no em dash
-- [ ] Same handling on the "Skip & Open" path, which shares `openTarget()`
-- [ ] Surface the code in `DiagnosticsView` alongside the existing ledger rows
+- [x] Copy takes the blame ("We couldn't open X"), and carries no em dash
+- [x] Same handling on the "Skip & Open" path, which shares `openTarget()`
+- [x] Surface the code in `DiagnosticsView` alongside the existing ledger rows
 - [ ] Confirm the macOS path still compiles behind its `#if`
 
 **Phase 1 — the add screen (ships at 33 apps, no catalog change)**
