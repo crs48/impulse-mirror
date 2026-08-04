@@ -197,6 +197,10 @@ struct MirrorView: View {
                 }
 
                 if !reaches.isEmpty {
+                    // The same anchor treatment as the sections below, so the
+                    // page reads how often / when / why in one voice.
+                    SectionLabel("How often you reach for \(target.displayName)", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
                             // The bars say their own span (the axis dates), so the
@@ -237,7 +241,7 @@ struct MirrorView: View {
                         }
                         .padding(Tokens.Space.m)
                     }
-                    .padding(.top, Tokens.Space.l)
+                    .padding(.top, 12)
 
                     // The trigger window: a line, not bars, so the shape of the day
                     // is what you see.
