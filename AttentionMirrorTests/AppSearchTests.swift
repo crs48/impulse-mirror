@@ -121,3 +121,54 @@ final class CatalogIdentityTests: XCTestCase {
         XCTAssertFalse(entries.isEmpty)
     }
 }
+
+/// The add screen's sectioning, over the real catalog (0061). Written after
+/// "I searched Claude and nothing came up" — a question the tests could not
+/// answer at the time, because the grouping lived inside a SwiftData view.
+final class CatalogSectionsTests: XCTestCase {
+
+    private struct Row { let name: String; let isTracked: Bool }
+
+    @MainActor
+    private func sections(query: String, tracked: Set<String> = [])
+        -> [(title: String, rows: [Row])] {
+        let byName = Dictionary(uniqueKeysWithValues:
+            SchemeRegistry.known.map { ($0.name, $0.category.title) })
+        let rows = SchemeRegistry.known.map { Row(name: $0.name, isTracked: tracked.contains($0.name)) }
+        return AppSearch.sections(rows, name: \.name, isTracked: \.isTracked,
+                                  category: { byName[$0.name] },
+                                  categoryOrder: SchemeRegistry.grouped.map { $0.category.title },
+                                  query: query)
+    }
+
+    @MainActor
+    func testSearchingForAnAIAppFindsIt() {
+        let out = sections(query: "claude")
+        XCTAssertEqual(out.count, 1)
+        XCTAssertEqual(out.first?.title, "Results")
+        XCTAssertEqual(out.first?.rows.map(\.name), ["Claude"])
+    }
+
+    @MainActor
+    func testSearchIsCaseInsensitiveAndPartial() {
+        XCTAssertEqual(sections(query: "CLAUDE").first?.rows.map(\.name), ["Claude"])
+        XCTAssertTrue(sections(query: "clau").first?.rows.map(\.name).contains("Claude") ?? false)
+    }
+
+    @MainActor
+    func testEveryCatalogAppIsReachableByItsOwnName() {
+        for entry in SchemeRegistry.known {
+            let found = sections(query: entry.name).first?.rows.map(\.name) ?? []
+            XCTAssertTrue(found.contains(entry.name), "\(entry.name) is unsearchable")
+        }
+    }
+
+    @MainActor
+    func testBrowsingShowsEveryAppExactlyOnce() {
+        let out = sections(query: "", tracked: ["Reddit"])
+        let all = out.flatMap { $0.rows.map(\.name) }
+        XCTAssertEqual(Set(all).count, all.count, "an app appears in two sections")
+        XCTAssertEqual(Set(all).count, SchemeRegistry.known.count, "an app is missing entirely")
+        XCTAssertEqual(out.first?.title, "Tracked")
+    }
+}

@@ -27,12 +27,17 @@ struct TrackedAppsView: View {
 
     @State private var query = ""
 
+    /// Anchor for the scroll reset below.
+    private enum Anchor { static let top = "top" }
+
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: 0).id(Anchor.top)
                 ForEach(groups, id: \.title) { group in
                     SectionLabel(group.title)
-                        .padding(.top, Tokens.Space.l)
+                        .padding(.top, Tokens.Space.xl)
                         .padding(.horizontal, Tokens.gutter)
                     Card {
                         ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
@@ -43,6 +48,9 @@ struct TrackedAppsView: View {
                             }
                         }
                     }
+                    // 12, matching the home screen's label-to-card gap so the
+                    // two read as one system rather than two arrangements.
+                    .padding(.top, 12)
                     .padding(.horizontal, Tokens.gutter)
                 }
                 if groups.isEmpty {
@@ -58,6 +66,14 @@ struct TrackedAppsView: View {
         }
         .background(Tokens.surface.ignoresSafeArea())
         .searchable(text: $query, prompt: "Search apps")
+        // Reset to the top whenever the results change. Without this the
+        // scroll offset survives the query: search from halfway down a
+        // 190-app list and the two matching rows render above the viewport,
+        // so a working search looks like it found nothing. Reported as
+        // exactly that, and every test passed because the data was right.
+        .onChange(of: query) { _, _ in
+            proxy.scrollTo(Anchor.top, anchor: .top)
+        }
         .navigationTitle("Apps you track")
         .inlineNavigationTitle()
         .toolbar {
@@ -79,6 +95,7 @@ struct TrackedAppsView: View {
                         ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
                     }
             }
+        }
         }
     }
 
@@ -103,32 +120,18 @@ struct TrackedAppsView: View {
 
     // MARK: Grouping and search
 
-    /// Sections, in the order they are read. Searching collapses everything to
-    /// one ranked list; otherwise tracked apps are pinned to the top and each
-    /// category shows only what is *not* yet tracked, so no app appears twice.
+    /// Sections, in the order they are read. The logic is `AppSearch.sections`
+    /// so it can be tested without SwiftData; this only supplies the shape.
     private var groups: [(title: String, rows: [Row])] {
-        let all = rows
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty else {
-            let hits = all.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
-            return hits.isEmpty ? [] : [("Results", rank(hits, for: trimmed))]
-        }
-
-        var out: [(String, [Row])] = []
-        let tracked = all.filter(\.isTracked)
-        if !tracked.isEmpty { out.append(("Tracked", tracked)) }
-
-        for (category, entries) in SchemeRegistry.grouped {
-            let names = Set(entries.map(\.name))
-            let rows = all.filter { names.contains($0.name) && !$0.isTracked }
-            if !rows.isEmpty { out.append((category.title, rows)) }
-        }
-        // Grandfathered customs (0059) belong to no category; they are only
-        // listed here when untracked, since a tracked one is pinned above.
-        let known = Set(SchemeRegistry.known.map(\.name))
-        let orphans = all.filter { !known.contains($0.name) && !$0.isTracked }
-        if !orphans.isEmpty { out.append(("Your own", orphans)) }
-        return out
+        let byName = Dictionary(uniqueKeysWithValues:
+            SchemeRegistry.known.map { ($0.name, $0.category.title) })
+        return AppSearch.sections(
+            rows,
+            name: \.name,
+            isTracked: \.isTracked,
+            category: { byName[$0.name] },
+            categoryOrder: SchemeRegistry.grouped.map { $0.category.title },
+            query: query)
     }
 
     private func rank(_ rows: [Row], for query: String) -> [Row] {

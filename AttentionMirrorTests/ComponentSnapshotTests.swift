@@ -196,14 +196,15 @@ final class ComponentSnapshotTests: XCTestCase {
                 if i < names.count - 1 { CardDivider(inset: Tokens.rowDividerInset) }
             }
         }
+        .padding(.top, 12)
     }
 
     func testAddScreenBrowsing() throws {
         try snapshot("catalog-browsing", width: 390) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Tracked").padding(.top, Tokens.Space.l)
+                SectionLabel("Tracked").padding(.top, Tokens.Space.xl)
                 Self.catalogCard(["Reddit", "Instagram"], tracked: ["Reddit", "Instagram"])
-                SectionLabel("Social & feed").padding(.top, Tokens.Space.l)
+                SectionLabel("Social & feed").padding(.top, Tokens.Space.xl)
                 Self.catalogCard(["TikTok", "X", "Facebook"])
             }
             .padding(.horizontal, Tokens.gutter)
@@ -213,7 +214,7 @@ final class ComponentSnapshotTests: XCTestCase {
     func testAddScreenSearchResults() throws {
         try snapshot("catalog-results", width: 390) {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Results").padding(.top, Tokens.Space.l)
+                SectionLabel("Results").padding(.top, Tokens.Space.xl)
                 Self.catalogCard(["Messenger", "Facebook Messenger"])
             }
             .padding(.horizontal, Tokens.gutter)

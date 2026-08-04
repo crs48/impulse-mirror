@@ -31,4 +31,38 @@ enum AppSearch {
     static func matches(_ name: String, _ query: String) -> Bool {
         name.localizedCaseInsensitiveContains(query)
     }
+
+    /// The add screen's sections, as pure data (0061).
+    ///
+    /// Lives here rather than in the view so it can be tested: the view needs
+    /// SwiftData, which is why its grouping went uncovered long enough for
+    /// "search finds nothing" to be a plausible bug report rather than an
+    /// immediately answerable question.
+    ///
+    /// - A non-empty query collapses everything to one ranked "Results" list.
+    /// - An empty query pins tracked apps to the top, then lists each
+    ///   category's *untracked* apps, so no app appears twice.
+    static func sections<T>(_ items: [T],
+                            name: (T) -> String,
+                            isTracked: (T) -> Bool,
+                            category: (T) -> String?,
+                            categoryOrder: [String],
+                            query: String) -> [(title: String, rows: [T])] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty else {
+            let hits = items.filter { matches(name($0), trimmed) }
+            return hits.isEmpty ? [] : [("Results", rank(hits, key: name, for: trimmed))]
+        }
+
+        var out: [(String, [T])] = []
+        let tracked = items.filter(isTracked)
+        if !tracked.isEmpty { out.append(("Tracked", tracked)) }
+        for title in categoryOrder {
+            let rows = items.filter { category($0) == title && !isTracked($0) }
+            if !rows.isEmpty { out.append((title, rows)) }
+        }
+        let orphans = items.filter { category($0) == nil && !isTracked($0) }
+        if !orphans.isEmpty { out.append(("Your own", orphans)) }
+        return out
+    }
 }
