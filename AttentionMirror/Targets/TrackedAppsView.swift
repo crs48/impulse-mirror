@@ -48,14 +48,15 @@ struct TrackedAppsView: View {
                     // One evaluation per render: `groups` walks the whole
                     // catalog, and the body used to ask for it twice.
                     let sections = groups
-                    // Lazy, deliberately. An eager VStack would give `scrollTo`
-                    // exact offsets for sections it has not built yet, which is
-                    // tempting for index accuracy — but it also drops pinned
-                    // headers (a LazyVStack-only feature) and builds all 220
-                    // rows up front. Trading a certain cost for a speculative
-                    // gain is the wrong way round; revisit only if a jump is
-                    // measurably landing in the wrong place on device.
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    // Headers scroll rather than pin. Pinning needs an opaque
+                    // background to stop rows showing through the sticky strip,
+                    // and that strip then sits directly under a *translucent*
+                    // navigation bar — so content stays visible above the
+                    // header while being hidden behind it, and each section
+                    // swap flickers at the seam. The letter rail is what pinned
+                    // headers were there for anyway: it answers "where am I"
+                    // without a strip that has to be painted over the scroll.
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id(Anchor.top)
                         ForEach(sections, id: \.title) { section in
                             Section {
@@ -77,7 +78,6 @@ struct TrackedAppsView: View {
                                     .padding(.bottom, Tokens.Space.xs)
                                     .padding(.leading, Tokens.gutter)
                                     .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-                                    .background(Tokens.surface)
                                     .id(section.title)
                             }
                         }
