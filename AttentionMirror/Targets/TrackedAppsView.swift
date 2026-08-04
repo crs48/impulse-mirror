@@ -39,7 +39,7 @@ struct TrackedAppsView: View {
     /// What the rail occupies on the trailing edge: its own width plus a gap.
     /// The content is inset by this so a row's status chip never ends up
     /// underneath the letters.
-    private static let indexWidth: CGFloat = 24
+    private static let indexWidth: CGFloat = 30
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -48,6 +48,13 @@ struct TrackedAppsView: View {
                     // One evaluation per render: `groups` walks the whole
                     // catalog, and the body used to ask for it twice.
                     let sections = groups
+                    // Lazy, deliberately. An eager VStack would give `scrollTo`
+                    // exact offsets for sections it has not built yet, which is
+                    // tempting for index accuracy — but it also drops pinned
+                    // headers (a LazyVStack-only feature) and builds all 220
+                    // rows up front. Trading a certain cost for a speculative
+                    // gain is the wrong way round; revisit only if a jump is
+                    // measurably landing in the wrong place on device.
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                         Color.clear.frame(height: 0).id(Anchor.top)
                         ForEach(sections, id: \.title) { section in

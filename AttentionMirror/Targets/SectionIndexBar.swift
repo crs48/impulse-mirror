@@ -9,43 +9,79 @@ import UIKit
 /// Built by hand because `List`'s section index is a UIKit affordance with no
 /// SwiftUI equivalent, and this list is a `ScrollView` — it needs cards, which
 /// `List` will not give without fighting its row chrome.
+///
+/// Getting it to feel like the real one took four fixes, each of which is the
+/// difference between "a column of letters" and "an index":
+///
+/// 1. **A prepared haptic generator.** Constructing a
+///    `UISelectionFeedbackGenerator` per event and firing it immediately is the
+///    common way to get haptics that arrive late or not at all — the engine has
+///    to spin up first. One instance, prepared on touch-down, fires on time.
+/// 2. **A touch target far wider than the letters.** The rail *reads* as ~22pt
+///    of text; it *responds* across 44, because a thumb on the edge of a phone
+///    is not precise and Apple's is not either.
+/// 3. **The active letter is emphasised** while scrubbing, so the rail
+///    confirms where the finger is rather than leaving the list to do it.
+/// 4. **Vertical inset.** Spanning the full height put the first and last
+///    letters under the navigation bar and the home indicator, where they
+///    could be seen but not comfortably hit.
 struct SectionIndexBar: View {
     let letters: [String]
-    /// Called with a letter as the finger passes it, not only on lift: the
-    /// scrubbing *is* the feedback, so the list has to move continuously.
+    /// Called as the finger passes a letter, not only on lift: the scrubbing
+    /// *is* the feedback, so the list has to move continuously.
     let onSelect: (String) -> Void
 
     @State private var active: String?
+    #if canImport(UIKit)
+    @State private var haptics = UISelectionFeedbackGenerator()
+    #endif
+
+    /// Visual width of the letters. The gesture area is wider — see below.
+    private static let railWidth: CGFloat = 22
+    private static let touchWidth: CGFloat = 44
 
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 ForEach(letters, id: \.self) { letter in
                     Text(letter)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Tokens.textSecondary)
+                        .font(.system(size: 11, weight: active == letter ? .bold : .semibold))
+                        .foregroundStyle(active == letter ? Tokens.textPrimary : Tokens.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .frame(maxHeight: .infinity)
+            .frame(width: Self.railWidth)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            // The whole 44pt column takes the touch, not just the glyphs.
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let step = geo.size.height / CGFloat(max(letters.count, 1))
-                        let i = min(max(Int(value.location.y / step), 0), letters.count - 1)
-                        let letter = letters[i]
-                        guard letter != active else { return }
-                        active = letter
-                        #if canImport(UIKit)
-                        UISelectionFeedbackGenerator().selectionChanged()
-                        #endif
-                        onSelect(letter)
-                    }
+                    .onChanged { value in select(at: value.location.y, in: geo.size.height) }
                     .onEnded { _ in active = nil }
             )
+            #if canImport(UIKit)
+            .onAppear { haptics.prepare() }
+            #endif
         }
-        .frame(width: 22)
+        .frame(width: Self.touchWidth)
+        .padding(.vertical, Tokens.Space.l)
         .accessibilityHidden(true)   // the list itself is the accessible surface
+    }
+
+    /// Map a y position to a letter. Clamped rather than ignored outside the
+    /// bounds: dragging past the last letter should pin to it, the way pulling
+    /// past the end of any scrubber does, not silently stop responding.
+    private func select(at y: CGFloat, in height: CGFloat) {
+        guard !letters.isEmpty, height > 0 else { return }
+        let step = height / CGFloat(letters.count)
+        let index = min(max(Int(y / step), 0), letters.count - 1)
+        let letter = letters[index]
+        guard letter != active else { return }
+        active = letter
+        #if canImport(UIKit)
+        haptics.selectionChanged()
+        haptics.prepare()   // keep it warm for the next letter
+        #endif
+        onSelect(letter)
     }
 }
