@@ -1,8 +1,14 @@
 import SwiftUI
 import SwiftData
 
-/// Curate the **tracked apps** (0016/0031): the set the mirror charts and that each
-/// gets its own generated per-app action.
+/// The mirror catalog (0016/0031): every app you can create a mirror for, and
+/// the handful you already have.
+///
+/// Called "Add a mirror" rather than "Apps you track" (2026-08-04). The old
+/// title described the minority of its own contents — nearly every row is an
+/// app you do *not* track — and "track" was implementation language leaking
+/// out: `isTracked` is the flag, "mirror" is the thing the user has. The rest
+/// of the product already says mirror, on the home screen and in the intercept.
 ///
 /// Tapping a row tracks the app if needed and routes into its setup card
 /// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
@@ -116,7 +122,7 @@ struct TrackedAppsView: View {
             .onChange(of: query) { _, _ in
                 proxy.scrollTo(Anchor.top, anchor: .top)
             }
-            .navigationTitle("Apps you track")
+            .navigationTitle("Add a mirror")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
