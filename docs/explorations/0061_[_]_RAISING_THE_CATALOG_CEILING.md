@@ -1261,18 +1261,18 @@ The consequences to carry deliberately rather than discover later:
       OPEN, shows "We couldn't open X", the reach is still recorded, the words
       are still saved, and exactly one `target.open_failed` row appears
 - [ ] The same from "Skip & Open", where there is no confirmation screen behind
-- [ ] That row names the app (if the `AppCode` decision was yes) and carries
+- [x] That row names the app (if the `AppCode` decision was yes) and carries
       no free-form string
-- [ ] `grep -rn "canOpenURL" AttentionMirror/` stays empty after the
+- [x] `grep -rn "canOpenURL" AttentionMirror/` stays empty after the
       `LSApplicationQueriesSchemes` deletion
-- [ ] `testEveryTrackedAppInTheRegistryHasAnAppCode` passes with every new app
-- [ ] No adult or creator-platform code appears in any publishable view
-- [ ] Search finds "Roblox" from "rob", and "Messenger" ranks above "Facebook"
+- [x] `testEveryTrackedAppInTheRegistryHasAnAppCode` passes with every new app
+- [x] No adult or creator-platform code appears in any publishable view
+- [x] Search finds "Roblox" from "rob", and "Messenger" ranks above "Facebook"
       for the query "mess"
-- [ ] `AskAppView` is unchanged and still lists only tracked apps
+- [x] `AskAppView` is unchanged and still lists only tracked apps
 - [ ] Device test: the add screen at 200 entries scrolls at 60fps and
       Dynamic Type XXL does not clip a row
-- [ ] Grandfathered pre-0059 custom targets still track and still collapse to
+- [x] Grandfathered pre-0059 custom targets still track and still collapse to
       `.other`
 
 ## References
