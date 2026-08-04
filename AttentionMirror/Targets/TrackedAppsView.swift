@@ -6,9 +6,15 @@ import SwiftData
 ///
 /// Tapping a row tracks the app if needed and routes into its setup card
 /// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
-/// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
+/// just a checkmark. Untracking is soft: the row and history are kept, the app
 /// just drops from the mirror and its generated action goes away; re-tracking restores
-/// it. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
+/// it.
+///
+/// 0061 — search-first, on the design system. The row swipe went with the
+/// `List`: `.swipeActions` has no equivalent in a `ScrollView`, and untracking
+/// already has a more discoverable home on the setup card, which is one tap
+/// from any tracked row. Search is the point of the rebuild — the catalog is
+/// about to grow past what anyone will scroll. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
 /// nothing else (0059) — plus whatever custom targets a pre-0059 build already created,
 /// which are grandfathered (see `rows`).
 ///
@@ -19,42 +25,39 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
 
-    var body: some View {
-        Form {
-            Section {
-                ForEach(rows) { row in
-                    Button { open(row) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: row.symbol)
-                                .frame(width: 28)
-                                .foregroundStyle(row.isTracked ? Color.accentColor : Color.secondary)
-                            Text(row.name)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            status(row)
-                        }
-                    }
-                    .swipeActions {
-                        if row.isTracked {
-                            Button("Untrack", role: .destructive) { untrack(row) }
-                        }
-                    }
-                }
-            } header: {
-                Text("Tap an app to set it up or test it")
-            } footer: {
-                Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
-            }
+    @State private var query = ""
 
-            // 0059 — the "Add a custom app" form lived here. Tracking is the shipped
-            // catalog only now, which means an app we do not ship cannot be tracked and
-            // we get no signal about which one the user wanted. That is deliberate for
-            // this release: a request row (GitHub issue, mailto, site form) was weighed
-            // and declined, since each buys a thin signal for a permanent surface and,
-            // in two cases, an amendment to the published Contact copy. A more
-            // comprehensive answer comes later.
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(groups, id: \.title) { group in
+                    SectionLabel(group.title)
+                        .padding(.top, Tokens.Space.l)
+                        .padding(.horizontal, Tokens.gutter)
+                    Card {
+                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
+                            Button { open(row) } label: { appRow(row) }
+                                .buttonStyle(.plain)
+                            if index < group.rows.count - 1 {
+                                CardDivider(inset: Tokens.rowDividerInset)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Tokens.gutter)
+                }
+                if groups.isEmpty {
+                    Text("No apps match \u{201C}\(query)\u{201D}.")
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Tokens.gutter)
+                        .padding(.top, Tokens.Space.xl)
+                }
+            }
+            .padding(.bottom, Tokens.Space.l)
         }
-        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
+        .background(Tokens.surface.ignoresSafeArea())
+        .searchable(text: $query, prompt: "Search apps")
         .navigationTitle("Apps you track")
         .inlineNavigationTitle()
         .toolbar {
@@ -79,12 +82,65 @@ struct TrackedAppsView: View {
         }
     }
 
+    /// One catalog row. Keeps the SF Symbol (0061: iconography is design's
+    /// call, later) and the existing status chip; only the container changed.
+    private func appRow(_ row: Row) -> some View {
+        HStack(spacing: Tokens.Space.m) {
+            Image(systemName: row.symbol)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
+            Text(row.name)
+                .font(.amBody)
+                .foregroundStyle(Tokens.textPrimary)
+            Spacer(minLength: Tokens.Space.s)
+            status(row)
+        }
+        .padding(.horizontal, Tokens.Space.m)
+        .frame(minHeight: Tokens.rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: Grouping and search
+
+    /// Sections, in the order they are read. Searching collapses everything to
+    /// one ranked list; otherwise tracked apps are pinned to the top and each
+    /// category shows only what is *not* yet tracked, so no app appears twice.
+    private var groups: [(title: String, rows: [Row])] {
+        let all = rows
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty else {
+            let hits = all.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+            return hits.isEmpty ? [] : [("Results", rank(hits, for: trimmed))]
+        }
+
+        var out: [(String, [Row])] = []
+        let tracked = all.filter(\.isTracked)
+        if !tracked.isEmpty { out.append(("Tracked", tracked)) }
+
+        for (category, entries) in SchemeRegistry.grouped {
+            let names = Set(entries.map(\.name))
+            let rows = all.filter { names.contains($0.name) && !$0.isTracked }
+            if !rows.isEmpty { out.append((category.title, rows)) }
+        }
+        // Grandfathered customs (0059) belong to no category; they are only
+        // listed here when untracked, since a tracked one is pinned above.
+        let known = Set(SchemeRegistry.known.map(\.name))
+        let orphans = all.filter { !known.contains($0.name) && !$0.isTracked }
+        if !orphans.isEmpty { out.append(("Your own", orphans)) }
+        return out
+    }
+
+    private func rank(_ rows: [Row], for query: String) -> [Row] {
+        AppSearch.rank(rows, key: \.name, for: query)
+    }
+
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
     /// then "✓ working". Untracked apps show an add affordance.
     @ViewBuilder
     private func status(_ row: Row) -> some View {
         if !row.isTracked {
-            Image(systemName: "plus.circle").foregroundStyle(.secondary)
+            Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
         } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
             Label("Working", systemImage: "checkmark.seal.fill")
                 .labelStyle(.titleAndIcon)

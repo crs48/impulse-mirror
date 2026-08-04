@@ -48,6 +48,13 @@ Face ID lock. Off-registry apps collapse to `other` and dating-app codes are
 withheld at publish, so no exclusion dimension was lost that names could leak
 through.)
 
+One consequence of a per-app code vocabulary, stated plainly (0061): the
+published slice is the **popular head** of the catalog, not everything people
+track. A finding is only published once enough separate contributors share it,
+and as the catalog grows the long tail of apps never clears that bar. So
+"people reach for X at this hour" describes the apps enough people have in
+common — it is not a census of what is tracked.
+
 ## What this dataset cannot do, structurally
 
 These are not caveats we might work around later. They are consequences of the

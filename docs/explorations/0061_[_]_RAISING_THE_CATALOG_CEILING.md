@@ -1206,18 +1206,18 @@ The consequences to carry deliberately rather than discover later:
 - [x] Copy takes the blame ("We couldn't open X"), and carries no em dash
 - [x] Same handling on the "Skip & Open" path, which shares `openTarget()`
 - [x] Surface the code in `DiagnosticsView` alongside the existing ledger rows
-- [ ] Confirm the macOS path still compiles behind its `#if`
+- [x] Confirm the macOS path still compiles behind its `#if`
 
 **Phase 1 — the add screen (ships at 33 apps, no catalog change)**
 
-- [ ] Rebuild `TrackedAppsView` on `ScrollView` + `Card` + `SectionLabel`,
+- [x] Rebuild `TrackedAppsView` on `ScrollView` + `Card` + `SectionLabel`,
       keeping the existing SF Symbol rows (iconography is design's, later)
-- [ ] Drive it from `SchemeRegistry.grouped` instead of a flat list
-- [ ] Add `.searchable` with prefix-biased ranking
-- [ ] Pin tracked apps to a "Tracked" section at the top
-- [ ] Snapshot goldens, light and dark, for empty/searching/results
-- [ ] Leave `AskAppView` alone — it lists tracked apps and does not grow
-- [ ] Delete `LSApplicationQueriesSchemes` from `project.yml`
+- [x] Drive it from `SchemeRegistry.grouped` instead of a flat list
+- [x] Add `.searchable` with prefix-biased ranking
+- [x] Pin tracked apps to a "Tracked" section at the top
+- [x] Snapshot goldens, light and dark, for empty/searching/results
+- [x] Leave `AskAppView` alone — it lists tracked apps and does not grow
+- [x] Delete `LSApplicationQueriesSchemes` from `project.yml`
 
 **Phase 2 — the corpus**
 
@@ -1228,7 +1228,7 @@ The consequences to carry deliberately rather than discover later:
       **in the same commit that adds the codes**
 - [ ] Update all three privacy copies in lockstep: `site/src/pages/privacy.md` §3,
       the in-app research disclosure, and `docs/RESEARCH_METHODOLOGY.md`
-- [ ] Add the sentence to `docs/RESEARCH_METHODOLOGY.md`: the published slice
+- [x] Add the sentence to `docs/RESEARCH_METHODOLOGY.md`: the published slice
       is the popular head of the catalog, not everything tracked
 
 **Phase 3 — the catalog data**
