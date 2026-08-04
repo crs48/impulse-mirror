@@ -361,20 +361,31 @@ sequenceDiagram
 
 The shape, stated as rules:
 
-1. **One row**, in `TrackedAppsView`, exactly where the 0059 tombstone comment
-   sits — the moment the ceiling is discovered.
+1. **Two entry points**, both quiet. A row in `TrackedAppsView` exactly where the
+   0059 tombstone comment sits, and **footer text** under `PickAppStep`'s list in
+   onboarding — not a row there. Onboarding is where the ceiling binds hardest
+   (a user picking their *first* app who cannot find it is the one most likely to
+   leave and never be heard from), so the signal is worth catching; a row with a
+   plus icon would compete with the list that step exists to get one tap on,
+   which is why it is text. Revisit if onboarding completion dips.
 2. **One field.** An app name, capped at 64 characters, trimmed, charset-limited.
    No email, no name, no free-form "anything else". This is what keeps the App
    Store privacy label unchanged, and it is a hard design constraint, not a
-   starting point.
+   starting point. (For what an optional email would cost, see "The email
+   question" below — it is a bigger change than it looks and it is the reason
+   this rule is stated as a rule.)
 3. **No reply promise.** The confirmation says we read every request and that new
-   apps arrive in updates. It does not say "we'll add it".
+   apps arrive in updates. It does not say "we'll add it", and it does not warn
+   that some apps are unsupportable — that case is absorbed silently for now
+   rather than spending a sentence of a three-sentence sheet on a caveat most
+   requesters will never hit.
 4. **No consent gate.** This is a user-initiated action, not passive collection,
    so it is not a `TelemetryConsent` stream and must not be gated on one. The
    *count* (`app.requested`) is gated on `.product` like every other event; the
    request itself is gated on the user tapping Send.
 5. **A local latch**, like `contributedWeeksKey`: the same name is not sent
-   twice, and the row shows what has already been asked for.
+   twice, and the row shows what has already been asked for. The latch is also
+   what makes the arrival notice below possible, so it is load-bearing twice.
 6. **Never logged.** The name goes to the database and the webhook and nowhere
    else. `REDACT_PATHS` gains the field, and a test asserts it.
 7. **Enforced twice.** Length and charset in the client *and* as SQL CHECK
@@ -383,10 +394,82 @@ The shape, stated as rules:
 And the honest companion, in the same sheet, in one sentence: if the app has a
 website, tracked sites already work today.
 
-**Explicitly not in this pass:** an email or reply channel, a public board, the
+**Where the alert lands.** One `alert()` per accepted request, to the existing
+`ALERT_WEBHOOK`, plus a `requestsToday` **count** in the daily summary. Note the
+asymmetry, because it is easy to get backwards: the daily summary
+([index.ts:284](../../server/src/index.ts:284)) is a `log.info` line, and names
+must never reach a log — so the summary carries the number and the webhook
+carries the names. That does mean user requests share a channel with issuance
+alerts and workspace mismatches, which is the wrong long-term home for them.
+Accepted for now, recorded as a `TODO` at the call site rather than solved: at
+this volume the mixing is a mild annoyance, and the right fix (a second webhook,
+or a daily digest POST that reads the day's rows back out of the table) is worth
+choosing once we know the volume.
+
+**Explicitly not in this pass:** an optional email field, a public board, the
 App Store share path (Option E), the iTunes Search picker, macOS
-(`MacAppPicker` is a separate product decision), and the remote catalog. The
-last is the one to schedule next — see below.
+(`MacAppPicker` is a separate product decision), and the remote catalog.
+
+### Telling a requester their app arrived
+
+The obvious way to close the loop is an email address, and it is not the best
+way — see below for what it costs. There is a strictly cheaper one that the
+design already pays for.
+
+The local latch at `appRequest.sent` is a list of names **on the device that
+asked**. When a later build ships that app, the app itself can notice:
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant App as Attention Mirror (new build)
+    participant D as UserDefaults
+
+    Note over App: first launch after update
+    App->>D: read appRequest.sent → ["Duolingo"]
+    App->>App: match against SchemeRegistry.known
+    App-->>U: "Duolingo is here. Tap to set it up."
+    App->>D: drop the name from the latch
+```
+
+No email, no server call, no personal data, no sending domain, no unsubscribe,
+no retention question — and it lands *in the app*, at the moment the user can
+act on it, rather than in an inbox. It costs a fuzzy name match (case- and
+whitespace-insensitive against `SchemeRegistry.known`, plus a small alias table
+for "Twitter" → "X") and one banner.
+
+Its one real limit: it only reaches devices that still have the app installed
+and still hold the latch. A user who requested an app and then deleted Attention
+Mirror is unreachable, and no channel short of email reaches them. That is the
+whole case for the email field, and it is a narrower case than it first appears.
+
+**Recommended:** build the arrival notice, not the email, and treat the
+unreachable-lapsed-user as an accepted loss. Scheduled as a follow-up rather
+than part of the first PR — it has no value until at least one requested app has
+actually shipped.
+
+### The email question
+
+Ananta likes the optional email field. It changes five things, and they are worth
+seeing together before deciding:
+
+| | What changes |
+|---|---|
+| **App Store privacy label** | Gains **Contact Info → Email Address**. Apple is explicit: a free-form field needs no disclosure, but "if you ask a user to input a specific data type into a text field, such as their name or email … you'll need to disclose". An email is inherently identifying, so realistically it lands under **Data Linked to You** — a category the app currently has nothing in at all |
+| **`privacy.md`** | Three separate places say "no name, no email" ([:34](../../site/src/pages/privacy.md:34), [:111](../../site/src/pages/privacy.md:111), [:134](../../site/src/pages/privacy.md:134)). They are each scoped to a specific stream, so none becomes *false*, but the page's overall claim gets materially weaker and the new section has to say so plainly |
+| **Legal posture** | We would hold an identifier for the first time. That means a lawful basis (consent), a stated retention period, and a real deletion path — and, unlike the corpus, deletion is now *possible*, so it becomes obligatory rather than honestly impossible |
+| **Infrastructure** | Sending the notification needs a transactional provider (Resend, Postmark), a sending domain with SPF/DKIM, and unsubscribe handling. The desk has none of that today, and none of it is a line of code |
+| **Abuse surface** | An endpoint that accepts an address and later mails it is a way to make us send mail to a third party. Mitigable (one message ever, only about the requested app) but it is a new class of problem the current design does not have |
+
+The honest summary: the email field is not one text field, it is a mailing list.
+It is the correct answer if and only if reaching users who have since deleted the
+app is worth a privacy-label category, a retention policy, and an email vendor.
+
+**Recommended:** ship without it, ship the arrival notice, and revisit with real
+numbers — specifically, how many requests we get and how many are for apps that
+take more than one release to land. If it goes in later, it goes in as a
+deliberate, labelled act with all five rows above handled in the same PR, which
+is exactly what a note in this doc is for.
 
 ### The supply half, and why it is a separate doc
 
@@ -601,29 +684,39 @@ stateDiagram-v2
   a private table that is never rendered anywhere. Accepted, and the reason
   `status` exists: nothing from this table ever influences the catalog without a
   human reading it.
-- **We publish nothing back, so a requester never learns the outcome.** That is
-  the price of not collecting an email. The mitigation is release notes and the
-  catalog itself. If it proves too cold, the *labelled* fix is an optional email
-  field plus a Contact Info entry in the privacy label — a deliberate act, not a
-  drift.
+- **We publish nothing back, so a requester never learns the outcome — until
+  their app ships.** Settled: the arrival notice reads the local latch on a new
+  build and says so in-app, which covers every requester still holding the app.
+  It does not cover someone who requested and then deleted; that is the accepted
+  loss, and the email field is the only thing that would fix it. See "The email
+  question" for what that costs.
 - **The privacy copy has to change before the code ships, not after.**
   `privacy.md` says so itself: "If a future version ever collects or transmits
   more than what's described here, this page will be updated **before** that
   happens" ([:197](../../site/src/pages/privacy.md:197)). The site deploys from
   `main` on push, so ordering is a real constraint on the merge, not a nicety.
 - **Requests will arrive for apps we cannot support.** Apps with no usable URL
-  scheme are the known case. Open question: do we tell the requester
-  (impossible without a reply channel), say it up front in the sheet, or absorb
-  it silently? Recommended: one clause in the sheet's footer, no more.
-- **Does a Discord webhook scale as a triage inbox?** Fine at ten a week,
-  useless at a hundred. The table is the durable record and the webhook is the
-  nudge; if the nudge gets noisy, batch it into the existing daily summary cron
-  ([index.ts:284](../../server/src/index.ts:284)) rather than building an
-  admin UI.
-- **Should the request row appear in onboarding too?** Recommended no.
-  `PickAppStep` is where a new user is trying to succeed at one thing; offering
-  a dead end there converts worse and 0059 already shortened that step
-  deliberately.
+  scheme are the known case. Settled: absorbed silently for now (Ananta). The
+  sheet says nothing about it, because a caveat aimed at the minority would cost
+  a third of a three-sentence sheet read by everyone. Revisit if the share of
+  unfulfillable requests turns out to be large.
+- **Does a Discord webhook scale as a triage inbox, and is it the right one?**
+  Two problems in one. Volume: fine at ten a week, useless at a hundred. Home:
+  the existing `ALERT_WEBHOOK` is an operations channel, and user requests do not
+  belong beside "OpenRouter rejected the management key". Settled for now — one
+  `alert()` per request, a count in the daily summary, and a `TODO` at the call
+  site. Note the constraint any better answer has to respect: the daily summary
+  is a **log line**, so it can carry the count but never the names. A real fix is
+  a second webhook or a daily digest POST that reads the day's rows back out of
+  the table.
+- **Should the request appear in onboarding too?** Settled: yes, as footer text
+  under `PickAppStep`'s list, not as a row. The reasoning cuts both ways and is
+  worth keeping visible — onboarding is the highest-signal moment (the user who
+  cannot find their first app is the one we otherwise never hear from) and also
+  the most fragile one (that step exists to get exactly one tap). Footer text
+  catches the signal without competing with the list. 0059 shortened that step
+  deliberately, so if onboarding completion moves after this ships, this is the
+  first thing to suspect.
 - **macOS is untouched and its ceiling is different.**
   [`MacAppPicker`](../../AttentionMirrorMac/MacAppPicker.swift) enumerates
   installed apps and has no catalog ceiling at all, so the row would be
@@ -643,19 +736,21 @@ stateDiagram-v2
 - [ ] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default, mirroring [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34).
 - [ ] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
 - [ ] Add the "Request an app" section to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:52), replacing the 0059 tombstone comment with a comment recording that 0061 reversed it and why.
+- [ ] Add footer text (not a row) under [`PickAppStep`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:174)'s list opening the same sheet, replacing that file's 0059 comment too.
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
-- [ ] Copy pass on the sheet: no reply promise, no "we'll add it", one clause pointing at tracked sites, one clause saying this is the only thing typed here that we receive. No em dashes.
+- [ ] Copy pass on the sheet: no reply promise, no "we'll add it", no caveat about unsupportable apps, one clause pointing at tracked sites, one clause saying this is the only thing typed here that we receive. No em dashes.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
 - [ ] Server: a drizzle migration (`0003_app_requests.sql`) and a snapshot refresh.
 - [ ] Server: the `POST /v1/app-request` route in [`index.ts`](../../server/src/index.ts), with its own `makeRateLimiter` at 5/hour, a 2 KiB body cap, paths-only rejection logging, and the `alert()` call.
-- [ ] Server: add `requestsToday` to the daily summary cron so the volume is in the line someone already reads.
+- [ ] Server: add `requestsToday` (a **count**, never names — the summary is a log line) to the daily summary cron, plus a `TODO` at the `alert()` call recording that user requests are sharing an operations webhook and what the better homes are.
 - [ ] Server: add `name` and `*.name` to [`REDACT_PATHS`](../../server/src/log.ts:7) so a future careless `log.info({ …parsed.data })` cannot leak the field.
 - [ ] Tests (server): `requests.test.ts` — schema accepts a good name, rejects over-64, rejects an unknown key (`strict()`), rejects a name with a newline or an `@`, and the limiter refuses the sixth call in a window.
 - [ ] Tests (server): extend `log.test.ts` to assert `name` is redacted.
 - [ ] Tests (app): `AppRequestTests` — `normalize` accepts `Disney+` and `Yahoo! Finance`, rejects empty / 65 chars / a newline / an email address; `submit` returns `nil` and sends nothing on a duplicate; a failing `send` records a failure code and does not latch.
 - [ ] Verify the CHECK constraints against a real Postgres in `scripts/verify-corpus.sh`'s style (SQL semantics are not something a mock attests to — [corpus.test.ts:7](../../server/test/corpus.test.ts)).
 - [ ] `privacy.md`: retitle "The three things the app can send" to four, add section 4 describing exactly this payload (name, platform, app version; no identifier; not gated on a consent toggle because it is user-initiated each time), and narrow the bold sentence at [:191](../../site/src/pages/privacy.md:191) to reflections, journal entries and transcripts.
-- [ ] Confirm no App Store privacy-label change is needed, and record the reasoning (Apple's optional-feedback-form exemption) as a doc comment on `AppRequest` so the next person adding a field knows what it would cost.
+- [ ] Confirm no App Store privacy-label change is needed, and record the reasoning (Apple's optional-feedback-form exemption) as a doc comment on `AppRequest` so the next person adding a field knows what it would cost. Name the email field specifically: it is the one addition that flips the label.
+- [ ] **Follow-up, not this PR:** the arrival notice. On first launch after an update, match `appRequest.sent` against `SchemeRegistry.known` (case- and whitespace-insensitive, plus an alias table for "Twitter" → "X"), show a banner offering setup, and drop the matched name from the latch. No value until a requested app has actually shipped.
 - [ ] Update the [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift:38) header comment: the ceiling now has a pressure valve, and requests are the input to growing it.
 - [ ] Supersession note on [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md): its "no replacement surface of any kind" recommendation and its Option B analysis are superseded here.
 - [ ] Merge order: the site deploys from `main` on push, so land the `privacy.md` change in the same PR as the code, never after.
@@ -663,6 +758,7 @@ stateDiagram-v2
 ## Validation Checklist
 
 - [ ] The row appears in Settings → Apps you track, below the catalog, and the sheet opens.
+- [ ] Onboarding's "Connect your first app" still reads as one clear instruction with the footer text present, and the list is still the obvious thing to tap.
 - [ ] Send with an empty field is impossible; 65 characters is refused with a visible reason; `hello@example.com` is refused.
 - [ ] A real request lands: the row appears in `app_requests` with today's `received_on`, and the webhook fires with the name.
 - [ ] The desk's log for that request contains **no** name. `grep` the deploy log for the submitted string and find nothing.
