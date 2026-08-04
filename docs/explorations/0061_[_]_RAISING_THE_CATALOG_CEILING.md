@@ -494,9 +494,13 @@ flowchart TD
 to-check list, not a verified one. Existing entries are marked ·, everything
 else is new.
 
-**Social & feed (17)** — · Instagram · TikTok · X · Reddit · Facebook ·
+**Social & feed (16)** — · Instagram · TikTok · X · Reddit · Facebook ·
 Threads · Snapchat · Pinterest · LinkedIn · Tumblr · BeReal, Bluesky,
-Mastodon, Nextdoor, Quora, RedNote (Xiaohongshu), Lemon8
+Mastodon, Nextdoor, Quora, RedNote (Xiaohongshu)
+
+Lemon8 was cut (2026-08-04): it spiked alongside RedNote during the January
+2025 TikTok-ban scare and, unlike RedNote, did not hold on. Anyone still using
+it is reachable through TikTok, which is covered.
 
 Deliberately **not** expanded much further. The apps that own compulsive
 feed-reaching are already all here, and the long tail (Clubhouse, Truth Social,
@@ -1157,21 +1161,31 @@ The consequences to carry deliberately rather than discover later:
 
 ### Other open questions
 
-- **A biased published slice.** With per-app codes and no buckets, thin apps
-  never clear the publication threshold, so what gets published is the popular
-  head of the catalog. Accepted (see Option B), but any writing about the
-  corpus should describe it as "the apps enough people share" rather than
-  implying coverage of everything tracked.
+- ~~**A biased published slice.**~~ **Resolved (2026-08-04):** accepted, and
+  `docs/RESEARCH_METHODOLOGY.md` gains a sentence saying so. With per-app codes
+  and no buckets, thin apps never clear the publication threshold, so what gets
+  published is the popular head of the catalog rather than everything tracked.
+  Saying it costs a line, and that document already states its own limits
+  everywhere else — leaving this one unstated would be the out-of-character
+  choice.
 - **Scheme drift.** 33 schemes are already "worth re-verifying occasionally"
   and nobody does. Hand-verification fixes the ship-day state; only the failure
   ledger tells us about month six.
 - **Community scheme lists are unlicensed, unversioned, and occasionally
   wrong.** Fine as the place candidates come from; the hand-check is what turns
   a candidate into something we are willing to ship.
-- **Who checks 200 schemes, and when do they check them again?** The first pass
-  is a known, finite job. The second pass has no trigger. `target.open_failed`
-  is the trigger: it is worth deciding up front what threshold of failures
-  prompts a re-audit, or the ledger becomes a place data goes to be ignored.
+- ~~**Who checks 200 schemes, and when do they check them again?**~~
+  **Resolved (2026-08-04):** no new ritual. `target.open_failed` rides the
+  operational stream it is already on and becomes a fifth row in the
+  [weekly review runbook](../WEEKLY_REVIEW_RUNBOOK.md)'s "Is it working?"
+  table, watched exactly like `review.week_abandoned` is.
+
+  It stays at `.warning` severity, and that is the point: `reviewWeekAbandoned`
+  is deliberately the only `.error` in the vocabulary because it is the only
+  thing worth waking somebody for. A dead scheme is not an emergency — the app
+  still intercepts, still records the reach, still charts it; only the shortcut
+  out is missing. So it is a thing you notice on a Monday, not a page. If one
+  app dominates the rows, that is the re-audit trigger.
 - **Name collisions in search.** "Messenger" vs "Facebook Messenger", "X" vs
   literally any query containing x. Ranking needs a prefix-match bias, not a
   bare `contains`.
@@ -1182,7 +1196,9 @@ The consequences to carry deliberately rather than discover later:
 
 **Phase 0 — the failure hook (ships at 33 apps)**
 
-- [ ] Add `FailureCode.targetOpenFailed = "target.open_failed"` to the closed vocabulary
+- [ ] Add `FailureCode.targetOpenFailed = "target.open_failed"` to the closed
+      vocabulary, at `.warning` (NOT `.error` — a dead scheme is not a page)
+- [ ] Add its row to `docs/WEEKLY_REVIEW_RUNBOOK.md`'s "Is it working?" table
 - [ ] The row carries the `AppCode` (decided)
 - [ ] Capture `openURL`'s `accepted` Bool in `openTarget()`; record on false
 - [ ] On failure do NOT `finish()`: stay on screen, replace the action with the
@@ -1212,8 +1228,8 @@ The consequences to carry deliberately rather than discover later:
       **in the same commit that adds the codes**
 - [ ] Update all three privacy copies in lockstep: `site/src/pages/privacy.md` §3,
       the in-app research disclosure, and `docs/RESEARCH_METHODOLOGY.md`
-- [ ] Note in the methodology that the published slice is the popular head,
-      not everything tracked
+- [ ] Add the sentence to `docs/RESEARCH_METHODOLOGY.md`: the published slice
+      is the popular head of the catalog, not everything tracked
 
 **Phase 3 — the catalog data**
 

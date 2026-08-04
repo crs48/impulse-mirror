@@ -52,7 +52,6 @@ CATALOG: list[tuple[str, list[tuple[str, str, str]]]] = [
         ("RedNote", "xhsdiscover://", "high"),   # device-confirmed 2026-08-03
         ("Bluesky", "bluesky://", "guess"),
         ("Mastodon", "mastodon://", "guess"),
-        ("Lemon8", "lemon8://", "guess"),
     ]),
     ("Video & streaming", [
         ("YouTube", "youtube://", "ship"),
