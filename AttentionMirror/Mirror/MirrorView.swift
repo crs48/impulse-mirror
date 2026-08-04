@@ -29,10 +29,8 @@ struct MirrorView: View {
     /// ended in a confirmed open. Split today vs all time so a single day reads in
     /// context of the whole history.
     private var reachesAllTime: Int { reaches.count }
-    private var reachesToday: Int {
-        let dayStart = Calendar.current.startOfDay(for: Date())
-        return reaches.filter { $0.at >= dayStart }.count
-    }
+    private var todaysReaches: [Reach] { MirrorStats.today(reaches) }
+    private var reachesToday: Int { todaysReaches.count }
 
 
     // MARK: trend (are you reaching more or less lately?)
@@ -170,10 +168,10 @@ struct MirrorView: View {
 
     /// The mirror on the design system (0060): paper ground, raised cards,
     /// SectionLabel anchors (the List-header hack this page used to need is
-    /// gone with the List). Chart idiom, decided here: Swift Charts stays for
-    /// the mirror's aggregates (14 days of bars, the 24h line); the DotPlot is
-    /// the home screen's today-only mark. Two idioms, one boundary, history
-    /// vs today, rather than two idioms on one screen.
+    /// gone with the List). Chart idiom: Swift Charts for the mirror's
+    /// aggregates (14 days of bars, the 24h line); the DotPlot for today,
+    /// here as on the home. Two idioms, one boundary — history vs today —
+    /// and the boundary holds on both screens.
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -181,6 +179,14 @@ struct MirrorView: View {
                 // the same plain voice ("you've reached for Reddit 13 times today").
                 StatHeadline(todayHeadline)
                     .padding(.top, Tokens.Space.s)
+
+                // Today's reaches for this app as countable dots — the same mark
+                // the home uses, sitting bare on the paper above the carded
+                // history, so the headline's number is literally countable.
+                if !todaysReaches.isEmpty {
+                    DotPlot(hourly: MirrorStats.byHour(todaysReaches))
+                        .padding(.top, Tokens.Space.l)
+                }
 
                 if !reaches.isEmpty {
                     Card {

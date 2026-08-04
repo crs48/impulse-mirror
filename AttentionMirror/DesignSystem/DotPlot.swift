@@ -6,8 +6,11 @@ import SwiftUI
 ///
 /// The window is fixed 9 AM to 7 PM (decision 2026-07-31): a stable axis
 /// every day beats one that shifts with the data. Reaches outside the window
-/// fold into the edge columns so the plot never under-counts the day; the
-/// accessibility summary reports the true total and peak.
+/// render in muted gutter columns beyond the window's ends, on the same
+/// baseline (decision 2026-08-04) — night activity is visible as night
+/// activity instead of folding into the 9 AM stack and reading as morning.
+/// The plot still never under-counts the day; the accessibility summary
+/// reports the true total and peak.
 struct DotPlot: View {
     let hourly: [Int]          // 24 buckets, hour 0...23
     var range: ClosedRange<Int> = 9...19
@@ -16,29 +19,38 @@ struct DotPlot: View {
     /// layout; the summary still carries the real numbers.
     var maxDots = 8
 
+    /// Breathing room between each gutter and the windowed columns, applied
+    /// identically to the dot row and the label row so they stay aligned.
+    /// The baseline runs under it, so the day reads as continuous.
+    private let gutterGap: CGFloat = 10
+
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 0) {
+                dotColumn(countBefore, muted: true)
+                    .padding(.trailing, gutterGap)
                 ForEach(Array(range), id: \.self) { hour in
-                    VStack(spacing: 5) {
-                        ForEach(0..<min(count(at: hour), maxDots), id: \.self) { _ in
-                            Circle()
-                                .fill(Tokens.chartPrimary)
-                                .frame(width: dot, height: dot)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .bottom)
+                    dotColumn(count(at: hour), muted: false)
                 }
+                dotColumn(countAfter, muted: true)
+                    .padding(.leading, gutterGap)
             }
+            // The full-width rule: the day's line, running under the gutters
+            // too, so the window is visibly a stretch of a longer day.
             Rectangle()
                 .fill(Tokens.divider)
                 .frame(height: 1)
-            HStack {
-                Text(Self.hourLabel(range.lowerBound))
-                Spacer()
-                Text(Self.hourLabel((range.lowerBound + range.upperBound) / 2))
-                Spacer()
-                Text(Self.hourLabel(range.upperBound))
+            // Labels sit centered under their own hour columns; the gutters
+            // are deliberately unlabeled — the muted tone and the position
+            // beyond the ticks say "outside the window" without a legend.
+            HStack(alignment: .top, spacing: 0) {
+                labelCell("")
+                    .padding(.trailing, gutterGap)
+                ForEach(Array(range), id: \.self) { hour in
+                    labelCell(labeled(hour) ? Self.hourLabel(hour) : "")
+                }
+                labelCell("")
+                    .padding(.leading, gutterGap)
             }
             .font(.amCaption)
             .foregroundStyle(Tokens.textTertiary)
@@ -47,17 +59,51 @@ struct DotPlot: View {
         .accessibilityLabel(summary)
     }
 
-    /// The column's count: interior hours are their own bucket; the edge
-    /// columns absorb everything before / after the window.
+    /// One column of dots, bottom-aligned on the baseline. Gutter columns
+    /// render muted: present, countable, but visibly off the clock.
+    private func dotColumn(_ count: Int, muted: Bool) -> some View {
+        VStack(spacing: 5) {
+            ForEach(0..<min(count, maxDots), id: \.self) { _ in
+                Circle()
+                    .fill(muted ? Tokens.chartMuted : Tokens.chartPrimary)
+                    .frame(width: dot, height: dot)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .bottom)
+    }
+
+    /// An equal-width cell in the label row; empty cells keep the grid so
+    /// the labeled ones land under their columns.
+    private func labelCell(_ text: String) -> some View {
+        Text(text)
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+    }
+
+    /// The three labelled hours: the window's ends and its middle.
+    private func labeled(_ hour: Int) -> Bool {
+        hour == range.lowerBound || hour == range.upperBound
+            || hour == (range.lowerBound + range.upperBound) / 2
+    }
+
+    /// In-window columns are their own bucket, nothing more: the folding the
+    /// edges used to do (pre-2026-08-04) belongs to the gutters now.
     private func count(at hour: Int) -> Int {
         guard hourly.count == 24 else { return 0 }
-        if hour == range.lowerBound {
-            return hourly[0...hour].reduce(0, +)
-        }
-        if hour == range.upperBound {
-            return hourly[hour...23].reduce(0, +)
-        }
         return hourly[hour]
+    }
+
+    /// Everything before the window — midnight through 8 AM on the default
+    /// range — pooled into the left gutter.
+    private var countBefore: Int {
+        guard hourly.count == 24, range.lowerBound > 0 else { return 0 }
+        return hourly[0..<range.lowerBound].reduce(0, +)
+    }
+
+    /// Everything after the window, pooled into the right gutter.
+    private var countAfter: Int {
+        guard hourly.count == 24, range.upperBound < 23 else { return 0 }
+        return hourly[(range.upperBound + 1)...23].reduce(0, +)
     }
 
     private var summary: String { Self.summary(hourly) }
