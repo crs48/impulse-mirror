@@ -274,21 +274,6 @@ struct HomeScroll: View {
     /// directly (a ScrollView lays out empty under ImageRenderer).
     var content: some View {
             VStack(alignment: .leading, spacing: 0) {
-                // 0045 — the latest wrapped review, when one exists. It rides
-                // above the greeting so a fresh week reads as an in-app
-                // notification rather than a row buried mid-scroll. A dot
-                // marks an unviewed week; it never nags beyond that.
-                if let review {
-                    Card {
-                        Button { onReview(review) } label: {
-                            WeeklyReviewRow(review: review)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, Tokens.Space.s)
-                }
-
-                // Below the review: a pause is a standing state, not news.
                 if let until = pausedUntil {
                     PausedBanner(until: until, onResume: onResume)
                         .padding(.top, Tokens.Space.s)
@@ -339,6 +324,21 @@ struct HomeScroll: View {
                     }
                 }
                 .padding(.top, 12)
+
+                // 0045 — the latest wrapped review, when one exists. It sits
+                // below the mirrors (2026-08-04): the week is a thing to go
+                // and read, not a thing to be told, and at the top it competed
+                // with the day's own numbers for the first thing you see. A dot
+                // still marks an unviewed week; it never nags beyond that.
+                if let review {
+                    Card {
+                        Button { onReview(review) } label: {
+                            WeeklyReviewRow(review: review)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, Tokens.Space.xl)
+                }
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
