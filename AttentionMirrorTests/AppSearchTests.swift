@@ -115,8 +115,8 @@ final class CatalogIdentityTests: XCTestCase {
         let entries = SchemeRegistry.known
         // Entry.id already falls back to the name; two schemeless entries must
         // still be distinguishable.
-        let a = SchemeRegistry.Entry(name: "A", scheme: "", symbol: "app.dashed", category: .games)
-        let b = SchemeRegistry.Entry(name: "B", scheme: "", symbol: "app.dashed", category: .games)
+        let a = SchemeRegistry.Entry(name: "A", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
+        let b = SchemeRegistry.Entry(name: "B", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
         XCTAssertNotEqual(a.id, b.id, "two schemeless entries collided on id")
         XCTAssertFalse(entries.isEmpty)
     }
@@ -204,6 +204,55 @@ final class CatalogSectionsTests: XCTestCase {
             XCTAssertEqual(names, names.sorted {
                 $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
             }, "section \(section.title) is unsorted")
+        }
+    }
+}
+
+/// Scheme verification (0061). A scheme is a claim about the world that decays:
+/// apps update and rename them, and nothing tells us. So the catalog records
+/// *when* each was last seen to work, and the rule is mechanical rather than
+/// remembered.
+final class SchemeVerificationTests: XCTestCase {
+
+    /// The merge gate, as a test. An unverified scheme is a dead button
+    /// wearing a working one's clothes; ship no scheme instead.
+    @MainActor
+    func testEveryShippedSchemeHasAVerificationDate() {
+        let unverified = SchemeRegistry.known
+            .filter { !$0.scheme.isEmpty && $0.verifiedOn.isEmpty }
+            .map(\.name)
+        XCTAssertTrue(unverified.isEmpty,
+                      "these ship a scheme nobody has confirmed: \(unverified)")
+    }
+
+    @MainActor
+    func testNoDateWithoutASchemeToVerify() {
+        let orphaned = SchemeRegistry.known
+            .filter { $0.scheme.isEmpty && !$0.verifiedOn.isEmpty }
+            .map(\.name)
+        XCTAssertTrue(orphaned.isEmpty, "verified, but shipping no scheme: \(orphaned)")
+    }
+
+    @MainActor
+    func testVerificationDatesAreISOAndPlausible() {
+        for entry in SchemeRegistry.known where !entry.verifiedOn.isEmpty {
+            XCTAssertEqual(entry.verifiedOn.count, 10, "\(entry.name): \(entry.verifiedOn)")
+            XCTAssertNotNil(try? Date(entry.verifiedOn + "T00:00:00Z", strategy: .iso8601),
+                            "\(entry.name) has an unparseable date: \(entry.verifiedOn)")
+        }
+    }
+
+    /// A schemeless entry is fully functional apart from the shortcut, so this
+    /// asserts the thing that makes shipping 85 of them acceptable.
+    @MainActor
+    func testASchemelessEntryIsStillATrackableApp() {
+        let schemeless = SchemeRegistry.known.filter { $0.scheme.isEmpty }
+        XCTAssertFalse(schemeless.isEmpty, "the fixture for this test has gone stale")
+        for entry in schemeless {
+            XCTAssertFalse(entry.name.isEmpty)
+            XCTAssertFalse(entry.symbol.isEmpty)
+            XCTAssertNotEqual(AppCode(displayName: entry.name), .other,
+                              "\(entry.name) would vanish from the corpus")
         }
     }
 }

@@ -753,6 +753,33 @@ Deliveroo `deliveroo://` M · Instacart ? · Just Eat ?
 **Browsing & lurking** — Zillow `zillow://` M · Redfin `redfin://` M ·
 Rightmove ? · Autotrader ?
 
+#### The device run, complete (2026-08-05)
+
+221 apps, every one opened on a real iPhone. **144 verified, 77 not** — and
+the confidence tiers turned out to mean something:
+
+| Tier | n | Opened | |
+|---|---|---|---|
+| already shipping | 32 | 29 | **90%** |
+| confirmed from a source | 27 | 24 | 88% |
+| plausible | 36 | 30 | 83% |
+| name-guess | 126 | 61 | **48%** |
+
+The guess tier is a coin flip, which is the whole argument for the run: half
+of those would have shipped as dead buttons.
+
+**Three of the thirty-three schemes already in production are dead.** Apple
+News, Temu and Shein. Nobody changed them; the apps did, and there was no
+mechanism that would ever have told us. That is what a catalog with no
+verification dates looks like after a year, and it is why `Entry.verifiedOn`
+now exists: "we checked" is worthless without "when".
+
+Whole categories came back empty, which is information rather than failure.
+Every gambling app except Sleeper, Polymarket and Kalshi. Most of the AI apps
+except ChatGPT, Claude and DeepSeek. Most partisan news. Those are apps whose
+schemes are genuinely private, and they ship schemeless: they track, chart and
+review exactly like the rest, and only the "Open" shortcut is missing.
+
 #### What the lookup pass found (2026-08-03)
 
 The community sources were pulled and cross-checked: the gadgethacks list (via

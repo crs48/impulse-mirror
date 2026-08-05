@@ -251,8 +251,15 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case rightmove
     case autotrader
 
-    // Dating and news apps are in this list but are never *sent* as
-    // themselves — see `Category.bucketsOnDevice` and the note on `Cell.app`.
+    // NOTE (0052 risk): dating apps. A published inference of the form "people
+    // reach for <dating app> at 11pm" borders an Art. 9 inference about sex
+    // life. 0061 quadrupled this category and added Grindr and Scruff, which
+    // are *more* directly Art. 9 than the original three: orientation rather
+    // than sex life. All of them are collected because the registry tracks
+    // them, and all are withheld from publication by the server's publishable
+    // views (the `WHERE app_code NOT IN (...)` clauses in server/drizzle) —
+    // there is no client-side gate, deliberately: withholding is a publish-time
+    // policy.
 
     /// Anything not on the shipped list. **Never a display name.**
     ///
