@@ -74,6 +74,19 @@ def read_catalog(source: str):
     ]
     wanted = [{"name": n, "scheme": s} for n, s in WANTED_RE.findall(source)]
     # Oldest verification first: the whole point is finding what has gone stale.
+    # Both regexes are pinned to the exact shape of a line in SchemeRegistry,
+    # and that coupling has already broken once: inserting `verifiedOn` between
+    # `scheme` and `symbol` silently reset 33 symbols in the generator that fed
+    # this file. Here the same drift would render a blank page, which reads as
+    # "nothing to check" rather than "the parser is broken". Fail loudly.
+    if len(verified) < 100:
+        sys.exit(f"parsed only {len(verified)} entries from SchemeRegistry.swift — "
+                 f"the Entry format has probably changed and ENTRY_RE with it")
+    if not wanted:
+        sys.exit("parsed no wishlist entries — the comment format has probably "
+                 "changed and WANTED_RE with it (if the wishlist is genuinely "
+                 "empty, delete this check)")
+
     verified.sort(key=lambda e: (e["on"], e["name"]))
     wanted.sort(key=lambda e: e["name"])
     return verified, wanted

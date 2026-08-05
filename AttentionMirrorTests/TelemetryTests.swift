@@ -81,6 +81,23 @@ final class TelemetryTests: XCTestCase {
                       "SchemeRegistry apps with no AppCode case: \(missing)")
     }
 
+    /// The other direction, which the test above does not cover and which has
+    /// already gone wrong once: a code for an app that left the catalog.
+    ///
+    /// When the schemeless apps moved to the wishlist, `AppCode` was still
+    /// generated from the candidate list, so Newsmax kept a code after ceasing
+    /// to be trackable. Harmless for a tracked target — there is none — but a
+    /// *grandfathered* target sharing the name would have sent that code
+    /// un-bucketed, because bucketing keys off a category and an off-catalog
+    /// app has none. A dating or news app is exactly the case that matters.
+    @MainActor
+    func testNoAppCodeSurvivesItsAppLeavingTheCatalog() {
+        let catalog = Set(SchemeRegistry.known.map { AppCode(displayName: $0.name) })
+        let orphans = AppCode.allCases.filter { $0 != .other && !catalog.contains($0) }
+        XCTAssertTrue(orphans.isEmpty,
+                      "codes with no catalog app: \(orphans.map(\.rawValue))")
+    }
+
     /// The awkward display names: spaces, punctuation, and casing all have to
     /// survive normalisation into a code.
     ///
