@@ -241,12 +241,92 @@ flowchart LR
 | D | `shortcuts://import-shortcut` from our own hosting | Skip the web viewer | Requires an Apple-signed file, i.e. still an iCloud share link underneath; inherits everything wrong with B/C |
 | E | Revive `AppShortcutsProvider` instead of links | Zero-setup *shortcut* availability | Already tried and deleted on device (0031): the non-editable suggestion made users bind the wrong action |
 | F | Companion shortcuts via link (manual journaling, pause toggle, Action button) | Marginal power-user candy | Nothing here needs a link either; if we ever want these, they are App Intents first. Park until a user asks |
+| G | **One link per catalog app** ("Reflect – Instagram"), user installs then builds the automation around it | Real step-shaving in the iOS 17 editor; kills the missing-App-field error | The strongest version of the idea; analyzed in depth below. Loses on a hand-run 33-link farm, a dual-ID entity migration, and a new silent-breakage mode |
+
+### Option G in depth: one link per catalog app
+
+Ananta's follow-up proposal (2026-08-06): mint an iCloud link for every app in
+`SchemeRegistry.known` — "Reflect and then open Instagram" — so users install
+the pre-made shortcut, then manually build the automation that runs it. This
+is the variant people will keep reinventing, so it gets a full treatment.
+
+**What it genuinely fixes.** In the iOS 17+ automation editor, the screen
+right after trigger configuration is a picker of the user's *existing
+shortcuts*. A pre-installed "Reflect – Instagram" appears one tap away there:
+trigger → Run Immediately → tap the shortcut, done. No New Blank Automation,
+no action search, no App-field binding. That erases the most common setup
+error (the forgotten App field behind `SetupIncompleteView`) and several taps
+of the flow our `AppSetupView` sentence describes. Unlike Options B–D, the
+benefit is not zero.
+
+**Correction to the naming.** The shortcut must NOT contain an *Open App*
+action. In a "When Instagram Is Opened" automation, Instagram is already
+opening; our intent runs background-first and the return trip is the
+`urlScheme`. An Open App action in the chain is 0031's rejected M3 transport
+returning through the side door: unconditional foreground plus the retrigger
+loop. The shippable payload is exactly one action — *Reflect Before Opening
+(Per App)*, pre-bound — nothing else.
+
+**Why it is unbuildable today (Finding 4, sharpened).** The shared file
+serializes the action's App parameter as the entity identifier: a random
+per-user `Target.id` UUID. The sharer's "Instagram" UUID does not exist in
+the recipient's `TargetStore`, so `TargetAppQuery.entities(for:)` cannot
+resolve it and the shortcut arrives broken.
+
+**The buildable variant: deterministic identifiers.** Derive the entity ID as
+UUIDv5(app namespace, catalog key) — "instagram" hashes to the same UUID on
+every device. `TargetAppQuery` would dual-resolve: existing random UUIDs
+(every automation users have already built, which must never break) *and*
+deterministic UUIDs (arriving in shared shortcuts), the latter mapped
+catalog key → find-or-create local `Target`. This works. It also welds a
+second identity scheme onto the single most fragile contract in the app —
+the persistent-ID surface guarded by the rename warnings in
+`ReflectBeforeOpeningIntent.swift` and preserved by every `SchemaHistory`
+migration.
+
+**The operating cost.** Links are minted only by a human tapping Share on a
+device — no API, no CI. That is a 33-link farm (and growing with the
+catalog), re-minted for every change to the wrapped shortcut, under one
+person's iCloud account, with signing certificates that expire (~1 year on
+the inspected record) and a history of Apple invalidating old links en
+masse (March 2021). Each install also adds a library entry the user may
+later prune as "unused" — silently breaking their automation one layer away
+from anything we can see. That two-layer breakage (automation → shortcut →
+action, either link can snap) is exactly what one sec walked away from when
+iOS 17 let automations call app intents directly; the industry direction is
+*fewer* layers, not more.
+
+```mermaid
+flowchart TD
+    subgraph today["Today (2 layers)"]
+        T1["Automation<br/>When Instagram Is Opened"] --> T2["App Intent<br/>Reflect Before Opening (Per App)<br/>App field: user must bind"]
+    end
+    subgraph optg["Option G (3 layers)"]
+        G1["Automation<br/>When Instagram Is Opened"] --> G2["Library shortcut<br/>'Reflect – Instagram'<br/>(installed from link, prunable)"]
+        G2 --> G3["App Intent<br/>pre-bound via deterministic ID"]
+    end
+    T2 -.->|"failure: field unset<br/>(caught by SetupIncompleteView)"| F1((repairable))
+    G2 -.->|"failure: user deletes shortcut<br/>(invisible to us)"| F2((silent))
+```
+
+**Verdict.** Still Option A, but for cost reasons now, not feasibility ones:
+Option G buys one saved binding step and one prevented (already-repairable)
+error, and pays with a manual link farm, a dual-ID migration on our most
+brittle surface, and a new failure mode we cannot detect. If the
+missing-App-field error ever proves common enough to attack, note that
+**deterministic entity IDs alone** — no links, no farm — deliver most of the
+robustness (a mis-shared or hand-rebuilt shortcut would still resolve), and
+that is the piece worth revisiting first.
 
 ## Recommendation
 
 **Option A. Adopt nothing; keep the question closed.** iCloud shortcut links
 are a distribution channel for a thing we don't need to distribute, and are
-structurally incapable of carrying the thing we do. The setup friction budget
+structurally incapable of carrying the thing we do. The per-app-link variant
+(Option G) is the one version with real benefit, and it still loses on
+operating cost; its salvageable kernel — deterministic entity IDs — can be
+pursued independently of links if the missing-App-field error ever warrants
+it. The setup friction budget
 is better spent where 0014 pointed (richer guidance in `AppSetupView`, in
 tension with 0031's minimalism — a separate discussion) or on 0032's Screen
 Time / Family Controls de-risking track.
