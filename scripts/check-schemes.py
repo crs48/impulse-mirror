@@ -38,7 +38,12 @@ Walk the list, tap every row, hit "Copy results", and paste them back. Marks:
 
 SKIPPED exists because Safari gives the same "address is invalid" error whether
 the scheme is wrong or the app is merely absent, so a tap only proves something
-with the app installed. For those, read the truth out of the app itself: Apple
+with the app installed.
+
+Rows badged "universal link" are https entries for apps that ship no scheme
+(Grok was the first). Their tap semantics invert: with the app installed the
+tap opens it (OPENED); without it, Safari loads the website instead of
+erroring -- that is the failure mode, so landing on the site is never a pass. For those, read the truth out of the app itself: Apple
 Configurator downloads the IPA to a Mac, and `CFBundleURLSchemes` in its
 `Info.plist` is the app declaring its own schemes.
 
@@ -278,11 +283,20 @@ def rows(items, meta) -> str:
     return "".join(out)
 
 
+def is_universal_link(e) -> bool:
+    return e["scheme"].startswith("https://") or e["scheme"].startswith("http://")
+
+
 def build(source: str) -> str:
     verified, wanted = read_catalog(source)
 
     def verified_meta(e):
-        return f"<div class='meta'>verified {html.escape(e['on'])}</div>"
+        # A universal link reads differently on the phone than a scheme does:
+        # with the app installed a cross-site tap opens the app (mark OPENED);
+        # WITHOUT it, Safari just loads the website -- which is the failure
+        # mode, not a pass. Landing on the site never counts as OPENED.
+        badge = " &middot; universal link" if is_universal_link(e) else ""
+        return f"<div class='meta'>verified {html.escape(e['on'])}{badge}</div>"
 
     def wanted_meta(_):
         return "<div class='meta stale'>candidate &mdash; tried and failed</div>"

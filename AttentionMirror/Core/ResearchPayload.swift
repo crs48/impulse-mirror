@@ -79,6 +79,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case chatgpt
     case claude
     case deepseek
+    case grok
     // News & reading
     case substack
     case medium

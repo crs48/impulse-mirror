@@ -530,7 +530,7 @@ struct QuickReflectionView: View {
             finish()
             return
         }
-        openURL(url) { opened in
+        launch(url) { opened in
             guard opened else {
                 // The app is on the device's side of this record: `app:` is
                 // written to the local ledger only, never transmitted.
@@ -543,6 +543,27 @@ struct QuickReflectionView: View {
                 return
             }
             finish()
+        }
+    }
+
+    /// One launcher, two kinds of claim. A custom scheme goes through the
+    /// ordinary `openURL`. An `https` entry is a **universal link** (0061 late
+    /// addition, 2026-08-06: Grok ships no scheme at all — its IPA declares
+    /// only an associated domain), and those must go through
+    /// `.universalLinksOnly`: a plain open of `https://grok.com` with the app
+    /// missing would bounce to Safari and report *success*, which both
+    /// strands the user on a website they did not ask for and silences the
+    /// `targetOpenFailed` hook. With the option set, iOS opens the URL only by
+    /// handing it to the installed app that claims the domain; otherwise the
+    /// completion is `false` and the failure path above runs, same as a dead
+    /// scheme.
+    private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
+        guard url.scheme == "https" || url.scheme == "http" else {
+            openURL(url) { completion($0) }
+            return
+        }
+        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
+            completion($0)
         }
     }
 

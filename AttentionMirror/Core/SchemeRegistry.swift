@@ -176,6 +176,11 @@ enum SchemeRegistry {
         Entry(name: "ChatGPT", scheme: "chatgpt://", verifiedOn: "2026-08-05", symbol: "sparkles", category: .ai),
         Entry(name: "Claude", scheme: "claude://", verifiedOn: "2026-08-05", symbol: "sparkle", category: .ai),
         Entry(name: "DeepSeek", scheme: "deepseek://", verifiedOn: "2026-08-05", symbol: "magnifyingglass.circle", category: .ai),
+        // Universal link, not a scheme: the IPA (ai.x.GrokApp) declares no
+        // CFBundleURLSchemes, only an associated domain. The reflection view
+        // opens https entries with `.universalLinksOnly`, so a missing app
+        // fails into the same "we couldn't open" path as a dead scheme.
+        Entry(name: "Grok", scheme: "https://grok.com", verifiedOn: "2026-08-06", symbol: "atom", category: .ai),
         // News & reading
         Entry(name: "Substack", scheme: "substack://", verifiedOn: "2026-08-05", symbol: "envelope.open", category: .news),
         Entry(name: "Medium", scheme: "medium://", verifiedOn: "2026-08-05", symbol: "text.justify.left", category: .news),
@@ -305,7 +310,6 @@ enum SchemeRegistry {
     //
     // AI & chat
     //   Gemini                     tried: gemini://
-    //   Grok                       tried: grok://
     //   Perplexity                 tried: perplexity://
     //   Copilot                    tried: ms-copilot://
     //   Meta AI                    tried: metaai://

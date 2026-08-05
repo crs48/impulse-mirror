@@ -29,7 +29,7 @@ export const APP_CODES = [
   "whatsapp", "messenger", "telegram", "discord", "slack", "imessage",
   "signal", "viber", "teams", "wechat", "groupme", "gmail", "outlook",
   "spark", "protonmail", "yahoomail", "applemail", "superhuman", "hey",
-  "chatgpt", "claude", "deepseek", "substack", "medium", "applebooks",
+  "chatgpt", "claude", "deepseek", "grok", "substack", "medium", "applebooks",
   "nyt", "flipboard", "feedly", "kindle", "wikipedia", "googlenews", "cnn",
   "bloomberg", "aljazeera", "skynews", "smartnews", "newsbreak",
   "clashofclans", "roblox", "candycrushsaga", "royalmatch", "monopolygo",
