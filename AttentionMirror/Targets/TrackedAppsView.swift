@@ -48,12 +48,13 @@ struct TrackedAppsView: View {
     private static let indexWidth: CGFloat = 22
 
     var body: some View {
+        // Hoisted above the ZStack so the scroll and the rail share one
+        // evaluation. `groups` sorts and buckets all 220 rows; asking for it
+        // in both places walked the catalog twice per keystroke.
+        let sections = groups
         ScrollViewReader { proxy in
             ZStack(alignment: .trailing) {
                 ScrollView {
-                    // One evaluation per render: `groups` walks the whole
-                    // catalog, and the body used to ask for it twice.
-                    let sections = groups
                     // Headers scroll rather than pin. Pinning needs an opaque
                     // background to stop rows showing through the sticky strip,
                     // and that strip then sits directly under a *translucent*
@@ -107,7 +108,7 @@ struct TrackedAppsView: View {
                 // an A-Z rail over three rows is furniture pretending to be a
                 // control.
                 if showsIndex {
-                    SectionIndexBar(letters: groups.map(\.title)) { letter in
+                    SectionIndexBar(letters: sections.map(\.title)) { letter in
                         proxy.scrollTo(letter, anchor: .top)
                     }
                     .padding(.trailing, 2)

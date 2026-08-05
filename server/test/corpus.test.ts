@@ -111,6 +111,37 @@ describe("payload schema", () => {
     }).success).toBe(false);
   });
 
+  /// The database enforces the same closed vocabularies as the zod schema, via
+  /// CHECK constraints in the migrations. Those are SQL and cannot be executed
+  /// here, but they CAN be read: the constraint text is the contract, and a
+  /// code in APP_CODES that the newest constraint does not list would be
+  /// rejected on insert. That is exactly what happened when the catalog grew
+  /// from 33 to 221 and the constraint was left at 33.
+  it("has a CHECK constraint covering every app and category code", async () => {
+    const fs = await import("node:fs/promises");
+    const dir = new URL("../drizzle/", import.meta.url);
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+    const sql = (
+      await Promise.all(files.map((f) => fs.readFile(new URL(f, dir), "utf8")))
+    ).join("\n");
+
+    // The last definition of each constraint is the one in force.
+    const lastBlock = (name: string) => {
+      const parts = sql.split(`ADD CONSTRAINT "${name}" CHECK`);
+      return parts.length > 1 ? parts[parts.length - 1] : "";
+    };
+    const appBlock = lastBlock("cells_app_closed");
+    for (const code of APP_CODES) {
+      expect(appBlock, `app_code '${code}' is not in the CHECK constraint`)
+        .toContain(`'${code}'`);
+    }
+    const catBlock = lastBlock("cells_category_closed");
+    for (const code of CATEGORY_CODES) {
+      expect(catBlock, `category_code '${code}' is not in the CHECK constraint`)
+        .toContain(`'${code}'`);
+    }
+  });
+
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
     // the two drifting apart. 221 SchemeRegistry apps + `other` (0061; was 33).

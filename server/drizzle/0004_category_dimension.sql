@@ -64,3 +64,58 @@ HAVING COUNT(DISTINCT c.contribution_id) >= 50
 	AND COUNT(DISTINCT b.week) >= 4;
 --> statement-breakpoint
 GRANT SELECT ON "publishable_category_by_hour" TO am_corpus;
+--> statement-breakpoint
+
+-- The closed-vocabulary CHECK on app_code still listed the ORIGINAL 33 codes.
+-- Neither 0003 nor the rest of this migration touched it, so every code the
+-- catalog gained in 0061 -- chatgpt, duolingo, every game, every news outlet --
+-- would have been rejected on insert, and the expansion would have failed at
+-- ingest rather than anywhere visible. Rebuilt from the current vocabulary.
+--
+-- NULL passes a CHECK (the IN yields NULL, and a CHECK only fails on FALSE),
+-- which is what lets a bucketed cell carry no app at all.
+ALTER TABLE "cells" DROP CONSTRAINT IF EXISTS "cells_app_closed";
+--> statement-breakpoint
+ALTER TABLE "cells" ADD CONSTRAINT "cells_app_closed" CHECK ("cells"."app_code" IN (
+	'instagram','tiktok','x','reddit','facebook','threads','snapchat',
+	'pinterest','linkedin','tumblr','bereal','nextdoor','quora','rednote',
+	'bluesky','mastodon','youtube','netflix','twitch','disney','hulu','vimeo',
+	'appletv','primevideo','max','crunchyroll','plex','peacock','paramount',
+	'kick','tubi','spotify','applemusic','soundcloud','audible','overcast',
+	'tidal','pandora','youtubemusic','pocketcasts','amazonmusic','whatsapp',
+	'messenger','telegram','discord','slack','imessage','signal','viber',
+	'teams','wechat','line','kakaotalk','groupme','gmail','outlook','spark',
+	'protonmail','yahoomail','fastmail','applemail','superhuman','hey',
+	'chatgpt','claude','gemini','grok','perplexity','copilot','deepseek',
+	'metaai','characterai','replika','applenews','substack','medium','pocket',
+	'applebooks','nyt','bbcnews','flipboard','feedly','kindle','wikipedia',
+	'washingtonpost','theguardian','libby','googlenews','cnn','reuters',
+	'apnews','bloomberg','wsj','financialtimes','npr','aljazeera','skynews',
+	'groundnews','smartnews','newsbreak','foxnews','newsmax','msnbc',
+	'politico','thehill','clashofclans','wordswithfriends','roblox',
+	'minecraft','candycrushsaga','royalmatch','monopolygo','coinmaster',
+	'gardenscapes','homescapes','toonblast','township','hayday','clashroyale',
+	'brawlstars','pokémongo','genshinimpact','honkaistarrail','marvelsnap',
+	'dicedreams','solitairegrandharvest','bingoblitz','8ballpool','chesscom',
+	'nytgames','subwaysurfers','fortnite','callofdutymobile','pubgmobile',
+	'freefire','amongus','amazon','ebay','temu','shein','walmart','etsy',
+	'target','aliexpress','poshmark','depop','vinted','mercari','stockx',
+	'asos','zara','hm','bestbuy','costco','wayfair','sephora','venmo','paypal',
+	'cashapp','coinbase','robinhood','revolut','binance','cryptocom','webull',
+	'etrade','fidelity','monzo','espn','nba','nfl','theathletic',
+	'bleacherreport','sofascore','fotmob','thescore','draftkings','fanduel',
+	'bet365','stake','betmgm','caesars','espnbet','fanatics','prizepicks',
+	'underdog','sleeper','polymarket','kalshi','tinder','hinge','bumble',
+	'grindr','okcupid','match','feeld','raya','coffeemeetsbagel','happn',
+	'scruff','duolingo','strava','myfitnesspal','applefitness','finch',
+	'doordash','ubereats','deliveroo','instacart','justeat','grubhub',
+	'postmates','seamless','wolt','zomato','swiggy','starbucks','zillow',
+	'redfin','rightmove','autotrader','other'));
+--> statement-breakpoint
+
+-- The category is a closed vocabulary too, and the database should say so
+-- rather than trusting the client's zod schema to be the only gate.
+ALTER TABLE "cells" ADD CONSTRAINT "cells_category_closed" CHECK ("cells"."category_code" IN (
+	'social','video','music','messaging','mail','ai','news','games','shopping',
+	'finance','sports','gambling','dating','habit','delivery','browsing',
+	'other'));
