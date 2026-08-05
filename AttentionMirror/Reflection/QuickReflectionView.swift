@@ -184,7 +184,11 @@ struct QuickReflectionView: View {
     /// would actually worry about at this moment. The mirror link above it and
     /// the header's close button remain the ways out; nothing traps anyone here.
     private var openFailedNote: some View {
-        Text("We couldn't open \(target.displayName). Your reflection is saved.")
+        // "Your reflection is saved" only when there is one: on a wordless
+        // skip the reassurance would be about something that does not exist.
+        Text(loggedReach?.reflection == nil
+             ? "We couldn't open \(target.displayName)."
+             : "We couldn't open \(target.displayName). Your reflection is saved.")
             .font(.amBody)
             .foregroundStyle(Tokens.textSecondary)
             .multilineTextAlignment(.center)
@@ -539,7 +543,19 @@ struct QuickReflectionView: View {
                 // Deliberately NOT finish(). Dismissing after a failed open
                 // drops the user somewhere with no explanation, which is the
                 // confusion this whole path exists to fix.
-                openFailed = true
+                //
+                // And deliberately landing on the confirmation screen: the
+                // failure note renders in ITS primary slot, so from "Skip &
+                // Open" — where the user is still on the entry screen, which
+                // has no slot for it — a failed open used to visibly do
+                // nothing at all (found by 0061's device check, 2026-08-06).
+                // Routing to the confirmation is one failure UI for both
+                // paths, with the mirror link and the close button as exits.
+                reachCountToday = countReachesToday()
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                    saved = true
+                    openFailed = true
+                }
                 return
             }
             finish()

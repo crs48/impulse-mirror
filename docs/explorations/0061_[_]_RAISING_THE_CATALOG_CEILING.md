@@ -1362,11 +1362,16 @@ Three things fall out of it:
 
 ## Validation Checklist
 
-- [ ] A tracked app with a working scheme opens, and logs nothing
-- [ ] A tracked app with a deliberately broken scheme: the intercept STAYS
+- [x] A tracked app with a working scheme opens, and logs nothing
+      (2026-08-06, plus Grok over a universal link)
+- [x] A tracked app with a deliberately broken scheme: the intercept STAYS
       OPEN, shows "We couldn't open X", the reach is still recorded, the words
       are still saved, and exactly one `target.open_failed` row appears
-- [ ] The same from "Skip & Open", where there is no confirmation screen behind
+      (2026-08-06, via a temporary bogus scheme on Reddit)
+- [x] The same from "Skip & Open", where there is no confirmation screen behind
+      (2026-08-06 — this check caught a real bug: the failure note only
+      rendered on the confirmation screen, so a skip-tap on a dead scheme
+      visibly did nothing. A failed open now routes to the confirmation.)
 - [x] That row names the app (if the `AppCode` decision was yes) and carries
       no free-form string
 - [x] `grep -rn "canOpenURL" AttentionMirror/` stays empty after the
