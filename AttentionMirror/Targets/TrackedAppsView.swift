@@ -152,7 +152,10 @@ struct TrackedAppsView: View {
     /// call, later) and the existing status chip; only the container changed.
     private func appRow(_ row: Row) -> some View {
         HStack(spacing: Tokens.Space.m) {
-            Image(systemName: row.symbol)
+            // Resolved here, not in `rows`: this runs for the rows actually
+            // drawn, where building the Row list runs for all 220.
+            Image(systemName: SchemeRegistry.displaySymbol(row.symbol,
+                                                           fallback: row.fallbackSymbol))
                 .font(.title3)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
@@ -219,10 +222,19 @@ struct TrackedAppsView: View {
         /// use a UUID instead.
         let id: String
         let name: String
+        /// The **authored** symbol, not the resolved one. Resolution is a
+        /// display concern (`SchemeRegistry.displaySymbol`) and depends on the
+        /// running OS; persisting its result would freeze a degraded icon into
+        /// the target forever, on a phone that may later be updated.
         let symbol: String
+        let fallbackSymbol: String
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
+
+        /// A grandfathered target's symbol was chosen by the user in a form
+        /// that no longer exists, so there is no category to fall back to.
+        static let grandfatheredFallback = "app"
     }
 
     private var rows: [Row] {
@@ -238,7 +250,8 @@ struct TrackedAppsView: View {
             seen.insert(scheme)
             let t = byScheme[scheme]
             result.append(Row(id: entry.name, name: entry.name,
-                              symbol: SchemeRegistry.symbol(for: entry),
+                              symbol: entry.symbol,
+                              fallbackSymbol: entry.category.fallbackSymbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
@@ -253,6 +266,7 @@ struct TrackedAppsView: View {
         for t in targets where !seen.contains(t.urlScheme) {
             result.append(Row(id: t.id.uuidString,
                               name: t.displayName, symbol: t.sfSymbol,
+                              fallbackSymbol: Row.grandfatheredFallback,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }
         return result

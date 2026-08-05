@@ -61,7 +61,7 @@ enum SchemeRegistry {
         }
 
         /// Used only when an app's own symbol is unavailable on this OS
-        /// version — see `SchemeRegistry.symbol(for:)`.
+        /// version — see `SchemeRegistry.displaySymbol(_:fallback:)`.
         var fallbackSymbol: String {
             switch self {
             case .social:     return "bubble.left.and.bubble.right"
@@ -406,32 +406,43 @@ enum SchemeRegistry {
     /// this OS version (0061). SF Symbol names are strings, so an unavailable
     /// one fails silently at render time — this turns that into a visible,
     /// sensible glyph instead of a hole in the list.
-    static func symbol(for entry: Entry) -> String {
-        resolvedSymbols[entry.name] ?? entry.symbol
+    /// Display resolution for one symbol name, memoized.
+    ///
+    /// Whether a name renders depends on the OS the app is *running* on, not
+    /// the SDK it was built against, so this has to stay a runtime check — the
+    /// floor is iOS 17 and the catalog is authored against a much later SDK.
+    /// What changed (2026-08-05) is **when** it runs.
+    ///
+    /// It used to run for the whole catalog at once, in a lazy static built on
+    /// the add screen's first body evaluation — 144 `UIImage(systemName:)`
+    /// calls to answer a question about the dozen rows on screen. Laying out
+    /// the real screen, that cost a median **322ms on its first presentation
+    /// against 191ms** once resolution moved here; presenting it again is
+    /// unchanged either way. That is the shape the screen was reported with:
+    /// slow the first time, fine afterwards.
+    ///
+    /// Beware measuring this in isolation. Both micro-benchmarks that looked
+    /// conclusive were artefacts — the first `UIImage(systemName:)` in a
+    /// process pays a warm-up that swamps the rest, and XCTest runs a class's
+    /// tests alphabetically, so an earlier test had already resolved every
+    /// name. Only the A/B on the whole screen survived scrutiny; see
+    /// `AddScreenRenderTests`.
+    ///
+    /// Caching is correct rather than merely faster because the answer cannot
+    /// change while the process runs.
+    @MainActor
+    static func displaySymbol(_ name: String, fallback: String) -> String {
+        if let hit = displayCache[name] { return hit }
+        #if canImport(UIKit)
+        let resolved = UIImage(systemName: name) == nil ? fallback : name
+        #else
+        let resolved = name
+        #endif
+        displayCache[name] = resolved
+        return resolved
     }
 
-    /// Resolved once, for the whole catalog, on first use.
-    ///
-    /// `UIImage(systemName:)` is not cheap: resolving every row cost **65ms**
-    /// per pass over the catalog, against 0.08ms to read the stored string —
-    /// and the picker resolved every row on every body evaluation, so that was
-    /// 65ms to open the screen and 65ms again on each keystroke while
-    /// searching. Whether a symbol exists cannot change while the process is
-    /// running, which is what makes caching it correct rather than merely
-    /// faster. Measured by `CatalogPerformanceTests`.
-    private static let resolvedSymbols: [String: String] = {
-        var out: [String: String] = [:]
-        out.reserveCapacity(known.count)
-        for entry in known {
-            #if canImport(UIKit)
-            out[entry.name] = UIImage(systemName: entry.symbol) == nil
-                ? entry.category.fallbackSymbol : entry.symbol
-            #else
-            out[entry.name] = entry.symbol
-            #endif
-        }
-        return out
-    }()
+    @MainActor private static var displayCache: [String: String] = [:]
 
     /// Normalize a scheme like "myapp" → "myapp://".
     static func normalize(_ raw: String) -> String {

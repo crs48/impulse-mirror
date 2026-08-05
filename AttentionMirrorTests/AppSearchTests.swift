@@ -74,14 +74,37 @@ final class CatalogSymbolTests: XCTestCase {
     /// Names are validated against the SDK at authoring time, but availability
     /// floors are not machine-checkable offline. This proves the net works:
     /// whatever the OS version, resolution yields something renderable.
+    ///
+    /// Note this can only fail on a runtime where a symbol is genuinely
+    /// missing — on a current simulator every catalog name resolves and the
+    /// fallback branch is never taken. The assertion below is the guard on the
+    /// *net*; `testEveryCatalogSymbolResolvesUnfallenBack` is the guard on the
+    /// authored names themselves.
     @MainActor
     func testASymbolAlwaysResolvesToSomethingRenderable() throws {
         #if canImport(UIKit)
         for entry in SchemeRegistry.known {
-            let name = SchemeRegistry.symbol(for: entry)
+            let name = SchemeRegistry.displaySymbol(entry.symbol,
+                                                    fallback: entry.category.fallbackSymbol)
             XCTAssertNotNil(UIImage(systemName: name),
                             "\(entry.name) resolved to an unrenderable symbol: \(name)")
         }
+        #endif
+    }
+
+    /// The authored name, before the net catches anything. A symbol that has
+    /// been renamed or removed still *renders* — as its category's fallback —
+    /// so the test above stays green while the catalog quietly loses its
+    /// hand-picked iconography. This is what notices.
+    @MainActor
+    func testEveryCatalogSymbolResolvesUnfallenBack() throws {
+        #if canImport(UIKit)
+        let fallenBack = SchemeRegistry.known.filter {
+            UIImage(systemName: $0.symbol) == nil
+        }
+        XCTAssertTrue(fallenBack.isEmpty,
+                      "authored symbols no longer in SF Symbols: "
+                      + fallenBack.map { "\($0.name) (\($0.symbol))" }.joined(separator: ", "))
         #endif
     }
 
@@ -92,6 +115,10 @@ final class CatalogSymbolTests: XCTestCase {
             XCTAssertNotNil(UIImage(systemName: category.fallbackSymbol),
                             "\(category) has an unrenderable fallback")
         }
+        // The grandfathered rows have no category, so their fallback is
+        // hard-coded and needs the same guarantee.
+        XCTAssertNotNil(UIImage(systemName: "app"),
+                        "the grandfathered fallback is unrenderable")
         #endif
     }
 }
