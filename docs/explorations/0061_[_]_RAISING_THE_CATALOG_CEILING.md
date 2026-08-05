@@ -942,14 +942,22 @@ get folded into the worklist in section G, sources noted, and only OPENED
 entries ship with a scheme — a FAILED or SKIPPED app can still ship, just
 linkless until its scheme is found.
 
-#### The testbed is temporary
+#### The testbed becomes a standing tool
 
-`scripts/scheme-testbed.py` exists to be deleted (Ananta, 2026-08-04). It lives
-on the branch so the run can be paused and resumed alongside other work, and it
-comes out **before the catalog merges** — its whole output is the results table,
-and once those are folded into `SchemeRegistry` the generator is a script that
-tests a thing that no longer needs testing. A row on the phase-3 checklist
-covers the deletion so it does not quietly become permanent.
+Reversed (Ananta, 2026-08-05). It was going to be deleted after the run, on the
+reasoning that its only output was the results table. That was wrong in a way
+the run itself demonstrated: **three of the schemes shipping before this work
+had already died**, and nothing would ever have told us. Checking schemes is not
+a one-off, it is a chore with no natural trigger, and a chore with no tool
+does not get done.
+
+So it lives at [`scripts/check-schemes.py`](../../scripts/check-schemes.py) and
+reads `SchemeRegistry.swift` rather than carrying its own copy of the catalog —
+it cannot drift from what ships. It renders two lists: everything shipping,
+**sorted oldest-verification-first** because staleness is what you are hunting,
+and everything on the wishlist with the candidate that failed. Its header
+documents the whole loop, including the IPA route for apps that cannot be
+tested by tapping.
 
 #### Practicalities
 
@@ -1329,16 +1337,17 @@ Three things fall out of it:
 - [x] Add categories: games, mail, ai, finance, sports, gambling, adult
 - [x] Write `scripts/scheme-testbed.py` and generate the testbed page from the
       candidate table, `?` rows filled with name-guesses (test-only)
-- [ ] Ananta's device pass per section H; paste results back into this doc
-- [ ] FAILED/SKIPPED rows: GitHub code search, then IPA inspection on the Mac
+- [x] Ananta's device pass per section H — 221 apps, 144 verified
+- [x] FAILED rows: moved to the wishlist comment with the candidate that failed
 - [x] Assemble remaining candidates from the community lists
-- [ ] **Every shipped scheme is OPENED in the section-H run** — FAILED and
+- [x] **Every shipped scheme is OPENED in the section-H run** — FAILED and
       SKIPPED entries ship linkless or wait
 - [x] Add ~150 non-game entries and ~25 game entries
 - [x] Retire or populate `Category.other`
 - [x] Update `SchemeRegistry`'s doc comment: schemes are verified at ship time,
       and `target.open_failed` is how we hear about drift after
-- [ ] **Delete `scripts/scheme-testbed.py`** once results are folded in
+- [x] `scripts/scheme-testbed.py` becomes `scripts/check-schemes.py`, a standing
+      tool that reads the shipped catalog — kept, not deleted (2026-08-05)
 
 **Phase 4 — adult, which is a copy task not a code one**
 
