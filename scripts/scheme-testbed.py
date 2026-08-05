@@ -353,6 +353,14 @@ right to correct any row</b> (cycles ✅ ❌ — blank).</p>
 
 {body}
 
+<div id="out" style="display:none">
+  <p class="lede">Select all and copy, then paste it back.</p>
+  <textarea id="outbox" readonly rows="8"
+    style="width:100%;font:12px ui-monospace,Menlo,monospace;padding:10px;
+           border-radius:12px;border:1px solid var(--rule);background:var(--card);
+           color:var(--ink);-webkit-user-select:all;user-select:all"></textarea>
+</div>
+
 <div class="bar">
   <span class="count" id="count"></span>
   <button class="ghost" onclick="reset()">Reset</button>
@@ -428,6 +436,11 @@ function render() {{
   document.getElementById('count').textContent = done + ' / ' + total + ' checked';
 }}
 
+// Copying is three attempts deep on purpose. `navigator.clipboard` does not
+// exist outside a secure context, and this page is served over plain HTTP on
+// the LAN — so on the phone the property is UNDEFINED and calling it throws a
+// TypeError synchronously, before any promise exists for a .catch to catch.
+// That is a button that does nothing at all, which is how this was found.
 function copyOut() {{
   const lines = [];
   document.querySelectorAll('[data-app]').forEach(el => {{
@@ -435,9 +448,40 @@ function copyOut() {{
     lines.push(n + ': ' + (results[n] || 'UNTESTED'));
   }});
   const text = lines.join('\\n');
-  navigator.clipboard.writeText(text)
-    .then(() => alert('Copied ' + lines.length + ' results. Paste them back.'))
-    .catch(() => prompt('Copy this:', text));
+  const done = () => alert('Copied ' + lines.length + ' results. Paste them back.');
+
+  // 1. The modern API, when the page happens to be served securely.
+  if (navigator.clipboard && window.isSecureContext) {{
+    navigator.clipboard.writeText(text).then(done).catch(() => reveal(text));
+    return;
+  }}
+  // 2. The legacy path, which works over HTTP inside a user gesture.
+  try {{
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);   // iOS ignores select() alone
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) {{ done(); return; }}
+  }} catch (e) {{ /* fall through */ }}
+  // 3. Always-works escape hatch: show it, pre-selected, and let the user copy.
+  reveal(text);
+}}
+
+/// The fallback that cannot fail: the text on screen, selected, with the
+/// keyboard suppressed so the selection survives the tap.
+function reveal(text) {{
+  document.getElementById('out').style.display = 'block';
+  const box = document.getElementById('outbox');
+  box.value = text;
+  box.focus();
+  box.setSelectionRange(0, text.length);
+  box.scrollIntoView({{ block: 'center' }});
 }}
 
 function reset() {{
