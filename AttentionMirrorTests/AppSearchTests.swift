@@ -242,17 +242,41 @@ final class SchemeVerificationTests: XCTestCase {
         }
     }
 
-    /// A schemeless entry is fully functional apart from the shortcut, so this
-    /// asserts the thing that makes shipping 85 of them acceptable.
+    /// Nothing ships schemeless (Ananta, 2026-08-05). An entry is a promise
+    /// that tapping "Open" opens something; an app whose scheme nobody has
+    /// found is a line in the wishlist comment, not a row in the picker.
     @MainActor
-    func testASchemelessEntryIsStillATrackableApp() {
-        let schemeless = SchemeRegistry.known.filter { $0.scheme.isEmpty }
-        XCTAssertFalse(schemeless.isEmpty, "the fixture for this test has gone stale")
-        for entry in schemeless {
-            XCTAssertFalse(entry.name.isEmpty)
-            XCTAssertFalse(entry.symbol.isEmpty)
-            XCTAssertNotEqual(AppCode(displayName: entry.name), .other,
-                              "\(entry.name) would vanish from the corpus")
+    func testNothingShipsWithoutAScheme() {
+        let schemeless = SchemeRegistry.known.filter { $0.scheme.isEmpty }.map(\.name)
+        XCTAssertTrue(schemeless.isEmpty,
+                      "these would ship an Open button that opens nothing: \(schemeless)")
+    }
+
+    /// The wishlist is prose, so nothing enforces it — except this, which
+    /// catches the one mistake that matters: promoting an app out of the
+    /// comment without giving it an entry, or shipping one still listed as
+    /// wanted.
+    @MainActor
+    func testNoAppIsBothShippedAndOnTheWishlist() throws {
+        let source = try String(contentsOfFile: #filePath
+            .replacingOccurrences(of: "AttentionMirrorTests/AppSearchTests.swift",
+                                  with: "AttentionMirror/Core/SchemeRegistry.swift"),
+            encoding: .utf8)
+        // Split on "tried:", not on whitespace: the names are padded, and a
+        // first-word comparison collides "Amazon Music" with Amazon and
+        // "Pocket Casts" with Pocket.
+        let wanted = source
+            .split(separator: "\n")
+            .filter { $0.hasPrefix("    //   ") && $0.contains("tried:") }
+            .compactMap { line -> String? in
+                line.dropFirst(9).components(separatedBy: "tried:").first?
+                    .trimmingCharacters(in: .whitespaces)
+            }
+        XCTAssertFalse(wanted.isEmpty, "the wishlist parser has drifted from the format")
+        let shipped = Set(SchemeRegistry.known.map(\.name))
+        for name in wanted {
+            XCTAssertFalse(shipped.contains(name),
+                           "\(name) is both shipped and listed as wanted")
         }
     }
 }

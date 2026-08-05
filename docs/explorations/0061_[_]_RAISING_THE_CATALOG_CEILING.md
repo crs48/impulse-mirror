@@ -774,6 +774,21 @@ mechanism that would ever have told us. That is what a catalog with no
 verification dates looks like after a year, and it is why `Entry.verifiedOn`
 now exists: "we checked" is worthless without "when".
 
+**Nothing ships schemeless (Ananta, 2026-08-05).** The 77 unconfirmed apps
+became a commented wishlist inside `SchemeRegistry`, each with the candidate
+that was tried and failed so nobody spends the same guess twice. The reasoning
+is that a catalog entry is a promise that tapping "Open" opens something, and
+an entry with no scheme quietly is not — better an app you cannot yet track
+than a button that does nothing. Promoting one is a three-line change: find the
+real scheme, confirm it on device, move the line up with a date on it.
+
+The vocabularies shrank with it, to 144 codes plus `other`. That is not
+cosmetic: a code for an off-catalog app cannot be emitted by a tracked target,
+but it *can* be emitted by a grandfathered one sharing the name — and if the
+name is a news or dating app that bypasses bucketing entirely, since bucketing
+keys off a category an off-catalog app does not have. The bucketing test caught
+exactly this with Newsmax.
+
 Whole categories came back empty, which is information rather than failure.
 Every gambling app except Sleeper, Polymarket and Kalshi. Most of the AI apps
 except ChatGPT, Claude and DeepSeek. Most partisan news. Those are apps whose

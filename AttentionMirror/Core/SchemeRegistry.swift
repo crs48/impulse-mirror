@@ -87,9 +87,9 @@ enum SchemeRegistry {
     struct Entry: Identifiable, Hashable {
         var id: String { scheme.isEmpty ? name : scheme }
         let name: String
-        /// The custom scheme, or empty. Empty is a normal state, not a gap: an
-        /// app whose scheme has not been confirmed still tracks, charts, and
-        /// appears in the weekly review — only the "Open" shortcut is missing.
+        /// The custom scheme. Never empty: an app whose scheme nobody has
+        /// confirmed is not an entry, it is a line in the wishlist below.
+        /// A catalog entry is a promise that tapping "Open" opens something.
         let scheme: String
         /// The date this scheme was last seen to actually open its app on a
         /// device, or empty if it never has been.
@@ -136,11 +136,9 @@ enum SchemeRegistry {
         Entry(name: "Vimeo", scheme: "vimeo://", verifiedOn: "2026-08-05", symbol: "video", category: .video),
         Entry(name: "Apple TV", scheme: "videos://", verifiedOn: "2026-08-05", symbol: "appletv", category: .video),
         Entry(name: "Prime Video", scheme: "aiv://", verifiedOn: "2026-08-05", symbol: "play.tv", category: .video),
-        Entry(name: "Max", scheme: "", verifiedOn: "", symbol: "rectangle.stack.badge.play", category: .video),
         Entry(name: "Crunchyroll", scheme: "crunchyroll://", verifiedOn: "2026-08-05", symbol: "popcorn", category: .video),
         Entry(name: "Plex", scheme: "plex://", verifiedOn: "2026-08-05", symbol: "server.rack", category: .video),
         Entry(name: "Peacock", scheme: "peacock://", verifiedOn: "2026-08-05", symbol: "play.circle", category: .video),
-        Entry(name: "Paramount+", scheme: "", verifiedOn: "", symbol: "mountain.2", category: .video),
         Entry(name: "Kick", scheme: "kick://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.left.and.right", category: .video),
         Entry(name: "Tubi", scheme: "tubitv://", verifiedOn: "2026-08-05", symbol: "play.rectangle.on.rectangle", category: .video),
         // Music & audio
@@ -153,7 +151,6 @@ enum SchemeRegistry {
         Entry(name: "Pandora", scheme: "pandora://", verifiedOn: "2026-08-05", symbol: "radio", category: .music),
         Entry(name: "YouTube Music", scheme: "youtubemusic://", verifiedOn: "2026-08-05", symbol: "music.note.tv", category: .music),
         Entry(name: "Pocket Casts", scheme: "pktc://", verifiedOn: "2026-08-05", symbol: "antenna.radiowaves.left.and.right", category: .music),
-        Entry(name: "Amazon Music", scheme: "", verifiedOn: "", symbol: "music.quarternote.3", category: .music),
         // Messaging
         Entry(name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging),
         Entry(name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging),
@@ -165,8 +162,6 @@ enum SchemeRegistry {
         Entry(name: "Viber", scheme: "viber://", verifiedOn: "2026-08-05", symbol: "phone.circle", category: .messaging),
         Entry(name: "Teams", scheme: "msteams://", verifiedOn: "2026-08-05", symbol: "person.3", category: .messaging),
         Entry(name: "WeChat", scheme: "weixin://", verifiedOn: "2026-08-05", symbol: "message.circle", category: .messaging),
-        Entry(name: "LINE", scheme: "", verifiedOn: "", symbol: "text.bubble", category: .messaging),
-        Entry(name: "KakaoTalk", scheme: "", verifiedOn: "", symbol: "bubble.right", category: .messaging),
         Entry(name: "GroupMe", scheme: "groupme://", verifiedOn: "2026-08-05", symbol: "person.2.circle", category: .messaging),
         // Mail
         Entry(name: "Gmail", scheme: "googlegmail://", verifiedOn: "2026-08-05", symbol: "envelope", category: .mail),
@@ -174,64 +169,36 @@ enum SchemeRegistry {
         Entry(name: "Spark", scheme: "readdle-spark://", verifiedOn: "2026-08-05", symbol: "tray.2", category: .mail),
         Entry(name: "Proton Mail", scheme: "protonmail://", verifiedOn: "2026-08-05", symbol: "envelope.circle.fill", category: .mail),
         Entry(name: "Yahoo Mail", scheme: "ymail://", verifiedOn: "2026-08-05", symbol: "envelope.open.fill", category: .mail),
-        Entry(name: "Fastmail", scheme: "", verifiedOn: "", symbol: "tray.and.arrow.down", category: .mail),
         Entry(name: "Apple Mail", scheme: "message://", verifiedOn: "2026-08-05", symbol: "envelope.fill", category: .mail),
         Entry(name: "Superhuman", scheme: "superhuman://", verifiedOn: "2026-08-05", symbol: "hare", category: .mail),
         Entry(name: "HEY", scheme: "hey://", verifiedOn: "2026-08-05", symbol: "tray.full", category: .mail),
         // AI & chat
         Entry(name: "ChatGPT", scheme: "chatgpt://", verifiedOn: "2026-08-05", symbol: "sparkles", category: .ai),
         Entry(name: "Claude", scheme: "claude://", verifiedOn: "2026-08-05", symbol: "sparkle", category: .ai),
-        Entry(name: "Gemini", scheme: "", verifiedOn: "", symbol: "wand.and.sparkles", category: .ai),
-        Entry(name: "Grok", scheme: "", verifiedOn: "", symbol: "brain", category: .ai),
-        Entry(name: "Perplexity", scheme: "", verifiedOn: "", symbol: "questionmark.circle", category: .ai),
-        Entry(name: "Copilot", scheme: "", verifiedOn: "", symbol: "cpu", category: .ai),
         Entry(name: "DeepSeek", scheme: "deepseek://", verifiedOn: "2026-08-05", symbol: "magnifyingglass.circle", category: .ai),
-        Entry(name: "Meta AI", scheme: "", verifiedOn: "", symbol: "infinity", category: .ai),
-        Entry(name: "Character.AI", scheme: "", verifiedOn: "", symbol: "theatermasks", category: .ai),
-        Entry(name: "Replika", scheme: "", verifiedOn: "", symbol: "person.wave.2", category: .ai),
         // News & reading
-        Entry(name: "Apple News", scheme: "", verifiedOn: "", symbol: "newspaper", category: .news),
         Entry(name: "Substack", scheme: "substack://", verifiedOn: "2026-08-05", symbol: "envelope.open", category: .news),
         Entry(name: "Medium", scheme: "medium://", verifiedOn: "2026-08-05", symbol: "text.justify.left", category: .news),
-        Entry(name: "Pocket", scheme: "", verifiedOn: "", symbol: "bookmark", category: .news),
         Entry(name: "Apple Books", scheme: "ibooks://", verifiedOn: "2026-08-05", symbol: "book.fill", category: .news),
         Entry(name: "NYT", scheme: "nytimes://", verifiedOn: "2026-08-05", symbol: "newspaper.fill", category: .news),
-        Entry(name: "BBC News", scheme: "", verifiedOn: "", symbol: "globe.europe.africa", category: .news),
         Entry(name: "Flipboard", scheme: "flipboard://", verifiedOn: "2026-08-05", symbol: "square.stack", category: .news),
         Entry(name: "Feedly", scheme: "feedly://", verifiedOn: "2026-08-05", symbol: "list.bullet.rectangle", category: .news),
         Entry(name: "Kindle", scheme: "kindle://", verifiedOn: "2026-08-05", symbol: "book", category: .news),
         Entry(name: "Wikipedia", scheme: "wikipedia://", verifiedOn: "2026-08-05", symbol: "character.book.closed", category: .news),
-        Entry(name: "Washington Post", scheme: "", verifiedOn: "", symbol: "building.columns", category: .news),
-        Entry(name: "The Guardian", scheme: "", verifiedOn: "", symbol: "eye", category: .news),
-        Entry(name: "Libby", scheme: "", verifiedOn: "", symbol: "books.vertical", category: .news),
         Entry(name: "Google News", scheme: "googlenews://", verifiedOn: "2026-08-05", symbol: "doc.richtext", category: .news),
         Entry(name: "CNN", scheme: "cnn://", verifiedOn: "2026-08-05", symbol: "bolt.horizontal.circle", category: .news),
-        Entry(name: "Reuters", scheme: "", verifiedOn: "", symbol: "globe.desk", category: .news),
-        Entry(name: "AP News", scheme: "", verifiedOn: "", symbol: "antenna.radiowaves.left.and.right.circle", category: .news),
         Entry(name: "Bloomberg", scheme: "bloomberg://", verifiedOn: "2026-08-05", symbol: "chart.bar.xaxis", category: .news),
-        Entry(name: "WSJ", scheme: "", verifiedOn: "", symbol: "newspaper.circle.fill", category: .news),
-        Entry(name: "Financial Times", scheme: "", verifiedOn: "", symbol: "chart.line.downtrend.xyaxis", category: .news),
-        Entry(name: "NPR", scheme: "", verifiedOn: "", symbol: "waveform.circle", category: .news),
         Entry(name: "Al Jazeera", scheme: "aljazeera://", verifiedOn: "2026-08-05", symbol: "globe.central.south.asia", category: .news),
         Entry(name: "Sky News", scheme: "skynews://", verifiedOn: "2026-08-05", symbol: "cloud.sun", category: .news),
-        Entry(name: "Ground News", scheme: "", verifiedOn: "", symbol: "square.split.2x1", category: .news),
         Entry(name: "SmartNews", scheme: "smartnews://", verifiedOn: "2026-08-05", symbol: "rectangle.3.group", category: .news),
         Entry(name: "News Break", scheme: "newsbreak://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.up.forward", category: .news),
-        Entry(name: "Fox News", scheme: "", verifiedOn: "", symbol: "flag.circle", category: .news),
-        Entry(name: "Newsmax", scheme: "", verifiedOn: "", symbol: "bubble.left.and.exclamationmark.bubble.right", category: .news),
-        Entry(name: "MSNBC", scheme: "", verifiedOn: "", symbol: "chart.bar.doc.horizontal", category: .news),
-        Entry(name: "Politico", scheme: "", verifiedOn: "", symbol: "building.columns.circle", category: .news),
-        Entry(name: "The Hill", scheme: "", verifiedOn: "", symbol: "text.redaction", category: .news),
         // Games
         Entry(name: "Clash of Clans", scheme: "clashofclans://", verifiedOn: "2026-08-05", symbol: "shield.fill", category: .games),
-        Entry(name: "Words with Friends", scheme: "", verifiedOn: "", symbol: "textformat.abc", category: .games),
         Entry(name: "Roblox", scheme: "roblox://", verifiedOn: "2026-08-05", symbol: "cube.fill", category: .games),
-        Entry(name: "Minecraft", scheme: "", verifiedOn: "", symbol: "cube.transparent", category: .games),
         Entry(name: "Candy Crush Saga", scheme: "candycrushsaga://", verifiedOn: "2026-08-05", symbol: "square.grid.3x3.fill", category: .games),
         Entry(name: "Royal Match", scheme: "royalmatch://", verifiedOn: "2026-08-05", symbol: "crown.fill", category: .games),
         Entry(name: "Monopoly Go", scheme: "monopolygo://", verifiedOn: "2026-08-05", symbol: "dollarsign.square", category: .games),
         Entry(name: "Coin Master", scheme: "coinmaster://", verifiedOn: "2026-08-05", symbol: "dollarsign.circle.fill", category: .games),
-        Entry(name: "Gardenscapes", scheme: "", verifiedOn: "", symbol: "leaf.fill", category: .games),
         Entry(name: "Homescapes", scheme: "homescapes://", verifiedOn: "2026-08-05", symbol: "house.fill", category: .games),
         Entry(name: "Toon Blast", scheme: "toonblast://", verifiedOn: "2026-08-05", symbol: "burst.fill", category: .games),
         Entry(name: "Township", scheme: "township://", verifiedOn: "2026-08-05", symbol: "building.2.fill", category: .games),
@@ -239,42 +206,24 @@ enum SchemeRegistry {
         Entry(name: "Clash Royale", scheme: "clashroyale://", verifiedOn: "2026-08-05", symbol: "shield.lefthalf.filled", category: .games),
         Entry(name: "Brawl Stars", scheme: "brawlstars://", verifiedOn: "2026-08-05", symbol: "star.fill", category: .games),
         Entry(name: "Pokémon GO", scheme: "pokemongo://", verifiedOn: "2026-08-05", symbol: "location.circle.fill", category: .games),
-        Entry(name: "Genshin Impact", scheme: "", verifiedOn: "", symbol: "wind", category: .games),
         Entry(name: "Honkai Star Rail", scheme: "honkaistarrail://", verifiedOn: "2026-08-05", symbol: "moon.stars.fill", category: .games),
         Entry(name: "Marvel Snap", scheme: "marvelsnap://", verifiedOn: "2026-08-05", symbol: "bolt.fill", category: .games),
-        Entry(name: "Dice Dreams", scheme: "", verifiedOn: "", symbol: "dice.fill", category: .games),
-        Entry(name: "Solitaire Grand Harvest", scheme: "", verifiedOn: "", symbol: "suit.spade.fill", category: .games),
         Entry(name: "Bingo Blitz", scheme: "bingoblitz://", verifiedOn: "2026-08-05", symbol: "circle.grid.3x3.fill", category: .games),
-        Entry(name: "8 Ball Pool", scheme: "", verifiedOn: "", symbol: "8.circle.fill", category: .games),
-        Entry(name: "Chess.com", scheme: "", verifiedOn: "", symbol: "checkerboard.rectangle", category: .games),
-        Entry(name: "NYT Games", scheme: "", verifiedOn: "", symbol: "puzzlepiece.fill", category: .games),
         Entry(name: "Subway Surfers", scheme: "subwaysurfers://", verifiedOn: "2026-08-05", symbol: "figure.run", category: .games),
-        Entry(name: "Fortnite", scheme: "", verifiedOn: "", symbol: "flag.checkered", category: .games),
-        Entry(name: "Call of Duty Mobile", scheme: "", verifiedOn: "", symbol: "scope", category: .games),
-        Entry(name: "PUBG Mobile", scheme: "", verifiedOn: "", symbol: "binoculars.fill", category: .games),
         Entry(name: "Free Fire", scheme: "freefire://", verifiedOn: "2026-08-05", symbol: "bolt.circle.fill", category: .games),
         Entry(name: "Among Us", scheme: "amongus://", verifiedOn: "2026-08-05", symbol: "person.fill.questionmark", category: .games),
         // Shopping
         Entry(name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping),
         Entry(name: "eBay", scheme: "ebay://", verifiedOn: "2026-08-05", symbol: "tag", category: .shopping),
-        Entry(name: "Temu", scheme: "", verifiedOn: "", symbol: "bag", category: .shopping),
-        Entry(name: "Shein", scheme: "", verifiedOn: "", symbol: "bag.fill", category: .shopping),
         Entry(name: "Walmart", scheme: "walmart://", verifiedOn: "2026-08-05", symbol: "cart.fill", category: .shopping),
         Entry(name: "Etsy", scheme: "etsy://", verifiedOn: "2026-08-05", symbol: "scissors", category: .shopping),
         Entry(name: "Target", scheme: "target://", verifiedOn: "2026-08-05", symbol: "target", category: .shopping),
         Entry(name: "AliExpress", scheme: "aliexpress://", verifiedOn: "2026-08-05", symbol: "shippingbox.fill", category: .shopping),
         Entry(name: "Poshmark", scheme: "poshmark://", verifiedOn: "2026-08-05", symbol: "tshirt", category: .shopping),
         Entry(name: "Depop", scheme: "depop://", verifiedOn: "2026-08-05", symbol: "tshirt.fill", category: .shopping),
-        Entry(name: "Vinted", scheme: "", verifiedOn: "", symbol: "hanger", category: .shopping),
-        Entry(name: "Mercari", scheme: "", verifiedOn: "", symbol: "shippingbox", category: .shopping),
         Entry(name: "StockX", scheme: "stockx://", verifiedOn: "2026-08-05", symbol: "bag.circle", category: .shopping),
-        Entry(name: "ASOS", scheme: "", verifiedOn: "", symbol: "tshirt.circle", category: .shopping),
         Entry(name: "Zara", scheme: "zara://", verifiedOn: "2026-08-05", symbol: "bag.circle.fill", category: .shopping),
-        Entry(name: "H&M", scheme: "", verifiedOn: "", symbol: "tag.circle", category: .shopping),
-        Entry(name: "Best Buy", scheme: "", verifiedOn: "", symbol: "desktopcomputer", category: .shopping),
         Entry(name: "Costco", scheme: "costco://", verifiedOn: "2026-08-05", symbol: "cart.circle", category: .shopping),
-        Entry(name: "Wayfair", scheme: "", verifiedOn: "", symbol: "sofa", category: .shopping),
-        Entry(name: "Sephora", scheme: "", verifiedOn: "", symbol: "paintbrush.pointed", category: .shopping),
         // Finance & trading
         Entry(name: "Venmo", scheme: "venmo://", verifiedOn: "2026-08-05", symbol: "arrow.left.arrow.right.circle", category: .finance),
         Entry(name: "PayPal", scheme: "paypal://", verifiedOn: "2026-08-05", symbol: "creditcard", category: .finance),
@@ -282,32 +231,14 @@ enum SchemeRegistry {
         Entry(name: "Coinbase", scheme: "com.coinbase.consumer://", verifiedOn: "2026-08-05", symbol: "bitcoinsign.circle", category: .finance),
         Entry(name: "Robinhood", scheme: "robinhood://", verifiedOn: "2026-08-05", symbol: "chart.line.uptrend.xyaxis", category: .finance),
         Entry(name: "Revolut", scheme: "revolut://", verifiedOn: "2026-08-05", symbol: "creditcard.circle", category: .finance),
-        Entry(name: "Binance", scheme: "", verifiedOn: "", symbol: "bitcoinsign.square", category: .finance),
-        Entry(name: "Crypto.com", scheme: "", verifiedOn: "", symbol: "bitcoinsign.circle.fill", category: .finance),
-        Entry(name: "Webull", scheme: "", verifiedOn: "", symbol: "chart.bar.fill", category: .finance),
         Entry(name: "E*TRADE", scheme: "etrade://", verifiedOn: "2026-08-05", symbol: "chart.xyaxis.line", category: .finance),
         Entry(name: "Fidelity", scheme: "fidelity://", verifiedOn: "2026-08-05", symbol: "building.columns.fill", category: .finance),
-        Entry(name: "Monzo", scheme: "", verifiedOn: "", symbol: "banknote", category: .finance),
         // Sports
         Entry(name: "ESPN", scheme: "sportscenter://", verifiedOn: "2026-08-05", symbol: "sportscourt", category: .sports),
-        Entry(name: "NBA", scheme: "", verifiedOn: "", symbol: "basketball", category: .sports),
-        Entry(name: "NFL", scheme: "", verifiedOn: "", symbol: "football", category: .sports),
         Entry(name: "The Athletic", scheme: "theathletic://", verifiedOn: "2026-08-05", symbol: "newspaper.circle", category: .sports),
-        Entry(name: "Bleacher Report", scheme: "", verifiedOn: "", symbol: "megaphone", category: .sports),
-        Entry(name: "Sofascore", scheme: "", verifiedOn: "", symbol: "list.number", category: .sports),
         Entry(name: "FotMob", scheme: "fotmob://", verifiedOn: "2026-08-05", symbol: "soccerball", category: .sports),
         Entry(name: "theScore", scheme: "thescore://", verifiedOn: "2026-08-05", symbol: "list.star", category: .sports),
         // Gambling & prediction
-        Entry(name: "DraftKings", scheme: "", verifiedOn: "", symbol: "crown", category: .gambling),
-        Entry(name: "FanDuel", scheme: "", verifiedOn: "", symbol: "flag.2.crossed", category: .gambling),
-        Entry(name: "bet365", scheme: "", verifiedOn: "", symbol: "number.circle", category: .gambling),
-        Entry(name: "Stake", scheme: "", verifiedOn: "", symbol: "dollarsign.arrow.circlepath", category: .gambling),
-        Entry(name: "BetMGM", scheme: "", verifiedOn: "", symbol: "die.face.5", category: .gambling),
-        Entry(name: "Caesars", scheme: "", verifiedOn: "", symbol: "laurel.leading", category: .gambling),
-        Entry(name: "ESPN Bet", scheme: "", verifiedOn: "", symbol: "sportscourt.fill", category: .gambling),
-        Entry(name: "Fanatics", scheme: "", verifiedOn: "", symbol: "megaphone.fill", category: .gambling),
-        Entry(name: "PrizePicks", scheme: "", verifiedOn: "", symbol: "trophy", category: .gambling),
-        Entry(name: "Underdog", scheme: "", verifiedOn: "", symbol: "pawprint", category: .gambling),
         Entry(name: "Sleeper", scheme: "sleeper://", verifiedOn: "2026-08-05", symbol: "moon.zzz", category: .gambling),
         Entry(name: "Polymarket", scheme: "polymarket://", verifiedOn: "2026-08-05", symbol: "chart.pie", category: .gambling),
         Entry(name: "Kalshi", scheme: "kalshi://", verifiedOn: "2026-08-05", symbol: "percent", category: .gambling),
@@ -317,12 +248,8 @@ enum SchemeRegistry {
         Entry(name: "Bumble", scheme: "bumble://", verifiedOn: "2026-08-05", symbol: "heart.circle", category: .dating),
         Entry(name: "Grindr", scheme: "grindr://", verifiedOn: "2026-08-05", symbol: "mappin.circle", category: .dating),
         Entry(name: "OkCupid", scheme: "okcupid://", verifiedOn: "2026-08-05", symbol: "checkmark.circle", category: .dating),
-        Entry(name: "Match", scheme: "", verifiedOn: "", symbol: "flame.circle", category: .dating),
         Entry(name: "Feeld", scheme: "feeld://", verifiedOn: "2026-08-05", symbol: "heart.text.square", category: .dating),
         Entry(name: "Raya", scheme: "raya://", verifiedOn: "2026-08-05", symbol: "star.circle", category: .dating),
-        Entry(name: "Coffee Meets Bagel", scheme: "", verifiedOn: "", symbol: "cup.and.saucer", category: .dating),
-        Entry(name: "Happn", scheme: "", verifiedOn: "", symbol: "figure.walk.circle", category: .dating),
-        Entry(name: "Scruff", scheme: "", verifiedOn: "", symbol: "person.circle.fill", category: .dating),
         // Habit & streak
         Entry(name: "Duolingo", scheme: "duolingo://", verifiedOn: "2026-08-05", symbol: "flame.fill", category: .habit),
         Entry(name: "Strava", scheme: "strava://", verifiedOn: "2026-08-05", symbol: "figure.run.circle", category: .habit),
@@ -335,10 +262,7 @@ enum SchemeRegistry {
         Entry(name: "Deliveroo", scheme: "deliveroo://", verifiedOn: "2026-08-05", symbol: "bicycle", category: .delivery),
         Entry(name: "Instacart", scheme: "instacart://", verifiedOn: "2026-08-05", symbol: "cart.badge.plus", category: .delivery),
         Entry(name: "Just Eat", scheme: "justeat://", verifiedOn: "2026-08-05", symbol: "fork.knife.circle.fill", category: .delivery),
-        Entry(name: "Grubhub", scheme: "", verifiedOn: "", symbol: "takeoutbag.and.cup.and.straw.fill", category: .delivery),
         Entry(name: "Postmates", scheme: "postmates://", verifiedOn: "2026-08-05", symbol: "shippingbox.circle", category: .delivery),
-        Entry(name: "Seamless", scheme: "", verifiedOn: "", symbol: "menucard", category: .delivery),
-        Entry(name: "Wolt", scheme: "", verifiedOn: "", symbol: "bicycle.circle", category: .delivery),
         Entry(name: "Zomato", scheme: "zomato://", verifiedOn: "2026-08-05", symbol: "cup.and.saucer.fill", category: .delivery),
         Entry(name: "Swiggy", scheme: "swiggy://", verifiedOn: "2026-08-05", symbol: "scooter", category: .delivery),
         Entry(name: "Starbucks", scheme: "starbucks://", verifiedOn: "2026-08-05", symbol: "mug.fill", category: .delivery),
@@ -346,8 +270,129 @@ enum SchemeRegistry {
         Entry(name: "Zillow", scheme: "zillow://", verifiedOn: "2026-08-05", symbol: "house.circle", category: .browsing),
         Entry(name: "Redfin", scheme: "redfin://", verifiedOn: "2026-08-05", symbol: "building.2.crop.circle", category: .browsing),
         Entry(name: "Rightmove", scheme: "rightmove://", verifiedOn: "2026-08-05", symbol: "key", category: .browsing),
-        Entry(name: "Autotrader", scheme: "", verifiedOn: "", symbol: "car", category: .browsing),
     ]
+
+    // MARK: - Wanted, once someone finds a scheme
+    //
+    // Apps worth mirroring whose URL scheme is not public and did not answer to
+    // a name-guess on device (audit of 2026-08-05). They are here
+    // rather than shipped because a catalog entry is a promise that tapping
+    // "Open" opens something, and an entry with no scheme quietly is not.
+    //
+    // The scheme beside each name is the candidate that was TRIED AND FAILED,
+    // recorded so nobody spends the same guess twice. To promote one: find the
+    // real scheme (Apple Configurator downloads the IPA to a Mac; unzip it and
+    // read CFBundleURLSchemes out of Info.plist), confirm it opens the app,
+    // then move the line up with today's date on it.
+    //
+    // Whole categories are absent for a reason rather than an oversight: nearly
+    // every sportsbook, most AI assistants, and most partisan news apps keep
+    // their schemes private.
+    //
+    // Video & streaming
+    //   Max                        tried: hbomax://
+    //   Paramount+                 tried: paramountplus://
+    //
+    // Music & audio
+    //   Amazon Music               tried: amazonmusic://
+    //
+    // Messaging
+    //   LINE                       tried: line://
+    //   KakaoTalk                  tried: kakaotalk://
+    //
+    // Mail
+    //   Fastmail                   tried: fastmail://
+    //
+    // AI & chat
+    //   Gemini                     tried: gemini://
+    //   Grok                       tried: grok://
+    //   Perplexity                 tried: perplexity://
+    //   Copilot                    tried: ms-copilot://
+    //   Meta AI                    tried: metaai://
+    //   Character.AI               tried: characterai://
+    //   Replika                    tried: replika://
+    //
+    // News & reading
+    //   Apple News                 tried: applenews://
+    //   Pocket                     tried: pocket://
+    //   BBC News                   tried: bbcnews://
+    //   Washington Post            tried: washingtonpost://
+    //   The Guardian               tried: guardian://
+    //   Libby                      tried: libby://
+    //   Reuters                    tried: reuters://
+    //   AP News                    tried: apnews://
+    //   WSJ                        tried: wsj://
+    //   Financial Times            tried: ft://
+    //   NPR                        tried: npr://
+    //   Ground News                tried: groundnews://
+    //   Fox News                   tried: foxnews://
+    //   Newsmax                    tried: newsmax://
+    //   MSNBC                      tried: msnbc://
+    //   Politico                   tried: politico://
+    //   The Hill                   tried: thehill://
+    //
+    // Games
+    //   Words with Friends         tried: WordsWithFriends3://
+    //   Minecraft                  tried: minecraft://
+    //   Gardenscapes               tried: gardenscapes://
+    //   Genshin Impact             tried: genshinimpact://
+    //   Dice Dreams                tried: dicedreams://
+    //   Solitaire Grand Harvest    tried: solitairegrandharvest://
+    //   8 Ball Pool                tried: eightballpool://
+    //   Chess.com                  tried: chesscom://
+    //   NYT Games                  tried: nytxwd://
+    //   Fortnite                   tried: fortnite://
+    //   Call of Duty Mobile        tried: codmobile://
+    //   PUBG Mobile                tried: pubgmobile://
+    //
+    // Shopping
+    //   Temu                       tried: temu://
+    //   Shein                      tried: shein://
+    //   Vinted                     tried: vinted://
+    //   Mercari                    tried: mercari://
+    //   ASOS                       tried: asos://
+    //   H&M                        tried: hm://
+    //   Best Buy                   tried: bestbuy://
+    //   Wayfair                    tried: wayfair://
+    //   Sephora                    tried: sephora://
+    //
+    // Finance & trading
+    //   Binance                    tried: binance://
+    //   Crypto.com                 tried: cryptocom://
+    //   Webull                     tried: webull://
+    //   Monzo                      tried: monzo://
+    //
+    // Sports
+    //   NBA                        tried: nba://
+    //   NFL                        tried: nfl://
+    //   Bleacher Report            tried: bleacherreport://
+    //   Sofascore                  tried: sofascore://
+    //
+    // Gambling & prediction
+    //   DraftKings                 tried: draftkings://
+    //   FanDuel                    tried: fanduel://
+    //   bet365                     tried: bet365://
+    //   Stake                      tried: stake://
+    //   BetMGM                     tried: betmgm://
+    //   Caesars                    tried: caesars://
+    //   ESPN Bet                   tried: espnbet://
+    //   Fanatics                   tried: fanatics://
+    //   PrizePicks                 tried: prizepicks://
+    //   Underdog                   tried: underdog://
+    //
+    // Dating
+    //   Match                      tried: match://
+    //   Coffee Meets Bagel         tried: coffeemeetsbagel://
+    //   Happn                      tried: happn://
+    //   Scruff                     tried: scruff://
+    //
+    // Food delivery
+    //   Grubhub                    tried: grubhub://
+    //   Seamless                   tried: seamless://
+    //   Wolt                       tried: wolt://
+    //
+    // Browsing & lurking
+    //   Autotrader                 tried: autotrader://
 
     /// Known apps grouped by category, in category order — for the add-app picker.
     static var grouped: [(category: Category, entries: [Entry])] {

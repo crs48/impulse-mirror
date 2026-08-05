@@ -39,11 +39,9 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case vimeo
     case appletv
     case primevideo
-    case max
     case crunchyroll
     case plex
     case peacock
-    case paramount
     case kick
     case tubi
     // Music & audio
@@ -56,7 +54,6 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case pandora
     case youtubemusic
     case pocketcasts
-    case amazonmusic
     // Messaging
     case whatsapp
     case messenger
@@ -68,8 +65,6 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case viber
     case teams
     case wechat
-    case line
-    case kakaotalk
     case groupme
     // Mail
     case gmail
@@ -77,64 +72,36 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case spark
     case protonmail
     case yahoomail
-    case fastmail
     case applemail
     case superhuman
     case hey
     // AI & chat
     case chatgpt
     case claude
-    case gemini
-    case grok
-    case perplexity
-    case copilot
     case deepseek
-    case metaai
-    case characterai
-    case replika
     // News & reading
-    case applenews
     case substack
     case medium
-    case pocket
     case applebooks
     case nyt
-    case bbcnews
     case flipboard
     case feedly
     case kindle
     case wikipedia
-    case washingtonpost
-    case theguardian
-    case libby
     case googlenews
     case cnn
-    case reuters
-    case apnews
     case bloomberg
-    case wsj
-    case financialtimes
-    case npr
     case aljazeera
     case skynews
-    case groundnews
     case smartnews
     case newsbreak
-    case foxnews
-    case newsmax
-    case msnbc
-    case politico
-    case thehill
     // Games
     case clashofclans
-    case wordswithfriends
     case roblox
-    case minecraft
     case candycrushsaga
     case royalmatch
     case monopolygo
     case coinmaster
-    case gardenscapes
     case homescapes
     case toonblast
     case township
@@ -142,42 +109,24 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case clashroyale
     case brawlstars
     case pokémongo
-    case genshinimpact
     case honkaistarrail
     case marvelsnap
-    case dicedreams
-    case solitairegrandharvest
     case bingoblitz
-    case eightBallPool = "8ballpool"
-    case chesscom
-    case nytgames
     case subwaysurfers
-    case fortnite
-    case callofdutymobile
-    case pubgmobile
     case freefire
     case amongus
     // Shopping
     case amazon
     case ebay
-    case temu
-    case shein
     case walmart
     case etsy
     case target
     case aliexpress
     case poshmark
     case depop
-    case vinted
-    case mercari
     case stockx
-    case asos
     case zara
-    case hm
-    case bestbuy
     case costco
-    case wayfair
-    case sephora
     // Finance & trading
     case venmo
     case paypal
@@ -185,32 +134,14 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case coinbase
     case robinhood
     case revolut
-    case binance
-    case cryptocom
-    case webull
     case etrade
     case fidelity
-    case monzo
     // Sports
     case espn
-    case nba
-    case nfl
     case theathletic
-    case bleacherreport
-    case sofascore
     case fotmob
     case thescore
     // Gambling & prediction
-    case draftkings
-    case fanduel
-    case bet365
-    case stake
-    case betmgm
-    case caesars
-    case espnbet
-    case fanatics
-    case prizepicks
-    case underdog
     case sleeper
     case polymarket
     case kalshi
@@ -220,12 +151,8 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case bumble
     case grindr
     case okcupid
-    case match
     case feeld
     case raya
-    case coffeemeetsbagel
-    case happn
-    case scruff
     // Habit & streak
     case duolingo
     case strava
@@ -238,10 +165,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case deliveroo
     case instacart
     case justeat
-    case grubhub
     case postmates
-    case seamless
-    case wolt
     case zomato
     case swiggy
     case starbucks
@@ -249,7 +173,6 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case zillow
     case redfin
     case rightmove
-    case autotrader
 
     // NOTE (0052 risk): dating apps. A published inference of the form "people
     // reach for <dating app> at 11pm" borders an Art. 9 inference about sex

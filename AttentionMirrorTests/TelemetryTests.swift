@@ -81,11 +81,19 @@ final class TelemetryTests: XCTestCase {
                       "SchemeRegistry apps with no AppCode case: \(missing)")
     }
 
+    /// The awkward display names: spaces, punctuation, and casing all have to
+    /// survive normalisation into a code.
+    ///
+    /// "Apple News" used to be the first example here and is now the example of
+    /// something else: its scheme died, so it left the catalog and its code
+    /// went with it (2026-08-05). An app off the catalog collapses to `.other`,
+    /// which is the line below.
     func testAppCodeNormalizesTheRegistrysDisplayNames() {
-        XCTAssertEqual(AppCode(displayName: "Apple News"), .applenews)
+        XCTAssertEqual(AppCode(displayName: "Apple Music"), .applemusic)
         XCTAssertEqual(AppCode(displayName: "Disney+"), .disney)
         XCTAssertEqual(AppCode(displayName: "eBay"), .ebay)
         XCTAssertEqual(AppCode(displayName: "iMessage"), .imessage)
+        XCTAssertEqual(AppCode(displayName: "Apple News"), .other)
     }
 
     func testUnknownAndUserTypedAppNamesCollapseToOther() {
@@ -576,11 +584,11 @@ extension TelemetryTests {
     func testDatingAndNewsReachesSendACategoryAndNoApp() throws {
         let ctx = try inMemoryContext()
         let grindr = Target(displayName: "Grindr", urlScheme: "grindr")
-        let newsmax = Target(displayName: "Newsmax", urlScheme: "newsmax")
+        let cnn = Target(displayName: "CNN", urlScheme: "cnn")
         let reddit = Target(displayName: "Reddit", urlScheme: "reddit")
-        for t in [grindr, newsmax, reddit] { ctx.insert(t) }
+        for t in [grindr, cnn, reddit] { ctx.insert(t) }
         let reaches = [Reach(target: grindr, at: .now, surface: Surface.appIntent.rawValue, intercepted: true),
-                       Reach(target: newsmax, at: .now, surface: Surface.appIntent.rawValue, intercepted: true),
+                       Reach(target: cnn, at: .now, surface: Surface.appIntent.rawValue, intercepted: true),
                        Reach(target: reddit, at: .now, surface: Surface.appIntent.rawValue, intercepted: true)]
         for r in reaches { ctx.insert(r) }
 
@@ -589,7 +597,7 @@ extension TelemetryTests {
 
         // The specific apps never leave the device.
         XCTAssertFalse(json.lowercased().contains("grindr"), "a dating app was named")
-        XCTAssertFalse(json.lowercased().contains("newsmax"), "a news outlet was named")
+        XCTAssertFalse(json.lowercased().contains("cnn"), "a news outlet was named")
         // Their categories do, so the behaviour still contributes.
         XCTAssertTrue(json.contains("dating"))
         XCTAssertTrue(json.contains("news"))
