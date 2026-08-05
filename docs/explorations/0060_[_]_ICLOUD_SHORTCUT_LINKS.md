@@ -1,0 +1,298 @@
+# iCloud Shortcut Links: How They Work, And Why They Still Can't Carry Our Setup
+
+## Problem Statement
+
+Ananta shared an `icloud.com/shortcuts/...` link (the "Grok AI Chat" shortcut,
+with the polished Add Shortcut sheet) and asked two questions:
+
+1. **How do these links actually work?**
+2. **Is that something Attention Mirror could use?**
+
+Attention Mirror's biggest UX liability is Shortcuts setup friction: the user
+must hand-build one personal automation per tracked app ("When Instagram Is
+Opened → run *Reflect Before Opening (Per App)* → select Instagram → Ask
+Before Running off"). Anything that could turn that into "tap a link, tap Add"
+would be transformative. Two prior docs (0014, 0032) concluded a shortcut link
+cannot do this; 0032 declared the question "closed for good." This doc is the
+mechanism-level deep dive that documents *why*, using the live CloudKit record
+behind the shared link — so the closed question stays closed with receipts,
+and so we know precisely what the links *can* do if we ever want them for
+something smaller.
+
+## Executive Summary
+
+An iCloud shortcut link is a **public CloudKit record** (`recordType:
+SharedShortcut`) in Apple's `com.apple.shortcuts` container. The web page is a
+viewer over that record; the "Add Shortcut" button hands an **Apple-signed
+`.shortcut` file** to the Shortcuts app, which verifies the signature and
+copies it into the user's library. Links are minted only by a human tapping
+Share → Copy iCloud Link on a device; there is no publishing API.
+
+The decisive constraint, reconfirmed: **a link carries a shortcut, never an
+automation**. Personal automations — the "When *app* Is Opened" trigger that
+is the entire hard part of our setup — cannot be shared, exported, imported,
+or deep-linked into existence by any mechanism Apple offers. And our action
+side needs no link at all: `ReflectBeforeOpeningIntent` is an auto-registered
+App Intent, already one tap away inside the automation editor. A shared
+shortcut would add a redundant library entry that still leaves the user
+building the automation by hand — the same "false hope" trap 0014 named.
+
+There is a second, repo-specific blocker nobody had written down yet: our
+per-app action's parameter is a `TargetAppEntity` resolved against the user's
+**local** `Target.id` UUIDs. A pre-made shared shortcut cannot be pre-bound to
+"Instagram" because that UUID doesn't exist until the user's own device
+creates it. Even the small thing a link could theoretically ship — a
+pre-configured action — is impossible for our per-app intent.
+
+**Recommendation: adopt nothing.** The link mechanism has no leverage on our
+setup friction. The residual uses (a manual-journaling shortcut, an Action
+button binding) are equally well served by the in-app actions users already
+have. Keep 0032's question closed.
+
+## Current State In The Repository
+
+Mapped in full; the relevant seams:
+
+- **Intents** — `AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift`
+  (per-app action, optional `target: TargetAppEntity?` parameter, the "One
+  Sec pattern" warning title) and `Intents/ReflectAllAppsIntent.swift`
+  (parameterless all-apps action). Both are code-declared App Intents; iOS
+  registers them automatically. There is deliberately **no
+  `AppShortcutsProvider`** — 0031 deleted it on-device because the
+  auto-suggested, non-editable duplicate caused users to bind the wrong
+  action.
+- **The Shortcuts-facing target ID** — `Intents/TargetAppEntity.swift`
+  bridges `Target.id` (a per-user `@Attribute(.unique) UUID` in
+  `Model/Target.swift`) into the automation's App field.
+  `TargetAppQuery` resolves those UUIDs from `TargetStore.shared.all()`.
+  The UUID stored inside the user's automation is the persistent contract
+  (why `SchemaHistory` migrations must preserve it).
+- **Setup UX today** — empty home → `Targets/TrackedAppsView.swift` catalog →
+  `Help/AppSetupView.swift`, which is one sentence of instructions plus an
+  **Open Shortcuts** button (`Core/ShortcutsApp.swift`,
+  `shortcuts://automations` — the only `shortcuts://` URL we use; there is
+  no deep link to the new-automation screen). Verification is
+  `Core/AutomationVerification.swift` flipping a "Test" chip to "✓ Working"
+  when the automation first fires. Onboarding (`Onboarding/OnboardingFlow.swift`)
+  exists but is disabled (`AttentionMirrorApp.swift:191`).
+- **Prior art in docs** —
+  - `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md`: iCloud link verdict
+    "Skip / optional shave"; top risk "iCloud-share false hope."
+  - `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` Option 3: "Installs a
+    **shortcut**, never an **automation**… Not a transport for our trigger."
+    Closes the auto-create-the-automation search for good.
+  - `0031_[x]_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md`: "the 'unique link'
+    instinct is right about identity but wrong about transport."
+  - `0011_[x]_ONBOARDING_FLOW.md`: the trigger "must be created manually…
+    no API, no importable automation, no reliable deep link."
+  - `0059_[_]_CATALOG_ONLY_APP_TRACKING.md` Option D: rejected
+    `shortcuts://run-shortcut` workarounds ("a second Shortcut per app").
+
+## External Research
+
+### Anatomy of a share link
+
+`https://www.icloud.com/shortcuts/03ebe62fe28343659912a88ee7d52b85` is a
+thin web viewer. Swapping `/shortcuts/` for `/shortcuts/api/records/` returns
+the raw CloudKit record, no auth required. Fetched live for this doc
+(2026-08-06), abridged:
+
+```json
+{
+  "recordName": "03EBE62F-E283-4365-9912-A88EE7D52B85",
+  "recordType": "SharedShortcut",
+  "created":  { "timestamp": 1783708371588 },          // ≈ 2026-07-10, matches "Shared July 10, 2026"
+  "fields": {
+    "name":        { "value": "Grok AI Chat" },
+    "icon":        { "type": "ASSETID", "value": { "downloadURL": "https://cvws.icloud-content.com/..." } },
+    "icon_glyph":  { "value": 59767 },
+    "icon_color":  { "value": 255 },
+    "shortcut":       { "type": "ASSETID", "value": { "downloadURL": "..." } },   // unsigned plist
+    "signedShortcut": { "type": "ASSETID", "value": { "downloadURL": "..." } },   // what devices import
+    "signingStatus": { "value": "APPROVED" },
+    "signingCertificateExpirationDate": { "value": 1817493038000 },               // ≈ 2027-08
+    "maliciousScanningContentVersion": { "value": 1 }
+  }
+}
+```
+
+What the fields reveal about the pipeline:
+
+- **Sharing is server-mediated signing.** When a user taps Share → Copy
+  iCloud Link, the device uploads the shortcut plist; Apple's service scans
+  it (`maliciousScanningContentVersion`), signs it, and stores both the
+  unsigned and signed assets. Since iOS 15, devices only import **signed**
+  shortcuts (the `signedShortcut` asset); the unsigned plist is what
+  third-party decompilers read.
+- **The Add flow**: link → web viewer (name, icon, "Say Siri…" hint,
+  Add Shortcut button) → opens the Shortcuts app → downloads the signed
+  asset from `cvws.icloud-content.com` → verifies Apple's signature →
+  copies into the library. The library copy is a snapshot; it does not stay
+  linked to the record.
+- **Signatures expire.** `signingCertificateExpirationDate` on this record
+  is about a year out. Combined with the March 2021 incident where every
+  older share link suddenly returned "Shortcut Not Found" until Apple
+  fixed it server-side, links are best treated as ephemeral distribution,
+  not durable infrastructure.
+
+### The `shortcuts://` URL scheme (documented by Apple)
+
+- `shortcuts://import-shortcut?url=[url-to-.shortcut]&name=[name]&silent=true`
+  — import a shortcut file from any URL. Post-iOS-15 the file must be
+  Apple-signed, so in practice the `url` points at an iCloud share link's
+  asset; you cannot self-host an unsigned `.shortcut` and import it.
+- `shortcuts://open-shortcut?name=`, `shortcuts://run-shortcut?name=&input=`,
+  `shortcuts://create-shortcut`, `shortcuts://automations` (the one we use).
+- **Nothing for automations.** No create, no import, no deep link to the
+  new-automation form. `shortcuts://create-automation` circulates in blog
+  posts but is undocumented and unreliable (noted in `ShortcutsApp.swift`).
+
+### What can and cannot cross the link boundary
+
+Confirmed across Apple's sharing docs and community reporting: shortcuts
+(actions, their configured parameters, icon, name) travel; **personal
+automations do not** — the Automations tab has no share affordance at all,
+and no file format or URL exists for them. Focus-mode and time-of-day
+triggers are equally unshareable. This is a deliberate security posture:
+automations run without confirmation, so Apple requires the owner to build
+the trigger by hand.
+
+### Prior art: one sec (the closest competitor)
+
+one sec's own setup tutorial is the strongest external confirmation. Their
+pre-iOS-17 guide had users import a helper shortcut; their current guide
+drops the import entirely: create a personal automation → trigger **App** →
+pick the app → add the **"Activate one sec"** App Intent action → re-select
+the app on the action → Ask Before Running off. One automation per app,
+built by hand, every step manual — exactly our flow, with the same
+"must re-select the app on the action" wart our `parameterSummary` warning
+addresses. If a link could remove that work, the best-resourced app in this
+category would be using it. They aren't, because it can't.
+
+## Key Findings
+
+1. **A share link is public CloudKit plus Apple signing.** Anyone can read
+   the record and download the plist; only Apple can mint a link, and only
+   from the Shortcuts app's share sheet. No publishing API, no CI-friendly
+   pipeline, and history (March 2021 mass link breakage; signing
+   certificates with expiry dates) says links rot.
+2. **Links move shortcuts; our friction is an automation.** The trigger is
+   unshareable by design. This is the same conclusion as 0014/0032, now
+   grounded in the actual record format and Apple's documented URL scheme.
+3. **Our action needs no distribution.** App Intents self-register on app
+   install. "Reflect Before Opening (Per App)" is already one search away
+   inside the automation editor — a shared shortcut wrapping it would be a
+   second copy of something the user already has, recreating the
+   duplicate-action confusion that made 0031 delete the
+   `AppShortcutsProvider`.
+4. **Per-app pre-configuration is impossible for us specifically.** The
+   action's App field stores a `Target.id` UUID that exists only in the
+   sharer's database. `TargetAppQuery` on the recipient's device cannot
+   resolve it. A pre-bound "Reflect Before Instagram" shared shortcut is
+   not just unhelpful, it is unbuildable.
+5. **The polish in that screenshot is the web viewer, not a capability.**
+   The attractive Add Shortcut sheet is Apple's UI for a library-copy
+   operation. Nothing about it touches the Automations tab.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant W as icloud.com/shortcuts (web viewer)
+    participant CK as CloudKit (com.apple.shortcuts)
+    participant S as Shortcuts app
+
+    U->>W: open share link
+    W->>CK: GET /shortcuts/api/records/{id}
+    CK-->>W: SharedShortcut record (name, icon, signed asset URL)
+    W-->>U: preview + Add Shortcut button
+    U->>S: tap Add Shortcut
+    S->>CK: download signedShortcut asset
+    S->>S: verify Apple signature
+    S-->>U: shortcut copied into library
+    Note over U,S: Ends here. The Automations tab is untouched.<br/>"When app Is Opened" still must be built by hand.
+```
+
+```mermaid
+flowchart LR
+    subgraph link["Can travel through a share link"]
+        A[Shortcut actions + configured parameters]
+        B[Name, icon, glyph, color]
+    end
+    subgraph nolink["Cannot travel, ever"]
+        C["Personal automation trigger<br/>(When app Is Opened)"]
+        D["'Ask Before Running' off"]
+        E["Per-user entity bindings<br/>(our Target.id UUIDs)"]
+    end
+    subgraph noneed["Doesn't need to travel"]
+        F["App Intent registration<br/>(automatic on app install)"]
+    end
+    C -->|the actual friction| X((setup pain))
+    D --> X
+    A -.->|redundant for us| F
+```
+
+## Options And Tradeoffs
+
+| # | Option | What it would give | Why it fails or wins |
+|---|--------|--------------------|----------------------|
+| A | **Do nothing** (keep 0032's closure) | No new moving parts | Wins by default: every other row delivers ~zero on the real friction |
+| B | Host an iCloud link to a shortcut wrapping *Reflect Before Opening (All Apps)* | A library entry the user could bind an automation to | The action is already in Add Action with zero parameters; the link adds a duplicate, a rot-prone external dependency, and no automation |
+| C | Per-app pre-configured shared shortcuts | "Tap link for Instagram, link for YouTube…" | Unbuildable: the App field stores per-user `Target.id` UUIDs (Finding 4) |
+| D | `shortcuts://import-shortcut` from our own hosting | Skip the web viewer | Requires an Apple-signed file, i.e. still an iCloud share link underneath; inherits everything wrong with B/C |
+| E | Revive `AppShortcutsProvider` instead of links | Zero-setup *shortcut* availability | Already tried and deleted on device (0031): the non-editable suggestion made users bind the wrong action |
+| F | Companion shortcuts via link (manual journaling, pause toggle, Action button) | Marginal power-user candy | Nothing here needs a link either; if we ever want these, they are App Intents first. Park until a user asks |
+
+## Recommendation
+
+**Option A. Adopt nothing; keep the question closed.** iCloud shortcut links
+are a distribution channel for a thing we don't need to distribute, and are
+structurally incapable of carrying the thing we do. The setup friction budget
+is better spent where 0014 pointed (richer guidance in `AppSetupView`, in
+tension with 0031's minimalism — a separate discussion) or on 0032's Screen
+Time / Family Controls de-risking track.
+
+Concrete next steps are documentation-only: point future readers here from
+the two places they'd start digging again.
+
+## Risks And Open Questions
+
+- **Recurring temptation.** The Add Shortcut sheet looks like an install
+  flow; every new contributor (and every user who has seen one sec's old
+  tutorial) will ask this question again. Mitigated by this doc plus the
+  pointer comments in the checklist.
+- **Apple could change the rules.** A future iOS could add shareable
+  automations or an automation deep link (the undocumented
+  `shortcuts://create-automation` hints they've considered it). Revisit only
+  on an actual WWDC announcement, not on rumor.
+- **Open question (out of scope):** whether `AppSetupView`'s single sentence
+  is enough, given `SafariSetupView` ships numbered steps plus a live check.
+  0031 chose minimalism; the "Test / ✓ Working" chip carries verification.
+  If setup-abandonment ever shows up in feedback, that tension deserves its
+  own exploration, not a link.
+
+## Implementation Checklist
+
+- [ ] Add a one-line comment in `Core/ShortcutsApp.swift` pointing at this
+      doc as the canonical "why no iCloud link / no import-shortcut" answer.
+- [ ] Note in `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md` (iCloud row) and
+      `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0060
+      documents the mechanism behind their verdicts.
+
+## Validation Checklist
+
+- [ ] `Core/ShortcutsApp.swift` comment references 0060.
+- [ ] 0014 and 0032 cross-reference 0060.
+- [ ] No code path in the app references `icloud.com/shortcuts` or
+      `import-shortcut` (unchanged from today; `grep -r` returns docs only).
+
+## References
+
+- Live record inspected: `https://www.icloud.com/shortcuts/api/records/03ebe62fe28343659912a88ee7d52b85` (fetched 2026-08-06)
+- Apple: [Share shortcuts on iPhone or iPad](https://support.apple.com/guide/shortcuts/share-shortcuts-apdf01f8c054/ios)
+- Apple: [Open and create a shortcut using a URL scheme](https://support.apple.com/guide/shortcuts/open-create-and-run-a-shortcut-apda283236d7/ios)
+- Apple: [Run a shortcut using a URL scheme](https://support.apple.com/guide/shortcuts/run-a-shortcut-from-a-url-apd624386f42/ios)
+- [Shortcuts file format documentation](https://zachary7829.github.io/blog/shortcuts/fileformat) (signed vs unsigned, `api/records` endpoint)
+- [Hacking CloudKit — Detectify Labs](https://labs.detectify.com/writeups/hacking-cloudkit-how-i-accidentally-deleted-your-apple-shortcuts/) (the sharing backend is plain CloudKit)
+- [MacRumors: older iCloud shortcut links stopped working (March 2021)](https://www.macrumors.com/2021/03/24/older-shortcut-sharing-links-stopped-working/)
+- [one sec: current Shortcuts setup](https://one-sec.app/setup/) and [pre-iOS-17 legacy setup](https://tutorials.one-sec.app/setup-ios-legacy)
+- In-repo: docs 0011, 0013, 0014, 0031, 0032, 0059 (see Current State)
