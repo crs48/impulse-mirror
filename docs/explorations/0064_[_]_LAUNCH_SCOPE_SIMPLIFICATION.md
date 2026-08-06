@@ -4,6 +4,14 @@
 > No Safari extension / website support. Don't run the research corpus. In
 > Settings: drop the "Journal" section, make Export debug-only, same for the
 > developer stuff.
+>
+> **Revision 2 (Ananta, same day).** Decisions in: web and the corpus are
+> *deferred*, not dead — so the cut is **UI only**, no client-file deletion
+> and no server work. The Journal settings section goes and the mirror
+> becomes the only door, with the journal list scoped **per mirror**
+> (verified below: today the mirror's link opens the *global* list). Users
+> do not get export at all; the privacy copy is reworked to promise only
+> what ships, and the reworked wording is drafted in this doc.
 
 ## Problem Statement
 
@@ -13,53 +21,61 @@ Settings sheet exposes all of it: Sites, Safari extension setup, a Journal
 section, a user-facing Export, and a research-contribution toggle inside
 Diagnostics & Data. For launch we want exactly one story: **an iOS app that
 intercepts app opens and mirrors your reasons back to you.** Everything else
-is either deferred or dead, and the launch build, the Settings sheet, and the
-public privacy copy all need to say the same, smaller thing.
+is deferred, and the launch build, the Settings sheet, and the public
+privacy copy all need to say the same, smaller thing.
 
-The question this exploration answers: for each cut, is the right move to
-*hide* it, *park* it (keep the code, ship none of it), or *purge* it (delete
-code, data shape, and copy) — and in what order, with what blast radius?
+The question this exploration answers: for each cut, what is the smallest
+change that makes the launch surface honest — no user-visible doors into
+deferred features, no privacy-policy promises the shipped binary doesn't
+keep — while leaving the deferred code parked in place for later?
 
 ## Executive Summary
 
-Three cuts, three different treatments, because the three features sit at
-three different depths:
+Everything is a *park*, executed at the UI surface; nothing is purged:
 
-1. **Web / Safari — PARK, don't purge.** Stop embedding the two iOS app
-   extensions (`AttentionMirrorShare`, `AttentionMirrorWebExt`) in
-   `project.yml`, remove the two web rows from Settings, and remove the
-   `webTarget` deep-link branch. Nothing web-shaped ships: no share-sheet
-   entry, no Safari extension, no way to add a site. The `WebTarget` model
-   and `Surface.safariExt` **stay** — `WebTarget` is in the live SwiftData
-   `SchemaV2` (`SchemaHistory.swift:181`), so deleting it is a migration
-   event (a `SchemaV3` + plan stage) with a ~30-file blast radius across
-   nine test files. That purge is a deliberate follow-up if web is later
-   declared dead rather than deferred; it is not a launch chore.
+1. **Web / Safari — don't ship it, don't show it.** Stop embedding the two
+   iOS app extensions (`AttentionMirrorShare`, `AttentionMirrorWebExt`) in
+   `project.yml` — the share-sheet entry and the Safari extension listing
+   are user-visible surface, and un-embedding is the two-line UI-level cut
+   that removes both. Delete the Sites and Safari-setup rows from Settings,
+   and (small, defensive) the `webTarget` deep-link branch, the one
+   remaining way a user could reach a web screen. All source, `WebTarget`,
+   `Surface.safariExt`, the schema, and the Mac target stay exactly as they
+   are. `WebTarget` is in the live SwiftData `SchemaV2`
+   (`SchemaHistory.swift:181`), so a real deletion would be a migration
+   event (`SchemaV3` + plan stage, ~30 files) — explicitly out of scope
+   while web is deferred rather than dead.
 
-2. **Corpus — DELETE the client half now, coordinate the server half.** The
-   research stream is already opt-in-off by default
-   (`TelemetryConsent.swift:24`), but "not running the corpus" should mean
-   the code and the promises go, not just the default. Delete the three
-   corpus-only client files, the upload call in the weekly-review close, the
-   Research section + disclosure sheet in Diagnostics, and sync all the
-   consent/privacy copies (privacy.md §3, FAQ, Principles, the Settings
-   footer). The server's `/v1/contribute` route and tables are cleanly
-   separable from the paid weekly-review desk — removing them touches none
-   of `/v1/key`, `/v1/receipt`, `/v1/pilot-key` — but the server is shared
-   with Chris, so that lands as its own coordinated PR (plus an optional
-   `0007_drop_corpus.sql`; never edit applied migrations).
+2. **Corpus — hide the switch, pin the kill switch.** Remove the Research
+   section and disclosure sheet from Diagnostics & Data
+   (`DiagnosticsView.swift:74-88`, `:196-284`). UI removal alone is not
+   enough: consent persists in `UserDefaults`, so a TestFlight-era opt-in
+   would keep uploading with no visible switch left to turn it off. The
+   two-line companion: delete the `contributeIfConsented` call at the
+   weekly-review close (`WeeklyReviewCoordinator.swift:121-122`) and sweep
+   the stored `telemetry.research` + `research.contributedWeeks` keys in
+   `LegacyCleanup`. `ResearchPayload`, `ResearchContribution`, the
+   `.research` consent case, and their tests all stay compiled and green.
+   The server is untouched — a dormant ingest route receiving nothing is
+   harmless, and retiring it is a later conversation with Chris.
 
-3. **Settings — small, mostly-done trims.** The Journal section is a 5-line
-   delete (the journal itself survives via the mirror's "See all journal
-   entries" link). Export becomes `#if DEBUG`, which forces edits to the
-   four places that currently promise it (privacy.md ×2, the Settings
-   Privacy footer, the `AppLock` doc comment). The Developer section is
-   **already** `#if DEBUG` (`SettingsView.swift:127-136`) — nothing to do.
+3. **Settings — three trims, one verified fix.** (a) Delete the Journal
+   section; the mirror becomes the only door. Verified: the mirror's "See
+   all journal entries" link (`MirrorView.swift:297-306`) currently opens
+   the **global** `JournalsListView` — every app's words. Per Ananta's
+   call it becomes per-mirror: `JournalsListView` gains an optional
+   `target` folded into its existing manual `FetchDescriptor` (it already
+   avoids `@Query` for the nested-observer hang, so the change is one
+   predicate). (b) Export is removed for users — `#if DEBUG` around the
+   row, plus the reworked privacy copy drafted below. (c) The Developer
+   section is **already** `#if DEBUG` (`SettingsView.swift:127-136`) —
+   nothing to do.
 
 Net result: the release Settings sheet shrinks to **Mirrors (Apps) · Pause ·
-Privacy (Face ID lock + Diagnostics & Data)**, the privacy policy describes
-only what the shipped binary does, and the only thing that ever leaves the
-device is the paid weekly-review call the user already sees disclosed.
+Privacy (Face ID lock + Diagnostics & Data)**, each mirror shows only its
+own journal, the privacy policy describes only what the shipped binary
+does, and the only thing that ever leaves the device is the paid
+weekly-review call the user already sees disclosed.
 
 ## Current State In The Repository
 
@@ -108,7 +124,8 @@ flowchart LR
     CJS -->|"attentionmirror://reflect?webTarget="| WRV --> SD
 ```
 
-Data model depth — the reason "delete it all" is not a casual option:
+Data model depth — the reason "delete it all" is not on the table while web
+is merely deferred:
 
 - `WebTarget` is in `SchemaV2.models` (`Model/SchemaHistory.swift:181`) and
   `Reach.webTarget` is a stored relationship (`Model/Reach.swift:27`).
@@ -124,11 +141,10 @@ Data model depth — the reason "delete it all" is not a casual option:
 
 The Mac app is the *heaviest* web consumer (it additionally hosts a
 Chromium WebSocket bridge, `AttentionMirrorMac/LocalBridgeServer.swift`),
-but its own app interception (`MacActivationObserver`, `MacInterception`,
-`ReflectionPanel`) is independent of web. The Mac app is out of launch
-scope either way; it only matters here because `gen.sh:97-110` hard-fails
-if entitlement templates go missing and CI builds the Mac scheme on every
-PR (`app-ci.yml:180-187`).
+but its own app interception is independent of web. The Mac app is out of
+launch scope either way; it only matters here because `gen.sh:97-110`
+hard-fails if entitlement templates go missing and CI builds the Mac scheme
+on every PR (`app-ci.yml:180-187`) — the park touches neither.
 
 ### The corpus (what "don't run the corpus" touches)
 
@@ -151,24 +167,22 @@ Client side, the corpus is three files plus one call site:
 
 ```mermaid
 flowchart TD
-    GID["generateIfDue (weekly review close)"] -->|":121-122"| CIC["contributeIfConsented :449"]
-    CIC -->|"guard consent.isEnabled(.research) — default OFF"| RC["ResearchContribution.submitIfConsented"]
-    RC -->|"POST /v1/contribute"| SRV["server/src/index.ts:358-393"]
-    SRV --> DB[("contributions + cells<br/>publishable_app_by_hour<br/>k >= 50, weeks >= 4")]
-    TOG["DiagnosticsView Research toggle :74-88"] -.->|only opt-in path| CIC
+    GID["generateIfDue (weekly review close)"] -->|":121-122 — DELETE this edge"| CIC["contributeIfConsented :449"]
+    CIC -->|"guard consent.isEnabled(.research)"| RC["ResearchContribution.submitIfConsented"]
+    RC -->|"POST /v1/contribute"| SRV["server — untouched, dormant"]
+    TOG["DiagnosticsView Research toggle :74-88 — DELETE"] -.->|only opt-in path| CIC
+    SWEEP["LegacyCleanup sweeps telemetry.research<br/>+ research.contributedWeeks"] -.->|neutralizes TestFlight opt-ins| CIC
     style RC stroke-dasharray: 5 5
     style SRV stroke-dasharray: 5 5
-    style DB stroke-dasharray: 5 5
 ```
 
-Server side, the corpus and the paid entitlement desk are **one Hono app,
-one Railway service, one Postgres** (`server/README.md:1-10`), but
-ownership is clean: the corpus is `server/src/corpus.ts`, the
-`/v1/contribute` route (`index.ts:358-393` plus lines 16, 44, 47-49,
-492-493, 510-511), tables `contributions`/`cells`, the two publish views,
-and the `am_corpus` role. Nothing in the paid path reads any of it.
-Nothing in the repo reads the publish views except the hand-run
-`verify-corpus.sh`.
+Server side, the corpus and the paid entitlement desk are one Hono app, one
+Railway service, one Postgres (`server/README.md:1-10`), but ownership is
+clean: the corpus is `server/src/corpus.ts`, the `/v1/contribute` route
+(`index.ts:358-393` plus lines 16, 44, 47-49, 492-493, 510-511), tables
+`contributions`/`cells`, the two publish views, and the `am_corpus` role.
+Nothing in the paid path reads any of it — which is also why leaving it
+deployed and dormant is safe.
 
 Consent copy that must stay in lockstep (rule in `CLAUDE.md:40-50`):
 `site/src/pages/privacy.md` §3 (lines 56-107, plus `:141`, `:165`, `:181`),
@@ -176,9 +190,9 @@ Consent copy that must stay in lockstep (rule in `CLAUDE.md:40-50`):
 secondary echoes: `site/src/components/Faq.tsx:14`,
 `site/src/components/Principles.astro:6`, `server/README.md`,
 `AttentionMirror/PrivacyInfo.xcprivacy:17-23,56-67`, the Settings Privacy
-footer (`SettingsView.swift:119`: "contributing to research is off until
-you turn it on"). Onboarding deliberately never mentions the corpus
-(`OnboardingFlow.swift:227-235`), so no onboarding change is needed.
+footer (`SettingsView.swift:119`). Onboarding deliberately never mentions
+the corpus (`OnboardingFlow.swift:227-235`), so no onboarding change is
+needed.
 
 ### The Settings sheet (what the trims touch)
 
@@ -195,33 +209,64 @@ Render order today:
 | version footer | 122-125 | prototype v0 | keep (update label) |
 | Developer | 127-136 | Review Lab · Pilot Desk | **already `#if DEBUG`** — no change |
 
-Facts that shape the trims:
+### The journal, verified (Revision 2)
 
-- **Journal is not orphaned by the delete.** `Mirror/MirrorView.swift:297-306`
-  has a "See all journal entries" `NavigationLink { JournalsListView() }`
-  inside the per-app "Why you reach for X" card. Caveat: that card renders
-  only when the app has at least one reflection with words
-  (`MirrorView.swift:278`), so a user reaches the global journal only
-  through an app that has words. Acceptable for launch: with zero words
-  there is nothing to see.
+Ananta asked whether the mirror shows only that mirror's entries. **It does
+not, today** — the two layers differ:
+
+- The "Why you reach for X" card is per-target: `recentWords`
+  (`MirrorView.swift:120`) is the last three of *that target's* reaches
+  with words.
+- The card's "See all journal entries" link (`MirrorView.swift:297-306`)
+  pushes `JournalsListView()` with no argument, and that view fetches
+  **every** reach carrying words, all apps and old web reaches alike
+  (`JournalsListView.swift:74-77`:
+  `#Predicate { $0.reflection != nil }`, newest first).
+
+The fix is small and safe. `JournalsListView` deliberately uses a manual
+one-shot `FetchDescriptor` instead of `@Query` — its own doc comment
+(`JournalsListView.swift:8-11`) records the nested-`@Query` navigation hang
+(0037) that makes the pushed-from-mirror case dangerous — so scoping is one
+optional parameter folded into the existing predicate, no new observer, no
+new hazard. `Target.id` is a plain unique `UUID` (`Target.swift:7`), which
+`#Predicate` compares happily through the optional relationship.
+
+Consequences worth naming:
+
+- With the Settings row deleted and the list scoped, **there is no global
+  journal view in release at all.** Each mirror shows its own words; words
+  attached to old *web* reaches (which have `webTarget`, not `target`, and
+  no mirror screen) become unreachable in UI. They stay in the store and in
+  the debug export. Consistent with parking web; noted as a data-visibility
+  regression for TestFlight users below.
+- The link only renders when the card renders, i.e. when the target has at
+  least one reflection with words (`MirrorView.swift:278`) — exactly when
+  the scoped list is non-empty. The empty-state copy in
+  `JournalsListView.swift:53-55` becomes dead-in-practice for the scoped
+  path but harmless.
+- Swipe-to-delete (clear words, keep the reach — `JournalsListView.swift:90-98`)
+  is unaffected.
+
+Other facts that shape the trims:
+
 - **Export is a promise, not just a row.** `site/src/pages/privacy.md:16`
   ("Your reflections stay on your phone unless **you** export them") and
-  `:172` frame export as the user's data-portability escape hatch; the
-  Privacy footer (`SettingsView.swift:119`) and the `AppLock` doc comment
-  (`Core/AppLock.swift:6-8`) both name it. Gating export means rewriting
-  all four. The implementation itself is small: button `:103-115`, share
-  sheet `:144-150`, `@State` `:12`, backed by `Core/ReflectionsExport.swift`
-  (no tests reference it; `LegacyCleanup.swift:26` calls its `cleanup()`
-  unconditionally at launch, so the file stays compiled in release).
+  `:172` frame export as the user's escape hatch; the Privacy footer
+  (`SettingsView.swift:119`) and the `AppLock` doc comment
+  (`Core/AppLock.swift:6-8`) both name it. The implementation is small:
+  button `:103-115`, share sheet `:144-150`, `@State` `:12`, backed by
+  `Core/ReflectionsExport.swift` (no tests reference it;
+  `LegacyCleanup.swift:26` calls its `cleanup()` unconditionally at launch,
+  so the file stays compiled in release).
 - **Export is AppLock's fourth consumer** (`SettingsView.swift:107-110`).
   DEBUG-gating it means the release build's lock covers mirrors, journal,
   and weekly review — the footer and `AppLock.swift:6-8` wording must
   shrink to match.
 - `SettingsView.swift:3-4`'s doc comment is already stale (promises a
   "replay the intro" help row that does not exist) — fix in passing.
-- No deep links point into any Settings subsection (`DeepLinkRouter` has no
-  settings routes), and onboarding copy references only
-  "Settings → Diagnostics & Data" (`OnboardingFlow.swift:233`), which stays.
+- No deep links point into any Settings subsection, and onboarding copy
+  references only "Settings → Diagnostics & Data"
+  (`OnboardingFlow.swift:233`), which stays.
 
 ## External Research
 
@@ -236,180 +281,167 @@ Facts that shape the trims:
 - **`#if DEBUG` is the right gate for developer-facing rows**, per common
   Swift practice ([conditional compilation](https://medium.com/@ipak.tulane/conditional-compilation-in-swift-with-if-debug-056a460ca686),
   [debug/release configurations](https://medium.com/geekculture/what-are-debug-and-release-modes-in-xcode-how-to-check-app-is-running-in-debug-mode-8dadad6a3428)).
-  The repo already uses three `#if DEBUG` shapes (whole-file guard on
-  `ModelLabView`/`PilotDeskView`, inline view-block guard on the Developer
-  section, guarded members) — the export gate follows the inline shape
-  that already exists twenty lines below it. TestFlight builds are Release,
-  so debug rows disappear from TestFlight too; if we ever want
-  tester-visible diagnostics, that's a later, deliberate choice.
-- **Data-portability expectations.** GDPR-style portability norms (and this
-  repo's own privacy framing) treat "you can take your words out" as a real
-  promise. Cutting user-facing export for launch is defensible for a v1 with
-  fully local data — there is no account and nothing to close — but the
-  privacy policy must stop claiming the export exists. The honest launch
-  wording is "your reflections stay on your phone" full stop, with export
-  returning later as a feature, not as a retraction.
+  The repo already uses three `#if DEBUG` shapes; the export gate follows
+  the inline shape the Developer section already uses twenty lines below
+  it. TestFlight builds are Release, so debug rows disappear from
+  TestFlight too.
+- **Data-portability expectations.** GDPR-style portability norms treat
+  "you can take your words out" as a real promise. Cutting user-facing
+  export is defensible for a v1 with fully local data — there is no
+  account, we hold nothing, and there is nothing to close — but the policy
+  must stop *claiming* the export exists, which is exactly the rework
+  drafted below. If review feedback or a user request pushes back,
+  un-gating is a two-line revert.
 
 ## Key Findings
 
 1. **The Developer ask is already done.** `SettingsView.swift:127-136` is
    inside `#if DEBUG`, and both destinations (`ModelLabView`,
    `PilotDeskView`) are whole-file DEBUG-guarded. Zero work.
-2. **The corpus is one guard away from silent, but silence isn't the ask.**
-   Default-off consent means shipping as-is already uploads nothing; the
-   cut is really about deleting the promise surface (toggle, disclosure,
-   §3 of the privacy policy) so the launch story is honest.
-3. **`WebTarget` is schema-bound; the corpus is not.** The corpus payload is
-   computed from `Reach` rows at send time — deleting it touches no stored
-   model. Web deletion would bump the SwiftData schema. This asymmetry is
-   why the recommendation is *delete* for the corpus but *park* for web.
-4. **The share extension is 100% web.** Its activation rule only fires on
-   web URLs (`project.yml:243`), so it goes with the web cut — and its
-   share-sheet entry ("Track in Attention Mirror") is the most visible
-   thing the park removes.
-5. **The Mac app hard-embeds the Mac web extension** (`project.yml:299-300`)
-   and compiles all of `AttentionMirror/Web/`. Parking (rather than
-   deleting) web source keeps the Mac target and CI green with no Mac edits.
+2. **Default-off is not the same as off.** The research stream defaults off
+   (`TelemetryConsent.swift:24`), but consent persists in `UserDefaults` —
+   a TestFlight tester who opted in stays opted in. A UI-only cut without
+   the kill switch would keep uploading for exactly the users who can no
+   longer see a switch. Hence: delete the call, sweep the keys.
+3. **The mirror's journal link is global today** (`MirrorView.swift:297-306`
+   → unscoped fetch at `JournalsListView.swift:74-77`); the per-target part
+   is only the three-quote preview card. Scoping is one optional parameter
+   because the view already uses a manual `FetchDescriptor` (the 0037
+   nested-`@Query` hang made it so).
+4. **`WebTarget` is schema-bound; the corpus is not.** The corpus payload is
+   computed from `Reach` rows at send time, so even full deletion would
+   touch no stored model — while web deletion would bump the SwiftData
+   schema. Under Revision 2 both are parked anyway; this asymmetry is why
+   the *future* purge costs differ so much.
+5. **The share extension is 100% web** and its activation rule only fires on
+   web URLs (`project.yml:243`) — its share-sheet entry is the most visible
+   thing the park removes, which is why un-embedding counts as a UI cut.
 6. **Export has no tests and two call sites**; the real cost of gating it is
-   copy, not code (privacy.md ×2, Settings footer, AppLock comment).
-7. **Known drift to fix while we're in there:** `CLAUDE.md:42` and
-   `server/README.md:7` say wire "schema 2", code says 4;
-   `RESEARCH_METHODOLOGY.md:149-157` claims SQL-side dating withholding
-   that moved on-device; `SettingsView.swift:3-4` promises a help row that
-   doesn't exist. Deleting the corpus client makes the first two moot on
-   the client side.
+   copy, not code.
+7. **Known drift to fix while we're in there:** `CLAUDE.md:42` says wire
+   "schema 2", code says 4; `SettingsView.swift:3-4` promises a help row
+   that doesn't exist.
 
 ## Options And Tradeoffs
 
 ### Web / Safari
 
-| | A. Hide UI only | B. Park: don't embed + remove entry points (recommended) | C. Full purge |
+| | A. Hide in-app rows only | B. Park: un-embed + remove entry points (chosen) | C. Full purge |
 |---|---|---|---|
-| What ships | appexes still in the binary; share-sheet + Safari extension still visible to users | nothing web-shaped ships | nothing, and code/model gone |
-| Edits | 2 Settings rows | 2 `project.yml` lines, 2 Settings rows, 1 deep-link branch | ~30 files, `SchemaV3` + migration stage, 9 test files, Mac target surgery, `gen.sh`, CI filters, README/site copy |
-| Schema | untouched | untouched (`SchemaV2` keeps `WebTarget`) | new `SchemaV3`; existing stores must migrate; device install-over test mandatory |
-| Reversibility | trivial | trivial (re-add two embed lines) | re-adding means another schema bump |
-| Honesty | poor — users can still enable an extension whose app UI is gone | good — dormant code, but zero user surface | best |
-| Risk | users find orphaned surfaces | lowest | highest, for zero launch-visible gain |
+| What ships | appexes still in the binary; share-sheet entry + Safari extension still visible | nothing web-shaped ships | nothing, and code/model gone |
+| Edits | 2 Settings rows | 2 `project.yml` lines, 2 Settings rows, 1 deep-link branch | ~30 files, `SchemaV3` + migration stage, 9 test files, Mac surgery |
+| Schema | untouched | untouched | new `SchemaV3`; every existing store must migrate |
+| Honesty | poor — users can still reach features whose app UI is gone | good | best |
+| Fits "deferred, UI only" | no (leaves user-visible surface) | **yes** | no (deletes code) |
 
-B over A: an embedded-but-disowned extension is worse than none — the share
-sheet would still offer "Track in Attention Mirror" and Safari would still
-list the extension, both leading nowhere. B over C: C is a migration event
-whose only benefit is repo hygiene; it buys nothing for launch and risks
-the store of every existing install. The no-remnants policy applies when a
-concept is *dead*; web is *deferred* (the 0033/0034 work is shipped-and-
-sound, and desktop/web interception remains on the roadmap). If that call
-changes to "dead", C becomes its own exploration with the `SchemaV3` done
-properly.
+A is not actually UI-only in effect: an embedded share extension keeps
+"Track in Attention Mirror" in every share sheet, and Safari keeps listing
+the extension — both are user-visible doors into a feature with no
+management UI left. B is the faithful reading of "UI only": the *user
+surface* goes (including the two embeds that project it outside the app),
+the *code* stays. C stays documented here only as the future purge path if
+web is ever declared dead; then the no-remnants policy applies and it gets
+its own exploration.
 
-Within B, one judgment call: leave `AttentionMirror/Web/` compiled (dormant)
-or excise the two `WebIngest.run()` bootstrap calls too. Recommendation:
-leave them — with no extension writing to the App Group inbox, `WebIngest`
-is a no-op, and touching the bootstrap only widens the diff. The one
-functional edit worth making is the `DeepLinkRouter` web branch, because a
-crafted `attentionmirror://reflect?webTarget=` link from outside could
-otherwise still open a web reflection screen for a stale target.
+Within B, the `DeepLinkRouter` web branch (`:19-36`) is the one code edit
+beyond rows and embeds: without it, a crafted
+`attentionmirror://reflect?webTarget=` link could still open a web
+reflection screen. Everything else — `AttentionMirror/Web/`, the two
+`WebIngest.run()` bootstrap calls (no-ops with an empty inbox), the DEBUG
+preview args, `WebTrackingTests`/`WebContractTests` — stays untouched and
+green.
 
 ### Corpus
 
-| | A. Gate only (2 lines) | B. Delete client, park server (recommended) | C. Delete full stack now |
+| | A. Hide UI + kill switch + key sweep (chosen) | B. Delete client code | C. Delete full stack |
 |---|---|---|---|
-| Edits | kill call at `WeeklyReviewCoordinator.swift:121-122`, hide toggle | + delete 3 client files, disclosure view, consent case, tests' corpus halves, all client copy | + server route/tables/`0007_drop_corpus.sql`, `verify-corpus.sh`, corpus tests |
-| Privacy copy | now describes an unreachable feature — must change anyway | changes once, tells the truth | same as B |
-| Server | untouched | untouched (dormant route is harmless; nothing else reads corpus tables) | needs Chris (0052 was agreed with him; the desk shares the deployment) |
-| Re-add cost | flip 2 lines | restore from git history + re-run the consent copy review | + re-migrate |
-| Dead code | leaves 500+ lines of dead client code — against the 0054 "dead data" culture | none client-side | none |
+| Edits | Research section + disclosure out of `DiagnosticsView`; delete the call at `WeeklyReviewCoordinator.swift:121-122`; sweep 2 keys in `LegacyCleanup` | + delete 3 client files, consent case, corpus test halves | + server route/tables with Chris |
+| Code left behind | ~600 dormant lines, all tested and green | none client-side | none |
+| Test churn | one integration test inverted (see below) | large (`TelemetryTests` surgery) | + server tests |
+| Re-enable cost | restore the call + the Section | restore from git history + copy re-review | + re-migrate |
+| Fits "deferred, UI only" | **yes** | no | no |
 
-B over A: A is the classic "flag we'll never flip" — the repo just spent
-0054 purging exactly this kind of remnant, and the privacy copy has to
-change either way, which is most of the work. B over C: the server is
-shared infrastructure co-owned with Chris; the corpus route is cleanly
-separable (proven: only `index.ts` lines 16, 44, 47-49, 358-393, 492-493,
-510-511 touch it), so severing it is safe — but it deserves its own small
-PR that Chris reviews, plus a decision on whether to drop the tables (new
-`0007_drop_corpus.sql`; never edit applied migrations 0001-0005, and note
-`server/test/corpus.test.ts:120-144` reads those files directly so it goes
-in the same change).
+A is Revision 2's call. The dormant-code cost is real (the repo's 0054
+culture frowns on it) but it is the honest price of "deferred": the code is
+not dead, it is parked with its tests still proving it. Mark the park in
+code with a short comment pointing here, so the next 0054-style audit
+doesn't reap it by mistake. One test consequence: the close-out integration
+test (`TelemetryTests.swift:410-452`) asserts a consented week close
+*contributes* — with the call deleted it must be inverted (assert a
+consented close sends nothing) or narrowed to call
+`contributeIfConsented` directly; inverting is better, because "the close
+does not upload" is now the shipping behavior worth pinning.
 
-One relocation inside B: `ResearchDisclosureView`'s last group ("About the
-weekly review key", `DiagnosticsView.swift:~268-272`) documents the
+The server stays fully untouched — no route removal, no
+`0007_drop_corpus.sql`, no alias retirement. All of that moves to the
+future revive-or-retire conversation with Chris.
+
+One relocation regardless: `ResearchDisclosureView`'s last group ("About
+the weekly review key", `DiagnosticsView.swift:~268-272`) documents the
 **pilot/entitlement** id, not the corpus — it moves up into the surviving
 Diagnostics screen rather than dying with the sheet.
 
-`RESEARCH_METHODOLOGY.md` is design history worth keeping: give it a status
-banner ("describes a system not present in the launch build") rather than
-deleting, mirroring how 0045/0044 carry superseded sections.
-
 ### Settings trims
 
-- **Journal section**: no real options — it's a 5-line delete
-  (`SettingsView.swift:59-63`). The only question is whether losing the
-  global entry point matters, and it doesn't for launch: the journal
-  remains reachable from any mirror that has words, which is exactly when
-  it has content. (If it ever needs a global home again, the mirror card's
-  link — `MirrorView.swift:297-306` — is the pattern to copy.)
+- **Journal**: delete the section (`SettingsView.swift:59-63`) *and* scope
+  the list. `JournalsListView` gains `var target: Target?`; when set, the
+  fetch predicate becomes
+  `$0.reflection != nil && $0.target?.id == targetId`. `MirrorView` passes
+  its target. The unscoped mode survives only for a possible future global
+  entry point (and costs nothing).
 - **Export**: `#if DEBUG` around the button (`:103-115`), the share sheet
-  (`:144-150`), and the `@State` (`:12`) — the same inline shape as the
-  Developer section below it. `ReflectionsExport.swift` stays compiled in
-  release because `LegacyCleanup.swift:26` calls `cleanup()` unconditionally
-  (correct: it deletes any stale export file from a previous debug build).
-  Copy edits: privacy.md `:16` and `:172`, the Privacy footer `:119`
-  (drop "and export", drop the research sentence), `AppLock.swift:6-8`.
+  (`:144-150`), and the `@State` (`:12`). `ReflectionsExport.swift` stays
+  compiled in release because `LegacyCleanup.swift:26` calls `cleanup()`
+  unconditionally (correct: it deletes any stale export file from a
+  previous debug build).
 - **Developer**: already gated; verified no-op.
 
 ## Recommendation
 
-Land it as **one client PR** (everything the launch binary needs), **one
-site/docs copy PR** (can ride with the first), and **one server PR later
-with Chris** (optional for launch — a dormant ingest route receiving
-nothing is harmless).
+Land it as **one client PR** and **one site/docs copy PR** (which can ride
+together). No server PR — the server is explicitly out of scope for launch.
 
 ```mermaid
 flowchart TD
     subgraph PR1["PR 1 — client (launch-blocking)"]
-        W1["project.yml: drop the two iOS embeds"]
-        W2["SettingsView: drop Sites + Safari setup + Journal rows"]
+        W1["project.yml: comment out the two iOS embeds"]
+        W2["SettingsView: drop Sites, Safari setup, Journal sections"]
         W3["DeepLinkRouter: drop webTarget branch"]
-        C1["Delete ResearchPayload + ResearchContribution"]
-        C2["Delete contributeIfConsented + call"]
-        C3["DiagnosticsView: drop Research section + disclosure;<br/>relocate the weekly-review-key note"]
-        C4["TelemetryConsent: drop .research case"]
+        J1["JournalsListView: optional target scope;<br/>MirrorView passes its target"]
+        C1["DiagnosticsView: drop Research section + disclosure;<br/>relocate the weekly-review-key note"]
+        C2["Delete the contribute call at the week close;<br/>invert the close-out test"]
+        C3["LegacyCleanup: sweep telemetry.research +<br/>research.contributedWeeks"]
         E1["#if DEBUG around Export row/sheet/state"]
         E2["Footer + AppLock comment rewrites"]
-        T1["Tests: excise corpus halves of TelemetryTests,<br/>StoredValueTests latch test; keep everything else"]
     end
     subgraph PR2["PR 2 — copy (rides with PR 1)"]
-        S1["privacy.md: cut §3, fix export lines :16 :172, web lines :15 :90"]
+        S1["privacy.md: three-things intro becomes two;<br/>§3 replaced with a not-in-this-release note;<br/>export + website lines reworked"]
         S2["FeatureGrid: remove the Websites-too tile"]
         S3["Faq.tsx / Principles.astro research mentions"]
-        S4["README + CLAUDE.md + RESEARCH_METHODOLOGY banner"]
+        S4["README + CLAUDE.md notes; RESEARCH_METHODOLOGY banner"]
     end
-    subgraph PR3["PR 3 — server (with Chris, not launch-blocking)"]
-        X1["Remove /v1/contribute + corpus.ts + counters"]
-        X2["Optional 0007_drop_corpus.sql"]
-    end
-    PR1 --> PR2 --> PR3
+    PR1 --> PR2
 ```
 
 Explicitly deferred, each with a named trigger:
 
-- **Web purge (`SchemaV3`)** — only if web interception is declared dead
-  rather than deferred; then the no-remnants policy applies and the purge
-  gets its own exploration (model, migration stage, nine test files, Mac
-  target, `gen.sh`, CI filters).
-- **Mac target pruning** — out of launch scope; leave untouched so `gen.sh`
-  and the Mac CI job stay green.
-- **User-facing export's return** — when it comes back, restore the
+- **Web purge (`SchemaV3`)** — only if web is declared dead rather than
+  deferred; gets its own exploration.
+- **Corpus client/server removal or revival** — with Chris, when the
+  research program's fate is decided.
+- **Mac target pruning** — out of launch scope; untouched keeps `gen.sh`
+  and Mac CI green.
+- **User-facing export's return** — when (if) it comes back, restore the
   privacy.md promise in the same PR.
 
 ## Example Code
 
-The whole web park, in `project.yml` (the iOS app target's dependencies):
+The web park, in `project.yml` (the iOS app target's dependencies):
 
 ```yaml
     dependencies:
-      # Launch scope (0064): web interception is parked. The Share and
-      # Safari-extension targets still build, but the shipping app embeds
+      # Launch scope (0064): web interception is parked, not dead. The Share
+      # and Safari-extension targets still build; the shipping app embeds
       # neither. Restore these two edges to un-park.
       # - target: AttentionMirrorShare
       #   embed: true
@@ -417,133 +449,180 @@ The whole web park, in `project.yml` (the iOS app target's dependencies):
       #   embed: true
 ```
 
-The export gate, following the Developer section's existing shape:
+The per-mirror journal (the only functional change in the set):
 
 ```swift
-                #if DEBUG
-                    Button {
-                        Task {
-                            if AppLock.shared.isActive,
-                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
-                                return
-                            }
-                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
-                        }
-                    } label: {
-                        Label("Export your reflections", systemImage: "square.and.arrow.up")
-                    }
-                #endif
+struct JournalsListView: View {
+    /// When set, only this app's entries (0064: the mirror is the only door,
+    /// and each mirror shows its own journal). Nil keeps the global list for
+    /// a possible future entry point; nothing passes nil in release today.
+    var target: Target? = nil
+    ...
+    private func reload() {
+        var desc: FetchDescriptor<Reach>
+        if let targetId = target?.id {
+            desc = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.reflection != nil && $0.target?.id == targetId },
+                sortBy: [SortDescriptor(\.at, order: .reverse)])
+        } else {
+            desc = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.reflection != nil },
+                sortBy: [SortDescriptor(\.at, order: .reverse)])
+        }
+        entries = (try? ctx.fetch(desc)) ?? []
+        loaded = true
+    }
+}
+
+// MirrorView.swift:298 —
+NavigationLink {
+    JournalsListView(target: target)
+} label: { ... }
 ```
 
-The corpus severance is a deletion, not a guard — `generateIfDue` simply
-loses these two lines (`WeeklyReviewCoordinator.swift:121-122`):
+The corpus kill switch is a deletion, not a guard — `generateIfDue` loses
+these two lines (`WeeklyReviewCoordinator.swift:121-122`), and
+`contributeIfConsented` stays defined for the close-out test to exercise
+directly:
 
 ```swift
         await Self.contributeIfConsented(ctx: ctx, close: close,
                                          defaults: defaults, consent: consent)
 ```
 
-and the rewritten Privacy footer (no em dashes in app copy):
+The reworked Privacy-section footer (no em dashes in app copy):
 
 ```swift
 Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, and weekly review behind \(BiometricLock.uiName). Crash reports and usage counts are on, and you can turn them off below. When the AI writes your weekly review, that week's reasons go to the AI provider.")
 ```
 
+### The reworked privacy copy (site/src/pages/privacy.md)
+
+Intro (`:10-25`) — the export clause and the website mention go, and "three
+separate things" becomes two:
+
+> Attention Mirror stores everything you log — the apps you reflect on, the
+> reasons you give in your own words, and your journal entries — **only on
+> your device**. There is no account. **We never receive what you reflect
+> on**: not your typed or spoken reasons, not your journal transcripts.
+> Your reflections stay on your phone, with one exception we spell out
+> below: when the AI writes your weekly review, that week's reasons go to
+> the AI provider. Nothing else sends them anywhere.
+>
+> …
+>
+> What the app *does* send is described below. There are two separate
+> things, each with its own switch in **Settings → Diagnostics & Data**.
+> Neither ever includes a word you wrote.
+
+§3 (`:56-107`) — replaced wholesale:
+
+> ### 3. Research contributions — not in this release
+>
+> Earlier test builds offered an optional, anonymous weekly research tally.
+> This release does not: there is no research switch, and the app sends no
+> research data of any kind. If a future update brings it back, it will be
+> off by default and opt-in only, and this policy will describe the exact
+> payload before the switch exists.
+
+Server section (`:141-143`) — the "receives the anonymous weekly tally"
+bullet is deleted. Pilot-key section (`:165`) — "it is **never** sent with
+the anonymous research tally, so the …" reduces to the plain
+cannot-be-joined promise without the tally reference. Weekly-review section
+(`:171-172`) — "That is the one time your own words leave your device
+without you exporting them." becomes "That is the one time your own words
+leave your device."
+
 ## Risks And Open Questions
 
-- **Deferred vs dead (web).** This exploration assumes web is *deferred*.
-  If Ananta's call is "never coming back", the no-remnants policy demands
-  the full purge, and the `SchemaV3` work should be scheduled rather than
-  left implicit. Decision needed before checking this doc off.
-- **Existing installs with tracked sites.** Parking keeps their `WebTarget`
-  rows and old web reaches readable (digest and journal still render them
-  via the `r.webTarget` fallbacks) — but no new web reaches can occur, and
-  the Sites management screen is gone, so a tester with a tracked site has
-  data they can see but not manage. Acceptable for the TestFlight
-  population; worth one sentence in the build notes.
-- **Export vs data portability.** Cutting user-facing export weakens the
-  "your words, yours to take" story. Mitigated by honest privacy copy and
-  by everything being local (no account to lose access to). If launch
-  review feedback pushes back, un-gating is a two-line revert.
+- **TestFlight opt-ins are the sharp edge of "UI only".** Handled by the
+  kill switch + key sweep; without both, prior opt-ins would upload with no
+  visible switch left. The inverted close-out test pins this.
+- **Old words become less visible.** With no global journal anywhere in
+  release, words on old *web* reaches (no mirror screen) are unreachable in
+  UI, and each mirror shows only its own entries. Data is intact in the
+  store and the debug export. Worth one sentence in TestFlight build notes.
+- **No user export vs data portability.** We now hold the position "your
+  data never leaves your phone, and the app gives you no bulk way to take
+  it off either." Defensible (no account, we store nothing), and the
+  reworked copy no longer promises otherwise — but if App Review or users
+  push back, un-gating the row is a two-line revert plus restoring two
+  sentences of copy.
 - **`PrivacyInfo.xcprivacy`.** The Analytics purpose declaration
   (`:17-23,56-67`) was attributed to the research tally, but TelemetryDeck
-  usage counts (stream 2) may independently require a Product Interaction
-  declaration. Verify against TelemetryDeck's current manifest guidance
-  before slimming — do not blindly delete.
-- **The corpus alias host.** `attention-mirror-corpus.up.railway.app` is an
-  alias in front of the same Railway service as the desk. Removing the
-  client code strands the alias harmlessly; actually retiring it is part of
-  the PR-3 conversation with Chris.
-- **`TelemetryConsent.research` deletion vs stored defaults.** Users who
-  opted in during TestFlight have `telemetry.research = true` in
-  `UserDefaults`. Deleting the case leaves an orphaned key — add it to
-  `LegacyCleanup`'s sweep (the established home for exactly this,
-  `LegacyCleanup.swift:64-66` already touches the sibling
-  `research.lastContributedWeek` key, and `research.contributedWeeks` goes
-  with it).
-- **CI path filters** (`app-ci.yml:25-26,37-38` reference
-  `AttentionMirrorWebExt/**`): harmless if left, but tidy to drop in PR 1
-  only if the appex targets themselves are removed — under the park they
-  stay, so the filters stay.
+  usage counts (stream 2, still shipping) may independently require a
+  Product Interaction declaration. Verify against TelemetryDeck's manifest
+  guidance; change only what the tally alone justified, or leave as-is —
+  over-declaring is safe, under-declaring is not.
+- **Dormant code vs the 0054 culture.** ~600 lines of corpus client code
+  and the whole web plumbing stay compiled with no user surface. Mitigated
+  by park comments pointing at this doc and by their tests staying green;
+  the alternative (deletion) was explicitly declined as "deferred, UI
+  only". A future audit should treat "parked per 0064" as protected.
+- **The `#Predicate` on an optional relationship** (`$0.target?.id ==
+  targetId`) is the one piece of new query surface — SwiftData compiles
+  this shape, but verify on device with a store that has web reaches (nil
+  `target`) mixed in, since predicate translation over optionals has bitten
+  before (0037's hang was the reason this view is fetch-based at all).
 - **Version footer** still says "prototype v0" (`SettingsView.swift:122-125`)
-  — launch should probably show the real marketing version; small, but this
-  is the PR that will touch the file.
+  — launch should show the real marketing version; small, but this PR
+  touches the file.
 
 ## Implementation Checklist
 
-### PR 1a — park web (client)
+### PR 1a — park web (UI only)
 
 - [ ] `project.yml`: comment out the `AttentionMirrorShare` and
       `AttentionMirrorWebExt` embed edges under the iOS app target
       (`:69-72`) with a pointer to this doc; leave all five targets defined
-      so `gen.sh` and Mac CI stay untouched.
+      so `gen.sh`, Mac CI, and the appex build jobs stay untouched.
 - [ ] `Settings/SettingsView.swift:28-33`: delete the Sites and Safari
       extension setup rows; reword the Mirrors section footer if it
       mentions sites.
 - [ ] `App/DeepLinkRouter.swift:19-36`: delete the `webTarget` branch.
-- [ ] Leave `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
-      `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and both
-      `WebIngest.run()` bootstrap calls exactly as they are (dormant).
-- [ ] `AttentionMirrorTests`: `WebContractTests` and `WebTrackingTests`
-      still pass untouched (they test dormant code, not shipped surface) —
-      confirm, don't delete.
+- [ ] Everything else web stays exactly as-is (`AttentionMirror/Web/`,
+      `WebReflectionView`, `TrackedSitesView`, `SafariSetupView`,
+      `Surface.safariExt`, `WebTarget`, both `WebIngest.run()` calls, the
+      DEBUG preview args, `WebTrackingTests`, `WebContractTests`).
 
-### PR 1b — delete the corpus client
+### PR 1b — silence the corpus (UI + kill switch)
 
-- [ ] Delete `Core/ResearchPayload.swift` (first re-home
-      `Calendar.iso8601`, `:400-408`, if anything else uses it — grep says
-      corpus-only today) and `Core/ResearchContribution.swift`.
-- [ ] `Wrapped/WeeklyReviewCoordinator.swift`: delete the call (`:121-122`)
-      and `contributeIfConsented` (`:449-467`).
 - [ ] `Help/DiagnosticsView.swift`: delete the Research section (`:74-88`)
       and `ResearchDisclosureView` (`:196-284`); relocate the "About the
       weekly review key" group into the surviving screen; drop the research
       arms of the shared `toggle(_:)` helper (`:171-186`).
-- [ ] `Core/TelemetryConsent.swift`: delete the `.research` case and its
-      `title`/`blurb`/`set` arms (`:20,30,40-42,87`); keep the class.
-- [ ] `Core/FailureLog.swift:28`: delete `contributeFailed`.
-- [ ] `Core/UsageAnalytics.swift:28-29`: delete
-      `researchOptedIn`/`researchOptedOut`.
-- [ ] `Core/LegacyCleanup.swift`: extend the sweep to remove
-      `telemetry.research`, `research.contributedWeeks`, and the pre-0055
-      `research.lastContributedWeek` handling (`:64-66`) collapses into it.
-- [ ] `Signing.xcconfig:37`, `Signing.local.xcconfig.example:67`,
-      `project.yml:159,332`: remove `CORPUS_BASE_URL` / `CorpusBaseURL`.
-- [ ] Tests: excise the corpus halves of `TelemetryTests.swift`
-      (`:74-121,176-298,303-402,410-452,598-637`) keeping consent-default,
-      `telemetryCode`, failure-ledger, and Sentry tests; delete the
-      `contributedWeeks` latch test (`StoredValueTests.swift:146-158`).
-- [ ] `PrivacyInfo.xcprivacy`: re-derive the Analytics declaration from the
-      surviving streams (Sentry crash + TelemetryDeck usage) — change only
-      what the research tally alone justified.
+- [ ] `Wrapped/WeeklyReviewCoordinator.swift:121-122`: delete the
+      `contributeIfConsented` call; keep the method, with a park comment
+      pointing here.
+- [ ] `Core/LegacyCleanup.swift`: sweep `telemetry.research` and
+      `research.contributedWeeks` (fold the existing `:64-66` pre-0055
+      handling in).
+- [ ] Park comments on `Core/ResearchPayload.swift` and
+      `Core/ResearchContribution.swift` headers ("parked per 0064, no call
+      sites in release") so a future dead-code audit doesn't reap them
+      blind.
+- [ ] `AttentionMirrorTests/TelemetryTests.swift:410-452`: invert the
+      close-out integration test — a consented week close must now send
+      nothing; keep the direct `contributeIfConsented`/payload tests as
+      the parked feature's proof.
+- [ ] Everything else corpus stays: `ResearchPayload`,
+      `ResearchContribution`, `TelemetryScope.research`,
+      `FailureLog.contributeFailed`, `UsageAnalytics` events,
+      `CORPUS_BASE_URL` wiring, all remaining tests, the entire server.
 
-### PR 1c — settings trims
+### PR 1c — settings trims + per-mirror journal
 
 - [ ] `SettingsView.swift:59-63`: delete the Journal section.
+- [ ] `Journal/JournalsListView.swift`: add `var target: Target? = nil`;
+      scope the fetch predicate when set; update the type doc comment.
+- [ ] `Mirror/MirrorView.swift:297-306`: pass the target
+      (`JournalsListView(target: target)`); consider relabeling the link
+      "See all entries" since it is now per-app.
 - [ ] `SettingsView.swift`: wrap the export button (`:103-115`), sheet
       (`:144-150`), and `exportItem` state (`:12`) in `#if DEBUG`.
-- [ ] `SettingsView.swift:119`: rewrite the Privacy footer (no export, no
-      research sentence; journal stays in the lock list).
+- [ ] `SettingsView.swift:119`: replace the Privacy footer with the
+      reworked copy above (no export, no research sentence; journal stays
+      in the lock list).
 - [ ] `Core/AppLock.swift:6-8`: drop "Export data" from the doc comment.
 - [ ] `SettingsView.swift:3-4`: fix the stale doc comment (no journal row,
       no replay-the-intro row).
@@ -551,10 +630,12 @@ Text("Your reaches, reasons and times are stored on this device. Locking puts yo
 
 ### PR 2 — copy sync
 
-- [ ] `site/src/pages/privacy.md`: cut §3 (`:56-107`) and the echoes at
-      `:141,:165,:181`, replacing with a short "no research data leaves
-      your device in this release" note; fix the export promises (`:16`,
-      `:172`) and the web mentions (`:15`, `:90`).
+- [ ] `site/src/pages/privacy.md`: apply the reworked copy drafted above —
+      intro (`:10-25`, two things not three, no export clause, no websites
+      mention), §3 replaced with the not-in-this-release note, server
+      bullet (`:141-143`) deleted, pilot-key sentence (`:165`) and
+      weekly-review sentence (`:171-172`) trimmed, web mention at `:90`
+      goes with §3.
 - [ ] `site/src/components/FeatureGrid.astro:9`: remove the "Websites too"
       tile.
 - [ ] `site/src/components/Faq.tsx:14`, `Principles.astro:6`: remove or
@@ -563,62 +644,49 @@ Text("Your reaches, reasons and times are stored on this device. Locking puts yo
       the launch build; kept as design record).
 - [ ] `README.md` (`:33-34,82,90,124,172,251,294,300`): mark web rows as
       parked-for-launch rather than deleting the docs.
-- [ ] `CLAUDE.md`: update the corpus paragraph (client deleted for launch;
-      fix the stale "schema 2") and note web is parked.
+- [ ] `CLAUDE.md`: note web + corpus parked per 0064 (client sends nothing;
+      UI removed), fix the stale "schema 2".
 - [ ] `.github/ISSUE_TEMPLATE/bug_report.yml:53`: leave "Safari extension"
-      (parked features still get bug reports from old builds) or annotate.
-
-### PR 3 — server (with Chris, not launch-blocking)
-
-- [ ] Remove `/v1/contribute` (`server/src/index.ts:358-393`) and the
-      corpus imports/counters (`:16,44,47-49,492-493,510-511`);
-      delete `server/src/corpus.ts`.
-- [ ] `server/test/corpus.test.ts`: delete, preserving the rate-limiter
-      suite (`:159-200`) — it is the only coverage of `ratelimit.ts`.
-- [ ] Decide tables: keep (dormant) or add `0007_drop_corpus.sql` dropping
-      views, `cells`, `contributions`, and the `am_corpus` role. Never edit
-      migrations 0001-0005.
-- [ ] `server/scripts/verify-corpus.sh`: delete; update
-      `verify-migrate.sh:49,56` expectations.
-- [ ] `server/README.md`: update the routes table and the title line.
-- [ ] Retire the `attention-mirror-corpus.up.railway.app` alias.
+      (old builds still file bugs) or annotate.
 
 ## Validation Checklist
 
 - [ ] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
-      green on both.
-- [ ] Release-config build (or TestFlight build) checked on device:
-      Settings shows exactly Mirrors (Apps) · Pause · Privacy (lock +
-      Diagnostics & Data); no Journal section, no Export row, no Developer
-      section.
+      green on both (web tests and corpus payload tests included — they
+      test parked code that must stay sound).
+- [ ] Release-config build on device: Settings shows exactly Mirrors (Apps)
+      · Pause · Privacy (lock + Diagnostics & Data); no Sites, no Safari
+      setup, no Journal section, no Export row, no Developer section.
 - [ ] Debug build still shows Export and Developer (Review Lab, Pilot
       Desk); export share sheet works behind Face ID.
 - [ ] Share sheet on a web page no longer offers "Track in Attention
       Mirror"; Safari Settings → Extensions no longer lists the app.
 - [ ] `attentionmirror://reflect?webTarget=<uuid>` deep link is ignored;
       app-target reflection deep links still work.
-- [ ] Install-over test on a store that has `WebTarget` rows and a
-      TestFlight-era research opt-in: store opens (no migration ran), old
-      web reaches still visible in journal/digest, `telemetry.research` and
-      `research.contributedWeeks` keys swept.
-- [ ] Diagnostics & Data shows only the two surviving toggles (crash,
-      usage) plus the relocated weekly-review-key note; no research toggle,
-      no disclosure sheet.
-- [ ] Week close on a consent-was-on store performs no network call to the
-      corpus host (proxy or `FailureLog` check).
-- [ ] `grep -ri "research tally\|contribute" AttentionMirror/` returns no
-      user-facing strings; privacy site deploy shows the new §3-less
-      policy; the three-copies-in-sync rule holds for what remains.
+- [ ] Per-mirror journal: on a store with words in two different apps plus
+      an old web reach with words, each mirror's "See all" shows only its
+      own app's entries; swipe-to-delete still clears words without
+      touching reach counts; Face ID gate and relock still work on the
+      pushed list.
+- [ ] Install-over test on a TestFlight store that had research consent ON:
+      store opens (no migration ran), `telemetry.research` and
+      `research.contributedWeeks` swept, week close performs no request to
+      the corpus host (proxy or `FailureLog` check), Diagnostics shows only
+      the two surviving toggles plus the relocated weekly-review-key note.
 - [ ] Weekly review + receipt path unaffected: `/v1/key`, `/v1/receipt`,
       pilot flow all green (`DeskContractTests`, `LiveDeskCanaryTests`).
+- [ ] Privacy site deploy shows the reworked policy; no remaining mention
+      of export, websites, or the research tally as shipping features.
 - [ ] User has verified on device and said go before any merge to main.
 
 ## References
 
 - `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md` — the
-  purge discipline, SchemaHistory rules, no-remnants precedent
+  purge discipline, SchemaHistory rules, the culture the parks must answer to
 - `docs/explorations/0052_[_]_ANONYMOUS_TELEMETRY_AND_THE_ATTENTION_CORPUS.md`
   — the corpus design being parked
+- `docs/explorations/0037_[_]_INSIGHTS_FROM_THE_DATA_WE_ALREADY_HAVE.md` —
+  the nested-`@Query` hang that shaped `JournalsListView`'s fetch
 - `docs/explorations/0033_[x]_SAFARI_EXTENSION_DOMAIN_TRACKING.md`,
   `0034_[x]_MACOS_APP_AND_DESKTOP_BROWSER_INTERCEPTION.md` — the web
   surface being parked
