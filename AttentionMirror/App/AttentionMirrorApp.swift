@@ -174,6 +174,24 @@ struct AttentionMirrorApp: App {
                             writer: ReviewWriterResolver.current(),
                             source: .debug)
                         Log.review.info("entitled run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
+                        // 0063 — the finish ping on the PAID credential, which is
+                        // the half the delivery ledger exists for. Like the pilot
+                        // affordance below, this path calls `generateIfDue`
+                        // directly and so bypasses the wake sources that flush;
+                        // `verify-paid-loop.sh` reads the row back out of the
+                        // ledger and joins it to its entitlement.
+                        //
+                        // The credential is passed explicitly rather than left to
+                        // `defaultCredential()`. There is no StoreKit purchase in
+                        // this affordance — the proof is minted by the harness and
+                        // handed in above, because `Product.products(for:)`
+                        // resolves nothing under a CLI-driven run — so asking
+                        // StoreKit would yield nil, fall through to the pilot id,
+                        // and be refused by a `PILOT_MODE=false` desk. That is
+                        // exactly what happened, and it read as "a paid install
+                        // wrote a review and the desk was never told".
+                        await ReviewReceiptOutbox.flushOwed(
+                            credential: { .entitled(jws: jws) })
                         WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0053 — the end-to-end pilot run: obtain a desk key, generate

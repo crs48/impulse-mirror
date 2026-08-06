@@ -138,7 +138,11 @@ enum ReviewReceiptOutbox {
 
     // MARK: - Transport
 
-    enum SendResult { case delivered, refused, retryLater }
+    /// `refused` and `delivered` both clear the debt and are deliberately
+    /// distinct anyway: a test that only watched the queue drain could not tell
+    /// a 202 from a 403, and "the desk accepted it" is the assertion worth
+    /// making.
+    enum SendResult: Equatable { case delivered, refused, retryLater }
 
     /// The wire body. Exactly one credential field is present, which is what the
     /// desk's `.strict()` schema refines on.

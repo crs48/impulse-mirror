@@ -162,7 +162,21 @@ run_app() {
 		waited=$((waited + 2))
 		[ -n "$(stored_writer)" ] && break
 	done
-	echo "  (the app ran for ${waited}s)"
+	# 0063 — the review is no longer the LAST thing a run produces: the finish
+	# ping goes out after the save, so killing the app the moment the file
+	# appears kills it mid-POST. This raced two seconds in and reported "the desk
+	# was never told" for a receipt that was in flight.
+	#
+	# Bounded separately and deliberately not fatal here: if the ping never
+	# lands, the assertion further down says so with the right message, and a
+	# poll that failed here would blame the wrong step.
+	local settled=0
+	while [ "$settled" -lt 30 ]; do
+		[ "$($PSQL -c 'select count(*) from review_receipts')" != "0" ] && break
+		sleep 2
+		settled=$((settled + 2))
+	done
+	echo "  (the app ran for $((waited + settled))s)"
 	kill "$pid" 2>/dev/null || true
 	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 }

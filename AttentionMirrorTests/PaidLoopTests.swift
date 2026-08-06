@@ -117,17 +117,15 @@ final class PaidLoopTests: XCTestCase {
 
         // 5 — the finish ping, on the PAID credential (0063).
         //
-        // The whole delivery ledger exists for paying users, and this is the
-        // only place the paid half runs end to end: a real StoreKit purchase, a
-        // real JWS, the real desk verifying it, and a row keyed on Apple's own
-        // `originalTransactionId` rather than a pilot uuid. `verify-paid-loop.sh`
-        // reads that row back out of Postgres; here we only need to know the
-        // desk accepted it, which is what an empty queue means.
-        XCTAssertFalse(ReviewReceiptOutbox.owed().isEmpty,
-                       "a produced week owes a receipt")
-        await ReviewReceiptOutbox.flushOwed()
-        XCTAssertTrue(ReviewReceiptOutbox.owed().isEmpty,
-                      "the desk refused a receipt from a paying, entitled install")
+        // Asserted through `send` rather than `flushOwed`, because an empty
+        // queue afterwards would prove nothing: `flushOwed` drops a refused
+        // receipt as deliberately as a delivered one, so a 403 and a 202 leave
+        // identical state. `send` returns which it was.
+        let owed = try XCTUnwrap(ReviewReceiptOutbox.owed().first,
+                                 "a produced week owes a receipt")
+        let sent = await ReviewReceiptOutbox.send(owed, as: .entitled(jws: jws))
+        XCTAssertEqual(sent, .delivered,
+                       "the desk refused a receipt from a paying, entitled install")
     }
 
     // MARK: - Pass 2 — the lapse
