@@ -27,15 +27,17 @@ enum RetriggerGuard {
         !stamps.isWithin(id, now: now)
     }
 
-    /// No-app / incomplete-setup case (0031): skip if *any* reflection or picker just
-    /// happened — the deep-link back re-fires the unconfigured automation, still a loop.
+    /// Incomplete-setup case (0031, its one remaining consumer): the per-app action
+    /// fired with no App selected, so there is no per-app window to consult — skip if
+    /// *any* reflection just happened, because the deep-link back re-fires the
+    /// unconfigured automation, still a loop.
     static func shouldReflectAny(now: Date = Date()) -> Bool {
         !stamps.isWithin(nil, now: now)
     }
 
     static func stamp(_ id: UUID, at: Date = Date()) { stamps.stamp(id, at: at) }
 
-    /// Stamp only the any-window (used when no specific app is known).
+    /// Stamp only the any-window (the incomplete-setup screen, which knows no app).
     static func stampAny(at: Date = Date()) { stamps.stampAny(at: at) }
 
     /// Housekeeping for an untracked target (0054): its per-app stamp key would

@@ -452,7 +452,7 @@ enum WeeklyReviewCoordinator {
                                               close: Date,
                                               defaults: UserDefaults,
                                               consent: TelemetryConsent) async {
-        // Parked at the caller as well as the sender (0065 review fix).
+        // Parked at the caller as well as the sender (0066 review fix).
         // `submitIfConsented` already refuses in release, but reaching it costs
         // an unbounded main-actor fetch of every Reach, and a fetch that threw
         // would file a `.dataFetchThrew` entry about a parked feature into the

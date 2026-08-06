@@ -17,12 +17,6 @@ final class ReflectionRouter {
         pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
-    /// All-apps action (0031): one automation for many apps — ask which app was opened,
-    /// then reflect for it.
-    func beginAskApp(startedAt: Date = Date(), surface: String = Surface.appIntentAllApps.rawValue) {
-        pending = PendingReflection(kind: .askApp, startedAt: startedAt, surface: surface)
-    }
-
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
     /// to fix it (no reflection).
     func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
@@ -44,7 +38,6 @@ final class ReflectionRouter {
 struct PendingReflection: Identifiable, Equatable {
     enum Kind: Equatable {
         case app(UUID)         // normal per-app reflection
-        case askApp            // all-apps action: ask which app was opened (0031)
         case incompleteSetup   // per-app action with no App selected (0031)
         case web(UUID, returnURL: URL?)   // Safari-extension interstitial hand-off (0033)
     }

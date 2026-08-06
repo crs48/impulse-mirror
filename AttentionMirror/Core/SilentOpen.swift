@@ -10,7 +10,7 @@ import SwiftData
 ///   `Reach` with `intercepted == false`.
 enum SilentOpen {
     @MainActor
-    static func record(_ reason: InterceptionGate.Reason, targetId: UUID?, surface: String) {
+    static func record(_ reason: InterceptionGate.Reason, targetId: UUID, surface: String) {
         // 0059 — a `SelfOpen` guard sat here, swallowing the one automation fire that
         // the custom-app form's "Test return" button provoked. That button was the
         // only thing in the app that ever launched another app on purpose, so with it
@@ -20,8 +20,8 @@ enum SilentOpen {
             return
         case .paused:
             let ctx = AppDatabase.shared.context
-            let target = targetId.flatMap { TargetStore.shared.target(id: $0) }
-            let reach = Reach(target: target, at: Date(), surface: surface,
+            let reach = Reach(target: TargetStore.shared.target(id: targetId),
+                              at: Date(), surface: surface,
                               intercepted: false)
             ctx.insert(reach)
             try? ctx.save()

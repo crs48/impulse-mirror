@@ -7,9 +7,9 @@ import SwiftData
 /// the flat app lock (0054) gates the screens. Time-on-site was removed in 0054.
 @Model
 final class WebTarget {
-    @Attribute(.unique) var id: UUID
-    var host: String            // e.g. "reddit.com" (lowercased, no "www.")
-    var displayName: String
+    var id: UUID = UUID()
+    var host: String = ""       // e.g. "reddit.com" (lowercased, no "www.")
+    var displayName: String = ""
     /// When tracking started (restored 0054, same rationale as
     /// `Target.trackedSince`; same V1 name mapping).
     @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
@@ -24,6 +24,13 @@ final class WebTarget {
     var isTracked: Bool = true
     var sortOrder: Int = 0
 
+    /// The inverse of `Reach.webTarget`, declared in SchemaV3 (0065) because
+    /// CloudKit requires every relationship to have one. Behaviourally inert
+    /// today: nothing in the app hard-deletes a web target — untracking is the
+    /// soft `isTracked` flag, precisely so history survives — so the cascade
+    /// rule has no path to fire on. Mirrors `Target.reaches`.
+    @Relationship(deleteRule: .cascade, inverse: \Reach.webTarget)
+    var reaches: [Reach] = []
 
     init(host: String,
          displayName: String,

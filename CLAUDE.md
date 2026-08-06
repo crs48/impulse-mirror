@@ -37,7 +37,7 @@ Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 journaling, never a reach. (The old rule "manual counts if it opened" died
 with opens.)
 
-## Parked for launch (0065) — read before "cleaning up" either of these
+## Parked for launch (0066) — read before "cleaning up" either of these
 
 Two whole features are **parked**: built, tested, and deliberately unreachable
 in a shipping build. They are NOT dead code, and the no-remnants policy does
@@ -49,8 +49,9 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   and `DeepLinkRouter` no longer handles `?webTarget=`. Everything else stays:
   `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
-  particular **`WebTarget` is still in `SchemaV2`** — removing it is a
-  `SchemaV3` migration event, not a deletion. **Un-parking is five edits, and
+  particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every
+  version before it) — removing it needs a new `VersionedSchema` plus a
+  migration stage, not a deletion. **Un-parking is five edits, and
   `project.yml`'s comment lists them all**: the two edges, the `?webTarget=`
   branch in `DeepLinkRouter`, the two Settings rows, the target filter in
   `RealWeekDigest` plus the tests pinning it, and — the one that is easy to
@@ -72,11 +73,11 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
   toggle on a real device writes a real row.
 
-Also 0065: the JSON export is `#if DEBUG` (users get no bulk export), the
+Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
 Journal section is gone from Settings, and `JournalsListView` takes an optional
 `Target` — a mirror shows only its own entries and is the only door.
 
-Build coverage caveat (0065): CI builds only the `AttentionMirror` and
+Build coverage caveat (0066): CI builds only the `AttentionMirror` and
 `AttentionMirrorMac` schemes, both in Debug. So no CI job compiles the Release
 configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
 compiles `AttentionMirrorShare` at all, though `app-ci.yml` still triggers on
@@ -106,14 +107,67 @@ to fix if it ever ships again.
 ## Migration
 
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
-holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (current), and
-`MirrorMigrationPlan`; `AppDatabase` opens with the plan, so a pre-0054 store
-migrates in place — reaches, reflections, targets, and Shortcuts-facing
-target IDs all survive. The destructive reset survives only as a last resort
-for stores the plan cannot open. **Discipline: every future model change
-needs a new `VersionedSchema` in SchemaHistory plus a stage in the plan** —
-an undeclared change crashes existing stores instead of migrating them.
-`MigrationTests` proves the V1 → V2 path against a real on-disk store.
+holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
+frozen by 0065), `SchemaV3` (current), and `MirrorMigrationPlan`;
+`AppDatabase` opens with the plan, so an older store migrates in place —
+reaches, reflections, targets, and Shortcuts-facing target IDs all survive.
+The destructive reset survives only as a last resort for stores the plan
+cannot open. **Discipline: every future model change needs a new
+`VersionedSchema` in SchemaHistory plus a stage in the plan** — an undeclared
+change crashes existing stores instead of migrating them. `MigrationTests`
+proves both the V1 → V3 chain and the V2 → V3 step against real on-disk
+stores.
+
+### Sync-readiness rules (0065) — read before changing a model
+
+The store is **CloudKit-legal but not synced**. Sync is not on: there is no
+iCloud container, no entitlement, no `cloudKitDatabase:` argument, and no
+deployed CloudKit schema. What SchemaV3 bought is that turning sync on later
+is a configuration change rather than a schema project. Keeping it that way
+costs nothing if you follow these; breaking one is only discovered at
+sync-enablement time, long after the change lands, so `MigrationTests`
+asserts the structural ones on every run:
+
+- **No `@Attribute(.unique)`, ever.** CloudKit cannot enforce uniqueness
+  across devices and refuses the whole schema. Dedupe by natural key in app
+  code — which `WebIngest`, `TrackedSitesView`, and `TrackedAppsView` already
+  do, and which is the same key a future sync dedup pass would use:
+  `Target` → `bundleIdentifier` / `urlScheme`; `WebTarget` →
+  `host` + `matchScope` + `path`. **`Reach` never dedupes** — reaches are
+  append-only events, and two devices cannot create "the same" one.
+- **Every attribute optional or defaulted, every relationship optional with
+  an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
+  defaults are not a licence to skip setting the value in `init`.
+- **UUIDs are forever.** Shortcuts automations pin `Target.id`
+  (`TargetAppEntity`), so a target's UUID is a permanent public identifier:
+  never recycle one, and never delete a row whose id an automation might
+  hold without leaving something that still resolves it.
+- **No new per-device latches.** Anything answering "did X already happen
+  this week?" must live where it can someday sync. The existing offenders
+  are known and deliberate: the weekly-review latch (`weekExists` over
+  `ReviewStore`'s JSON files) and the corpus latch
+  (`research.contributedWeeks` in UserDefaults) both mean *per device*
+  today and would each produce N reviews and N corpus rows for one
+  user-week once devices converge. Adding a third is not free.
+  Cooldown stamps (`RetriggerGuard`, `StampWindow`) are the deliberate
+  counterexample: those SHOULD stay device-local — a reach on the phone must
+  not suppress the reflection screen on the Mac.
+- **`Reach.reflection` stays cloud-encrypted.** Encryption status is part of
+  the deployed CloudKit schema; a field that ever reaches production
+  unencrypted can never be flipped afterwards.
+- **The container ID, when it is finally created, is
+  `iCloud.app.attentionmirror`** — decided in 0065 so `scripts/gen.sh` and
+  the entitlement templates have one source of truth. Do not create it, and
+  do not add the entitlement, before the sync milestone: an unused
+  entitlement is App Review bait (see the HealthKit note in
+  `AttentionMirror.entitlements.template`), and a CloudKit production schema
+  is append-only forever.
+- **Post-sync, the migration ceiling drops**: only lightweight stages remain
+  possible, and CloudKit's deployed schema allows no deletes, renames, or
+  retypes. A re-think as aggressive as 0054's purge is a pre-sync luxury.
+
+Full rationale, phasing, and the corpus consequence:
+`docs/explorations/0065_[_]_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md`.
 
 Weekly-review JSONs follow the no-remnants policy, NOT the store's migrate-in-
 place one: `ReviewStore.load` DELETES any pre-0054 file (detected structurally

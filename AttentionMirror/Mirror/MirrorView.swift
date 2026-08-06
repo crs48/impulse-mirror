@@ -275,7 +275,7 @@ struct MirrorView: View {
                 // The qualitative layer: your own sentences, not the tallies. Private
                 // by the same flat rule as everything else: the app lock, when on,
                 // gates this whole screen.
-                // Header and card are both unconditional (0065 review fix, pass
+                // Header and card are both unconditional (0066 review fix, pass
                 // 2). `recentWords` comes from a live @Query, so gating the
                 // NavigationLink on it meant deleting your last entries from
                 // inside the pushed journal tore the link out of this view and
@@ -307,7 +307,7 @@ struct MirrorView: View {
                         CardDivider()
                     }
                     NavigationLink {
-                        // 0065 — this app's entries, not every app's. The
+                        // 0066 — this app's entries, not every app's. The
                         // mirror is the only door to the journal now.
                         JournalsListView(target: target)
                     } label: {

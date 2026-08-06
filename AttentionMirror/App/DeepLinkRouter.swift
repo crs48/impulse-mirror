@@ -9,7 +9,7 @@ import Foundation
 /// per-app guard here so a stray re-entry within the window is skipped rather
 /// than re-presenting a reflection.
 ///
-/// Launch scope (0065): the `?webTarget=` branch — the Safari-extension
+/// Launch scope (0066): the `?webTarget=` branch — the Safari-extension
 /// hand-off (0033) — is gone with the web park, so a crafted web link no longer
 /// opens a reflection. Restore it from history to un-park.
 enum DeepLinkRouter {

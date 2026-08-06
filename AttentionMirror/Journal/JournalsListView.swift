@@ -5,7 +5,7 @@ import SwiftData
 /// opening an app. Each one lives on its `Reach`, so this is just the reaches that
 /// carry text. Behind the flat app lock when it is on (0054).
 ///
-/// Scoped to one app (0065): the mirror is the only door, and a mirror shows its
+/// Scoped to one app (0066): the mirror is the only door, and a mirror shows its
 /// own entries. `target == nil` keeps the every-app list, which nothing in a
 /// shipping build asks for any more.
 ///
@@ -32,7 +32,7 @@ struct JournalsListView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        // Named for the app when it is one app's list (0065), so the screen says
+        // Named for the app when it is one app's list (0066), so the screen says
         // which entries these are rather than implying every app's.
         .navigationTitle(target.map { "\($0.displayName) journal" } ?? "Journal")
         .inlineNavigationTitle()

@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Settings hub: the tracked-apps screen, the pause, and privacy.
 ///
-/// Launch scope (0065) trimmed it to those: the Sites and Safari-extension rows
+/// Launch scope (0066) trimmed it to those: the Sites and Safari-extension rows
 /// went with the web park, and the Journal section went so that each mirror is
 /// the only door to its own entries.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
 
-    // DEBUG only (0065): users do not get a bulk export, and privacy.md no
+    // DEBUG only (0066): users do not get a bulk export, and privacy.md no
     // longer promises one. Kept for our own debugging of a real store.
     #if DEBUG
     @State private var exportItem: ExportItem?
@@ -22,11 +22,22 @@ struct SettingsView: View {
     // flipping otherwise queues a Face ID prompt per flip.
     @State private var disarmInFlight = false
 
+    #if DEBUG
+    // Read back what the "Stamp Git Branch (Debug)" build phase wrote. A build
+    // made outside a checkout (or with the phase missing) reads "unstamped".
+    private static var gitStamp: String {
+        let info = Bundle.main.infoDictionary
+        guard let branch = info?["GitBranch"] as? String else { return "unstamped" }
+        let hash = info?["GitHash"] as? String ?? "?"
+        return "\(branch) @ \(hash)"
+    }
+    #endif
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    // Launch scope (0065): the Sites and Safari-extension rows
+                    // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
                     NavigationLink {
                         TrackedAppsView()
@@ -56,7 +67,7 @@ struct SettingsView: View {
                     Text(PausePhrase.stillCountedNote)
                 }
 
-                // 0065 — no Journal section: a mirror shows its own entries,
+                // 0066 — no Journal section: a mirror shows its own entries,
                 // and that is the only way in.
 
                 // 0052 — the consent screen. Named to match privacy.md, which
@@ -97,7 +108,7 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
-                    // DEBUG only (0065). The flat app lock still covers it
+                    // DEBUG only (0066). The flat app lock still covers it
                     // (0054): the JSON holds every reflection in full.
                     #if DEBUG
                     Button {
@@ -131,6 +142,14 @@ struct SettingsView: View {
                     // 0053 — the end-to-end pilot run: desk key → real digest →
                     // OpenRouter → the deck, with the writer name surfaced.
                     NavigationLink("Pilot Desk") { PilotDeskView() }
+                    // Which code this install is running: branch + commit, stamped
+                    // into Info.plist by the "Stamp Git Branch" build phase.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Build")
+                        Text(Self.gitStamp)
+                            .font(.footnote.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 #endif
             }

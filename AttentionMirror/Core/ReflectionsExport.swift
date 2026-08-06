@@ -36,7 +36,7 @@ enum ReflectionsExport {
 
     @MainActor
     static func write(ctx: ModelContext) -> URL? {
-        // Same "has words" test as the journal (0065 review fix): an empty
+        // Same "has words" test as the journal (0066 review fix): an empty
         // string is not an entry there, a quote in the mirror, or a row here.
         // Three predicates over one concept had drifted to two answers.
         // Deliberately NOT filtered to app reaches, unlike the journal and the
@@ -86,7 +86,7 @@ enum ReflectionsExport {
             return surface.isEmpty ? "unknown" : surface
         }
         switch kind {
-        case .appIntent, .appIntentAllApps: return "reached for app"
+        case .appIntent:                    return "reached for app"
         case .manual:                       return "self-started"
         case .deepLink:                     return "deep link"
         case .safariExt:                    return "website"

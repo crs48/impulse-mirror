@@ -22,7 +22,7 @@ enum RealWeekDigest {
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
         let fetched = try ctx.fetch(FetchDescriptor<Reach>())
-        // Only reaches that belong to a live app go to the writer (0065 review
+        // Only reaches that belong to a live app go to the writer (0066 review
         // fix). With the web surface parked, a reflection written against a site
         // has no mirror to be read in and no screen that can delete it —
         // `JournalsListView.delete` is the only path that erases reflection text,
