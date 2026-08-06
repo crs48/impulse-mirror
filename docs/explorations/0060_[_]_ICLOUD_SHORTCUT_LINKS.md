@@ -273,16 +273,40 @@ per-user `Target.id` UUID. The sharer's "Instagram" UUID does not exist in
 the recipient's `TargetStore`, so `TargetAppQuery.entities(for:)` cannot
 resolve it and the shortcut arrives broken.
 
-**The buildable variant: deterministic identifiers.** Derive the entity ID as
-UUIDv5(app namespace, catalog key) — "instagram" hashes to the same UUID on
-every device. `TargetAppQuery` would dual-resolve: existing random UUIDs
-(every automation users have already built, which must never break) *and*
-deterministic UUIDs (arriving in shared shortcuts), the latter mapped
-catalog key → find-or-create local `Target`. This works. It also welds a
-second identity scheme onto the single most fragile contract in the app —
-the persistent-ID surface guarded by the rename warnings in
-`ReflectBeforeOpeningIntent.swift` and preserved by every `SchemaHistory`
-migration.
+**The buildable variant: catalog-keyed identifiers.** Ananta's sharper
+follow-up: does the entity need a local UUID at all? It does not — the UUID
+is a wire-format choice, not a requirement. `TargetAppEntity.id` could be a
+`String` catalog key ("instagram"), which is the same identity
+`SchemeRegistry.Entry.id` already uses. Two refinements over the naive
+"bind to the app URL":
+
+- **Freeze the key; don't use the literal scheme.** The registry's own
+  comments say schemes drift (Threads is `barcelona://`, X is still
+  `twitter://`). If identity *is* the deep-link scheme, correcting a
+  drifted scheme breaks every automation bound to the old string. Identity
+  should be a frozen per-entry key, with the current scheme as mutable data
+  beside it.
+- **Dual-resolve during migration.** Existing automations store UUID-valued
+  parameters; after the ID type changes to `String` they plausibly arrive
+  as UUID strings, so `TargetAppQuery.entities(for:)` can branch:
+  parses-as-UUID → legacy lookup by `Target.id`; otherwise catalog key →
+  find-or-create local `Target`. Needs on-device proof (0031's lesson:
+  believe nothing about the Shortcuts runtime until a device confirms it).
+
+This isn't just link enablement — it removes fragility we carry today.
+Because automations currently bind database UUIDs, `AppDatabase`'s
+last-resort destructive reset orphans every automation the user built, and
+every `SchemaHistory` migration is high-stakes precisely because it must
+preserve `Target.id` values. Catalog-keyed entities decouple the Shortcuts
+contract from database identity: automations survive resets, migrations,
+and reinstalls. (Grandfathered pre-0059 custom targets have no catalog
+entry; they'd keep resolving through the legacy-UUID branch.)
+
+**Timing.** Onboarding is disabled because this is still an internal tool
+(`AttentionMirrorApp.swift:191`); the blast radius of an entity re-key today
+is a handful of automations on two people's phones. After launch it becomes
+an expensive forever-contract change. If we ever want this, now is the
+cheapest it will ever be.
 
 **The operating cost.** Links are minted only by a human tapping Share on a
 device — no API, no CI. That is a 33-link farm (and growing with the
@@ -309,14 +333,16 @@ flowchart TD
     G2 -.->|"failure: user deletes shortcut<br/>(invisible to us)"| F2((silent))
 ```
 
-**Verdict.** Still Option A, but for cost reasons now, not feasibility ones:
-Option G buys one saved binding step and one prevented (already-repairable)
-error, and pays with a manual link farm, a dual-ID migration on our most
-brittle surface, and a new failure mode we cannot detect. If the
-missing-App-field error ever proves common enough to attack, note that
-**deterministic entity IDs alone** — no links, no farm — deliver most of the
-robustness (a mis-shared or hand-rebuilt shortcut would still resolve), and
-that is the piece worth revisiting first.
+**Verdict.** Split the proposal in two. The **entity re-key** (catalog-keyed
+`TargetAppEntity.id`) stands on its own merits — it survives destructive
+resets, de-fangs migrations, and happens to make pre-bound shortcuts
+buildable — and is cheapest right now, while the app is internal. The
+**link farm** remains a separate decision with unchanged economics: one
+saved binding step and one prevented (already-repairable) error, against
+33 hand-minted rot-prone links and a silent third-layer failure mode.
+Do the first if a quick device spike confirms legacy-UUID resolution;
+leave the second parked until there's evidence the App-field binding is
+where real users actually fall down.
 
 ## Recommendation
 
@@ -324,9 +350,10 @@ that is the piece worth revisiting first.
 are a distribution channel for a thing we don't need to distribute, and are
 structurally incapable of carrying the thing we do. The per-app-link variant
 (Option G) is the one version with real benefit, and it still loses on
-operating cost; its salvageable kernel — deterministic entity IDs — can be
-pursued independently of links if the missing-App-field error ever warrants
-it. The setup friction budget
+operating cost. Its salvageable kernel is the **catalog-keyed entity ID**
+(Option G's "buildable variant"): worth a device spike now on its own
+merits — reset/migration robustness, not links — while the app is internal
+and the re-key is nearly free. The setup friction budget
 is better spent where 0014 pointed (richer guidance in `AppSetupView`, in
 tension with 0031's minimalism — a separate discussion) or on 0032's Screen
 Time / Family Controls de-risking track.
@@ -357,6 +384,12 @@ the two places they'd start digging again.
 - [ ] Note in `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md` (iCloud row) and
       `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0060
       documents the mechanism behind their verdicts.
+- [ ] Device spike for the entity re-key: change `TargetAppEntity.id` to a
+      `String` catalog key with a legacy-UUID branch in `TargetAppQuery`,
+      and confirm on device that an automation built against the UUID-keyed
+      action still resolves (and that the picker/parameterSummary behave).
+      If it does, write the follow-up exploration for the re-key proper;
+      if it does not, record the failure here and keep the UUID contract.
 
 ## Validation Checklist
 
