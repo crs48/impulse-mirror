@@ -64,7 +64,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         When(\.$target, .hasNoValue) {
             Summary("Reflect in Attention Mirror before opening \(\.$target). Select the same app as this automation's trigger.")
         } otherwise: {
-            Summary("Reflect in Attention Mirror before opening \(\.$target). Continue to the app when you're done, or put it down.")
+            Summary("Reflect in Attention Mirror before opening \(\.$target).")
         }
     }
 
