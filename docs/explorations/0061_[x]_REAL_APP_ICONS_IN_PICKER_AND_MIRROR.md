@@ -213,6 +213,27 @@ brand mimicry.
    `Label(token)` gives real icons for free and legally, and this doc's
    options table collapses to one row.
 
+## Decision (2026-08-06)
+
+**Documented, no action.** Ananta accepted the recommendation: no real
+third-party icons; the 0060 monogram chips stay, and the optional tint idea
+was not pursued. Two refinements from the follow-up discussion are recorded
+here so any future revisit starts from the right place:
+
+- **If real icons are ever wanted without FamilyControls**, the pragmatic
+  route is the runtime iTunes Search API lookup (option C) — and its privacy
+  objection has a clean mitigation this doc originally missed: fetch icons
+  for the *entire catalog* once, identically for every user, never per
+  selection. The network traffic then reveals nothing about any individual's
+  choices, and everything after first launch is served offline from the
+  local cache. Residual costs: bundle ids added to `SchemeRegistry` (it
+  currently carries only URL schemes), and modest, recoverable review risk —
+  the API's terms frame artwork as store promotion, but enforcement is loose
+  and the realistic worst case is a reviewer asks for removal in an update.
+- **The category-standard way to real icons** (what Opal, ScreenZen, and
+  Clearspace do) remains adopting the Screen Time stack for interception
+  itself, at which point `Label(token)` renders them system-side for free.
+
 ## Example Code
 
 The tint variant, to show how small the recommended change is:
@@ -264,28 +285,26 @@ so an implementation would use a deterministic hash of the scheme string.)
 
 ## Implementation Checklist
 
-The recommended path is mostly a decision plus one optional change:
+The recommended path was a decision plus one optional change:
 
-- [ ] Accept the decision: no real third-party icons on iOS; monograms stay.
-- [ ] (Optional, design-gated) Mock up per-app tints on the home rows and
-      picker; get a yes/no on whether it fits 0060's calm.
-- [ ] (If yes) Add a deterministic scheme→palette-color mapping (stable hash,
-      not `Hasher`) and apply it in `AppRow` and the two pickers.
-- [ ] (If yes) Re-record the affected component snapshots
-      (`card-app-rows`, `home-*`) per `ComponentSnapshotTests.swift:12-22`.
-- [ ] Note in 0032 (or here) that `Label(ApplicationToken)` remains the only
-      sanctioned real-icon route, contingent on ever adopting FamilyControls.
+- [x] Accept the decision: no real third-party icons on iOS; monograms stay
+      (Ananta, 2026-08-06).
+- [x] Note that `Label(ApplicationToken)` remains the only sanctioned
+      real-icon route, contingent on ever adopting FamilyControls (recorded
+      in the Decision section above).
+- Not pursued: the optional per-app tint mock-up and its follow-on items
+  (palette mapping in `AppRow`/pickers, snapshot re-recording). Revisit
+  within 0060's design system if rows ever feel too uniform.
 
 ## Validation Checklist
 
-- [ ] App Store submission passes with no 5.2.x correspondence (nothing new
-      shipped that depicts third-party marks).
-- [ ] Bundle size delta from this work is ~0 (no image assets added).
-- [ ] No new network requests appear at runtime (verify with the existing
-      offline posture: airplane-mode smoke test of picker + home + mirror).
-- [ ] If tints ship: rows are distinguishable at a glance in light and dark
-      mode; snapshot goldens re-recorded and green; on-device check by Ananta
-      before merge (house rule).
+Trivially satisfied by the no-action outcome:
+
+- [x] Nothing ships that depicts third-party marks; no new 5.2.x exposure.
+- [x] Bundle size delta from this exploration is zero (no image assets).
+- [x] No new network requests at runtime; the offline posture is unchanged.
+- The tint validation items (glanceability, goldens, on-device check) fall
+  away with the tint.
 
 ## References
 
