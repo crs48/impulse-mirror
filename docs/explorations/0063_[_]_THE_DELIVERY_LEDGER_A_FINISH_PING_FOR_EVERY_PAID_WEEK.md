@@ -539,7 +539,7 @@ never a new logging surface beyond what the key route already establishes.
       receipt is accepted
 - [x] Daily summary shows the three counts; a seeded delinquent fires the
       server-Sentry alert once, not daily-forever (flap suppression)
-- [ ] `verify-weekly-review.sh` and the canary still pass; `MigrationTests`
+- [x] `verify-weekly-review.sh` and the canary still pass; `MigrationTests`
       untouched (no SwiftData change — the owed queue is UserDefaults)
 
 ## References

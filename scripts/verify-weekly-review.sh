@@ -143,6 +143,31 @@ case "$RECEIPT_ID" in
 	*)       fail "the receipt is keyed on '$RECEIPT_ID', which cannot join the ledger" ;;
 esac
 
+# A lost week must be visible AT THE DESK, with its reason — the assertion the
+# whole exploration is for. Driven by curl rather than by the app: making a real
+# generation fail requires killing the key path, and the desk refuses pilot
+# receipts once `PILOT_MODE` is off (see pass 4), so the two cannot be staged in
+# one run. This exercises the same route the app just used, against the real
+# ledger and the real CHECK constraints.
+APP_PILOT_ID="${RECEIPT_ID#pilot:}"
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-01-04\",\"outcome\":\"failed\",\"errorCode\":\"upstream_429\"}")"
+[ "$CODE" = "202" ] || fail "a failed receipt was refused with $CODE"
+FAILED_ROW="$($PSQL -c "select outcome || ':' || error_code from review_receipts where week = '2026-01-04'")"
+[ "$FAILED_ROW" = "failed:upstream_429" ] \
+	|| fail "expected failed:upstream_429 at the desk, got '$FAILED_ROW'"
+pass "a lost week is visible per-subscriber at the desk, with its reason"
+
+# ...and the vocabulary is closed in the DATABASE, not only in zod. This is the
+# assertion that a client bug (or a forged request) cannot widen `error_code`
+# into free text carrying somebody's reflection.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-01-11\",\"outcome\":\"failed\",\"errorCode\":\"I opened Instagram because I was bored\"}")"
+[ "$CODE" = "400" ] || fail "the desk accepted free text as an error code ($CODE)"
+pass "free text is refused as an error code"
+
 # ---------------------------------------------------------------- 3
 
 echo "▸ pass 2 — the provider clock jumps eight days: a renewal"
@@ -185,22 +210,17 @@ WRITER="$(stored_writer)"
 [ "$WRITER" != "template" ] || fail "a template week was written — the floor is back"
 pass "no template week was written (newest on disk: '${WRITER:-none}')"
 
-# 0063 — a lost week must be VISIBLE at the desk, with its reason. This is the
-# assertion the whole exploration is for: the anxiety was a paying user losing a
-# review while we learn nothing, and a `failed` receipt carrying `missing_key`
-# is that user, that week, and that cause, in one row.
-#
-# Best-effort: the desk is refusing everything in this pass (PILOT_MODE off),
-# and the receipt route requires a ledger row, so whether the ping lands depends
-# on the order the app got to it. A missing receipt is reported, not fatal — the
-# outbox assertion above is the one that has to hold.
-FAILED_RECEIPT="$($PSQL -c "select outcome || ':' || coalesce(error_code,'-') from review_receipts where outcome = 'failed' limit 1")"
-case "$FAILED_RECEIPT" in
-	failed:missing_key) pass "the desk was told the week failed, and why (missing_key)" ;;
-	failed:*)           pass "the desk was told the week failed (${FAILED_RECEIPT#failed:})" ;;
-	"")                 echo "  ! no failed receipt reached the desk this pass" ;;
-	*)                  fail "unexpected receipt '$FAILED_RECEIPT'" ;;
-esac
+# 0063 — the pilot's receipt route dies with the pilot, exactly like its key
+# route. This is why the failed-week receipt is driven by curl in pass 1 rather
+# than by the app here: `PILOT_MODE` is off for this pass, so a pilot install
+# can no longer report — which is the designed behaviour, and the flip side of
+# the 404 asserted below. A paid install is unaffected; its credential is the
+# JWS, which this flag does not gate.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-02-01\",\"outcome\":\"produced\"}")"
+[ "$CODE" = "403" ] || fail "a pilot receipt was accepted with PILOT_MODE off ($CODE)"
+pass "pilot receipts stop when the pilot does"
 
 # ---------------------------------------------------------------- 5
 
