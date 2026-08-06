@@ -423,6 +423,27 @@ export interface DeliverySweep {
 
 export const DELINQUENT_SAMPLE_LIMIT = 20;
 
+/// Which delinquents are worth waking somebody for, and the bookkeeping that
+/// keeps the answer honest on the second day.
+///
+/// Extracted from the route so it is testable, because *when not to alert* is
+/// the hard half. An uninstalled-but-still-paying subscriber is delinquent
+/// every single day, forever; an alert that repeats a fact nobody can act on
+/// is how an alert channel dies, and then the one that matters arrives in a
+/// stream people have learned to ignore.
+///
+/// Mutates `reported`: seen ids are remembered whether or not they alerted, so
+/// an advisory sweep does not queue up a backlog that fires the day a real
+/// subscriber appears.
+export function freshDelinquents(
+  sweep: DeliverySweep,
+  reported: Set<string>,
+): DeliveryVerdict[] {
+  const fresh = sweep.delinquent.filter((d) => !reported.has(d.id));
+  for (const d of sweep.delinquent) reported.add(d.id);
+  return sweep.advisory ? [] : fresh;
+}
+
 /// Who was owed a review this week, and who has nothing to show for it (0063).
 ///
 /// The bucketing is here rather than in SQL so it is unit-testable against a

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
 import {
   applyNotification,
+  freshDelinquents,
   issueKey,
   issuePilotKey,
   pruneLapsed,
@@ -757,5 +758,36 @@ describe("the receipt vocabulary", () => {
   /// unanswerable from the table.
   it("has no vocabulary for an unsettled week", () => {
     expect([...RECEIPT_OUTCOMES]).toEqual(["produced", "silent", "failed"]);
+  });
+});
+
+describe("the delinquency alert", () => {
+  const verdicts = (ids: string[]): any =>
+    ({ advisory: false, settled: 0, settledFailed: 0, missingStart: ids.length,
+       startedNotFinished: 0,
+       delinquent: ids.map((id) => ({ id, bucket: "missing_start" })) });
+
+  /// The suppression that keeps the channel usable. An uninstalled-but-paying
+  /// subscriber is delinquent every day forever; alerting daily about a fact
+  /// nobody can act on is how the alert that matters gets ignored.
+  it("alerts once for an id, not every day forever", () => {
+    const reported = new Set<string>();
+    expect(freshDelinquents(verdicts(["a", "b"]), reported).map((d) => d.id))
+      .toEqual(["a", "b"]);
+    expect(freshDelinquents(verdicts(["a", "b"]), reported)).toEqual([]);
+    // ...and a genuinely new one still gets through.
+    expect(freshDelinquents(verdicts(["a", "b", "c"]), reported).map((d) => d.id))
+      .toEqual(["c"]);
+  });
+
+  /// Nothing alerts while the denominator is pilot installs, which churn with
+  /// every reinstall.
+  it("stays quiet while the sweep is advisory", () => {
+    const reported = new Set<string>();
+    const sweep = { ...verdicts(["pilot:a"]), advisory: true };
+    expect(freshDelinquents(sweep, reported)).toEqual([]);
+    // ...and having stayed quiet, it does not then fire a backlog the day a
+    // real subscriber makes the sweep authoritative.
+    expect(freshDelinquents(verdicts(["pilot:a"]), reported)).toEqual([]);
   });
 });

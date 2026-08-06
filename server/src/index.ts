@@ -9,9 +9,9 @@ import { makeAppleVerifier } from "./apple.js";
 import { makeOpenRouterClient, OpenRouterError } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
 import {
-  applyNotification, issueKey, issuePilotKey, pruneLapsed, recordReceipt,
-  sweepDeliveries, RECEIPT_ERROR_CODE, RECEIPT_OUTCOMES, RECEIPT_RETENTION_WEEKS,
-  type Deps,
+  applyNotification, freshDelinquents, issueKey, issuePilotKey, pruneLapsed,
+  recordReceipt, sweepDeliveries, RECEIPT_ERROR_CODE, RECEIPT_OUTCOMES,
+  RECEIPT_RETENTION_WEEKS, type Deps,
 } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
@@ -524,9 +524,11 @@ cron.schedule(
 const reportedDelinquent = new Set<string>();
 
 async function reportDelivery(sweep: Awaited<ReturnType<typeof sweepDeliveries>>) {
-  const fresh = sweep.delinquent.filter((d) => !reportedDelinquent.has(d.id));
-  for (const d of sweep.delinquent) reportedDelinquent.add(d.id);
-  if (sweep.advisory || fresh.length === 0) return;
+  // Both suppressions live in `freshDelinquents`, in desk.ts, where a test can
+  // reach them — "it alerts once, not every day" is a claim worth checking
+  // rather than asserting.
+  const fresh = freshDelinquents(sweep, reportedDelinquent);
+  if (fresh.length === 0) return;
 
   // `started_not_finished` is ours and `missing_start` is the user's phone, so
   // they are counted separately in the message even though both are delinquent.
