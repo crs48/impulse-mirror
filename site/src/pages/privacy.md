@@ -124,7 +124,7 @@ is no cookie banner** — there is nothing to consent to.
 
 ## The server
 
-There is a small server. It does exactly two things:
+There is a small server. It does exactly three things:
 
 - **Checks your subscription receipt**, if you subscribe, and hands back a
   usage-capped key so the app can generate AI weekly reviews. It **never sees your

@@ -21,6 +21,7 @@ official `@apple/app-store-server-library` (offline).
 |---|---|
 | `POST /v1/key` | JWS in → verify → mint a capped ten-day key → `{ key, model, models, expiresAt }`. Refuses a re-issue inside seven days (429) |
 | `POST /v1/contribute` | The anonymous weekly research tally (schema 2: app × hour × reaches); strict zod, rate-limited, k-anonymity publish gate in SQL |
+| `POST /v1/receipt` | **The finish ping (0063).** Same credential as `/v1/key` (JWS, or pilot uuid) + `{ week, outcome, errorCode? }` → one row in `review_receipts`. Idempotent on `(id, week)`; 202 |
 | `POST /v1/rotate` | Alias of `/v1/key` (issuance always rotates) |
 | `POST /v1/pilot-key` | **Temporary (0053).** Pilot uuid in → mint the same capped key, no purchase. 404 when `PILOT_MODE` is off |
 | `GET /v1/config` | `{ model, promptVersion }` — model/prompt swap with no App Store release |

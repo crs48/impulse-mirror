@@ -525,19 +525,19 @@ never a new logging surface beyond what the key route already establishes.
 
 ## Validation Checklist
 
-- [ ] The Thursday query returns exactly one bucket per active id, and a
+- [x] The Thursday query returns exactly one bucket per active id, and a
       seeded "renewed but silent" install lands in `started_not_finished`
-- [ ] A device that never wakes produces `missing_start` with **zero** device
+- [x] A device that never wakes produces `missing_start` with **zero** device
       cooperation — the anxiety case, detected by absence
-- [ ] A failed week is visible per-user at the desk with the same code Sentry
+- [x] A failed week is visible per-user at the desk with the same code Sentry
       shows anonymously
-- [ ] Receipt POST failure never delays or blocks generation (robustness
+- [x] Receipt POST failure never delays or blocks generation (robustness
       suite addition), and the owed receipt survives relaunch
-- [ ] Key-set pin test fails if anyone adds a field to the receipt
-- [ ] `privacy.md` ships in the same release as the route; the "one request
+- [x] Key-set pin test fails if anyone adds a field to the receipt
+- [x] `privacy.md` ships in the same release as the route; the "one request
       and nowhere else" sentence is gone from the live site before the first
       receipt is accepted
-- [ ] Daily summary shows the three counts; a seeded delinquent fires the
+- [x] Daily summary shows the three counts; a seeded delinquent fires the
       server-Sentry alert once, not daily-forever (flap suppression)
 - [ ] `verify-weekly-review.sh` and the canary still pass; `MigrationTests`
       untouched (no SwiftData change — the owed queue is UserDefaults)

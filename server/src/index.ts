@@ -20,6 +20,11 @@ import { captureMessage, sentry } from "@sentry/hono/node";
 /// The entitlement desk (0044). Verifies subscription proofs and mints capped
 /// weekly keys; review content flows device → OpenRouter directly and never
 /// touches this server. Logs carry nothing beyond `originalTransactionId`.
+///
+/// 0063 added one more thing it knows: **whether** each week's review was
+/// written — three words and an error code, never a syllable of the review
+/// itself. That is the difference between a desk that can see an install *try*
+/// and one that can answer "did everybody who paid get their review".
 
 const env = loadEnv();
 const log = makeLogger();
