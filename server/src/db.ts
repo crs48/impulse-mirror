@@ -1,6 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { date, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 import pg from "pg";
 
 /// The ledger (0044). Dozens of bytes per subscriber; Postgres is chosen for
@@ -23,6 +23,41 @@ export const auditEvents = pgTable("audit_events", {
   originalTransactionId: text("original_transaction_id").notNull(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/// The delivery ledger (0063) — the *finish* ping.
+///
+/// `entitlements.issued_at` has been the desk's only per-week signal, and it is
+/// a **start** ping: a renewal means an install woke up and *tried*. What
+/// happened next was visible nowhere — success told nobody, and a failure
+/// reached Sentry with no identifier attached, so "how many weeks were
+/// abandoned" was answerable and "whose" was not.
+///
+/// One row per subscription per close. Deliberately as coarse as the corpus:
+/// `received_on` is a DATE, because the question this table answers is "which
+/// week settled how", never "when was this person awake". The vocabularies are
+/// closed and CHECK-constrained in the database as well as in zod — the same
+/// bet corpus.ts makes, for the same reason.
+///
+/// What is NOT here: no wake source, no latency, no model id, no timestamp
+/// finer than a day. Each has an argument and each would turn an availability
+/// signal into a usage trace; the schema is the place that refuses them.
+export const reviewReceipts = pgTable(
+  "review_receipts",
+  {
+    originalTransactionId: text("original_transaction_id").notNull(),
+    /// The device's own close key, verbatim ("2026-08-09", or "2026-08-09-08"
+    /// under a multi-close cadence). Never recomputed here: the close is local
+    /// to the device's timezone and DST, and a desk-side week would drift from
+    /// it twice a year.
+    week: text("week").notNull(),
+    outcome: text("outcome").notNull(), // produced | silent | failed
+    /// `ReviewError.telemetryCode` — closed by construction on the device, and
+    /// pattern-checked here so a forged request cannot widen it into free text.
+    errorCode: text("error_code"),
+    receivedOn: date("received_on").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.originalTransactionId, t.week] })],
+);
 
 export type Ledger = ReturnType<typeof makeLedger>;
 
@@ -92,6 +127,71 @@ export function makeLedger(db: NodePgDatabase) {
 
     async audit(kind: string, originalTransactionId: string) {
       await db.insert(auditEvents).values({ kind, originalTransactionId });
+    },
+
+    /// Record a finish ping (0063). Idempotent on `(id, week)`: a device that
+    /// settles a week, fails to reach us, and re-sends on the next wake must
+    /// leave one row, not two. The later outcome wins — a week can go from
+    /// `failed` to `produced` via the Diagnostics "Try again", and the current
+    /// answer is the true one.
+    async recordReceipt(row: {
+      originalTransactionId: string;
+      week: string;
+      outcome: string;
+      errorCode: string | null;
+    }) {
+      await db
+        .insert(reviewReceipts)
+        .values(row)
+        .onConflictDoUpdate({
+          target: [reviewReceipts.originalTransactionId, reviewReceipts.week],
+          set: { outcome: row.outcome, errorCode: row.errorCode },
+        });
+    },
+
+    /// The sweep's raw input: every live subscription, with whether it renewed
+    /// recently (the start ping) and its most recent receipt (the finish ping).
+    ///
+    /// Deliberately window-based rather than keyed on a specific week. The
+    /// device's `week` is its own local close key, which this server cannot
+    /// recompute without inheriting its timezone and DST — so "did a receipt
+    /// arrive in the last `windowDays`" is the question that is actually
+    /// answerable, and it is the same question anyway.
+    deliveryRoll(now: Date, windowDays: number, heartbeatDays: number) {
+      const settledSince = new Date(now.getTime() - windowDays * 86_400_000);
+      const wokeSince = new Date(now.getTime() - heartbeatDays * 86_400_000);
+      return db
+        .select({
+          originalTransactionId: entitlements.originalTransactionId,
+          woke: sql<boolean>`${entitlements.issuedAt} > ${wokeSince}`,
+          outcome: sql<string | null>`(
+            select r.outcome from ${reviewReceipts} r
+            where r.original_transaction_id = ${entitlements.originalTransactionId}
+              and r.received_on >= ${settledSince}
+            order by r.week desc limit 1)`,
+          errorCode: sql<string | null>`(
+            select r.error_code from ${reviewReceipts} r
+            where r.original_transaction_id = ${entitlements.originalTransactionId}
+              and r.received_on >= ${settledSince}
+            order by r.week desc limit 1)`,
+        })
+        .from(entitlements)
+        // Live subscriptions only. A lapsed subscriber is owed nothing, so a
+        // silent one is not a delinquency — counting them would make the alert
+        // grow with churn and mean nothing.
+        .where(sql`${entitlements.expiresAt} > ${now}`);
+    },
+
+    /// Drop receipts past the retention window. The ledger is operational, not
+    /// archival: it exists to answer "is delivery healthy *now*", and a row
+    /// older than a quarter answers nothing anybody is asking.
+    async pruneReceipts(now: Date, weeks: number): Promise<number> {
+      const cutoff = new Date(now.getTime() - weeks * 7 * 86_400_000);
+      const gone = await db
+        .delete(reviewReceipts)
+        .where(lt(reviewReceipts.receivedOn, cutoff.toISOString().slice(0, 10)))
+        .returning({ week: reviewReceipts.week });
+      return gone.length;
     },
   };
 }

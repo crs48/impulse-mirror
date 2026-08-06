@@ -5,7 +5,14 @@ import {
   issueKey,
   issuePilotKey,
   pruneLapsed,
+  recordReceipt,
+  sweepDeliveries,
+  DELIVERY_GRACE_HOURS,
+  DELIVERY_WINDOW_DAYS,
   KEY_LIFE_DAYS,
+  RECEIPT_ERROR_CODE,
+  RECEIPT_OUTCOMES,
+  RECEIPT_RETENTION_WEEKS,
   REISSUE_AFTER_DAYS,
   type Deps,
 } from "../src/desk.js";
@@ -55,6 +62,11 @@ function makeFakes(
     ]),
   );
   const audits: { kind: string; id: string }[] = [];
+  // 0063 — receipts, keyed exactly as the real primary key is. `receiptDates`
+  // is the arrival day the fake's window filters read; tests that care about
+  // retention set it, and everything else gets NOW.
+  const receipts = new Map<string, any>();
+  const receiptDates = new Map<string, Date>();
   let mintCount = 0;
 
   const ledger = {
@@ -81,6 +93,37 @@ function makeFakes(
     audit: async (kind: string, id: string) => {
       audits.push({ kind, id });
     },
+    // 0063 — the delivery ledger. Keyed on (id, week) like the real table, so a
+    // fake that appended would let a duplicate-receipt bug pass.
+    recordReceipt: async (r: any) => {
+      receipts.set(`${r.originalTransactionId}|${r.week}`, r);
+    },
+    deliveryRoll: async (now: Date, windowDays: number, heartbeatDays: number) => {
+      const settledSince = new Date(now.getTime() - windowDays * 86_400_000);
+      const wokeSince = new Date(now.getTime() - heartbeatDays * 86_400_000);
+      return [...rows.values()]
+        .filter((r) => r.expiresAt > now)
+        .map((r) => {
+          const mine = [...receipts.values()]
+            .filter((x: any) => x.originalTransactionId === r.originalTransactionId
+              && (receiptDates.get(`${x.originalTransactionId}|${x.week}`) ?? NOW) >= settledSince)
+            .sort((a: any, b: any) => (a.week < b.week ? 1 : -1));
+          return {
+            originalTransactionId: r.originalTransactionId,
+            woke: r.issuedAt > wokeSince,
+            outcome: mine[0]?.outcome ?? null,
+            errorCode: mine[0]?.errorCode ?? null,
+          };
+        });
+    },
+    pruneReceipts: async (now: Date, weeks: number) => {
+      const cutoff = new Date(now.getTime() - weeks * 7 * 86_400_000);
+      let gone = 0;
+      for (const [k] of receipts) {
+        if ((receiptDates.get(k) ?? NOW) < cutoff) { receipts.delete(k); gone += 1; }
+      }
+      return gone;
+    },
   } as unknown as Deps["ledger"];
 
   const deleted: string[] = [];
@@ -98,7 +141,7 @@ function makeFakes(
     workspaces: vi.fn(async () => [{ id: "ws-1", name: "attention-mirror" }]),
   } satisfies Deps["openrouter"];
 
-  return { ledger, openrouter, audits, deleted, rows };
+  return { ledger, openrouter, audits, deleted, rows, receipts, receiptDates };
 }
 
 function deps(fakes: ReturnType<typeof makeFakes>, verify: () => Promise<JWSTransactionDecodedPayload | null>): Deps {
@@ -494,5 +537,225 @@ describe("applyNotification", () => {
     const second = await applyNotification(d, "EXPIRED", ID);
     expect(second).toBe("cleared");
     expect(f.deleted).toEqual(["live-hash"]);   // deleted once, not twice
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0063 — the delivery ledger
+// ---------------------------------------------------------------------------
+
+describe("recordReceipt", () => {
+  const paid = () => makeFakes({ "otx-1": { keyHash: "h", expiresAt: new Date(future) } });
+  const pilot = () => makeFakes({
+    "pilot:p-1": { keyHash: "h", expiresAt: new Date(future) },
+  });
+
+  it("keys a paid receipt on the verified transaction id", async () => {
+    const f = paid();
+    const result = await recordReceipt(
+      deps(f, async () => txn()), { jws: "signed" },
+      { week: "2026-08-09", outcome: "produced" });
+
+    expect(result).toEqual({ ok: true, originalTransactionId: "otx-1" });
+    expect([...f.receipts.values()]).toEqual([
+      { originalTransactionId: "otx-1", week: "2026-08-09",
+        outcome: "produced", errorCode: null },
+    ]);
+  });
+
+  /// The identity comes from the JWS, not from the client's say-so. A receipt
+  /// carrying a proof for some other product is a receipt for some other app.
+  it("refuses a proof for the wrong product", async () => {
+    const f = paid();
+    const result = await recordReceipt(
+      deps(f, async () => txn({ productId: "com.example.other" })),
+      { jws: "signed" }, { week: "2026-08-09", outcome: "produced" });
+
+    expect(result).toEqual({ ok: false, reason: "not_entitled" });
+    expect(f.receipts.size).toBe(0);
+  });
+
+  /// A subscription that lapsed on Monday still gets to report the week it
+  /// paid for. Refusing it would put honest receipts in the delinquent bucket,
+  /// which is the one outcome this whole feature exists to avoid.
+  it("accepts a receipt from a subscription that has since lapsed", async () => {
+    const f = paid();
+    const lapsed = async () => txn({ expiresDate: NOW.getTime() - 86_400_000 });
+    const result = await recordReceipt(
+      deps(f, lapsed), { jws: "signed" },
+      { week: "2026-08-09", outcome: "produced" });
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("prefixes a pilot receipt so it lands on the pilot's own ledger row", async () => {
+    const f = pilot();
+    const result = await recordReceipt(
+      deps(f, async () => null), { pilotId: "p-1" },
+      { week: "2026-08-09", outcome: "failed", errorCode: "upstream_401" });
+
+    expect(result).toEqual({ ok: true, originalTransactionId: "pilot:p-1" });
+    expect(f.receipts.get("pilot:p-1|2026-08-09").errorCode).toBe("upstream_401");
+  });
+
+  /// The pilot receipt route dies with the pilot, exactly like the pilot key
+  /// route: one flag, both halves.
+  it("refuses a pilot receipt when PILOT_MODE is off", async () => {
+    const f = pilot();
+    const d = { ...deps(f, async () => null), env: { ...env, PILOT_MODE: false } };
+    expect(await recordReceipt(d, { pilotId: "p-1" },
+      { week: "2026-08-09", outcome: "produced" }))
+      .toEqual({ ok: false, reason: "disabled" });
+  });
+
+  /// Bounds the table to subscriptions the desk has actually met. `pruneLapsed`
+  /// clears keys but keeps rows, so a real subscriber always has one — which is
+  /// what makes this a bound on forgery rather than on honest users.
+  it("refuses a receipt for an id with no ledger row", async () => {
+    const f = makeFakes();
+    expect(await recordReceipt(deps(f, async () => txn()), { jws: "signed" },
+      { week: "2026-08-09", outcome: "produced" }))
+      .toEqual({ ok: false, reason: "unknown_subscription" });
+    expect(f.receipts.size).toBe(0);
+  });
+
+  /// A device that settles a week, fails to reach us, and re-sends on the next
+  /// wake must leave ONE row. The later outcome wins, because a week can go
+  /// from `failed` to `produced` via the Diagnostics "Try again".
+  it("is idempotent on (id, week), and the later outcome wins", async () => {
+    const f = paid();
+    const d = deps(f, async () => txn());
+    await recordReceipt(d, { jws: "s" },
+      { week: "2026-08-09", outcome: "failed", errorCode: "upstream_500" });
+    await recordReceipt(d, { jws: "s" }, { week: "2026-08-09", outcome: "produced" });
+
+    expect(f.receipts.size).toBe(1);
+    const row = f.receipts.get("otx-1|2026-08-09");
+    expect(row.outcome).toBe("produced");
+    expect(row.errorCode).toBeNull();
+  });
+});
+
+describe("sweepDeliveries", () => {
+  /// The three buckets, from one roll. This is the query the whole exploration
+  /// is for: every live subscription lands in exactly one of them.
+  it("puts every live subscription in exactly one bucket", async () => {
+    const f = makeFakes({
+      // Settled: renewed and reported.
+      "otx-settled": { keyHash: "h", expiresAt: new Date(future) },
+      // Woke, asked for a key, then vanished — OUR bug, the alert that matters.
+      "otx-quiet": { keyHash: "h", expiresAt: new Date(future) },
+      // Never woke at all: `issued_at` well outside the heartbeat window.
+      "otx-dormant": {
+        keyHash: "h", expiresAt: new Date(future),
+        issuedAt: new Date(NOW.getTime() - 30 * 86_400_000),
+      },
+    });
+    // The fake's `upsert` pins `issuedAt` to NOW, so seed the dormant row
+    // directly — its whole point is an old timestamp.
+    f.rows.get("otx-dormant")!.issuedAt = new Date(NOW.getTime() - 30 * 86_400_000);
+    await f.ledger.recordReceipt({ originalTransactionId: "otx-settled",
+      week: "2026-08-09", outcome: "produced", errorCode: null });
+
+    const sweep = await sweepDeliveries(deps(f, async () => txn()));
+
+    expect(sweep.settled).toBe(1);
+    expect(sweep.startedNotFinished).toBe(1);
+    expect(sweep.missingStart).toBe(1);
+    expect(sweep.delinquent.map((d) => d.id).sort())
+      .toEqual(["otx-dormant", "otx-quiet"]);
+  });
+
+  /// A settled week that FAILED is still delivered as far as this ledger is
+  /// concerned — we know, and we know why. It is counted separately so a
+  /// summary line of "settled: 40" cannot hide forty abandoned weeks.
+  it("counts a failed week as settled, and separately as failed", async () => {
+    const f = makeFakes({ "otx-1": { keyHash: "h", expiresAt: new Date(future) } });
+    await f.ledger.recordReceipt({ originalTransactionId: "otx-1",
+      week: "2026-08-09", outcome: "failed", errorCode: "upstream_429" });
+
+    const sweep = await sweepDeliveries(deps(f, async () => txn()));
+    expect(sweep.settled).toBe(1);
+    expect(sweep.settledFailed).toBe(1);
+    expect(sweep.delinquent).toHaveLength(0);
+  });
+
+  /// A lapsed subscriber is owed nothing, so their silence is not a
+  /// delinquency. Without this the alert grows with churn and means nothing.
+  it("ignores subscriptions that have already lapsed", async () => {
+    const f = makeFakes({
+      "otx-gone": { keyHash: null, expiresAt: new Date(NOW.getTime() - 86_400_000) },
+    });
+    const sweep = await sweepDeliveries(deps(f, async () => txn()));
+    expect(sweep.settled + sweep.startedNotFinished + sweep.missingStart).toBe(0);
+  });
+
+  /// While every live row is a pilot id there are no paying customers to lose,
+  /// and pilot ids churn with reinstalls. The sweep still runs — that is how
+  /// the query gets exercised before it matters — but it says so.
+  it("marks a pilot-only sweep advisory, and a mixed one authoritative", async () => {
+    const pilotOnly = makeFakes({
+      "pilot:p-1": { keyHash: "h", expiresAt: new Date(future) },
+    });
+    expect((await sweepDeliveries(deps(pilotOnly, async () => txn()))).advisory).toBe(true);
+
+    const mixed = makeFakes({
+      "pilot:p-1": { keyHash: "h", expiresAt: new Date(future) },
+      "otx-1": { keyHash: "h", expiresAt: new Date(future) },
+    });
+    expect((await sweepDeliveries(deps(mixed, async () => txn()))).advisory).toBe(false);
+  });
+
+  /// The grace line, asserted as arithmetic rather than as a magic number: a
+  /// device has its seven-day cadence plus the 48h deadline, 6h of jitter and
+  /// the 26h timezone spread before its silence means anything.
+  it("gives a device eleven days before silence counts against it", () => {
+    expect(DELIVERY_GRACE_HOURS).toBe(84);
+    expect(DELIVERY_WINDOW_DAYS).toBe(11);
+  });
+});
+
+describe("receipt retention", () => {
+  /// Operational, not archival. A row older than a quarter answers nothing
+  /// anybody is asking, and keeping it would be a choice to hold more than the
+  /// question needs.
+  it("prunes receipts past the retention window and keeps the rest", async () => {
+    const f = makeFakes({ "otx-1": { keyHash: "h", expiresAt: new Date(future) } });
+    await f.ledger.recordReceipt({ originalTransactionId: "otx-1",
+      week: "2026-01-04", outcome: "produced", errorCode: null });
+    f.receiptDates.set("otx-1|2026-01-04",
+      new Date(NOW.getTime() - 20 * 7 * 86_400_000));
+    await f.ledger.recordReceipt({ originalTransactionId: "otx-1",
+      week: "2026-08-09", outcome: "produced", errorCode: null });
+
+    expect(await f.ledger.pruneReceipts(NOW, RECEIPT_RETENTION_WEEKS)).toBe(1);
+    expect([...f.receipts.keys()]).toEqual(["otx-1|2026-08-09"]);
+  });
+});
+
+describe("the receipt vocabulary", () => {
+  /// The wire contract is closed on both ends: zod refuses an unknown code and
+  /// migration 0006 refuses it again in the database. This pins the pattern
+  /// against the codes `ReviewError.telemetryCode` actually produces — if
+  /// someone adds a case there without adding it here, the receipt is dropped
+  /// silently at the door, which is exactly the failure this ledger exists to
+  /// make impossible.
+  it("accepts every code the client can produce, and nothing else", () => {
+    for (const code of ["below_floor", "missing_key", "malformed_response",
+                        "truncated", "fetch_threw", "save_threw",
+                        "upstream_401", "upstream_500"]) {
+      expect(RECEIPT_ERROR_CODE.test(code), code).toBe(true);
+    }
+    for (const bad of ["", "upstream_", "upstream_1234", "reflection text",
+                       "HTTP 500: provider said no", "retry"]) {
+      expect(RECEIPT_ERROR_CODE.test(bad), bad).toBe(false);
+    }
+  });
+
+  /// `retry` is deliberately not an outcome: an unsettled week is the pipeline
+  /// still working, and accepting it would make "did this week land"
+  /// unanswerable from the table.
+  it("has no vocabulary for an unsettled week", () => {
+    expect([...RECEIPT_OUTCOMES]).toEqual(["produced", "silent", "failed"]);
   });
 });

@@ -488,21 +488,21 @@ never a new logging surface beyond what the key route already establishes.
 
 **Move 2 — the ledger (desk)**
 
-- [ ] `review_receipts` table + migration, CHECK constraints on both
+- [x] `review_receipts` table + migration, CHECK constraints on both
       vocabularies, PK `(original_transaction_id, week)`
-- [ ] `POST /v1/receipt`: zod `.strict()`, upsert, 202; logs id + week only
-- [ ] 13-week retention prune in the daily cron
-- [ ] `server/test/desk.test.ts` coverage: idempotent upsert, vocabulary
+- [x] `POST /v1/receipt`: zod `.strict()`, upsert, 202; logs id + week only
+- [x] 13-week retention prune in the daily cron
+- [x] `server/test/desk.test.ts` coverage: idempotent upsert, vocabulary
       refusal, no new log surface (forbidden-strings pass)
 
 **Move 3 — the sweep**
 
-- [ ] Grace-line constant derived from close + deadline + jitter + timezone
+- [x] Grace-line constant derived from close + deadline + jitter + timezone
       spread, documented in the runbook
-- [ ] Daily-cron sweep: three buckets per expected subscriber; summary line
+- [x] Daily-cron sweep: three buckets per expected subscriber; summary line
       gains `settled/startedNotFinished/missingStart`
-- [ ] Server-Sentry event on non-zero alert buckets with (id, week) pairs
-- [ ] Pilot-era advisory labeling; authoritative flip tied to 0061 Move 5
+- [x] Server-Sentry event on non-zero alert buckets with (id, week) pairs
+- [x] Pilot-era advisory labeling; authoritative flip tied to 0061 Move 5
 - [ ] Runbook: new section replacing the "desk weekly heartbeat" as the
       primary signal, with the triage table from this doc
 
