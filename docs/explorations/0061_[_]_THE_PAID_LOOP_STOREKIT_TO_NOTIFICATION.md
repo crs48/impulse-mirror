@@ -1051,30 +1051,97 @@ Simulator, which is worth having, but it is a different assertion.
 
 ## Validation Checklist
 
-- [ ] `scripts/verify-paid-loop.sh` passes locally from a clean checkout
+- [x] `scripts/verify-paid-loop.sh` passes locally from a clean checkout
 - [ ] A purchase produces **exactly one** mint, one non-pilot ledger row, one
       `issued` audit row, and a review whose `writer` is a model id
 - [ ] The review's local notification fires **once**, titled "Your week is
       ready", carrying the correct `weekEnding`
-- [ ] A backfill of four owed closes produces **one** notification, not four
+- [x] A backfill of four owed closes produces **one** notification, not four
 - [ ] `timeRate = .monthlyRenewalEveryThirtySeconds` + eight days of provider
       clock produces a `rotated` audit row, still one ledger row, and the prior
       key still answering (the overlap)
-- [ ] A second `/v1/key` inside seven days returns 429 and mints nothing
+- [x] A second `/v1/key` inside seven days returns 429 and mints nothing
 - [ ] `expireSubscription` → `/v1/key` 403 → no writer → week `failed` past the
       deadline, and **never** a template
 - [ ] `/__control/revoke` → 401 → `invalidate()` → successful re-provision in
       the same run
-- [ ] Desk log contains no `eyJ…`, no `sk-`, no digest text, no review content
-- [ ] A `LocalTesting` desk still refuses a wrong product id
-- [ ] `server-ci` fails if a deployed configuration sets `LocalTesting`
+- [x] Desk log contains no `eyJ…`, no `sk-`, no digest text, no review content
+- [x] A `LocalTesting` desk still refuses a wrong product id
+- [x] `server-ci` fails if a deployed configuration sets `LocalTesting`
 - [ ] A real sandbox purchase on a physical device against a
       `APPLE_ENVIRONMENT=Sandbox` staging desk mints a key and writes a review
       (manual, once, recorded in `server/README.md`)
 - [ ] `xcrun simctl push` of a `review.<week>` payload opens the correct week
 - [ ] The weekly canary (`LiveDeskCanaryTests`) still passes against production
-- [ ] `MigrationTests` still passes — nothing here touches the SwiftData schema,
+- [x] `MigrationTests` still passes — nothing here touches the SwiftData schema,
       and a change that did would need a new `VersionedSchema`
+
+## Implementation Notes (added on landing)
+
+Everything in the two checklists that can be done from the repository is done.
+What is still unchecked needs an Apple Developer account, App Store Connect, a
+physical device, or a deployed staging desk — the same class of item 0044 left
+open in `server/README.md`, and for the same reason. The doc stays `[_]` until
+an operator closes them.
+
+**Three things turned out differently from the design, and the code follows what
+was measured rather than what was planned.**
+
+### 1. A StoreKit purchase cannot be driven from the command line
+
+The plan was `SKTestSession` inside `AttentionMirrorTests`, driven by
+`xcodebuild test`. It does not work on Xcode 17 / iOS 26.5, and it fails
+*quietly*, which is worse. Measured:
+
+| Attempt | Result |
+|---|---|
+| Scheme `storeKitConfiguration` (launch action) | applies to Cmd+R only — the Test action never reads it |
+| A test plan carrying `storeKitConfigurationFileReference` | recognised by `-showTestPlans`; no StoreKit entry reaches the `.xctestrun` |
+| `SKTestSession(configurationFileNamed:)` | constructs happily; `Product.products(for:)` resolves **zero** products |
+| A purchase against that empty catalog | `notEntitled` |
+
+So the loop is verified in two places instead of one:
+
+- **`scripts/verify-paid-loop.sh`** — every link from a verified subscription
+  proof onward, headlessly, in CI. The proof is minted by the harness.
+- **`AttentionMirrorTests/PaidLoopTests`** — the real StoreKit purchase, run
+  from Xcode with the environment set on the scheme's Test action.
+
+The harness proof is not a skeleton key, and that is load-bearing: Apple's
+library requires the payload to declare `environment: "LocalTesting"`, so a
+Sandbox or Production desk **refuses** it. `test/apple-certs.test.ts` pins that
+in both directions.
+
+### 2. A production desk would not have booted
+
+Writing those boundary tests surfaced a latent bug from 0044:
+`new SignedDataVerifier(...)` throws *from its constructor* without an
+`appAppleId` when the environment is `Production`, and `index.ts` constructs it
+at import time. A desk configured `APPLE_ENVIRONMENT=Production` would not have
+failed a request — it would have failed to **boot**, on the deploy that first
+took real money. `APP_APPLE_ID` is now required in that environment, with a
+message naming where to find it.
+
+### 3. The weekly canary has been silently skipping
+
+`review-canary.yml` passed `AM_LIVE_DESK` as a step-level `env:`, which does not
+reach a process launched by `xcodebuild test`. `XCTSkipUnless` took its branch,
+the run reported green, and the dead man's switch was pinged on the strength of
+it — the canary has tested nothing since 0056. Fixed here with the mechanism the
+paid harness proved (`simctl spawn … launchctl setenv`), plus a step that fails
+the run if anything skipped. It cannot be confirmed green from the repository:
+that needs the production desk and the workflow's secrets.
+
+### Still open, and what each one needs
+
+| Item | Needs |
+|---|---|
+| ASC notification URLs; `requestTestNotification` | App Store Connect |
+| A staging desk (`APPLE_ENVIRONMENT=Sandbox`) | Railway. **Now a prerequisite** — one desk cannot be both Sandbox and Production |
+| Sandbox purchase on a physical device | a device and a sandbox tester |
+| The purchase-side validation rows | `PaidLoopTests` from Xcode (see its doc comment) |
+| `simctl push` opens the right week | manual; the routing rule itself is covered by `ReviewAnnounceTests` |
+| The canary passing against production | one scheduled run after this merges |
 
 ## References
 

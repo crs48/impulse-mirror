@@ -56,20 +56,51 @@ jobs:
             | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
-      - name: Live end-to-end against the production desk
+      # 0061 — the canary's configuration reaches the test process through the
+      # SIMULATOR's environment, not this workflow's.
+      #
+      # This is a repair, not a refinement. A step-level `env:` block does NOT
+      # reach a process launched by `xcodebuild test` — xcodebuild composes that
+      # environment itself — so `AM_LIVE_DESK` never arrived, `XCTSkipUnless`
+      # took its branch, and every canary run since 0056 reported green while
+      # testing nothing. The dead man's switch was pinged on the strength of it.
+      #
+      # Measured while building the paid-loop harness: `TEST_RUNNER_<VAR>` build
+      # settings work for exactly one variable and silently drop all of them once
+      # there are two; `launchctl setenv` in the booted simulator takes as many
+      # as you like. Hence this.
+      - name: Point the simulator at the canary's configuration
         env:
-          AM_LIVE_DESK: "1"
+          AM_CANARY_PILOT_ID: ${{ secrets.AM_CANARY_PILOT_ID }}
+          AM_PILOT_TOKEN: ${{ secrets.AM_PILOT_TOKEN }}
+        run: |
+          udid="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$udid" 2>/dev/null || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl spawn "$udid" launchctl setenv AM_LIVE_DESK 1
           # A stable, recognisable id (`pilot:canary-…` in the ledger), so the
           # canary is never mistaken for a user and does not leave one orphan
           # row per week.
-          AM_CANARY_PILOT_ID: ${{ secrets.AM_CANARY_PILOT_ID }}
-          AM_PILOT_TOKEN: ${{ secrets.AM_PILOT_TOKEN }}
+          xcrun simctl spawn "$udid" launchctl setenv AM_CANARY_PILOT_ID "$AM_CANARY_PILOT_ID"
+          xcrun simctl spawn "$udid" launchctl setenv AM_PILOT_TOKEN "$AM_PILOT_TOKEN"
+
+      - name: Live end-to-end against the production desk
         run: |
           set -o pipefail
           xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -only-testing:AttentionMirrorTests/LiveDeskCanaryTests \
-            CODE_SIGNING_ALLOWED=NO test
+            CODE_SIGNING_ALLOWED=NO test | tee /tmp/canary.log
+
+      # ...and a skipped canary is a FAILED canary. Without this the silent skip
+      # above looks exactly like a healthy week, which is the failure mode the
+      # canary exists to prevent in the pipeline and had itself.
+      - name: A skipped canary is a failed canary
+        run: |
+          if grep -q "Test skipped" /tmp/canary.log; then
+            echo "::error::LiveDeskCanaryTests was SKIPPED — its configuration did not reach the test process"
+            exit 1
+          fi
 
       # The dead man's switch. The ping only happens on success, so the ALERT is
       # the ABSENCE of a ping past the grace window (~36h) — which catches the
