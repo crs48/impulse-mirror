@@ -1,0 +1,509 @@
+# Per-App Pause
+
+## Problem Statement
+
+0035 shipped a **global** pause: one switch that silences every mirror at once,
+while reaches keep counting. It explicitly parked "per-app pause" as a future
+refinement (0035, "out of scope for v1"), and the home-screen button has been
+named **"Pause all"** ever since 0060 moved it into the "Your mirrors" header —
+a name that quietly promises a non-"all" variant.
+
+This exploration asks whether that promise should be kept: should the user be
+able to turn off the reflection prompt for *one* app — while its reaches are
+still silently counted — without silencing the others?
+
+The cases where global pause is the wrong scope are all of the shape "this
+app's prompt is currently noise, the others' are not":
+
+- **Contextually legitimate use** — Maps on a road trip, Spotify while hosting
+  dinner. Reflection on every open is pure friction, but Instagram interception
+  should keep working the whole time.
+- **A work-required app** — Slack or Mail is compulsory 9–5. An "8 hours" pause
+  on just that app is the sanctioned valve; pausing everything to get it turns
+  the valve into a floodgate.
+- **Observe-only onboarding** — track a new app, watch its mirror fill for a
+  week, turn interception on when ready. This is `intercepted == false` as a
+  deliberate mode, and nothing in the product offers it.
+
+Absent per-app pause, every one of these resolves the same way: the user
+disables that app's automation *in Shortcuts*, where we can't see it, where
+reaches stop being counted at all, and where it may never come back. That is
+precisely the attrition path the One Sec RCT identified and that 0035 built
+global pause to preempt.
+
+## Executive Summary
+
+**Yes — build it, as a thin per-target twin of the global mechanism.** A new
+`TargetPause` enum beside `InterceptionPause` stores one `UserDefaults` date
+per target (`"interceptionPause.app.<uuid>"`, StampWindow-style — no schema
+change, no migration). `InterceptionGate.decide` gains exactly one line:
+cooldown → global pause → **per-app pause** → present. A per-app-paused fire
+records the same silent `Reach` with `intercepted: false` through the existing
+`SilentOpen` path and, like the global rule, does not arm the cooldown. Every
+seam that goes through the gate — per-app intent, deep link, macOS observer —
+inherits the behavior with no seam code changed; the all-apps intent (which has
+no target at decision time) honors only the global pause, an accepted trade.
+
+The UI is a long-press context menu on the home row — "Pause Instagram…" —
+presenting the existing `PauseOptionsSheet` with the same four presets. A
+paused row shows a `zzz` mark and "Paused · N today"; the global `PausedBanner`
+is untouched and its Resume clears only the global pause.
+
+The feature also gives `Reach.intercepted` its first reader, four explorations
+after 0054 reserved it for exactly this: a caption in `MirrorView` — *"N of
+these slid by while reflections were paused"* — so a long pause never
+silently masquerades as an intercepted history.
+
+Counting is untouched everywhere: `MirrorStats.reaches`, the weekly digest,
+the corpus, and the export all treat a per-app-paused reach exactly as they
+treat a globally-paused one today. Web pause is deferred again, explicitly,
+with the reason recorded.
+
+## Current State In The Repository
+
+### The global pause (0035, slimmed by 0054/0060)
+
+| Piece | File | Role |
+|---|---|---|
+| State | `AttentionMirror/Core/InterceptionPause.swift` | One `UserDefaults.standard` Double under `"interceptionPause.until"`. Lazy expiry — `until(now:)` is a pure date comparison, no timer, readable in cold background intent runs (its doc comment states this is why it is not in the App Group). |
+| Observable face | `PauseState` (same file) | `@MainActor @Observable` singleton; caches `until`, `scheduleExpiry()` wakes the UI when a timed pause lapses, `refresh()` on scene activation. |
+| Presets | `PausePreset` (same file) | `oneHour` · `eightHours` · `untilTomorrow` (next 8 AM) · `untilUnpaused` (`.distantFuture`), plus a DEBUG two-minute one. |
+| Copy | `PausePhrase` (same file) | `stillCountedNote = "Reaches are still counted. No reflections will appear."` — deliberately shared by both pause surfaces (0054 phase 13). |
+| Entry points | `Targets/TargetsListView.swift` ("Pause all" in the `HomeScroll` mirrors header), `Settings/SettingsView.swift` (Pause section) | Both present `Targets/PauseOptionsSheet.swift`; an active pause shows `Targets/PausedBanner.swift` on home. |
+
+### The gate and the silent reach
+
+`Core/InterceptionGate.swift` is the single decision point, with a documented
+fixed ordering:
+
+1. `RetriggerGuard.shouldReflect(targetId)` — the 20 s cooldown **beats
+   pause**; an echo of a prior interception records nothing.
+2. `InterceptionPause.isPaused()` — `.silent(.paused)`.
+3. Otherwise `.present`.
+
+A `.silent(.paused)` decision records a `Reach` with `intercepted: false` via
+`Core/SilentOpen.swift` and never foregrounds. Two decided details carry over
+to any per-app variant:
+
+- **A paused fire does not arm the cooldown** (Ananta, recorded in 0055): the
+  window belongs to an interception; a run of opens while paused records a
+  reach each, by design.
+- `Reach.intercepted` is written on every row but **read by nothing** — kept
+  in 0054 phase 10 as "deliberately dormant … the only record of the
+  paused/slid-through distinction, reserved as a future report dimension."
+
+Seams routed through the gate: `Intents/ReflectBeforeOpeningIntent.swift`
+(per-app automation), `App/DeepLinkRouter.swift` (app targets), and
+`AttentionMirrorMac/MacActivationObserver.swift`. Two seams are *not* fully
+covered:
+
+- `Intents/ReflectAllAppsIntent.swift` uses `decideAnyApp()` — no target at
+  decision time, so a paused all-apps fire logs a target-less reach (the
+  trade is acknowledged in the file).
+- The web path ignores pause entirely: `Web/WebRulesPublisher.swift` publishes
+  rules with no pause concept, `content.js` shows the interstitial regardless,
+  the `webTarget` branch of `DeepLinkRouter` returns before the gate is
+  consulted, and `SilentOpen` never writes web reaches. (`InterceptionPause`
+  lives in `UserDefaults.standard`, so the extension process could not read it
+  even if it wanted to.)
+
+### Per-target state precedent
+
+There is already a family of per-target, non-model state keyed by UUID in
+`UserDefaults`:
+
+- `Core/StampWindow.swift` — `"\(namespace).app.\(uuid)"` keys, used by
+  `RetriggerGuard` (cooldown stamps) and `Core/AutomationVerification.swift`.
+- `Target.pruneResidue(for:)` (`Model/Target.swift`) — the established cleanup
+  hook, called when an app is untracked in `Targets/TrackedAppsView.swift`.
+
+On the model itself, the only user-facing per-target switch is
+`Target.isTracked` — a *soft* off (0016): untracking hides the mirror and
+stops interception but keeps the row and its history. `isPro` and
+`trackedSince` sit on the declared-dormant ledger (0054).
+
+### What paused reaches do downstream today
+
+`Mirror/MirrorStats.reaches` — the one counting boundary — filters only
+`manual`-surface rows. Paused reaches therefore count in the home headline and
+row counts, and flow into `Review/RealWeekDigest.swift` → weekly-review count
+cards and histograms; they carry no reflection, so `WeeklyDigest.loggedAnswers`
+drops them from quote material. Net effect, already true before this feature:
+**a long pause inflates every count-based card while starving the quote card,
+and nothing anywhere shows the reader that distinction.**
+
+Two small corrections to received wisdom, verified against the code while
+researching this doc: `Core/ResearchPayload.swift` currently declares wire
+`schema: 4` (the "schema 2" phrasing elsewhere is stale history — the cell
+shape `app × hour × reaches` is unchanged), and `PauseOptionsSheet` hardcodes
+its title and description, so any reuse must parameterize both.
+
+## External Research
+
+- **One Sec** configures intervention *intensity per app* — immediate
+  interventions for the hard cases (TikTok, Instagram), delayed ones for the
+  mild ones (Mail), plus per-app scheduling of when interventions appear. Its
+  published framing matches this repo's: the delay is a pause for intention,
+  not a block. 0035 already leaned on the One Sec PNAS RCT for the retention
+  argument: the dominant attrition path is disabling the mechanism wholesale,
+  so sanctioned, scoped break valves are retention features.
+- **ScreenZen** and **Opal** likewise treat per-app granularity as table
+  stakes: per-app wait times, per-app schedules by weekday and hour, per-app
+  daily limits. The market norm for intervention apps is that friction is
+  tuned app-by-app, not globally.
+- **Slack** is the cleanest structural analogue, and 0035 already borrowed its
+  sheet skeleton: per-channel **mute** (temporary — an hour, until tomorrow —
+  or indefinite) coexists with a global **pause notifications**, under
+  different names, with different affordances, and neither resets the other.
+  That is exactly the composition proposed here: row-local pause under a
+  global pause, each resumed on its own.
+
+Sources: [one sec — app interventions](https://one-sec.app/blog/tags/app-intervention/),
+[one sec — delayed interventions](https://tutorials.one-sec.app/en/articles/3973762),
+[ScreenZen](https://screenzen.co/),
+[Opal on the App Store](https://apps.apple.com/us/app/opal-screen-time-control/id1497465230),
+[Slack — mute channels](https://slack.com/help/articles/204411433-Mute-channels-and-direct-messages),
+[Slack — pause notifications](https://slack.com/help/articles/214908388-Pause-your-Slack-notifications).
+
+## Key Findings
+
+1. **The gate makes this nearly free.** Because every native seam funnels
+   through `InterceptionGate.decide(targetId:)`, per-app pause is one added
+   condition in one function — the deep link and the macOS observer inherit it
+   without a line changed. This is the same "nearly free" shape 0035 found for
+   global pause in the background-first intents.
+2. **The storage question was already litigated.** 0035 rejected a SwiftData
+   pause singleton ("schema change + fetch overhead in the hot background path
+   for no benefit"); the same reasoning applies with more force to a `Target`
+   field, which would additionally cost a SchemaV3 (freeze V2's model copies,
+   add a stage, extend `MigrationTests` — the 0054 discipline). Pause state is
+   ephemeral device state: "paused until last Tuesday" restored from an
+   October backup is garbage. `UserDefaults` gives the right lifecycle for
+   free, and `StampWindow` is the exact per-target precedent.
+3. **The flat-privacy precedent does not apply, and saying why matters.**
+   0054 collapsed per-target `isSensitive` into one global `AppLock` switch
+   ("let's go flat"). That was a *data policy* — sensitivity treated uniformly
+   is coherent, and per-target flags added surface without adding safety.
+   Pause is a property of *app × moment*: the road-trip case cannot be
+   expressed at any global scope. The line worth writing down for future
+   proposals: **per-target state is justified when the behavior differs per
+   app, not when the data policy does.**
+4. **`isTracked` is the wrong tool for every motivating case.** Untracking
+   hides the mirror, drops the app from the picker and rules, and reads as
+   "removed." The road-trip user *wants* the counting and the mirror — they
+   want only the prompt gone. Pause and untrack are different verbs and must
+   stay different affordances.
+5. **This is the natural moment for `intercepted`'s first reader.** Per-app
+   pause makes long, targeted pauses routine (a week of Maps, uninhibited by
+   any cooldown, one reach per open). A mirror that shows "31 reaches" with no
+   hint that no reflection was ever asked stops being honest — and honesty of
+   exactly this kind is why 0054 kept the flag.
+6. **The all-apps automation cannot honor a per-app pause, structurally.** It
+   learns the app by asking; there is no target when the gate runs. Patching
+   it post-pick (silently dismissing the ask sheet after the user answered)
+   would be worse than the prompt. Same shape as the already-accepted
+   "target-less paused reach" trade in `ReflectAllAppsIntent`.
+
+## Options And Tradeoffs
+
+### A. Should it exist at all?
+
+| Option | For | Against |
+|---|---|---|
+| **A1. Do nothing** — global pause + `isTracked` cover it | Flat-privacy precedent counsels collapsing per-target config; with ~6 tracked apps (0061) "Pause all" is cheap; zero new state | Every motivating case degrades to disabling the Shortcut — invisible, uncounted, often permanent (the One Sec attrition path). Global pause silences the mirrors the user still wants. `isTracked` reads as removal and hides the mirror. |
+| **A2. Per-app pause** (recommended) | Scopes the valve to where the friction actually is; keeps counting ("gate the UI, not the logging", 0035, now at the granularity users experience); "Pause all" already promised it | First user-facing per-target state since 0054 went flat — needs the Key Finding 3 line drawn explicitly to resist config creep |
+| **A3. Per-app *intensity*** (One Sec-style: delayed/lighter prompts per app) | Market norm elsewhere | A different, bigger product question; this repo's only intervention is the question itself (0017) — modulating it is out of character, and none of the motivating cases need it |
+
+**Choice: A2**, with the config-creep guardrail that per-app pause reuses the
+global machinery wholesale — same presets, same phrases, same silent-reach
+record, same lazy expiry. One date per target, not a settings page per target.
+
+### B. Where does the state live?
+
+| Option | For | Against |
+|---|---|---|
+| **B1. Per-target `UserDefaults` keys** `"interceptionPause.app.<uuid>"` (recommended) | Readable cold in the background intent (the stated reason `InterceptionPause` is `UserDefaults`); no schema change; `pruneResidue` hook already exists; correct backup semantics (state dies with the device) | Another key family to prune — one line in `pruneResidue(for:)` |
+| **B2. `Target.pausedUntil: Date?`** | State visible in one place with the model; queryable | SchemaV3 + freezing V2 copies + migration stage + `MigrationTests` extension, all for ephemeral state; a SwiftData fetch in the hot cold-launch path (0035 rejected exactly this); wrong backup semantics |
+
+**Choice: B1** — a new small `TargetPause` enum in
+`Core/InterceptionPause.swift` (not a `StampWindow` instance: stamps record
+last-event times and compute windows; pause stores an end date with lazy
+expiry). Keeping it in the same file keeps both pause scopes on one page.
+
+### C. Where does the user pause one app?
+
+| Option | For | Against |
+|---|---|---|
+| **C1. Long-press context menu on the home row** (recommended) | The row *is* the mirror the pause acts on, and is where the paused state will show; fewest taps; no new screen | Discoverability of long-press (mitigated: the paused state itself is visible on the row, and Slack trained this exact gesture) |
+| **C2. Promote `AppSetupView` into a per-target settings sheet** | A natural future home for per-target things | Shared with onboarding (`OnboardingFlow`), which must not sprout a pause control; builds a settings page to hold one button |
+| **C3. Control on `MirrorView`** | Adjacent to the stats it affects | Turns the deliberately read-only stats page into a control panel; strictly more taps (only reachable via the row) |
+| **C4. Pause-this-app from inside an interception** | Matches 0035's original chat-header snooze idea | That affordance didn't survive 0060's one-surface redesign even for global pause; a natural follow-up once the row-menu vocabulary exists, not the v1 entry point |
+
+**Choice: C1**, with C4 noted as the follow-up.
+
+### D. Web targets in scope?
+
+Deferred again — see Recommendation. Including them would mean publishing
+pause end-dates through `WebRulesPublisher` into the App Group, `content.js`
+honoring them on its own clock, **and a new counting path so a suppressed
+interstitial still records a reach** — today a proceed/put-down on the
+interstitial records nothing, so suppressing it silently would violate "still
+counted," the one promise the feature makes. Shipping *per-site* pause before
+*global* web pause would also invert the feature's own layering. That is a
+coherent standalone exploration (global + per-site web pause riding the
+rules-publish transport, plus silent web reaches). This is the **third
+consecutive deferral** of web pause (0033 → 0035 → here); it accrues priority.
+
+## Recommendation
+
+Build per-app pause as a thin twin of the global mechanism: `TargetPause` +
+one gate line + a row context menu + one `MirrorView` caption. In detail:
+
+### Gate semantics (the ordering statement)
+
+1. **Cooldown wins first** — unchanged. An echo of a prior interception is
+   the same reach regardless of any pause armed since; nothing is recorded.
+2. **Global pause** — unchanged: `.silent(.paused)`, a `Reach` with
+   `intercepted: false`.
+3. **Per-app pause** — new: `TargetPause.isPaused(targetId)` →
+   `.silent(.paused)`, the *same* `intercepted: false` reach via the same
+   `SilentOpen` path. The two pause scopes are one condition with two arming
+   surfaces; steps 2 and 3 are order-indistinguishable in outcome.
+4. Otherwise `.present`.
+
+Inside that: one `Reason.paused`, no new case (`Reason` is a transient
+classification, deliberately not stored — 0045; a scope distinction can become
+an associated value if ever needed). A per-app-paused fire does **not** arm
+the cooldown, mirroring the 0055 rule. `decideAnyApp()` is unchanged: **the
+per-app automations, the deep link, and the macOS observer honor per-app
+pause; the all-apps automation honors only the global pause** — stated, not
+patched.
+
+```mermaid
+flowchart TD
+    F[Automation fires / deep link / mac activation] --> G{InterceptionGate.decide}
+    G -->|"1 · cooldown echo"| C[silent · cooldown\nno row recorded]
+    G -->|"2 · global pause"| P[silent · paused\nReach intercepted=false]
+    G -->|"3 · per-app pause NEW"| P
+    G -->|"4 · otherwise"| R[present\nReach intercepted=true\nreflection captured]
+    style P fill:#f6d55c,stroke:#333,color:#333
+    style R fill:#3caea3,stroke:#333,color:#fff
+    style C fill:#ddd,stroke:#333,color:#333
+```
+
+### State
+
+```
+"interceptionPause.until"          — global (existing)
+"interceptionPause.app.<uuid>"     — per target (new; Double epoch seconds, lazy expiry)
+```
+
+`TargetPause` lives beside `InterceptionPause`; `Target.pruneResidue(for:)`
+gains `TargetPause.forget(id)` so untracking clears the pause and a re-tracked
+app never resurrects a stale one.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Intercepting : tracked
+    Intercepting --> AppPaused : long-press → Pause <name>…
+    AppPaused --> Intercepting : preset expires (lazy) / Resume reflections
+    Intercepting --> Untracked : remove mirror
+    AppPaused --> Untracked : remove mirror\n(pruneResidue → forget pause)
+    Untracked --> Intercepting : re-track (no stale pause)
+    note right of AppPaused
+        Reaches still recorded,
+        intercepted = false.
+        Global pause overlays all
+        states orthogonally.
+    end note
+```
+
+### UI
+
+- **Long-press a row** in "Your mirrors": not paused → **"Pause \(name)…"**
+  presenting `PauseOptionsSheet` parameterized with a per-app title and note
+  ("You won't be asked to reflect before opening \(name) while paused.
+  Reaches are still counted in its mirror." — a new `PausePhrase` member, so
+  copy can't drift). Same `PausePreset.offered`, including `untilUnpaused`
+  (the work-app case needs it). Paused → a disabled "Paused
+  \(PausePhrase.describe(until))" label + **"Resume reflections"**.
+- **Row state:** `HomeScroll.Row` gains `pausedUntil: Date?`; a paused row
+  shows a small `zzz` glyph and "Paused · N today" — the count stays visible
+  because "still counted" is the promise.
+- **Composition with global pause:** `PausedBanner` unchanged, describes only
+  the global pause; its Resume clears only the global pause — per-app pauses
+  persist through it (they were armed for app-specific reasons the global
+  resume knows nothing about). No second banner: per-app pause is row-local,
+  deliberately quieter, with the `MirrorView` caption as the honesty backstop.
+- `PauseState` grows a per-app dictionary (`appUntil: [UUID: Date]`), rebuilt
+  in `refresh()` from the tracked ids, with the single expiry task sleeping
+  until the earliest pending end among global + per-app pauses.
+
+### The first reader of `intercepted`
+
+In `MirrorView`, under the trend note: when the 14-day window contains paused
+reaches, append — **"N of these slid by while reflections were paused."** One
+computed property over the already-fetched reaches
+(`reaches.filter { !$0.intercepted }`); no query change; fulfills the exact
+future 0054 phase 10 reserved.
+
+### Explicitly unchanged
+
+`MirrorStats.reaches` (a reach is a reach), the weekly digest math, the corpus
+(`ResearchPayload` — cells stay `app × hour × reaches`; a paused reach is
+indistinguishable there, correctly: the reach happened), the export (reads the
+store, not `UserDefaults` — pause state correctly absent from backups), and
+the wire schema.
+
+## Example Code
+
+```swift
+// Core/InterceptionPause.swift — new sibling enum, same file
+enum TargetPause {
+    private static func key(_ id: UUID) -> String { "interceptionPause.app.\(id.uuidString)" }
+
+    static func until(_ id: UUID, now: Date = Date()) -> Date? {
+        let raw = UserDefaults.standard.double(forKey: key(id))
+        guard raw > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: raw)
+        return date > now ? date : nil          // lazy expiry, same as global
+    }
+    static func isPaused(_ id: UUID, now: Date = Date()) -> Bool { until(id, now: now) != nil }
+    static func pause(_ id: UUID, until date: Date) {
+        UserDefaults.standard.set(date.timeIntervalSince1970, forKey: key(id))
+    }
+    static func resume(_ id: UUID) { UserDefaults.standard.removeObject(forKey: key(id)) }
+    /// pruneResidue hook — identical to resume, named for intent at the call site.
+    static func forget(_ id: UUID) { resume(id) }
+}
+```
+
+```swift
+// Core/InterceptionGate.swift — the whole change
+static func decide(targetId: UUID) -> Decision {
+    if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
+    if InterceptionPause.isPaused()            { return .silent(.paused) }
+    if TargetPause.isPaused(targetId)          { return .silent(.paused) }   // NEW
+    return .present
+}
+// decideAnyApp() unchanged — no target, no per-app pause to consult.
+```
+
+```swift
+// Model/Target.swift
+static func pruneResidue(for id: UUID) {
+    // …existing RetriggerGuard / AutomationVerification cleanup…
+    TargetPause.forget(id)
+}
+```
+
+```swift
+// Targets/PauseOptionsSheet.swift — parameterized; defaults keep global call sites source-compatible
+struct PauseOptionsSheet: View {
+    var title: String = "Pause Attention Mirror"
+    var note: String = PausePhrase.globalSheetNote   // hoisted from the current hardcoded string
+    var onPick: (PausePreset) -> Void
+    // body unchanged apart from reading title/note
+}
+```
+
+## Risks And Open Questions
+
+1. **The all-apps blind spot.** Users on the single all-apps automation get no
+   per-app pause effect — opening a per-app-paused Instagram still raises the
+   ask sheet. Accept silently for v1 (stating it in the sheet adds copy for an
+   edge most users won't hit); revisit if support traffic shows confusion.
+2. **The forgotten quiet pause.** Global pause earns a loud banner precisely
+   because a forgotten pause silently disables the product; a per-app "Until I
+   unpause" is a `zzz` on one row — easier to forget, and it disables that
+   mirror indefinitely. The `MirrorView` caption is the backstop. Open: should
+   the weekly review also mention an app that spent the whole week paused?
+3. **`PauseState` growth.** One cached date becomes a dictionary plus an
+   earliest-expiry timer, and `refresh()` now needs the tracked-id list (a
+   Core singleton reaching toward `TargetStore`). Contained but inelegant —
+   worth checking during implementation whether rows should read `TargetPause`
+   directly and lean on scene-activation refresh instead, at the cost of the
+   "arms anywhere, updates everywhere" property the global banner enjoys.
+4. **Digest inflation becomes structural.** Paused reaches already inflate
+   weekly-review count cards; per-app pause makes multi-day paused streams
+   routine (a road-trip week of Maps, one reach per open, no cooldown). The
+   review's narrative model can't see `intercepted`; decide soon whether the
+   digest prompt should get the paused share as context.
+5. **Precedent erosion.** This is the first user-facing per-target state since
+   flat privacy collapsed the last one. The line to hold (Key Finding 3):
+   per-target state is justified when the *behavior*, not the *data policy*,
+   differs per app. Future per-target toggle proposals should have to pass
+   that test, not cite this feature as precedent.
+
+## Implementation Checklist
+
+- [ ] `TargetPause` enum in `Core/InterceptionPause.swift` (key
+      `"interceptionPause.app.<uuid>"`, lazy expiry, `forget`).
+- [ ] `InterceptionGate.decide`: add the per-app check after global pause;
+      update the ordering doc comment. `decideAnyApp()` untouched, with a
+      comment recording the accepted all-apps trade.
+- [ ] `Target.pruneResidue(for:)` calls `TargetPause.forget(id)`.
+- [ ] `PauseState`: `appUntil` dictionary, `pause(app:_:)`, `resume(app:)`,
+      `until(app:)`; `refresh()` rebuilds from tracked ids; expiry task sleeps
+      until the earliest pending end (global or per-app, `untilUnpaused`
+      excluded).
+- [ ] `PauseOptionsSheet` parameterized (`title`, `note`); hoist the current
+      hardcoded strings into `PausePhrase` (`globalSheetNote`, new
+      `appSheetNote(name:)`).
+- [ ] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
+      long-press context menu (pause presets / resume), paused-row rendering
+      (`zzz` + "Paused · N today"), `onPauseApp` / `onResumeApp` callbacks.
+- [ ] `MirrorView`: paused-reaches caption under the trend note
+      (`reaches.filter { !$0.intercepted }`), and remove/update the
+      "deliberately dormant" comment on `Reach.intercepted` (`Model/Reach.swift`)
+      and the declared-dormant ledger entry — the flag has a reader now.
+- [ ] Tests: `TargetPause` expiry math (incl. past-date = expired, matching
+      `StampWindow`'s fail-open stance); gate ordering (cooldown beats per-app
+      pause; per-app-paused fire records `intercepted: false` and does not arm
+      cooldown; global resume leaves per-app pause standing; the two pause
+      scopes are independent); `pruneResidue` clears the key; a `HomeScroll`
+      snapshot with a paused row. No `MigrationTests` change — no schema
+      change.
+- [ ] `./scripts/gen.sh` if any files are added to targets.
+
+## Validation Checklist
+
+- [ ] Unit tests above pass alongside the existing `PauseTests`.
+- [ ] Manual: pause one app → its automation fires silently (no
+      foregrounding), a reach appears in its mirror with `intercepted: false`,
+      other apps still intercept.
+- [ ] Manual: global pause + one per-app pause active → banner shows; banner
+      Resume restores every app except the per-app-paused one; its row still
+      shows paused.
+- [ ] Manual: untrack a paused app, re-track it → no stale pause.
+- [ ] `MirrorView` shows "N of these slid by while reflections were paused"
+      after a paused period, and omits the caption when the window has none.
+- [ ] Timed per-app pause lapses without app relaunch (expiry task) and on
+      scene re-activation (`refresh()`).
+- [ ] Weekly review still generates; count cards include paused reaches; quote
+      card unaffected (paused rows carry no reflection).
+- [ ] Export and research payload byte-identical in shape (no new fields).
+
+## References
+
+- `docs/explorations/0035_[x]_GLOBAL_INTERCEPTION_PAUSE.md` — global pause;
+  parked per-app pause and web-seam pause.
+- `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md` — flat
+  privacy ("let's go flat"); `intercepted` kept dormant for exactly this;
+  migration discipline.
+- `docs/explorations/0055_[_]_FINDING_REMNANTS_BY_METHOD.md` — paused fires
+  don't arm the cooldown (decision record).
+- `docs/explorations/0044_[_]_REACHES_AND_OPENS_FROM_THE_FIRING_STREAM.md`,
+  `0045_[_]_REACH_AND_OPEN_AS_FIRST_CLASS_MODELS.md` — reach semantics; the
+  paused/intercepted axes.
+- `docs/explorations/0016_[_]_CONFIGURABLE_TRACKED_APPS_AND_STATISTICS.md` —
+  `isTracked` as soft off; `0059` — catalog-only tracking; `0061` — ~6 tracked
+  apps; the intercept's value is not proportional to reach frequency.
+- `docs/explorations/0017_[_]_THE_SCIENCE_OF_REFLECTION_AND_HABIT_CHANGE.md` —
+  the only intervention is the question plus a voluntary pause.
+- External: [one sec — app interventions](https://one-sec.app/blog/tags/app-intervention/) ·
+  [one sec — delayed interventions](https://tutorials.one-sec.app/en/articles/3973762) ·
+  [ScreenZen](https://screenzen.co/) ·
+  [Opal](https://apps.apple.com/us/app/opal-screen-time-control/id1497465230) ·
+  [Slack — mute channels](https://slack.com/help/articles/204411433-Mute-channels-and-direct-messages) ·
+  [Slack — pause notifications](https://slack.com/help/articles/214908388-Pause-your-Slack-notifications)
