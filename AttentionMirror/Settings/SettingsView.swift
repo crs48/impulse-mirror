@@ -18,6 +18,17 @@ struct SettingsView: View {
     // flipping otherwise queues a Face ID prompt per flip.
     @State private var disarmInFlight = false
 
+    #if DEBUG
+    // Read back what the "Stamp Git Branch (Debug)" build phase wrote. A build
+    // made outside a checkout (or with the phase missing) reads "unstamped".
+    private static var gitStamp: String {
+        let info = Bundle.main.infoDictionary
+        guard let branch = info?["GitBranch"] as? String else { return "unstamped" }
+        let hash = info?["GitHash"] as? String ?? "?"
+        return "\(branch) @ \(hash)"
+    }
+    #endif
+
     var body: some View {
         NavigationStack {
             Form {
@@ -132,6 +143,14 @@ struct SettingsView: View {
                     // 0053 — the end-to-end pilot run: desk key → real digest →
                     // OpenRouter → the deck, with the writer name surfaced.
                     NavigationLink("Pilot Desk") { PilotDeskView() }
+                    // Which code this install is running: branch + commit, stamped
+                    // into Info.plist by the "Stamp Git Branch" build phase.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Build")
+                        Text(Self.gitStamp)
+                            .font(.footnote.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 #endif
             }
