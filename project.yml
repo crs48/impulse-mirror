@@ -127,14 +127,15 @@ targets:
             review-prompt-v8.txt
             review-prompt-v9.txt
     scheme:
-      # 0061 — a TEST PLAN, not a bare `testTargets` list, and this is the whole
-      # reason the paid loop can run at all.
+      # 0061 — a TEST PLAN rather than a bare `testTargets` list, because a
+      # scheme's `storeKitConfiguration` (below) lives on the **Launch** action
+      # and the Test action reads its store from the plan instead. That is what
+      # gives Cmd+U a local store.
       #
-      # A scheme's `storeKitConfiguration` lives on the **Launch** action, so it
-      # applies to Cmd+R and to nothing else. The Test action reads its StoreKit
-      # configuration from the test plan — which is why `SKTestSession` alone
-      # resolved zero products for hours, and why the fix is a file rather than
-      # a flag. `AttentionMirror.xctestplan` carries the reference.
+      # It does NOT give one to `xcodebuild test` from a terminal: the plan is
+      # recognised by `-showTestPlans` and no StoreKit entry ever reaches the
+      # generated `.xctestrun`. `AttentionMirror/Testing/README.md` has the full
+      # measurement and what the harness does instead.
       testPlans:
         - path: AttentionMirror.xctestplan
           defaultPlan: true
