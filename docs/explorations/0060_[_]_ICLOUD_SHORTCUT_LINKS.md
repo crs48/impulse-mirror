@@ -432,6 +432,13 @@ prefix, the actual bottleneck, is identical in all three columns.
 
 ## Recommendation
 
+> **Decision (Ananta, 2026-08-06):** links are ditched; this doc is the
+> closure record. The catalog-key entity re-key proceeds on its own merits —
+> design and plan in `0061_[_]_CATALOG_KEY_ENTITY_REKEY.md`. Ananta accepts
+> rebinding existing automations, so the legacy-UUID dual-resolution is
+> best-effort rather than a gate; data preservation via SchemaV3 is the hard
+> requirement.
+
 **Option A. Adopt nothing; keep the question closed.** iCloud shortcut links
 are a distribution channel for a thing we don't need to distribute, and are
 structurally incapable of carrying the thing we do. The per-app-link variant
@@ -470,12 +477,10 @@ the two places they'd start digging again.
 - [ ] Note in `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md` (iCloud row) and
       `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0060
       documents the mechanism behind their verdicts.
-- [ ] Device spike for the entity re-key: change `TargetAppEntity.id` to a
-      `String` catalog key with a legacy-UUID branch in `TargetAppQuery`,
-      and confirm on device that an automation built against the UUID-keyed
-      action still resolves (and that the picker/parameterSummary behave).
-      If it does, write the follow-up exploration for the re-key proper;
-      if it does not, record the failure here and keep the UUID contract.
+- [x] Entity re-key: superseded by decision — the re-key proceeds without a
+      gating spike (Ananta accepts rebinding automations; 2026-08-06). The
+      legacy-UUID branch ships as best-effort. Design, plan, and checklists
+      live in `0061_[_]_CATALOG_KEY_ENTITY_REKEY.md`.
 
 ## Validation Checklist
 
