@@ -382,35 +382,38 @@ struct ReflectionContainer: View {
 - [x] `InterceptionGate.swift`: delete `decideAnyApp()`; update the "four
       seams" doc comment to three
 - [x] `SilentOpen.swift`: tighten `targetId` to non-optional `UUID`
-- [ ] `StampWindow.swift` / `RetriggerGuard.swift`: reword any-window comments
+- [x] `StampWindow.swift` / `RetriggerGuard.swift`: reword any-window comments
       to name the incomplete-setup guard as the remaining consumer
-- [ ] `ReflectBeforeOpeningIntent.swift`: retitle to "Reflect Before Opening"
+- [x] `ReflectBeforeOpeningIntent.swift`: retitle to "Reflect Before Opening"
       (type name and `target` property name untouched); rewrite the sibling
       references in the doc comment
-- [ ] `PlatformContinuableIntent.swift`: drop "and all-apps" from the comment
-- [ ] `ReflectionsExport.swift:82`: drop `.appIntentAllApps` from the trigger
+- [x] `PlatformContinuableIntent.swift`: drop "and all-apps" from the comment
+- [x] `ReflectionsExport.swift:82`: drop `.appIntentAllApps` from the trigger
       label mapping
-- [ ] `AppSetupView.swift`: delete the all-apps footer; update the action name
+- [x] `AppSetupView.swift`: delete the all-apps footer; update the action name
       in the body text
-- [ ] `SetupIncompleteView` (`ReflectionContainer.swift`): delete the all-apps
+- [x] `SetupIncompleteView` (`ReflectionContainer.swift`): delete the all-apps
       footer; update the action name in the body text
-- [ ] `AttentionMirrorApp.swift`: remove `-previewAskApp` from the preview
+- [x] `AttentionMirrorApp.swift`: remove `-previewAskApp` from the preview
       args list and its branch
-- [ ] `StoredValueTests.swift`: remove the `appIntentAllApps` raw-value
+- [x] `StoredValueTests.swift`: remove the `appIntentAllApps` raw-value
       assertion and its entry in the counting-rule sweep
-- [ ] `PauseTests.swift`: remove the `decideAnyApp` assertions and their
+- [x] `PauseTests.swift`: remove the `decideAnyApp` assertions and their
       `stampAny` fixtures; keep the per-app gate tests
-- [ ] `README.md:124`: reword to per-app automations only
-- [ ] Build, run the full test suite
+- [x] `README.md:124`: reword to per-app automations only
+- [x] Build, run the full test suite
 - [ ] Delete the all-apps automation from both dev devices (manual, on-device)
 
 ## Validation Checklist
 
-- [ ] `grep -ri "allApps\|all-apps\|all apps" AttentionMirror AttentionMirrorTests`
-      returns nothing (README and historical explorations excepted)
-- [ ] `grep -rn "askApp\|decideAnyApp" AttentionMirror AttentionMirrorTests`
+- [x] `grep -ri "allApps\|all-apps\|all apps" AttentionMirror AttentionMirrorTests`
+      returns no live references (surviving hits: `WeeklyDigest.swift`'s
+      unrelated "24 buckets, all apps" aggregate comment, and the two 0064
+      history notes in `ReflectBeforeOpeningIntent.swift` — the repo's
+      0059-in-`SilentOpen` annotation convention)
+- [x] `grep -rn "askApp\|decideAnyApp" AttentionMirror AttentionMirrorTests`
       returns nothing
-- [ ] Full test suite green, including `MigrationTests` (proving no schema
+- [x] Full test suite green, including `MigrationTests` (proving no schema
       stage was needed) and `StoredValueTests` (the argued vocabulary change)
 - [ ] Shortcuts "Add Action" gallery shows exactly one action, titled
       "Reflect Before Opening", with a settable App field (on-device check,
