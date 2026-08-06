@@ -11,6 +11,12 @@ import UIKit
 /// are grandfathered, but no new ones can be made). Adding an app is a code change,
 /// and a scheme that drifts is our bug rather than the user's workaround.
 ///
+/// 0065 gave that ceiling a pressure valve. A user who cannot find their app can
+/// request it, and those requests are the input to growing this list: the count
+/// per name decides which of `wishlist`'s scheme hunts is worth an afternoon.
+/// The ceiling is unchanged — a request does not track anything — but it is no
+/// longer silent, which is what 0059 accepted and said it would revisit.
+///
 /// 0061 grew it from 33 apps to ~190 across 16 categories. Two rules came with
 /// that size:
 ///

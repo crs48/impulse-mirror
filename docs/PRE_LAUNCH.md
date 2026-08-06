@@ -41,15 +41,15 @@ the launch-relevant subset.
 
 ### Ship with the feature
 
-- [ ] `AppRequest.swift` — normalize, latch, submit. One field, 64 chars, charset-limited, no email. Points at the **production desk**, not the corpus host, which is not running at launch.
-- [ ] The request button at the bottom of every list in `TrackedAppsView` — search results and the full browse list alike — pre-filled from the query when there is one. Onboarding embeds the same view, so nothing separate is needed there.
-- [ ] **Aliases in the catalog.** `Entry.aliases` populated (Twitter, HBO Max, Insta, Snap, every absorbed rename) and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse sorting and the letter rail stay on the name. Worth more than the request feature on its own.
-- [ ] **The wishlist as data.** Promote `SchemeRegistry`'s commented wishlist to a `wishlist: [Wish]` array so a request can be answered specifically ("already on our list, no working link yet"). Never rendered as catalog rows. `check-schemes.py`'s `WANTED_RE` moves with it.
-- [ ] **The arrival notice, on the home screen.** Promoted out of the follow-ups: the confirmation copy says "we will let you know on the home screen when this app is available", so shipping without it would be a false promise. Match the `appRequest.sent` latch against `SchemeRegistry.known` on launch, offer setup, drop the matched name.
-- [ ] `POST /v1/app-request` on the desk: rate limiter, body cap, strict zod, CHECK constraints, `alert()` to the webhook, count in the daily summary. Migration is `0007` — 0006 went to the delivery ledger.
-- [ ] `name` added to `REDACT_PATHS`, with a test asserting it.
-- [ ] **`privacy.md` in the same PR, not after.** "The three things the app can send" becomes four, and the bold "we never receive the words you write" sentence narrows to reflections, journal entries and transcripts. The site deploys from `main` on push, and the policy's own Changes section promises the page is updated *before* the collection starts.
-- [ ] Confirm the App Store privacy label is unchanged, and write the reasoning down where the next person will find it.
+- [x] `AppRequest.swift` — normalize, latch, submit. One field, 64 chars, charset-limited, no email. Points at the **production desk**, not the corpus host, which is not running at launch.
+- [x] The request button at the bottom of every list in `TrackedAppsView` — search results and the full browse list alike — pre-filled from the query when there is one. Onboarding embeds the same view, so nothing separate is needed there.
+- [x] **Aliases in the catalog.** `Entry.aliases` populated (Twitter, HBO Max, Insta, Snap, every absorbed rename) and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse sorting and the letter rail stay on the name. Worth more than the request feature on its own.
+- [x] **The wishlist as data.** Promote `SchemeRegistry`'s commented wishlist to a `wishlist: [Wish]` array so a request can be answered specifically ("already on our list, no working link yet"). Never rendered as catalog rows. `check-schemes.py`'s `WANTED_RE` moves with it.
+- [x] **The arrival notice, on the home screen.** Promoted out of the follow-ups: the confirmation copy says "we will let you know on the home screen when this app is available", so shipping without it would be a false promise. Match the `appRequest.sent` latch against `SchemeRegistry.known` on launch, offer setup, drop the matched name.
+- [x] `POST /v1/app-request` on the desk: rate limiter, body cap, strict zod, CHECK constraints, `alert()` to the webhook, count in the daily summary. Migration is `0007` — 0006 went to the delivery ledger.
+- [x] `name` added to `REDACT_PATHS`, with a test asserting it.
+- [x] **`privacy.md` in the same PR, not after.** "The three things the app can send" becomes four, and the bold "we never receive the words you write" sentence narrows to reflections, journal entries and transcripts. The site deploys from `main` on push, and the policy's own Changes section promises the page is updated *before* the collection starts.
+- [x] Confirm the App Store privacy label is unchanged, and write the reasoning down where the next person will find it.
 
 ### Follow-ups, in order
 

@@ -26,6 +26,22 @@ import Foundation
 /// - **The name is never logged.** It goes to the request body and nowhere
 ///   else — not to `Log`, not into `FailureLog`'s detail, not into an analytics
 ///   event (`AnalyticsEvent` structurally cannot carry it).
+///
+/// **Why this ships with no App Store privacy-label entry, and what would change
+/// that.** Apple's App Privacy Details make optional feedback disclosure-free
+/// when four things hold: the data is not used for tracking, not used for
+/// advertising, collected infrequently and outside the app's primary function,
+/// and provided by the user who affirmatively chooses to send it each time. All
+/// four hold here. The same page then draws the line: *"if you ask a user to
+/// input a specific data type into a text field, such as their name or email …
+/// then you'll need to disclose the specific type of data."*
+///
+/// So the exemption survives exactly as long as this stays **one free-form
+/// field**. Adding an optional email is the change that ends it — it would put
+/// **Contact Info** on the label, realistically under *Data Linked to You*, a
+/// category this app currently has nothing in at all, and it would bring a
+/// lawful basis, a retention period, a deletion path and an email vendor with
+/// it. That is a deliberate decision to take, not a field to add in passing.
 enum AppRequest {
     /// Names already sent, so the same ask is never sent twice.
     ///
