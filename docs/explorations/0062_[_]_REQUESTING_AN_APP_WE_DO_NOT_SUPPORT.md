@@ -659,11 +659,18 @@ visible in one place:
 | Button, after a search | `Request "<query>"` |
 | Sheet body | `Tell us which app you'd like Attention Mirror to support.` |
 | Field placeholder | `App name` |
-| Sent, unknown app | `Got it. We will let you know on the home screen when this app is available.` |
-| Sent, on the wishlist | `That one's already on our list. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
+| Sent, unknown app | `Thank you for your request. We will let you know on the home screen when this app is available.` |
+| Sent, on the wishlist | `<App> is on our wishlist too. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
 | Sent, already in the catalog | `Good news. That one's already in the app as <name>.` |
-| Already asked | `You've already asked for this one. We add apps in batches, so it may take a couple of releases.` |
+| Already asked | `Thanks for the enthusiasm. This one's already noted. We add apps in batches, so it may take a couple of releases.` |
 | Failed | `Couldn't send that. Try again.` |
+
+On the repeat case: the latch still stops the second POST, because the per-name
+count is the prioritisation signal and one keen user tapping five times would
+inflate it. What changes is the tone. "You've already asked for this one" read
+as a reprimand for a user doing the most engaged thing available to them, which
+is the wrong reaction to enthusiasm. The new line thanks them and is careful not
+to imply the repeat registered as a second vote, because it did not.
 
 ### The wishlist as data (Ananta, this pass)
 
@@ -701,9 +708,40 @@ decides which scheme hunt is worth an afternoon. The body does not change and
 carries no "matched" flag — the name is enough, and the server can group by it.
 
 **One matcher, three callers.** Case- and whitespace-insensitive, punctuation
-stripped, with a small alias table ("Twitter" → "X"). The catalog check, the
-wishlist check, and the arrival notice all want the same function, so it is
-written and tested once.
+stripped. The catalog check, the wishlist check, and the arrival notice all want
+the same function, so it is written and tested once.
+
+### Aliases, which belong to the catalog rather than to this feature
+
+The matcher above wanted a small "Twitter → X" table. That table is worth more
+outside the sheet than inside it, so it goes on the data instead: `Entry` gains
+`aliases: [String]`, and **search reads them** (Ananta, this pass).
+
+Today searching "Twitter" returns nothing at all. The entry is named X, and
+[`AppSearch.matches`](../../AttentionMirror/Targets/AppSearch.swift:31) tests the
+display name and only the display name — so the app looks like it does not
+support Twitter, which is the single most likely search a new user runs. Every
+rename has this shape: Max was HBO Max, Threads' own scheme is `barcelona://`,
+and plenty of people type "Insta" or "Snap" before they type the full name.
+
+What changes in `AppSearch`, precisely:
+
+- `matches` and `rank` take **searchable terms** (name plus aliases) rather than
+  one name. A prefix hit on an alias should rank like a prefix hit on the name,
+  or "twit" puts X below anything containing those letters.
+- Browsing is untouched. `indexLetter` and the alphabetical sort keep reading
+  the **name only**, so "Twitter" never mints a T section and X stays under X.
+- A row matched by alias should say so: `X` with `Twitter` beneath it. Otherwise
+  the user searches Twitter, sees a row called X, and cannot tell whether the
+  app understood them.
+
+Two consequences worth stating. First, this makes the "already in the catalog"
+confirmation **rare**, since search will now find those apps directly — it stays
+as a backstop for aliases nobody has listed yet, not as a main path. Second,
+aliases are display and search only: `AppCode` keys off the entry, so the corpus
+vocabulary is untouched and no server change is involved.
+
+Wishlist entries carry aliases on the same field, for the same reason.
 
 **Gotcha:** [`scripts/check-schemes.py`](../../scripts/check-schemes.py) parses
 the wishlist out of the comment with a regex pinned to its exact shape
@@ -882,7 +920,9 @@ stateDiagram-v2
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
 - [ ] Copy: the signed-off strings verbatim, from the table in Example Code, including the three distinct "sent" variants (unknown, on the wishlist, already in the catalog). No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
 - [ ] Promote the wishlist comment in [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift) to a `wishlist: [Wish]` array (name, category, tried scheme). Data only, never rendered as catalog rows. Update `WANTED_RE` in [`scripts/check-schemes.py`](../../scripts/check-schemes.py) in the same commit, or its zero-entries guard fires.
-- [ ] One name matcher (case- and whitespace-insensitive, punctuation stripped, small alias table) with three callers: the catalog check, the wishlist check, and the arrival notice. Written and tested once.
+- [ ] One name matcher (case- and whitespace-insensitive, punctuation stripped) with three callers: the catalog check, the wishlist check, and the arrival notice. Written and tested once.
+- [ ] Add `aliases: [String]` to `SchemeRegistry.Entry` and `Wish`, and populate the obvious ones (Twitter, HBO Max, Insta, Snap, and every rename the catalog has absorbed).
+- [ ] Teach [`AppSearch`](../../AttentionMirror/Targets/AppSearch.swift) to filter and rank on name **plus** aliases, leaving `indexLetter` and the browse sort on the name alone. Show the matched alias under the row name so an alias hit is legible.
 - [ ] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known`, show a **home screen** notice offering setup, and drop the matched name from the latch.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
 - [ ] Server: a drizzle migration (`0006_app_requests.sql` — 0003 through 0005 landed with 0061) and a snapshot refresh.
