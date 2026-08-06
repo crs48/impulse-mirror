@@ -29,6 +29,9 @@ struct AppRow: View {
                 Image(systemName: symbol)
                     .font(.amCaption)
                     .foregroundStyle(Tokens.textSecondary)
+                    // Decorative: `detail` already says the state in words, so
+                    // announcing the glyph too just reads "zzz" before "Paused".
+                    .accessibilityHidden(true)
             }
             if let detail {
                 Text(detail)

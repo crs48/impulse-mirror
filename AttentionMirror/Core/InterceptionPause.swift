@@ -150,7 +150,14 @@ final class PauseState {
         until = InterceptionPause.until()
         var live: [UUID: Date] = [:]
         for id in Set(appUntil.keys).union(appIds) {
-            if let end = TargetPause.until(id) { live[id] = end }
+            if let end = TargetPause.until(id) {
+                live[id] = end
+            } else {
+                // Lazy expiry leaves the key behind — it reads as unpaused but
+                // sits in the store until the app is untracked. Drop it here,
+                // the one place already walking the ids on a cold path.
+                TargetPause.forget(id)
+            }
         }
         appUntil = live
         scheduleExpiry()

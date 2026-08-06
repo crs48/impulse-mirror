@@ -12,6 +12,17 @@ struct MirrorView: View {
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
+    // 0064 — this app's own pause, shown and undone here. The row's long-press
+    // menu is quick but hidden; a mirror that has stopped asking has to say so
+    // on the screen you land on, and offer the way back.
+    @State private var pause = PauseState.shared
+    @State private var showPauseSheet = false
+
+    /// Non-nil while THIS app is paused. Deliberately not the global pause: the
+    /// home banner speaks for that scope, and a mirror claiming to be paused
+    /// when the user paused everything would misreport which switch to flip.
+    private var pausedUntil: Date? { pause.pausedUntil(app: target.id) }
+
     init(target: Target) {
         self.target = target
         let id = target.id
@@ -164,6 +175,16 @@ struct MirrorView: View {
         // pocketed phone.
         .onChange(of: scenePhase) { _, phase in
             if AppLock.shouldRelock(on: phase) { unlocked = false }
+            // 0064 — a timed pause can lapse while this screen sits open.
+            if phase == .active { pause.refresh(appIds: [target.id]) }
+        }
+        // Seed this app's pause: reachable without the home having done it.
+        .task { pause.refresh(appIds: [target.id]) }
+        .sheet(isPresented: $showPauseSheet) {
+            PauseOptionsSheet(title: PausePhrase.appSheetTitle(target.displayName),
+                              note: PausePhrase.appSheetNote(target.displayName)) { preset in
+                pause.pause(app: target.id, preset)
+            }
         }
     }
 
@@ -194,6 +215,14 @@ struct MirrorView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // 0064 — the same banner the home uses for "Pause all", scoped to
+                // this mirror. A paused app must carry its own way back: the row's
+                // long-press menu is the quick path, not the only one.
+                if let pausedUntil {
+                    PausedBanner(until: pausedUntil) { pause.resume(app: target.id) }
+                        .padding(.top, Tokens.Space.s)
+                }
+
                 // No header and no label: the sentence says what the number is, in
                 // the same plain voice ("you've reached for Reddit 13 times today").
                 StatHeadline(todayHeadline)
@@ -336,6 +365,16 @@ struct MirrorView: View {
         .navigationTitle("\(target.displayName) mirror")
         .inlineNavigationTitle()
         .toolbar {
+            // Pausing lives here only while this mirror is asking; once paused,
+            // the banner above owns the state and the way out of it.
+            if pausedUntil == nil {
+                ToolbarItem(placement: .compatTopBarTrailing) {
+                    Button { showPauseSheet = true } label: {
+                        Image(systemName: "zzz")
+                    }
+                    .accessibilityLabel("Pause \(target.displayName)")
+                }
+            }
             ToolbarItem(placement: .compatTopBarTrailing) {
                 // A deliberate reflection from the reporting view (0035), with the
                 // system's compose glyph: this writes a new entry, it doesn't add a

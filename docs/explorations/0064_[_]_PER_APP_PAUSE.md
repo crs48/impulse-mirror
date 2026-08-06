@@ -251,10 +251,25 @@ expiry). Keeping it in the same file keeps both pause scopes on one page.
 |---|---|---|
 | **C1. Long-press context menu on the home row** (recommended) | The row *is* the mirror the pause acts on, and is where the paused state will show; fewest taps; no new screen | Discoverability of long-press (mitigated: the paused state itself is visible on the row, and Slack trained this exact gesture) |
 | **C2. Promote `AppSetupView` into a per-target settings sheet** | A natural future home for per-target things | Shared with onboarding (`OnboardingFlow`), which must not sprout a pause control; builds a settings page to hold one button |
-| **C3. Control on `MirrorView`** | Adjacent to the stats it affects | Turns the deliberately read-only stats page into a control panel; strictly more taps (only reachable via the row) |
+| **C3. Control on `MirrorView`** | Adjacent to the stats it affects | Turns the deliberately read-only stats page into a control panel; strictly more taps (only reachable via the row) — **but see the amendment below: C3 was adopted alongside C1, because C1 alone hid the exit** |
 | **C4. Pause-this-app from inside an interception** | Matches 0035's original chat-header snooze idea | That affordance didn't survive 0060's one-surface redesign even for global pause; a natural follow-up once the row-menu vocabulary exists, not the v1 entry point |
 
 **Choice: C1**, with C4 noted as the follow-up.
+
+**Amendment (Ananta, during implementation): C1 *and* C3.** Review of the built
+feature caught that the row menu was the only entry *and* the only exit — an
+app paused "Until I unpause" by someone who then forgets the long-press could
+never be resumed: the mirror had no control, and Settings speaks only for the
+global scope. The global pause has never had that trap (a standing banner with
+a visible Resume, plus a Settings row), so the per-app scope should not either.
+Each mirror now carries its own state and the way out of it, reusing
+`PausedBanner` as-is; a `zzz` toolbar button arms the pause while the mirror is
+still asking. Visual design is explicitly a later pass — this is the same
+component the global scope uses, on purpose.
+
+The C3 objection still stands and is simply outranked: it *does* put a control
+on a read-only page. Hiding the only exit to an indefinite state is the worse
+sin.
 
 ### D. What is it called?
 
@@ -513,11 +528,15 @@ struct PauseOptionsSheet: View {
    all-apps pathway is itself a candidate for deprecation — out of scope
    here, but if it goes, this blind spot goes with it, which is one more
    reason not to engineer around it now.
-2. **The forgotten quiet pause.** Global pause earns a loud banner precisely
-   because a forgotten pause silently disables the product; a per-app "Until I
-   unpause" is a `zzz` on one row — easier to forget, and it disables that
-   mirror indefinitely. The `MirrorView` caption is the backstop. Open: should
-   the weekly review also mention an app that spent the whole week paused?
+2. **The forgotten quiet pause — partly closed in implementation.** Global
+   pause earns a loud banner precisely because a forgotten pause silently
+   disables the product; a per-app "Until I unpause" is a `zzz` on one row —
+   easier to forget, and it disables that mirror indefinitely. Two backstops
+   now: the `MirrorView` caption, and (per the C3 amendment) the mirror's own
+   paused banner with a Resume, so the state is legible and reversible on the
+   screen the row leads to. What remains open: the home is still the only place
+   a paused app is visible *without* opening it, and the weekly review says
+   nothing about an app that spent the whole week paused.
 3. **`PauseState` growth.** One cached date becomes a dictionary plus an
    earliest-expiry timer, and `refresh()` now needs the tracked-id list (a
    Core singleton reaching toward `TargetStore`). Contained but inelegant —
