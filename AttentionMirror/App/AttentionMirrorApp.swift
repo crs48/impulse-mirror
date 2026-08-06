@@ -61,7 +61,7 @@ struct AttentionMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -136,6 +136,44 @@ struct AttentionMirrorApp: App {
                         // is the latch working, not a failure. Present whatever
                         // the closed week produced either way.
                         _ = await BackgroundReviewTask.run()
+                        WrappedReviewRouter.shared.presentLatest()
+                    }
+                    // 0061 — the same run, through the PAID gate:
+                    //   -previewEntitledReview -entitlementJWS <jws>
+                    //
+                    // The proof is supplied rather than purchased, and that
+                    // split is forced rather than chosen. A StoreKit purchase
+                    // needs a local store, a local store reaches the simulator
+                    // only through a test plan Xcode itself syncs, and this
+                    // process is started by `simctl launch`. `PaidLoopTests`
+                    // covers the purchase where a purchase can happen; this
+                    // covers every link after it, headlessly, in CI.
+                    //
+                    // Not a hole in the gate: the desk still verifies the proof,
+                    // and it only accepts a self-minted one when it is running
+                    // with `APPLE_ENVIRONMENT=LocalTesting` **and** the payload
+                    // says `environment: "LocalTesting"` — which a Sandbox or
+                    // Production desk refuses outright.
+                    if ProcessInfo.processInfo.arguments.contains("-previewEntitledReview") {
+                        DemoSeed.seedMirror(AppDatabase.shared.context)
+                        let args = ProcessInfo.processInfo.arguments
+                        let jws = args.firstIndex(of: "-entitlementJWS")
+                            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? ""
+                        do {
+                            let grant = try await ProvisionedKey.obtainEntitled(jws: jws)
+                            Log.review.info("entitled key obtained, model \(grant.model, privacy: .public)")
+                        } catch {
+                            // Not fatal here: with no floor beneath it the run
+                            // below records an honest failure, and the writer
+                            // name logged at the end is what says which happened.
+                            Log.review.error("entitled key failed: \(String(describing: error), privacy: .public)")
+                        }
+                        WeeklyReviewCoordinator.forgetClosedWeek()
+                        let stored = await WeeklyReviewCoordinator.generateIfDue(
+                            ctx: AppDatabase.shared.context,
+                            writer: ReviewWriterResolver.current(),
+                            source: .debug)
+                        Log.review.info("entitled run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
                         WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0053 — the end-to-end pilot run: obtain a desk key, generate

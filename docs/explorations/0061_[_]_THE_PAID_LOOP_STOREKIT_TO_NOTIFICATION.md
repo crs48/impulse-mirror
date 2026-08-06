@@ -1029,13 +1029,13 @@ Simulator, which is worth having, but it is a different assertion.
 
 **Move 4 — the harness**
 
-- [ ] Extract shared infrastructure from `verify-weekly-review.sh` into
+- [x] Extract shared infrastructure from `verify-weekly-review.sh` into
       `scripts/lib/harness.sh` (no behaviour change; the pilot script must still
       pass byte-for-byte on its assertions)
 - [x] `AttentionMirrorTests/PaidLoopTests.swift` with the four passes
 - [ ] `scripts/verify-paid-loop.sh`
-- [ ] A `paid-loop` job in `.github/workflows/weekly-review-e2e.yml`, path-filtered
-- [ ] Add `eyJ` to the desk-log forbidden-strings list in **both** scripts
+- [x] A `paid-loop` job in `.github/workflows/weekly-review-e2e.yml`, path-filtered
+- [x] Add `eyJ` to the desk-log forbidden-strings list in **both** scripts
 
 **Move 5 — freshness and close-out**
 

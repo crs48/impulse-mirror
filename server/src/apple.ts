@@ -29,6 +29,16 @@ export interface AppleVerifier {
 export async function makeAppleVerifier(opts: {
   environment: "Sandbox" | "Production" | "LocalTesting";
   bundleId: string;
+  /// The app's numeric App Store id. **Required by the library when the
+  /// environment is Production** — `new SignedDataVerifier(...)` throws
+  /// "appAppleId is required when the environment is Production" without it.
+  ///
+  /// Found by 0061's boundary tests, and it had been latent since 0044: this
+  /// module is constructed at import time in `index.ts`, so a desk configured
+  /// `APPLE_ENVIRONMENT=Production` would not have failed a request — it would
+  /// have failed to **boot**, on the deploy that first took real money. Sandbox
+  /// and LocalTesting do not need it, which is exactly why nothing noticed.
+  appAppleId?: number;
   appleRootCAs?: Buffer[];
 }): Promise<AppleVerifier> {
   const roots = opts.appleRootCAs ?? (await loadAppleRootCAs());
@@ -49,6 +59,7 @@ export async function makeAppleVerifier(opts: {
     false,
     environment,
     opts.bundleId,
+    opts.appAppleId,
   );
 
   return {

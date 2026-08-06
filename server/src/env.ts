@@ -45,6 +45,12 @@ const schema = z.object({
   // gate rather than of a stub standing where the gate should be.
   APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production", "LocalTesting"]),
   BUNDLE_ID: z.string().min(1),
+  // The app's numeric App Store id (App Store Connect → App Information →
+  // "Apple ID"). Optional here and **required below when the environment is
+  // Production**, because that is the only environment Apple's library demands
+  // it in — and it demands it at construction, so the failure is a desk that
+  // does not boot rather than a request that does not verify (0061).
+  APP_APPLE_ID: z.coerce.number().int().positive().optional(),
   PRODUCT_ID: z.string().min(1),
   REVIEW_MODEL: z.string().min(1),
   // 0056 — models to try after `REVIEW_MODEL`, in order, comma-separated. The
@@ -128,6 +134,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(
       "Invalid environment:\n  APPLE_ENVIRONMENT: LocalTesting skips Apple "
       + "signature verification and must never be set in production",
+    );
+  }
+  // 0061 — say it here, in this file's own vocabulary, rather than letting
+  // `new SignedDataVerifier` throw "appAppleId is required when the environment
+  // is Production" from inside a dependency during module initialisation. Same
+  // outcome, a message an operator can act on.
+  if (parsed.data.APPLE_ENVIRONMENT === "Production" && parsed.data.APP_APPLE_ID == null) {
+    throw new Error(
+      "Invalid environment:\n  APP_APPLE_ID: required when "
+      + "APPLE_ENVIRONMENT=Production (App Store Connect → App Information → Apple ID)",
     );
   }
   return parsed.data;

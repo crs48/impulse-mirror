@@ -3,24 +3,40 @@ import StoreKitTest
 import UserNotifications
 @testable import AttentionMirror
 
-/// The paid loop, end to end, against real infrastructure (0061).
+/// The **purchase** half of the paid loop (0061): a real StoreKit 2 transaction,
+/// its real `jwsRepresentation`, and what the shipping code does with it.
 ///
-/// Runs only under `scripts/verify-paid-loop.sh`, which supplies a throwaway
-/// Postgres, the real desk on `AM_DESK_BASE_URL` with
-/// `APPLE_ENVIRONMENT=LocalTesting`, and `test/fake-openrouter.ts` on
-/// `AM_OPENROUTER_BASE_URL`. Skipped otherwise — a fresh clone must not try to
-/// buy anything, and PR CI must not need Postgres to run the unit suite.
+/// ## Read this before wondering why it is not in CI
 ///
-/// ## Why the purchase lives here and not in the shell script
+/// The loop is verified in two places, and the seam between them is not a
+/// preference — it is the one line the tooling actually draws:
 ///
-/// `verify-weekly-review.sh` drives the app with `simctl launch` and launch
-/// arguments, which is right for everything it does. It cannot buy: a bare
-/// `simctl launch` has no local store, and a scheme's StoreKit configuration is
-/// pushed to the simulator by Xcode's own launch path rather than by CLI runs.
-/// `SKTestSession` establishes the store itself, from the configuration bundled
-/// into this test target — so the purchase has to happen in a test process, and
-/// the shell script's job becomes orchestration plus the assertions a test
-/// process cannot make (the ledger, the desk log).
+/// | | Purchase | Everything after it | Runs in CI |
+/// | --- | --- | --- | --- |
+/// | `scripts/verify-paid-loop.sh` | a harness-minted LocalTesting proof | real desk, real ledger, real generation | **yes** |
+/// | this suite | **real StoreKit** | real desk, real generation | no — Xcode only |
+///
+/// A StoreKit purchase needs a local store, and a local store reaches the
+/// simulator only through machinery Xcode itself runs. Measured, not assumed:
+/// with `Products.storekit` referenced from both the scheme's launch action and
+/// the test plan, `Product.products(for:)` resolves nothing under
+/// `xcodebuild test` from the command line. `SKTestSession` does not rescue it —
+/// it constructs happily and the catalog stays empty. So the headless harness
+/// supplies the proof instead of buying it, and this suite covers the step it
+/// cannot.
+///
+/// ## Running it
+///
+/// 1. `scripts/verify-paid-loop.sh` in one terminal, or stand up the desk and
+///    fake provider by hand (`scripts/lib/harness.sh` has both).
+/// 2. In Xcode, edit the AttentionMirror scheme → Test → Arguments →
+///    Environment Variables, and set `AM_PAID_LOOP=1`,
+///    `AM_DESK_BASE_URL=http://localhost:4544`,
+///    `AM_OPENROUTER_BASE_URL=http://localhost:4545/api/v1`.
+/// 3. Cmd+U.
+///
+/// Skipped without `AM_PAID_LOOP`, so a fresh clone never tries to buy anything
+/// and PR CI never needs Postgres to run the unit suite.
 ///
 /// ## What is real here
 ///
@@ -64,7 +80,7 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 1 — buy, key, review, notification
 
     func testAPurchaseProducesAKeyAReviewAndExactlyOneNotification() async throws {
-        try await session.buyProduct(productIdentifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.productId)
 
         // 1 — the entitlement is real, and its JWS is what the desk verifies.
         let proof = await Entitlement.currentJWS()
@@ -103,8 +119,8 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 2 — the lapse
 
     func testALapsedSubscriptionGetsNoKeyAndNoWriter() async throws {
-        try await session.buyProduct(productIdentifier: Entitlement.productId)
-        try await session.expireSubscription(productIdentifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.productId)
+        try session.expireSubscription(productIdentifier: Entitlement.productId)
         ProvisionedKey.clear()
 
         // An expired-but-present transaction must be refused by the DESK, not
@@ -122,6 +138,30 @@ final class PaidLoopTests: XCTestCase {
                      "a lapsed install must resolve to no writer, not to a floor")
     }
 
+    // MARK: - Pass 0 — the local store resolves the product
+
+    /// Cheap, and the first thing to look at when a purchase fails: does the
+    /// store the harness stood up actually contain the product the app asks
+    /// for? A drift between `Products.storekit`'s `productID` and
+    /// `Entitlement.productId` shows up here as an empty list, rather than three
+    /// paragraphs downstream as an opaque StoreKit error.
+    func testTheLocalStoreResolvesTheProduct() async throws {
+        // Where the file actually is, before asking what is in it. A missing
+        // resource and a misparsed one look identical from `Product.products`.
+        let url = Bundle(for: Self.self).url(forResource: "Products", withExtension: "storekit")
+        XCTAssertNotNil(url, "Products.storekit is not in the test bundle")
+        if let url {
+            let raw = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(raw.contains(Entitlement.productId),
+                          "the bundled configuration does not name the product")
+        }
+        let product = try await Entitlement.product()
+        XCTAssertEqual(product?.id, Entitlement.productId,
+                       "the local store has no such product — check "
+                       + "AttentionMirror/Testing/Products.storekit")
+        XCTAssertEqual(product?.type, .autoRenewable)
+    }
+
     // MARK: - Pass 3 — never subscribed
 
     func testWithNoPurchaseThereIsNoProofAndNoWriter() async throws {
@@ -136,7 +176,7 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 4 — the provider revokes the key
 
     func testARevokedKeyIsDiscardedAndReProvisionedFromAFreshProof() async throws {
-        try await session.buyProduct(productIdentifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.productId)
         let proof = await Entitlement.currentJWS()
         let jws = try XCTUnwrap(proof)
         _ = try await ProvisionedKey.obtainEntitled(jws: jws)

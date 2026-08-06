@@ -1,19 +1,16 @@
 {
-  "identifier" : "attention-mirror-products",
+  "identifier" : "9F2B4C17",
   "nonRenewingSubscriptions" : [],
   "products" : [],
   "settings" : {
-    "_applicationInternalID" : "0",
-    "_developerTeamID" : "K35FK5NBZB",
     "_failTransactionsEnabled" : false,
-    "_lastSynchronizedDate" : 0,
     "_locale" : "en_US",
     "_storefront" : "USA",
     "_storeKitErrors" : []
   },
   "subscriptionGroups" : [
     {
-      "id" : "21451234",
+      "id" : "20E5D0F3",
       "localizations" : [],
       "name" : "Attention Mirror Pro",
       "subscriptions" : [
@@ -23,7 +20,7 @@
           "displayPrice" : "2.99",
           "familyShareable" : false,
           "groupNumber" : 1,
-          "internalID" : "6478210001",
+          "internalID" : "6740D9B9",
           "introductoryOffer" : null,
           "localizations" : [
             {
@@ -35,7 +32,7 @@
           "productID" : "app.attentionmirror.app.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Pro Monthly",
-          "subscriptionGroupID" : "21451234",
+          "subscriptionGroupID" : "20E5D0F3",
           "type" : "RecurringSubscription",
           "winbackOffers" : []
         }

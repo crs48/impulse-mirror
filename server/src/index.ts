@@ -23,7 +23,9 @@ const log = makeLogger();
 const db = makeDb(env.DATABASE_URL);
 const ledger = makeLedger(db);
 const deps: Deps = {
-  apple: await makeAppleVerifier({ environment: env.APPLE_ENVIRONMENT, bundleId: env.BUNDLE_ID }),
+  apple: await makeAppleVerifier({ environment: env.APPLE_ENVIRONMENT,
+                                  bundleId: env.BUNDLE_ID,
+                                  appAppleId: env.APP_APPLE_ID }),
   openrouter: makeOpenRouterClient(env.OPENROUTER_MANAGEMENT_KEY,
                                    env.OPENROUTER_WORKSPACE_ID),
   ledger,

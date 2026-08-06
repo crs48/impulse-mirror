@@ -21,10 +21,26 @@ const base = {
 
 describe("APPLE_ENVIRONMENT", () => {
   it("accepts the two deployed values", () => {
-    for (const APPLE_ENVIRONMENT of ["Sandbox", "Production"] as const) {
-      expect(loadEnv({ ...base, APPLE_ENVIRONMENT }).APPLE_ENVIRONMENT)
-        .toBe(APPLE_ENVIRONMENT);
-    }
+    expect(loadEnv({ ...base, APPLE_ENVIRONMENT: "Sandbox" }).APPLE_ENVIRONMENT)
+      .toBe("Sandbox");
+    expect(loadEnv({ ...base, APPLE_ENVIRONMENT: "Production",
+                    APP_APPLE_ID: "6478210001" }).APPLE_ENVIRONMENT)
+      .toBe("Production");
+  });
+
+  /// 0061 — the library throws "appAppleId is required when the environment is
+  /// Production" from its CONSTRUCTOR, which `index.ts` runs at import time. A
+  /// production desk missing this variable would not fail a request; it would
+  /// fail to boot, on the deploy that first took real money. Saying so here
+  /// turns a dependency's stack trace into a sentence naming the fix.
+  it("requires APP_APPLE_ID in Production", () => {
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Production" }))
+      .toThrow(/APP_APPLE_ID/);
+  });
+
+  it("does not require APP_APPLE_ID in Sandbox or LocalTesting", () => {
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Sandbox" })).not.toThrow();
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "LocalTesting" })).not.toThrow();
   });
 
   it("accepts LocalTesting outside production", () => {

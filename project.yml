@@ -127,17 +127,20 @@ targets:
             review-prompt-v8.txt
             review-prompt-v9.txt
     scheme:
-      testTargets:
-        - AttentionMirrorTests
-      # 0061 — the local store, so Cmd+R exercises the paywall without an App
-      # Store account. Resolved against XcodeGen's default `schemePathPrefix`
-      # ("../../"), which is right for a non-workspace project.
+      # 0061 — a TEST PLAN, not a bare `testTargets` list, and this is the whole
+      # reason the paid loop can run at all.
       #
-      # This is the convenience, NOT what the harness depends on: a scheme's
-      # StoreKit configuration is pushed to the simulator by Xcode's own launch
-      # path and CLI runs have been observed not to sync it. `PaidLoopTests`
-      # builds its own `SKTestSession` from the copy bundled into the test
-      # target below. See AttentionMirror/Testing/README.md.
+      # A scheme's `storeKitConfiguration` lives on the **Launch** action, so it
+      # applies to Cmd+R and to nothing else. The Test action reads its StoreKit
+      # configuration from the test plan — which is why `SKTestSession` alone
+      # resolved zero products for hours, and why the fix is a file rather than
+      # a flag. `AttentionMirror.xctestplan` carries the reference.
+      testPlans:
+        - path: AttentionMirror.xctestplan
+          defaultPlan: true
+      # ...and the Launch action's copy, so Cmd+R exercises the paywall against
+      # the same store without an App Store account. Resolved against XcodeGen's
+      # default `schemePathPrefix` ("../../"), right for a non-workspace project.
       storeKitConfiguration: AttentionMirror/Testing/Products.storekit
     info:
       path: AttentionMirror/Info.plist

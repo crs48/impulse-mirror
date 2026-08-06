@@ -33,125 +33,30 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
-PGBIN="${PGBIN:-$(brew --prefix postgresql@14 2>/dev/null)/bin}"
-[ -x "$PGBIN/initdb" ] || PGBIN="$(dirname "$(command -v initdb)")"
-PGPORT="${PGPORT:-55434}"
-DESK_PORT="${DESK_PORT:-4544}"
-FAKE_PORT="${FAKE_PORT:-4545}"
-DATA="${TMPDIR:-/tmp}/am-weekly-verify-$$"
-SOCK="${TMPDIR:-/tmp}"
-LOGS="${TMPDIR:-/tmp}/am-weekly-logs-$$"
-SIM_NAME="${SIM_NAME:-iPhone 17}"
+# 0061 — the throwaway Postgres, the fake provider and the real desk moved to
+# scripts/lib/harness.sh when verify-paid-loop.sh needed the same three. Nothing
+# below changed: the assertions, the launch arguments and the passes are the
+# ones 0056 wrote.
+LOGS="${LOGS:-${TMPDIR:-/tmp}/am-weekly-logs-$$}"
+. scripts/lib/harness.sh
+
 PILOT_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
-
-mkdir -p "$LOGS"
-
-fail() { echo "  ✗ $1"; exit 1; }
-pass() { echo "  ✓ $1"; }
-
-# Kill whatever holds a port, and wait for it to actually let go.
-#
-# By PID is not enough: `npx tsx` spawns a grandchild, so killing the subshell
-# leaves the server listening. A previous run's orphan then answers this run's
-# requests — which is how the first version of this script reported three mints
-# on a clean install and sent me looking for a bug in the app.
-free_port() {
-	local port="$1"
-	for _ in $(seq 1 20); do
-		local pids
-		pids="$(lsof -ti tcp:"$port" 2>/dev/null || true)"
-		[ -z "$pids" ] && return 0
-		echo "$pids" | xargs kill -9 2>/dev/null || true
-		sleep 0.3
-	done
-	fail "port $port is still held after 6s"
-}
-
-cleanup() {
-	free_port "$DESK_PORT" >/dev/null 2>&1 || true
-	free_port "$FAKE_PORT" >/dev/null 2>&1 || true
-	"$PGBIN/pg_ctl" -D "$DATA" stop -m immediate >/dev/null 2>&1 || true
-	rm -rf "$DATA"
-	echo "  logs kept at $LOGS"
-}
-trap cleanup EXIT
 
 # ---------------------------------------------------------------- infrastructure
 
-echo "▸ starting a throwaway cluster on :$PGPORT"
-"$PGBIN/initdb" -D "$DATA" -U postgres >/dev/null
-"$PGBIN/pg_ctl" -D "$DATA" -o "-p $PGPORT -k $SOCK -c listen_addresses=''" \
-	-l "$DATA/server.log" start >/dev/null
-for _ in $(seq 1 30); do
-	"$PGBIN/pg_isready" -p "$PGPORT" -h "$SOCK" >/dev/null 2>&1 && break
-	sleep 0.5
-done
-"$PGBIN/psql" -p "$PGPORT" -h "$SOCK" -U postgres -q -c "CREATE DATABASE weekly_verify;"
-export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/weekly_verify?host=$SOCK"
-PSQL="$PGBIN/psql -p $PGPORT -h $SOCK -U postgres -d weekly_verify -t -A -v ON_ERROR_STOP=1"
-
-echo "▸ applying migrations with the real start-command step"
-(cd server && pnpm migrate >/dev/null)
-
-echo "▸ clearing the ports"
-free_port "$DESK_PORT"
-free_port "$FAKE_PORT"
-
-echo "▸ starting the fake provider on :$FAKE_PORT"
-(cd server && PORT="$FAKE_PORT" npx tsx test/fake-openrouter.ts >"$LOGS/fake.log" 2>&1) &
-for _ in $(seq 1 40); do
-	curl -fsS "http://localhost:$FAKE_PORT/__control/state" >/dev/null 2>&1 && break
-	sleep 0.5
-done
-curl -fsS "http://localhost:$FAKE_PORT/__control/state" >/dev/null \
-	|| fail "the fake provider never started — see $LOGS/fake.log"
+harness_start_postgres
+harness_start_fake_provider
 
 echo "▸ starting the desk on :$DESK_PORT"
-start_desk() {
-	local pilot_mode="$1"
-	free_port "$DESK_PORT"
-	(cd server && \
-		PORT="$DESK_PORT" \
-		PILOT_MODE="$pilot_mode" \
-		DATABASE_URL="$DATABASE_URL" \
-		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
-		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
-		APPLE_ENVIRONMENT=Sandbox \
-		BUNDLE_ID=app.attentionmirror.app \
-		PRODUCT_ID=app.attentionmirror.app.pro.monthly \
-		REVIEW_MODEL=fake/model \
-		INTERNAL_TOKEN=verify-internal \
-		npx tsx src/index.ts >>"$LOGS/desk.log" 2>&1) &
-	for _ in $(seq 1 40); do
-		curl -fsS "http://localhost:$DESK_PORT/healthz" >/dev/null 2>&1 && return 0
-		sleep 0.5
-	done
-	fail "the desk never became healthy — see $LOGS/desk.log"
-}
+start_desk() { harness_start_desk --pilot-mode "$1"; }
 start_desk true
 pass "desk healthy on :$DESK_PORT"
 
 # ---------------------------------------------------------------- the app
 
-echo "▸ booting the Simulator"
-# Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
-# not necessarily have the model this was written against, and the harness is
-# device-agnostic — it drives launch arguments and reads the app container.
-SIM_UDID="$(xcrun simctl list devices available --json | python3 -c "
-import json,sys
-devices=[x for v in json.load(sys.stdin)['devices'].values() for x in v]
-preferred=[x for x in devices if '$SIM_NAME' in x['name']]
-iphones=[x for x in devices if 'iPhone' in x['name']]
-chosen=(preferred or iphones)
-if not chosen:
-    sys.exit('no available iPhone simulator')
-print(chosen[0]['udid'])")"
-[ -n "$SIM_UDID" ] || fail "no available iPhone simulator"
-xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
+harness_boot_simulator
 
 echo "▸ building the app"
-DERIVED="$LOGS/dd"
 xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
 	CODE_SIGNING_ALLOWED=NO build >"$LOGS/build.log" 2>&1 \
@@ -295,13 +200,7 @@ else
 	echo "  ! no stored reviews to inspect"
 fi
 
-echo "▸ the desk log carries the pilot id and nothing else"
-for forbidden in "sk-test-" "sk-fake-management" "verify-internal" "reflection" "headline"; do
-	if grep -qi -- "$forbidden" "$LOGS/desk.log"; then
-		fail "the desk log contains '$forbidden'"
-	fi
-done
-pass "no key, no token, no digest, no review content in the desk log"
+harness_assert_desk_log_clean
 
 echo
 echo "✓ the weekly review loop holds end to end"
