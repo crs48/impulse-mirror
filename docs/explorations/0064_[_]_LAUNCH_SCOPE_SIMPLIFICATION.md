@@ -604,19 +604,19 @@ leave your device."
 
 ### PR 1b — debug-gate the corpus toggle
 
-- [ ] `Help/DiagnosticsView.swift`: wrap the Research section (`:74-88`)
+- [x] `Help/DiagnosticsView.swift`: wrap the Research section (`:74-88`)
       and the disclosure-sheet wiring (`:163`, `:196-284`) in `#if DEBUG`.
       The shared `toggle(_:)` helper (`:171-186`) stays as-is — streams
       1-2 use it.
-- [ ] `Help/DiagnosticsView.swift`: move the "About the weekly review key"
+- [x] `Help/DiagnosticsView.swift`: move the "About the weekly review key"
       group (`:~268-272`) out of the DEBUG-gated disclosure into the
       release-visible screen — it documents the pilot/entitlement id,
       which ships.
-- [ ] Park comments on `Core/ResearchPayload.swift` and
+- [x] Park comments on `Core/ResearchPayload.swift` and
       `Core/ResearchContribution.swift` headers ("parked per 0064; the
       opt-in UI is DEBUG-only, so release never sends") so a future
       dead-code audit doesn't reap them blind.
-- [ ] Everything else corpus stays byte-identical: the
+- [x] Everything else corpus stays byte-identical: the
       `contributeIfConsented` call and method, `TelemetryScope.research`,
       `LegacyCleanup`, `FailureLog.contributeFailed`, `UsageAnalytics`
       events, `CORPUS_BASE_URL` wiring, every test, the entire server.
