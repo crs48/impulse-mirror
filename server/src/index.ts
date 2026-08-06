@@ -8,7 +8,7 @@ import { loadEnv } from "./env.js";
 import { makeAppleVerifier } from "./apple.js";
 import { makeOpenRouterClient, OpenRouterError } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
-import { issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
+import { applyNotification, issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
 import { sentry } from "@sentry/hono/node";
@@ -325,6 +325,62 @@ app.post("/v1/contribute", async (c) => {
     log.error({ err: String(e) }, "contribution insert failed");
     return c.json({ error: "unavailable" }, 503);
   }
+});
+
+// POST /v1/apple-notifications — App Store Server Notifications V2 (0061).
+//
+// Apple POSTs `{ signedPayload }` here when a subscription ends, is refunded,
+// or is revoked. Without it, a cancellation reaches us only via the daily prune
+// on a seven-day grace, against a key that lives ten days regardless — up to
+// ~17 days of generation after cancelling.
+//
+// Unauthenticated by URL, authenticated by SIGNATURE: the same
+// `SignedDataVerifier` the key route uses, so a forged cancellation cannot clear
+// a paying subscriber's key. That is the whole security model, and it is why the
+// verify happens before anything is read out of the body.
+//
+// Always 200 on a payload we verified, even when we did nothing with it. Apple
+// retries non-2xx for hours, and "this is not a subscription we know about" is
+// a settled answer, not a transient failure.
+app.post("/v1/apple-notifications", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const signed = (body as { signedPayload?: unknown } | null)?.signedPayload;
+  if (typeof signed !== "string") return c.json({ error: "bad_request" }, 400);
+
+  const decoded = await deps.apple.verifyNotification(signed);
+  if (!decoded) {
+    // Not logged with the payload. A rejected notification is either Apple's
+    // key rotation or somebody probing, and neither is worth storing a blob for.
+    log.warn("apple notification failed verification");
+    return c.json({ error: "unauthorized" }, 401);
+  }
+
+  const type = decoded.notificationType ?? "";
+  // The transaction the notification is about. Present on everything except
+  // TEST, which is exactly what makes `requestTestNotification` safe to fire at
+  // a production URL as a health check.
+  const originalTransactionId =
+    decoded.data?.signedTransactionInfo
+      ? (await deps.apple.verify(decoded.data.signedTransactionInfo))?.originalTransactionId
+      : undefined;
+
+  let outcome: Awaited<ReturnType<typeof applyNotification>>;
+  try {
+    outcome = await applyNotification(deps, type, originalTransactionId ?? undefined);
+  } catch (e) {
+    if (e instanceof OpenRouterError) {
+      // Apple retries a 503, which is what we want: the key is still live and
+      // the subscription is still over.
+      log.error({ orStatus: e.status, op: e.operation }, "notification cleanup failed upstream");
+      return c.json({ error: "upstream_unavailable" }, 503);
+    }
+    throw e;
+  }
+
+  // Type and outcome only — never the payload, which carries Apple's own
+  // identifiers and a full transaction.
+  log.info({ type, subtype: decoded.subtype ?? null, outcome }, "apple notification");
+  return c.json({ ok: true });
 });
 
 app.post("/internal/prune", async (c) => {

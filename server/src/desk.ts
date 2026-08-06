@@ -237,6 +237,57 @@ export async function issuePilotKey(
   };
 }
 
+/// The notification types that mean "this subscription is over, now" (0061).
+///
+/// Everything else Apple sends is a renewal, a price-consent prompt, or a
+/// status change we learn about anyway the next time the device presents a
+/// proof — and a device presents one every week. Acting only on the terminal
+/// events keeps this handler small enough to reason about, and keeps a
+/// mis-classified event from revoking a paying subscriber's key.
+///
+/// `REFUND` and `REVOKE` matter as much as `EXPIRED`: a refunded subscriber
+/// keeps a valid-looking transaction, and only Apple can tell us it was undone.
+export const TERMINAL_NOTIFICATIONS = new Set([
+  "EXPIRED",
+  "REFUND",
+  "REVOKE",
+  "GRACE_PERIOD_EXPIRED",
+]);
+
+export type NotificationOutcome = "cleared" | "ignored" | "unknown_subscription";
+
+/// Act on one verified App Store Server Notification.
+///
+/// Split from the route for the same reason `issueKey` is: the interesting
+/// behaviour is a decision table, and a decision table deserves a test that does
+/// not need HTTP.
+///
+/// ## Why this closes a seventeen-day window
+///
+/// Without it, a cancellation reaches us only through `pruneLapsed`, which runs
+/// daily against a seven-day grace — and the key it would delete lives ten days
+/// regardless. So a cancelled subscriber could generate reviews for up to
+/// **~17 days**. Not a leak so much as an unadvertised grace period, but it
+/// should be a decision rather than the emergent product of two constants.
+export async function applyNotification(
+  deps: Deps,
+  notificationType: string,
+  originalTransactionId: string | undefined,
+): Promise<NotificationOutcome> {
+  if (!TERMINAL_NOTIFICATIONS.has(notificationType)) return "ignored";
+  // TEST notifications carry no transaction, which is what makes them safe to
+  // send at a production URL — there is nothing for this to act on.
+  if (!originalTransactionId) return "ignored";
+
+  const row = await deps.ledger.find(originalTransactionId);
+  if (!row) return "unknown_subscription";
+
+  if (row.keyHash) await deps.openrouter.deleteKey(row.keyHash);
+  await deps.ledger.clearKey(originalTransactionId);
+  await deps.ledger.audit("pruned", originalTransactionId);
+  return "cleared";
+}
+
 /// Delete OpenRouter keys for subscriptions lapsed past the grace window and
 /// forget them in the ledger. Returns how many were pruned (for the summary
 /// log and alerting).

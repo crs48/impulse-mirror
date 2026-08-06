@@ -1033,20 +1033,20 @@ Simulator, which is worth having, but it is a different assertion.
       `scripts/lib/harness.sh` (no behaviour change; the pilot script must still
       pass byte-for-byte on its assertions)
 - [x] `AttentionMirrorTests/PaidLoopTests.swift` with the four passes
-- [ ] `scripts/verify-paid-loop.sh`
+- [x] `scripts/verify-paid-loop.sh`
 - [x] A `paid-loop` job in `.github/workflows/weekly-review-e2e.yml`, path-filtered
 - [x] Add `eyJ` to the desk-log forbidden-strings list in **both** scripts
 
 **Move 5 — freshness and close-out**
 
-- [ ] `POST /v1/apple-notifications` with `SignedDataVerifier` on the payload
-- [ ] Handle `EXPIRED`, `REFUND`, `REVOKE`, `GRACE_PERIOD_EXPIRED`
+- [x] `POST /v1/apple-notifications` with `SignedDataVerifier` on the payload
+- [x] Handle `EXPIRED`, `REFUND`, `REVOKE`, `GRACE_PERIOD_EXPIRED`
 - [ ] Configure the sandbox + production URLs in App Store Connect
 - [ ] Prove with `requestTestNotification()` + `getTestNotificationStatus()`
 - [ ] Deploy a **staging** desk (`APPLE_ENVIRONMENT=Sandbox`) — now a prerequisite
-- [ ] Flip `PILOT_MODE` default to `false`; keep the route one renewal cycle
-- [ ] Set `ReviewSchedule.active` back to `.weekly` before shipping
-- [ ] Update `privacy.md` §3 to describe the entitlement ledger's real
+- [x] Flip `PILOT_MODE` default to `false`; keep the route one renewal cycle
+- [x] Set `ReviewSchedule.active` back to `.weekly` before shipping
+- [x] Update `privacy.md` §3 to describe the entitlement ledger's real
       `originalTransactionId` rather than the pilot uuid
 
 ## Validation Checklist

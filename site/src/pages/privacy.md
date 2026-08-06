@@ -127,22 +127,34 @@ is no cookie banner** — there is nothing to consent to.
 There is a small server. It does exactly two things:
 
 - **Checks your subscription receipt**, if you subscribe, and hands back a
-  usage-capped key so the app can generate AI weekly reviews. It records an opaque
-  Apple transaction ID for that subscription. It **never sees your reviews or your
-  reflections.**
+  usage-capped key so the app can generate AI weekly reviews. It **never sees your
+  reviews or your reflections.**
 - **Receives the anonymous weekly tally** described above, if you turned it on. It is
   stored so that it **cannot be joined to your subscription**: separate tables, a
   separate database account, and no shared identifier to join on.
 
-While the app is in its **pilot** — which it is today — there is no subscription
-to check, and weekly reviews are free. In place of a receipt, the app makes up a
-random ID for itself the first time it asks for a key, keeps it in your device's
-keychain, and sends it so the server can hand out one key per week. It is not
-linked to you: not your name, not your email, not your Apple ID, not any
-identifier your device already had. It goes to that one request and nowhere else
-— in particular it is **never** sent with the anonymous research tally, so the
-"cannot be joined to your subscription" promise above holds for it too. When the
-pilot ends, this stops and the receipt check above takes over.
+What the subscription check stores is **one opaque number Apple gives us** — the
+"original transaction ID" for your subscription — together with when that
+subscription runs out and a fingerprint of the AI key we issued. That number is
+Apple's, not ours: it is not your name, your email, your Apple Account, or
+anything your device already had, and it is the same number whether you reinstall
+the app or move to a new phone. We keep it because it is how the server knows
+that a request for this week's key is the same subscriber as last week's, and
+therefore how it hands out one key per week rather than an unlimited supply.
+
+Apple also tells the server when a subscription **ends, is refunded, or is
+revoked**, so the key we issued can be deleted promptly rather than waiting to
+expire. Those messages carry the same opaque number and nothing else about you.
+
+While the app is in its **pilot**, there is no subscription to check and weekly
+reviews are free. In place of a receipt, the app makes up a random ID for itself
+the first time it asks for a key, keeps it in your device's keychain, and sends
+it so the server can hand out one key per week. It is not linked to you: not your
+name, not your email, not your Apple ID, not any identifier your device already
+had. It goes to that one request and nowhere else — in particular it is **never**
+sent with the anonymous research tally, so the "cannot be joined to your
+subscription" promise above holds for it too. When the pilot ends, this stops and
+the receipt check above takes over.
 
 When your weekly review is written by the AI rather than on your device, the app
 sends that week to the AI provider: the counts, and **the reasons you wrote or

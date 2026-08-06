@@ -5,6 +5,7 @@ import {
   Environment,
   SignedDataVerifier,
   type JWSTransactionDecodedPayload,
+  type ResponseBodyV2DecodedPayload,
 } from "@apple/app-store-server-library";
 
 /// Offline StoreKit 2 verification on real Node (0044) — the piece that made
@@ -24,6 +25,13 @@ export async function loadAppleRootCAs(): Promise<Buffer[]> {
 
 export interface AppleVerifier {
   verify(jws: string): Promise<JWSTransactionDecodedPayload | null>;
+  /// Verify an App Store Server Notification V2 payload (0061).
+  ///
+  /// The same `SignedDataVerifier`, deliberately: a notification that clears a
+  /// paying subscriber's key is at least as security-sensitive as the request
+  /// that mints one, and a second, looser verification path would be the weak
+  /// half of the pair.
+  verifyNotification(jws: string): Promise<ResponseBodyV2DecodedPayload | null>;
 }
 
 export async function makeAppleVerifier(opts: {
@@ -66,6 +74,13 @@ export async function makeAppleVerifier(opts: {
     async verify(jws) {
       try {
         return await verifier.verifyAndDecodeTransaction(jws);
+      } catch {
+        return null;
+      }
+    },
+    async verifyNotification(jws) {
+      try {
+        return await verifier.verifyAndDecodeNotification(jws);
       } catch {
         return null;
       }

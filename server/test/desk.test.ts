@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
 import {
+  applyNotification,
   issueKey,
   issuePilotKey,
   pruneLapsed,
@@ -101,7 +102,12 @@ function makeFakes(
 }
 
 function deps(fakes: ReturnType<typeof makeFakes>, verify: () => Promise<JWSTransactionDecodedPayload | null>): Deps {
-  return { apple: { verify }, openrouter: fakes.openrouter, ledger: fakes.ledger, env, now: () => NOW };
+  // `verifyNotification` is unused by the desk logic under test (the route
+  // decodes and hands `applyNotification` a plain id), but the fake implements
+  // the whole interface so a future test that reaches for it gets null rather
+  // than a TypeError.
+  return { apple: { verify, verifyNotification: async () => null },
+           openrouter: fakes.openrouter, ledger: fakes.ledger, env, now: () => NOW };
 }
 
 describe("issueKey", () => {
@@ -422,5 +428,71 @@ describe("pruneLapsed", () => {
     const pruned = await pruneLapsed(deps(f, async () => txn()), 7);
     expect(pruned).toBe(0);
     expect(f.deleted).toEqual([]);
+  });
+});
+
+/// App Store Server Notifications V2 (0061) — the path that turns a
+/// cancellation from a seventeen-day wait into a minute.
+///
+/// Without this handler, a cancellation reaches the desk only through
+/// `pruneLapsed`'s daily sweep on a seven-day grace, against a key that lives
+/// ten days regardless. The arithmetic, not the intent, is what made a
+/// cancelled subscriber able to keep generating: 7 + 10.
+describe("applyNotification", () => {
+  const ID = "otx-1";
+  const seeded = () => makeFakes({ [ID]: { keyHash: "live-hash", expiresAt: new Date(future) } });
+
+  it("clears the key on every terminal notification", async () => {
+    for (const type of ["EXPIRED", "REFUND", "REVOKE", "GRACE_PERIOD_EXPIRED"]) {
+      const f = seeded();
+      const outcome = await applyNotification(deps(f, async () => txn()), type, ID);
+      expect(outcome, type).toBe("cleared");
+      expect(f.deleted, type).toEqual(["live-hash"]);
+      expect(f.rows.get(ID)?.keyHash, type).toBeNull();
+      expect(f.audits, type).toContainEqual({ kind: "pruned", id: ID });
+    }
+  });
+
+  /// The important half. A renewal must NOT clear the key — the subscriber is
+  /// paying, and a handler that acted on everything would revoke a paying user's
+  /// access on the day they renewed.
+  it("ignores everything else, including renewals", async () => {
+    for (const type of ["DID_RENEW", "SUBSCRIBED", "DID_CHANGE_RENEWAL_PREF",
+                        "PRICE_INCREASE", "TEST"]) {
+      const f = seeded();
+      const outcome = await applyNotification(deps(f, async () => txn()), type, ID);
+      expect(outcome, type).toBe("ignored");
+      expect(f.deleted, type).toEqual([]);
+      expect(f.rows.get(ID)?.keyHash, type).toBe("live-hash");
+    }
+  });
+
+  /// A TEST notification carries no transaction, which is exactly what makes
+  /// `requestTestNotification` safe to fire at a production URL as a health
+  /// check: there is nothing for it to act on.
+  it("ignores a terminal notification with no transaction", async () => {
+    const f = seeded();
+    expect(await applyNotification(deps(f, async () => txn()), "EXPIRED", undefined))
+      .toBe("ignored");
+    expect(f.deleted).toEqual([]);
+  });
+
+  it("reports an unknown subscription rather than throwing", async () => {
+    const f = makeFakes();
+    expect(await applyNotification(deps(f, async () => txn()), "EXPIRED", "otx-unknown"))
+      .toBe("unknown_subscription");
+    expect(f.audits).toHaveLength(0);
+  });
+
+  /// Idempotent: Apple retries, and a second delivery of the same EXPIRED must
+  /// not fail. The row survives with a null key, so this is `cleared` again with
+  /// nothing to delete.
+  it("is idempotent under Apple's retries", async () => {
+    const f = seeded();
+    const d = deps(f, async () => txn());
+    await applyNotification(d, "EXPIRED", ID);
+    const second = await applyNotification(d, "EXPIRED", ID);
+    expect(second).toBe("cleared");
+    expect(f.deleted).toEqual(["live-hash"]);   // deleted once, not twice
   });
 });

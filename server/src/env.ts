@@ -76,13 +76,20 @@ const schema = z.object({
 
   // 0053 — pilot mode: the payment-free grant at POST /v1/pilot-key.
   //
-  // Default ON, which is the opposite of what 0053 first proposed, for one
-  // concrete reason: there is no paywall to bypass. The app contains no StoreKit
-  // code, so `/v1/key` has never issued anything and defaulting off would only
-  // mean the route 404s until someone opens the Railway dashboard. Flip it with
-  // `PILOT_MODE=false` the day a purchase flow exists — that is one variable, no
-  // deploy of new code.
-  PILOT_MODE: envBool(true),
+  // **Default flipped to OFF by 0061**, which is the day 0053 named: "flip it
+  // with `PILOT_MODE=false` the day a purchase flow exists". It exists. The
+  // reason the default was ON no longer holds either — it was "there is no
+  // paywall to bypass", and now there is one, which makes an unauthenticated
+  // route minting the same key beside the paid one exactly the revenue hole the
+  // gate was built to prevent.
+  //
+  // **Operational note, and it matters for one renewal cycle.** Installs already
+  // in the pilot renew weekly against this route. Turning it off strands them
+  // for a week rather than forever — they hold a ten-day key — but the intended
+  // sequence is to set `PILOT_MODE=true` explicitly in the Railway variables for
+  // one more cycle, watch `pilotRenewalsToday` in the daily summary fall to
+  // zero, and then remove the variable and let this default take over.
+  PILOT_MODE: envBool(false),
   // Optional, and enforced when present. Not required-when-on, deliberately:
   // `loadEnv` throwing takes the WHOLE desk down (healthz, /v1/key, the corpus),
   // so a missing pilot secret must not be a boot failure. Absent, the route's
