@@ -190,10 +190,10 @@ into the existing `SetupIncompleteView` repair screen.
       `Entry.id` becomes `key`; write-once comment on the field.
 - [x] Freeze test hardcoding the exact key list + uniqueness (new test
       file, e.g. `SchemeRegistryFreezeTests`).
-- [ ] `SchemaHistory`: freeze SchemaV2 as copies (Target/Reach/WebTarget as
+- [x] `SchemaHistory`: freeze SchemaV2 as copies (Target/Reach/WebTarget as
       shipped today); add `SchemaV3` (live models) and the V2 → V3 stage
       with `catalogKey` backfill by scheme match.
-- [ ] `Target` (live model) gains `catalogKey: String?`; set at creation
+- [x] `Target` (live model) gains `catalogKey: String?`; set at creation
       for catalog adds (`TrackedAppsView` path).
 - [ ] `TargetAppEntity.id` → `String`; `TargetAppQuery` resolution per the
       diagram (legacy UUID branch, catalog-key lookup, registry fallback,
@@ -201,7 +201,7 @@ into the existing `SetupIncompleteView` repair screen.
 - [ ] `ReflectBeforeOpeningIntent.perform()` maps string ID → `Target` row
       (find-or-create tracked for known keys), then proceeds with the
       existing UUID-keyed internals unchanged.
-- [ ] Extend `MigrationTests` with V2 → V3: on-disk V2 store with targets
+- [x] Extend `MigrationTests` with V2 → V3: on-disk V2 store with targets
       (catalog + custom) and reaches → migrates, backfills keys, keeps
       reaches and custom targets' nil key.
 - [ ] 0060 checklist carry-overs: `ShortcutsApp.swift` comment pointing at

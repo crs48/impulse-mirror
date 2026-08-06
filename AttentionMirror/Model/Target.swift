@@ -8,6 +8,13 @@ final class Target {
     var displayName: String
     var urlScheme: String          // e.g. "instagram://"
     var sfSymbol: String
+    /// The frozen catalog token (`SchemeRegistry.Entry.key`) this target was created
+    /// from — the Shortcuts-facing identity since 0061 (`TargetAppEntity.id`), so
+    /// automations bind to "instagram", not to this row's UUID, and survive resets,
+    /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
+    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V2 → V3
+    /// migration stage.
+    var catalogKey: String?
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
     /// entitlement desk (0043/0044) is real, tested, and parked, and this is
     /// the per-target half of that future gate. Not read by anything yet.
@@ -44,6 +51,7 @@ final class Target {
     init(displayName: String,
          urlScheme: String,
          sfSymbol: String = "app.dashed",
+         catalogKey: String? = nil,
          isPro: Bool = false,
          isTracked: Bool = true,
          sortOrder: Int = 0,
@@ -52,6 +60,7 @@ final class Target {
         self.displayName = displayName
         self.urlScheme = urlScheme
         self.sfSymbol = sfSymbol
+        self.catalogKey = catalogKey
         self.isPro = isPro
         self.isTracked = isTracked
         self.sortOrder = sortOrder

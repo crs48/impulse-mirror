@@ -57,7 +57,8 @@ struct AttentionMirrorApp: App {
                         for (i, name) in ["Instagram", "YouTube"].enumerated() {
                             if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
                                 ctx.insert(Target(displayName: e.name, urlScheme: e.scheme,
-                                                  sfSymbol: e.symbol, sortOrder: i))
+                                                  sfSymbol: e.symbol, catalogKey: e.key,
+                                                  sortOrder: i))
                             }
                         }
                         try? ctx.save()

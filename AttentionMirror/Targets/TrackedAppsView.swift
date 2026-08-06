@@ -156,6 +156,7 @@ struct TrackedAppsView: View {
             target = Target(displayName: row.name,
                             urlScheme: row.scheme,
                             sfSymbol: row.symbol,
+                            catalogKey: SchemeRegistry.key(forScheme: row.scheme),
                             sortOrder: targets.count)
             ctx.insert(target)
         }

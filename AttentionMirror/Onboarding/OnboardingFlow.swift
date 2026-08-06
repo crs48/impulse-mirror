@@ -151,7 +151,7 @@ private struct DemoStep: View {
     }
 
     // A transient target purely for the demo (never inserted into the store).
-    static let demoTarget = Target(displayName: "Instagram", urlScheme: "instagram://", sfSymbol: "camera")
+    static let demoTarget = Target(displayName: "Instagram", urlScheme: "instagram://", sfSymbol: "camera", catalogKey: "instagram")
 }
 
 /// Connect the first app — the *same* add-app flow used later (0031): pick from the
@@ -204,7 +204,8 @@ private struct PickAppStep: View {
             return
         }
         let target = Target(displayName: entry.name, urlScheme: scheme,
-                            sfSymbol: entry.symbol, sortOrder: targets.count)
+                            sfSymbol: entry.symbol, catalogKey: entry.key,
+                            sortOrder: targets.count)
         // 0059 — the funnel's key step, moved here from the deleted custom-app form.
         // Read before the insert, sent after the save. The event carries no app name
         // — see AnalyticsEvent.

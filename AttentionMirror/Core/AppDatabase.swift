@@ -10,7 +10,7 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema(versionedSchema: SchemaV2.self)
+        let schema = Schema(versionedSchema: SchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         // The store lands in the App Group container (CoreData's default
         // directory follows the app-groups entitlement), and a *fresh* group

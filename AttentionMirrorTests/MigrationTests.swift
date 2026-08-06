@@ -2,11 +2,13 @@ import XCTest
 import SwiftData
 @testable import AttentionMirror
 
-/// The 0054 migration plan, proven against a real on-disk store: a populated
-/// pre-0054 (V1) store opens under V2 with reaches, reflections, targets, and
-/// web targets intact — and the dropped dimensions (opens, check-in answers,
-/// sensitivity, visits) simply gone. This is the test that stands between
-/// "we added a migration plan" and "Ananta's data actually survives".
+/// The migration plan, proven against real on-disk stores: a populated
+/// pre-0054 (V1) store opens under the current schema with reaches,
+/// reflections, targets, and web targets intact — and the dropped dimensions
+/// (opens, check-in answers, sensitivity, visits) simply gone — and a 0054-era
+/// (V2) store gains its catalog keys (0061) without losing a row. These are
+/// the tests that stand between "we added a migration plan" and "Ananta's
+/// data actually survives".
 @MainActor
 final class MigrationTests: XCTestCase {
 
@@ -17,7 +19,7 @@ final class MigrationTests: XCTestCase {
     /// pass either way — the bug this test exists to catch would sail through.)
     private static let v1TrackedSince = Date(timeIntervalSince1970: 1_690_000_000)
 
-    func testV1StoreMigratesToV2WithoutLosingReachesOrWords() throws {
+    func testV1StoreMigratesToCurrentWithoutLosingReachesOrWords() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -67,19 +69,22 @@ final class MigrationTests: XCTestCase {
             try ctx.save()   // the check-in row exists in V1; its entity is gone in V2
         }
 
-        // ---- Reopen under V2 with the plan. No reset, no crash, data present.
-        let v2Schema = Schema(versionedSchema: SchemaV2.self)
-        let v2 = try ModelContainer(
-            for: v2Schema,
+        // ---- Reopen under the current schema with the plan (V1 → V2 → V3).
+        // No reset, no crash, data present.
+        let currentSchema = Schema(versionedSchema: SchemaV3.self)
+        let current = try ModelContainer(
+            for: currentSchema,
             migrationPlan: MirrorMigrationPlan.self,
-            configurations: [ModelConfiguration(schema: v2Schema, url: url)])
-        let ctx = ModelContext(v2)
+            configurations: [ModelConfiguration(schema: currentSchema, url: url)])
+        let ctx = ModelContext(current)
 
         let targets = try ctx.fetch(FetchDescriptor<Target>())
         XCTAssertEqual(targets.count, 1)
         XCTAssertEqual(targets.first?.displayName, "Instagram")
         XCTAssertEqual(targets.first?.urlScheme, "instagram://",
-                       "the automation-facing identity survives, so Shortcuts keep working")
+                       "the deep-link scheme survives, so the return trip keeps working")
+        XCTAssertEqual(targets.first?.catalogKey, "instagram",
+                       "the V2→V3 stage backfills the frozen key straight through the chain")
         XCTAssertEqual(targets.first?.trackedSince, Self.v1TrackedSince,
                        "V1's createdAt value maps onto trackedSince (originalName)")
         XCTAssertEqual(targets.first?.isPro, true,
@@ -98,5 +103,64 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(sites.map(\.host), ["reddit.com"])
         XCTAssertEqual(sites.first?.trackedSince, Self.v1TrackedSince,
                        "web targets carry their tracked-since across too")
+    }
+
+    /// The 0061 stage on its own: a 0054-era (V2) store — one catalog target, one
+    /// grandfathered custom target, reaches on both — opens under V3 with the
+    /// catalog key backfilled from the scheme, the custom target left keyless,
+    /// and every reach and word intact.
+    func testV2StoreMigratesToV3BackfillingCatalogKeys() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("migration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("store.sqlite")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try autoreleasepool {
+            let v2Schema = Schema(versionedSchema: SchemaV2.self)
+            let v2 = try ModelContainer(
+                for: v2Schema,
+                configurations: [ModelConfiguration(schema: v2Schema, url: url)])
+            let ctx = ModelContext(v2)
+
+            let catalog = SchemaV2.Target(displayName: "X", urlScheme: "twitter://",
+                                          sortOrder: 0)
+            ctx.insert(catalog)
+            let custom = SchemaV2.Target(displayName: "My Custom App",
+                                         urlScheme: "customapp://", sortOrder: 1)
+            ctx.insert(custom)
+
+            ctx.insert(SchemaV2.Reach(target: catalog,
+                                      at: Date(timeIntervalSince1970: 1_710_000_000),
+                                      intercepted: true,
+                                      reflection: "checking replies again",
+                                      inputMethod: "typed"))
+            ctx.insert(SchemaV2.Reach(target: custom,
+                                      at: Date(timeIntervalSince1970: 1_710_003_600),
+                                      intercepted: false))
+            try ctx.save()
+        }
+
+        let v3Schema = Schema(versionedSchema: SchemaV3.self)
+        let v3 = try ModelContainer(
+            for: v3Schema,
+            migrationPlan: MirrorMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: v3Schema, url: url)])
+        let ctx = ModelContext(v3)
+
+        let targets = try ctx.fetch(FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
+        XCTAssertEqual(targets.count, 2)
+        XCTAssertEqual(targets.first?.catalogKey, "x",
+                       "the scheme 'twitter://' backfills the frozen key 'x' — the key " +
+                       "is the historical token, whatever the app is displayed as")
+        XCTAssertNil(targets.last?.catalogKey,
+                     "a grandfathered custom target has no catalog entry and stays " +
+                     "keyless (it keeps binding by UUID string)")
+
+        let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
+        XCTAssertEqual(reaches.count, 2, "every reach survives the stage")
+        XCTAssertEqual(reaches.first?.reflection, "checking replies again")
+        XCTAssertEqual(reaches.first?.target?.catalogKey, "x",
+                       "reach→target relationship survives and sees the backfilled key")
     }
 }
