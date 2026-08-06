@@ -531,14 +531,14 @@ final class GeneratedWeek {
 
 Now (pre-ship):
 
-- [ ] Add `SchemaV3` to `SchemaHistory.swift`: no `.unique`, all attributes
+- [x] Add `SchemaV3` to `SchemaHistory.swift`: no `.unique`, all attributes
       defaulted; stage V2 → V3 in `MirrorMigrationPlan`.
-- [ ] Extend `MigrationTests` with the V2 → V3 path (and V1 → V3 chain).
-- [ ] Verify no code relies on `.unique` upsert semantics (audit `insert`
+- [x] Extend `MigrationTests` with the V2 → V3 path (and V1 → V3 chain).
+- [x] Verify no code relies on `.unique` upsert semantics (audit `insert`
       call sites).
-- [ ] Add the sync-rules section to `CLAUDE.md` (UUIDs forever, natural keys,
+- [x] Add the sync-rules section to `CLAUDE.md` (UUIDs forever, natural keys,
       no new device-local latches, reaches never dedup).
-- [ ] Decide the container ID string (`iCloud.app.attentionmirror`) in this
+- [x] Decide the container ID string (`iCloud.app.attentionmirror`) in this
       doc so 0036's signing pipeline has one source of truth when the time
       comes — without creating it yet.
 
@@ -548,7 +548,7 @@ Later (Phase 1 — reaches converge):
       templates (iOS and Mac); dev vs prod container environment strategy.
 - [ ] `cloudKitDatabase: .private(...)` in `AppDatabase` (Release);
       `.none` for DEBUG/demo-seeded builds.
-- [ ] `@Attribute(.allowsCloudEncryption)` on `Reach.reflection` (SchemaV4 if
+- [x] `@Attribute(.allowsCloudEncryption)` on `Reach.reflection` (SchemaV4 if
       V3 already shipped without it — or fold into V3 now and it's free).
 - [ ] Target/WebTarget dedup pass on remote-change notification;
       `MergedTargetAlias` model; `TargetAppEntity` resolves through aliases.
