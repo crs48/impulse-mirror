@@ -1,11 +1,18 @@
 import SwiftUI
 
 /// The pause drawer (0035) — a bottom sheet in the mute style, shared by every
-/// pause entry point (home toolbar, Settings): a header, a
-/// plain-words description of what pausing does, then the duration options.
-/// Chrome follows the WhatsApp mute sheet: no drag handle, a roomy header with a
-/// circled ✕, and white cards on a grouped-gray sheet.
+/// pause entry point (home toolbar, Settings, and since 0064 a single app's row):
+/// a header, a plain-words description of what pausing does, then the duration
+/// options. Chrome follows the WhatsApp mute sheet: no drag handle, a roomy
+/// header with a circled ✕, and white cards on a grouped-gray sheet.
+///
+/// Title and note are injected (defaulting to the global wording) so the per-app
+/// scope reuses this sheet whole rather than growing a near-copy; both strings
+/// live in `PausePhrase`, which is what keeps the promise identical at both
+/// scopes.
 struct PauseOptionsSheet: View {
+    var title: String = PausePhrase.globalSheetTitle
+    var note: String = PausePhrase.globalSheetNote
     var onPick: (PausePreset) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -34,8 +41,10 @@ struct PauseOptionsSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack {
-                Text("Pause Attention Mirror")
+                Text(title)
                     .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 48)   // clear of the ✕, for a long app name
                 HStack {
                     Spacer()
                     Button { dismiss() } label: {
@@ -52,7 +61,7 @@ struct PauseOptionsSheet: View {
             .padding(.top, 22)
             .padding(.bottom, 2)
 
-            Text("You won't be prompted to reflect while paused. Reaches are still counted in your mirror.")
+            Text(note)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet

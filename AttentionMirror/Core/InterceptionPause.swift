@@ -27,6 +27,50 @@ enum InterceptionPause {
     static func resume() { store.removeObject(forKey: untilKey) }
 }
 
+/// The same pause, scoped to one app (0064). "Pause all" silences every mirror;
+/// this silences one — for the road trip where Maps' prompt is noise but
+/// Instagram's is not, the work app that is compulsory 9-5, and the new app you
+/// want counted before you are ready to be asked about it.
+///
+/// **Pause is not a pause in tracking. It is a silencing of the interception
+/// interface** (Ananta, 0064). A per-app-paused fire records the same silent
+/// reach (`intercepted == false`) as a globally-paused one, and — like the
+/// global rule — arms no cooldown window, so a run of opens while paused
+/// records a reach each.
+///
+/// Deliberately `UserDefaults` and not a `Target` field: the gate reads this in
+/// background/cold-launch intent runs (a SwiftData fetch in that path is what
+/// 0035 declined), it needs no schema version, and pause state *should* die
+/// with the device — "paused until last Tuesday" restored from an old backup is
+/// garbage. Keyed like `StampWindow`'s per-app stamps, and pruned by the same
+/// hook (`Target.pruneResidue`) when an app leaves the tracked set.
+enum TargetPause {
+    private static let store = UserDefaults.standard
+    private static func key(_ id: UUID) -> String { "interceptionPause.app.\(id.uuidString)" }
+
+    /// Non-nil while this app is paused; `.distantFuture` means "until I unpause".
+    /// Lazy expiry, exactly as the global pause: a pure date comparison.
+    static func until(_ id: UUID, now: Date = Date()) -> Date? {
+        let t = store.double(forKey: key(id))
+        guard t > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: t)
+        return date > now ? date : nil
+    }
+
+    static func isPaused(_ id: UUID, now: Date = Date()) -> Bool { until(id, now: now) != nil }
+
+    static func pause(_ id: UUID, until date: Date) {
+        store.set(date.timeIntervalSince1970, forKey: key(id))
+    }
+
+    static func resume(_ id: UUID) { store.removeObject(forKey: key(id)) }
+
+    /// Housekeeping for a target leaving the tracked set — the same call as
+    /// `resume`, named for what the call site means. Clearing on untrack is also
+    /// the right behaviour: a re-tracked app must not resurrect a stale pause.
+    static func forget(_ id: UUID) { resume(id) }
+}
+
 /// The observable face of the pause for SwiftUI (0035), following the repo's
 /// `TelemetryConsent` pattern. `InterceptionPause` stays a plain UserDefaults enum
 /// because the background App Intents read it outside any view; this singleton is
@@ -38,8 +82,14 @@ enum InterceptionPause {
 final class PauseState {
     static let shared = PauseState()
 
-    /// The armed pause end, or nil once a timed pause has expired.
+    /// The armed global pause end, or nil once a timed pause has expired.
     private(set) var until: Date?
+
+    /// Per-app pause ends (0064), for the apps this state has been told about.
+    /// Seeded and re-read by `refresh(appIds:)` — the home screen already holds
+    /// the tracked list, so passing it in keeps this out of `TargetStore` and
+    /// keeps the "arm anywhere, update everywhere" property the banner relies on.
+    private(set) var appUntil: [UUID: Date] = [:]
 
     /// Wakes this state up the moment a timed pause lapses. The *gate* needs no timer
     /// (it re-reads `InterceptionPause.until()` on every fire, so expiry is lazy and
@@ -62,28 +112,66 @@ final class PauseState {
 
     func pause(_ preset: PausePreset) { pause(until: preset.endDate()) }
 
+    /// Clears the GLOBAL pause only. Per-app pauses stand through it (0064):
+    /// they were armed for app-specific reasons this button knows nothing about,
+    /// and the row that keeps its mark under the banner is what makes that
+    /// unsurprising.
     func resume() {
         InterceptionPause.resume()
         until = nil
         scheduleExpiry()
     }
 
-    /// Re-read the store — for the paths a timer can't cover: the app was suspended
-    /// across the expiry (timers don't run), or another process armed the pause.
-    /// Called on scene activation.
-    func refresh() {
-        until = InterceptionPause.until()
+    // MARK: Per-app (0064)
+
+    func until(app id: UUID) -> Date? { appUntil[id] }
+
+    func pause(app id: UUID, until date: Date) {
+        TargetPause.pause(id, until: date)
+        appUntil[id] = date
         scheduleExpiry()
     }
 
-    /// One pending wake-up at most. Indefinite pauses (`.distantFuture`) get none:
-    /// there is nothing to wait for, and sleeping until the year 4001 is not a plan.
+    func pause(app id: UUID, _ preset: PausePreset) { pause(app: id, until: preset.endDate()) }
+
+    func resume(app id: UUID) {
+        TargetPause.resume(id)
+        appUntil[id] = nil
+        scheduleExpiry()
+    }
+
+    /// Re-read the store — for the paths a timer can't cover: the app was suspended
+    /// across the expiry (timers don't run), or another process armed the pause.
+    /// Called on scene activation. Pass the tracked ids so pauses armed in an
+    /// earlier launch are picked up; the ids already known are always re-read.
+    func refresh(appIds: [UUID] = []) {
+        until = InterceptionPause.until()
+        var live: [UUID: Date] = [:]
+        for id in Set(appUntil.keys).union(appIds) {
+            if let end = TargetPause.until(id) { live[id] = end }
+        }
+        appUntil = live
+        scheduleExpiry()
+    }
+
+    /// One pending wake-up at most, for the soonest end among the global pause and
+    /// every known app pause. Indefinite pauses (`.distantFuture`) get none: there
+    /// is nothing to wait for, and sleeping until the year 4001 is not a plan.
     private func scheduleExpiry() {
         expiry?.cancel()
         expiry = nil
-        guard let until, until != .distantFuture else { return }
-        let seconds = until.timeIntervalSinceNow
-        guard seconds > 0 else { self.until = nil; return }
+
+        // A cached end that has already passed must not outlive it — the screen
+        // would say one thing while the gate did another.
+        let now = Date()
+        if let until, until <= now { self.until = nil }
+        appUntil = appUntil.filter { $0.value > now }
+
+        let ends = ([until].compactMap { $0 } + Array(appUntil.values))
+            .filter { $0 != .distantFuture }
+        guard let soonest = ends.min() else { return }
+        let seconds = soonest.timeIntervalSince(now)
+        guard seconds > 0 else { return }
         expiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
@@ -96,8 +184,31 @@ final class PauseState {
 /// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
 enum PausePhrase {
     /// The one "what pausing does" sentence, shared by the home banner and the
-    /// Settings footer so they can't drift apart.
+    /// Settings footer so they can't drift apart. Pause silences the interception
+    /// interface; it never pauses the tracking (0064) — every surface has to say
+    /// so, which is why this is one string and not several.
     static let stillCountedNote = "Reaches are still counted. No reflections will appear."
+
+    /// The pause drawer's description, global and per-app. Same promise, same
+    /// shape, one scope narrower — routed through here so the two can't drift.
+    static let globalSheetNote =
+        "You won't be prompted to reflect while paused. Reaches are still counted in your mirror."
+
+    static func appSheetNote(_ app: String) -> String {
+        "You won't be asked to reflect before opening \(app) while paused. "
+        + "Reaches are still counted in its mirror."
+    }
+
+    static let globalSheetTitle = "Pause Attention Mirror"
+    static func appSheetTitle(_ app: String) -> String { "Pause \(app)" }
+
+    /// The row's context-menu item. The ellipsis is the iOS convention for "this
+    /// opens something that asks more".
+    static func pauseAppMenuItem(_ app: String) -> String { "Pause \(app)…" }
+
+    /// What a paused row says in place of its count — the count stays, because
+    /// "still counted" is the promise.
+    static func pausedRowDetail(count: String) -> String { "Paused · \(count)" }
 
     static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         if until == .distantFuture { return "until you unpause" }

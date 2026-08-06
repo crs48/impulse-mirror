@@ -546,17 +546,17 @@ struct PauseOptionsSheet: View {
 
 ## Implementation Checklist
 
-- [ ] `TargetPause` enum in `Core/InterceptionPause.swift` (key
+- [x] `TargetPause` enum in `Core/InterceptionPause.swift` (key
       `"interceptionPause.app.<uuid>"`, lazy expiry, `forget`).
-- [ ] `InterceptionGate.decide`: add the per-app check after global pause;
+- [x] `InterceptionGate.decide`: add the per-app check after global pause;
       update the ordering doc comment. `decideAnyApp()` untouched, with a
       comment recording the accepted all-apps trade.
-- [ ] `Target.pruneResidue(for:)` calls `TargetPause.forget(id)`.
-- [ ] `PauseState`: `appUntil` dictionary, `pause(app:_:)`, `resume(app:)`,
+- [x] `Target.pruneResidue(for:)` calls `TargetPause.forget(id)`.
+- [x] `PauseState`: `appUntil` dictionary, `pause(app:_:)`, `resume(app:)`,
       `until(app:)`; `refresh()` rebuilds from tracked ids; expiry task sleeps
       until the earliest pending end (global or per-app, `untilUnpaused`
       excluded).
-- [ ] `PauseOptionsSheet` parameterized (`title`, `note`); hoist the current
+- [x] `PauseOptionsSheet` parameterized (`title`, `note`); hoist the current
       hardcoded strings into `PausePhrase` (`globalSheetNote`, new
       `appSheetNote(name:)`).
 - [ ] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
