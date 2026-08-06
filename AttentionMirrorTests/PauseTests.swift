@@ -91,8 +91,8 @@ final class PauseTests: XCTestCase {
         // 0044: a fire inside the re-trigger window is the resolution of a reach — a
         // cooldown open — even while paused. The window check wins over pause.
         let id = UUID()
-        RetriggerGuard.stamp(id)       // per-app cooldown window
-        defer { RetriggerGuard.stamp(id, at: .distantPast) }
+        RetriggerGuard.stamp(id)       // also arms the shared any-window
+        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
 
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
@@ -101,7 +101,7 @@ final class PauseTests: XCTestCase {
     func testGateCooldownWhenGuardArmedAndNotPaused() {
         let id = UUID()
         RetriggerGuard.stamp(id)
-        defer { RetriggerGuard.stamp(id, at: .distantPast) }
+        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
 
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
     }
