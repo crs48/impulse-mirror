@@ -344,6 +344,92 @@ Do the first if a quick device spike confirms legacy-UUID resolution;
 leave the second parked until there's evidence the App-field binding is
 where real users actually fall down.
 
+## Head-To-Head: Status Quo vs Re-Key vs Link Farm
+
+The three live candidates, compared on UX, tradeoffs, and risk. (The
+All-Apps single automation stays available under every approach as the
+low-setup escape hatch; it trades setup cost for a "which app?" prompt at
+every reach, which 0031 judged the worse in-the-moment experience.)
+
+- **S — Status quo.** UUID-keyed entity, user hand-builds each automation
+  and binds the App field.
+- **R — Re-key only.** Catalog-keyed entity, identical setup UX to S,
+  durability gains only.
+- **L — Re-key + link farm.** Option G in full: install "Reflect –
+  Instagram" from an iCloud link, then build the automation to run it.
+
+### Setup UX, tap by tap (iOS 17+ editor)
+
+Every approach shares the same unavoidable prefix — the part Apple will not
+let anyone automate (~8 taps): Shortcuts → Automation → **+** → App →
+choose Instagram → Is Opened → Run Immediately → Next.
+
+| | S / R (bind the action) | L (pick the shortcut) |
+|---|---|---|
+| Before Shortcuts | — | In our app: Get the shortcut → Add Shortcut → return (~4 taps, one context switch) |
+| After the prefix | New Blank Automation → search "reflect" → pick *Reflect Before Opening (Per App)* → tap App field → pick Instagram (~7 taps incl. typing) | Tap **Reflect – Instagram** in the picker (1 tap) |
+| Total per app | ~15 taps | ~13 taps |
+
+The tap counts are nearly even; the difference is *quality* of steps. S/R's
+steps are **recall** (know to search an action by name, know to bind its
+field — the documented wart both we and one sec paper over with a ⚠️ in the
+parameter title). L's steps are **recognition** (tap the thing named after
+the app, in a consumer-grade Add sheet). L also converts the worst failure
+(unset App field) into a non-error, and lets `AppSetupView` offer a button
+instead of a paragraph.
+
+What no approach changes: day-to-day interception UX is identical (same
+intent, same gate, same return trip), the Test → ✓ Working chip works
+identically (it fires on intent execution), and the per-app automation
+prefix must be repeated by hand for every app, forever.
+
+### Tradeoffs
+
+| Dimension | S — status quo | R — re-key only | L — re-key + links |
+|---|---|---|---|
+| Setup UX | Baseline (recall-heavy, one trap) | Same as S | Slightly fewer taps, much less error-prone, more polished |
+| Unset-App-field error | Possible; caught by `SetupIncompleteView` | Same as S | Structurally impossible |
+| Wrong-app mislabeling (trigger ≠ bound app) | Possible, silent | Same | Possible, silent (pick wrong shortcut); ≈ even |
+| Survives destructive reset / reinstall | **No — orphans every automation** | Yes | Yes |
+| Migration stakes (`SchemaHistory` must preserve IDs) | High, forever | Removed | Removed |
+| Layers that can break | 2 (automation → intent) | 2 | **3** (automation → library shortcut → intent); pruning the shortcut breaks silently |
+| Engineering cost | Zero | ~1–2 days + device spike | R + in-app link table + `AppSetupView` rework |
+| Ongoing ops | Zero | Zero | Hand-mint 33+ links, re-mint on every change, stale snapshots on users' devices never update |
+| External dependencies | None | None | Apple's link infra: signing certs (~1 yr on the inspected record), 2021-style mass invalidation, one person's iCloud account |
+
+### Risk register
+
+| Risk | S | R | L | Notes |
+|---|---|---|---|---|
+| Automation orphaned by reset/reinstall | **High** | — | — | The reason R exists |
+| Legacy-UUID automations fail to re-resolve after re-key | — | **Spike must prove this** | same | Blast radius today: two people's phones; after launch: everyone |
+| Intent type/property rename breaks automations | Yes | Yes | Yes | Unchanged discipline (`ReflectBeforeOpeningIntent.swift` warnings) |
+| Link rot / cert expiry / Apple invalidation | — | — | **High, recurring** | March 2021 precedent; ~1 yr cert on live record |
+| User prunes "unused" library shortcut | — | — | **Silent break** | Invisible to us; S/R have no prunable layer |
+| Stale installed snapshots after we change the shortcut | — | — | Yes | Library copies never update from the link |
+| Manual mint pipeline (no API, no CI) | — | — | Yes | A per-release chore that scales with the catalog |
+| Apple changes the automation editor | Yes | Yes | Yes | Shared, unavoidable |
+
+```mermaid
+quadrantChart
+    title Setup-friction relief vs ongoing risk/cost
+    x-axis Low ongoing risk and cost --> High ongoing risk and cost
+    y-axis Little friction relief --> Much friction relief
+    quadrant-1 Worth it if friction is the bottleneck
+    quadrant-2 Ideal
+    quadrant-3 Default
+    quadrant-4 Avoid
+    "S status quo": [0.15, 0.1]
+    "R re-key only": [0.12, 0.18]
+    "L re-key + links": [0.62, 0.55]
+```
+
+Reading: R barely moves the friction needle (its wins are durability, off
+this chart's y-axis) at essentially no cost — do it for its own reasons. L
+buys genuine friction relief but drags the whole ops/risk tail with it, and
+the relief only touches the action-binding half of setup; the automation
+prefix, the actual bottleneck, is identical in all three columns.
+
 ## Recommendation
 
 **Option A. Adopt nothing; keep the question closed.** iCloud shortcut links
