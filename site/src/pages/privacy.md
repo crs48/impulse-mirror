@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: July 24, 2026. This is a plain-language summary, not legal advice._
+_Last updated: August 6, 2026. This is a plain-language summary, not legal advice._
 
 ## What you write, and where it goes
 
@@ -20,11 +20,13 @@ reasons go to the AI provider. Nothing else sends them anywhere.
 Because that data lives on your device, **we cannot see it, and we cannot recover
 it** if you delete the app.
 
-What the app *does* send is described below. There are three separate things, each
-with its own switch in **Settings → Diagnostics & Data**. None of them ever includes
-a word you wrote.
+What the app *does* send is described below. Three of the four are background
+streams, each with its own switch in **Settings → Diagnostics & Data**, and none of
+those three ever includes a word you wrote. The fourth is different in kind: it only
+happens when you tap **Request an app** and type the name of an app you'd like us to
+support, so it has no switch — it simply never happens unless you do it.
 
-## The three things the app can send
+## The four things the app can send
 
 ### 1. Crash and error reports — on by default, you can turn it off
 
@@ -106,6 +108,36 @@ have to promise to protect.
 contributions** fall into the same group. When too few people have contributed to
 answer a question, we say so instead of publishing a thin number.
 
+### 4. An app you asked us to support — only when you ask, each time
+
+If an app you want isn't in the app's catalog, there's a **Request an app**
+button at the bottom of the list. If you use it, we receive exactly three
+things: **the app name you typed**, whether you're on iOS or macOS, and the app
+version. Nothing else, and nothing at all unless you tap Send.
+
+This is the **one place** words you type reach our server, which is why it is
+kept as narrow as it is:
+
+- **One field, and it's for an app name.** There's no email field and no "tell
+  us more" box, deliberately. We don't ask who you are, so we can't write back,
+  and there's nothing to write back to.
+- **No identifier of any kind.** No device id, no account, no IP kept. Your
+  request can't be linked to you, to your reflections, or to anything else you
+  send us. As with the research tally, that also means we can't find a past
+  request to delete it, because nothing connects it to you.
+- **The name is limited to 64 characters and to the characters app names
+  actually contain** — letters, digits, spaces and a little punctuation. That
+  limit is enforced both in the app and in our database.
+- **It's never written to a log.** It goes into a list of requested apps and to
+  a notification that tells us somebody asked. That's all.
+- **It isn't tied to any of the switches above.** It isn't a background stream
+  we could leave running; nothing is sent unless you type a name and tap Send,
+  every time.
+
+When an app you requested becomes available, the app tells you **on your own
+home screen** — it compares what you asked for against the apps it now supports.
+That happens entirely on your device and involves no message from us.
+
 ## This website
 
 - **Cookieless, privacy-first analytics (Plausible).** This counts page views and
@@ -124,7 +156,7 @@ is no cookie banner** — there is nothing to consent to.
 
 ## The server
 
-There is a small server. It does exactly three things:
+There is a small server. It does exactly four things:
 
 - **Checks your subscription receipt**, if you subscribe, and hands back a
   usage-capped key so the app can generate AI weekly reviews. It **never sees your
@@ -141,6 +173,11 @@ There is a small server. It does exactly three things:
 - **Receives the anonymous weekly tally** described above, if you turned it on. It is
   stored so that it **cannot be joined to your subscription**: separate tables, a
   separate database account, and no shared identifier to join on.
+- **Receives app requests**, if you send one. The app name goes into a list of
+  requested apps and into a notification that tells us somebody asked. Like the
+  tally, that list has **no column that could join it to your subscription** —
+  the question it can answer is "how many people asked for this app", never
+  "who asked".
 
 What the subscription check stores is **one opaque number Apple gives us** — the
 "original transaction ID" for your subscription — together with when that
@@ -219,9 +256,11 @@ messages, contacts, location, or browsing history.
 
 No advertising. No advertising identifier. No selling or sharing of your data. No
 cross-app or cross-site tracking. No personal profile. No session recording of your
-screen. No cookies on this website. **And we never receive the words you write or
-speak in the app** — not on our server, not in any log. The one place they go is
-the AI provider, when the AI writes your weekly review, as described above.
+screen. No cookies on this website. **And we never receive the reflections and
+journal entries you write or speak in the app** — not on our server, not in any
+log. The one place they go is the AI provider, when the AI writes your weekly
+review, as described above. The single exception, and it is one you type on
+purpose each time, is the app name in a request under section 4.
 
 ## Changes
 
