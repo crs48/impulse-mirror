@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  APP_CODES, WITHHELD_APP_CODES, payloadSchema,
+  APP_CODES, CATEGORY_CODES, WITHHELD_APP_CODES, payloadSchema,
 } from "../src/corpus.js";
 import { makeRateLimiter } from "../src/ratelimit.js";
 
@@ -10,18 +10,23 @@ import { makeRateLimiter } from "../src/ratelimit.js";
 /// are not something a mock can attest to.
 
 const validPayload = {
-  schema: 2 as const,
+  schema: 4 as const,
   week: "2026-W30",
   appVersion: "0.1.0",
   platform: "iOS" as const,
   cells: [
     {
       app: "instagram" as const,
+      category: "social" as const,
       hour: 23,
       reaches: 8,
     },
   ],
 };
+
+/// A cell from a category that buckets on the device: category, no app. This
+/// is the shape every dating and news reach arrives in (0061).
+const bucketedCell = { category: "dating" as const, hour: 23, reaches: 4 };
 
 describe("payload schema", () => {
   it("accepts a well-formed tally", () => {
@@ -72,9 +77,12 @@ describe("payload schema", () => {
   });
 
   it("rejects an unknown schema version rather than coercing it", () => {
-    // Schema 1 (the pre-0054 shape with placeholder dimensions) is gone too.
-    expect(payloadSchema.safeParse({ ...validPayload, schema: 1 }).success).toBe(false);
-    expect(payloadSchema.safeParse({ ...validPayload, schema: 3 }).success).toBe(false);
+    // 1 is the pre-0054 shape; 2 is the 33-app vocabulary; 3 is the per-app
+    // shape before categories. All gone, and a future 5 is not something this
+    // build can be trusted to understand.
+    for (const schema of [1, 2, 3, 5]) {
+      expect(payloadSchema.safeParse({ ...validPayload, schema }).success).toBe(false);
+    }
   });
 
   it("bounds the cell count so one request cannot bulk-load the corpus", () => {
@@ -83,14 +91,68 @@ describe("payload schema", () => {
     expect(payloadSchema.safeParse({ ...validPayload, cells: [] }).success).toBe(false);
   });
 
+  it("accepts a bucketed cell, which carries no app at all", () => {
+    // The whole point of the category dimension: a dating reach arrives as
+    // its category. An absent app is the design, not a malformed client.
+    expect(payloadSchema.safeParse({ ...validPayload, cells: [bucketedCell] }).success)
+      .toBe(true);
+  });
+
+  it("still rejects a cell with neither an app nor a category", () => {
+    const { category, ...noCategory } = bucketedCell;
+    expect(payloadSchema.safeParse({ ...validPayload, cells: [noCategory] }).success)
+      .toBe(false);
+  });
+
+  it("rejects an unknown category", () => {
+    expect(payloadSchema.safeParse({
+      ...validPayload,
+      cells: [{ ...bucketedCell, category: "astrology" }],
+    }).success).toBe(false);
+  });
+
+  /// The database enforces the same closed vocabularies as the zod schema, via
+  /// CHECK constraints in the migrations. Those are SQL and cannot be executed
+  /// here, but they CAN be read: the constraint text is the contract, and a
+  /// code in APP_CODES that the newest constraint does not list would be
+  /// rejected on insert. That is exactly what happened when the catalog grew
+  /// from 33 to 221 and the constraint was left at 33.
+  it("has a CHECK constraint covering every app and category code", async () => {
+    const fs = await import("node:fs/promises");
+    const dir = new URL("../drizzle/", import.meta.url);
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+    const sql = (
+      await Promise.all(files.map((f) => fs.readFile(new URL(f, dir), "utf8")))
+    ).join("\n");
+
+    // The last definition of each constraint is the one in force.
+    const lastBlock = (name: string) => {
+      const parts = sql.split(`ADD CONSTRAINT "${name}" CHECK`);
+      return parts.length > 1 ? parts[parts.length - 1] : "";
+    };
+    const appBlock = lastBlock("cells_app_closed");
+    for (const code of APP_CODES) {
+      expect(appBlock, `app_code '${code}' is not in the CHECK constraint`)
+        .toContain(`'${code}'`);
+    }
+    const catBlock = lastBlock("cells_category_closed");
+    for (const code of CATEGORY_CODES) {
+      expect(catBlock, `category_code '${code}' is not in the CHECK constraint`)
+        .toContain(`'${code}'`);
+    }
+  });
+
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
-    // the two drifting apart. 33 SchemeRegistry apps + `other`.
-    expect(APP_CODES).toHaveLength(34);
-    // Every withheld code is a real app code.
-    for (const code of WITHHELD_APP_CODES) {
-      expect(APP_CODES).toContain(code);
-    }
+    // the two drifting apart. 145 SchemeRegistry apps + `other` (0061; was 33).
+    expect(APP_CODES).toHaveLength(146);
+    // Nothing is withheld at publish time any more (0061): the sensitive
+    // categories bucket on the device, so nothing sensitive arrives.
+    expect(WITHHELD_APP_CODES).toHaveLength(0);
+    // Every category the client can send is one this schema accepts.
+    expect(CATEGORY_CODES).toContain("dating");
+    expect(CATEGORY_CODES).toContain("news");
+    expect(CATEGORY_CODES).toContain("other");
   });
 });
 

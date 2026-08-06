@@ -33,6 +33,7 @@ struct QuickReflectionView: View {
     @State private var dismissed = false
     @State private var typing = false     // keyboard raised via the toggle / tap (vs. the audio-first main)
     @State private var saved = false      // words saved → the "reached N times / open" confirmation
+    @State private var openFailed = false // the scheme opened nothing; say so rather than vanish
     @State private var reachCountToday = 0
 
     // Provenance of the words, for later analysis (typed vs spoken vs mixed).
@@ -168,10 +169,33 @@ struct QuickReflectionView: View {
             // reflection" did on the screen before.
             ActionStack {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                PrimaryAction("Open \(target.displayName)") { openTarget() }
+                if openFailed { openFailedNote } else {
+                    PrimaryAction("Open \(target.displayName)") { openTarget() }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Shown in the primary slot once a scheme has failed to open anything.
+    ///
+    /// It takes the blame, because a stale scheme is our fault essentially every
+    /// time, and it says the words are safe, because that is the thing a person
+    /// would actually worry about at this moment. The mirror link above it and
+    /// the header's close button remain the ways out; nothing traps anyone here.
+    private var openFailedNote: some View {
+        // "Your reflection is saved" only when there is one: on a wordless
+        // skip the reassurance would be about something that does not exist.
+        Text(loggedReach?.reflection == nil
+             ? "We couldn't open \(target.displayName)."
+             : "We couldn't open \(target.displayName). Your reflection is saved.")
+            .font(.amBody)
+            .foregroundStyle(Tokens.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: Tokens.primaryHeight)
+            .accessibilityAddTraits(.isStaticText)
     }
 
     // MARK: The flexible middle — answer scroll (with words) or the centered hero
@@ -233,14 +257,49 @@ struct QuickReflectionView: View {
                 ProgressView()
                     .tint(Tokens.textPrimary)
                     .transition(.opacity)
-            } else if isMain {
-                heroMic
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
+            // The main state's mic and its two flanking options are NOT here:
+            // they live in the footer, at thumb height. The middle stays empty
+            // so the prompt has room to breathe above them.
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+    }
+
+    /// The three ways in: guided on the left, speak in the middle, type on
+    /// the right. Bottom-aligned so the two 44pt targets sit against the mic
+    /// disc's lower edge rather than at its centre.
+    ///
+    /// It sits in the FOOTER, not the middle: every way into a reflection
+    /// should be reachable without shifting your grip, and the intercept
+    /// fires one-handed by definition. The mic used to float in the centre of
+    /// the screen with the keyboard stranded below it.
+    private var heroRow: some View {
+        HStack(alignment: .bottom, spacing: 32) {
+            guidedPlaceholder
+            heroMic
+            keyboardToggle
+        }
+    }
+
+    /// A LOOK-ONLY third option (2026-08-02), for the guided flow that does
+    /// not exist yet. It is here to answer one question before the flow is
+    /// built: does a third affordance crowd this screen or sit fine?
+    ///
+    /// Deliberately an Image, not a Button: a control that does nothing when
+    /// tapped is worse than an obviously inert one, and VoiceOver should not
+    /// offer it. Styled exactly like the keyboard toggle, because a dimmed
+    /// or faded placeholder would feel lighter than the real thing and give
+    /// the wrong answer to the question it exists to ask.
+    ///
+    /// Delete this, or give it a real destination, once that is decided.
+    private var guidedPlaceholder: some View {
+        Image(systemName: "text.bubble")
+            .font(.system(size: 22))
+            .foregroundStyle(Tokens.textSecondary)
+            .frame(width: 44, height: 44)
+            .accessibilityHidden(true)
     }
 
     private var heroMic: some View {
@@ -275,16 +334,26 @@ struct QuickReflectionView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        // The mic lives here now, so the main-to-typing swap is a footer
+        // change and has to animate here rather than in `hero`.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
     }
 
-    /// Under the action: the keyboard toggle (when the words are down) and the small
-    /// mic — the always-there "speak instead", pinned right. On the bare main screen
-    /// it's just the centered keyboard toggle (the hero mic owns speaking).
+    /// Above the action. On the bare main screen this is the whole choice of
+    /// ways in (`heroRow`, mic included) sitting at thumb height. Once there
+    /// are words, it shrinks to the keyboard toggle and the small mic — the
+    /// always-there "speak instead" — pinned right.
     @ViewBuilder
     private var accessoryRow: some View {
         if isMain {
-            keyboardToggle
-                .frame(maxWidth: .infinity)   // centered above the Skip action
+            heroRow
+                .frame(maxWidth: .infinity)
+                // Lifts the row off the Skip action (ActionStack's own 16 plus
+                // this). Padding here rather than a wider ActionStack spacing:
+                // the stack's whole job is keeping the primary button on the
+                // same pixels everywhere, so the slack goes above it.
+                .padding(.bottom, Tokens.Space.l)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
         } else {
             HStack(spacing: 12) {
                 Spacer(minLength: 0)
@@ -369,7 +438,7 @@ struct QuickReflectionView: View {
                                       height: Tokens.primaryHeight) { skipAndOpen() }
             }
         }
-        .id(showField)
+        .id("\(showField)-\(openFailed)")
         .transition(.opacity)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         .disabled(isRecording || transcribing)
@@ -448,17 +517,81 @@ struct QuickReflectionView: View {
     /// Continue to the app. Deep-linking makes the OS re-fire the automation; the
     /// armed re-trigger window swallows that echo so this same reach isn't
     /// re-prompted or double-counted (0044/0054).
+    ///
+    /// 0061 — the completion's Bool used to be discarded (`{ _ in finish() }`).
+    /// A scheme that no longer opens anything is invisible without it: iOS shows
+    /// no alert of its own when `openURL` finds no handler, so the user pressed
+    /// a button and *nothing happened at all*. Now the failure both lands in the
+    /// ledger and stays on screen as a sentence.
     private func openTarget() {
         guard !isDemo else { finish(); return }
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
-        if target.canDeepLink, let url = URL(string: target.urlScheme) {
-            openURL(url) { _ in finish() }
+        guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
+            // No scheme (or the Mac): nothing to launch, and nothing failed —
+            // we never attempted it, so this is not a `targetOpenFailed`. The
+            // reach stands on its own (0054: whether it opened is not tracked).
+            finish()
             return
         }
-        // No scheme (or the Mac): nothing to launch or nothing to record — the
-        // reach stands on its own (0054: whether it opened is not tracked).
-        finish()
+        launch(url) { opened in
+            guard opened else {
+                // The app is on the device's side of this record: `app:` is
+                // written to the local ledger only, never transmitted.
+                FailureLog.shared.record(.targetOpenFailed,
+                                         app: AppCode(displayName: target.displayName))
+                // Deliberately NOT finish(). Dismissing after a failed open
+                // drops the user somewhere with no explanation, which is the
+                // confusion this whole path exists to fix.
+                //
+                // And deliberately landing on the confirmation screen: the
+                // failure note renders in ITS primary slot, so from "Skip &
+                // Open" — where the user is still on the entry screen, which
+                // has no slot for it — a failed open used to visibly do
+                // nothing at all (found by 0061's device check, 2026-08-06).
+                // Routing to the confirmation is one failure UI for both
+                // paths, with the mirror link and the close button as exits.
+                reachCountToday = countReachesToday()
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                    saved = true
+                    openFailed = true
+                }
+                return
+            }
+            finish()
+        }
+    }
+
+    /// One launcher, two kinds of claim. A custom scheme goes through the
+    /// ordinary `openURL`. An `https` entry is a **universal link** (0061 late
+    /// addition, 2026-08-06: Grok ships no scheme at all — its IPA declares
+    /// only an associated domain), and those must go through
+    /// `.universalLinksOnly`: a plain open of `https://grok.com` with the app
+    /// missing would bounce to Safari and report *success*, which both
+    /// strands the user on a website they did not ask for and silences the
+    /// `targetOpenFailed` hook. With the option set, iOS opens the URL only by
+    /// handing it to the installed app that claims the domain; otherwise the
+    /// completion is `false` and the failure path above runs, same as a dead
+    /// scheme.
+    private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
+        guard url.scheme == "https" || url.scheme == "http" else {
+            openURL(url) { completion($0) }
+            return
+        }
+        #if canImport(UIKit)
+        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
+            completion($0)
+        }
+        #else
+        // The Mac compiles this file too (the canImport at the top wraps only
+        // the import). Same contract via AppKit: open only into the app that
+        // claims the domain, report failure otherwise.
+        let config = NSWorkspace.OpenConfiguration()
+        config.requiresUniversalLinks = true
+        NSWorkspace.shared.open(url, configuration: config) { _, error in
+            DispatchQueue.main.async { completion(error == nil) }
+        }
+        #endif
     }
 
     /// "See your … mirror": don't open the app — land on *this* app's mirror.

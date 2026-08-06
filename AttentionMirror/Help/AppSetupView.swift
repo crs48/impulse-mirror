@@ -30,10 +30,10 @@ struct AppSetupView: View {
                 if let onUntrack {
                     Section {
                         Button(role: .destructive) { onUntrack() } label: {
-                            Label("Untrack \(target.displayName)", systemImage: "minus.circle")
+                            Label("Remove \(target.displayName) mirror", systemImage: "minus.circle")
                         }
                     } footer: {
-                        Text("Keeps your history. The app just stops appearing here and in reflections; track it again anytime.")
+                        Text("Keeps your history. The app just stops appearing in your mirrors and in reflections; add it again anytime.")
                     }
                 }
             }

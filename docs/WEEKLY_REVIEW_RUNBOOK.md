@@ -40,6 +40,7 @@ Four independent signals, cheapest first.
 | The dead man's switch | whatever holds `AM_CANARY_PING_URL` | the canary is still *running* — catches the failures a red build can't |
 | Sentry `review.week_abandoned` | error level, tagged `failure_code` | somebody lost a week, and the `detail` says why |
 | The desk's weekly heartbeat | the ledger (below) | how many installs woke up and tried at all |
+| Sentry `target.open_failed` | warning level, tagged `failure_code` | a tracked app's URL scheme has stopped opening it (0061) |
 
 ### The heartbeat query
 
@@ -59,6 +60,20 @@ per-install jitter.
 Split first issues from renewals in the desk's daily summary line
 (`pilotFirstIssuesToday` / `pilotRenewalsToday`): renewals are liveness, first
 issues are growth.
+
+### When `target.open_failed` climbs
+
+A scheme drifted: the app shipped an update and renamed it, and every "Open
+<app>" tap for that app now does nothing. Not urgent — the interception still
+fires and the reach is still recorded, so only the shortcut out is missing,
+which is why it is a warning and not the `.error` that `review.week_abandoned`
+is. It is a Monday job, not a page.
+
+The events deliberately do **not** say which app (privacy.md: a report never
+names the apps you track — the app is recorded on-device only, for the user's
+own Diagnostics screen). So the signal is a *rate*, not a diagnosis. When it
+climbs, re-run the scheme testbed from 0061 section H against the top twenty
+apps and fix what has moved.
 
 ## When something is wrong
 
