@@ -7,9 +7,9 @@ import AppKit
 /// iOS: the real background-first escalation protocol (0001/0013).
 typealias PlatformContinuableIntent = ForegroundContinuableIntent
 
-/// Bring Attention Mirror forward to host the reflection — shared by the per-app and
-/// all-apps actions. iOS 26 can do this seamlessly (no confirmation tap); earlier
-/// versions require the user to confirm.
+/// Bring Attention Mirror forward to host the reflection, on behalf of the
+/// "Reflect Before Opening" action. iOS 26 can do this seamlessly (no confirmation
+/// tap); earlier versions require the user to confirm.
 ///
 /// ⚠️ TEST ON DEVICE — BOTH BRANCHES BEHAVE DIFFERENTLY PER iOS VERSION.
 /// Shortcuts automations don't run in the simulator, so neither path can be

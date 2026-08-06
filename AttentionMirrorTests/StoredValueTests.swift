@@ -17,7 +17,6 @@ final class StoredValueTests: XCTestCase {
     /// weekly digest, the export, and the research corpus.
     func testSurfaceRawValuesAreExactlyThese() {
         XCTAssertEqual(Surface.appIntent.rawValue, "appIntent")
-        XCTAssertEqual(Surface.appIntentAllApps.rawValue, "appIntentAllApps")
         XCTAssertEqual(Surface.safariExt.rawValue, "safariExt")
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
@@ -32,7 +31,7 @@ final class StoredValueTests: XCTestCase {
     /// The counting rule, stated against the stored string rather than the
     /// symbol, so it survives a rename of the enum case.
     func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
-        let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
+        let surfaces = ["appIntent", "safariExt", "deepLink",
                         "macAppOpen", "manual", "onboardingDemo", "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 

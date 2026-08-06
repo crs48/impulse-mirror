@@ -373,15 +373,15 @@ struct ReflectionContainer: View {
 
 ## Implementation Checklist
 
-- [ ] Delete `AttentionMirror/Intents/ReflectAllAppsIntent.swift`
-- [ ] `ReflectionContainer.swift`: delete `AskAppView`, the `.askApp` branch,
+- [x] Delete `AttentionMirror/Intents/ReflectAllAppsIntent.swift`
+- [x] `ReflectionContainer.swift`: delete `AskAppView`, the `.askApp` branch,
       `chosen`, and `pick()`; simplify `resolvedTarget`
-- [ ] `ReflectionRouter.swift`: delete `beginAskApp` and
+- [x] `ReflectionRouter.swift`: delete `beginAskApp` and
       `PendingReflection.Kind.askApp`
-- [ ] `Reach.swift`: delete `Surface.appIntentAllApps`
-- [ ] `InterceptionGate.swift`: delete `decideAnyApp()`; update the "four
+- [x] `Reach.swift`: delete `Surface.appIntentAllApps`
+- [x] `InterceptionGate.swift`: delete `decideAnyApp()`; update the "four
       seams" doc comment to three
-- [ ] `SilentOpen.swift`: tighten `targetId` to non-optional `UUID`
+- [x] `SilentOpen.swift`: tighten `targetId` to non-optional `UUID`
 - [ ] `StampWindow.swift` / `RetriggerGuard.swift`: reword any-window comments
       to name the incomplete-setup guard as the remaining consumer
 - [ ] `ReflectBeforeOpeningIntent.swift`: retitle to "Reflect Before Opening"

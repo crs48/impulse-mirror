@@ -61,7 +61,7 @@ struct AttentionMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewAskApp", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -100,11 +100,7 @@ struct AttentionMirrorApp: App {
                         FailureLog.shared.record(.dataSaveThrew, detail: "saveContent()")
                         debugDiagnostics = true
                     }
-                    // The two no-app screens (0031): the all-apps ask and the per-app
-                    // incomplete-setup notice.
-                    if ProcessInfo.processInfo.arguments.contains("-previewAskApp") {
-                        ReflectionRouter.shared.beginAskApp()
-                    }
+                    // The no-app screen (0031): the per-app incomplete-setup notice.
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
                     }

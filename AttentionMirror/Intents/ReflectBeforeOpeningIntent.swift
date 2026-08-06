@@ -16,13 +16,12 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The **per-app** action (0031): each automation sets the action's App field, so the
-/// reflection knows the app with no in-the-moment question. Its sibling,
-/// `ReflectAllAppsIntent`, is the parameterless all-apps flavor that asks instead.
+/// The **per-app** action (0031, the only action since 0064 retired the all-apps
+/// flavor): each automation sets the action's App field, so the reflection knows the
+/// app with no in-the-moment question.
 /// If this action's App is left unconfigured (`nil`), that's an incomplete setup — we
-/// foreground a screen that says so and how to fix it (the all-apps action is the
-/// right tool for a no-configuration automation). The conditional summary below keeps
-/// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
+/// foreground a screen that says so and how to fix it. The conditional summary below
+/// keeps an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
 /// ⚠️ **DO NOT RENAME THIS TYPE OR ITS `target` PROPERTY** (0055 audit). App
 /// Intents has no separate identifier: the Swift type name IS the action's
 /// persistent id, and a `@Parameter`'s property name IS its stored key. Every
@@ -33,7 +32,10 @@ import Foundation
 /// build can detect either — the title and description are safe to reword, the
 /// names are not.
 struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
-    static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
+    // "(Per App)" was this title's disambiguator against the all-apps action; with
+    // that action retired (0064), the suffix went with it. Retitling is safe — the
+    // TYPE name is the action's identity, not this string.
+    static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
         "Pause and reflect before opening an app, then continue or back out."
     )

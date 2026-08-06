@@ -92,30 +92,25 @@ final class PauseTests: XCTestCase {
         // cooldown open — even while paused. The window check wins over pause.
         let id = UUID()
         RetriggerGuard.stamp(id)       // per-app cooldown window
-        RetriggerGuard.stampAny()      // shared window for the all-apps path
-        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
+        defer { RetriggerGuard.stamp(id, at: .distantPast) }
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
 
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(.cooldown))
     }
 
     func testGateCooldownWhenGuardArmedAndNotPaused() {
         let id = UUID()
         RetriggerGuard.stamp(id)
-        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
+        defer { RetriggerGuard.stamp(id, at: .distantPast) }
 
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .silent(.cooldown))
     }
 
     func testGatePresentsWhenClear() {
         let id = UUID()
         RetriggerGuard.stamp(id, at: .distantPast)   // window not armed
-        RetriggerGuard.stampAny(at: .distantPast)
 
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .present)
-        XCTAssertEqual(InterceptionGate.decideAnyApp(), .present)
     }
 
     // MARK: - Guard coexistence (the two windows are independent stores)
