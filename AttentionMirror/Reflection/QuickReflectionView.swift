@@ -578,9 +578,20 @@ struct QuickReflectionView: View {
             openURL(url) { completion($0) }
             return
         }
+        #if canImport(UIKit)
         UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
             completion($0)
         }
+        #else
+        // The Mac compiles this file too (the canImport at the top wraps only
+        // the import). Same contract via AppKit: open only into the app that
+        // claims the domain, report failure otherwise.
+        let config = NSWorkspace.OpenConfiguration()
+        config.requiresUniversalLinks = true
+        NSWorkspace.shared.open(url, configuration: config) { _, error in
+            DispatchQueue.main.async { completion(error == nil) }
+        }
+        #endif
     }
 
     /// "See your … mirror": don't open the app — land on *this* app's mirror.
