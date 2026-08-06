@@ -234,6 +234,14 @@ here so any future revisit starts from the right place:
   Clearspace do) remains adopting the Screen Time stack for interception
   itself, at which point `Label(token)` renders them system-side for free.
 
+**Post-merge note (2026-08-06):** this doc was written against the 31-app
+catalog; concurrently, `0061_[x]_RAISING_THE_CATALOG_CEILING.md` grew
+`SchemeRegistry.known` to ~145 entries. The analysis scales linearly and the
+conclusion is unchanged: bundling real icons would now be ~3–7 MB (still not
+the blocker — rights are), and the catalog-wide fetch mitigation still holds
+(more requests, still identical for every user). Read "31" as "the whole
+catalog" throughout.
+
 ## Example Code
 
 The tint variant, to show how small the recommended change is:
