@@ -75,21 +75,28 @@ struct JournalsListView: View {
         }
     }
 
-    /// One-shot fetch of reaches that carry words, newest first (no live @Query — see
-    /// the type note). Scoped to `target` when there is one.
-    private func reload() {
+    /// Reaches that carry words, newest first — every app's, or one app's.
+    ///
+    /// A static factory rather than an inline descriptor so the scoping rule is
+    /// testable without standing up the view (`JournalScopeTests`): a `#Predicate`
+    /// walking an optional relationship is exactly the shape that has translated
+    /// badly before, and a reach with no `target` (an old web one) has to fall out
+    /// of the scoped list rather than throw.
+    static func entriesDescriptor(target: Target?) -> FetchDescriptor<Reach> {
         let sort = [SortDescriptor(\Reach.at, order: .reverse)]
-        let desc: FetchDescriptor<Reach>
-        if let targetId = target?.id {
-            desc = FetchDescriptor<Reach>(
-                predicate: #Predicate { $0.reflection != nil && $0.target?.id == targetId },
-                sortBy: sort)
-        } else {
-            desc = FetchDescriptor<Reach>(
+        guard let targetId = target?.id else {
+            return FetchDescriptor<Reach>(
                 predicate: #Predicate { $0.reflection != nil },
                 sortBy: sort)
         }
-        entries = (try? ctx.fetch(desc)) ?? []
+        return FetchDescriptor<Reach>(
+            predicate: #Predicate { $0.reflection != nil && $0.target?.id == targetId },
+            sortBy: sort)
+    }
+
+    /// One-shot fetch (no live @Query — see the type note).
+    private func reload() {
+        entries = (try? ctx.fetch(Self.entriesDescriptor(target: target))) ?? []
         loaded = true
     }
 
