@@ -82,6 +82,26 @@ targets:
       - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
         name: Upload dSYMs to Sentry
         basedOnDependencyAnalysis: false
+      # Stamp Debug builds with the git branch + commit they were built from, so
+      # a device install is attributable (shown in Settings > Developer > Build).
+      # Debug-only: Release carries no stamp and no extra Info.plist keys.
+      # The inputFiles entry is load-bearing: without it the build system may
+      # schedule Info.plist processing AFTER this phase, silently clobbering
+      # the stamp (observed, not hypothetical).
+      - script: |
+          [ "$CONFIGURATION" = "Debug" ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+          [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
+          HASH=$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "?")
+          /usr/libexec/PlistBuddy -c "Delete :GitBranch" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
+        name: Stamp Git Branch (Debug)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_BASE)
@@ -312,6 +332,22 @@ targets:
       - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
         name: Upload dSYMs to Sentry
         basedOnDependencyAnalysis: false
+      # Same stamp as the iOS target (the Mac app compiles the same SettingsView,
+      # which reads it back); see that entry for why inputFiles is load-bearing.
+      - script: |
+          [ "$CONFIGURATION" = "Debug" ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+          [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
+          HASH=$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "?")
+          /usr/libexec/PlistBuddy -c "Delete :GitBranch" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
+        name: Stamp Git Branch (Debug)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_BASE)

@@ -79,7 +79,7 @@ enum ReflectionsExport {
             return surface.isEmpty ? "unknown" : surface
         }
         switch kind {
-        case .appIntent, .appIntentAllApps: return "reached for app"
+        case .appIntent:                    return "reached for app"
         case .manual:                       return "self-started"
         case .deepLink:                     return "deep link"
         case .safariExt:                    return "website"

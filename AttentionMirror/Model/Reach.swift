@@ -62,7 +62,6 @@ final class Reach {
 /// through `Reach.surfaceKind`.
 enum Surface: String, CaseIterable {
     case appIntent          // the per-app Shortcuts automation
-    case appIntentAllApps   // the all-apps automation (asks which app)
     case safariExt          // the Safari extension's interstitial
     case deepLink           // attentionmirror:// deep link
     case macAppOpen         // macOS activation observer

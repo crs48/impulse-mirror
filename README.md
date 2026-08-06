@@ -121,7 +121,7 @@ Three pillars, and nothing outside them (doc 0054):
 
 | Pillar | What's there |
 |---|---|
-| **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; Safari Web Extension interstitial for tracked sites (+ share-sheet "Track in Attention Mirror"); macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt |
+| **Interception** | Per-app Shortcuts automations → the audio-first reflection screen; Safari Web Extension interstitial for tracked sites (+ share-sheet "Track in Attention Mirror"); macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt |
 | **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; full JSON export |
 | **Settings** | Tracked apps and sites; setup guides; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, review, and export); Diagnostics & Data consent toggles; bug reporting |
 
