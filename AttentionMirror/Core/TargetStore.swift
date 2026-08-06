@@ -58,7 +58,7 @@ final class TargetStore {
                              catalogKey: entry.key,
                              sortOrder: all().count)
         ctx.insert(created)
-        try? ctx.save()
+        ctx.saveRecordingFailure()
         return created.id
     }
 

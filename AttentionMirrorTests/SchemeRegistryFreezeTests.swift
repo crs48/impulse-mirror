@@ -13,16 +13,30 @@ import XCTest
 /// staying stale is correct ("x" keeps its key whatever X is called next).
 final class SchemeRegistryFreezeTests: XCTestCase {
 
-    /// Every key ever shipped, in registry order. Grows; never shrinks or mutates.
-    private static let frozenKeys = [
-        "instagram", "tiktok", "x", "reddit", "facebook", "threads", "snapchat",
-        "pinterest", "linkedin", "tumblr", "bereal",
-        "youtube", "netflix", "twitch", "disney-plus", "hulu", "spotify",
-        "whatsapp", "messenger", "telegram", "discord", "slack", "imessage",
-        "apple-news", "substack", "medium",
-        "amazon", "ebay", "temu", "shein",
-        "tinder", "hinge", "bumble",
+    /// Every key ever shipped, pinned to the scheme it was minted for, in registry
+    /// order. The key half NEVER changes; the scheme half may change on a real
+    /// scheme drift — edit the pair here in the same commit, consciously. Pinning
+    /// the pair (not just the key set) is what catches a key *swap* between two
+    /// entries, which would rebind users' automations to the wrong apps while
+    /// leaving the set of keys intact.
+    private static let frozenBindings: [(key: String, scheme: String)] = [
+        ("instagram", "instagram://"), ("tiktok", "tiktok://"), ("x", "twitter://"),
+        ("reddit", "reddit://"), ("facebook", "fb://"), ("threads", "barcelona://"),
+        ("snapchat", "snapchat://"), ("pinterest", "pinterest://"),
+        ("linkedin", "linkedin://"), ("tumblr", "tumblr://"), ("bereal", "bereal://"),
+        ("youtube", "youtube://"), ("netflix", "nflx://"), ("twitch", "twitch://"),
+        ("disney-plus", "disneyplus://"), ("hulu", "hulu://"), ("spotify", "spotify://"),
+        ("whatsapp", "whatsapp://"), ("messenger", "fb-messenger://"),
+        ("telegram", "tg://"), ("discord", "discord://"), ("slack", "slack://"),
+        ("imessage", "sms://"),
+        ("apple-news", "applenews://"), ("substack", "substack://"),
+        ("medium", "medium://"),
+        ("amazon", "com.amazon.mobile.shopping://"), ("ebay", "ebay://"),
+        ("temu", "temu://"), ("shein", "shein://"),
+        ("tinder", "tinder://"), ("hinge", "hinge://"), ("bumble", "bumble://"),
     ]
+
+    private static var frozenKeys: [String] { frozenBindings.map(\.key) }
 
     func testEveryShippedKeyIsStillPresentAndUnchanged() {
         let live = Set(SchemeRegistry.known.map(\.key))
@@ -32,6 +46,16 @@ final class SchemeRegistryFreezeTests: XCTestCase {
                           "write-once: they live inside users' automations, and removing or " +
                           "renaming one silently breaks every binding. Restore it (renaming " +
                           "the app touches `name` only, never `key`).")
+        }
+    }
+
+    func testKeysAreStillBoundToTheirApps() {
+        for (key, scheme) in Self.frozenBindings {
+            XCTAssertEqual(SchemeRegistry.entry(forKey: key)?.scheme, scheme,
+                           "Key '\(key)' no longer pairs with scheme '\(scheme)'. If this " +
+                           "is a real scheme drift, update the scheme half of this pair in " +
+                           "the same commit. If you moved or reused the key on a different " +
+                           "app, stop: that swaps which app users' automations intercept.")
         }
     }
 
