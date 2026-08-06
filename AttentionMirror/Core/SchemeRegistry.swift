@@ -102,6 +102,20 @@ enum SchemeRegistry {
         let verifiedOn: String
         let symbol: String
         let category: Category
+        /// Other names people call this app, matched by search and by the app
+        /// request sheet (0065).
+        ///
+        /// Without these, searching "Twitter" returns **nothing** — the entry
+        /// is named X, and `AppSearch` only ever saw the display name. Every
+        /// rename has that shape (Max was HBO Max, Threads answers to
+        /// `barcelona://`), as does every nickname somebody types before the
+        /// full name. Aliases are display and search only: `AppCode` keys off
+        /// the entry, so the corpus vocabulary is untouched by anything here.
+        ///
+        /// `var` with a default so the memberwise initialiser keeps the 145
+        /// existing call sites valid — a `let` with a default is excluded from
+        /// it entirely.
+        var aliases: [String] = []
     }
 
     /// Well-known custom URL schemes for common apps (0001, expanded 0061).
@@ -111,15 +125,15 @@ enum SchemeRegistry {
     /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
-        Entry(name: "Instagram", scheme: "instagram://", verifiedOn: "2026-08-05", symbol: "camera", category: .social),
+        Entry(name: "Instagram", scheme: "instagram://", verifiedOn: "2026-08-05", symbol: "camera", category: .social, aliases: ["Insta", "IG"]),
         Entry(name: "TikTok", scheme: "tiktok://", verifiedOn: "2026-08-05", symbol: "music.note", category: .social),
-        Entry(name: "X", scheme: "twitter://", verifiedOn: "2026-08-05", symbol: "bird", category: .social),
+        Entry(name: "X", scheme: "twitter://", verifiedOn: "2026-08-05", symbol: "bird", category: .social, aliases: ["Twitter"]),
         Entry(name: "Reddit", scheme: "reddit://", verifiedOn: "2026-08-05", symbol: "bubble.left.and.bubble.right", category: .social),
-        Entry(name: "Facebook", scheme: "fb://", verifiedOn: "2026-08-05", symbol: "person.2", category: .social),
+        Entry(name: "Facebook", scheme: "fb://", verifiedOn: "2026-08-05", symbol: "person.2", category: .social, aliases: ["FB", "Meta"]),
         Entry(name: "Threads", scheme: "barcelona://", verifiedOn: "2026-08-05", symbol: "at", category: .social),
-        Entry(name: "Snapchat", scheme: "snapchat://", verifiedOn: "2026-08-05", symbol: "camera.fill", category: .social),
+        Entry(name: "Snapchat", scheme: "snapchat://", verifiedOn: "2026-08-05", symbol: "camera.fill", category: .social, aliases: ["Snap"]),
         Entry(name: "Pinterest", scheme: "pinterest://", verifiedOn: "2026-08-05", symbol: "pin.fill", category: .social),
-        Entry(name: "LinkedIn", scheme: "linkedin://", verifiedOn: "2026-08-05", symbol: "briefcase.fill", category: .social),
+        Entry(name: "LinkedIn", scheme: "linkedin://", verifiedOn: "2026-08-05", symbol: "briefcase.fill", category: .social, aliases: ["Linked In"]),
         Entry(name: "Tumblr", scheme: "tumblr://", verifiedOn: "2026-08-05", symbol: "text.bubble.fill", category: .social),
         Entry(name: "BeReal", scheme: "bereal://", verifiedOn: "2026-08-05", symbol: "circle.circle", category: .social),
         Entry(name: "Nextdoor", scheme: "nextdoor://", verifiedOn: "2026-08-05", symbol: "mappin.and.ellipse", category: .social),
@@ -128,14 +142,14 @@ enum SchemeRegistry {
         Entry(name: "Bluesky", scheme: "bluesky://", verifiedOn: "2026-08-05", symbol: "cloud", category: .social),
         Entry(name: "Mastodon", scheme: "mastodon://", verifiedOn: "2026-08-05", symbol: "network", category: .social),
         // Video & streaming
-        Entry(name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video),
+        Entry(name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video, aliases: ["YT"]),
         Entry(name: "Netflix", scheme: "nflx://", verifiedOn: "2026-08-05", symbol: "film.fill", category: .video),
-        Entry(name: "Twitch", scheme: "twitch://", verifiedOn: "2026-08-05", symbol: "gamecontroller.fill", category: .video),
-        Entry(name: "Disney+", scheme: "disneyplus://", verifiedOn: "2026-08-05", symbol: "sparkles.tv", category: .video),
+        Entry(name: "Twitch", scheme: "twitch://", verifiedOn: "2026-08-05", symbol: "gamecontroller.fill", category: .video, aliases: ["Twitch TV"]),
+        Entry(name: "Disney+", scheme: "disneyplus://", verifiedOn: "2026-08-05", symbol: "sparkles.tv", category: .video, aliases: ["Disney Plus", "Disney"]),
         Entry(name: "Hulu", scheme: "hulu://", verifiedOn: "2026-08-05", symbol: "tv", category: .video),
         Entry(name: "Vimeo", scheme: "vimeo://", verifiedOn: "2026-08-05", symbol: "video", category: .video),
         Entry(name: "Apple TV", scheme: "videos://", verifiedOn: "2026-08-05", symbol: "appletv", category: .video),
-        Entry(name: "Prime Video", scheme: "aiv://", verifiedOn: "2026-08-05", symbol: "play.tv", category: .video),
+        Entry(name: "Prime Video", scheme: "aiv://", verifiedOn: "2026-08-05", symbol: "play.tv", category: .video, aliases: ["Amazon Prime", "Amazon Prime Video"]),
         Entry(name: "Crunchyroll", scheme: "crunchyroll://", verifiedOn: "2026-08-05", symbol: "popcorn", category: .video),
         Entry(name: "Plex", scheme: "plex://", verifiedOn: "2026-08-05", symbol: "server.rack", category: .video),
         Entry(name: "Peacock", scheme: "peacock://", verifiedOn: "2026-08-05", symbol: "play.circle", category: .video),
@@ -152,8 +166,8 @@ enum SchemeRegistry {
         Entry(name: "YouTube Music", scheme: "youtubemusic://", verifiedOn: "2026-08-05", symbol: "music.note.tv", category: .music),
         Entry(name: "Pocket Casts", scheme: "pktc://", verifiedOn: "2026-08-05", symbol: "antenna.radiowaves.left.and.right", category: .music),
         // Messaging
-        Entry(name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging),
-        Entry(name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging),
+        Entry(name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging, aliases: ["Whats App", "WA"]),
+        Entry(name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging, aliases: ["Facebook Messenger", "FB Messenger"]),
         Entry(name: "Telegram", scheme: "tg://", verifiedOn: "2026-08-05", symbol: "paperplane.fill", category: .messaging),
         Entry(name: "Discord", scheme: "discord://", verifiedOn: "2026-08-05", symbol: "bubble.left.and.bubble.right.fill", category: .messaging),
         Entry(name: "Slack", scheme: "slack://", verifiedOn: "2026-08-05", symbol: "number", category: .messaging),
@@ -218,7 +232,7 @@ enum SchemeRegistry {
         Entry(name: "Free Fire", scheme: "freefire://", verifiedOn: "2026-08-05", symbol: "bolt.circle.fill", category: .games),
         Entry(name: "Among Us", scheme: "amongus://", verifiedOn: "2026-08-05", symbol: "person.fill.questionmark", category: .games),
         // Shopping
-        Entry(name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping),
+        Entry(name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping, aliases: ["Amazon Shopping"]),
         Entry(name: "eBay", scheme: "ebay://", verifiedOn: "2026-08-05", symbol: "tag", category: .shopping),
         Entry(name: "Walmart", scheme: "walmart://", verifiedOn: "2026-08-05", symbol: "cart.fill", category: .shopping),
         Entry(name: "Etsy", scheme: "etsy://", verifiedOn: "2026-08-05", symbol: "scissors", category: .shopping),
@@ -278,127 +292,133 @@ enum SchemeRegistry {
     ]
 
     // MARK: - Wanted, once someone finds a scheme
-    //
-    // Apps worth mirroring whose URL scheme is not public and did not answer to
-    // a name-guess on device (audit of 2026-08-05). They are here
-    // rather than shipped because a catalog entry is a promise that tapping
-    // "Open" opens something, and an entry with no scheme quietly is not.
-    //
-    // The scheme beside each name is the candidate that was TRIED AND FAILED,
-    // recorded so nobody spends the same guess twice. To promote one: find the
-    // real scheme (Apple Configurator downloads the IPA to a Mac; unzip it and
-    // read CFBundleURLSchemes out of Info.plist), confirm it opens the app,
-    // then move the line up with today's date on it.
-    //
-    // Whole categories are absent for a reason rather than an oversight: nearly
-    // every sportsbook, most AI assistants, and most partisan news apps keep
-    // their schemes private.
-    //
-    // Video & streaming
-    //   Max                        tried: hbomax://
-    //   Paramount+                 tried: paramountplus://
-    //
-    // Music & audio
-    //   Amazon Music               tried: amazonmusic://
-    //
-    // Messaging
-    //   LINE                       tried: line://
-    //   KakaoTalk                  tried: kakaotalk://
-    //
-    // Mail
-    //   Fastmail                   tried: fastmail://
-    //
-    // AI & chat
-    //   Gemini                     tried: gemini://
-    //   Perplexity                 tried: perplexity://
-    //   Copilot                    tried: ms-copilot://
-    //   Meta AI                    tried: metaai://
-    //   Character.AI               tried: characterai://
-    //   Replika                    tried: replika://
-    //
-    // News & reading
-    //   Apple News                 tried: applenews://
-    //   Pocket                     tried: pocket://
-    //   BBC News                   tried: bbcnews://
-    //   Washington Post            tried: washingtonpost://
-    //   The Guardian               tried: guardian://
-    //   Libby                      tried: libby://
-    //   Reuters                    tried: reuters://
-    //   AP News                    tried: apnews://
-    //   WSJ                        tried: wsj://
-    //   Financial Times            tried: ft://
-    //   NPR                        tried: npr://
-    //   Ground News                tried: groundnews://
-    //   Fox News                   tried: foxnews://
-    //   Newsmax                    tried: newsmax://
-    //   MSNBC                      tried: msnbc://
-    //   Politico                   tried: politico://
-    //   The Hill                   tried: thehill://
-    //
-    // Games
-    //   Words with Friends         tried: WordsWithFriends3://
-    //   Minecraft                  tried: minecraft://
-    //   Gardenscapes               tried: gardenscapes://
-    //   Genshin Impact             tried: genshinimpact://
-    //   Dice Dreams                tried: dicedreams://
-    //   Solitaire Grand Harvest    tried: solitairegrandharvest://
-    //   8 Ball Pool                tried: eightballpool://
-    //   Chess.com                  tried: chesscom://
-    //   NYT Games                  tried: nytxwd://
-    //   Fortnite                   tried: fortnite://
-    //   Call of Duty Mobile        tried: codmobile://
-    //   PUBG Mobile                tried: pubgmobile://
-    //
-    // Shopping
-    //   Temu                       tried: temu://
-    //   Shein                      tried: shein://
-    //   Vinted                     tried: vinted://
-    //   Mercari                    tried: mercari://
-    //   ASOS                       tried: asos://
-    //   H&M                        tried: hm://
-    //   Best Buy                   tried: bestbuy://
-    //   Wayfair                    tried: wayfair://
-    //   Sephora                    tried: sephora://
-    //
-    // Finance & trading
-    //   Binance                    tried: binance://
-    //   Crypto.com                 tried: cryptocom://
-    //   Webull                     tried: webull://
-    //   Monzo                      tried: monzo://
-    //
-    // Sports
-    //   NBA                        tried: nba://
-    //   NFL                        tried: nfl://
-    //   Bleacher Report            tried: bleacherreport://
-    //   Sofascore                  tried: sofascore://
-    //
-    // Gambling & prediction
-    //   DraftKings                 tried: draftkings://
-    //   FanDuel                    tried: fanduel://
-    //   bet365                     tried: bet365://
-    //   Stake                      tried: stake://
-    //   BetMGM                     tried: betmgm://
-    //   Caesars                    tried: caesars://
-    //   ESPN Bet                   tried: espnbet://
-    //   Fanatics                   tried: fanatics://
-    //   PrizePicks                 tried: prizepicks://
-    //   Underdog                   tried: underdog://
-    //
-    // Dating
-    //   Match                      tried: match://
-    //   Coffee Meets Bagel         tried: coffeemeetsbagel://
-    //   Happn                      tried: happn://
-    //   Scruff                     tried: scruff://
-    //
-    // Food delivery
-    //   Grubhub                    tried: grubhub://
-    //   Seamless                   tried: seamless://
-    //   Wolt                       tried: wolt://
-    //
-    // Browsing & lurking
-    //   Autotrader                 tried: autotrader://
 
-    /// Known apps grouped by category, in category order — for the add-app picker.
+    /// An app worth mirroring whose URL scheme nobody has confirmed yet (0061,
+    /// promoted from a comment to data by 0065).
+    ///
+    /// **Never rendered as a catalog row.** 0061's rule holds: a catalog entry
+    /// is a promise that tapping "Open" opens something, and an entry with no
+    /// scheme quietly is not. This list exists so that when a user *requests*
+    /// an app we can answer specifically — "on our wishlist too, no working
+    /// link yet" — instead of thanking them blankly for something we already
+    /// know about. It is consulted at request time and nowhere else.
+    ///
+    /// `tried` is the candidate that was TRIED AND FAILED, recorded so nobody
+    /// spends the same guess twice. To promote one: find the real scheme (Apple
+    /// Configurator downloads the IPA to a Mac; unzip it and read
+    /// CFBundleURLSchemes out of Info.plist), confirm it opens the app, then
+    /// move the line into `known` with today's date on it.
+    ///
+    /// Whole categories are absent for a reason rather than an oversight:
+    /// nearly every sportsbook, most AI assistants, and most partisan news apps
+    /// keep their schemes private.
+    ///
+    /// `scripts/check-schemes.py` parses this array. Changing its shape means
+    /// changing `WANTED_RE` in the same commit — the script exits rather than
+    /// silently reporting an empty wishlist.
+    struct Wish: Identifiable, Hashable {
+        var id: String { name }
+        let name: String
+        /// The candidate scheme that did not work.
+        let tried: String
+        let category: Category
+        /// Other names people call this app. Same purpose as `Entry.aliases`:
+        /// a request for "HBO Max" should match the wishlist's "Max".
+        var aliases: [String] = []
+    }
+
+    static let wishlist: [Wish] = [
+        // Video & streaming
+        Wish(name: "Max", tried: "hbomax://", category: .video, aliases: ["HBO Max", "HBO"]),
+        Wish(name: "Paramount+", tried: "paramountplus://", category: .video),
+        // Music & audio
+        Wish(name: "Amazon Music", tried: "amazonmusic://", category: .music),
+        // Messaging
+        Wish(name: "LINE", tried: "line://", category: .messaging),
+        Wish(name: "KakaoTalk", tried: "kakaotalk://", category: .messaging),
+        // Mail
+        Wish(name: "Fastmail", tried: "fastmail://", category: .mail),
+        // AI & chat
+        Wish(name: "Gemini", tried: "gemini://", category: .ai),
+        Wish(name: "Perplexity", tried: "perplexity://", category: .ai),
+        Wish(name: "Copilot", tried: "ms-copilot://", category: .ai),
+        Wish(name: "Meta AI", tried: "metaai://", category: .ai),
+        Wish(name: "Character.AI", tried: "characterai://", category: .ai),
+        Wish(name: "Replika", tried: "replika://", category: .ai),
+        // News & reading
+        Wish(name: "Apple News", tried: "applenews://", category: .news, aliases: ["News"]),
+        Wish(name: "Pocket", tried: "pocket://", category: .news),
+        Wish(name: "BBC News", tried: "bbcnews://", category: .news),
+        Wish(name: "Washington Post", tried: "washingtonpost://", category: .news),
+        Wish(name: "The Guardian", tried: "guardian://", category: .news),
+        Wish(name: "Libby", tried: "libby://", category: .news),
+        Wish(name: "Reuters", tried: "reuters://", category: .news),
+        Wish(name: "AP News", tried: "apnews://", category: .news),
+        Wish(name: "WSJ", tried: "wsj://", category: .news),
+        Wish(name: "Financial Times", tried: "ft://", category: .news),
+        Wish(name: "NPR", tried: "npr://", category: .news),
+        Wish(name: "Ground News", tried: "groundnews://", category: .news),
+        Wish(name: "Fox News", tried: "foxnews://", category: .news),
+        Wish(name: "Newsmax", tried: "newsmax://", category: .news),
+        Wish(name: "MSNBC", tried: "msnbc://", category: .news),
+        Wish(name: "Politico", tried: "politico://", category: .news),
+        Wish(name: "The Hill", tried: "thehill://", category: .news),
+        // Games
+        Wish(name: "Words with Friends", tried: "WordsWithFriends3://", category: .games),
+        Wish(name: "Minecraft", tried: "minecraft://", category: .games),
+        Wish(name: "Gardenscapes", tried: "gardenscapes://", category: .games),
+        Wish(name: "Genshin Impact", tried: "genshinimpact://", category: .games),
+        Wish(name: "Dice Dreams", tried: "dicedreams://", category: .games),
+        Wish(name: "Solitaire Grand Harvest", tried: "solitairegrandharvest://", category: .games),
+        Wish(name: "8 Ball Pool", tried: "eightballpool://", category: .games),
+        Wish(name: "Chess.com", tried: "chesscom://", category: .games),
+        Wish(name: "NYT Games", tried: "nytxwd://", category: .games, aliases: ["Wordle", "Connections", "New York Times Games"]),
+        Wish(name: "Fortnite", tried: "fortnite://", category: .games),
+        Wish(name: "Call of Duty Mobile", tried: "codmobile://", category: .games),
+        Wish(name: "PUBG Mobile", tried: "pubgmobile://", category: .games),
+        // Shopping
+        Wish(name: "Temu", tried: "temu://", category: .shopping),
+        Wish(name: "Shein", tried: "shein://", category: .shopping),
+        Wish(name: "Vinted", tried: "vinted://", category: .shopping),
+        Wish(name: "Mercari", tried: "mercari://", category: .shopping),
+        Wish(name: "ASOS", tried: "asos://", category: .shopping),
+        Wish(name: "H&M", tried: "hm://", category: .shopping),
+        Wish(name: "Best Buy", tried: "bestbuy://", category: .shopping),
+        Wish(name: "Wayfair", tried: "wayfair://", category: .shopping),
+        Wish(name: "Sephora", tried: "sephora://", category: .shopping),
+        // Finance & trading
+        Wish(name: "Binance", tried: "binance://", category: .finance),
+        Wish(name: "Crypto.com", tried: "cryptocom://", category: .finance),
+        Wish(name: "Webull", tried: "webull://", category: .finance),
+        Wish(name: "Monzo", tried: "monzo://", category: .finance),
+        // Sports
+        Wish(name: "NBA", tried: "nba://", category: .sports),
+        Wish(name: "NFL", tried: "nfl://", category: .sports),
+        Wish(name: "Bleacher Report", tried: "bleacherreport://", category: .sports),
+        Wish(name: "Sofascore", tried: "sofascore://", category: .sports),
+        // Gambling & prediction
+        Wish(name: "DraftKings", tried: "draftkings://", category: .gambling),
+        Wish(name: "FanDuel", tried: "fanduel://", category: .gambling),
+        Wish(name: "bet365", tried: "bet365://", category: .gambling),
+        Wish(name: "Stake", tried: "stake://", category: .gambling),
+        Wish(name: "BetMGM", tried: "betmgm://", category: .gambling),
+        Wish(name: "Caesars", tried: "caesars://", category: .gambling),
+        Wish(name: "ESPN Bet", tried: "espnbet://", category: .gambling),
+        Wish(name: "Fanatics", tried: "fanatics://", category: .gambling),
+        Wish(name: "PrizePicks", tried: "prizepicks://", category: .gambling),
+        Wish(name: "Underdog", tried: "underdog://", category: .gambling),
+        // Dating
+        Wish(name: "Match", tried: "match://", category: .dating),
+        Wish(name: "Coffee Meets Bagel", tried: "coffeemeetsbagel://", category: .dating),
+        Wish(name: "Happn", tried: "happn://", category: .dating),
+        Wish(name: "Scruff", tried: "scruff://", category: .dating),
+        // Food delivery
+        Wish(name: "Grubhub", tried: "grubhub://", category: .delivery),
+        Wish(name: "Seamless", tried: "seamless://", category: .delivery),
+        Wish(name: "Wolt", tried: "wolt://", category: .delivery),
+        // Browsing & lurking
+        Wish(name: "Autotrader", tried: "autotrader://", category: .browsing),
+    ]
     static var grouped: [(category: Category, entries: [Entry])] {
         Category.allCases.compactMap { cat in
             let entries = known.filter { $0.category == cat }

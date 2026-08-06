@@ -16,6 +16,13 @@ export const REDACT_PATHS = [
   'req.headers["x-pilot-token"]',
   "pilotToken",
   "*.pilotToken",
+  // 0065 — the requested app name, the only user-typed string this server ever
+  // receives. The route deliberately never logs it; this is the second lock, so
+  // that a future careless `log.info({ ...parsed.data })` in any handler cannot
+  // quietly put it in a log line. It still reaches the table and the alert
+  // webhook, which are its two intended destinations.
+  "name",
+  "*.name",
 ] as const;
 
 export const loggerOptions: LoggerOptions = {

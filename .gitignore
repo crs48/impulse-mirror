@@ -57,3 +57,7 @@ lab/playwright-report/
 *.failed.png
 __pycache__/
 *.bak
+
+# npm artefacts from a local `npm install` in server/ — the server uses pnpm.
+server/node_modules/
+server/package-lock.json

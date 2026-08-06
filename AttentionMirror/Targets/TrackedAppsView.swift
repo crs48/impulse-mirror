@@ -32,6 +32,8 @@ struct TrackedAppsView: View {
     @State private var setupTarget: Target?
 
     @State private var query = ""
+    /// 0065 — the app request sheet.
+    @State private var requesting = false
 
     /// Anchor for the scroll reset below.
     private enum Anchor { static let top = "top" }
@@ -100,6 +102,19 @@ struct TrackedAppsView: View {
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
                         }
+                        // 0065 — the request valve, at the bottom of EVERY
+                        // list: the failed search, the search that returned
+                        // three apps that were not the one meant, and the full
+                        // browse. One placement rule rather than an affordance
+                        // that appears only on zero results, because "these are
+                        // not it" is as common a dead end as "there are none".
+                        //
+                        // 0059 declined a request surface and 0061 re-declined
+                        // it at 145 apps. This reverses both (Ananta, 0065).
+                        // The catalog is still the ceiling; what changed is
+                        // that we now hear which apps are outside it, and the
+                        // wishlist gives those requests somewhere to land.
+                        requestRow
                     }
                     .padding(.bottom, Tokens.Space.l)
                 }
@@ -145,7 +160,43 @@ struct TrackedAppsView: View {
                         }
                 }
             }
+            // 0065 — pre-filled from the search that failed, so the common
+            // case is a confirmation rather than a second round of typing.
+            .sheet(isPresented: $requesting) {
+                AppRequestSheet(initialName: trimmedQuery) { requesting = false }
+                    .compatDetents([.medium])
+            }
         }
+    }
+
+    /// The request affordance (0065). Labelled with the query when there is
+    /// one, so it reads as an answer to what the user just typed rather than a
+    /// generic row, and the sheet opens with that text already in the field.
+    private var requestRow: some View {
+        Button { requesting = true } label: {
+            HStack(spacing: Tokens.Space.m) {
+                Image(systemName: "plus.bubble")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(Tokens.textSecondary)
+                Text(trimmedQuery.isEmpty
+                     ? "Request an app"
+                     : "Request \u{201C}\(trimmedQuery)\u{201D}")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textPrimary)
+                Spacer(minLength: Tokens.Space.s)
+            }
+            .padding(.leading, Tokens.gutter)
+            .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+            .frame(minHeight: Tokens.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, Tokens.Space.l)
+    }
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// One catalog row. Keeps the SF Symbol (0061: iconography is design's
@@ -159,9 +210,21 @@ struct TrackedAppsView: View {
                 .font(.title3)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
-            Text(row.name)
-                .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.name)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textPrimary)
+                // 0065 — why this row answered to what was typed. Searching
+                // "Twitter" and getting a row called "X" is only reassuring if
+                // the row says so.
+                if let alias = AppSearch.matchedAlias(name: row.name,
+                                                      aliases: row.aliases,
+                                                      query: query) {
+                    Text(alias)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
+                }
+            }
             Spacer(minLength: Tokens.Space.s)
             status(row)
         }
@@ -176,7 +239,10 @@ struct TrackedAppsView: View {
     /// Alphabetical sections, or one ranked list while searching. The logic
     /// is `AppSearch.sections` so it can be tested without SwiftData.
     private var groups: [(title: String, rows: [Row])] {
-        AppSearch.sections(rows, name: \.name, query: query)
+        // Searching reads name + aliases; browsing still reads the name alone,
+        // so an alias can never mint a second letter section (0065).
+        AppSearch.sections(rows, name: \.name,
+                           terms: { [$0.name] + $0.aliases }, query: query)
     }
 
     private func rank(_ rows: [Row], for query: String) -> [Row] {
@@ -231,6 +297,9 @@ struct TrackedAppsView: View {
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
+        /// Other names this app answers to (0065). Search reads them; the
+        /// letter rail and the browse sort never do, so X stays under X.
+        var aliases: [String] = []
 
         /// A grandfathered target's symbol was chosen by the user in a form
         /// that no longer exists, so there is no category to fall back to.
@@ -252,7 +321,8 @@ struct TrackedAppsView: View {
             result.append(Row(id: entry.name, name: entry.name,
                               symbol: entry.symbol,
                               fallbackSymbol: entry.category.fallbackSymbol,
-                              scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
+                              scheme: scheme, isTracked: t?.isTracked ?? false, target: t,
+                              aliases: entry.aliases))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
         //

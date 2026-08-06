@@ -14,6 +14,7 @@ import {
   RECEIPT_RETENTION_WEEKS, type Deps,
 } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
+import { makeRequests, requestSchema } from "./requests.js";
 import { makeRateLimiter } from "./ratelimit.js";
 import { captureMessage, sentry } from "@sentry/hono/node";
 
@@ -42,6 +43,12 @@ const deps: Deps = {
 };
 
 const corpus = makeCorpus(db);
+const requests = makeRequests(db);
+// 0065 — five an hour per caller. A person requests an app rarely and the
+// client latches each name so a repeat sends nothing, so this is far above
+// honest use and still bounds a flood into the one free-text column we have.
+const requestLimiter = makeRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+let requestsToday = 0;
 // 0052 — 20 contributions per caller per hour. A legitimate client sends ONE per
 // week, so this is orders of magnitude above honest use and still bounds a flood.
 const corpusLimiter = makeRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
@@ -392,6 +399,65 @@ app.post("/v1/contribute", async (c) => {
   }
 });
 
+// POST /v1/app-request — "please support this app" (0065).
+//
+// Unauthenticated for the same reason as /v1/contribute: requiring a credential
+// would mean issuing one, and an issued credential is an identifier. So this is
+// a publicly writable free-text column, and the defences are stated plainly —
+// the rate limiter below, the 64-character cap, and the charset CHECK in the
+// database. An app name needs letters, digits, spaces and a little punctuation;
+// anything else is refused by Postgres even if a forged request gets past zod.
+//
+// This handler logs NOTHING about the request except the parse outcome. Not the
+// name, not the IP, not the user agent. The name reaches exactly two places:
+// the table, and the alert webhook. `REDACT_PATHS` covers `name` so that a
+// future careless `log.info({ ...parsed.data })` cannot undo that.
+app.post("/v1/app-request", async (c) => {
+  if (!requestLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+
+  // Cap before parsing: an unauthenticated route should not be a way to make us
+  // allocate. 2 KiB is ~20x a legitimate body.
+  const raw = await c.req.text().catch(() => null);
+  if (raw == null || raw.length > 2_048) return c.json({ error: "bad_request" }, 400);
+
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+
+  const parsed = requestSchema.safeParse(json);
+  if (!parsed.success) {
+    // Paths name fields; messages can echo a rejected value. Paths only.
+    log.info({ paths: parsed.error.issues.map((i) => i.path.join(".")) },
+      "app request rejected");
+    return c.json({ error: "bad_request" }, 400);
+  }
+
+  let count: number;
+  try {
+    await requests.record(parsed.data);
+    count = await requests.countFor(parsed.data.name);
+  } catch (e) {
+    log.error({ err: String(e) }, "app request insert failed");
+    return c.json({ error: "unavailable" }, 503);
+  }
+  requestsToday += 1;
+
+  // TODO(0065): this shares ALERT_WEBHOOK with issuance velocity and workspace
+  // mismatches, which is the wrong long-term home — "somebody wants Duolingo"
+  // does not belong beside "OpenRouter rejected the management key". The better
+  // answers are a second webhook, or a daily digest POST that reads the day's
+  // rows back out of the table. Left as-is until the volume says which. Note
+  // the constraint any fix has to respect: the daily summary is a LOG line, so
+  // it can carry the count but never the names.
+  await alert(`app requested: ${parsed.data.name} (${parsed.data.platform}, asked ${count}x)`);
+  return c.json({ ok: true }, 202);
+});
+
 // POST /v1/apple-notifications — App Store Server Notifications V2 (0061).
 //
 // Apple POSTs `{ signedPayload }` here when a subscription ends, is refunded,
@@ -491,6 +557,9 @@ cron.schedule(
                pilotIssuedToday, pilotFirstIssuesToday,
                pilotRenewalsToday, pruned, corpusAccepted,
                corpusRejected, receiptsToday, receiptsPruned,
+               // 0065 — the COUNT of app requests. Never the names: this is a
+               // log line, and the names are the one thing users typed.
+               requestsToday,
                // 0063 — the three delivery buckets, in the line someone
                // already reads. `settled` alone would look healthy while
                // every one of them said `failed`, so the failed count rides
@@ -509,6 +578,7 @@ cron.schedule(
     pilotRenewalsToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
+    requestsToday = 0;
     receiptsToday = 0;
   },
   { timezone: "UTC" },

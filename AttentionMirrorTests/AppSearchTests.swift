@@ -279,31 +279,118 @@ final class SchemeVerificationTests: XCTestCase {
                       "these would ship an Open button that opens nothing: \(schemeless)")
     }
 
-    /// The wishlist is prose, so nothing enforces it — except this, which
-    /// catches the one mistake that matters: promoting an app out of the
-    /// comment without giving it an entry, or shipping one still listed as
-    /// wanted.
+    /// Catches the one mistake that matters: promoting an app to the catalog
+    /// without removing its wishlist line, or the reverse.
+    ///
+    /// This used to parse the wishlist back out of `SchemeRegistry.swift` as
+    /// text, because the wishlist was a comment. 0065 made it data, so the test
+    /// reads the array — the source-scraping and its "the parser has drifted"
+    /// guard are gone, and with them the possibility of the test passing
+    /// vacuously because a format changed.
     @MainActor
-    func testNoAppIsBothShippedAndOnTheWishlist() throws {
-        let source = try String(contentsOfFile: #filePath
-            .replacingOccurrences(of: "AttentionMirrorTests/AppSearchTests.swift",
-                                  with: "AttentionMirror/Core/SchemeRegistry.swift"),
-            encoding: .utf8)
-        // Split on "tried:", not on whitespace: the names are padded, and a
-        // first-word comparison collides "Amazon Music" with Amazon and
-        // "Pocket Casts" with Pocket.
-        let wanted = source
-            .split(separator: "\n")
-            .filter { $0.hasPrefix("    //   ") && $0.contains("tried:") }
-            .compactMap { line -> String? in
-                line.dropFirst(9).components(separatedBy: "tried:").first?
-                    .trimmingCharacters(in: .whitespaces)
-            }
-        XCTAssertFalse(wanted.isEmpty, "the wishlist parser has drifted from the format")
+    func testNoAppIsBothShippedAndOnTheWishlist() {
+        XCTAssertFalse(SchemeRegistry.wishlist.isEmpty)
         let shipped = Set(SchemeRegistry.known.map(\.name))
-        for name in wanted {
-            XCTAssertFalse(shipped.contains(name),
-                           "\(name) is both shipped and listed as wanted")
+        for wish in SchemeRegistry.wishlist {
+            XCTAssertFalse(shipped.contains(wish.name),
+                           "\(wish.name) is both shipped and listed as wanted")
+        }
+    }
+
+    /// A wishlist entry exists to record a guess that failed, so the guess has
+    /// to be there.
+    @MainActor
+    func testEveryWishRecordsTheSchemeThatWasTried() {
+        for wish in SchemeRegistry.wishlist {
+            XCTAssertFalse(wish.tried.isEmpty, "\(wish.name) records no attempted scheme")
+        }
+    }
+
+    /// Wishlist names must be unique, or the request sheet's answer depends on
+    /// array order.
+    @MainActor
+    func testWishlistNamesAreUnique() {
+        let names = SchemeRegistry.wishlist.map(\.name)
+        XCTAssertEqual(Set(names).count, names.count)
+    }
+
+    // MARK: Aliases (0065)
+
+    /// The bug aliases were added for: before them, searching the most likely
+    /// query a new user types returned nothing at all.
+    @MainActor
+    func testSearchingTwitterFindsX() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      terms: { [$0.name] + $0.aliases },
+                                      query: "Twitter")
+        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+    }
+
+    /// An alias hit ranks like a name hit, or X lands under everything that
+    /// merely contains those letters.
+    @MainActor
+    func testAliasPrefixRanksLikeANamePrefix() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      terms: { [$0.name] + $0.aliases },
+                                      query: "twit")
+        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+    }
+
+    /// The split that keeps the letter rail honest: aliases reach searching and
+    /// never reach browsing, so X stays under X and never appears under T.
+    @MainActor
+    func testAliasesDoNotAffectBrowsingOrder() {
+        let browse = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                        terms: { [$0.name] + $0.aliases },
+                                        query: "")
+        let sectionOf = { (app: String) -> String? in
+            browse.first { $0.rows.contains { $0.name == app } }?.title
+        }
+        XCTAssertEqual(sectionOf("X"), "X")
+        XCTAssertNil(browse.first { $0.title == "T" }?.rows.first { $0.name == "X" })
+    }
+
+    /// The row shows which alias answered, so "I searched Twitter and got X"
+    /// reads as understanding rather than a mistake.
+    @MainActor
+    func testMatchedAliasIsReportedOnlyWhenTheNameDidNotMatch() {
+        XCTAssertEqual(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: "twit"),
+                       "Twitter")
+        XCTAssertNil(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: "x"))
+        XCTAssertNil(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: ""))
+    }
+
+    /// An alias that is *another* app's name would send a request for that app
+    /// to the wrong answer, and put the wrong row under the search.
+    ///
+    /// Scoped to other entries on purpose. An alias that normalises to its own
+    /// entry's name is fine and often useful, because `AppNameMatch` strips
+    /// punctuation and spaces while `AppSearch` does not: "Whats App" collapses
+    /// to WhatsApp here, and is still the only reason searching with the space
+    /// finds anything.
+    @MainActor
+    func testNoAliasIsAnotherAppsName() {
+        for entry in SchemeRegistry.known {
+            let others = Set(SchemeRegistry.known
+                .filter { $0.name != entry.name }
+                .map { AppNameMatch.normalize($0.name) })
+            for alias in entry.aliases {
+                XCTAssertFalse(others.contains(AppNameMatch.normalize(alias)),
+                               "\(entry.name)'s alias \"\(alias)\" is another app's name")
+            }
+        }
+    }
+
+    /// The same rule across the two lists: a wishlist alias must not name a
+    /// shipped app, or a request for the shipped one would be told to wait.
+    @MainActor
+    func testNoWishlistAliasIsAShippedAppsName() {
+        let shipped = Set(SchemeRegistry.known.map { AppNameMatch.normalize($0.name) })
+        for wish in SchemeRegistry.wishlist {
+            for alias in wish.aliases {
+                XCTAssertFalse(shipped.contains(AppNameMatch.normalize(alias)),
+                               "wishlist \(wish.name)'s alias \"\(alias)\" is a shipped app")
+            }
         }
     }
 }

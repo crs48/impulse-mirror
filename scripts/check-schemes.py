@@ -63,12 +63,16 @@ from pathlib import Path
 
 REGISTRY = Path(__file__).resolve().parent.parent / "AttentionMirror/Core/SchemeRegistry.swift"
 
+# `aliases:` is optional and trails `category:`, so the entry pattern stops at
+# the category and does not anchor on the closing paren (0065).
 ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
-    r'symbol: "[^"]*", category: \.(\w+)\)'
+    r'symbol: "[^"]*", category: \.(\w+)'
 )
-# Wishlist lines look like:  //   Max                        tried: hbomax://
-WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
+# The wishlist became data in 0065; it used to be a comment block, and this
+# regex used to parse that. Same shape of coupling, one fewer format to keep in
+# step with the compiler.
+WANTED_RE = re.compile(r'Wish\(name: "([^"]+)", tried: "([^"]*)"')
 
 
 def read_catalog(source: str):
@@ -88,7 +92,7 @@ def read_catalog(source: str):
         sys.exit(f"parsed only {len(verified)} entries from SchemeRegistry.swift — "
                  f"the Entry format has probably changed and ENTRY_RE with it")
     if not wanted:
-        sys.exit("parsed no wishlist entries — the comment format has probably "
+        sys.exit("parsed no wishlist entries — the Wish format has probably "
                  "changed and WANTED_RE with it (if the wishlist is genuinely "
                  "empty, delete this check)")
 

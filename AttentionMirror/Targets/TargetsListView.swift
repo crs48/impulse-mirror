@@ -41,6 +41,12 @@ struct TargetsListView: View {
     @State private var entitlement = EntitlementState.shared
     @State private var showPaywall = false
 
+    /// 0065 — a requested app that has since joined the catalog, and the setup
+    /// card its row routes into. Resolved once per foreground rather than being
+    /// recomputed in `body`: it reads UserDefaults, and `body` runs constantly.
+    @State private var arrival: (requested: String, entry: SchemeRegistry.Entry)?
+    @State private var setupTarget: Target?
+
     /// Today's counted reaches, fetched manually (0060). NOT an `@Query`:
     /// the pushed MirrorView queries `Reach`, and a same-model `@Query` in
     /// parent and pushed child hangs the app — so the home reads the store
@@ -96,6 +102,26 @@ struct TargetsListView: View {
             }
             // 0061 — the ask, only ever opened by a tap on the invitation.
             .sheet(isPresented: $showPaywall) { PaywallView() }
+            // 0065 — setup for an app whose arrival notice was just tapped.
+            .sheet(item: $setupTarget) { target in
+                NavigationStack {
+                    AppSetupView(target: target,
+                                 onDone: { setupTarget = nil },
+                                 onUntrack: {
+                                     target.isTracked = false
+                                     Target.pruneResidue(for: target.id)
+                                     ctx.saveRecordingFailure()
+                                     setupTarget = nil
+                                 })
+                        .navigationTitle("Set up \(target.displayName)")
+                        .inlineNavigationTitle()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { setupTarget = nil }
+                            }
+                        }
+                }
+            }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
@@ -138,6 +164,8 @@ struct TargetsListView: View {
             }
             .task {
                 refreshToday()
+                // 0065 — did an app somebody asked for arrive in this build?
+                arrival = AppArrival.next()
                 // 0061 — ask StoreKit once per launch, so the home knows whether
                 // to stand the invitation where a review would be.
                 await entitlement.refresh()
@@ -228,8 +256,39 @@ struct TargetsListView: View {
             showInvite: entitlement.isSubscribed == false,
             onInvite: { showPaywall = true },
             onPause: { showPauseSheet = true },
+            arrival: arrival,
+            onArrival: { requested, entry in
+                // Acknowledge first, unconditionally. The app is in the catalog
+                // now, so the request has been answered whether or not they set
+                // it up today — leaving the name latched would mean the row
+                // returned on every launch until they did.
+                AppArrival.acknowledge(requested)
+                arrival = nil
+                trackAndSetUp(entry)
+            },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0)) })
+    }
+
+    /// Create (or re-track) the target for a newly-arrived requested app and
+    /// route into its setup card — the same landing the catalog's own rows use,
+    /// because a mirror that is tracked but never set up has no automation and
+    /// therefore never fires.
+    private func trackAndSetUp(_ entry: SchemeRegistry.Entry) {
+        let scheme = SchemeRegistry.normalize(entry.scheme)
+        if let existing = targets.first(where: { $0.urlScheme == scheme }) {
+            existing.isTracked = true
+            ctx.saveRecordingFailure()
+            setupTarget = existing
+            return
+        }
+        let target = Target(displayName: entry.name,
+                            urlScheme: scheme,
+                            sfSymbol: entry.symbol,
+                            sortOrder: targets.count)
+        ctx.insert(target)
+        ctx.saveRecordingFailure()
+        setupTarget = target
     }
 
     private func countLabel(for target: Target) -> String {
@@ -291,6 +350,11 @@ struct HomeScroll: View {
     var showInvite: Bool = false
     var onInvite: () -> Void = {}
     var onPause: () -> Void = {}
+    /// 0065 — an app this device asked for that has since joined the catalog.
+    /// The confirmation promised "we will let you know on the home screen", and
+    /// this is that promise being kept.
+    var arrival: (requested: String, entry: SchemeRegistry.Entry)?
+    var onArrival: (String, SchemeRegistry.Entry) -> Void = { _, _ in }
     let rows: [Row]
 
     var body: some View {
@@ -341,6 +405,19 @@ struct HomeScroll: View {
                 .padding(.top, Tokens.Space.xl)
 
                 Card {
+                    // 0065 — the arrival notice, first in the card because it
+                    // is the only news here. A row rather than a banner above
+                    // the page: that slot belongs to PausedBanner, and a second
+                    // banner stacked on it is furniture. It lands where mirrors
+                    // already live and taps straight into setup, which is the
+                    // thing the requester actually wanted.
+                    if let arrival {
+                        Button { onArrival(arrival.requested, arrival.entry) } label: {
+                            AppRow(name: arrival.entry.name, detail: "New")
+                        }
+                        .buttonStyle(.plain)
+                        if !rows.isEmpty { CardDivider(inset: Tokens.rowDividerInset) }
+                    }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: row.id) {
                             AppRow(name: row.name, detail: row.count)
