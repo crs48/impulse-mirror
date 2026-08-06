@@ -27,8 +27,30 @@ const schema = z.object({
   // usage are scoped and legible rather than mixed into whatever else the
   // account does. A uuid; `GET /api/v1/workspaces` lists them (see README).
   OPENROUTER_WORKSPACE_ID: z.string().uuid().optional(),
-  APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production"]),
+  // 0061 — `LocalTesting` makes `SignedDataVerifier` SKIP signature
+  // verification, because StoreKit Test signs with a per-machine certificate
+  // rather than Apple's chain. That is Apple's own sanctioned mechanism for
+  // local testing, and it is nonetheless a **verification bypass**: a desk in
+  // this mode accepts any well-formed JWS claiming the right product id.
+  //
+  // Treated exactly like `PILOT_MODE`, therefore. It appears in the boot line,
+  // it appears in the daily summary, `server-ci` asserts no deployed
+  // configuration sets it, and `loadEnv` refuses it outright when
+  // `NODE_ENV=production` — the one case where a boot failure is the right
+  // answer, because a production desk that cannot verify Apple is worse than no
+  // desk at all.
+  //
+  // What it does NOT relax: the product id and expiry checks in `issueKey`. Only
+  // the signature is skipped, which is what makes the harness a test of the real
+  // gate rather than of a stub standing where the gate should be.
+  APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production", "LocalTesting"]),
   BUNDLE_ID: z.string().min(1),
+  // The app's numeric App Store id (App Store Connect → App Information →
+  // "Apple ID"). Optional here and **required below when the environment is
+  // Production**, because that is the only environment Apple's library demands
+  // it in — and it demands it at construction, so the failure is a desk that
+  // does not boot rather than a request that does not verify (0061).
+  APP_APPLE_ID: z.coerce.number().int().positive().optional(),
   PRODUCT_ID: z.string().min(1),
   REVIEW_MODEL: z.string().min(1),
   // 0056 — models to try after `REVIEW_MODEL`, in order, comma-separated. The
@@ -54,13 +76,20 @@ const schema = z.object({
 
   // 0053 — pilot mode: the payment-free grant at POST /v1/pilot-key.
   //
-  // Default ON, which is the opposite of what 0053 first proposed, for one
-  // concrete reason: there is no paywall to bypass. The app contains no StoreKit
-  // code, so `/v1/key` has never issued anything and defaulting off would only
-  // mean the route 404s until someone opens the Railway dashboard. Flip it with
-  // `PILOT_MODE=false` the day a purchase flow exists — that is one variable, no
-  // deploy of new code.
-  PILOT_MODE: envBool(true),
+  // **Default flipped to OFF by 0061**, which is the day 0053 named: "flip it
+  // with `PILOT_MODE=false` the day a purchase flow exists". It exists. The
+  // reason the default was ON no longer holds either — it was "there is no
+  // paywall to bypass", and now there is one, which makes an unauthenticated
+  // route minting the same key beside the paid one exactly the revenue hole the
+  // gate was built to prevent.
+  //
+  // **Operational note, and it matters for one renewal cycle.** Installs already
+  // in the pilot renew weekly against this route. Turning it off strands them
+  // for a week rather than forever — they hold a ten-day key — but the intended
+  // sequence is to set `PILOT_MODE=true` explicitly in the Railway variables for
+  // one more cycle, watch `pilotRenewalsToday` in the daily summary fall to
+  // zero, and then remove the variable and let this default take over.
+  PILOT_MODE: envBool(false),
   // Optional, and enforced when present. Not required-when-on, deliberately:
   // `loadEnv` throwing takes the WHOLE desk down (healthz, /v1/key, the corpus),
   // so a missing pilot secret must not be a boot failure. Absent, the route's
@@ -101,6 +130,28 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment:\n${issues}`);
+  }
+  // 0061 — the one thing worth refusing to boot over. Everything else in this
+  // file fails soft on purpose (a missing pilot token must not take down
+  // `/healthz`), but a desk that has been told not to check Apple's signature
+  // and is also in production is a desk that will hand a capped key to anybody
+  // who can shape a JSON object. There is no degraded mode worth keeping there.
+  if (parsed.data.APPLE_ENVIRONMENT === "LocalTesting"
+      && source.NODE_ENV === "production") {
+    throw new Error(
+      "Invalid environment:\n  APPLE_ENVIRONMENT: LocalTesting skips Apple "
+      + "signature verification and must never be set in production",
+    );
+  }
+  // 0061 — say it here, in this file's own vocabulary, rather than letting
+  // `new SignedDataVerifier` throw "appAppleId is required when the environment
+  // is Production" from inside a dependency during module initialisation. Same
+  // outcome, a message an operator can act on.
+  if (parsed.data.APPLE_ENVIRONMENT === "Production" && parsed.data.APP_APPLE_ID == null) {
+    throw new Error(
+      "Invalid environment:\n  APP_APPLE_ID: required when "
+      + "APPLE_ENVIRONMENT=Production (App Store Connect → App Information → Apple ID)",
+    );
   }
   return parsed.data;
 }

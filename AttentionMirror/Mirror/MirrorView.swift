@@ -29,10 +29,8 @@ struct MirrorView: View {
     /// ended in a confirmed open. Split today vs all time so a single day reads in
     /// context of the whole history.
     private var reachesAllTime: Int { reaches.count }
-    private var reachesToday: Int {
-        let dayStart = Calendar.current.startOfDay(for: Date())
-        return reaches.filter { $0.at >= dayStart }.count
-    }
+    private var todaysReaches: [Reach] { MirrorStats.today(reaches) }
+    private var reachesToday: Int { todaysReaches.count }
 
 
     // MARK: trend (are you reaching more or less lately?)
@@ -67,14 +65,16 @@ struct MirrorView: View {
         }
     }
 
-    /// The trend caption, written as a sentence in the same voice as the headline. States
-    /// both totals so the claim is checkable against the bars, and refuses to compute a
-    /// percentage until there's a full week to compare against.
+    /// The trend caption, written as a sentence in the same voice as the headline.
+    /// With a full prior week it states both totals, so the claim is checkable
+    /// against the bars; younger histories get the week's count alone.
     private var trendNote: String {
         let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
         let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
-            return "You tried to open \(app) \(times(now)) this week. Not enough history yet to compare it with the week before."
+            // Too little history to compare: the count stands alone, no
+            // apology about what the app can't say yet.
+            return "You tried to open \(app) \(times(now)) this week."
         }
         let delta = now - before
         guard delta != 0 else {
@@ -98,6 +98,9 @@ struct MirrorView: View {
         var id: Int { hour }
     }
 
+    /// The hourly shape of every counted reach, all time (decision 2026-08-04,
+    /// on review: the trigger window is a trait, not a trend, so the whole
+    /// history gets a vote and the chart carries no span label).
     private var byHour: [HourPoint] {
         MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
@@ -170,10 +173,10 @@ struct MirrorView: View {
 
     /// The mirror on the design system (0060): paper ground, raised cards,
     /// SectionLabel anchors (the List-header hack this page used to need is
-    /// gone with the List). Chart idiom, decided here: Swift Charts stays for
-    /// the mirror's aggregates (14 days of bars, the 24h line); the DotPlot is
-    /// the home screen's today-only mark. Two idioms, one boundary, history
-    /// vs today, rather than two idioms on one screen.
+    /// gone with the List). Chart idiom: Swift Charts for the mirror's
+    /// aggregates (14 days of bars, the 24h line); the DotPlot for today,
+    /// here as on the home. Two idioms, one boundary — history vs today —
+    /// and the boundary holds on both screens.
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -182,13 +185,23 @@ struct MirrorView: View {
                 StatHeadline(todayHeadline)
                     .padding(.top, Tokens.Space.s)
 
+                // Today's reaches for this app as countable dots — the same mark
+                // the home uses, sitting bare on the paper above the carded
+                // history, so the headline's number is literally countable.
+                if !todaysReaches.isEmpty {
+                    DotPlot(hourly: MirrorStats.byHour(todaysReaches))
+                        .padding(.top, Tokens.Space.l)
+                }
+
                 if !reaches.isEmpty {
+                    // The same anchor treatment as the sections below, so the
+                    // page reads how often / when / why in one voice. "Each
+                    // day" carries what a bar is; the axis dates carry the
+                    // span; no caption inside the card.
+                    SectionLabel("How often you reach for \(target.displayName) each day", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                            Text("Last 14 days")
-                                .font(.amCaption)
-                                .foregroundStyle(Tokens.textSecondary)
-
                             // The two compared weeks are shaded differently, so the
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
@@ -220,7 +233,7 @@ struct MirrorView: View {
                         }
                         .padding(Tokens.Space.m)
                     }
-                    .padding(.top, Tokens.Space.l)
+                    .padding(.top, 12)
 
                     // The trigger window: a line, not bars, so the shape of the day
                     // is what you see.

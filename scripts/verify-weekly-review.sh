@@ -33,125 +33,30 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
-PGBIN="${PGBIN:-$(brew --prefix postgresql@14 2>/dev/null)/bin}"
-[ -x "$PGBIN/initdb" ] || PGBIN="$(dirname "$(command -v initdb)")"
-PGPORT="${PGPORT:-55434}"
-DESK_PORT="${DESK_PORT:-4544}"
-FAKE_PORT="${FAKE_PORT:-4545}"
-DATA="${TMPDIR:-/tmp}/am-weekly-verify-$$"
-SOCK="${TMPDIR:-/tmp}"
-LOGS="${TMPDIR:-/tmp}/am-weekly-logs-$$"
-SIM_NAME="${SIM_NAME:-iPhone 17}"
+# 0061 — the throwaway Postgres, the fake provider and the real desk moved to
+# scripts/lib/harness.sh when verify-paid-loop.sh needed the same three. Nothing
+# below changed: the assertions, the launch arguments and the passes are the
+# ones 0056 wrote.
+LOGS="${LOGS:-${TMPDIR:-/tmp}/am-weekly-logs-$$}"
+. scripts/lib/harness.sh
+
 PILOT_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
-
-mkdir -p "$LOGS"
-
-fail() { echo "  ✗ $1"; exit 1; }
-pass() { echo "  ✓ $1"; }
-
-# Kill whatever holds a port, and wait for it to actually let go.
-#
-# By PID is not enough: `npx tsx` spawns a grandchild, so killing the subshell
-# leaves the server listening. A previous run's orphan then answers this run's
-# requests — which is how the first version of this script reported three mints
-# on a clean install and sent me looking for a bug in the app.
-free_port() {
-	local port="$1"
-	for _ in $(seq 1 20); do
-		local pids
-		pids="$(lsof -ti tcp:"$port" 2>/dev/null || true)"
-		[ -z "$pids" ] && return 0
-		echo "$pids" | xargs kill -9 2>/dev/null || true
-		sleep 0.3
-	done
-	fail "port $port is still held after 6s"
-}
-
-cleanup() {
-	free_port "$DESK_PORT" >/dev/null 2>&1 || true
-	free_port "$FAKE_PORT" >/dev/null 2>&1 || true
-	"$PGBIN/pg_ctl" -D "$DATA" stop -m immediate >/dev/null 2>&1 || true
-	rm -rf "$DATA"
-	echo "  logs kept at $LOGS"
-}
-trap cleanup EXIT
 
 # ---------------------------------------------------------------- infrastructure
 
-echo "▸ starting a throwaway cluster on :$PGPORT"
-"$PGBIN/initdb" -D "$DATA" -U postgres >/dev/null
-"$PGBIN/pg_ctl" -D "$DATA" -o "-p $PGPORT -k $SOCK -c listen_addresses=''" \
-	-l "$DATA/server.log" start >/dev/null
-for _ in $(seq 1 30); do
-	"$PGBIN/pg_isready" -p "$PGPORT" -h "$SOCK" >/dev/null 2>&1 && break
-	sleep 0.5
-done
-"$PGBIN/psql" -p "$PGPORT" -h "$SOCK" -U postgres -q -c "CREATE DATABASE weekly_verify;"
-export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/weekly_verify?host=$SOCK"
-PSQL="$PGBIN/psql -p $PGPORT -h $SOCK -U postgres -d weekly_verify -t -A -v ON_ERROR_STOP=1"
-
-echo "▸ applying migrations with the real start-command step"
-(cd server && pnpm migrate >/dev/null)
-
-echo "▸ clearing the ports"
-free_port "$DESK_PORT"
-free_port "$FAKE_PORT"
-
-echo "▸ starting the fake provider on :$FAKE_PORT"
-(cd server && PORT="$FAKE_PORT" npx tsx test/fake-openrouter.ts >"$LOGS/fake.log" 2>&1) &
-for _ in $(seq 1 40); do
-	curl -fsS "http://localhost:$FAKE_PORT/__control/state" >/dev/null 2>&1 && break
-	sleep 0.5
-done
-curl -fsS "http://localhost:$FAKE_PORT/__control/state" >/dev/null \
-	|| fail "the fake provider never started — see $LOGS/fake.log"
+harness_start_postgres
+harness_start_fake_provider
 
 echo "▸ starting the desk on :$DESK_PORT"
-start_desk() {
-	local pilot_mode="$1"
-	free_port "$DESK_PORT"
-	(cd server && \
-		PORT="$DESK_PORT" \
-		PILOT_MODE="$pilot_mode" \
-		DATABASE_URL="$DATABASE_URL" \
-		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
-		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
-		APPLE_ENVIRONMENT=Sandbox \
-		BUNDLE_ID=app.attentionmirror.app \
-		PRODUCT_ID=app.attentionmirror.app.pro.monthly \
-		REVIEW_MODEL=fake/model \
-		INTERNAL_TOKEN=verify-internal \
-		npx tsx src/index.ts >>"$LOGS/desk.log" 2>&1) &
-	for _ in $(seq 1 40); do
-		curl -fsS "http://localhost:$DESK_PORT/healthz" >/dev/null 2>&1 && return 0
-		sleep 0.5
-	done
-	fail "the desk never became healthy — see $LOGS/desk.log"
-}
+start_desk() { harness_start_desk --pilot-mode "$1"; }
 start_desk true
 pass "desk healthy on :$DESK_PORT"
 
 # ---------------------------------------------------------------- the app
 
-echo "▸ booting the Simulator"
-# Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
-# not necessarily have the model this was written against, and the harness is
-# device-agnostic — it drives launch arguments and reads the app container.
-SIM_UDID="$(xcrun simctl list devices available --json | python3 -c "
-import json,sys
-devices=[x for v in json.load(sys.stdin)['devices'].values() for x in v]
-preferred=[x for x in devices if '$SIM_NAME' in x['name']]
-iphones=[x for x in devices if 'iPhone' in x['name']]
-chosen=(preferred or iphones)
-if not chosen:
-    sys.exit('no available iPhone simulator')
-print(chosen[0]['udid'])")"
-[ -n "$SIM_UDID" ] || fail "no available iPhone simulator"
-xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
+harness_boot_simulator
 
 echo "▸ building the app"
-DERIVED="$LOGS/dd"
 xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
 	CODE_SIGNING_ALLOWED=NO build >"$LOGS/build.log" 2>&1 \
@@ -191,6 +96,23 @@ else:
 PY
 }
 
+# The newest week on disk (0063), so an assertion can pair a stored review with
+# the receipt that reported it. Counting reviews would not do: the app container
+# survives between runs of this script while the throwaway Postgres does not, so
+# "reviews on disk" accumulates and "receipts at the desk" starts empty.
+stored_week() {
+	local container
+	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+	local dir="$container/Library/Application Support/WeeklyReviews"
+	[ -d "$dir" ] || { echo ""; return; }
+	python3 - "$dir" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+files = sorted(f for f in os.listdir(d) if f.endswith(".json"))
+print(json.load(open(os.path.join(d, files[-1])))["weekEnding"] if files else "")
+PY
+}
+
 outbox_state() {
 	local container plist
 	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
@@ -226,6 +148,57 @@ ROWS="$($PSQL -c "select count(*) from entitlements where original_transaction_i
 AUDITS="$($PSQL -c "select count(*) from audit_events where kind = 'issued'")"
 [ "$AUDITS" = "1" ] || fail "expected one 'issued' audit event, got $AUDITS"
 pass "the ledger has one pilot row and one issued event"
+
+# 0063 — the finish ping. Everything above proves the device *tried*; this is
+# the first assertion in the harness that the desk learns it SUCCEEDED, which is
+# the whole gap the delivery ledger exists to close.
+#
+# Asserted by PAIRING a stored review to its receipt, not by counting either.
+# Two things make a count wrong, and both were discovered the hard way:
+#   - the backfill settles up to `backfillCloses` closes per run, and how many
+#     clear the evidence floor depends on the demo seed and the day (1 locally,
+#     4 on a CI runner — the mechanism working, not a bug);
+#   - the app container survives between runs of this script while the throwaway
+#     Postgres does not, so reviews on disk accumulate and receipts start empty.
+# What is invariant is that the week just written was reported.
+STORED_WEEK="$(stored_week)"
+[ -n "$STORED_WEEK" ] || fail "no stored review to pair a receipt with"
+REPORTED="$($PSQL -c "select outcome from review_receipts where week = '$STORED_WEEK'")"
+[ "$REPORTED" = "produced" ] \
+	|| fail "the week on disk ($STORED_WEEK) was reported as '${REPORTED:-nothing}'"
+pass "the week just written was reported to the desk as produced"
+
+# Every receipt must be keyed on something that can join `entitlements`, or the
+# sweep can never attribute it to a subscriber.
+STRAY="$($PSQL -c "select count(*) from review_receipts where original_transaction_id not like 'pilot:%'")"
+[ "$STRAY" = "0" ] || fail "$STRAY receipt(s) are keyed on an id that cannot join the ledger"
+RECEIPT_ID="$($PSQL -c "select original_transaction_id from review_receipts limit 1")"
+pass "the receipts are keyed on the pilot's ledger id"
+
+# A lost week must be visible AT THE DESK, with its reason — the assertion the
+# whole exploration is for. Driven by curl rather than by the app: making a real
+# generation fail requires killing the key path, and the desk refuses pilot
+# receipts once `PILOT_MODE` is off (see pass 4), so the two cannot be staged in
+# one run. This exercises the same route the app just used, against the real
+# ledger and the real CHECK constraints.
+APP_PILOT_ID="${RECEIPT_ID#pilot:}"
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-01-04\",\"outcome\":\"failed\",\"errorCode\":\"upstream_429\"}")"
+[ "$CODE" = "202" ] || fail "a failed receipt was refused with $CODE"
+FAILED_ROW="$($PSQL -c "select outcome || ':' || error_code from review_receipts where week = '2026-01-04'")"
+[ "$FAILED_ROW" = "failed:upstream_429" ] \
+	|| fail "expected failed:upstream_429 at the desk, got '$FAILED_ROW'"
+pass "a lost week is visible per-subscriber at the desk, with its reason"
+
+# ...and the vocabulary is closed in the DATABASE, not only in zod. This is the
+# assertion that a client bug (or a forged request) cannot widen `error_code`
+# into free text carrying somebody's reflection.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-01-11\",\"outcome\":\"failed\",\"errorCode\":\"I opened Instagram because I was bored\"}")"
+[ "$CODE" = "400" ] || fail "the desk accepted free text as an error code ($CODE)"
+pass "free text is refused as an error code"
 
 # ---------------------------------------------------------------- 3
 
@@ -269,6 +242,18 @@ WRITER="$(stored_writer)"
 [ "$WRITER" != "template" ] || fail "a template week was written — the floor is back"
 pass "no template week was written (newest on disk: '${WRITER:-none}')"
 
+# 0063 — the pilot's receipt route dies with the pilot, exactly like its key
+# route. This is why the failed-week receipt is driven by curl in pass 1 rather
+# than by the app here: `PILOT_MODE` is off for this pass, so a pilot install
+# can no longer report — which is the designed behaviour, and the flip side of
+# the 404 asserted below. A paid install is unaffected; its credential is the
+# JWS, which this flag does not gate.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
+	-H 'content-type: application/json' \
+	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-02-01\",\"outcome\":\"produced\"}")"
+[ "$CODE" = "403" ] || fail "a pilot receipt was accepted with PILOT_MODE off ($CODE)"
+pass "pilot receipts stop when the pilot does"
+
 # ---------------------------------------------------------------- 5
 
 echo "▸ pass 4 — PILOT_MODE=false answers 404 rather than refusing"
@@ -295,13 +280,16 @@ else
 	echo "  ! no stored reviews to inspect"
 fi
 
-echo "▸ the desk log carries the pilot id and nothing else"
-for forbidden in "sk-test-" "sk-fake-management" "verify-internal" "reflection" "headline"; do
-	if grep -qi -- "$forbidden" "$LOGS/desk.log"; then
-		fail "the desk log contains '$forbidden'"
-	fi
-done
-pass "no key, no token, no digest, no review content in the desk log"
+# ---------------------------------------------------------------- 7
+
+# 0063 — the sweep, against the real SQL. `desk.test.ts` proves the bucketing
+# with a fake ledger, and a fake ledger necessarily reimplements the query it
+# stands in for; this is the only place the correlated subquery and the date
+# arithmetic actually run. Last, because it seeds rows of its own.
+(cd server && npx tsx test/delivery-sweep-pg.ts) \
+	|| fail "the delivery sweep did not bucket correctly against real SQL"
+
+harness_assert_desk_log_clean
 
 echo
 echo "✓ the weekly review loop holds end to end"

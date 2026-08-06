@@ -24,17 +24,17 @@ struct SettingsView: View {
                 Section {
                     NavigationLink {
                         TrackedAppsView()
-                    } label: { Label("Apps you track", systemImage: "square.grid.2x2") }
+                    } label: { Label("Apps", systemImage: "square.grid.2x2") }
                     NavigationLink {
                         TrackedSitesView()
-                    } label: { Label("Sites you track", systemImage: "globe") }
+                    } label: { Label("Sites", systemImage: "globe") }
                     NavigationLink {
                         SafariSetupView()
                     } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
                 } header: {
-                    Text("Tracking")
+                    Text("Mirrors")
                 } footer: {
-                    Text("Choose which apps and websites prompt a reflection. Untracking keeps your history.")
+                    Text("A mirror asks why you are reaching, then shows you the pattern. Removing one keeps its history.")
                 }
 
                 // 0035 — pause interceptions globally; same presets as the home toolbar.

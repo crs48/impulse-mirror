@@ -32,7 +32,7 @@ final class DesignSystemTests: XCTestCase {
                        "No reaches today.")
     }
 
-    /// Reaches outside the shown window fold into the edge columns, so the
+    /// Reaches outside the shown window render in the muted gutters, so the
     /// plot never under-counts the day it summarizes.
     func testDotPlotSummaryCountsOutOfWindowReaches() {
         var hourly = Array(repeating: 0, count: 24)

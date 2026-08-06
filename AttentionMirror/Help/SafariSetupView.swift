@@ -36,7 +36,7 @@ struct SafariSetupView: View {
             } header: {
                 Text("Turn it on once")
             } footer: {
-                Text("Attention Mirror only acts on sites you track, and nothing about your browsing ever leaves this device.")
+                Text("Attention Mirror only acts on sites you have a mirror for, and nothing about your browsing ever leaves this device.")
             }
 
             Section {
