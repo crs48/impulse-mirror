@@ -19,13 +19,71 @@ official `@apple/app-store-server-library` (offline).
 
 | Route | Purpose |
 |---|---|
-| `POST /v1/key` | JWS in → verify → rotate any prior key → mint capped weekly key → `{ key, model }` |
+| `POST /v1/key` | JWS in → verify → mint a capped ten-day key → `{ key, model, models, expiresAt }`. Refuses a re-issue inside seven days (429) |
 | `POST /v1/contribute` | The anonymous weekly research tally (schema 2: app × hour × reaches); strict zod, rate-limited, k-anonymity publish gate in SQL |
+| `POST /v1/receipt` | **The finish ping (0063).** Same credential as `/v1/key` (JWS, or pilot uuid) + `{ week, outcome, errorCode? }` → one row in `review_receipts`. Idempotent on `(id, week)`; 202 |
 | `POST /v1/rotate` | Alias of `/v1/key` (issuance always rotates) |
 | `POST /v1/pilot-key` | **Temporary (0053).** Pilot uuid in → mint the same capped key, no purchase. 404 when `PILOT_MODE` is off |
 | `GET /v1/config` | `{ model, promptVersion }` — model/prompt swap with no App Store release |
 | `GET /healthz` | DB ping; 503 if Postgres is unreachable |
+| `POST /v1/apple-notifications` | App Store Server Notifications V2. Signature-verified; `EXPIRED` / `REFUND` / `REVOKE` / `GRACE_PERIOD_EXPIRED` delete the key at once |
 | `POST /internal/prune` | Delete keys for lapsed subscriptions (needs `x-internal-token`) |
+
+## The paid route (0061)
+
+`/v1/key` was written in 0044 and called by nobody until 0061: the app had no
+StoreKit, so it had never issued a key. Four policies 0056 taught the *pilot*
+route had therefore never reached it, and all four are now shared:
+
+| Property | Both routes |
+|---|---|
+| Key life | ten days, `expires_at` sent to OpenRouter — provider-enforced, so it holds even if this desk and its cron are down |
+| Re-issue rule | refuses inside seven days → `429 already_issued_this_week` |
+| Prior key on renewal | **kept**, ages out inside the three-day overlap |
+| Grant shape | `{ key, model, models, expiresAt }` |
+
+Two expiries live in the same row and mean different things — `entitlements.expires_at`
+is the **subscription's** (what `pruneLapsed` reconciles against); the key's own
+ten days are the credential's. Conflating them prunes every healthy subscriber a
+week after issuance.
+
+### `APP_APPLE_ID` — required in Production
+
+Apple's `SignedDataVerifier` throws *from its constructor* without an
+`appAppleId` when the environment is `Production`, and `index.ts` constructs it
+at import time. Without this variable a production desk does not fail a request
+— it **fails to boot**. `loadEnv` now says so by name. Find it in App Store
+Connect → App Information → "Apple ID".
+
+### `APPLE_ENVIRONMENT=LocalTesting` — the harness's mode, and only that
+
+Makes `SignedDataVerifier` skip the signature so `scripts/verify-paid-loop.sh`
+can hand the real `issueKey` a proof it minted itself. It is a verification
+bypass and is held to four things:
+
+1. `loadEnv` **refuses to boot** with it under `NODE_ENV=production`
+2. `server-ci` greps `.env.example` and `railway.json` for it
+3. it appears in the boot line (`appleSignatureVerification: false`), in a
+   standalone warning, and in the daily summary
+4. Apple's library still requires the payload to declare
+   `environment: "LocalTesting"` — so a harness proof is **refused** by a Sandbox
+   or Production desk, which `test/apple-certs.test.ts` pins in both directions
+
+The product-id and expiry checks are untouched. Only the signature is relaxed,
+which is what makes the harness a test of the real gate.
+
+### App Store Server Notifications V2
+
+Configure the URL per environment in App Store Connect → your app → App
+Information → App Store Server Notifications, pointing at
+`POST /v1/apple-notifications`. Prove it without a purchase using the App Store
+Server API's `requestTestNotification()` and then `getTestNotificationStatus(token)`
+— a `TEST` notification carries no transaction, so the handler verifies it,
+logs it, and acts on nothing.
+
+Why it is worth the endpoint: without it a cancellation reaches the desk only
+through the daily prune's seven-day grace, against a key that lives ten days
+regardless — **up to ~17 days** of generation after cancelling.
 
 ## Pilot mode (0053) — delete this section when the pilot ends
 
@@ -59,7 +117,7 @@ curl -X POST https://attention-mirror-production.up.railway.app/v1/pilot-key \
 
 | Variable | Default | Notes |
 |---|---|---|
-| `PILOT_MODE` | **`true`** | String-aware: `0/false/no/off` are false. Defaults on because there is no paywall to bypass yet — the app has no StoreKit code, so defaulting off would only mean the route 404s until someone opened the dashboard |
+| `PILOT_MODE` | **`false` since 0061** | String-aware: `0/false/no/off` are false. The default flipped the day a purchase flow existed, which is the condition 0053 set. **Set `PILOT_MODE=true` explicitly for one more renewal cycle** so installs already in the pilot are not stranded; watch `pilotRenewalsToday` in the daily summary reach zero, then remove the variable |
 | `PILOT_TOKEN` | unset | Optional, min 16 chars, enforced **only when set**. Not required-when-on deliberately: `loadEnv` throwing takes down `/healthz`, `/v1/key`, and the corpus route too, and a pilot secret is not worth the whole desk |
 | `PILOT_DAILY_CAP` | `300` | Pilot keys mintable per day **across all callers**. In-process, so it resets on redeploy. Raised from 50 for weekly rotation: honest traffic is now ~`installs / 7` per day, and 50 would start refusing real users at ~350 installs |
 | `REVIEW_MODEL_FALLBACKS` | unset | Comma-separated models to try after `REVIEW_MODEL`, in order. The grant carries the whole list; the app walks it before declaring a week lost, so a retired model id costs one renewal cycle instead of an App Store review |
