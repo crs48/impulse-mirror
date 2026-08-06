@@ -107,21 +107,6 @@ PYJWS
 )"
 [ -n "$JWS" ] || fail "could not mint a LocalTesting proof"
 
-run_app() {
-	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
-	xcrun simctl install "$SIM_UDID" "$APP" >/dev/null
-	xcrun simctl launch --console-pty "$SIM_UDID" "$BUNDLE_ID" \
-		-previewEntitledReview \
-		-entitlementJWS "$JWS" \
-		-deskBaseURL "http://localhost:$DESK_PORT" \
-		-openRouterBaseURL "http://localhost:$FAKE_PORT/api/v1" \
-		>"$LOGS/app-$1.log" 2>&1 &
-	local pid=$!
-	sleep 25
-	kill "$pid" 2>/dev/null || true
-	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
-}
-
 stored_writer() {
 	local container
 	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
@@ -134,6 +119,54 @@ files = sorted(f for f in os.listdir(d) if f.endswith(".json"))
 print("" if not files else json.load(open(os.path.join(d, files[-1])))["writer"])
 PYW
 }
+
+# Launch, then wait for the OUTCOME rather than for a fixed number of seconds.
+#
+# A `sleep 25` is what the pilot harness uses and it is what failed this one on
+# CI: the runner is several times slower than a laptop, the desk issued the key
+# at 02:49:04, and the container was inspected at 02:49:06 — two seconds after
+# the mint and well before the generation finished. The harness reported "no
+# review was written" for a loop that was working.
+#
+# Polling the artifact fixes both directions at once: it returns as soon as the
+# review lands (faster locally than the old sleep) and it waits as long as a
+# slow runner needs, up to a bound that is still an honest failure.
+run_app() {
+	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+	# UNINSTALL, not just install-over. `simctl install` keeps the data
+	# container, so a review written by a previous run of this script is still on
+	# disk — and the poll below would find it two seconds in and call the loop
+	# green without the app having done anything. That is precisely the failure
+	# this script exists to make impossible, so it must not be the way the script
+	# passes. A clean container is also what "a paying install" claims.
+	xcrun simctl uninstall "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+	xcrun simctl install "$SIM_UDID" "$APP" >/dev/null
+	# ...and prove the container really is empty before we start waiting for
+	# something to appear in it. Without this the poll's answer is unfalsifiable:
+	# "a review exists" would be satisfied by one that already did.
+	[ -z "$(stored_writer)" ] \
+		|| fail "a review was already on disk before the app ran — the container was not cleared"
+	xcrun simctl launch --console-pty "$SIM_UDID" "$BUNDLE_ID" \
+		-previewEntitledReview \
+		-entitlementJWS "$JWS" \
+		-deskBaseURL "http://localhost:$DESK_PORT" \
+		-openRouterBaseURL "http://localhost:$FAKE_PORT/api/v1" \
+		>"$LOGS/app-$1.log" 2>&1 &
+	local pid=$!
+	# 120s, checked every 2s. The work is one desk request and one (faked) model
+	# call, so anything approaching this bound is a genuine problem rather than a
+	# slow machine.
+	local waited=0
+	while [ "$waited" -lt 120 ]; do
+		sleep 2
+		waited=$((waited + 2))
+		[ -n "$(stored_writer)" ] && break
+	done
+	echo "  (the app ran for ${waited}s)"
+	kill "$pid" 2>/dev/null || true
+	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+}
+
 
 echo "▸ pass 1 — a paying install, from proof to review"
 run_app 1
