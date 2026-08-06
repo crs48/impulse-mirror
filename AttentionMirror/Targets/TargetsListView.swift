@@ -30,6 +30,15 @@ struct TargetsListView: View {
     // is armed anywhere (e.g. Settings) while this view is off-screen.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
+    // 0064 — the app whose pause drawer is open, if any. Non-nil presents the
+    // same PauseOptionsSheet with this app's wording.
+    @State private var pausingApp: PauseRequest?
+
+    /// One app's pause drawer request — the row that asked, carried to the sheet.
+    private struct PauseRequest: Identifiable {
+        let id: UUID
+        let name: String
+    }
 
     // 0045 — the wrapped weekly review: stored weeks and their router.
     @State private var reviewStore = ReviewStore.shared
@@ -94,6 +103,15 @@ struct TargetsListView: View {
             .sheet(isPresented: $showPauseSheet) {
                 PauseOptionsSheet { pause.pause($0) }
             }
+            // 0064 — the same drawer, one app's scope. Presentable while globally
+            // paused: "pause all for this meeting, Instagram until tomorrow" is a
+            // real request, and the two scopes simply layer.
+            .sheet(item: $pausingApp) { app in
+                PauseOptionsSheet(title: PausePhrase.appSheetTitle(app.name),
+                                  note: PausePhrase.appSheetNote(app.name)) { preset in
+                    pause.pause(app: app.id, preset)
+                }
+            }
             // 0061 — the ask, only ever opened by a tap on the invitation.
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
@@ -113,7 +131,7 @@ struct TargetsListView: View {
             // Sunday 6pm generates the closed week's review.
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
-                    pause.refresh()
+                    pause.refresh(appIds: targets.map(\.id))
                     refreshToday()
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
@@ -138,6 +156,11 @@ struct TargetsListView: View {
             }
             .task {
                 refreshToday()
+                // 0064 — seed the per-app pauses from the store: onChange(of:)
+                // doesn't fire for the phase the app launches in, so without
+                // this a pause armed in an earlier launch shows no mark until
+                // the next foreground.
+                pause.refresh(appIds: targets.map(\.id))
                 // 0061 — ask StoreKit once per launch, so the home knows whether
                 // to stand the invitation where a review would be.
                 await entitlement.refresh()
@@ -228,8 +251,11 @@ struct TargetsListView: View {
             showInvite: entitlement.isSubscribed == false,
             onInvite: { showPaywall = true },
             onPause: { showPauseSheet = true },
+            onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
+            onResumeApp: { pause.resume(app: $0) },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
-                                      count: countLabel(for: $0)) })
+                                      count: countLabel(for: $0),
+                                      pausedUntil: pause.until(app: $0.id)) })
     }
 
     private func countLabel(for target: Target) -> String {
@@ -273,6 +299,10 @@ struct HomeScroll: View {
         let id: UUID
         let name: String
         let count: String
+        /// 0064 — this app's own pause end, independent of the global one. The
+        /// mark stays visible even while the global banner is up, so "Resume
+        /// reflections" never silently promises this app back.
+        var pausedUntil: Date?
     }
 
     var pausedUntil: Date?
@@ -291,6 +321,10 @@ struct HomeScroll: View {
     var showInvite: Bool = false
     var onInvite: () -> Void = {}
     var onPause: () -> Void = {}
+    /// 0064 — a row asked to be paused (the sheet is presented by the owner) or
+    /// resumed. Separate from `onPause`/`onResume`, which are the global scope.
+    var onPauseApp: (Row) -> Void = { _ in }
+    var onResumeApp: (UUID) -> Void = { _ in }
     let rows: [Row]
 
     var body: some View {
@@ -343,9 +377,16 @@ struct HomeScroll: View {
                 Card {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: row.id) {
-                            AppRow(name: row.name, detail: row.count)
+                            // Paused rows keep their count: pause silences the
+                            // asking, never the counting (0064).
+                            AppRow(name: row.name,
+                                   detail: row.pausedUntil == nil
+                                       ? row.count
+                                       : PausePhrase.pausedRowDetail(count: row.count),
+                                   symbol: row.pausedUntil == nil ? nil : "zzz")
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { rowMenu(row) }
                         if index < rows.count - 1 {
                             CardDivider(inset: Tokens.rowDividerInset)
                         }
@@ -380,6 +421,24 @@ struct HomeScroll: View {
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
+    }
+
+    /// The row's long-press menu (0064): pause this one mirror, or resume it.
+    /// Deliberately the only per-app control — the row is the mirror the pause
+    /// acts on, and it is where the paused state shows.
+    @ViewBuilder
+    private func rowMenu(_ row: Row) -> some View {
+        if let until = row.pausedUntil {
+            Section("Paused \(PausePhrase.describe(until))") {
+                Button { onResumeApp(row.id) } label: {
+                    Label("Resume reflections", systemImage: "play.fill")
+                }
+            }
+        } else {
+            Button { onPauseApp(row) } label: {
+                Label(PausePhrase.pauseAppMenuItem(row.name), systemImage: "zzz")
+            }
+        }
     }
 }
 

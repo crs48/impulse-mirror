@@ -90,6 +90,20 @@ struct MirrorView: View {
         count == 1 ? "once" : "\(count) times"
     }
 
+    /// The first reader of `Reach.intercepted` (0064), which 0054 kept dormant for
+    /// exactly this. Pause silences the asking, not the counting — so without this
+    /// line a paused stretch is indistinguishable here from a reflected one, and
+    /// the bars quietly overstate how much of this history was ever asked about.
+    /// Scoped to the 14 days the bars above cover, so the caption and the chart
+    /// describe the same window.
+    private var pausedNote: String? {
+        guard let start = priorWeekStart else { return nil }
+        let n = reaches.filter { !$0.intercepted && $0.at >= start }.count
+        guard n > 0 else { return nil }
+        let count = n == 1 ? "One" : "\(n)"
+        return "\(count) of these slid by while reflections were paused."
+    }
+
     // MARK: when (the trigger window)
 
     private struct HourPoint: Identifiable {
@@ -230,6 +244,12 @@ struct MirrorView: View {
                             Text(trendNote)
                                 .font(.amCaption)
                                 .foregroundStyle(Tokens.textSecondary)
+
+                            if let pausedNote {
+                                Text(pausedNote)
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
                         }
                         .padding(Tokens.Space.m)
                     }

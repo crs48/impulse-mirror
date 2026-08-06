@@ -12,8 +12,10 @@ import SwiftData
 ///   reach the instant it shows, whether or not the user writes anything.
 /// - **cooldown** — the app opened inside the window a prior reach left; the same
 ///   reach, nothing new recorded.
-/// - **paused** — the app slid open while globally paused, no screen
-///   (`intercepted == false`): still a reach.
+/// - **paused** — the app slid open while paused, no screen
+///   (`intercepted == false`): still a reach. Either scope does this — the
+///   whole mirror (0035) or just this app (0064) — because pause silences the
+///   interception interface, never the tracking.
 ///
 /// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
 /// Reflection text — the user's own words, the *reason* — lives here and nowhere
@@ -28,10 +30,11 @@ final class Reach {
     var at: Date
     var surface: String            // "appIntent" | "safariExt" | "manual" | …
     /// Did the reflection screen appear (true), or did the app slide open
-    /// silently while globally paused (false)? Deliberately dormant (0054,
-    /// Ananta): nothing reads it yet, but it is the only record of the
-    /// paused/slid-through distinction — a future report dimension ("N of
-    /// these slid by while you were paused").
+    /// silently while paused (false)? The only record of the paused /
+    /// slid-through distinction. Dormant from 0054 until 0064 gave it its first
+    /// reader — the mirror's "N of these slid by while reflections were paused"
+    /// caption, which is what keeps a paused stretch from reading as a
+    /// reflected one.
     var intercepted: Bool
     var reflection: String?        // the user's words (free-form); nil = skipped / not intercepted
     var inputMethod: String?       // "typed" | "spoken" | "mixed"; nil when there are no words

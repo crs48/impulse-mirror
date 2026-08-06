@@ -6,6 +6,9 @@ import SwiftUI
 struct AppRow: View {
     let name: String
     var detail: String?
+    /// An SF Symbol shown just before the detail — the row's state at a glance
+    /// (0064 uses it for the per-app pause `zzz`).
+    var symbol: String?
     var showsChevron = true
 
     var body: some View {
@@ -22,6 +25,11 @@ struct AppRow: View {
                 .font(.amBody)
                 .foregroundStyle(Tokens.textPrimary)
             Spacer(minLength: Tokens.Space.s)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.amCaption)
+                    .foregroundStyle(Tokens.textSecondary)
+            }
             if let detail {
                 Text(detail)
                     .font(.amBody)

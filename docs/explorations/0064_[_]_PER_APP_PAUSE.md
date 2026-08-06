@@ -559,10 +559,10 @@ struct PauseOptionsSheet: View {
 - [x] `PauseOptionsSheet` parameterized (`title`, `note`); hoist the current
       hardcoded strings into `PausePhrase` (`globalSheetNote`, new
       `appSheetNote(name:)`).
-- [ ] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
+- [x] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
       long-press context menu (pause presets / resume), paused-row rendering
       (`zzz` + "Paused · N today"), `onPauseApp` / `onResumeApp` callbacks.
-- [ ] `MirrorView`: paused-reaches caption under the trend note
+- [x] `MirrorView`: paused-reaches caption under the trend note
       (`reaches.filter { !$0.intercepted }`), and remove/update the
       "deliberately dormant" comment on `Reach.intercepted` (`Model/Reach.swift`)
       and the declared-dormant ledger entry — the flag has a reader now.
