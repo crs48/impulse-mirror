@@ -659,11 +659,60 @@ visible in one place:
 | Button, after a search | `Request "<query>"` |
 | Sheet body | `Tell us which app you'd like Attention Mirror to support.` |
 | Field placeholder | `App name` |
-| Sent | `Got it. We will let you know on the home screen when this app is available.` |
+| Sent, unknown app | `Got it. We will let you know on the home screen when this app is available.` |
+| Sent, on the wishlist | `That one's already on our list. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
+| Sent, already in the catalog | `Good news. That one's already in the app as <name>.` |
 | Already asked | `You've already asked for this one. We add apps in batches, so it may take a couple of releases.` |
 | Failed | `Couldn't send that. Try again.` |
 
-Two consequences of that copy, both load-bearing:
+### The wishlist as data (Ananta, this pass)
+
+The confirmation gets more specific by consulting what we already know about the
+app, rather than by tracking anything about the request. 0061 left ~75 apps as a
+commented wishlist inside `SchemeRegistry`, each with the candidate scheme that
+was tried and failed. Promote that comment to a `wishlist: [Wish]` array (name,
+category, tried scheme) and the sheet can answer properly.
+
+**This is data, not rows.** The wishlist is never rendered in the catalog. 0061's
+rule stands untouched: a catalog entry is a promise that tapping Open opens
+something, and an entry with no scheme quietly is not. Nothing new appears in
+`TrackedAppsView`; the wishlist is consulted at submit time and nowhere else.
+
+```mermaid
+flowchart TD
+    S([User submits a name]) --> L{"In the local<br/>appRequest.sent latch?"}
+    L -->|yes| A["'You've already asked for this one'<br/>send nothing"]
+    L -->|no| C{"Matches SchemeRegistry.known?"}
+    C -->|"yes (an alias, e.g. Twitter → X)"| B["'Already in the app as X'"]
+    C -->|no| W{"Matches the wishlist?"}
+    W -->|yes| D["'Already on our list,<br/>no working link yet'"]
+    W -->|no| E["'Got it'"]
+    B --> POST[["POST /v1/app-request"]]
+    D --> POST
+    E --> POST
+
+    style A fill:#432,color:#fff
+```
+
+**Every branch except the latch still sends.** A wishlist hit is the *most*
+valuable request we can receive, not a reason to swallow one: it is a vote on a
+queue that already exists, and the count per name is exactly the signal that
+decides which scheme hunt is worth an afternoon. The body does not change and
+carries no "matched" flag — the name is enough, and the server can group by it.
+
+**One matcher, three callers.** Case- and whitespace-insensitive, punctuation
+stripped, with a small alias table ("Twitter" → "X"). The catalog check, the
+wishlist check, and the arrival notice all want the same function, so it is
+written and tested once.
+
+**Gotcha:** [`scripts/check-schemes.py`](../../scripts/check-schemes.py) parses
+the wishlist out of the comment with a regex pinned to its exact shape
+(`WANTED_RE`, `^    //   (\S.*?)\s+tried: (\S+)$`) and **exits with an error if
+it parses zero entries**. Converting the comment to an array breaks the audit
+tool unless the regex moves with it. That guard is why the breakage will be
+loud rather than silent, but it still has to be handled in the same commit.
+
+Two consequences of the copy, both load-bearing:
 
 **The "sent" line is a promise, and it moves the arrival notice into this PR.**
 It names a mechanism (the home screen) and a moment (when the app is available).
@@ -673,13 +722,15 @@ value until a granted request exists — true, but irrelevant next to a promise
 already made in the confirmation. So it ships together, and specifically **on
 the home screen**, because that is where the copy says to look.
 
-**"Already asked" says batches, not outcomes.** Ananta floated a second variant:
-telling the user we could not find the app's URL. That is a *per-request status*,
-and the app has no way to learn one — the design deliberately sends no
-identifier, so there is nothing to ask about. It would need either a request id
-(an identifier we refused) or a `GET` keyed on the name (a new endpoint, and a
-lookup that leaks which names we have declined). Batching is the honest thing we
-can say with what we have.
+**"We couldn't find a link" is sayable after all, because it is a fact about the
+app rather than about the request.** The first pass declined it as a
+*per-request status*: the design sends no identifier, so there is nothing to ask
+the server about, and answering would need either a request id (an identifier we
+refused) or a name-keyed `GET` that leaks which names we have declined. All true,
+and all beside the point — the wishlist is a property of the **app**, it ships in
+the binary, and consulting it costs no round trip and reveals nothing about who
+asked. The "already asked" line still says batches, because that one really is
+about the request; the wishlist line says what we know about the app.
 
 **The table.** Deliberately shaped like `contributions`: a `date`, not a
 timestamp, and no column by which a row could be joined to anything else.
@@ -829,8 +880,10 @@ stateDiagram-v2
 - [ ] Add the request button to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:96)'s search empty state, pre-filling the sheet's field from `query`, plus one row at the end of the list for users who scroll rather than search. Comment it with 0062's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
 - [ ] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`.
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
-- [ ] Copy: the signed-off strings verbatim, from the table in Example Code. No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
-- [ ] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known` case- and whitespace-insensitively, show a **home screen** notice offering setup, and drop the matched name from the latch.
+- [ ] Copy: the signed-off strings verbatim, from the table in Example Code, including the three distinct "sent" variants (unknown, on the wishlist, already in the catalog). No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
+- [ ] Promote the wishlist comment in [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift) to a `wishlist: [Wish]` array (name, category, tried scheme). Data only, never rendered as catalog rows. Update `WANTED_RE` in [`scripts/check-schemes.py`](../../scripts/check-schemes.py) in the same commit, or its zero-entries guard fires.
+- [ ] One name matcher (case- and whitespace-insensitive, punctuation stripped, small alias table) with three callers: the catalog check, the wishlist check, and the arrival notice. Written and tested once.
+- [ ] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known`, show a **home screen** notice offering setup, and drop the matched name from the latch.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
 - [ ] Server: a drizzle migration (`0006_app_requests.sql` — 0003 through 0005 landed with 0061) and a snapshot refresh.
 - [ ] Server: the `POST /v1/app-request` route in [`index.ts`](../../server/src/index.ts), with its own `makeRateLimiter` at 5/hour, a 2 KiB body cap, paths-only rejection logging, and the `alert()` call.
