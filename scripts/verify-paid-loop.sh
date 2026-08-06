@@ -162,7 +162,21 @@ run_app() {
 		waited=$((waited + 2))
 		[ -n "$(stored_writer)" ] && break
 	done
-	echo "  (the app ran for ${waited}s)"
+	# 0063 — the review is no longer the LAST thing a run produces: the finish
+	# ping goes out after the save, so killing the app the moment the file
+	# appears kills it mid-POST. This raced two seconds in and reported "the desk
+	# was never told" for a receipt that was in flight.
+	#
+	# Bounded separately and deliberately not fatal here: if the ping never
+	# lands, the assertion further down says so with the right message, and a
+	# poll that failed here would blame the wrong step.
+	local settled=0
+	while [ "$settled" -lt 30 ]; do
+		[ "$($PSQL -c 'select count(*) from review_receipts')" != "0" ] && break
+		sleep 2
+		settled=$((settled + 2))
+	done
+	echo "  (the app ran for $((waited + settled))s)"
 	kill "$pid" 2>/dev/null || true
 	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 }
@@ -208,6 +222,20 @@ LEDGER_DAYS="$($PSQL -c "select round(extract(epoch from (expires_at - now())) /
 [ "$LEDGER_DAYS" -gt 11 ] \
 	|| fail "the ledger row expires in ${LEDGER_DAYS}d — that is the KEY's expiry, not the subscription's"
 pass "the ledger carries the subscription's expiry (${LEDGER_DAYS}d), not the key's"
+
+# 0063 — the finish ping, keyed on Apple's own id. This is the paid half of the
+# delivery ledger, and the only place it runs end to end: a real purchase, a
+# real JWS, the desk verifying it, and a row a sweep can attribute to a
+# SUBSCRIBER rather than to a pilot uuid that churns with every reinstall.
+RECEIPTS="$($PSQL -c "select count(*) from review_receipts
+	where outcome = 'produced' and original_transaction_id not like 'pilot:%'")"
+[ "$RECEIPTS" -ge 1 ] \
+	|| fail "a paid install wrote a review and the desk was never told"
+SAME_ID="$($PSQL -c "select count(*) from review_receipts r
+	join entitlements e on e.original_transaction_id = r.original_transaction_id")"
+[ "$SAME_ID" = "$RECEIPTS" ] \
+	|| fail "a receipt does not join the entitlement it belongs to"
+pass "the paid receipt joins its subscription by Apple's transaction id"
 
 # ---------------------------------------------------------------- 4 & 5
 

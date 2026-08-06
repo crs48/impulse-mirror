@@ -8,14 +8,23 @@ import { loadEnv } from "./env.js";
 import { makeAppleVerifier } from "./apple.js";
 import { makeOpenRouterClient, OpenRouterError } from "./openrouter.js";
 import { makeDb, makeLedger } from "./db.js";
-import { applyNotification, issueKey, issuePilotKey, pruneLapsed, type Deps } from "./desk.js";
+import {
+  applyNotification, freshDelinquents, issueKey, issuePilotKey, pruneLapsed,
+  recordReceipt, sweepDeliveries, RECEIPT_ERROR_CODE, RECEIPT_OUTCOMES,
+  RECEIPT_RETENTION_WEEKS, type Deps,
+} from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
 import { makeRateLimiter } from "./ratelimit.js";
-import { sentry } from "@sentry/hono/node";
+import { captureMessage, sentry } from "@sentry/hono/node";
 
 /// The entitlement desk (0044). Verifies subscription proofs and mints capped
 /// weekly keys; review content flows device → OpenRouter directly and never
 /// touches this server. Logs carry nothing beyond `originalTransactionId`.
+///
+/// 0063 added one more thing it knows: **whether** each week's review was
+/// written — three words and an error code, never a syllable of the review
+/// itself. That is the difference between a desk that can see an install *try*
+/// and one that can answer "did everybody who paid get their review".
 
 const env = loadEnv();
 const log = makeLogger();
@@ -280,6 +289,62 @@ app.post("/v1/pilot-key", async (c) => {
   });
 });
 
+// POST /v1/receipt — the finish ping (0063).
+//
+// The desk has always been able to see that an install *woke up and tried*
+// (`entitlements.issued_at` moves on every renewal). It has never been able to
+// see what happened next: success told nobody, and a failure reached Sentry
+// with every identifier scrubbed off it. So "somebody paid us and got nothing"
+// was not a question this server could answer, which is the whole reason this
+// route exists.
+//
+// It carries a closed vocabulary and a week key and nothing else. There is no
+// field here for what the review said, and the CHECK constraints in migration
+// 0006 mean a client bug cannot invent one.
+//
+// The credential is the one the key route already takes — a JWS if this install
+// pays, a pilot id if it does not — so no new identifier is minted for this.
+const receiptBody = z
+  .object({
+    week: z.string().regex(/^\d{4}-\d{2}-\d{2}(-\d{2})?$/),
+    outcome: z.enum(RECEIPT_OUTCOMES),
+    errorCode: z.string().regex(RECEIPT_ERROR_CODE).nullish(),
+    jws: z.string().min(1).optional(),
+    pilotId: z.string().uuid().optional(),
+  })
+  .strict()
+  // Exactly one credential. Both would be a client that cannot tell whether it
+  // is paying, which is a bug worth a 400 rather than a guess.
+  .refine((b) => (b.jws == null) !== (b.pilotId == null),
+    { message: "exactly one of jws or pilotId" });
+
+// A receipt per settled week is one request per install per week; the pilot
+// route's own limiter is the precedent for the ceiling, and this is looser than
+// nothing and far tighter than a flood.
+const receiptLimiter = makeRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
+let receiptsToday = 0;
+
+app.post("/v1/receipt", async (c) => {
+  if (!receiptLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+  const parsed = receiptBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "bad_request" }, 400);
+
+  const { week, outcome, errorCode, jws, pilotId } = parsed.data;
+  const result = await recordReceipt(deps, { jws, pilotId },
+                                     { week, outcome, errorCode });
+  if (!result.ok) return c.json({ error: result.reason }, 403);
+
+  receiptsToday += 1;
+  // The id, the week and the outcome — the same three things the ledger holds.
+  // Never the JWS: `log.ts` redacts the name, and the boot line's
+  // `pilotTokenConfigured` trick is the precedent for why the name matters.
+  log.info({ id: result.originalTransactionId, week, outcome, errorCode },
+    "review receipt");
+  return c.json({ ok: true }, 202);
+});
+
 // POST /v1/contribute — the anonymous weekly research tally (0052).
 //
 // Unauthenticated by design: requiring a credential would mean issuing one, and an
@@ -401,6 +466,21 @@ cron.schedule(
       log.error({ err: String(e) }, "daily prune failed");
       return 0;
     });
+    // 0063 — the delinquency sweep, and the receipt retention that keeps its
+    // table operational rather than archival. Both are `.catch`ed like the
+    // prune above: a sweep that throws must not cost us the daily summary,
+    // which is the line an operator actually reads.
+    const delivery = await sweepDeliveries(deps).catch((e) => {
+      log.error({ err: String(e) }, "delivery sweep failed");
+      return null;
+    });
+    const receiptsPruned = await ledger
+      .pruneReceipts(new Date(), RECEIPT_RETENTION_WEEKS)
+      .catch((e) => {
+        log.error({ err: String(e) }, "receipt prune failed");
+        return 0;
+      });
+    if (delivery) await reportDelivery(delivery);
     // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
     // way this flag hurts is by being left on and forgotten, so it appears every
     // day in the line someone already reads.
@@ -410,7 +490,16 @@ cron.schedule(
     log.info({ issuedToday, entitledFirstIssuesToday, entitledRenewalsToday,
                pilotIssuedToday, pilotFirstIssuesToday,
                pilotRenewalsToday, pruned, corpusAccepted,
-               corpusRejected, pilotMode: env.PILOT_MODE,
+               corpusRejected, receiptsToday, receiptsPruned,
+               // 0063 — the three delivery buckets, in the line someone
+               // already reads. `settled` alone would look healthy while
+               // every one of them said `failed`, so the failed count rides
+               // beside it.
+               settled: delivery?.settled, settledFailed: delivery?.settledFailed,
+               startedNotFinished: delivery?.startedNotFinished,
+               missingStart: delivery?.missingStart,
+               deliveryAdvisory: delivery?.advisory,
+               pilotMode: env.PILOT_MODE,
                appleEnv: env.APPLE_ENVIRONMENT }, "daily summary");
     issuedToday = 0;
     entitledFirstIssuesToday = 0;
@@ -420,9 +509,55 @@ cron.schedule(
     pilotRenewalsToday = 0;
     corpusAccepted = 0;
     corpusRejected = 0;
+    receiptsToday = 0;
   },
   { timezone: "UTC" },
 );
+
+/// Raise the delinquency alert, if there is one (0063).
+///
+/// Split out of the cron body because *when not to alert* is the hard half.
+/// Two suppressions, both from the dead-man's-switch literature:
+///
+///  - **Advisory sweeps never alert.** While every live row is a pilot id, a
+///    silent install is a reinstall, not a lost customer, and paging on churn
+///    teaches an operator to ignore the alert before it ever means anything.
+///  - **Only newly-delinquent ids alert.** An uninstalled-but-still-paying
+///    subscriber is delinquent every single day, forever. Without this the
+///    alert is a daily reminder of a fact nobody can act on — which is
+///    precisely how an alert channel dies.
+const reportedDelinquent = new Set<string>();
+
+async function reportDelivery(sweep: Awaited<ReturnType<typeof sweepDeliveries>>) {
+  // Both suppressions live in `freshDelinquents`, in desk.ts, where a test can
+  // reach them — "it alerts once, not every day" is a claim worth checking
+  // rather than asserting.
+  const fresh = freshDelinquents(sweep, reportedDelinquent);
+  if (fresh.length === 0) return;
+
+  // `started_not_finished` is ours and `missing_start` is the user's phone, so
+  // they are counted separately in the message even though both are delinquent.
+  const started = fresh.filter((d) => d.bucket === "started_not_finished");
+  // The ids go to the alert webhook and the log — our own operator channels,
+  // which already carry `original_transaction_id` on every mint. They do NOT go
+  // to Sentry: `instrument.ts` says in so many words that the opaque Apple id
+  // "has no business in Sentry", so the third party gets the shape of the
+  // problem and we keep the part that names a subscriber.
+  await alert(
+    `${fresh.length} subscriber(s) newly without a review this week — ` +
+    `${started.length} renewed a key and never reported back (ours), ` +
+    `${fresh.length - started.length} never woke. ` +
+    `ids: ${fresh.map((d) => d.id).join(", ")}`,
+  );
+  captureMessage(
+    `weekly review delivery: ${sweep.startedNotFinished} started-not-finished, ` +
+    `${sweep.missingStart} missing-start, ${sweep.settledFailed} settled-failed`,
+    // A warning, not an error: `started_not_finished` is worth a look on Monday
+    // and is not worth waking anybody, which is the same call
+    // `target.open_failed` gets on the client.
+    "warning",
+  );
+}
 
 /// Is `OPENROUTER_MANAGEMENT_KEY` a key OpenRouter accepts? (0053)
 ///

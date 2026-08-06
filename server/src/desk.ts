@@ -288,6 +288,199 @@ export async function applyNotification(
   return "cleared";
 }
 
+// ---------------------------------------------------------------------------
+// The delivery ledger (0063)
+// ---------------------------------------------------------------------------
+
+/// The only outcomes a receipt may carry. `retry` is absent on purpose: an
+/// unsettled week is the pipeline still working, not a delivery outcome, and
+/// accepting it would make "did this week land" unanswerable from the table.
+export const RECEIPT_OUTCOMES = ["produced", "silent", "failed"] as const;
+export type ReceiptOutcome = (typeof RECEIPT_OUTCOMES)[number];
+
+/// `ReviewError.telemetryCode`, plus the two codes the coordinator raises
+/// itself. Mirrored by a CHECK constraint in migration 0006 — the client is not
+/// the only thing that gets to decide what this column may hold.
+export const RECEIPT_ERROR_CODE =
+  /^(below_floor|missing_key|malformed_response|truncated|fetch_threw|save_threw|upstream_[0-9]{1,3})$/;
+
+/// How long a settled week stays legible to the sweep.
+///
+/// Built from the three clocks that can legitimately delay a receipt, and it is
+/// worth writing the arithmetic down because every term is a real constant
+/// somewhere else:
+///
+/// | Term | Hours | Where it comes from |
+/// | --- | --- | --- |
+/// | The generation deadline | 48 | `WeeklyReviewCoordinator.deadlineHours` |
+/// | Renewal jitter | 6 | `ProvisionedKey.renewalJitter()`, 0–6h per install |
+/// | Timezone spread | 26 | UTC−12…+14: one close fires across a 26-hour span |
+///
+/// 80 hours, rounded to 84 (3.5 days) so the boundary is not exactly a
+/// constant we might tune. Added to the seven-day cadence, a device has 11 days
+/// to report before its silence means something — which is the same generosity
+/// as the eight-day renewal heartbeat, for the same reason.
+export const DELIVERY_GRACE_HOURS = 84;
+export const DELIVERY_WINDOW_DAYS = 7 + Math.ceil(DELIVERY_GRACE_HOURS / 24);
+
+/// The renewal heartbeat's window (`WEEKLY_REVIEW_RUNBOOK.md`): an `issued_at`
+/// inside eight days means this install woke and asked for a key.
+export const HEARTBEAT_WINDOW_DAYS = 8;
+
+/// Operational, not archival. A quarter is long enough to see a seasonal
+/// pattern and short enough that nobody has to argue about what we keep.
+export const RECEIPT_RETENTION_WEEKS = 13;
+
+export type ReceiptResult =
+  | { ok: true; originalTransactionId: string }
+  | { ok: false; reason: "not_entitled" | "unknown_subscription" | "disabled" };
+
+/// Record one finish ping (0063).
+///
+/// The credential is the same one the *key* route already takes, and that is
+/// the whole identity story: a paid install proves itself with the JWS it
+/// already holds, a pilot install with the id it already sends. No new
+/// identifier is minted for this, which is the property that keeps the privacy
+/// copy a small edit rather than a new disclosure.
+///
+/// The JWS is verified rather than trusted, even though a forged receipt only
+/// games a dashboard nobody but us reads. Verification is already written,
+/// already offline, and already runs on every key request — declining to reuse
+/// it would be a choice to hold worse data for no saving.
+///
+/// A receipt for an id with no ledger row is refused. That bounds the table to
+/// subscriptions we have actually met (`pruneLapsed` clears keys but keeps
+/// rows, so a real subscriber always has one) and stops an open route from
+/// being a way to make us allocate.
+export async function recordReceipt(
+  deps: Deps,
+  claim: { jws?: string; pilotId?: string },
+  receipt: { week: string; outcome: ReceiptOutcome; errorCode?: string | null },
+): Promise<ReceiptResult> {
+  let id: string;
+  if (claim.jws != null) {
+    const txn = await deps.apple.verify(claim.jws);
+    if (txn?.originalTransactionId == null || txn.productId !== deps.env.PRODUCT_ID) {
+      return { ok: false, reason: "not_entitled" };
+    }
+    // Note what is NOT checked: `expiresDate`. A subscription that lapsed on
+    // Monday still deserves to report the week it was paid for, and refusing
+    // that receipt would put the honest ones in the delinquent bucket.
+    id = txn.originalTransactionId;
+  } else if (claim.pilotId != null) {
+    if (!deps.env.PILOT_MODE) return { ok: false, reason: "disabled" };
+    id = `${PILOT_PREFIX}${claim.pilotId}`;
+  } else {
+    return { ok: false, reason: "not_entitled" };
+  }
+
+  if ((await deps.ledger.find(id)) == null) {
+    return { ok: false, reason: "unknown_subscription" };
+  }
+
+  await deps.ledger.recordReceipt({
+    originalTransactionId: id,
+    week: receipt.week,
+    outcome: receipt.outcome,
+    errorCode: receipt.errorCode ?? null,
+  });
+  return { ok: true, originalTransactionId: id };
+}
+
+/// One live subscription's delivery verdict.
+export type DeliveryVerdict =
+  /// A receipt arrived inside the window. The outcome rides along, because a
+  /// week that settled `failed` is settled *and* a problem.
+  | { id: string; bucket: "settled"; outcome: string; errorCode: string | null }
+  /// It renewed a key and then went quiet. **This is the alert that matters**:
+  /// the device woke, asked us for the means to write a review, and never came
+  /// back — which is a pipeline failure between the key and the disk, i.e. ours.
+  | { id: string; bucket: "started_not_finished" }
+  /// Neither ping. The device never woke: dormant, force-quit, uninstalled, or
+  /// out of battery. No server design fixes this one — the review's inputs live
+  /// on the phone — but it is the case that was previously invisible.
+  | { id: string; bucket: "missing_start" };
+
+export interface DeliverySweep {
+  settled: number;
+  /// Of the settled, how many said `failed`. Not a bucket of its own: the week
+  /// *was* delivered as far as this ledger is concerned, and the honest reading
+  /// is "we know, and we know why", which is the opposite of the anxiety.
+  settledFailed: number;
+  startedNotFinished: number;
+  missingStart: number;
+  /// The ids behind the two alert buckets, for the operator. Bounded so a bad
+  /// week cannot turn the daily summary into a wall of text.
+  delinquent: DeliveryVerdict[];
+  /// True while the denominator is pilot installs rather than subscriptions.
+  ///
+  /// Pilot ids churn with every reinstall, so a `missing_start` pilot row is
+  /// ordinary background noise rather than a lost customer. The sweep still
+  /// runs — it is how the query gets exercised before it matters — but it says
+  /// out loud that it is advisory, and nothing pages on it.
+  advisory: boolean;
+}
+
+export const DELINQUENT_SAMPLE_LIMIT = 20;
+
+/// Which delinquents are worth waking somebody for, and the bookkeeping that
+/// keeps the answer honest on the second day.
+///
+/// Extracted from the route so it is testable, because *when not to alert* is
+/// the hard half. An uninstalled-but-still-paying subscriber is delinquent
+/// every single day, forever; an alert that repeats a fact nobody can act on
+/// is how an alert channel dies, and then the one that matters arrives in a
+/// stream people have learned to ignore.
+///
+/// Mutates `reported`: seen ids are remembered whether or not they alerted, so
+/// an advisory sweep does not queue up a backlog that fires the day a real
+/// subscriber appears.
+export function freshDelinquents(
+  sweep: DeliverySweep,
+  reported: Set<string>,
+): DeliveryVerdict[] {
+  const fresh = sweep.delinquent.filter((d) => !reported.has(d.id));
+  for (const d of sweep.delinquent) reported.add(d.id);
+  return sweep.advisory ? [] : fresh;
+}
+
+/// Who was owed a review this week, and who has nothing to show for it (0063).
+///
+/// The bucketing is here rather than in SQL so it is unit-testable against a
+/// fake ledger — the interesting part is the three-way decision, not the join.
+export async function sweepDeliveries(deps: Deps): Promise<DeliverySweep> {
+  const now = (deps.now ?? (() => new Date()))();
+  const rows = await deps.ledger.deliveryRoll(
+    now, DELIVERY_WINDOW_DAYS, HEARTBEAT_WINDOW_DAYS);
+
+  const sweep: DeliverySweep = {
+    settled: 0, settledFailed: 0, startedNotFinished: 0, missingStart: 0,
+    delinquent: [],
+    // Every live row being a pilot row means the paid cohort has not arrived
+    // yet. One real subscriber makes the sweep authoritative — the pilot rows
+    // stay in the counts, and the noise they add is smaller than the signal
+    // they would hide by being excluded.
+    advisory: rows.length > 0
+      && rows.every((r) => r.originalTransactionId.startsWith(PILOT_PREFIX)),
+  };
+
+  for (const row of rows) {
+    const id = row.originalTransactionId;
+    if (row.outcome != null) {
+      sweep.settled += 1;
+      if (row.outcome === "failed") sweep.settledFailed += 1;
+      continue;
+    }
+    const verdict: DeliveryVerdict = row.woke
+      ? { id, bucket: "started_not_finished" }
+      : { id, bucket: "missing_start" };
+    if (verdict.bucket === "started_not_finished") sweep.startedNotFinished += 1;
+    else sweep.missingStart += 1;
+    if (sweep.delinquent.length < DELINQUENT_SAMPLE_LIMIT) sweep.delinquent.push(verdict);
+  }
+  return sweep;
+}
+
 /// Delete OpenRouter keys for subscriptions lapsed past the grace window and
 /// forget them in the ledger. Returns how many were pruned (for the summary
 /// log and alerting).

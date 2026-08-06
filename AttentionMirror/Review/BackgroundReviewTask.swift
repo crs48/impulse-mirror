@@ -90,6 +90,11 @@ enum BackgroundReviewTask {
             ctx: AppDatabase.shared.context, now: now,
             writer: ReviewWriterResolver.current(now: now),
             source: .background)
+        // 0063 — the finish ping, after the work rather than before it. A wake
+        // that runs out of runtime should have spent it on the review; the
+        // receipt stays owed and rides the next wake, which is the whole point
+        // of it being an outbox rather than a call.
+        await ReviewReceiptOutbox.flushOwed()
         arm(now: now)
         return stored
     }

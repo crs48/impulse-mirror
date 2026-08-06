@@ -124,11 +124,20 @@ is no cookie banner** — there is nothing to consent to.
 
 ## The server
 
-There is a small server. It does exactly two things:
+There is a small server. It does exactly three things:
 
 - **Checks your subscription receipt**, if you subscribe, and hands back a
   usage-capped key so the app can generate AI weekly reviews. It **never sees your
   reviews or your reflections.**
+- **Records whether each week's review was written.** When a week finishes, the
+  app tells the server one of three words — written, nothing-to-say, or failed —
+  along with which week it was and, if it failed, a short code from a fixed list
+  (for example `upstream_429`). That is the whole message. It is how we can tell
+  that everybody who paid for a weekly review actually got one, and it is the
+  only way we can: a review that is never written produces no error to report,
+  because nothing ran. It **never includes any part of the review itself** —
+  there is no field for that, on purpose — and these records are deleted after
+  about three months.
 - **Receives the anonymous weekly tally** described above, if you turned it on. It is
   stored so that it **cannot be joined to your subscription**: separate tables, a
   separate database account, and no shared identifier to join on.
@@ -151,10 +160,11 @@ reviews are free. In place of a receipt, the app makes up a random ID for itself
 the first time it asks for a key, keeps it in your device's keychain, and sends
 it so the server can hand out one key per week. It is not linked to you: not your
 name, not your email, not your Apple ID, not any identifier your device already
-had. It goes to that one request and nowhere else — in particular it is **never**
-sent with the anonymous research tally, so the "cannot be joined to your
-subscription" promise above holds for it too. When the pilot ends, this stops and
-the receipt check above takes over.
+had. It goes to two requests and nowhere else — asking for a key, and reporting
+whether that week's review was written — and in particular it is **never** sent
+with the anonymous research tally, so the "cannot be joined to your subscription"
+promise above holds for it too. When the pilot ends, this stops and the receipt
+check above takes over.
 
 When your weekly review is written by the AI rather than on your device, the app
 sends that week to the AI provider: the counts, and **the reasons you wrote or

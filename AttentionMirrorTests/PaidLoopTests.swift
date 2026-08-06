@@ -114,6 +114,18 @@ final class PaidLoopTests: XCTestCase {
         XCTAssertEqual(spy.posts.first?.title, "Your week is ready")
         XCTAssertEqual(spy.posts.first?.userInfo[ReviewAnnounce.weekKey], stored.weekEnding)
         XCTAssertEqual(spy.posts.first?.identifier, "review.\(stored.weekEnding)")
+
+        // 5 — the finish ping, on the PAID credential (0063).
+        //
+        // Asserted through `send` rather than `flushOwed`, because an empty
+        // queue afterwards would prove nothing: `flushOwed` drops a refused
+        // receipt as deliberately as a delivered one, so a 403 and a 202 leave
+        // identical state. `send` returns which it was.
+        let owed = try XCTUnwrap(ReviewReceiptOutbox.owed().first,
+                                 "a produced week owes a receipt")
+        let sent = await ReviewReceiptOutbox.send(owed, as: .entitled(jws: jws))
+        XCTAssertEqual(sent, .delivered,
+                       "the desk refused a receipt from a paying, entitled install")
     }
 
     // MARK: - Pass 2 — the lapse
