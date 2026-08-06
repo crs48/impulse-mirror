@@ -1,7 +1,7 @@
 # Pre-launch
 
 Things that must be true, or must have been decided, before the first public
-build. Seeded from [0062](explorations/0062_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md)
+build. Seeded from [0065](explorations/0065_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md)
 and from a sweep of the repo; expected to grow.
 
 **How this list differs from an exploration.** An exploration is a plan with a
@@ -33,10 +33,10 @@ check.
 
 - [ ] **Test app at Dynamic Type XXL** — crank text size in Settings, open "Add a mirror," scroll the full list, and confirm no row clips and the letter rail still works. Both are [0061](explorations/0061_%5Bx%5D_RAISING_THE_CATALOG_CEILING.md)'s: the screen is [`TrackedAppsView`](../AttentionMirror/Targets/TrackedAppsView.swift) and the rail is [`SectionIndexBar`](../AttentionMirror/Targets/SectionIndexBar.swift). 145 rows at XXL is a lot of reflow, and the rail's hit targets do not scale with text.
 
-## From 0062 — requesting an app we do not support
+## From 0065 — requesting an app we do not support
 
 The feature itself. Full detail, options and reasoning in
-[0062](explorations/0062_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md); this is
+[0065](explorations/0065_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md); this is
 the launch-relevant subset.
 
 ### Ship with the feature
@@ -46,7 +46,7 @@ the launch-relevant subset.
 - [ ] **Aliases in the catalog.** `Entry.aliases` populated (Twitter, HBO Max, Insta, Snap, every absorbed rename) and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse sorting and the letter rail stay on the name. Worth more than the request feature on its own.
 - [ ] **The wishlist as data.** Promote `SchemeRegistry`'s commented wishlist to a `wishlist: [Wish]` array so a request can be answered specifically ("already on our list, no working link yet"). Never rendered as catalog rows. `check-schemes.py`'s `WANTED_RE` moves with it.
 - [ ] **The arrival notice, on the home screen.** Promoted out of the follow-ups: the confirmation copy says "we will let you know on the home screen when this app is available", so shipping without it would be a false promise. Match the `appRequest.sent` latch against `SchemeRegistry.known` on launch, offer setup, drop the matched name.
-- [ ] `POST /v1/app-request` on the desk: rate limiter, body cap, strict zod, CHECK constraints, `alert()` to the webhook, count in the daily summary. Migration is `0006` — 0003 through 0005 landed with 0061.
+- [ ] `POST /v1/app-request` on the desk: rate limiter, body cap, strict zod, CHECK constraints, `alert()` to the webhook, count in the daily summary. Migration is `0007` — 0006 went to the delivery ledger.
 - [ ] `name` added to `REDACT_PATHS`, with a test asserting it.
 - [ ] **`privacy.md` in the same PR, not after.** "The three things the app can send" becomes four, and the bold "we never receive the words you write" sentence narrows to reflections, journal entries and transcripts. The site deploys from `main` on push, and the policy's own Changes section promises the page is updated *before* the collection starts.
 - [ ] Confirm the App Store privacy label is unchanged, and write the reasoning down where the next person will find it.

@@ -1,11 +1,11 @@
 # Requesting An App We Do Not Support
 
-> **Written against a pre-0061 tree.** This doc was drafted while 0061
+> **Written against a pre-0061 tree, renumbered twice.** This doc was drafted while 0061
 > ("Raising The Catalog Ceiling") was still unmerged, so its original numbers
 > and file references described a 33-app catalog and the old `TrackedAppsView`.
 > Corrected below after merging `main`. The design is unchanged; what changed is
 > the size of the problem it solves and one explicit disagreement — see
-> "Reconciling with 0061".
+> "Reconciling with 0061". It was 0061, then 0062, and is now 0065: main landed a paid loop, a cron exploration, a delivery ledger and an icons decision while this branch was in review. The icons doc concluded *against* real app icons, so the picker rows it touches are unchanged here.
 
 ## Problem Statement
 
@@ -581,7 +581,7 @@ base-URL override and the defaults latch.
 
 import Foundation
 
-/// "Request an app" (0062) — the pressure valve on 0059's catalog ceiling.
+/// "Request an app" (0065) — the pressure valve on 0059's catalog ceiling.
 ///
 /// The **only** thing the user types that reaches our server. Everything about
 /// this type exists to keep that sentence true and narrow:
@@ -800,7 +800,7 @@ erDiagram
 ```
 
 ```ts
-// server/src/requests.ts (0062)
+// server/src/requests.ts (0065)
 export const appRequests = pgTable("app_requests", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -934,7 +934,7 @@ stateDiagram-v2
 
 - [ ] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default of the **production desk**, mirroring the override shape of [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34) but not its host.
 - [ ] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
-- [ ] Add the request button at the bottom of every list in [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift) — search results, the empty state, and the full browse list alike. With a search active, label it `Request "<query>"` and pre-fill the sheet from `query`. Comment it with 0062's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
+- [ ] Add the request button at the bottom of every list in [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift) — search results, the empty state, and the full browse list alike. With a search active, label it `Request "<query>"` and pre-fill the sheet from `query`. Comment it with 0065's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
 - [ ] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`. Note that `OnboardingFlow` currently has **no callers** (the app root drops straight onto `TargetsListView`), so this is an edit to code that does not run and cannot be checked on device until onboarding is re-enabled before launch.
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Composing / Sending / Thanked / Failed states. The Thanked message is chosen by the catalog → wishlist → generic ladder, independently of whether a POST went out.
 - [ ] Copy: the signed-off strings verbatim, from the table in Example Code, including the three distinct "sent" variants (unknown, on the wishlist, already in the catalog). No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
@@ -944,7 +944,7 @@ stateDiagram-v2
 - [ ] Teach [`AppSearch`](../../AttentionMirror/Targets/AppSearch.swift) to filter and rank on name **plus** aliases, leaving `indexLetter` and the browse sort on the name alone. Show the matched alias under the row name so an alias hit is legible.
 - [ ] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known`, and drop the matched name from the latch once shown. It renders as **a row in the "Your mirrors" list** in [`TargetsListView`](../../AttentionMirror/Targets/TargetsListView.swift:301), styled like an app row, tapping straight into setup (Ananta, this pass). Not a top banner — that space already belongs to `PausedBanner` ([:279](../../AttentionMirror/Targets/TargetsListView.swift:279)) and a second one stacked above the mirrors is furniture. Not a launch sheet either: it would fight `ReflectionContainer`'s `fullScreenCover` for presentation, and SwiftUI is unreliable about stacking those.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
-- [ ] Server: a drizzle migration (`0006_app_requests.sql` — 0003 through 0005 landed with 0061) and a snapshot refresh.
+- [ ] Server: a drizzle migration (`0007_app_requests.sql` — 0003 to 0005 landed with the catalog expansion, 0006 with the delivery ledger) and a snapshot refresh.
 - [ ] Server: the `POST /v1/app-request` route in [`index.ts`](../../server/src/index.ts), with its own `makeRateLimiter` at 5/hour, a 2 KiB body cap, paths-only rejection logging, and the `alert()` call.
 - [ ] Server: add `requestsToday` (a **count**, never names — the summary is a log line) to the daily summary cron, plus a `TODO` at the `alert()` call recording that user requests are sharing an operations webhook and what the better homes are.
 - [ ] Server: add `name` and `*.name` to [`REDACT_PATHS`](../../server/src/log.ts:7) so a future careless `log.info({ …parsed.data })` cannot leak the field.
