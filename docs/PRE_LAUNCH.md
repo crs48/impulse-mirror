@@ -25,6 +25,14 @@ suspicion.
 - [ ] **A contact channel that is not GitHub.** [`privacy.md:203`](../site/src/pages/privacy.md:203) and [`terms.md:44`](../site/src/pages/terms.md:44) both say "open an issue", which requires an account. That is defensible for a technical pilot and thin for a public launch, and App Store Connect needs a support URL regardless.
 - [ ] **Settle the weekly review's consent posture.** The AI writer sends that week's verbatim reflections to OpenRouter. It is disclosed in `privacy.md`, but it is not behind its own opt-in the way the research tally is. Open with Chris. Whatever the answer, it should be an answer rather than the current default.
 
+## Device passes
+
+Things only a real device settles. The two catalog items above are also device
+work; they live under Blockers because a drifted scheme is a defect, not a
+check.
+
+- [ ] **Test app at Dynamic Type XXL** — crank text size in Settings, open "Add a mirror," scroll the full list, and confirm no row clips and the letter rail still works. *Naming note for whoever picks this up: neither "Add a mirror" nor a letter rail exists in the code under those names today. The screens this most likely means are [`TrackedAppsView`](../AttentionMirror/Targets/TrackedAppsView.swift) ("Apps you track") and onboarding's `PickAppStep` ("Connect your first app"), and the nearest thing to a letter rail is [0060](explorations/0060_%5B_%5D_ONE_SURFACE_A_DESIGN_SYSTEM_AND_DARK_MODE.md)'s sand letter-avatar chips in `AppRow`. Confirm the intent before testing, or rename the item.*
+
 ## From 0061 — requesting an app we do not support
 
 The feature itself. Full detail, options and reasoning in
