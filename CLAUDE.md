@@ -37,7 +37,7 @@ Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 journaling, never a reach. (The old rule "manual counts if it opened" died
 with opens.)
 
-## Parked for launch (0064) — read before "cleaning up" either of these
+## Parked for launch (0065) — read before "cleaning up" either of these
 
 Two whole features are **parked**: built, tested, and deliberately unreachable
 in a shipping build. They are NOT dead code, and the no-remnants policy does
@@ -72,11 +72,11 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
   toggle on a real device writes a real row.
 
-Also 0064: the JSON export is `#if DEBUG` (users get no bulk export), the
+Also 0065: the JSON export is `#if DEBUG` (users get no bulk export), the
 Journal section is gone from Settings, and `JournalsListView` takes an optional
 `Target` — a mirror shows only its own entries and is the only door.
 
-Build coverage caveat (0064): CI builds only the `AttentionMirror` and
+Build coverage caveat (0065): CI builds only the `AttentionMirror` and
 `AttentionMirrorMac` schemes, both in Debug. So no CI job compiles the Release
 configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
 compiles `AttentionMirrorShare` at all, though `app-ci.yml` still triggers on

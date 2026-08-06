@@ -66,7 +66,7 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      # Launch scope (0064): web interception is parked, not dead. The shipping
+      # Launch scope (0065): web interception is parked, not dead. The shipping
       # app embeds neither target, so no share-sheet entry and no Safari
       # extension reaches the user.
       #

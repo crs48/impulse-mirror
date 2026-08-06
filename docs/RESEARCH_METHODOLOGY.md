@@ -1,6 +1,6 @@
 # Research Methodology and Selection Bias
 
-> **Not running as of the launch build (0064).** The corpus is parked: the
+> **Not running as of the launch build (0065).** The corpus is parked: the
 > opt-in lives behind `#if DEBUG`, consent defaults off, and no shipping build
 > can contribute. No data is being collected, so nothing described here is
 > being published. This page is kept as the design record and as the standard

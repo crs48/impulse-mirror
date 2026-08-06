@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Settings hub: the tracked-apps screen, the pause, and privacy.
 ///
-/// Launch scope (0064) trimmed it to those: the Sites and Safari-extension rows
+/// Launch scope (0065) trimmed it to those: the Sites and Safari-extension rows
 /// went with the web park, and the Journal section went so that each mirror is
 /// the only door to its own entries.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
 
-    // DEBUG only (0064): users do not get a bulk export, and privacy.md no
+    // DEBUG only (0065): users do not get a bulk export, and privacy.md no
     // longer promises one. Kept for our own debugging of a real store.
     #if DEBUG
     @State private var exportItem: ExportItem?
@@ -26,7 +26,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    // Launch scope (0064): the Sites and Safari-extension rows
+                    // Launch scope (0065): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
                     NavigationLink {
                         TrackedAppsView()
@@ -56,7 +56,7 @@ struct SettingsView: View {
                     Text(PausePhrase.stillCountedNote)
                 }
 
-                // 0064 — no Journal section: a mirror shows its own entries,
+                // 0065 — no Journal section: a mirror shows its own entries,
                 // and that is the only way in.
 
                 // 0052 — the consent screen. Named to match privacy.md, which
@@ -97,7 +97,7 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
-                    // DEBUG only (0064). The flat app lock still covers it
+                    // DEBUG only (0065). The flat app lock still covers it
                     // (0054): the JSON holds every reflection in full.
                     #if DEBUG
                     Button {

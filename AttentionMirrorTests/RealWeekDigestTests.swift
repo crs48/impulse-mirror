@@ -99,7 +99,7 @@ final class RealWeekDigestTests: XCTestCase {
         XCTAssertTrue(digest.loggedAnswers.isEmpty, "no words means nothing to quote")
     }
 
-    /// Web reflections stay out of the review while web is parked (0064).
+    /// Web reflections stay out of the review while web is parked (0065).
     ///
     /// The digest is the one thing that leaves the device with the user's words
     /// in it. With no Sites screen and a per-app journal, a reflection written

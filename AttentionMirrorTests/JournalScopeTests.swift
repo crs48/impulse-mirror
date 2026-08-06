@@ -2,13 +2,13 @@ import XCTest
 import SwiftData
 @testable import AttentionMirror
 
-/// The journal's scoping rule (0064): a mirror is the only door to the journal,
+/// The journal's scoping rule (0065): a mirror is the only door to the journal,
 /// and it shows that app's entries and no one else's.
 ///
 /// Worth its own suite because the scoped predicate walks an **optional
 /// relationship** (`$0.target?.id == targetId`), which is the shape SwiftData has
 /// historically translated badly — and because a reach with no `target` at all (an
-/// old web one, kept by the 0064 park) has to fall quietly out of a scoped list
+/// old web one, kept by the 0065 park) has to fall quietly out of a scoped list
 /// rather than throw or leak into another app's journal.
 final class JournalScopeTests: XCTestCase {
 
@@ -77,7 +77,7 @@ final class JournalScopeTests: XCTestCase {
         XCTAssertEqual(entries.map(\.reflection), ["wanted the recipe"])
     }
 
-    /// The 0064 consequence, asserted rather than assumed: words on a web reach
+    /// The 0065 consequence, asserted rather than assumed: words on a web reach
     /// have no mirror to be shown in, so no scoped list may surface them. They stay
     /// in the store (the park keeps the data), they are just unreachable in UI.
     @MainActor

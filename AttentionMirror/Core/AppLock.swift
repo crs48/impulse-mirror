@@ -6,7 +6,7 @@ import SwiftUI
 /// flag): one switch. Everything is already on-device; when this is on, the
 /// surfaces that show reflections — the mirror, the journal, and the weekly
 /// review — sit behind one `BiometricLock` check. (The debug-only export is
-/// gated too, but it does not ship: 0064.)
+/// gated too, but it does not ship: 0065.)
 /// Each gated screen holds its own unlock state and resets it when the app
 /// backgrounds (scenePhase), so a pocketed phone comes back locked. Turning
 /// the lock OFF is itself authenticated (see `SettingsView`) — otherwise

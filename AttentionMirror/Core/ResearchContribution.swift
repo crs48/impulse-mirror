@@ -3,7 +3,7 @@ import SwiftData
 
 /// Submission of the weekly research tally (0052, stream 3).
 ///
-/// **PARKED (0064).** The corpus is deferred for launch, and the park is
+/// **PARKED (0065).** The corpus is deferred for launch, and the park is
 /// enforced *here*, at the sender: `submitIfConsented` returns immediately in a
 /// release build, before it reads consent at all. That is deliberate. Consent is
 /// a persisted `UserDefaults` value, so gating only the opt-in UI would leave a
@@ -63,7 +63,7 @@ enum ResearchContribution {
         defaults: UserDefaults = .standard,
         send: (ResearchPayload) async throws -> Void = Self.post
     ) async -> ResearchPayload? {
-        // The park is on the WIRE, not just on the switch (0064, review fix).
+        // The park is on the WIRE, not just on the switch (0065, review fix).
         // Consent is a persisted value, so a container that was opted in under a
         // debug build — or restored from a backup taken while it was on — arrives
         // at a release build still saying yes, and the release UI has no way to

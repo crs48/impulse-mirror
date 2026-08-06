@@ -3,7 +3,7 @@ import SwiftUI
 /// "Diagnostics & Data" (0052) — the first UI `TelemetryConsent` has ever had, and
 /// the screen `privacy.md` now points users at by name.
 ///
-/// Two toggles ship. The research one is `#if DEBUG` only (0064: the corpus is
+/// Two toggles ship. The research one is `#if DEBUG` only (0065: the corpus is
 /// parked for launch), and it was never a peer of the other two anyway: its own
 /// section, off until asked for, field by field about what it sends, plain about
 /// what withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and
@@ -81,7 +81,7 @@ struct DiagnosticsView: View {
             }
 
             // Stream 3: its own section, its own explanation, its own
-            // consequences. DEBUG only (0064) — the corpus is parked for
+            // consequences. DEBUG only (0065) — the corpus is parked for
             // launch, so the opt-in never reaches a shipping build. The whole
             // flow stays alive here so the parked feature keeps working.
             #if DEBUG
@@ -102,7 +102,7 @@ struct DiagnosticsView: View {
             }
             #endif
 
-            // 0053, relocated here by 0064: this used to live in the research
+            // 0053, relocated here by 0065: this used to live in the research
             // disclosure sheet, which is now DEBUG only. The pilot key ships,
             // so what it is has to be said somewhere a user can read it. The
             // count of requests must match privacy.md's "two requests and
@@ -223,7 +223,7 @@ private struct DiagnosticsFile: Identifiable {
 /// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
 /// so consent is informed rather than gestured at.
 ///
-/// DEBUG only (0064): the corpus is parked for launch and `privacy.md` § 3 now
+/// DEBUG only (0065): the corpus is parked for launch and `privacy.md` § 3 now
 /// says so instead of describing a payload. If the corpus is un-parked, this view
 /// and § 3 go back to mirroring each other field for field — if one changes, both
 /// must. The "About the weekly review key" group moved to `DiagnosticsView`,
@@ -285,7 +285,7 @@ struct ResearchDisclosureView: View {
                     ])
 
                     // 0053's "About the weekly review key" group moved to
-                    // DiagnosticsView (0064): the pilot key ships and this
+                    // DiagnosticsView (0065): the pilot key ships and this
                     // sheet does not, so the disclosure had to outlive it.
                 }
                 .padding()

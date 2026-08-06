@@ -447,7 +447,7 @@ The web park, in `project.yml` (the iOS app target's dependencies):
 
 ```yaml
     dependencies:
-      # Launch scope (0064): web interception is parked, not dead. The Share
+      # Launch scope (0065): web interception is parked, not dead. The Share
       # and Safari-extension targets still build; the shipping app embeds
       # neither. Restore these two edges to un-park.
       # - target: AttentionMirrorShare
@@ -460,7 +460,7 @@ The per-mirror journal (the only functional change in the set):
 
 ```swift
 struct JournalsListView: View {
-    /// When set, only this app's entries (0064: the mirror is the only door,
+    /// When set, only this app's entries (0065: the mirror is the only door,
     /// and each mirror shows its own journal). Nil keeps the global list for
     /// a possible future entry point; nothing passes nil in release today.
     var target: Target? = nil
@@ -575,7 +575,7 @@ leave your device."
   and the whole web plumbing stay compiled with no user surface. Mitigated
   by park comments pointing at this doc and by their tests staying green;
   the alternative (deletion) was explicitly declined as "deferred, UI
-  only". A future audit should treat "parked per 0064" as protected.
+  only". A future audit should treat "parked per 0065" as protected.
 - **The `#Predicate` on an optional relationship** (`$0.target?.id ==
   targetId`) is the one piece of new query surface — SwiftData compiles
   this shape, but verify on device with a store that has web reaches (nil
@@ -613,7 +613,7 @@ leave your device."
       release-visible screen — it documents the pilot/entitlement id,
       which ships.
 - [x] Park comments on `Core/ResearchPayload.swift` and
-      `Core/ResearchContribution.swift` headers ("parked per 0064; the
+      `Core/ResearchContribution.swift` headers ("parked per 0065; the
       opt-in UI is DEBUG-only, so release never sends") so a future
       dead-code audit doesn't reap them blind.
 - [x] Everything else corpus stays byte-identical: the
@@ -655,7 +655,7 @@ leave your device."
       the launch build; kept as design record).
 - [x] `README.md` (`:33-34,82,90,124,172,251,294,300`): mark web rows as
       parked-for-launch rather than deleting the docs.
-- [x] `CLAUDE.md`: note web + corpus parked per 0064 (client sends nothing;
+- [x] `CLAUDE.md`: note web + corpus parked per 0065 (client sends nothing;
       UI removed), fix the stale "schema 2".
 - [x] `.github/ISSUE_TEMPLATE/bug_report.yml:53`: leave "Safari extension"
       (old builds still file bugs) or annotate.
