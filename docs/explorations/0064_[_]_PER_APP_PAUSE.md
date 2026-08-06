@@ -31,6 +31,21 @@ reaches stop being counted at all, and where it may never come back. That is
 precisely the attrition path the One Sec RCT identified and that 0035 built
 global pause to preempt.
 
+### What pause is (Ananta, Aug 2026)
+
+> **Pause is not a pause in tracking. It is a silencing of the interception
+> interface.**
+
+Load-bearing, and the tie-breaker for every question below. Every consequence
+that follows from it — paused reaches counting in full, counting *faster*
+than intercepted ones because a paused fire arms no cooldown, weekly-review
+count cards including them — is **correct behavior, not drift to be
+mitigated**. Where that reads as surprising, the fix is communication (copy,
+and the `MirrorView` caption below), never a change to what is recorded. The
+existing `PausePhrase.stillCountedNote` — "Reaches are still counted. No
+reflections will appear." — is this sentence already in the user's language,
+and is the reason it is shared verbatim by every pause surface (0054 phase 13).
+
 ## Executive Summary
 
 **Yes — build it, as a thin per-target twin of the global mechanism.** A new
@@ -509,11 +524,20 @@ struct PauseOptionsSheet: View {
    worth checking during implementation whether rows should read `TargetPause`
    directly and lean on scene-activation refresh instead, at the cost of the
    "arms anywhere, updates everywhere" property the global banner enjoys.
-4. **Digest inflation becomes structural.** Paused reaches already inflate
-   weekly-review count cards; per-app pause makes multi-day paused streams
-   routine (a road-trip week of Maps, one reach per open, no cooldown). The
-   review's narrative model can't see `intercepted`; decide soon whether the
-   digest prompt should get the paused share as context.
+4. **Digest "inflation" — resolved, not a risk (Ananta, Aug 2026).** Per-app
+   pause makes multi-day paused streams routine, and because a paused fire
+   arms no cooldown, such a week records a reach per open rather than one per
+   burst. A road-trip review can therefore be headlined by an app the user had
+   explicitly silenced — *and that is correct*: pause silences the interface,
+   not the tracking, so those reaches are real reaches and the counts are
+   honest. **Rejected: excluding paused reaches from count cards** (breaks the
+   "still counted" promise and would make the mirror and the review disagree
+   about the same week). **Not pursued: feeding the paused share into the
+   digest prompt** — the counting question is settled, so this is a weekly-
+   review narrative question on its own timeline, not a dependency of this
+   feature. The residual work is communication only: the `MirrorView` caption
+   is the in-scope backstop, and any surface that could read as "tracking
+   stopped" should be caught by the copy audit in the checklist.
 5. **Precedent erosion.** This is the first user-facing per-target state since
    flat privacy collapsed the last one. The line to hold (Key Finding 3):
    per-target state is justified when the *behavior*, not the *data policy*,
@@ -552,6 +576,12 @@ struct PauseOptionsSheet: View {
       paused row — including one with the global banner *and* a `zzz` row
       together (the load-bearing rendering rule). No `MigrationTests` change —
       no schema change.
+- [ ] **Copy audit** — every pause surface must read as "the interface goes
+      quiet," never "tracking stops": the row menu item and paused-row label,
+      the parameterized sheet title/note, the banner, the Settings section,
+      and the `MirrorView` caption. `PausePhrase.stillCountedNote` carries the
+      sentence; new strings go through `PausePhrase` so they can't drift from
+      it.
 - [ ] `./scripts/gen.sh` if any files are added to targets.
 
 ## Validation Checklist
