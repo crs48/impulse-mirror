@@ -123,12 +123,15 @@ Three pillars, and nothing outside them (doc 0054):
 | Pillar | What's there |
 |---|---|
 | **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt. *(Parked for launch, 0064: the Safari interstitial for tracked sites and the share-sheet "Track in Attention Mirror".)* |
-| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0064) |
+| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, written by the AI when a desk key is available and on-device otherwise, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0064) |
 | **Settings** | Tracked apps; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, and review); Diagnostics & Data consent toggles; bug reporting |
 
-Deliberately parked, with the seams in place: the paid AI review writer (the
-entitlement desk in `server/` is built and tested but has no purchase flow),
-and onboarding (built, currently disabled at the entry point).
+The paid AI review writer is **not** parked: `PaywallView` ships a real
+StoreKit 2 purchase, opened from the home-screen invitation whenever
+`entitlement.isSubscribed == false`, and the entitlement desk in `server/`
+serves it. Deliberately parked: web/Safari interception and the research corpus
+(both 0064, see `CLAUDE.md`), and onboarding (built, currently disabled at the
+entry point).
 
 ## How it works
 
@@ -189,7 +192,7 @@ Diagnostics & Data** (0052):
 |---|---|---|
 | Crash and error reports | on | What broke and where, plus a fixed list of internal failure codes |
 | Anonymous usage counts | on | Counts of fixed event names — never free text |
-| ~~Research tally~~ | **parked (0064)** | The opt-in is `#if DEBUG`; no release build can turn it on, so nothing is sent |
+| ~~Research tally~~ | **parked (0064)** | Gated at the sender under `#if !DEBUG`, so a release build cannot contribute whatever the persisted consent says |
 
 Neither shipping stream ever carries a word you wrote. Full detail is in
 [`site/src/pages/privacy.md`](site/src/pages/privacy.md); the parked research

@@ -50,24 +50,27 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
   particular **`WebTarget` is still in `SchemaV2`** — removing it is a
-  `SchemaV3` migration event, not a deletion. **Un-parking takes three edits,
-  not one**: the two `project.yml` edges, the `?webTarget=` branch in
-  `DeepLinkRouter`, and the two Settings rows. Restore only the edges and the
-  extension hands off deep links the app silently drops — and
-  `WebContractTests` will not catch it, because it pins the JS side only.
-  Web reflections are also excluded from the weekly digest while web is
-  parked (`RealWeekDigest`), since nothing in a parked build can display or
-  delete them; un-parking restores them.
+  `SchemaV3` migration event, not a deletion. **Un-parking is five edits, and
+  `project.yml`'s comment lists them all**: the two edges, the `?webTarget=`
+  branch in `DeepLinkRouter`, the two Settings rows, the target filter in
+  `RealWeekDigest` plus the tests pinning it, and — the one that is easy to
+  miss — a screen that can show and delete a web reflection, since
+  `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
+  the edges and the extension hands off deep links the app silently drops;
+  `WebContractTests` will not catch that, because it pins the JS side only.
 - **The research corpus.** Parked at the **sender**:
   `ResearchContribution.submitIfConsented` returns immediately under
   `#if !DEBUG`. The opt-in UI (the Research section and
   `ResearchDisclosureView`) is `#if DEBUG` as well, but that is not what makes
   it safe — consent is a persisted `UserDefaults` value, so a device opted in
   under a debug build would otherwise keep contributing with no switch left to
-  withdraw. `WeeklyReviewCoordinator.contributeIfConsented` is still called on
-  every close and is a no-op in release. `ResearchPayload`,
-  `ResearchContribution`, and every corpus test are untouched and still run.
-  The server is untouched too. Un-parking means deleting **both** gates.
+  withdraw. `WeeklyReviewCoordinator.contributeIfConsented` carries the same
+  `#if !DEBUG` return, so release does not even pay for the fetch. Un-parking
+  means deleting **all three** gates (sender, caller, UI). `ResearchPayload`
+  and every corpus test still run in Debug, and the server is untouched.
+  Note the consequence: Debug is now the only build that can POST, and
+  `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
+  toggle on a real device writes a real row.
 
 Also 0064: the JSON export is `#if DEBUG` (users get no bulk export), the
 Journal section is gone from Settings, and `JournalsListView` takes an optional

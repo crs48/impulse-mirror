@@ -75,8 +75,21 @@ targets:
       # that parsed it is gone from DeepLinkRouter, and Settings has no Sites or
       # Safari-setup row, so a re-embedded extension would hand off links the
       # app silently ignores and offer no way to add a site. WebContractTests
-      # will NOT catch it — it pins the JS side only. Un-park needs all three:
-      # these edges, the DeepLinkRouter branch, and the two Settings rows.
+      # will NOT catch it — it pins the JS side only. The full list:
+      #
+      #   1. these two edges
+      #   2. the `?webTarget=` branch in DeepLinkRouter
+      #   3. the Sites and Safari-setup rows in SettingsView
+      #   4. the target filter in RealWeekDigest, plus the two tests that pin it
+      #      (RealWeekDigestTests) — otherwise web reflections stay out of the
+      #      weekly review and CI goes red
+      #   5. a screen that can SHOW and DELETE a web reflection. JournalsListView
+      #      is keyed on a Target, so today nothing can. That is the whole
+      #      justification for 4; un-park it without this and the justification
+      #      comes straight back.
+      #
+      # Weeks the parked build already settled as silent stay settled — that is
+      # terminal by design, and un-parking does not regenerate them.
       #
       # Note also that with these edges commented out nothing in CI compiles
       # AttentionMirrorShare (its one Swift file lives in no other target), so

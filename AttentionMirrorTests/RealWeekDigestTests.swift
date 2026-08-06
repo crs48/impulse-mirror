@@ -132,4 +132,56 @@ final class RealWeekDigestTests: XCTestCase {
                        "nor its host, which is equally the user's business")
         XCTAssertFalse(digest.apps.contains { $0.app == "Reddit" })
     }
+
+    /// A reach belonging to neither an app nor a site is excluded too.
+    ///
+    /// The first cut of the filter tested only `webTarget == nil`, which let
+    /// these through — and they are exactly as unreachable as web ones, since the
+    /// journal is keyed on a `Target`. `appName` would have shipped the words
+    /// under the literal bucket "an app". The corpus has always used the stronger
+    /// test; the digest matches it now.
+    func testReachesWithNoTargetAtAllAreExcludedFromTheDigest() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-3_600),
+                         surface: Surface.appIntent.rawValue, intercepted: true,
+                         reflection: "words with a home"))
+        ctx.insert(Reach(at: now.addingTimeInterval(-7_200),
+                         surface: Surface.appIntent.rawValue, intercepted: true,
+                         reflection: "orphan words of unknown provenance"))
+        try ctx.save()
+
+        let digest = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
+        let log = try XCTUnwrap(digest.reachLog)
+
+        XCTAssertTrue(log.contains { $0.contains("words with a home") })
+        XCTAssertFalse(log.contains { $0.contains("orphan words") },
+                       "unknown provenance is not a licence to include")
+        XCTAssertFalse(digest.apps.contains { $0.app == "an app" },
+                       "and no bucket named for the absence of a target")
+    }
+
+    /// A week whose reaches were all web settles as silent rather than producing
+    /// a review about a parked surface. Terminal by design — `outbox.settle` —
+    /// so un-parking web later does not regenerate it. Pinned because it is a
+    /// behaviour change, not an implementation detail.
+    func testAWeekOfOnlyWebReachesYieldsNoDigest() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let site = WebTarget(host: "reddit.com", displayName: "Reddit")
+        ctx.insert(site)
+        for i in 0..<3 {
+            ctx.insert(Reach(webTarget: site,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.safariExt.rawValue, intercepted: true,
+                             reflection: "site words"))
+        }
+        try ctx.save()
+
+        XCTAssertNil(try RealWeekDigest.build(ctx: ctx, now: now),
+                     "nothing the writer is allowed to see means no digest at all")
+    }
 }

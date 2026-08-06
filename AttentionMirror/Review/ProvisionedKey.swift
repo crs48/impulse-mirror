@@ -300,7 +300,9 @@ enum ProvisionedKey {
     /// A per-install opaque id for the payment-free pilot.
     ///
     /// This **is** an identifier — that is the point, it is how the desk counts
-    /// one grant per week — and it must reach exactly one endpoint. In
+    /// one grant per week — and it must reach exactly two endpoints, and no
+    /// others: `/v1/pilot-key` and, since 0063, `/v1/receipt`. (`privacy.md` and
+    /// the in-app disclosure both say two; keep all three in step.) In
     /// particular it must never travel with a research contribution: 0052's
     /// whole claim is that no column can join a `contributions` row to the
     /// entitlement ledger, and a pilot id in a payload would be that column.

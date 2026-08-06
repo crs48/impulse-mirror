@@ -22,14 +22,23 @@ enum RealWeekDigest {
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
         let fetched = try ctx.fetch(FetchDescriptor<Reach>())
-        // Web reaches are out of the review (0064 review fix). With the web
-        // surface parked, a reflection written against a site has no mirror to be
-        // read in and no screen that can delete it — `JournalsListView.delete` is
-        // the only path that erases reflection text, and it is scoped to a
-        // `Target`. Words the user can neither see nor remove must not keep going
-        // to the AI provider every week. They stay in the store; they just stop
-        // leaving the device. Un-parking web restores them to the digest.
-        let all = fetched.filter { $0.webTarget == nil }
+        // Only reaches that belong to a live app go to the writer (0064 review
+        // fix). With the web surface parked, a reflection written against a site
+        // has no mirror to be read in and no screen that can delete it —
+        // `JournalsListView.delete` is the only path that erases reflection text,
+        // and it is scoped to a `Target`. Words the user can neither see nor
+        // remove must not keep going to the AI provider every week.
+        //
+        // The test is the corpus's, deliberately (`ResearchPayload`): a nil
+        // target is excluded as well as a set webTarget, because unknown
+        // provenance is not a licence to include. Same principle, same wire, so
+        // the two outbound paths agree rather than nearly agreeing.
+        //
+        // These reaches stay in the store and stop leaving the device. Caveat
+        // for whoever un-parks web: this restores future weeks only. A week that
+        // the parked build already settled as silent is terminal — see
+        // `WeeklyReviewCoordinator`'s `outbox.settle` — and will not regenerate.
+        let all = fetched.filter { $0.webTarget == nil && $0.target != nil }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)

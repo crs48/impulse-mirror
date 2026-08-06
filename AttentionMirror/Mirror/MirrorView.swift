@@ -275,17 +275,21 @@ struct MirrorView: View {
                 // The qualitative layer: your own sentences, not the tallies. Private
                 // by the same flat rule as everything else: the app lock, when on,
                 // gates this whole screen.
-                if !recentWords.isEmpty {
-                    SectionLabel("Why you reach for \(target.displayName)", tone: .strong)
-                        .padding(.top, Tokens.Space.xl)
-                }
-                // The card and its link stay mounted even with no words (0064
-                // review fix). `recentWords` is derived from a live @Query, so
-                // gating the NavigationLink on it meant that deleting your last
-                // entries from inside the pushed journal tore the link out of
-                // this view and popped the user back here mid-gesture, never
-                // showing the empty state. The mirror is the only door to the
-                // journal now, so the door has to stop moving.
+                // Header and card are both unconditional (0064 review fix, pass
+                // 2). `recentWords` comes from a live @Query, so gating the
+                // NavigationLink on it meant deleting your last entries from
+                // inside the pushed journal tore the link out of this view and
+                // popped the user back here mid-gesture, never showing the empty
+                // state — the mirror is the only door to the journal now, so the
+                // door has to stop moving. Hoisting the card alone was not
+                // enough: `Card` draws a filled, shadowed surface, so a target
+                // with no words rendered an unlabelled slab containing one link.
+                // The label comes with it, and says what an empty card means.
+                SectionLabel(recentWords.isEmpty
+                                ? "Your words for \(target.displayName)"
+                                : "Why you reach for \(target.displayName)",
+                             tone: .strong)
+                    .padding(.top, Tokens.Space.xl)
                 Card {
                     ForEach(recentWords, id: \.id) { reach in
                         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
@@ -316,7 +320,7 @@ struct MirrorView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : 12)
+                .padding(.top, 12)   // always sits under its own SectionLabel now
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)

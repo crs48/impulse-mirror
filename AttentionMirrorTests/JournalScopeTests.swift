@@ -105,18 +105,39 @@ final class JournalScopeTests: XCTestCase {
                        "newest first, same as the unscoped list always was")
     }
 
-    /// Agreement with `MirrorView.recentWords`, which filters on `!isEmpty`: a
-    /// reach holding an empty string is not an entry on either side.
+    /// The journal and the mirror's quote card must agree on what counts as an
+    /// entry, on both branches of the descriptor.
+    ///
+    /// Asserted against `MirrorView`'s actual rule rather than described in a
+    /// comment: the card filters `!($0.reflection ?? "").isEmpty`, so if the
+    /// descriptor ever diverges, one screen offers a door to entries the other
+    /// says do not exist. Whitespace-only is included by both, deliberately —
+    /// the user typed something, even if it was a space.
     @MainActor
-    func testAnEmptyStringIsNotAJournalEntry() throws {
+    func testEntryRuleAgreesWithTheMirrorsQuoteCard() throws {
         let ctx = makeContext()
         let (instagram, _) = seed(ctx)
         ctx.insert(Reach(target: instagram, at: Date(), intercepted: true, reflection: ""))
+        ctx.insert(Reach(target: instagram, at: Date(), intercepted: true, reflection: "   "))
 
-        let entries = try ctx.fetch(JournalsListView.entriesDescriptor(target: instagram))
+        // MirrorView.recentWords' rule, applied to every reach in the store.
+        let allReaches = try ctx.fetch(FetchDescriptor<Reach>())
+        let mirrorRule = Set(allReaches
+            .filter { !($0.reflection ?? "").isEmpty && $0.target?.id == instagram.id }
+            .map(\.id))
 
-        XCTAssertEqual(entries.count, 2, "the empty string is not a third entry")
-        XCTAssertFalse(entries.contains { ($0.reflection ?? "").isEmpty })
+        let scoped = Set(try ctx.fetch(
+            JournalsListView.entriesDescriptor(target: instagram)).map(\.id))
+        XCTAssertEqual(scoped, mirrorRule,
+                       "scoped journal and quote card must select the same reaches")
+
+        // The unscoped branch took the same change and needs the same guarantee.
+        let unscopedRule = Set(allReaches
+            .filter { !($0.reflection ?? "").isEmpty }.map(\.id))
+        let unscoped = Set(try ctx.fetch(
+            JournalsListView.entriesDescriptor(target: nil)).map(\.id))
+        XCTAssertEqual(unscoped, unscopedRule)
+        XCTAssertTrue(unscoped.count > scoped.count, "the web reach is only in the unscoped set")
     }
 
     @MainActor
