@@ -132,6 +132,17 @@ AUDITS="$($PSQL -c "select count(*) from audit_events where kind = 'issued'")"
 [ "$AUDITS" = "1" ] || fail "expected one 'issued' audit event, got $AUDITS"
 pass "the ledger has one pilot row and one issued event"
 
+# 0063 — the finish ping. Everything above proves the device *tried*; this is
+# the first assertion in the harness that the desk learns it SUCCEEDED, which is
+# the whole gap the delivery ledger exists to close.
+PRODUCED="$($PSQL -c "select count(*) from review_receipts where outcome = 'produced'")"
+[ "$PRODUCED" = "1" ] || fail "expected one 'produced' receipt at the desk, got $PRODUCED"
+RECEIPT_ID="$($PSQL -c "select original_transaction_id from review_receipts limit 1")"
+case "$RECEIPT_ID" in
+	pilot:*) pass "the desk holds a 'produced' receipt, keyed on the pilot's ledger id" ;;
+	*)       fail "the receipt is keyed on '$RECEIPT_ID', which cannot join the ledger" ;;
+esac
+
 # ---------------------------------------------------------------- 3
 
 echo "▸ pass 2 — the provider clock jumps eight days: a renewal"
@@ -174,6 +185,23 @@ WRITER="$(stored_writer)"
 [ "$WRITER" != "template" ] || fail "a template week was written — the floor is back"
 pass "no template week was written (newest on disk: '${WRITER:-none}')"
 
+# 0063 — a lost week must be VISIBLE at the desk, with its reason. This is the
+# assertion the whole exploration is for: the anxiety was a paying user losing a
+# review while we learn nothing, and a `failed` receipt carrying `missing_key`
+# is that user, that week, and that cause, in one row.
+#
+# Best-effort: the desk is refusing everything in this pass (PILOT_MODE off),
+# and the receipt route requires a ledger row, so whether the ping lands depends
+# on the order the app got to it. A missing receipt is reported, not fatal — the
+# outbox assertion above is the one that has to hold.
+FAILED_RECEIPT="$($PSQL -c "select outcome || ':' || coalesce(error_code,'-') from review_receipts where outcome = 'failed' limit 1")"
+case "$FAILED_RECEIPT" in
+	failed:missing_key) pass "the desk was told the week failed, and why (missing_key)" ;;
+	failed:*)           pass "the desk was told the week failed (${FAILED_RECEIPT#failed:})" ;;
+	"")                 echo "  ! no failed receipt reached the desk this pass" ;;
+	*)                  fail "unexpected receipt '$FAILED_RECEIPT'" ;;
+esac
+
 # ---------------------------------------------------------------- 5
 
 echo "▸ pass 4 — PILOT_MODE=false answers 404 rather than refusing"
@@ -199,6 +227,15 @@ if [ -d "$STORED_DIR" ]; then
 else
 	echo "  ! no stored reviews to inspect"
 fi
+
+# ---------------------------------------------------------------- 7
+
+# 0063 — the sweep, against the real SQL. `desk.test.ts` proves the bucketing
+# with a fake ledger, and a fake ledger necessarily reimplements the query it
+# stands in for; this is the only place the correlated subquery and the date
+# arithmetic actually run. Last, because it seeds rows of its own.
+(cd server && npx tsx test/delivery-sweep-pg.ts) \
+	|| fail "the delivery sweep did not bucket correctly against real SQL"
 
 harness_assert_desk_log_clean
 

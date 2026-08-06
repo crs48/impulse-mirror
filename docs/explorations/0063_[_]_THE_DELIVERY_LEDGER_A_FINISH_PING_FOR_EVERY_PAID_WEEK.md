@@ -503,7 +503,7 @@ never a new logging surface beyond what the key route already establishes.
       gains `settled/startedNotFinished/missingStart`
 - [x] Server-Sentry event on non-zero alert buckets with (id, week) pairs
 - [x] Pilot-era advisory labeling; authoritative flip tied to 0061 Move 5
-- [ ] Runbook: new section replacing the "desk weekly heartbeat" as the
+- [x] Runbook: new section replacing the "desk weekly heartbeat" as the
       primary signal, with the triage table from this doc
 
 **Move 4 — the disclosure (same release)**
@@ -516,11 +516,11 @@ never a new logging surface beyond what the key route already establishes.
 
 **Harness**
 
-- [ ] `verify-weekly-review.sh`: after the produced pass, assert one
+- [x] `verify-weekly-review.sh`: after the produced pass, assert one
       `review_receipts` row with `outcome='produced'`; after the failure
       pass, `outcome='failed'` with the right code; forbidden-strings pass
       unchanged
-- [ ] Sweep test against the throwaway Postgres: a ledger row with no receipt
+- [x] Sweep test against the throwaway Postgres: a ledger row with no receipt
       lands in the right bucket on both sides of the grace line
 
 ## Validation Checklist

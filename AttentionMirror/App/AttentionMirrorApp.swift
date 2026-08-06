@@ -213,6 +213,13 @@ struct AttentionMirrorApp: App {
                         // template floor to mask a failure: "nothing" means the
                         // model path failed and the week was recorded as failed.
                         Log.review.info("pilot run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
+                        // 0063 — report what settled, so the harness can assert
+                        // the finish ping reached the desk. The shipping wake
+                        // paths flush here too; this affordance bypasses them
+                        // (it calls `generateIfDue` directly), so without this
+                        // line the one run the e2e script drives would be the
+                        // only run in the codebase that never reports.
+                        await ReviewReceiptOutbox.flushOwed()
                         WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and

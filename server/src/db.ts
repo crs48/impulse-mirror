@@ -157,29 +157,45 @@ export function makeLedger(db: NodePgDatabase) {
     /// recompute without inheriting its timezone and DST — so "did a receipt
     /// arrive in the last `windowDays`" is the question that is actually
     /// answerable, and it is the same question anyway.
-    deliveryRoll(now: Date, windowDays: number, heartbeatDays: number) {
+    /// Written as one raw statement with `DISTINCT ON` rather than as two
+    /// correlated subqueries in the select list. The correlated version was
+    /// written first, and it silently did not correlate: every subscription
+    /// came back carrying the *first* receipt in the table, so a sweep over a
+    /// fleet where anybody had reported called the whole fleet healthy. Caught
+    /// by `test/delivery-sweep-pg.ts`, which is the only test that runs this
+    /// against real SQL — the vitest fakes necessarily reimplement it.
+    async deliveryRoll(now: Date, windowDays: number, heartbeatDays: number) {
       const settledSince = new Date(now.getTime() - windowDays * 86_400_000);
       const wokeSince = new Date(now.getTime() - heartbeatDays * 86_400_000);
-      return db
-        .select({
-          originalTransactionId: entitlements.originalTransactionId,
-          woke: sql<boolean>`${entitlements.issuedAt} > ${wokeSince}`,
-          outcome: sql<string | null>`(
-            select r.outcome from ${reviewReceipts} r
-            where r.original_transaction_id = ${entitlements.originalTransactionId}
-              and r.received_on >= ${settledSince}
-            order by r.week desc limit 1)`,
-          errorCode: sql<string | null>`(
-            select r.error_code from ${reviewReceipts} r
-            where r.original_transaction_id = ${entitlements.originalTransactionId}
-              and r.received_on >= ${settledSince}
-            order by r.week desc limit 1)`,
-        })
-        .from(entitlements)
-        // Live subscriptions only. A lapsed subscriber is owed nothing, so a
-        // silent one is not a delinquency — counting them would make the alert
-        // grow with churn and mean nothing.
-        .where(sql`${entitlements.expiresAt} > ${now}`);
+      const result = await db.execute<{
+        original_transaction_id: string;
+        woke: boolean;
+        outcome: string | null;
+        error_code: string | null;
+      }>(sql`
+        select e.original_transaction_id,
+               e.issued_at > ${wokeSince} as woke,
+               r.outcome,
+               r.error_code
+        from ${entitlements} e
+        left join (
+          select distinct on (original_transaction_id)
+                 original_transaction_id, outcome, error_code
+          from ${reviewReceipts}
+          where received_on >= ${settledSince}
+          order by original_transaction_id, week desc
+        ) r on r.original_transaction_id = e.original_transaction_id
+        -- Live subscriptions only. A lapsed subscriber is owed nothing, so a
+        -- silent one is not a delinquency — counting them would make the alert
+        -- grow with churn and mean nothing.
+        where e.expires_at > ${now}
+      `);
+      return result.rows.map((r) => ({
+        originalTransactionId: r.original_transaction_id,
+        woke: r.woke,
+        outcome: r.outcome,
+        errorCode: r.error_code,
+      }));
     },
 
     /// Drop receipts past the retention window. The ledger is operational, not
