@@ -1,19 +1,35 @@
 # Requesting An App We Do Not Support
 
+> **Written against a pre-0061 tree.** This doc was drafted while 0061
+> ("Raising The Catalog Ceiling") was still unmerged, so its original numbers
+> and file references described a 33-app catalog and the old `TrackedAppsView`.
+> Corrected below after merging `main`. The design is unchanged; what changed is
+> the size of the problem it solves and one explicit disagreement — see
+> "Reconciling with 0061".
+
 ## Problem Statement
 
 Since [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) the shipped catalog is the
-ceiling. [`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift:40)
-holds 33 apps, the custom-app form is deleted, and an app that is not on that
-list cannot be tracked at all. 0059 chose that ceiling to be *silent*, and left
-a tombstone comment at
-[`TrackedAppsView.swift:52`](../../AttentionMirror/Targets/TrackedAppsView.swift:52)
-saying so in as many words:
+ceiling: the custom-app form is deleted, and an app not in
+[`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift) cannot
+be tracked at all. [0061](0061_%5Bx%5D_RAISING_THE_CATALOG_CEILING.md) raised
+that ceiling hard — **145 entries across 16 categories**, up from 33 across 6,
+every scheme hand-verified with a date, plus a
+[`check-schemes.py`](../../scripts/check-schemes.py) audit tool and a wishlist of
+roughly 75 apps whose schemes nobody has confirmed yet. It also rebuilt the add
+screen as search-first and renamed it "Add a mirror".
+
+0059 chose the ceiling to be *silent*, and left a tombstone comment saying so:
 
 > a request row (GitHub issue, mailto, site form) was weighed and declined,
 > since each buys a thin signal for a permanent surface and, in two cases, an
 > amendment to the published Contact copy. A more comprehensive answer comes
 > later.
+
+(That comment lived in `TrackedAppsView`; 0061's rebuild of the file removed it.
+The sibling comment in
+[`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190)
+survives.)
 
 Later is now. Ananta:
 
@@ -31,6 +47,41 @@ opposite in bold, under a heading that counts to three:
 > **And we never receive the words you write or speak in the app** — not on our
 > server, not in any log.
 
+## Reconciling with 0061
+
+0061 is merged and checked off, and its sixth recommendation is the opposite of
+this doc:
+
+> **Do not add a request surface.** 0059 declined it deliberately; a 200-app
+> catalog weakens the case further.
+
+That is a fair argument and it is now partly borne out: at 33 apps the ceiling
+bound constantly, at 145 it binds rarely. It is not, however, the last word,
+because Ananta asked for this surface **after** 0061 shipped. The instruction
+supersedes; what is worth carrying forward is the amendment 0061's numbers make
+to *why* we are building it.
+
+**The case changes shape rather than disappearing.** At 33 apps the request
+field was a pressure valve on a ceiling most users would hit. At 145 it is
+closer to a **prioritisation instrument**, and there is now a concrete queue for
+it to prioritise: the ~75-app wishlist inside `SchemeRegistry`, each entry
+blocked on someone finding and confirming a URL scheme by hand. A request that
+names a wishlist app is a direct signal about which scheme hunt is worth an
+afternoon. That is a better justification than the one this doc was drafted with,
+and it is the one to put in the code comment.
+
+**What that means for scale.** Every volume assumption here should be read
+downward: fewer requests, a longer tail, more of them for apps that are
+genuinely obscure. The 5-per-hour rate limit is unaffected. The "does a webhook
+scale as a triage inbox" worry mostly evaporates. The argument against an email
+field gets stronger, not weaker — a mailing list is even less justifiable at low
+volume.
+
+**What does not change.** Every privacy and copy consequence in this doc is
+volume-independent: the fourth stream in `privacy.md`, the narrowed "words you
+write" sentence, the one-field rule, the redaction. Those cost the same at ten
+requests a month as at a thousand.
+
 ## Executive Summary
 
 | | |
@@ -40,9 +91,9 @@ opposite in bold, under a heading that counts to three:
 | **Already built** | The whole transport shape. [`ResearchContribution.post`](../../AttentionMirror/Core/ResearchContribution.swift:107) is an unauthenticated, header-free POST to a Railway desk with a rate limiter and a zod-validated body. Copy it |
 | **The real cost** | Copy, not code. `privacy.md` gains a fourth thing the app can send, and its "we never receive the words you write" sentence has to be narrowed to reflections |
 | **The trap** | An optional email field. Apple says a free-form field needs no privacy label, but a field you *ask* to hold an email does. One text field, no email, is the difference between zero label changes and two |
-| **The other half** | A request we cannot fulfil for months is a worse experience than a silent ceiling. The supply side matters as much as the signal |
-| **Good news on supply** | The app calls `openURL` and **never** `canOpenURL` — verified, zero hits. So `LSApplicationQueriesSchemes` does *not* gate adding an app, and a remotely-fetched catalog is technically open to us |
-| **Recommended** | A "Request an app" row in `TrackedAppsView` → one capped name field → `POST /v1/app-request` on the desk → webhook alert. No email, no reply promise, no third party |
+| **The other half** | A request we cannot fulfil for months is a worse experience than a silent ceiling. The supply side matters as much as the signal, and 0061 has just done most of it |
+| **Good news on supply** | The app calls `openURL` and **never** `canOpenURL` — verified, zero hits, and 0061 deleted `LSApplicationQueriesSchemes` on the strength of it. A remotely-fetched catalog is technically open to us |
+| **Recommended** | A request button in `TrackedAppsView`'s **search empty state**, pre-filled from the query, plus an end-of-list row → one capped name field → `POST /v1/app-request` on the desk → webhook alert. No email, no reply promise, no third party |
 
 Not recommended: `mailto:` (publishes an address, dies on devices with no mail
 account, gives us unstructured text), a hosted board (Canny/Featurebase at
@@ -55,22 +106,23 @@ $29/seat/month, a third party between the user and us), or `MFMailComposeViewCon
 
 ```mermaid
 flowchart TD
-    U([User wants app X]) --> TAV["TrackedAppsView<br/>Settings → Apps you track"]
+    U([User wants app X]) --> TAV["TrackedAppsView<br/>Settings → Add a mirror"]
     TAV --> R{"X in SchemeRegistry.known?"}
-    R -->|"yes, 1 of 33"| OPEN["open(row) → AppSetupView"]
+    R -->|"yes, 1 of 145"| OPEN["open(row) → AppSetupView"]
     OPEN --> DONE([Tracked])
-    R -->|"no"| NOTHING["nothing<br/>(0059 tombstone comment)"]
+    R -->|"no"| NOTHING["nothing"]
     NOTHING --> X([User leaves, we learn nothing])
 
     style NOTHING fill:#432,color:#fff
     style X fill:#533,color:#fff
 ```
 
-The footer of that screen ends at "turn it back on anytime"
-([TrackedAppsView.swift:44](../../AttentionMirror/Targets/TrackedAppsView.swift:44));
-the comment where a request row would go sits immediately after it. That comment
-location is the honest place for this feature — it is the exact moment a user
-discovers the ceiling.
+0061 rebuilt that screen as search-first, which moves where this feature belongs.
+The user who is about to hit the ceiling now does so **in the search field**:
+they type an app name and get no results. That empty state, not a row parked at
+the bottom of a 145-item list, is the exact moment the ceiling is discovered —
+and it has the user's typed name already in hand, which the placement this doc
+originally assumed did not.
 
 ### What already exists that this can reuse
 
@@ -224,14 +276,15 @@ client: an app name needs letters, digits, spaces and a handful of punctuation,
 and nothing else. That constraint is what stops an unauthenticated free-text
 endpoint from becoming a place to store arbitrary content.
 
-**5. `LSApplicationQueriesSchemes` does not gate the catalog.** `grep` for
-`canOpenURL` across the Swift sources returns **zero hits** — the app only ever
-calls `openURL` to deep-link back, and `openURL` requires no declaration. The
-six declared query schemes ([project.yml:174](../../project.yml:174)) constrain
-nothing about growing the catalog. This matters because it means the supply-side
-fix (a remote catalog) is technically available whenever we want it, and the
-only real couplings are `AppCode` (a new app reports as `.other` until client and
-server both ship its code) and SF Symbol availability.
+**5. Nothing declaration-shaped gates the catalog.** `grep` for `canOpenURL`
+across the Swift sources returns **zero hits** — the app only ever calls
+`openURL` to deep-link back, and `openURL` requires no declaration. 0061 reached
+the same conclusion and acted on it, deleting `LSApplicationQueriesSchemes` from
+`project.yml` outright. This matters because it means the supply-side fix (a
+remote catalog) is technically available whenever we want it, and the only real
+couplings are `AppCode` (a new app reports as `.other` until client and server
+both ship its code) and SF Symbol availability — the latter now handled by
+`SchemeRegistry.displaySymbol`'s fallback.
 
 **6. Some requests are structurally unfulfillable.** An app with no working URL
 scheme can be added to the catalog, but the return leg will silently no-op — the
@@ -341,7 +394,7 @@ sequenceDiagram
     participant Hook as ALERT_WEBHOOK
     participant Me as Maintainer
 
-    U->>App: Settings → Apps you track → "Request an app"
+    U->>App: Settings → Add a mirror → "Request an app"
     App->>U: Sheet: one field, 64 chars, no email
     U->>App: "Duolingo" → Send
     App->>Desk: POST /v1/app-request {name, platform, appVersion}
@@ -358,13 +411,21 @@ sequenceDiagram
 
 The shape, stated as rules:
 
-1. **Two entry points**, both quiet. A row in `TrackedAppsView` exactly where the
-   0059 tombstone comment sits, and **footer text** under `PickAppStep`'s list in
-   onboarding — not a row there. Onboarding is where the ceiling binds hardest
-   (a user picking their *first* app who cannot find it is the one most likely to
-   leave and never be heard from), so the signal is worth catching; a row with a
-   plus icon would compete with the list that step exists to get one tap on,
-   which is why it is text. Revisit if onboarding completion dips.
+1. **The search empty state is the entry point.** 0061's rebuild made this
+   better than the original plan. `TrackedAppsView` already renders
+   `No apps match "<query>"`
+   ([:96](../../AttentionMirror/Targets/TrackedAppsView.swift:96)) when a search
+   returns nothing — that is precisely the moment the ceiling is discovered, and
+   the user has already typed the app's name. Put the request button there, and
+   **pre-fill the field from `query`**: in the common case the user confirms
+   rather than types, and we receive the name they actually searched for.
+
+   A second, always-available entry point still earns its place for the user who
+   scrolls rather than searches: one row at the end of the list. Onboarding
+   embeds the same view, so both come along for free — which retires the separate
+   "footer text under `PickAppStep`" plan, and with it the worry about competing
+   with that step's list. Nothing new is added to onboarding; the empty state
+   simply behaves the same way there.
 2. **One field, and the user types a name into it.** Capped at 64 characters,
    trimmed, charset-limited. No email, no name, no free-form "anything else", and
    no scheme, id, bundle id or picker — **finding the URL scheme is our job, not
@@ -507,7 +568,7 @@ base-URL override and the defaults latch.
 
 import Foundation
 
-/// "Request an app" (0061) — the pressure valve on 0059's catalog ceiling.
+/// "Request an app" (0062) — the pressure valve on 0059's catalog ceiling.
 ///
 /// The **only** thing the user types that reaches our server. Everything about
 /// this type exists to keep that sentence true and narrow:
@@ -606,7 +667,7 @@ erDiagram
 ```
 
 ```ts
-// server/src/requests.ts (0061)
+// server/src/requests.ts (0062)
 export const appRequests = pgTable("app_requests", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -709,14 +770,13 @@ stateDiagram-v2
   is a **log line**, so it can carry the count but never the names. A real fix is
   a second webhook or a daily digest POST that reads the day's rows back out of
   the table.
-- **Should the request appear in onboarding too?** Settled: yes, as footer text
-  under `PickAppStep`'s list, not as a row. The reasoning cuts both ways and is
-  worth keeping visible — onboarding is the highest-signal moment (the user who
-  cannot find their first app is the one we otherwise never hear from) and also
-  the most fragile one (that step exists to get exactly one tap). Footer text
-  catches the signal without competing with the list. 0059 shortened that step
-  deliberately, so if onboarding completion moves after this ships, this is the
-  first thing to suspect.
+- **Should the request appear in onboarding too?** Settled by 0061's
+  architecture rather than by argument: `PickAppStep` embeds `TrackedAppsView`,
+  so the search empty state and the end-of-list row are already there. Nothing
+  onboarding-specific gets built. The original worry — that a request affordance
+  would compete with the list that step exists to get one tap on — is largely
+  answered by the empty state only appearing once a search has failed, though it
+  is still the first thing to suspect if onboarding completion moves.
 - **macOS is untouched and its ceiling is different.**
   [`MacAppPicker`](../../AttentionMirrorMac/MacAppPicker.swift) enumerates
   installed apps and has no catalog ceiling at all, so the row would be
@@ -736,8 +796,8 @@ stateDiagram-v2
 
 - [ ] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default, mirroring [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34).
 - [ ] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
-- [ ] Add the "Request an app" section to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:52), replacing the 0059 tombstone comment with a comment recording that 0061 reversed it and why.
-- [ ] Add footer text (not a row) under [`PickAppStep`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:174)'s list opening the same sheet, replacing that file's 0059 comment too.
+- [ ] Add the request button to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:96)'s search empty state, pre-filling the sheet's field from `query`, plus one row at the end of the list for users who scroll rather than search. Comment it with 0062's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
+- [ ] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`.
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
 - [ ] Copy pass on the sheet: no reply promise, no "we'll add it", no caveat about unsupportable apps, one clause pointing at tracked sites, one clause saying this is the only thing typed here that we receive. No em dashes.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
@@ -758,8 +818,9 @@ stateDiagram-v2
 
 ## Validation Checklist
 
-- [ ] The row appears in Settings → Apps you track, below the catalog, and the sheet opens.
-- [ ] Onboarding's "Connect your first app" still reads as one clear instruction with the footer text present, and the list is still the obvious thing to tap.
+- [ ] The end-of-list row appears in Settings → Add a mirror and opens the sheet with an empty field.
+- [ ] Searching for an app that is not in the catalog shows the empty state with a request button, and the sheet opens with the search text already in the field.
+- [ ] The same empty state works inside onboarding's "Connect your first app", and that step still reads as one clear instruction.
 - [ ] Send with an empty field is impossible; 65 characters is refused with a visible reason; `hello@example.com` is refused.
 - [ ] A real request lands: the row appears in `app_requests` with today's `received_on`, and the webhook fires with the name.
 - [ ] The desk's log for that request contains **no** name. `grep` the deploy log for the submitted string and find nothing.
@@ -780,8 +841,8 @@ stateDiagram-v2
 - [0059 — Catalog Only App Tracking](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md), whose Option B this reverses
 - [0052 — Anonymous Telemetry And The Attention Corpus](0052_%5B_%5D_ANONYMOUS_TELEMETRY_AND_THE_ATTENTION_CORPUS.md), the three-stream consent model this adds a fourth item to
 - [0051 — Bug Tracking, Crash And Failure Logging](0051_%5B_%5D_BUG_TRACKING_CRASH_AND_FAILURE_LOGGING.md), which built the "Report a problem" path
-- [`TrackedAppsView.swift:52`](../../AttentionMirror/Targets/TrackedAppsView.swift:52) — the tombstone comment this replaces
-- [`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift:40) — the 33-app ceiling
+- [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift) — "Add a mirror", rebuilt search-first by 0061
+- [`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift) — the 145-app ceiling, and the ~75-app wishlist below it
 - [`ResearchContribution.swift`](../../AttentionMirror/Core/ResearchContribution.swift) — the transport to copy
 - [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift) — the "we transmit nothing" precedent
 - [`server/src/index.ts`](../../server/src/index.ts) — `/v1/contribute`'s handler discipline and `alert()`
