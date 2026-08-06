@@ -172,6 +172,83 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - The add screen's states (0061)
+
+    /// `TrackedAppsView` needs SwiftData, so these pin the pieces it composes
+    /// rather than the view: the same Card + row + SectionLabel arrangement in
+    /// its three states. The ranking itself is covered by `AppSearchTests`.
+    /// The plain-list shape (2026-08-04): no card, hairlines inset past the
+    /// icon, letter headers tight above their rows.
+    private static func catalogRows(_ names: [String], tracked: Set<String> = [],
+                                    indexInset: CGFloat = 22) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { i, name in
+                HStack(spacing: Tokens.Space.m) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(tracked.contains(name) ? Tokens.textPrimary : Tokens.textSecondary)
+                    Text(name).font(.amBody).foregroundStyle(Tokens.textPrimary)
+                    Spacer(minLength: Tokens.Space.s)
+                    if !tracked.contains(name) {
+                        Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
+                    }
+                }
+                .padding(.leading, Tokens.gutter)
+                .padding(.trailing, Tokens.gutter + indexInset)
+                .frame(minHeight: Tokens.rowHeight)
+                if i < names.count - 1 {
+                    CardDivider(inset: Tokens.rowDividerInset).padding(.trailing, indexInset)
+                }
+            }
+        }
+    }
+
+    /// Alphabetical sections with the letter rail (2026-08-04, App Library
+    /// shape). The rail is rendered alongside so the goldens carry the whole
+    /// arrangement, not just the rows.
+    func testAddScreenBrowsing() throws {
+        try snapshot("catalog-browsing", width: 390) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionLabel("A", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["AP News", "Amazon", "Apple Music"], tracked: ["Amazon"])
+                SectionLabel("B", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["BeReal", "Best Buy", "Bloomberg"])
+            }
+            .overlay(alignment: .trailing) {
+                SectionIndexBar(letters: ["A", "B", "C", "D", "E", "F", "G", "H",
+                                          "I", "J", "K", "L", "M", "N", "#"]) { _ in }
+                    .frame(height: 300)
+            }
+        }
+    }
+
+    func testAddScreenSearchResults() throws {
+        try snapshot("catalog-results", width: 390) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionLabel("Results", tone: .strong)
+                    .padding(.top, Tokens.Space.l).padding(.bottom, Tokens.Space.xs)
+                    .padding(.leading, Tokens.gutter)
+                Self.catalogRows(["Messenger", "Facebook Messenger"], indexInset: 0)
+            }
+        }
+    }
+
+    func testAddScreenNoMatches() throws {
+        try snapshot("catalog-empty", width: 390) {
+            Text("No apps match \u{201C}zzz\u{201D}.")
+                .font(.amBody)
+                .foregroundStyle(Tokens.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.gutter)
+                .padding(.top, Tokens.Space.xl)
+        }
+    }
+
     // MARK: - Dynamic Type (0060 phase 0 moved the intercept onto text styles)
 
     /// The intercept's headline and actions at the largest non-accessibility

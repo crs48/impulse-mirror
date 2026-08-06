@@ -108,15 +108,26 @@ struct DiagnosticsView: View {
                     ForEach(ledger.records.prefix(10)) { record in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.code.rawValue).font(.footnote.monospaced())
-                            Text(record.at.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption2).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Text(record.at.formatted(date: .abbreviated, time: .shortened))
+                                // 0061 — shown to the user, on their own
+                                // device, because "a scheme failed" without
+                                // naming the app is not something anyone can
+                                // act on. It is NOT in the bug report the
+                                // button below builds: privacy.md promises a
+                                // report never names the apps you track.
+                                if let app = record.app {
+                                    Text("· \(app.rawValue)").monospaced()
+                                }
+                            }
+                            .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     Button("Clear", role: .destructive) { ledger.clear() }
                 } header: {
                     Text("Recent internal failures")
                 } footer: {
-                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
+                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content. An app name here stays on this device; it is not included when you report a problem.")
                 }
             }
 
@@ -192,28 +203,34 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
-                    // The WHOLE tally, shown literally (0054; corrected 0055):
-                    // the week, the app's version, the platform, then app × hour ×
-                    // reaches. If a field is added to ResearchPayload it must appear
-                    // here too — "that is every field" is a promise, not a summary.
+                    // The WHOLE tally, shown literally (0054; corrected 0055;
+                    // category added 0061): the week, the app's version, the
+                    // platform, then app × category × hour × reaches — with the
+                    // third row showing the bucketed shape, where the category
+                    // IS the whole cell. If a field is added to ResearchPayload
+                    // it must appear here too — "that is every field" is a
+                    // promise, not a summary.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
                         Text("app version: 0.1.0").font(.footnote.monospaced())
                         Text("platform: iOS").font(.footnote.monospaced())
-                        Text("instagram · 23:00 · 8 reaches")
+                        Text("instagram · social · 23:00 · 8 reaches")
                             .font(.footnote.monospaced())
-                        Text("youtube · 22:00 · 3 reaches")
+                        Text("youtube · video · 22:00 · 3 reaches")
+                            .font(.footnote.monospaced())
+                        Text("dating · 23:00 · 2 reaches")
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
 
-                    Text("That is every field. The app version and platform are there so we can tell iPhone and Mac trends apart and spot a bad release. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
+                    Text("That is every field. The app version and platform are there so we can tell iPhone and Mac trends apart and spot a bad release. Each line also names the app's category. For dating and news, the category is the whole line, like the third one above. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
                     group("What it never contains", [
                         "Your own words — typed or spoken reasons, journal entries, transcripts.",
+                        "Which dating app, or which news outlet. Those reaches are sent as their category only, so the app itself never leaves your device.",
                         "Any app not on our shipped list — those are reported only as \u{201C}other\u{201D}.",
                         "Any website you track.",
                         "Any identifier: no account, no device ID, no ad ID, no install ID.",

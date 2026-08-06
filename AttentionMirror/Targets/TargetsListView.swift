@@ -326,10 +326,11 @@ struct HomeScroll: View {
                 }
                 .padding(.top, 12)
 
-                // The latest wrapped review closes the page (moved from the
-                // top, 2026-08-04): today's mirror is the news; the week is
-                // the read-when-ready coda. The unviewed dot still marks a
-                // fresh week; it never nags beyond that.
+                // 0045 — the latest wrapped review, when one exists. It sits
+                // below the mirrors (2026-08-04): the week is a thing to go
+                // and read, not a thing to be told, and at the top it competed
+                // with the day's own numbers for the first thing you see. A dot
+                // still marks an unviewed week; it never nags beyond that.
                 if let review {
                     Card {
                         Button { onReview(review) } label: {
@@ -337,7 +338,7 @@ struct HomeScroll: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.top, Tokens.Space.l)
+                    .padding(.top, Tokens.Space.xl)
                 }
             }
             .padding(.horizontal, Tokens.gutter)

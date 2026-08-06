@@ -1,14 +1,26 @@
 import SwiftUI
 import SwiftData
 
-/// Curate the **tracked apps** (0016/0031): the set the mirror charts and that each
-/// gets its own generated per-app action.
+/// The mirror catalog (0016/0031): every app you can create a mirror for, and
+/// the handful you already have.
+///
+/// Called "Add a mirror" rather than "Apps you track" (2026-08-04). The old
+/// title described the minority of its own contents — nearly every row is an
+/// app you do *not* track — and "track" was implementation language leaking
+/// out: `isTracked` is the flag, "mirror" is the thing the user has. The rest
+/// of the product already says mirror, on the home screen and in the intercept.
 ///
 /// Tapping a row tracks the app if needed and routes into its setup card
 /// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
-/// just a checkmark. Untracking (swipe) is soft: the row and history are kept, the app
+/// just a checkmark. Untracking is soft: the row and history are kept, the app
 /// just drops from the mirror and its generated action goes away; re-tracking restores
-/// it. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
+/// it.
+///
+/// 0061 — search-first, on the design system. The row swipe went with the
+/// `List`: `.swipeActions` has no equivalent in a `ScrollView`, and untracking
+/// already has a more discoverable home on the setup card, which is one tap
+/// from any tracked row. Search is the point of the rebuild — the catalog is
+/// about to grow past what anyone will scroll. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
 /// nothing else (0059) — plus whatever custom targets a pre-0059 build already created,
 /// which are grandfathered (see `rows`).
 ///
@@ -19,64 +31,156 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
 
-    var body: some View {
-        Form {
-            Section {
-                ForEach(rows) { row in
-                    Button { open(row) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: row.symbol)
-                                .frame(width: 28)
-                                .foregroundStyle(row.isTracked ? Color.accentColor : Color.secondary)
-                            Text(row.name)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            status(row)
-                        }
-                    }
-                    .swipeActions {
-                        if row.isTracked {
-                            Button("Untrack", role: .destructive) { untrack(row) }
-                        }
-                    }
-                }
-            } header: {
-                Text("Tap an app to set it up or test it")
-            } footer: {
-                Text("Each app gets its own quick Shortcuts automation — adding one walks you through it. Untracking keeps your history and just removes the app's action; turn it back on anytime.")
-            }
+    @State private var query = ""
 
-            // 0059 — the "Add a custom app" form lived here. Tracking is the shipped
-            // catalog only now, which means an app we do not ship cannot be tracked and
-            // we get no signal about which one the user wanted. That is deliberate for
-            // this release: a request row (GitHub issue, mailto, site form) was weighed
-            // and declined, since each buys a thin signal for a permanent surface and,
-            // in two cases, an amendment to the published Contact copy. A more
-            // comprehensive answer comes later.
-        }
-        .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Apps you track")
-        .inlineNavigationTitle()
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-        }
-        .sheet(item: $setupTarget) { target in
-            NavigationStack {
-                AppSetupView(target: target,
-                             onDone: { setupTarget = nil },
-                             onUntrack: {
-                                 target.isTracked = false
-                                 Target.pruneResidue(for: target.id)
-                                 ctx.saveRecordingFailure()
-                                 setupTarget = nil
-                             })
-                    .navigationTitle("Set up \(target.displayName)")
-                    .inlineNavigationTitle()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+    /// Anchor for the scroll reset below.
+    private enum Anchor { static let top = "top" }
+
+    /// True while browsing, false while searching — the rail only makes sense
+    /// over an A-Z list.
+    private var showsIndex: Bool {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// What the rail occupies on the trailing edge: its own width plus a gap.
+    /// The content is inset by this so a row's status chip never ends up
+    /// underneath the letters.
+    private static let indexWidth: CGFloat = 22
+
+    var body: some View {
+        // Hoisted above the ZStack so the scroll and the rail share one
+        // evaluation. `groups` sorts and buckets all 220 rows; asking for it
+        // in both places walked the catalog twice per keystroke.
+        let sections = groups
+        ScrollViewReader { proxy in
+            ZStack(alignment: .trailing) {
+                ScrollView {
+                    // Headers scroll rather than pin. Pinning needs an opaque
+                    // background to stop rows showing through the sticky strip,
+                    // and that strip then sits directly under a *translucent*
+                    // navigation bar — so content stays visible above the
+                    // header while being hidden behind it, and each section
+                    // swap flickers at the seam. The letter rail is what pinned
+                    // headers were there for anyway: it answers "where am I"
+                    // without a strip that has to be painted over the scroll.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id(Anchor.top)
+                        ForEach(sections, id: \.title) { section in
+                            Section {
+                                // No Card. A card earns its keep on the home
+                                // screen, where three rows are one group worth
+                                // drawing a box around. Here there are 220 rows
+                                // in 27 groups, and the boxes become a drumbeat:
+                                // two corner radii and 12pt of padding per
+                                // section, which is most of the air between the
+                                // letters and the apps. A plain list with
+                                // hairlines is what a long index wants.
+                                ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
+                                    Button { open(row) } label: { appRow(row) }
+                                        .buttonStyle(.plain)
+                                    if index < section.rows.count - 1 {
+                                        CardDivider(inset: Tokens.rowDividerInset)
+                                            .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+                                    }
+                                }
+                            } header: {
+                                SectionLabel(section.title, tone: .strong)
+                                    .padding(.top, Tokens.Space.l)
+                                    .padding(.bottom, Tokens.Space.xs)
+                                    .padding(.leading, Tokens.gutter)
+                                    .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+                                    .id(section.title)
+                            }
+                        }
+                        if sections.isEmpty {
+                            Text("No apps match \u{201C}\(query)\u{201D}.")
+                                .font(.amBody)
+                                .foregroundStyle(Tokens.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Tokens.gutter)
+                                .padding(.top, Tokens.Space.xl)
+                        }
                     }
+                    .padding(.bottom, Tokens.Space.l)
+                }
+
+                // Hidden while searching: the results are one short list, and
+                // an A-Z rail over three rows is furniture pretending to be a
+                // control.
+                if showsIndex {
+                    SectionIndexBar(letters: sections.map(\.title)) { letter in
+                        proxy.scrollTo(letter, anchor: .top)
+                    }
+                    .padding(.trailing, 2)
+                }
+            }
+            .background(Tokens.surface.ignoresSafeArea())
+            .searchable(text: $query, prompt: "Search apps")
+            // Reset to the top whenever the results change. Without this the
+            // scroll offset survives the query: search from halfway down a
+            // 220-app list and the matching rows render above the viewport, so
+            // a working search looks like it found nothing.
+            .onChange(of: query) { _, _ in
+                proxy.scrollTo(Anchor.top, anchor: .top)
+            }
+            .navigationTitle("Add a mirror")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(item: $setupTarget) { target in
+                NavigationStack {
+                    AppSetupView(target: target,
+                                 onDone: { setupTarget = nil },
+                                 onUntrack: {
+                                     target.isTracked = false
+                                     Target.pruneResidue(for: target.id)
+                                     ctx.saveRecordingFailure()
+                                     setupTarget = nil
+                                 })
+                        .navigationTitle("Set up \(target.displayName)")
+                        .inlineNavigationTitle()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+                        }
+                }
             }
         }
+    }
+
+    /// One catalog row. Keeps the SF Symbol (0061: iconography is design's
+    /// call, later) and the existing status chip; only the container changed.
+    private func appRow(_ row: Row) -> some View {
+        HStack(spacing: Tokens.Space.m) {
+            // Resolved here, not in `rows`: this runs for the rows actually
+            // drawn, where building the Row list runs for all 220.
+            Image(systemName: SchemeRegistry.displaySymbol(row.symbol,
+                                                           fallback: row.fallbackSymbol))
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
+            Text(row.name)
+                .font(.amBody)
+                .foregroundStyle(Tokens.textPrimary)
+            Spacer(minLength: Tokens.Space.s)
+            status(row)
+        }
+        .padding(.leading, Tokens.gutter)
+        .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+        .frame(minHeight: Tokens.rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: Grouping and search
+
+    /// Alphabetical sections, or one ranked list while searching. The logic
+    /// is `AppSearch.sections` so it can be tested without SwiftData.
+    private var groups: [(title: String, rows: [Row])] {
+        AppSearch.sections(rows, name: \.name, query: query)
+    }
+
+    private func rank(_ rows: [Row], for query: String) -> [Row] {
+        AppSearch.rank(rows, key: \.name, for: query)
     }
 
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
@@ -84,7 +188,7 @@ struct TrackedAppsView: View {
     @ViewBuilder
     private func status(_ row: Row) -> some View {
         if !row.isTracked {
-            Image(systemName: "plus.circle").foregroundStyle(.secondary)
+            Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
         } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
             Label("Working", systemImage: "checkmark.seal.fill")
                 .labelStyle(.titleAndIcon)
@@ -106,12 +210,31 @@ struct TrackedAppsView: View {
     /// user's, with the user's reflections attached, so they keep their row, their
     /// history, and their automation.
     private struct Row: Identifiable {
-        let id: String          // normalized scheme (stable across launches)
+        /// Catalog rows key on the app **name**; grandfathered ones key on the
+        /// target's UUID (0061).
+        ///
+        /// Not the scheme, which was the natural key while every entry had one:
+        /// the catalog now explicitly permits a schemeless app — it still
+        /// tracks, charts, and reviews, only the "Open" shortcut is missing —
+        /// and two of those would collide on the empty string. Names are unique
+        /// across the catalog by test; they are *not* unique against a
+        /// grandfathered target that happens to share one, which is why those
+        /// use a UUID instead.
+        let id: String
         let name: String
+        /// The **authored** symbol, not the resolved one. Resolution is a
+        /// display concern (`SchemeRegistry.displaySymbol`) and depends on the
+        /// running OS; persisting its result would freeze a degraded icon into
+        /// the target forever, on a phone that may later be updated.
         let symbol: String
+        let fallbackSymbol: String
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
+
+        /// A grandfathered target's symbol was chosen by the user in a form
+        /// that no longer exists, so there is no category to fall back to.
+        static let grandfatheredFallback = "app"
     }
 
     private var rows: [Row] {
@@ -126,13 +249,24 @@ struct TrackedAppsView: View {
             let scheme = SchemeRegistry.normalize(entry.scheme)
             seen.insert(scheme)
             let t = byScheme[scheme]
-            result.append(Row(id: scheme, name: entry.name, symbol: entry.symbol,
+            result.append(Row(id: entry.name, name: entry.name,
+                              symbol: entry.symbol,
+                              fallbackSymbol: entry.category.fallbackSymbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
+        //
+        // Keyed by the target's UUID, never its name. Grandfathering dedupes by
+        // *scheme*, so a pre-0059 custom app called "Reddit" with its own scheme
+        // survives this filter and would collide with the catalog's Reddit now
+        // that catalog rows are keyed by name — the same duplicate-id fault the
+        // name change was made to fix, arriving from the other direction. Two
+        // rows with one label is a cosmetic oddity; two rows with one id is
+        // SwiftUI dropping one.
         for t in targets where !seen.contains(t.urlScheme) {
-            result.append(Row(id: t.urlScheme.isEmpty ? t.id.uuidString : t.urlScheme,
+            result.append(Row(id: t.id.uuidString,
                               name: t.displayName, symbol: t.sfSymbol,
+                              fallbackSymbol: Row.grandfatheredFallback,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }
         return result

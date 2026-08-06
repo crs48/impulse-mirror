@@ -15,23 +15,65 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 33 shipped apps plus `other`.
+/// Mirrors `AppCode` — the 145 shipped apps plus `other` (0061; was 33).
+/// One code per app, no buckets: see ResearchPayload.swift for why, and
+/// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
+/// popular head of the catalog, not everything tracked).
 export const APP_CODES = [
   "instagram", "tiktok", "x", "reddit", "facebook", "threads", "snapchat",
-  "pinterest", "linkedin", "tumblr", "bereal", "youtube", "netflix", "twitch",
-  "disney", "hulu", "spotify", "whatsapp", "messenger", "telegram", "discord",
-  "slack", "imessage", "applenews", "substack", "medium", "amazon", "ebay",
-  "temu", "shein", "tinder", "hinge", "bumble", "other",
+  "pinterest", "linkedin", "tumblr", "bereal", "nextdoor", "quora",
+  "rednote", "bluesky", "mastodon", "youtube", "netflix", "twitch",
+  "disney", "hulu", "vimeo", "appletv", "primevideo", "crunchyroll",
+  "plex", "peacock", "kick", "tubi", "spotify", "applemusic", "soundcloud",
+  "audible", "overcast", "tidal", "pandora", "youtubemusic", "pocketcasts",
+  "whatsapp", "messenger", "telegram", "discord", "slack", "imessage",
+  "signal", "viber", "teams", "wechat", "groupme", "gmail", "outlook",
+  "spark", "protonmail", "yahoomail", "applemail", "superhuman", "hey",
+  "chatgpt", "claude", "deepseek", "grok", "substack", "medium", "applebooks",
+  "nyt", "flipboard", "feedly", "kindle", "wikipedia", "googlenews", "cnn",
+  "bloomberg", "aljazeera", "skynews", "smartnews", "newsbreak",
+  "clashofclans", "roblox", "candycrushsaga", "royalmatch", "monopolygo",
+  "coinmaster", "homescapes", "toonblast", "township", "hayday",
+  "clashroyale", "brawlstars", "pokémongo", "honkaistarrail", "marvelsnap",
+  "bingoblitz", "subwaysurfers", "freefire", "amongus", "amazon", "ebay",
+  "walmart", "etsy", "target", "aliexpress", "poshmark", "depop", "stockx",
+  "zara", "costco", "venmo", "paypal", "cashapp", "coinbase", "robinhood",
+  "revolut", "etrade", "fidelity", "espn", "theathletic", "fotmob",
+  "thescore", "sleeper", "polymarket", "kalshi", "tinder", "hinge",
+  "bumble", "grindr", "okcupid", "feeld", "raya", "duolingo", "strava",
+  "myfitnesspal", "applefitness", "finch", "doordash", "ubereats",
+  "deliveroo", "instacart", "justeat", "postmates", "zomato", "swiggy",
+  "starbucks", "zillow", "redfin", "rightmove", "other",
+] as const;
+
+/// Mirrors `CategoryCode`. Sent on every cell (0061); for the categories that
+/// bucket on device it is the *only* thing sent.
+export const CATEGORY_CODES = [
+  "social", "video", "music", "messaging", "mail", "ai", "news", "games",
+  "shopping", "finance", "sports", "gambling", "dating", "habit", "delivery",
+  "browsing", "other",
 ] as const;
 
 export const PLATFORMS = ["iOS", "macOS"] as const;
 
-/// Dating apps are withheld from the publish path (see the publishable view): a
-/// published inference of the form "people reach for <dating app> at 11pm"
-/// borders an Art. 9 inference about sex life. They are stored but not
-/// published until that is settled. The withholding lives here and in the SQL,
-/// deliberately server-side only (0054).
-export const WITHHELD_APP_CODES = ["tinder", "hinge", "bumble"] as const;
+/// Nothing is withheld at publish time any more (0061), because nothing
+/// sensitive arrives to withhold.
+///
+/// This used to be a hand-maintained list of dating app codes, filtered out of
+/// the publishable views on the reasoning that "people reach for <dating app>
+/// at 11pm" borders an Art. 9 inference. That reasoning does not survive
+/// contact with what publication actually is: a view gated at >= 50 distinct
+/// contributions over >= 4 weeks, built from rows carrying no identifier of any
+/// kind, is aggregate statistics rather than personal data, and Art. 9 has
+/// nothing to attach to.
+///
+/// The real exposure was always the single weekly payload, and the client now
+/// closes it directly: `CategoryCode.bucketsOnDevice` means a dating or news
+/// app is reported as its category and never as itself. The specific app does
+/// not leave the phone, so there is nothing here to keep a list about — which
+/// also retires a list that had to be edited by hand every time the catalog
+/// grew, and had already gone stale once.
+export const WITHHELD_APP_CODES = [] as const;
 
 export const contributions = pgTable("contributions", {
   id: serial("id").primaryKey(),
@@ -53,7 +95,8 @@ export const cells = pgTable(
     contributionId: integer("contribution_id")
       .notNull()
       .references(() => contributions.id, { onDelete: "cascade" }),
-    appCode: text("app_code").notNull(),
+    appCode: text("app_code"),
+    categoryCode: text("category_code").notNull(),
     hour: integer("hour").notNull(),
     reaches: integer("reaches").notNull(),
   },
@@ -68,7 +111,10 @@ export const cells = pgTable(
 /// not agree to, we want a 400, not a quiet write.
 export const cellSchema = z
   .object({
-    app: z.enum(APP_CODES),
+    // Absent for a category that buckets on device — that is the design, not
+    // a client bug, so it is optional rather than nullable-and-rejected.
+    app: z.enum(APP_CODES).optional(),
+    category: z.enum(CATEGORY_CODES),
     hour: z.number().int().min(0).max(23),
     reaches: z.number().int().positive().max(10_000),
   })
@@ -78,7 +124,7 @@ export const payloadSchema = z
   .object({
     // 2 since 0054 (cells slimmed to app x hour x reaches). Schema-1 payloads
     // from stale builds are rejected, not coerced — both known clients updated.
-    schema: z.literal(2),
+    schema: z.literal(4),
     // "2026-W30" and nothing else — a date would be finer than we collect.
     week: z.string().regex(/^\d{4}-W\d{2}$/),
     appVersion: z.string().min(1).max(32),
@@ -108,7 +154,8 @@ export function makeCorpus(db: NodePgDatabase) {
         await tx.insert(cells).values(
           payload.cells.map((c) => ({
             contributionId: row!.id,
-            appCode: c.app,
+            appCode: c.app ?? null,
+            categoryCode: c.category,
             hour: c.hour,
             reaches: c.reaches,
           })),

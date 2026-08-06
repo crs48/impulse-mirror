@@ -171,13 +171,6 @@ targets:
           - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
-        LSApplicationQueriesSchemes:
-          - instagram
-          - youtube
-          - twitter
-          - tiktok
-          - reddit
-          - fb
   AttentionMirrorTests:
     type: bundle.unit-test
     platform: iOS
@@ -191,7 +184,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1"
 
-  # 0033 — the share-sheet capture path ("Track in Attention Mirror"): saves the
+  # 0033 — the share-sheet capture path (shown as "Attention Mirror"): saves the
   # shared page's domain (or exact page) to the App Group inbox; the app ingests
   # on foreground. Shares the SwiftData-free Web/ plumbing files with the app.
   AttentionMirrorShare:
