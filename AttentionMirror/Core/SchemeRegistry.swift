@@ -26,7 +26,16 @@ enum SchemeRegistry {
     }
 
     struct Entry: Identifiable, Hashable {
-        var id: String { scheme.isEmpty ? name : scheme }
+        var id: String { key }
+        /// The frozen, write-once wire token for this app (0061): the value stored
+        /// inside users' Shortcuts automations (`TargetAppEntity.id`) and on
+        /// `Target.catalogKey`. NEVER change one — a changed key silently breaks
+        /// every automation bound to it, and nothing in the build can detect it
+        /// (`SchemeRegistryFreezeTests` is the tripwire). A key going stale against
+        /// a renamed app is correct, not a bug: it is the slug of the display name
+        /// at entry-creation time, kept as a historical token ("x" may outlive
+        /// whatever X is called next; that's fine).
+        let key: String
         let name: String
         let scheme: String
         let symbol: String
@@ -40,45 +49,57 @@ enum SchemeRegistry {
     /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
-        Entry(name: "Instagram", scheme: "instagram://",   symbol: "camera", category: .social),
-        Entry(name: "TikTok",    scheme: "tiktok://",      symbol: "music.note", category: .social),
-        Entry(name: "X",         scheme: "twitter://",     symbol: "bird", category: .social),
-        Entry(name: "Reddit",    scheme: "reddit://",      symbol: "bubble.left.and.bubble.right", category: .social),
-        Entry(name: "Facebook",  scheme: "fb://",          symbol: "person.2", category: .social),
-        Entry(name: "Threads",   scheme: "barcelona://",   symbol: "at", category: .social),           // Threads' real internal scheme
-        Entry(name: "Snapchat",  scheme: "snapchat://",    symbol: "camera.fill", category: .social),
-        Entry(name: "Pinterest", scheme: "pinterest://",   symbol: "pin.fill", category: .social),
-        Entry(name: "LinkedIn",  scheme: "linkedin://",    symbol: "briefcase.fill", category: .social),
-        Entry(name: "Tumblr",    scheme: "tumblr://",      symbol: "text.bubble.fill", category: .social),
-        Entry(name: "BeReal",    scheme: "bereal://",      symbol: "circle.circle", category: .social),
+        Entry(key: "instagram", name: "Instagram", scheme: "instagram://",   symbol: "camera", category: .social),
+        Entry(key: "tiktok",    name: "TikTok",    scheme: "tiktok://",      symbol: "music.note", category: .social),
+        Entry(key: "x",         name: "X",         scheme: "twitter://",     symbol: "bird", category: .social),
+        Entry(key: "reddit",    name: "Reddit",    scheme: "reddit://",      symbol: "bubble.left.and.bubble.right", category: .social),
+        Entry(key: "facebook",  name: "Facebook",  scheme: "fb://",          symbol: "person.2", category: .social),
+        Entry(key: "threads",   name: "Threads",   scheme: "barcelona://",   symbol: "at", category: .social),           // Threads' real internal scheme
+        Entry(key: "snapchat",  name: "Snapchat",  scheme: "snapchat://",    symbol: "camera.fill", category: .social),
+        Entry(key: "pinterest", name: "Pinterest", scheme: "pinterest://",   symbol: "pin.fill", category: .social),
+        Entry(key: "linkedin",  name: "LinkedIn",  scheme: "linkedin://",    symbol: "briefcase.fill", category: .social),
+        Entry(key: "tumblr",    name: "Tumblr",    scheme: "tumblr://",      symbol: "text.bubble.fill", category: .social),
+        Entry(key: "bereal",    name: "BeReal",    scheme: "bereal://",      symbol: "circle.circle", category: .social),
         // Video
-        Entry(name: "YouTube",   scheme: "youtube://",     symbol: "play.rectangle", category: .video),
-        Entry(name: "Netflix",   scheme: "nflx://",        symbol: "film.fill", category: .video),
-        Entry(name: "Twitch",    scheme: "twitch://",      symbol: "gamecontroller.fill", category: .video),
-        Entry(name: "Disney+",   scheme: "disneyplus://",  symbol: "sparkles.tv", category: .video),
-        Entry(name: "Hulu",      scheme: "hulu://",        symbol: "tv", category: .video),
-        Entry(name: "Spotify",   scheme: "spotify://",     symbol: "headphones", category: .video),
+        Entry(key: "youtube",   name: "YouTube",   scheme: "youtube://",     symbol: "play.rectangle", category: .video),
+        Entry(key: "netflix",   name: "Netflix",   scheme: "nflx://",        symbol: "film.fill", category: .video),
+        Entry(key: "twitch",    name: "Twitch",    scheme: "twitch://",      symbol: "gamecontroller.fill", category: .video),
+        Entry(key: "disney-plus", name: "Disney+", scheme: "disneyplus://",  symbol: "sparkles.tv", category: .video),
+        Entry(key: "hulu",      name: "Hulu",      scheme: "hulu://",        symbol: "tv", category: .video),
+        Entry(key: "spotify",   name: "Spotify",   scheme: "spotify://",     symbol: "headphones", category: .video),
         // Messaging
-        Entry(name: "WhatsApp",  scheme: "whatsapp://",    symbol: "phone.bubble", category: .messaging),
-        Entry(name: "Messenger", scheme: "fb-messenger://", symbol: "ellipsis.message.fill", category: .messaging),
-        Entry(name: "Telegram",  scheme: "tg://",          symbol: "paperplane.fill", category: .messaging),
-        Entry(name: "Discord",   scheme: "discord://",     symbol: "bubble.left.and.bubble.right.fill", category: .messaging),
-        Entry(name: "Slack",     scheme: "slack://",       symbol: "number", category: .messaging),
-        Entry(name: "iMessage",  scheme: "sms://",         symbol: "message.fill", category: .messaging), // Messages has no app-open scheme; sms:// opens it
+        Entry(key: "whatsapp",  name: "WhatsApp",  scheme: "whatsapp://",    symbol: "phone.bubble", category: .messaging),
+        Entry(key: "messenger", name: "Messenger", scheme: "fb-messenger://", symbol: "ellipsis.message.fill", category: .messaging),
+        Entry(key: "telegram",  name: "Telegram",  scheme: "tg://",          symbol: "paperplane.fill", category: .messaging),
+        Entry(key: "discord",   name: "Discord",   scheme: "discord://",     symbol: "bubble.left.and.bubble.right.fill", category: .messaging),
+        Entry(key: "slack",     name: "Slack",     scheme: "slack://",       symbol: "number", category: .messaging),
+        Entry(key: "imessage",  name: "iMessage",  scheme: "sms://",         symbol: "message.fill", category: .messaging), // Messages has no app-open scheme; sms:// opens it
         // News & reading
-        Entry(name: "Apple News", scheme: "applenews://",  symbol: "newspaper", category: .news),
-        Entry(name: "Substack",  scheme: "substack://",    symbol: "envelope.open", category: .news),
-        Entry(name: "Medium",    scheme: "medium://",      symbol: "text.justify.left", category: .news),
+        Entry(key: "apple-news", name: "Apple News", scheme: "applenews://", symbol: "newspaper", category: .news),
+        Entry(key: "substack",  name: "Substack",  scheme: "substack://",    symbol: "envelope.open", category: .news),
+        Entry(key: "medium",    name: "Medium",    scheme: "medium://",      symbol: "text.justify.left", category: .news),
         // Shopping
-        Entry(name: "Amazon",    scheme: "com.amazon.mobile.shopping://", symbol: "cart", category: .shopping),
-        Entry(name: "eBay",      scheme: "ebay://",        symbol: "tag", category: .shopping),
-        Entry(name: "Temu",      scheme: "temu://",        symbol: "bag", category: .shopping),
-        Entry(name: "Shein",     scheme: "shein://",       symbol: "bag.fill", category: .shopping),
+        Entry(key: "amazon",    name: "Amazon",    scheme: "com.amazon.mobile.shopping://", symbol: "cart", category: .shopping),
+        Entry(key: "ebay",      name: "eBay",      scheme: "ebay://",        symbol: "tag", category: .shopping),
+        Entry(key: "temu",      name: "Temu",      scheme: "temu://",        symbol: "bag", category: .shopping),
+        Entry(key: "shein",     name: "Shein",     scheme: "shein://",       symbol: "bag.fill", category: .shopping),
         // Dating
-        Entry(name: "Tinder",    scheme: "tinder://",      symbol: "flame", category: .dating),
-        Entry(name: "Hinge",     scheme: "hinge://",       symbol: "heart", category: .dating),
-        Entry(name: "Bumble",    scheme: "bumble://",      symbol: "heart.circle", category: .dating),
+        Entry(key: "tinder",    name: "Tinder",    scheme: "tinder://",      symbol: "flame", category: .dating),
+        Entry(key: "hinge",     name: "Hinge",     scheme: "hinge://",       symbol: "heart", category: .dating),
+        Entry(key: "bumble",    name: "Bumble",    scheme: "bumble://",      symbol: "heart.circle", category: .dating),
     ]
+
+    /// Entry lookup by frozen key — the wire-token half of the 0061 contract.
+    static func entry(forKey key: String) -> Entry? {
+        known.first { $0.key == key }
+    }
+
+    /// The frozen key for a stored scheme, used to backfill and stamp
+    /// `Target.catalogKey`. Matches the normalized scheme exactly; a target whose
+    /// scheme matches no entry (a grandfathered pre-0059 custom app) has no key.
+    static func key(forScheme scheme: String) -> String? {
+        known.first { $0.scheme == scheme }?.key
+    }
 
     /// Known apps grouped by category, in category order — for the add-app pickers.
     static var grouped: [(category: Category, entries: [Entry])] {

@@ -186,9 +186,9 @@ into the existing `SetupIncompleteView` repair screen.
 
 ## Implementation Checklist
 
-- [ ] `SchemeRegistry.Entry` gains frozen `key`; all 33 entries keyed;
+- [x] `SchemeRegistry.Entry` gains frozen `key`; all 33 entries keyed;
       `Entry.id` becomes `key`; write-once comment on the field.
-- [ ] Freeze test hardcoding the exact key list + uniqueness (new test
+- [x] Freeze test hardcoding the exact key list + uniqueness (new test
       file, e.g. `SchemeRegistryFreezeTests`).
 - [ ] `SchemaHistory`: freeze SchemaV2 as copies (Target/Reach/WebTarget as
       shipped today); add `SchemaV3` (live models) and the V2 → V3 stage
