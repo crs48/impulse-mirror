@@ -195,10 +195,10 @@ into the existing `SetupIncompleteView` repair screen.
       with `catalogKey` backfill by scheme match.
 - [x] `Target` (live model) gains `catalogKey: String?`; set at creation
       for catalog adds (`TrackedAppsView` path).
-- [ ] `TargetAppEntity.id` → `String`; `TargetAppQuery` resolution per the
+- [x] `TargetAppEntity.id` → `String`; `TargetAppQuery` resolution per the
       diagram (legacy UUID branch, catalog-key lookup, registry fallback,
       no store mutation).
-- [ ] `ReflectBeforeOpeningIntent.perform()` maps string ID → `Target` row
+- [x] `ReflectBeforeOpeningIntent.perform()` maps string ID → `Target` row
       (find-or-create tracked for known keys), then proceeds with the
       existing UUID-keyed internals unchanged.
 - [x] Extend `MigrationTests` with V2 → V3: on-disk V2 store with targets

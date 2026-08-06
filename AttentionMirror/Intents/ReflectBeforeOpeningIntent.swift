@@ -71,11 +71,20 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // paused, present nothing at all — a paused fire is silent, and with no target
         // there is no Reach to log (the no-target path never logged one).
         guard let target else {
-            if InterceptionPause.isPaused() { return .result() }
-            guard RetriggerGuard.shouldReflectAny() else { return .result() }
-            try await escalateToForeground()
-            RetriggerGuard.stampAny()
-            await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
+            try await presentIncompleteSetup()
+            return .result()
+        }
+        // 0061 — the entity's id is a wire token (catalog key, or a UUID string from a
+        // pre-0061 binding / grandfathered custom target), not the row's UUID. Map it
+        // to the store here; a known catalog key with no row yet is created tracked on
+        // this first fire. Everything below keys on the row UUID, exactly as before.
+        guard let targetId = await MainActor.run(body: {
+            TargetStore.shared.resolveOrCreate(entityId: target.id)
+        }) else {
+            // A binding that resolves to nothing — an identifier from a store this
+            // install never had (deleted custom target, foreign UUID). The unset-field
+            // repair screen is the honest surface: the automation needs its App re-picked.
+            try await presentIncompleteSetup()
             return .result()
         }
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
@@ -84,26 +93,36 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // the user remains in the app they opened (the 0013 loop-breaker). A paused
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
-        switch InterceptionGate.decide(targetId: target.id) {
+        switch InterceptionGate.decide(targetId: targetId) {
         case .silent(let reason):
-            AutomationVerification.recordFired(targetId: target.id)
-            await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
+            AutomationVerification.recordFired(targetId: targetId)
+            await SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of
             // whether foregrounding succeeds, so verification must not hinge on it
             // (else the troubleshooter reports "never fired" after a declined prompt).
-            AutomationVerification.recordFired(targetId: target.id)
+            AutomationVerification.recordFired(targetId: targetId)
             try await escalateToForeground()
             // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
             // continue-confirmation on iOS 17–25), arming the guard here would
             // silently swallow opens for the window with no reflection ever shown.
-            RetriggerGuard.stamp(target.id)
+            RetriggerGuard.stamp(targetId)
             await MainActor.run {
-                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: Surface.appIntent.rawValue)
+                ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.appIntent.rawValue)
             }
             return .result()
         }
+    }
+
+    /// The shared repair path for "this automation can't name its app": the App field
+    /// is unset, or (0061) its stored binding resolves to nothing in this install.
+    private func presentIncompleteSetup() async throws {
+        if InterceptionPause.isPaused() { return }
+        guard RetriggerGuard.shouldReflectAny() else { return }
+        try await escalateToForeground()
+        RetriggerGuard.stampAny()
+        await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
     }
 
 }

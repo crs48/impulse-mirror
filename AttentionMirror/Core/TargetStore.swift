@@ -1,9 +1,10 @@
 import Foundation
 import SwiftData
 
-/// Read access to targets from outside the SwiftUI environment — used by the
-/// App Intent / EntityQuery (0001) and the deep-link router. Reads the shared
-/// `AppDatabase` container.
+/// Target access from outside the SwiftUI environment — used by the App Intent /
+/// EntityQuery (0001) and the deep-link router, over the shared `AppDatabase`
+/// container. Read-only except `resolveOrCreate(entityId:)`, the 0061
+/// first-fire creation path.
 @MainActor
 final class TargetStore {
     static let shared = TargetStore()
@@ -31,6 +32,34 @@ final class TargetStore {
         var descriptor = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try? ctx.fetch(descriptor).first
+    }
+
+    /// Lookup by the frozen catalog token (0061). Linear like `tracked(bundleId:)`,
+    /// for the same reasons: the set is tiny, and it dodges #Predicate's
+    /// optional-String comparison edge cases.
+    func target(catalogKey: String) -> Target? {
+        all().first { $0.catalogKey == catalogKey }
+    }
+
+    /// Resolve a Shortcuts wire id — catalog key, or UUID string for pre-0061
+    /// bindings and grandfathered customs — to its row's UUID, the identity every
+    /// internal seam keys on. For a known catalog key with no row yet, this is the
+    /// one write this store makes (0061): an automation firing for an app is an
+    /// unambiguous statement the user wants it intercepted, so the target is
+    /// created tracked — resolution in `TargetAppQuery` stays read-only, creation
+    /// happens only here, on first fire.
+    func resolveOrCreate(entityId: String) -> UUID? {
+        if let uuid = UUID(uuidString: entityId) { return target(id: uuid)?.id }
+        if let existing = target(catalogKey: entityId) { return existing.id }
+        guard let entry = SchemeRegistry.entry(forKey: entityId) else { return nil }
+        let created = Target(displayName: entry.name,
+                             urlScheme: entry.scheme,
+                             sfSymbol: entry.symbol,
+                             catalogKey: entry.key,
+                             sortOrder: all().count)
+        ctx.insert(created)
+        try? ctx.save()
+        return created.id
     }
 
     /// macOS (0034): the activation observer matches by the activated app's
