@@ -296,8 +296,13 @@ final class WeeklyReviewFailureTests: XCTestCase {
             store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
             outbox: outbox, runLog: runLog, announce: false)
 
+        // 0061 — pinned, not inherited. `EntitlementState.shared` is mutated by
+        // the host app's own launch, so a suite about the *pipeline's* states
+        // must say which side of the paid gate it is reasoning about or it
+        // asserts against whatever StoreKit last said.
         let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
-                                              store: store, outbox: outbox)
+                                              store: store, outbox: outbox,
+                                              isSubscribed: true)
         XCTAssertTrue(text.hasPrefix("Ready"), "got: \(text)")
     }
 
@@ -311,11 +316,42 @@ final class WeeklyReviewFailureTests: XCTestCase {
             store: store, defaults: defaults, consent: TelemetryConsent(defaults: defaults),
             outbox: outbox, runLog: runLog, announce: false)
 
+        // 0061 — pinned, not inherited. `EntitlementState.shared` is mutated by
+        // the host app's own launch, so a suite about the *pipeline's* states
+        // must say which side of the paid gate it is reasoning about or it
+        // asserts against whatever StoreKit last said.
         let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
-                                              store: store, outbox: outbox)
+                                              store: store, outbox: outbox,
+                                              isSubscribed: true)
         XCTAssertFalse(text.contains("failed"), "a thin week is not a failure: \(text)")
         XCTAssertTrue(text.contains("2026-07-19"))
     }
+
+    /// 0061 — the fifth case, and the only one that is not about a failure.
+    ///
+    /// Before it, a non-subscriber read "hasn't been written yet — it will be
+    /// the next time you open the app", which is both untrue and unactionable:
+    /// no wake will ever write it, because no key will ever be minted. The
+    /// assertion worth pinning is the *absence* of that promise as much as the
+    /// presence of the invitation.
+    @MainActor
+    func testStatusInvitesRatherThanPromisingWhenNobodyHasPaid() async throws {
+        let store = tempStore()
+        let text = WeeklyReviewStatus.describe(now: date("2026-07-22 10:00"),
+                                              store: store, outbox: outbox,
+                                              isSubscribed: false)
+        XCTAssertTrue(text.contains("subscription"), "got: \(text)")
+        XCTAssertFalse(text.contains("next time you open the app"),
+                       "a non-subscriber was promised a review that will never come: \(text)")
+        XCTAssertFalse(text.contains("failed"), "not subscribing is not a failure: \(text)")
+    }
+
+    // There is deliberately no test for `isSubscribed: nil`. Nil means "ask the
+    // shared state", which in a test host is whatever the app's own launch last
+    // wrote — so such a test would assert a coincidence. The behaviour it would
+    // cover (do not invite before StoreKit has answered) is a property of the
+    // `== false` comparison in `describe`, which the two tests above pin from
+    // both sides.
 
     // MARK: - Helpers
 

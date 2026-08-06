@@ -33,15 +33,21 @@ struct ReviewSchedule: Equatable {
     /// every day would silently do nothing while looking healthy.
     static let twiceDaily = ReviewSchedule(weekdays: [], hours: [8, 14])
 
-    /// The cadence in force. **Set this back to `.weekly` before shipping** —
-    /// this one line is the whole switch, and the scheduling tests prove both
-    /// cadences still behave.
+    /// The cadence in force. **`.weekly` again since 0061** — the twice-daily
+    /// cadence was a way to watch the pipeline run without waiting for Sunday,
+    /// and `scripts/verify-paid-loop.sh` and `verify-weekly-review.sh` now do
+    /// that in ten minutes without changing what shipping users experience.
+    ///
+    /// Switch to `.twiceDaily` to watch it by hand on a device; the scheduling
+    /// tests prove both cadences still behave, and `closeKey` carries the hour
+    /// only under a multi-close cadence, so flipping back and forth does not
+    /// orphan a stored review.
     ///
     /// A `var` so a test can pin the cadence it is reasoning about: the
     /// generation entry points read `.active` rather than taking a parameter,
     /// and a suite that asserts Sunday-shaped week keys would otherwise be
     /// asserting against whatever cadence happens to be configured.
-    static var active = twiceDaily
+    static var active = weekly
 
     /// Does a period close on this day at all?
     func isCloseDay(_ day: Date, calendar: Calendar) -> Bool {

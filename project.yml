@@ -116,6 +116,7 @@ targets:
           EXCLUDED_SOURCE_FILE_NAMES: &labResources >-
             $(inherited)
             */Review/Fixtures/*.json
+            */Testing/*
             review-prompt-v1.txt
             review-prompt-v2.txt
             review-prompt-v3.txt
@@ -126,8 +127,22 @@ targets:
             review-prompt-v8.txt
             review-prompt-v9.txt
     scheme:
-      testTargets:
-        - AttentionMirrorTests
+      # 0061 — a TEST PLAN rather than a bare `testTargets` list, because a
+      # scheme's `storeKitConfiguration` (below) lives on the **Launch** action
+      # and the Test action reads its store from the plan instead. That is what
+      # gives Cmd+U a local store.
+      #
+      # It does NOT give one to `xcodebuild test` from a terminal: the plan is
+      # recognised by `-showTestPlans` and no StoreKit entry ever reaches the
+      # generated `.xctestrun`. `AttentionMirror/Testing/README.md` has the full
+      # measurement and what the harness does instead.
+      testPlans:
+        - path: AttentionMirror.xctestplan
+          defaultPlan: true
+      # ...and the Launch action's copy, so Cmd+R exercises the paywall against
+      # the same store without an App Store account. Resolved against XcodeGen's
+      # default `schemePathPrefix` ("../../"), right for a non-workspace project.
+      storeKitConfiguration: AttentionMirror/Testing/Products.storekit
     info:
       path: AttentionMirror/Info.plist
       properties:
@@ -176,6 +191,12 @@ targets:
     platform: iOS
     sources:
       - path: AttentionMirrorTests
+      # 0061 — the local store, in the TEST bundle, because that is where
+      # `SKTestSession(configurationFileNamed:)` can find it. The scheme
+      # reference above covers Cmd+R; this covers `xcodebuild test`, which is
+      # how the paid-loop harness buys.
+      - path: AttentionMirror/Testing/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: AttentionMirror
     settings:

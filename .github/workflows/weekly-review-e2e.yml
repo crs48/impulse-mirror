@@ -20,6 +20,8 @@ on:
       - "AttentionMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
+      - "scripts/verify-paid-loop.sh"
+      - "scripts/lib/harness.sh"
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
   pull_request:
@@ -28,6 +30,8 @@ on:
       - "AttentionMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
+      - "scripts/verify-paid-loop.sh"
+      - "scripts/lib/harness.sh"
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
 
@@ -85,4 +89,60 @@ jobs:
         with:
           name: weekly-review-e2e-logs
           path: /tmp/e2e-logs
+          retention-days: 7
+
+  # 0061 — the PAID loop. Its own job rather than another step, so a regression
+  # in the pilot loop and a regression in the paid one are two red boxes rather
+  # than one; they also cannot share a Postgres or a port.
+  #
+  # Covers every link from a verified subscription proof onward. The purchase
+  # itself is AttentionMirrorTests/PaidLoopTests, which needs a local StoreKit
+  # store and therefore Xcode — see the script's header.
+  paid-loop:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Install Postgres binaries
+        run: brew install postgresql@14
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: server
+
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      - name: Verify the paid loop end to end
+        run: |
+          export PGBIN="$(brew --prefix postgresql@14)/bin"
+          ./scripts/verify-paid-loop.sh
+
+      - name: Keep the harness logs
+        if: always()
+        run: |
+          mkdir -p /tmp/paid-logs
+          cp -R "${TMPDIR:-/tmp}"/am-paid-logs-* /tmp/paid-logs/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paid-loop-e2e-logs
+          path: /tmp/paid-logs
           retention-days: 7
