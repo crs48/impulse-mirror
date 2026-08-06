@@ -474,16 +474,16 @@ never a new logging surface beyond what the key route already establishes.
 
 **Move 1 — the receipt (app)**
 
-- [ ] `ReviewReceipt` type: closed fields, owed-queue in UserDefaults beside
+- [x] `ReviewReceipt` type: closed fields, owed-queue in UserDefaults beside
       the outbox, `owe()` + `flushOwed()`
-- [ ] Call `owe()` from every settle path in `WeeklyReviewCoordinator`
+- [x] Call `owe()` from every settle path in `WeeklyReviewCoordinator`
       (`produced` :388-397, `silent` :298-331, `failed` :332-343; `lapsed`
       when 0062 Move 2 lands)
-- [ ] Call `flushOwed()` beside `ensureProvisioned()` in all wake paths
+- [x] Call `flushOwed()` beside `ensureProvisioned()` in all wake paths
       (background `BackgroundReviewTask.run`, both foreground sites)
-- [ ] Key-set pin test in `TelemetryTests` style: receipt JSON contains
+- [x] Key-set pin test in `TelemetryTests` style: receipt JSON contains
       exactly `["week","outcome","errorCode"]` + credential, never content
-- [ ] Retry semantics test: failed POST leaves the receipt owed; 202 drops it;
+- [x] Retry semantics test: failed POST leaves the receipt owed; 202 drops it;
       duplicate flush is idempotent
 
 **Move 2 — the ledger (desk)**
@@ -508,10 +508,10 @@ never a new logging surface beyond what the key route already establishes.
 
 **Move 4 — the disclosure (same release)**
 
-- [ ] `privacy.md:137-145`: "one request" → the two-request sentence
-- [ ] `privacy.md` server section: the receipt line (status code from a fixed
+- [x] `privacy.md:137-145`: "one request" → the two-request sentence
+- [x] `privacy.md` server section: the receipt line (status code from a fixed
       list, never content; kept ~13 weeks)
-- [ ] Verify the corpus copies need no change (they don't — but re-read the
+- [x] Verify the corpus copies need no change (they don't — but re-read the
       three-copy sync rule in CLAUDE.md before shipping)
 
 **Harness**

@@ -127,6 +127,11 @@ struct TargetsListView: View {
                         await WeeklyReviewCoordinator.generateIfDue(
                             ctx: ctx, writer: ReviewWriterResolver.current(),
                             source: .foreground)
+                        // 0063 — report what settled. The foreground is the
+                        // floor for generation and it is the floor for the
+                        // receipt too: if iOS never grants a background wake,
+                        // this is still how the desk hears.
+                        await ReviewReceiptOutbox.flushOwed()
                         BackgroundReviewTask.arm()
                     }
                 }
@@ -143,6 +148,7 @@ struct TargetsListView: View {
                 await WeeklyReviewCoordinator.generateIfDue(
                     ctx: ctx, writer: ReviewWriterResolver.current(),
                     source: .foreground)
+                await ReviewReceiptOutbox.flushOwed()
                 BackgroundReviewTask.arm()
             }
         }
