@@ -623,21 +623,21 @@ leave your device."
 
 ### PR 1c — settings trims + per-mirror journal
 
-- [ ] `SettingsView.swift:59-63`: delete the Journal section.
-- [ ] `Journal/JournalsListView.swift`: add `var target: Target? = nil`;
+- [x] `SettingsView.swift:59-63`: delete the Journal section.
+- [x] `Journal/JournalsListView.swift`: add `var target: Target? = nil`;
       scope the fetch predicate when set; update the type doc comment.
-- [ ] `Mirror/MirrorView.swift:297-306`: pass the target
+- [x] `Mirror/MirrorView.swift:297-306`: pass the target
       (`JournalsListView(target: target)`); consider relabeling the link
       "See all entries" since it is now per-app.
-- [ ] `SettingsView.swift`: wrap the export button (`:103-115`), sheet
+- [x] `SettingsView.swift`: wrap the export button (`:103-115`), sheet
       (`:144-150`), and `exportItem` state (`:12`) in `#if DEBUG`.
-- [ ] `SettingsView.swift:119`: replace the Privacy footer with the
+- [x] `SettingsView.swift:119`: replace the Privacy footer with the
       reworked copy above (no export, no research sentence; journal stays
       in the lock list).
-- [ ] `Core/AppLock.swift:6-8`: drop "Export data" from the doc comment.
-- [ ] `SettingsView.swift:3-4`: fix the stale doc comment (no journal row,
+- [x] `Core/AppLock.swift:6-8`: drop "Export data" from the doc comment.
+- [x] `SettingsView.swift:3-4`: fix the stale doc comment (no journal row,
       no replay-the-intro row).
-- [ ] Developer section: no change (verified already `#if DEBUG`).
+- [x] Developer section: no change (verified already `#if DEBUG`).
 
 ### PR 2 — copy sync
 
