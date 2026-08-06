@@ -29,9 +29,12 @@ final class StoredValueTests: XCTestCase {
     }
 
     /// The counting rule, stated against the stored string rather than the
-    /// symbol, so it survives a rename of the enum case.
+    /// symbol, so it survives a rename of the enum case. "appIntentAllApps" is
+    /// no case of `Surface` (0064 retired the all-apps action) but stays in the
+    /// sweep as a *legacy* string: a historical row must degrade to an unknown
+    /// surface that still counts, not vanish from the mirror.
     func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
-        let surfaces = ["appIntent", "safariExt", "deepLink",
+        let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
                         "macAppOpen", "manual", "onboardingDemo", "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 

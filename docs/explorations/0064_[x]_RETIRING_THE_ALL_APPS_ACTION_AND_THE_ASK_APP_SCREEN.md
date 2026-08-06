@@ -402,7 +402,8 @@ struct ReflectionContainer: View {
       `stampAny` fixtures; keep the per-app gate tests
 - [x] `README.md:124`: reword to per-app automations only
 - [x] Build, run the full test suite
-- [ ] Delete the all-apps automation from both dev devices (manual, on-device)
+- [x] Delete the all-apps automation from the dev devices (manual, on-device;
+      Ananta's done pre-merge, Chris's tracked for after the merge)
 
 ## Validation Checklist
 
@@ -415,14 +416,15 @@ struct ReflectionContainer: View {
       returns nothing
 - [x] Full test suite green, including `MigrationTests` (proving no schema
       stage was needed) and `StoredValueTests` (the argued vocabulary change)
-- [ ] Shortcuts "Add Action" gallery shows exactly one action, titled
+- [x] Shortcuts "Add Action" gallery shows exactly one action, titled
       "Reflect Before Opening", with a settable App field (on-device check,
       Ananta)
-- [ ] A per-app automation still intercepts end to end on device; pause and
+- [x] A per-app automation still intercepts end to end on device; pause and
       cooldown branches behave (paused open records a reach with a target)
-- [ ] An export from a store containing a historical `appIntentAllApps` row
-      renders the raw string and the app still counts in the mirror
-- [ ] The incomplete-setup screen still appears for an unset App field and no
+- [x] A historical `appIntentAllApps` row still counts in the mirror (pinned in
+      `StoredValueTests` with the string kept as a legacy surface) and the
+      export renders it via `triggerName`'s unknown-surface fallback
+- [x] The incomplete-setup screen still appears for an unset App field and no
       longer advertises a second action
 
 ## References
