@@ -989,20 +989,20 @@ Simulator, which is worth having, but it is a different assertion.
 
 **Move 1 — StoreKit in the app**
 
-- [ ] Add `AttentionMirror/Review/Entitlement.swift` — `currentJWS`, `product`,
+- [x] Add `AttentionMirror/Review/Entitlement.swift` — `currentJWS`, `product`,
       `purchase`, `startListening`; the only file importing StoreKit
-- [ ] Start `Entitlement.startListening()` from `AttentionMirrorApp.init()`,
+- [x] Start `Entitlement.startListening()` from `AttentionMirrorApp.init()`,
       beside `BackgroundReviewTask.register()`
-- [ ] Branch `ReviewWriterResolver.ensureProvisioned`: entitled → `obtain(jws:)`,
+- [x] Branch `ReviewWriterResolver.ensureProvisioned`: entitled → `obtain(jws:)`,
       else → `obtainPilot` (with a comment naming this as the pilot's app-side
       end)
-- [ ] Re-provision on a 401 with a **fresh** JWS, not the cached one
+- [x] Re-provision on a 401 with a **fresh** JWS, not the cached one
       (`ProvisionedKey.refresh(jws:)` already exists and has no caller either)
-- [ ] Add a DEBUG env-var fallback to `ProvisionedKey.deskBaseURL` and
+- [x] Add a DEBUG env-var fallback to `ProvisionedKey.deskBaseURL` and
       `OpenRouterClient`'s base URL (`AM_DESK_BASE_URL`,
       `AM_OPENROUTER_BASE_URL`) — launch arguments do not reach an
       `xcodebuild test` process
-- [ ] Paywall surface: where a non-subscriber meets the ask, and a fifth
+- [x] Paywall surface: where a non-subscriber meets the ask, and a fifth
       `WeeklyReviewStatus` case for "not subscribed"
 
 **Move 2 — `issueKey` at 0056 parity (server)**

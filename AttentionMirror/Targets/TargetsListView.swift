@@ -35,6 +35,12 @@ struct TargetsListView: View {
     @State private var reviewStore = ReviewStore.shared
     @State private var wrappedRouter = WrappedReviewRouter.shared
 
+    // 0061 — the paid gate. Read, never enforced here: the enforcement is the
+    // desk refusing a key, and a view that decided entitlement locally would be
+    // a view that could be argued with.
+    @State private var entitlement = EntitlementState.shared
+    @State private var showPaywall = false
+
     /// Today's counted reaches, fetched manually (0060). NOT an `@Query`:
     /// the pushed MirrorView queries `Reach`, and a same-model `@Query` in
     /// parent and pushed child hangs the app — so the home reads the store
@@ -88,6 +94,8 @@ struct TargetsListView: View {
             .sheet(isPresented: $showPauseSheet) {
                 PauseOptionsSheet { pause.pause($0) }
             }
+            // 0061 — the ask, only ever opened by a tap on the invitation.
+            .sheet(isPresented: $showPaywall) { PaywallView() }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
@@ -125,6 +133,9 @@ struct TargetsListView: View {
             }
             .task {
                 refreshToday()
+                // 0061 — ask StoreKit once per launch, so the home knows whether
+                // to stand the invitation where a review would be.
+                await entitlement.refresh()
                 // 0053 — provision before resolving. `current()` reads a cached
                 // key, so without this the first foreground after a close always
                 // resolves to no writer and settles the week as failed.
@@ -205,6 +216,11 @@ struct TargetsListView: View {
             hourly: appReaches.isEmpty ? nil : MirrorStats.byHour(appReaches),
             review: reviewStore.latest,
             onReview: { wrappedRouter.present($0) },
+            // Only once we have actually looked (`isSubscribed` is nil until the
+            // first refresh), so the ask does not flash at a subscriber on every
+            // cold launch before StoreKit has answered.
+            showInvite: entitlement.isSubscribed == false,
+            onInvite: { showPaywall = true },
             onPause: { showPauseSheet = true },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0)) })
@@ -263,6 +279,11 @@ struct HomeScroll: View {
     var hourly: [Int]?
     var review: StoredReview?
     var onReview: (StoredReview) -> Void = { _ in }
+    /// 0061 — show the invitation in the review's place. True only when nobody
+    /// has paid *and* no review exists: a lapsed subscriber keeps seeing the
+    /// weeks they already have, because those are theirs.
+    var showInvite: Bool = false
+    var onInvite: () -> Void = {}
     var onPause: () -> Void = {}
     let rows: [Row]
 
@@ -337,6 +358,16 @@ struct HomeScroll: View {
                             WeeklyReviewRow(review: review)
                         }
                         .buttonStyle(.plain)
+                    }
+                    .padding(.top, Tokens.Space.xl)
+                } else if showInvite {
+                    // 0061 — the same slot, the same shape, the empty state of
+                    // that row. Without it the feature is invisible rather than
+                    // unbought: the row renders only when a review exists, so a
+                    // non-subscriber sees nothing here and is told nothing.
+                    Card {
+                        Button(action: onInvite) { WeeklyReviewInviteRow() }
+                            .buttonStyle(.plain)
                     }
                     .padding(.top, Tokens.Space.xl)
                 }

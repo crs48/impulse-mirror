@@ -4,8 +4,8 @@ import {
   issueKey,
   issuePilotKey,
   pruneLapsed,
-  PILOT_KEY_LIFE_DAYS,
-  PILOT_REISSUE_AFTER_DAYS,
+  KEY_LIFE_DAYS,
+  REISSUE_AFTER_DAYS,
   type Deps,
 } from "../src/desk.js";
 import { OpenRouterError } from "../src/openrouter.js";
@@ -105,24 +105,77 @@ function deps(fakes: ReturnType<typeof makeFakes>, verify: () => Promise<JWSTran
 }
 
 describe("issueKey", () => {
-  it("mints a capped key for a valid, current subscription", async () => {
+  /// The five properties 0061 back-ported from the pilot path. Each one was a
+  /// real difference between the two routes, and each was invisible because
+  /// `/v1/key` had never issued anything: the app had no StoreKit.
+  const keyExpiry = new Date(NOW.getTime() + KEY_LIFE_DAYS * 86_400_000);
+
+  it("mints a capped, ten-day key and returns the whole grant", async () => {
     const f = makeFakes();
     const res = await issueKey(deps(f, async () => txn()), "jws");
-    expect(res).toEqual({ ok: true, key: "sk-or-live-1", model: env.REVIEW_MODEL });
+    expect(res).toEqual({
+      ok: true,
+      key: "sk-or-live-1",
+      model: env.REVIEW_MODEL,
+      models: [env.REVIEW_MODEL, "google/gemini-3.1-flash"],
+      expiresAt: keyExpiry,
+      renewal: false,
+      workspaceId: undefined,
+    });
+    // 0061 (1) — the expiry reaches the PROVIDER. A desk-enforced expiry would
+    // not survive this desk being down, which is exactly when it matters; and
+    // before this the paid route minted keys that never died at all.
     expect(f.openrouter.createKey).toHaveBeenCalledWith({
       name: "am-otx-1",
       limitUsd: 0.05,
+      expiresAt: keyExpiry,
     });
     expect(f.audits).toContainEqual({ kind: "issued", id: "otx-1" });
     expect(f.rows.get("otx-1")?.keyHash).toBe("hash-am-otx-1-1");
   });
 
-  it("rotates: deletes the prior key and audits a rotation", async () => {
-    const f = makeFakes({ "otx-1": { keyHash: "old-hash", expiresAt: new Date(future) } });
+  it("stores the SUBSCRIPTION's expiry in the ledger, not the key's", async () => {
+    // 0061 (2) — the two expiries are different questions. `pruneLapsed` reads
+    // this column to answer "is this person still paying"; the key's own ten-day
+    // life answers "when does this credential die". Conflating them would make
+    // the prune fire on every healthy subscriber a week after issuance.
+    const f = makeFakes();
+    await issueKey(deps(f, async () => txn()), "jws");
+    expect(f.rows.get("otx-1")?.expiresAt).toEqual(new Date(future));
+    expect(f.rows.get("otx-1")?.expiresAt).not.toEqual(keyExpiry);
+  });
+
+  it("refuses a second key inside seven days and mints nothing", async () => {
+    // 0061 (3) — the weekly rule. The client's renewal window is three days
+    // wide, so without this every wake inside it mints another key.
+    const f = makeFakes({
+      "otx-1": { keyHash: "hash-1", expiresAt: new Date(future),
+                 issuedAt: new Date(NOW.getTime() - 3 * 86_400_000) },
+    });
+    const res = await issueKey(deps(f, async () => txn()), "jws");
+    expect(res).toEqual({ ok: false, reason: "already_issued_this_week" });
+    expect(f.openrouter.createKey).not.toHaveBeenCalled();
+    // Not audited: the rule working is not a refusal worth a row, and one per
+    // polite retry would bury the events that matter.
+    expect(f.audits).toHaveLength(0);
+  });
+
+  it("renews past seven days WITHOUT deleting the prior key", async () => {
+    // 0061 (4) — the three-day overlap, the whole reason the old key survives.
+    // Deleting it here would strand a device that renews successfully and then
+    // fails to persist the new key — a locked-device Keychain write — with no
+    // working key and a desk that now refuses to mint for a week.
+    const f = makeFakes({
+      "otx-1": { keyHash: "old-hash", expiresAt: new Date(future),
+                 issuedAt: new Date(NOW.getTime() - 8 * 86_400_000) },
+    });
     const res = await issueKey(deps(f, async () => txn()), "jws");
     expect(res.ok).toBe(true);
-    expect(f.deleted).toEqual(["old-hash"]);
+    expect(res.ok && res.renewal).toBe(true);
+    expect(f.deleted).toEqual([]);
     expect(f.audits).toContainEqual({ kind: "rotated", id: "otx-1" });
+    // One row, not two: `issued_at` is the heartbeat, not a new subscription.
+    expect(f.rows.size).toBe(1);
   });
 
   it("refuses an expired subscription and mints nothing", async () => {
@@ -150,6 +203,46 @@ describe("issueKey", () => {
   });
 });
 
+/// 0061 — what `APPLE_ENVIRONMENT=LocalTesting` does and does not relax.
+///
+/// The bypass is the **signature**, and nothing else. These tests exist because
+/// "the harness can buy" and "the harness can buy anything" are one careless
+/// change apart, and the second one would make `verify-paid-loop.sh` a test of
+/// nothing at all.
+///
+/// The verifier is a fake here — a `LocalTesting` verifier's whole behaviour is
+/// that it decodes without checking a signature, which is what a fake already
+/// does. What is under test is that `issueKey`'s own gate still runs on the
+/// decoded payload, and that gate does not consult the environment.
+describe("issueKey under LocalTesting", () => {
+  const localEnv: Env = { ...env, APPLE_ENVIRONMENT: "LocalTesting" };
+  const localDeps = (
+    f: ReturnType<typeof makeFakes>,
+    verify: () => Promise<JWSTransactionDecodedPayload | null>,
+  ): Deps => ({ ...deps(f, verify), env: localEnv });
+
+  it("still refuses a wrong product id", async () => {
+    const f = makeFakes();
+    const res = await issueKey(localDeps(f, async () => txn({ productId: "com.someone.else" })), "jws");
+    expect(res).toEqual({ ok: false, reason: "not_entitled" });
+    expect(f.openrouter.createKey).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a lapsed expiresDate", async () => {
+    const f = makeFakes();
+    const lapsed = txn({ expiresDate: NOW.getTime() - 86_400_000 });
+    const res = await issueKey(localDeps(f, async () => lapsed), "jws");
+    expect(res).toEqual({ ok: false, reason: "not_entitled" });
+    expect(f.openrouter.createKey).not.toHaveBeenCalled();
+  });
+
+  it("mints for a valid transaction, which is the point of the mode", async () => {
+    const f = makeFakes();
+    const res = await issueKey(localDeps(f, async () => txn()), "jws");
+    expect(res.ok).toBe(true);
+  });
+});
+
 /// The payment-free grant (0053). The properties worth pinning are the ones an
 /// operator would otherwise discover from a spend graph: the flag really gates,
 /// the weekly rule really counts, and a pilot row is distinguishable from a
@@ -161,7 +254,7 @@ describe("issuePilotKey", () => {
   it("mints a capped, ten-day key under a pilot: id with product_id 'pilot'", async () => {
     const f = makeFakes();
     const res = await issuePilotKey(deps(f, async () => txn()), PILOT);
-    const expiresAt = new Date(NOW.getTime() + PILOT_KEY_LIFE_DAYS * 86_400_000);
+    const expiresAt = new Date(NOW.getTime() + KEY_LIFE_DAYS * 86_400_000);
     expect(res).toEqual({
       ok: true,
       key: "sk-or-live-1",
@@ -237,7 +330,7 @@ describe("issuePilotKey", () => {
   /// rule is what gives a device three days to survive an unreachable desk;
   /// moving either number silently shrinks that window to nothing.
   it("leaves a three-day overlap between renewal eligibility and expiry", () => {
-    expect(PILOT_KEY_LIFE_DAYS - PILOT_REISSUE_AFTER_DAYS).toBe(3);
+    expect(KEY_LIFE_DAYS - REISSUE_AFTER_DAYS).toBe(3);
   });
 
   it("refuses the day before the week is up, and mints the day after", async () => {

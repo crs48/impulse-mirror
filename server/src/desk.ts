@@ -15,12 +15,42 @@ export interface Deps {
 }
 
 export type IssueResult =
-  | { ok: true; key: string; model: string }
-  | { ok: false; reason: "not_entitled" };
+  | {
+      ok: true;
+      key: string;
+      /// The primary model, kept for clients that predate 0056's grant shape.
+      model: string;
+      /// The primary model followed by its fallbacks, in preference order.
+      models: string[];
+      /// When the provider stops honouring this key. The client renews three
+      /// days before it.
+      expiresAt: Date;
+      /// True when this replaced an existing key rather than being a first issue.
+      renewal: boolean;
+      workspaceId?: string | null;
+    }
+  | { ok: false; reason: "not_entitled" | "already_issued_this_week" };
 
 /// Verify a StoreKit 2 JWS and hand back a freshly minted, capped key.
-/// One live key per subscription: any prior key is deleted first
-/// (rotate-on-reissue), so an extracted-then-rotated key stops working.
+///
+/// ## 0061 — the pilot's policy, back-ported
+///
+/// This function was written in 0044 and never called: the app had no StoreKit,
+/// so `/v1/key` has issued nothing, ever. Meanwhile 0056 taught the *pilot* path
+/// four things at some cost, and none of them reached here. All four are now the
+/// same on both routes, and the differences that remain are the ones that should
+/// differ — the proof, and the ledger key.
+///
+/// | Property | Why |
+/// | --- | --- |
+/// | Ten-day key life | The key dies on schedule even if this desk, its database and its prune cron are all down. Without it a minted key is immortal, and the only bound left is the account balance |
+/// | Seven-day re-issue rule | The client's renewal window is three days wide, so without this every wake inside it mints |
+/// | Prior key is **kept** | The three-day overlap. A device that renews and then fails to persist — a locked-device Keychain write — must not be left with nothing |
+/// | `models` + `expiresAt` in the grant | A retired model costs one renewal cycle instead of an App Store release, and the client can only renew on time if it knows when the key dies |
+///
+/// Still deliberately a separate function from `issuePilotKey` (0053's reasoning
+/// stands): retiring the pilot must be a deletion, not surgery on the gate that
+/// protects revenue.
 export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
   const now = (deps.now ?? (() => new Date()))();
   const txn = await deps.apple.verify(jws);
@@ -43,23 +73,50 @@ export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
 
   const originalTransactionId = txn.originalTransactionId;
   const prior = await deps.ledger.find(originalTransactionId);
-  const rotating = prior?.keyHash != null;
-  if (prior?.keyHash) await deps.openrouter.deleteKey(prior.keyHash);
+
+  // 0061 — the pilot's weekly rule. `issuedAt` moves on every mint, so this is
+  // "was a key issued to this subscription within the last 7 days". Not audited
+  // as `refused`: this is the rule working, and a row per polite retry would
+  // bury the events that matter.
+  if (prior && now.getTime() - prior.issuedAt.getTime()
+      < REISSUE_AFTER_DAYS * 86_400_000) {
+    return { ok: false, reason: "already_issued_this_week" };
+  }
+
+  // 0061 — deliberately NOT deleting the prior key. It ages out inside the
+  // overlap instead. Deleting it here would strand a device that renews
+  // successfully but fails to persist the new key, with no working key and a
+  // desk that now refuses to mint for a week.
+  const renewal = prior != null;
+  const keyExpiresAt = new Date(now.getTime() + KEY_LIFE_DAYS * 86_400_000);
 
   const minted = await deps.openrouter.createKey({
     name: `am-${originalTransactionId}`,
     limitUsd: deps.env.WEEKLY_LIMIT_USD,
+    expiresAt: keyExpiresAt,
   });
 
   await deps.ledger.upsert({
     originalTransactionId,
     keyHash: minted.hash,
     productId: txn.productId!,
+    // The SUBSCRIPTION's expiry, not the key's. This column is what
+    // `pruneLapsed` reconciles against, so it must carry Apple's answer to "is
+    // this person still paying" rather than ours to "when does this credential
+    // die". Conflating the two is the easiest mistake available here.
     expiresAt: new Date(txn.expiresDate!),
   });
-  await deps.ledger.audit(rotating ? "rotated" : "issued", originalTransactionId);
+  await deps.ledger.audit(renewal ? "rotated" : "issued", originalTransactionId);
 
-  return { ok: true, key: minted.key, model: deps.env.REVIEW_MODEL };
+  return {
+    ok: true,
+    key: minted.key,
+    model: deps.env.REVIEW_MODEL,
+    models: [deps.env.REVIEW_MODEL, ...deps.env.REVIEW_MODEL_FALLBACKS],
+    expiresAt: keyExpiresAt,
+    renewal,
+    workspaceId: minted.workspaceId,
+  };
 }
 
 /// The pilot id prefix. Every pilot row in `entitlements` carries it, so a
@@ -68,7 +125,7 @@ export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
 /// like 'pilot:%'` and not an archaeology exercise.
 export const PILOT_PREFIX = "pilot:";
 
-/// How long a pilot key lives (0056). Ten days against the seven-day re-issue
+/// How long a minted key lives (0056). Ten days against the seven-day re-issue
 /// rule below, which leaves a **three-day overlap**: a device can obtain its next
 /// key while the current one still works.
 ///
@@ -76,12 +133,17 @@ export const PILOT_PREFIX = "pilot:";
 /// week's review — the device would be refused a new key until day seven and
 /// hold a dead one from day seven. Widening it widens the leak window by the
 /// same amount, which is why it is three days and not three weeks.
-export const PILOT_KEY_LIFE_DAYS = 10;
+///
+/// **Renamed from `PILOT_KEY_LIFE_DAYS` by 0061**, which back-ported the policy
+/// to `issueKey`. The prefix had become a lie: this is now the life of every key
+/// the desk mints, pilot or paid, and a `PILOT_` constant in the paid path would
+/// have read as a leftover rather than a shared rule.
+export const KEY_LIFE_DAYS = 10;
 
 /// How old a key must be before the desk will replace it. Unchanged from 0053 —
 /// it is the other half of the overlap arithmetic and moving it moves the
-/// overlap.
-export const PILOT_REISSUE_AFTER_DAYS = 7;
+/// overlap. Shared by both routes since 0061; see the note above on the rename.
+export const REISSUE_AFTER_DAYS = 7;
 
 export type PilotResult =
   /// `workspaceId` is where OpenRouter says the key landed — read back, not
@@ -135,7 +197,7 @@ export async function issuePilotKey(
   // up and tried to write a review. It is the closest thing to "are the reviews
   // still being created" that costs no new endpoint and no new identifier.
   if (prior && now.getTime() - prior.issuedAt.getTime()
-      < PILOT_REISSUE_AFTER_DAYS * 86_400_000) {
+      < REISSUE_AFTER_DAYS * 86_400_000) {
     return { ok: false, reason: "already_issued_this_week" };
   }
 
@@ -145,7 +207,7 @@ export async function issuePilotKey(
   // locked-device Keychain write, the failure `pilotId()` already documents) is
   // then left with no working key and a desk that refuses to mint for a week.
   const renewal = prior != null;
-  const expiresAt = new Date(now.getTime() + PILOT_KEY_LIFE_DAYS * 86_400_000);
+  const expiresAt = new Date(now.getTime() + KEY_LIFE_DAYS * 86_400_000);
 
   const minted = await deps.openrouter.createKey({
     name: id,

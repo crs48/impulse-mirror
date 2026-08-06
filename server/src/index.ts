@@ -50,6 +50,11 @@ function clientIp(req: Request, forwardedFor: string | undefined): string | unde
 }
 
 let issuedToday = 0;
+// 0061 — the paid route's own split, for the same reason the pilot has one:
+// renewals are the weekly heartbeat (how many subscribers are still alive),
+// first issues are growth. One counter conflating them tells you neither.
+let entitledFirstIssuesToday = 0;
+let entitledRenewalsToday = 0;
 async function alert(message: string) {
   log.warn({ alert: message });
   if (!env.ALERT_WEBHOOK) return;
@@ -99,14 +104,58 @@ for (const path of ["/v1/key", "/v1/rotate"]) {
     const parsed = keyBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "bad_request" }, 400);
 
-    const result = await issueKey(deps, parsed.data.jws);
-    if (!result.ok) return c.json({ error: result.reason }, 403);
+    // Same upstream mapping as the pilot route (0061). A provisioning failure
+    // is OpenRouter's, not ours, and a bare 500 tells an operator nothing —
+    // while a paying subscriber getting a 500 for our provider's bad minute is
+    // the one place that distinction has money attached to it.
+    let result: Awaited<ReturnType<typeof issueKey>>;
+    try {
+      result = await issueKey(deps, parsed.data.jws);
+    } catch (e) {
+      if (e instanceof OpenRouterError) {
+        log.error({ orStatus: e.status, op: e.operation, body: e.body.slice(0, 300) },
+          "entitled key minting failed upstream");
+        return c.json({ error: "upstream_unavailable", orStatus: e.status }, 503);
+      }
+      throw e;
+    }
+
+    if (!result.ok) {
+      // 0061 — the weekly rule, distinguished from "not entitled". A 403 tells
+      // the client nobody has paid; a 429 tells it the key it already holds is
+      // the key for this week, which is a completely different instruction.
+      if (result.reason === "already_issued_this_week") {
+        return c.json({ error: result.reason }, 429);
+      }
+      return c.json({ error: result.reason }, 403);
+    }
 
     issuedToday += 1;
+    if (result.renewal) entitledRenewalsToday += 1;
+    else entitledFirstIssuesToday += 1;
     if (issuedToday === env.ISSUANCE_ALERT_THRESHOLD) {
       await alert(`issuance velocity crossed ${env.ISSUANCE_ALERT_THRESHOLD}/day`);
     }
-    return c.json({ key: result.key, model: result.model });
+    // Nothing identifying in the line: `renewal` and the expiry, no
+    // `originalTransactionId` beyond what the audit trail already holds, and
+    // never the JWS — which is the credential `log.ts` redacts and
+    // `verify-paid-loop.sh` greps for.
+    log.info({ renewal: result.renewal, expiresAt: result.expiresAt.toISOString() },
+      "entitled key issued");
+    if (env.OPENROUTER_WORKSPACE_ID && result.workspaceId
+        && result.workspaceId !== env.OPENROUTER_WORKSPACE_ID) {
+      await alert(
+        `key landed in workspace ${result.workspaceId}, expected ${env.OPENROUTER_WORKSPACE_ID}`,
+      );
+    }
+    // 0061 — `models` and `expiresAt` join the paid grant, matching the pilot's
+    // shape exactly. `model` stays for clients that predate them.
+    return c.json({
+      key: result.key,
+      model: result.model,
+      models: result.models,
+      expiresAt: result.expiresAt.toISOString(),
+    });
   });
 }
 
@@ -297,10 +346,17 @@ cron.schedule(
     // 0053 — `pilotMode` rides along in the daily summary on purpose. The one
     // way this flag hurts is by being left on and forgotten, so it appears every
     // day in the line someone already reads.
-    log.info({ issuedToday, pilotIssuedToday, pilotFirstIssuesToday,
+    // 0061 — `appleEnv` rides along beside `pilotMode`, and for exactly the same
+    // reason: the one way `LocalTesting` hurts is by being left on and
+    // forgotten, so it appears every day in the line someone already reads.
+    log.info({ issuedToday, entitledFirstIssuesToday, entitledRenewalsToday,
+               pilotIssuedToday, pilotFirstIssuesToday,
                pilotRenewalsToday, pruned, corpusAccepted,
-               corpusRejected, pilotMode: env.PILOT_MODE }, "daily summary");
+               corpusRejected, pilotMode: env.PILOT_MODE,
+               appleEnv: env.APPLE_ENVIRONMENT }, "daily summary");
     issuedToday = 0;
+    entitledFirstIssuesToday = 0;
+    entitledRenewalsToday = 0;
     pilotIssuedToday = 0;
     pilotFirstIssuesToday = 0;
     pilotRenewalsToday = 0;
@@ -393,10 +449,24 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) =>
       // Named `…Configured`, not `pilotToken`: `log.ts` redacts the latter by
       // name, which would strip this boolean along with any real secret.
       pilotTokenConfigured: env.PILOT_TOKEN != null,
+      // 0061 — legible in the first line, beside the other flag whose only
+      // failure mode is being forgotten. `appleEnv` was already here; this
+      // boolean is the one that says the signature check is off, in a word
+      // rather than by knowing what the enum value implies.
+      appleSignatureVerification: env.APPLE_ENVIRONMENT !== "LocalTesting",
     },
     "desk listening",
   ),
 );
+
+// 0061 — and once more, loudly. A desk that is not verifying Apple's signature
+// should say so in a line nobody can mistake for routine configuration.
+if (env.APPLE_ENVIRONMENT === "LocalTesting") {
+  log.warn(
+    "APPLE_ENVIRONMENT=LocalTesting — Apple signature verification is OFF. "
+    + "This is the paid-loop harness's mode and must never be a deployed one.",
+  );
+}
 
 // After `serve`, not before: the probe is a network round trip and the desk
 // should be answering `/healthz` while it runs. Floating on purpose — nothing

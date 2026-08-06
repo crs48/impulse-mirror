@@ -27,13 +27,21 @@ export interface AppleVerifier {
 }
 
 export async function makeAppleVerifier(opts: {
-  environment: "Sandbox" | "Production";
+  environment: "Sandbox" | "Production" | "LocalTesting";
   bundleId: string;
   appleRootCAs?: Buffer[];
 }): Promise<AppleVerifier> {
   const roots = opts.appleRootCAs ?? (await loadAppleRootCAs());
+  // 0061 — `LOCAL_TESTING` makes the library skip signature verification, which
+  // is the only way a StoreKit Test purchase can be verified at all: Xcode's
+  // local store signs with a per-machine certificate that is not in any chain
+  // rooted at `certs/`. Everything else about the decode is unchanged, so
+  // `issueKey`'s product-id and expiry checks still run — see `env.ts` for the
+  // gating this bypass is held to.
   const environment =
-    opts.environment === "Sandbox" ? Environment.SANDBOX : Environment.PRODUCTION;
+    opts.environment === "LocalTesting" ? Environment.LOCAL_TESTING
+    : opts.environment === "Sandbox" ? Environment.SANDBOX
+    : Environment.PRODUCTION;
   // enableOnlineChecks = false: issuance frequency (≈once per renewal) does not
   // warrant an Apple round trip; the signed chain + expiry is enough (0043).
   const verifier = new SignedDataVerifier(

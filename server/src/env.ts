@@ -27,7 +27,23 @@ const schema = z.object({
   // usage are scoped and legible rather than mixed into whatever else the
   // account does. A uuid; `GET /api/v1/workspaces` lists them (see README).
   OPENROUTER_WORKSPACE_ID: z.string().uuid().optional(),
-  APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production"]),
+  // 0061 — `LocalTesting` makes `SignedDataVerifier` SKIP signature
+  // verification, because StoreKit Test signs with a per-machine certificate
+  // rather than Apple's chain. That is Apple's own sanctioned mechanism for
+  // local testing, and it is nonetheless a **verification bypass**: a desk in
+  // this mode accepts any well-formed JWS claiming the right product id.
+  //
+  // Treated exactly like `PILOT_MODE`, therefore. It appears in the boot line,
+  // it appears in the daily summary, `server-ci` asserts no deployed
+  // configuration sets it, and `loadEnv` refuses it outright when
+  // `NODE_ENV=production` — the one case where a boot failure is the right
+  // answer, because a production desk that cannot verify Apple is worse than no
+  // desk at all.
+  //
+  // What it does NOT relax: the product id and expiry checks in `issueKey`. Only
+  // the signature is skipped, which is what makes the harness a test of the real
+  // gate rather than of a stub standing where the gate should be.
+  APPLE_ENVIRONMENT: z.enum(["Sandbox", "Production", "LocalTesting"]),
   BUNDLE_ID: z.string().min(1),
   PRODUCT_ID: z.string().min(1),
   REVIEW_MODEL: z.string().min(1),
@@ -101,6 +117,18 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment:\n${issues}`);
+  }
+  // 0061 — the one thing worth refusing to boot over. Everything else in this
+  // file fails soft on purpose (a missing pilot token must not take down
+  // `/healthz`), but a desk that has been told not to check Apple's signature
+  // and is also in production is a desk that will hand a capped key to anybody
+  // who can shape a JSON object. There is no degraded mode worth keeping there.
+  if (parsed.data.APPLE_ENVIRONMENT === "LocalTesting"
+      && source.NODE_ENV === "production") {
+    throw new Error(
+      "Invalid environment:\n  APPLE_ENVIRONMENT: LocalTesting skips Apple "
+      + "signature verification and must never be set in production",
+    );
   }
   return parsed.data;
 }
