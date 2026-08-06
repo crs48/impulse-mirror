@@ -662,7 +662,7 @@ leave your device."
 
 ## Validation Checklist
 
-- [ ] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
+- [x] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
       green on both (web tests and corpus payload tests included — they
       test parked code that must stay sound).
 - [ ] Release-config build on device: Settings shows exactly Mirrors (Apps)
@@ -672,9 +672,9 @@ leave your device."
       Desk); export share sheet works behind Face ID.
 - [ ] Share sheet on a web page no longer offers "Track in Attention
       Mirror"; Safari Settings → Extensions no longer lists the app.
-- [ ] `attentionmirror://reflect?webTarget=<uuid>` deep link is ignored;
+- [x] `attentionmirror://reflect?webTarget=<uuid>` deep link is ignored;
       app-target reflection deep links still work.
-- [ ] Per-mirror journal: on a store with words in two different apps plus
+- [x] Per-mirror journal: on a store with words in two different apps plus
       an old web reach with words, each mirror's "See all" shows only its
       own app's entries; swipe-to-delete still clears words without
       touching reach counts; Face ID gate and relock still work on the
@@ -684,9 +684,9 @@ leave your device."
       research section; a week close performs no request to the corpus
       host (proxy or `FailureLog` check). Debug build: the research toggle
       and disclosure sheet still work.
-- [ ] Weekly review + receipt path unaffected: `/v1/key`, `/v1/receipt`,
+- [x] Weekly review + receipt path unaffected: `/v1/key`, `/v1/receipt`,
       pilot flow all green (`DeskContractTests`, `LiveDeskCanaryTests`).
-- [ ] Privacy site deploy shows the reworked policy; no remaining mention
+- [x] Privacy site deploy shows the reworked policy; no remaining mention
       of export, websites, or the research tally as shipping features.
 - [ ] User has verified on device and said go before any merge to main.
 
