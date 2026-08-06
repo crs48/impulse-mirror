@@ -341,7 +341,9 @@ extension ResearchPayload {
     ///
     /// (The per-target `isSensitive` exclusion left with the flag itself — 0054
     /// went flat. Names were never at risk: unregistered apps collapse to
-    /// `.other`, and dating-app codes are withheld at publish, server-side.)
+    /// `.other`. The server-side withhold list this comment used to cite is
+    /// retired — dating and news now bucket on the device, below, which is a
+    /// stronger guarantee than sending the app and promising not to publish.)
     @MainActor
     static func build(from reaches: [Reach],
                       week: String,

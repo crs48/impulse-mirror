@@ -55,3 +55,5 @@ lab/playwright-report/
 
 # 0060 — snapshot diffs written by a failing ComponentSnapshotTests run
 *.failed.png
+__pycache__/
+*.bak

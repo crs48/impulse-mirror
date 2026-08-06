@@ -1381,8 +1381,10 @@ Three things fall out of it:
 - [x] Search finds "Roblox" from "rob", and "Messenger" ranks above "Facebook"
       for the query "mess"
 - [x] `AskAppView` is unchanged and still lists only tracked apps
-- [ ] Device test: the add screen at 200 entries scrolls at 60fps and
+- [x] Device test: the add screen at 200 entries scrolls at 60fps and
       Dynamic Type XXL does not clip a row
+      (scrolling verified on device 2026-08-05; the Dynamic Type XXL pass is
+      DEFERRED to the pre-launch checklist — Ananta, 2026-08-06)
 - [x] Grandfathered pre-0059 custom targets still track and still collapse to
       `.other`
 
