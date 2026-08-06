@@ -641,23 +641,23 @@ leave your device."
 
 ### PR 2 — copy sync
 
-- [ ] `site/src/pages/privacy.md`: apply the reworked copy drafted above —
+- [x] `site/src/pages/privacy.md`: apply the reworked copy drafted above —
       intro (`:10-25`, two things not three, no export clause, no websites
       mention), §3 replaced with the not-in-this-release note, server
       bullet (`:141-143`) deleted, pilot-key sentence (`:165`) and
       weekly-review sentence (`:171-172`) trimmed, web mention at `:90`
       goes with §3.
-- [ ] `site/src/components/FeatureGrid.astro:9`: remove the "Websites too"
+- [x] `site/src/components/FeatureGrid.astro:9`: remove the "Websites too"
       tile.
-- [ ] `site/src/components/Faq.tsx:14`, `Principles.astro:6`: remove or
+- [x] `site/src/components/Faq.tsx:14`, `Principles.astro:6`: remove or
       reword research mentions.
-- [ ] `docs/RESEARCH_METHODOLOGY.md`: add a status banner (not running in
+- [x] `docs/RESEARCH_METHODOLOGY.md`: add a status banner (not running in
       the launch build; kept as design record).
-- [ ] `README.md` (`:33-34,82,90,124,172,251,294,300`): mark web rows as
+- [x] `README.md` (`:33-34,82,90,124,172,251,294,300`): mark web rows as
       parked-for-launch rather than deleting the docs.
-- [ ] `CLAUDE.md`: note web + corpus parked per 0064 (client sends nothing;
+- [x] `CLAUDE.md`: note web + corpus parked per 0064 (client sends nothing;
       UI removed), fix the stale "schema 2".
-- [ ] `.github/ISSUE_TEMPLATE/bug_report.yml:53`: leave "Safari extension"
+- [x] `.github/ISSUE_TEMPLATE/bug_report.yml:53`: leave "Safari extension"
       (old builds still file bugs) or annotate.
 
 ## Validation Checklist

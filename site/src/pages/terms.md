@@ -27,7 +27,8 @@ guarantee any change in your behavior.
 ## Your data
 
 Your data stays on your device (see the [Privacy Policy](/attention-mirror/privacy)).
-You are responsible for your own backups and exports. This website uses cookieless,
+It lives only there, so a device backup is the only copy: if you delete the app we
+cannot recover anything for you. This website uses cookieless,
 privacy-preserving analytics and error reporting; the app sends nothing on its own.
 The [Privacy Policy](/attention-mirror/privacy) explains exactly what is and isn't
 collected.

@@ -30,9 +30,10 @@ which "reason category" you fit — deliberately not measured (doc 0054).
 
 **Prototype v0**, two developers, on-device first. The core loop works end to
 end on a device: add target apps → a Shortcuts automation fires when one opens
-→ reflect (or skip) → carry on → see your mirror. Safari sites intercept via a
-Web Extension; the Mac variant intercepts via an activation observer with a
-floating panel.
+→ reflect (or skip) → carry on → see your mirror. The Mac variant intercepts via
+an activation observer with a floating panel. Safari site interception is built
+and tested but **parked for launch** (0064): the targets still build, the
+shipping app embeds neither of them.
 
 **Needs a physical device**: the Shortcuts automation loop can't run in the
 Simulator. Install on an iPhone, then for each app follow the in-app setup
@@ -121,9 +122,9 @@ Three pillars, and nothing outside them (doc 0054):
 
 | Pillar | What's there |
 |---|---|
-| **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; Safari Web Extension interstitial for tracked sites (+ share-sheet "Track in Attention Mirror"); macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt |
-| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; full JSON export |
-| **Settings** | Tracked apps and sites; setup guides; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, review, and export); Diagnostics & Data consent toggles; bug reporting |
+| **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt. *(Parked for launch, 0064: the Safari interstitial for tracked sites and the share-sheet "Track in Attention Mirror".)* |
+| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0064) |
+| **Settings** | Tracked apps; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, and review); Diagnostics & Data consent toggles; bug reporting |
 
 Deliberately parked, with the seams in place: the paid AI review writer (the
 entitlement desk in `server/` is built and tested but has no purchase flow),
@@ -169,28 +170,27 @@ store upgrades in place.
 - **SwiftData** — on-device, local-first storage (no account), versioned migrations
 - **App Intents** — the Shortcuts-driven interception entry point
 - **Swift Charts** — the mirror's reach charts
-- **Safari Web Extension** — the site interstitial (shared JS with the Mac's Chromium bridge)
+- **Safari Web Extension** — the site interstitial (shared JS with the Mac's Chromium bridge); parked for launch, still built and tested (0064)
 - **XcodeGen** — project generated from `project.yml`
 - iOS 17.0+ / macOS 14.0+ (Liquid Glass on 26 via a material-fallback `GlassControl`)
 
 ## Privacy
 
 Local-first by design: **what you write stays on your device** — no account,
-and your reflections are never transmitted. Export everything as JSON from the
-home screen's **Export data** button (behind Face ID when the lock is on).
+and your reflections are never transmitted. The JSON export is DEBUG-only as of
+0064: users get no bulk export, and the privacy policy no longer offers one.
 
-Three things the app *can* send, each with its own switch in **Settings →
+Two things the shipping app *can* send, each with its own switch in **Settings →
 Diagnostics & Data** (0052):
 
 | Stream | Default | What it sends |
 |---|---|---|
 | Crash and error reports | on | What broke and where, plus a fixed list of internal failure codes |
 | Anonymous usage counts | on | Counts of fixed event names — never free text |
-| Research tally | **off** | One weekly tally: app code × hour × reach count, with **no identifier at all** |
+| ~~Research tally~~ | **parked (0064)** | The opt-in is `#if DEBUG`; no release build can turn it on, so nothing is sent |
 
-None of them ever carries a word you wrote. Full detail — including what
-withdrawing consent can and cannot do — is in
-[`site/src/pages/privacy.md`](site/src/pages/privacy.md), and the research
+Neither shipping stream ever carries a word you wrote. Full detail is in
+[`site/src/pages/privacy.md`](site/src/pages/privacy.md); the parked research
 stream's methodology and publication gate are in
 [`docs/RESEARCH_METHODOLOGY.md`](docs/RESEARCH_METHODOLOGY.md).
 
@@ -286,7 +286,7 @@ AttentionMirror/
   Core/          # shared container, gate/guards, app lock, export, telemetry consent
   Intents/       # App Intents + entity/query (Shortcuts interception)
   Reflection/    # the intercept screens (app + web) + routers
-  Targets/       # home list, tracked apps/sites, pause
+  Targets/       # home list, tracked apps/sites (sites parked, 0064), pause
   Mirror/        # per-app charts + the counting rule (MirrorStats)
   Journal/       # reflections list, audio recorder, transcriber
   Review/        # weekly digest, template writer, card composer, lint, DEBUG lab
@@ -296,9 +296,9 @@ AttentionMirror/
   Help/          # setup guides, diagnostics & consent
   DesignSystem/  # GlassControl (glass↔material), platform shims
 AttentionMirrorMac/      # macOS entry point, activation observer, panel
-AttentionMirrorShare/    # share-sheet "Track in Attention Mirror"
-AttentionMirrorWebExt/   # Safari Web Extension (interstitial, rules sync)
-server/          # entitlement desk (parked) + research corpus intake
+AttentionMirrorShare/    # share-sheet "Track in Attention Mirror" (not embedded, 0064)
+AttentionMirrorWebExt/   # Safari Web Extension (interstitial, rules sync; not embedded, 0064)
+server/          # entitlement desk (parked) + research corpus intake (parked, 0064)
 project.yml      # XcodeGen project definition
 site/            # Astro landing page (deploys to GitHub Pages)
 docs/explorations/   # numbered, status-tracked design explorations

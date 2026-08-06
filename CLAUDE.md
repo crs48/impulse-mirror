@@ -37,17 +37,46 @@ Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 journaling, never a reach. (The old rule "manual counts if it opened" died
 with opens.)
 
-### The corpus (0052, slimmed by 0054)
+## Parked for launch (0064) — read before "cleaning up" either of these
 
-The research payload is wire `schema: 2`: cells are `app × hour × reaches`,
-full stop. The 0045-era placeholder dimensions (`reason: "none"`,
-`deliberation: "quick"`) and the `opens` count are gone from the client, the
-zod schema, and the database (server migration 0002; the placeholder-grouped
-publish views are replaced by `publishable_app_by_hour`, same k-anonymity
-gate, dating apps still withheld — server-side only, deliberately). The three
-consent/privacy copies — `privacy.md` §3, `ResearchDisclosureView`,
-`RESEARCH_METHODOLOGY.md` — describe exactly this payload; if you touch the
-corpus, keep all three in sync (the disclosure doc-comment says the same).
+Two whole features are **parked**: built, tested, and deliberately unreachable
+in a shipping build. They are NOT dead code, and the no-remnants policy does
+NOT apply to them. Do not delete them in a tidy-up pass.
+
+- **Web / Safari interception.** `project.yml` no longer embeds
+  `AttentionMirrorShare` or `AttentionMirrorWebExt` (the edges are commented
+  out, not removed), the Sites and Safari-setup rows are gone from Settings,
+  and `DeepLinkRouter` no longer handles `?webTarget=`. Everything else stays:
+  `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
+  `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
+  particular **`WebTarget` is still in `SchemaV2`** — removing it is a
+  `SchemaV3` migration event, not a deletion. Un-parking is restoring the two
+  `project.yml` edges.
+- **The research corpus.** The opt-in (the Research section and
+  `ResearchDisclosureView` in `DiagnosticsView`) is `#if DEBUG`. Consent
+  defaults off and no release build can set it, so
+  `WeeklyReviewCoordinator.contributeIfConsented` — still called on every
+  close — is a permanent no-op in release. `ResearchPayload`,
+  `ResearchContribution`, and every corpus test are untouched and still run.
+  The server is untouched too. Un-parking is deleting one `#if DEBUG` pair.
+
+Also 0064: the JSON export is `#if DEBUG` (users get no bulk export), the
+Journal section is gone from Settings, and `JournalsListView` takes an optional
+`Target` — a mirror shows only its own entries and is the only door.
+
+### The corpus payload, if you un-park it (0052, slimmed by 0054)
+
+The research payload is wire `schema: 4` (the client's `ResearchPayload.schema`
+and the server's `z.literal(4)`; older docs saying "schema 2" are stale). Cells
+are `app × category × hour × reaches`. The 0045-era placeholder dimensions
+(`reason: "none"`, `deliberation: "quick"`) and the `opens` count are gone from
+the client, the zod schema, and the database (server migration 0002; the
+placeholder-grouped publish views are replaced by `publishable_app_by_hour`,
+same k-anonymity gate). Dating and news are bucketed to their category
+**on-device** (0061), not withheld server-side. The three consent/privacy
+copies — `privacy.md`, `ResearchDisclosureView`, `RESEARCH_METHODOLOGY.md` —
+must go back into lockstep describing the payload before it ships again; right
+now all three say, correctly, that it is not running.
 
 ### Migration
 
