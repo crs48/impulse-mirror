@@ -1007,24 +1007,24 @@ Simulator, which is worth having, but it is a different assertion.
 
 **Move 2 — `issueKey` at 0056 parity (server)**
 
-- [ ] Mint with `expiresAt` = now + `PILOT_KEY_LIFE_DAYS`
-- [ ] Return `models` and `expiresAt` alongside `key` and `model`
-- [ ] Add the seven-day re-issue rule → `429 already_issued_this_week`
-- [ ] Stop deleting the prior key on rotation (keep the overlap)
-- [ ] Ledger `expiresAt` stays the **subscription's** expiry, not the key's
-- [ ] Extend `server/test/desk.test.ts` for all five behaviours
-- [ ] Extend `AttentionMirrorTests/DeskContractTests.swift` for the paid route's
+- [x] Mint with `expiresAt` = now + `PILOT_KEY_LIFE_DAYS`
+- [x] Return `models` and `expiresAt` alongside `key` and `model`
+- [x] Add the seven-day re-issue rule → `429 already_issued_this_week`
+- [x] Stop deleting the prior key on rotation (keep the overlap)
+- [x] Ledger `expiresAt` stays the **subscription's** expiry, not the key's
+- [x] Extend `server/test/desk.test.ts` for all five behaviours
+- [x] Extend `AttentionMirrorTests/DeskContractTests.swift` for the paid route's
       403 / 429 / 200 shapes
 
 **Move 3 — a verifiable test purchase**
 
-- [ ] `APPLE_ENVIRONMENT` gains `"LocalTesting"`; `makeAppleVerifier` maps it
-- [ ] Boot line + daily summary carry it, like `pilotMode`
-- [ ] `server-ci` asserts no deployed configuration sets it
-- [ ] A server test proves `LocalTesting` still refuses a wrong `productId` and
+- [x] `APPLE_ENVIRONMENT` gains `"LocalTesting"`; `makeAppleVerifier` maps it
+- [x] Boot line + daily summary carry it, like `pilotMode`
+- [x] `server-ci` asserts no deployed configuration sets it
+- [x] A server test proves `LocalTesting` still refuses a wrong `productId` and
       a lapsed `expiresDate`
-- [ ] `AttentionMirror/Testing/Products.storekit` with the real product id
-- [ ] `project.yml`: `storeKitConfiguration` on the scheme; the config bundled
+- [x] `AttentionMirror/Testing/Products.storekit` with the real product id
+- [x] `project.yml`: `storeKitConfiguration` on the scheme; the config bundled
       into `AttentionMirrorTests`; `scripts/gen.sh` regenerated
 
 **Move 4 — the harness**
@@ -1032,7 +1032,7 @@ Simulator, which is worth having, but it is a different assertion.
 - [ ] Extract shared infrastructure from `verify-weekly-review.sh` into
       `scripts/lib/harness.sh` (no behaviour change; the pilot script must still
       pass byte-for-byte on its assertions)
-- [ ] `AttentionMirrorTests/PaidLoopTests.swift` with the four passes
+- [x] `AttentionMirrorTests/PaidLoopTests.swift` with the four passes
 - [ ] `scripts/verify-paid-loop.sh`
 - [ ] A `paid-loop` job in `.github/workflows/weekly-review-e2e.yml`, path-filtered
 - [ ] Add `eyJ` to the desk-log forbidden-strings list in **both** scripts

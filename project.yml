@@ -116,6 +116,7 @@ targets:
           EXCLUDED_SOURCE_FILE_NAMES: &labResources >-
             $(inherited)
             */Review/Fixtures/*.json
+            */Testing/*
             review-prompt-v1.txt
             review-prompt-v2.txt
             review-prompt-v3.txt
@@ -128,6 +129,16 @@ targets:
     scheme:
       testTargets:
         - AttentionMirrorTests
+      # 0061 — the local store, so Cmd+R exercises the paywall without an App
+      # Store account. Resolved against XcodeGen's default `schemePathPrefix`
+      # ("../../"), which is right for a non-workspace project.
+      #
+      # This is the convenience, NOT what the harness depends on: a scheme's
+      # StoreKit configuration is pushed to the simulator by Xcode's own launch
+      # path and CLI runs have been observed not to sync it. `PaidLoopTests`
+      # builds its own `SKTestSession` from the copy bundled into the test
+      # target below. See AttentionMirror/Testing/README.md.
+      storeKitConfiguration: AttentionMirror/Testing/Products.storekit
     info:
       path: AttentionMirror/Info.plist
       properties:
@@ -176,6 +187,12 @@ targets:
     platform: iOS
     sources:
       - path: AttentionMirrorTests
+      # 0061 — the local store, in the TEST bundle, because that is where
+      # `SKTestSession(configurationFileNamed:)` can find it. The scheme
+      # reference above covers Cmd+R; this covers `xcodebuild test`, which is
+      # how the paid-loop harness buys.
+      - path: AttentionMirror/Testing/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: AttentionMirror
     settings:

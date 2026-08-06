@@ -1,0 +1,49 @@
+{
+  "identifier" : "attention-mirror-products",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_applicationInternalID" : "0",
+    "_developerTeamID" : "K35FK5NBZB",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21451234",
+      "localizations" : [],
+      "name" : "Attention Mirror Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6478210001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "A short piece of writing about your week, once a week.",
+              "displayName" : "Attention Mirror Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "app.attentionmirror.app.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro Monthly",
+          "subscriptionGroupID" : "21451234",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
