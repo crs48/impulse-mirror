@@ -93,7 +93,7 @@ requests a month as at a thousand.
 | **The trap** | An optional email field. Apple says a free-form field needs no privacy label, but a field you *ask* to hold an email does. One text field, no email, is the difference between zero label changes and two |
 | **The other half** | A request we cannot fulfil for months is a worse experience than a silent ceiling. The supply side matters as much as the signal, and 0061 has just done most of it |
 | **Good news on supply** | The app calls `openURL` and **never** `canOpenURL` — verified, zero hits, and 0061 deleted `LSApplicationQueriesSchemes` on the strength of it. A remotely-fetched catalog is technically open to us |
-| **Recommended** | A request button in `TrackedAppsView`'s **search empty state**, pre-filled from the query, plus an end-of-list row → one capped name field → `POST /v1/app-request` on the desk → webhook alert. No email, no reply promise, no third party |
+| **Recommended** | A request button at the bottom of every list in `TrackedAppsView` (search results and full browse), pre-filled from the query when there is one → one capped name field → `POST /v1/app-request` on the production desk → webhook alert. No email, no reply promise, no third party |
 
 Not recommended: `mailto:` (publishes an address, dies on devices with no mail
 account, gives us unstructured text), a hosted board (Canny/Featurebase at
@@ -117,12 +117,12 @@ flowchart TD
     style X fill:#533,color:#fff
 ```
 
-0061 rebuilt that screen as search-first, which moves where this feature belongs.
+0061 rebuilt that screen as search-first, which changes where this feature belongs.
 The user who is about to hit the ceiling now does so **in the search field**:
-they type an app name and get no results. That empty state, not a row parked at
-the bottom of a 145-item list, is the exact moment the ceiling is discovered —
-and it has the user's typed name already in hand, which the placement this doc
-originally assumed did not.
+they type an app name and get nothing they meant. The bottom of that result list,
+not a row parked under 145 browse rows, is where the ceiling is discovered —
+and the search field has the app's name already in hand, which the placement this
+doc originally assumed did not.
 
 ### What already exists that this can reuse
 
@@ -411,21 +411,21 @@ sequenceDiagram
 
 The shape, stated as rules:
 
-1. **The search empty state is the entry point.** 0061's rebuild made this
-   better than the original plan. `TrackedAppsView` already renders
-   `No apps match "<query>"`
-   ([:96](../../AttentionMirror/Targets/TrackedAppsView.swift:96)) when a search
-   returns nothing — that is precisely the moment the ceiling is discovered, and
-   the user has already typed the app's name. Put the request button there, and
-   **pre-fill the field from `query`**: in the common case the user confirms
-   rather than types, and we receive the name they actually searched for.
+1. **The button lives at the bottom of the scroll, always** (Ananta, this pass).
+   Not only in the empty state: at the end of *every* search result list, and at
+   the end of the full browse list. One placement rule, no conditional
+   affordance, and it reads the same whether the search found three apps or
+   none — because "these three are not the one I meant" is just as common a
+   dead end as zero results.
 
-   A second, always-available entry point still earns its place for the user who
-   scrolls rather than searches: one row at the end of the list. Onboarding
-   embeds the same view, so both come along for free — which retires the separate
-   "footer text under `PickAppStep`" plan, and with it the worry about competing
-   with that step's list. Nothing new is added to onboarding; the empty state
-   simply behaves the same way there.
+   When a search is active, **pre-fill the field from `query`** and label the
+   button `Request "<query>"`, so the user confirms rather than retypes and we
+   receive the name they actually searched for. With no search active it is a
+   plain `Request an app` row and an empty field.
+
+   Onboarding embeds the same view, so it comes along for free — which retires
+   the separate "footer text under `PickAppStep`" plan and the worry about
+   competing with that step's list.
 2. **One field, and the user types a name into it.** Capped at 64 characters,
    trimmed, charset-limited. No email, no name, no free-form "anything else", and
    no scheme, id, bundle id or picker — **finding the URL scheme is our job, not
@@ -451,8 +451,18 @@ The shape, stated as rules:
 7. **Enforced twice.** Length and charset in the client *and* as SQL CHECK
    constraints, per `corpus.ts`'s precedent.
 
-And the honest companion, in the same sheet, in one sentence: if the app has a
-website, tracked sites already work today.
+8. **The sheet says one thing.** No tracked-sites hint (declined by Ananta this
+   pass — it was a true and useful sentence, and it was also a second subject in
+   a sheet whose whole virtue is having one), and no caveat about apps we cannot
+   support. Body, field, button.
+
+**Which host.** The **production desk**
+(`attention-mirror-production.up.railway.app`), not the corpus host. The earlier
+lean was the corpus, on the grounds that anonymous traffic should sit away from
+entitlement traffic — that is settled the other way now that the corpus is not
+running at launch (Ananta, this pass). Pointing a launch feature at a service we
+do not intend to operate would be a dead endpoint on day one. The desk is the
+one that is up.
 
 **Where the alert lands.** One `alert()` per accepted request, to the existing
 `ALERT_WEBHOOK`, plus a `requestsToday` **count** in the daily summary. Note the
@@ -504,10 +514,13 @@ Mirror is unreachable, and no channel short of email reaches them. That is the
 whole case for the email field, and it is a narrower case than it first appears.
 
 **Decided (Ananta, this pass):** build the arrival notice, not the email, and
-treat the unreachable-lapsed-user as an accepted loss. Scheduled as a follow-up
-rather than part of the first PR — it has no value until at least one requested
-app has actually shipped. The email analysis below is kept as the record of what
-was declined and what it would cost to change our minds.
+treat the unreachable-lapsed-user as an accepted loss. **It ships in the first
+PR**, on the home screen — an earlier draft scheduled it as a follow-up on the
+grounds that it has no value until a granted request exists, and then the
+confirmation copy went and promised it in so many words ("we will let you know
+on the home screen"). A promise in the confirmation outranks a sequencing
+preference. The email analysis below is kept as the record of what was declined
+and what it would cost to change our minds.
 
 ### The email question
 
@@ -637,19 +650,36 @@ enum AppRequest {
 }
 ```
 
-**The sheet.** Note what the copy does and does not promise.
+**The copy**, signed off by Ananta this pass. Every string, so the promises are
+visible in one place:
 
-```swift
-Section {
-    Button {
-        showingRequest = true
-    } label: {
-        Label("Request an app", systemImage: "plus.bubble")
-    }
-} footer: {
-    Text("Missing an app? Tell us its name and we'll look at adding it. New apps arrive in updates. If it has a website, you can track that today under Sites you track.")
-}
-```
+| Where | String |
+|---|---|
+| Button, no search | `Request an app` |
+| Button, after a search | `Request "<query>"` |
+| Sheet body | `Tell us which app you'd like Attention Mirror to support.` |
+| Field placeholder | `App name` |
+| Sent | `Got it. We will let you know on the home screen when this app is available.` |
+| Already asked | `You've already asked for this one. We add apps in batches, so it may take a couple of releases.` |
+| Failed | `Couldn't send that. Try again.` |
+
+Two consequences of that copy, both load-bearing:
+
+**The "sent" line is a promise, and it moves the arrival notice into this PR.**
+It names a mechanism (the home screen) and a moment (when the app is available).
+Shipping it without the notice built would be a straightforward lie to every
+requester. The notice was scoped as a follow-up on the grounds that it has no
+value until a granted request exists — true, but irrelevant next to a promise
+already made in the confirmation. So it ships together, and specifically **on
+the home screen**, because that is where the copy says to look.
+
+**"Already asked" says batches, not outcomes.** Ananta floated a second variant:
+telling the user we could not find the app's URL. That is a *per-request status*,
+and the app has no way to learn one — the design deliberately sends no
+identifier, so there is nothing to ask about. It would need either a request id
+(an identifier we refused) or a `GET` keyed on the name (a new endpoint, and a
+lookup that leaks which names we have declined). Batching is the honest thing we
+can say with what we have.
 
 **The table.** Deliberately shaped like `contributions`: a `date`, not a
 timestamp, and no column by which a row could be joined to anything else.
@@ -794,14 +824,15 @@ stateDiagram-v2
 
 ## Implementation Checklist
 
-- [ ] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default, mirroring [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34).
+- [ ] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default of the **production desk**, mirroring the override shape of [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34) but not its host.
 - [ ] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
 - [ ] Add the request button to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:96)'s search empty state, pre-filling the sheet's field from `query`, plus one row at the end of the list for users who scroll rather than search. Comment it with 0062's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
 - [ ] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`.
 - [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
-- [ ] Copy pass on the sheet: no reply promise, no "we'll add it", no caveat about unsupportable apps, one clause pointing at tracked sites, one clause saying this is the only thing typed here that we receive. No em dashes.
+- [ ] Copy: the signed-off strings verbatim, from the table in Example Code. No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
+- [ ] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known` case- and whitespace-insensitively, show a **home screen** notice offering setup, and drop the matched name from the latch.
 - [ ] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
-- [ ] Server: a drizzle migration (`0003_app_requests.sql`) and a snapshot refresh.
+- [ ] Server: a drizzle migration (`0006_app_requests.sql` — 0003 through 0005 landed with 0061) and a snapshot refresh.
 - [ ] Server: the `POST /v1/app-request` route in [`index.ts`](../../server/src/index.ts), with its own `makeRateLimiter` at 5/hour, a 2 KiB body cap, paths-only rejection logging, and the `alert()` call.
 - [ ] Server: add `requestsToday` (a **count**, never names — the summary is a log line) to the daily summary cron, plus a `TODO` at the `alert()` call recording that user requests are sharing an operations webhook and what the better homes are.
 - [ ] Server: add `name` and `*.name` to [`REDACT_PATHS`](../../server/src/log.ts:7) so a future careless `log.info({ …parsed.data })` cannot leak the field.
