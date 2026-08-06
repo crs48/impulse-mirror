@@ -2,11 +2,21 @@ import XCTest
 import SwiftData
 @testable import AttentionMirror
 
-/// The 0054 migration plan, proven against a real on-disk store: a populated
-/// pre-0054 (V1) store opens under V2 with reaches, reflections, targets, and
-/// web targets intact — and the dropped dimensions (opens, check-in answers,
-/// sensitivity, visits) simply gone. This is the test that stands between
-/// "we added a migration plan" and "Ananta's data actually survives".
+/// The migration plan, proven against real on-disk stores.
+///
+/// Two eras, two proofs, plus a guard:
+///
+/// - **V1 → V3** (0054's plan, now chained through 0065's): a populated
+///   pre-0054 store opens under the live schema with reaches, reflections,
+///   targets, and web targets intact — and the dropped dimensions (opens,
+///   check-in answers, sensitivity, visits) simply gone.
+/// - **V2 → V3** (0065): a 0054-era store opens under the CloudKit-legal
+///   schema unchanged. This is the path almost every real store will take.
+/// - **The live schema stays CloudKit-legal**: a structural assertion, so the
+///   requirements are enforced by the test suite rather than remembered.
+///
+/// This is the suite that stands between "we added a migration plan" and
+/// "Ananta's data actually survives".
 @MainActor
 final class MigrationTests: XCTestCase {
 
@@ -17,12 +27,30 @@ final class MigrationTests: XCTestCase {
     /// pass either way — the bug this test exists to catch would sail through.)
     private static let v1TrackedSince = Date(timeIntervalSince1970: 1_690_000_000)
 
-    func testV1StoreMigratesToV2WithoutLosingReachesOrWords() throws {
+    /// A fresh directory + store URL, cleaned up when the test ends.
+    private func makeStoreURL() throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("store.sqlite")
-        defer { try? FileManager.default.removeItem(at: dir) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir.appendingPathComponent("store.sqlite")
+    }
+
+    /// Open `url` under the live schema, through the plan — the thing every
+    /// migration test is ultimately asserting works.
+    private func openLive(at url: URL) throws -> ModelContext {
+        let schema = Schema(versionedSchema: SchemaV3.self)
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: MirrorMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: schema, url: url)])
+        return ModelContext(container)
+    }
+
+    // MARK: - V1 → V3
+
+    func testV1StoreMigratesToLiveSchemaWithoutLosingReachesOrWords() throws {
+        let url = try makeStoreURL()
 
         // ---- Write a V1 world: a target with reaches (one opened, one with
         // words, one sensitive), a web target with a visit, a check-in answer.
@@ -67,13 +95,9 @@ final class MigrationTests: XCTestCase {
             try ctx.save()   // the check-in row exists in V1; its entity is gone in V2
         }
 
-        // ---- Reopen under V2 with the plan. No reset, no crash, data present.
-        let v2Schema = Schema(versionedSchema: SchemaV2.self)
-        let v2 = try ModelContainer(
-            for: v2Schema,
-            migrationPlan: MirrorMigrationPlan.self,
-            configurations: [ModelConfiguration(schema: v2Schema, url: url)])
-        let ctx = ModelContext(v2)
+        // ---- Reopen under the live schema with the plan, which now runs TWO
+        // stages back to back. No reset, no crash, data present.
+        let ctx = try openLive(at: url)
 
         let targets = try ctx.fetch(FetchDescriptor<Target>())
         XCTAssertEqual(targets.count, 1)
@@ -98,5 +122,148 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(sites.map(\.host), ["reddit.com"])
         XCTAssertEqual(sites.first?.trackedSince, Self.v1TrackedSince,
                        "web targets carry their tracked-since across too")
+    }
+
+    // MARK: - V2 → V3
+
+    /// The path nearly every real store takes: written by a shipping 0054-era
+    /// build, reopened under the CloudKit-legal schema. Dropping a uniqueness
+    /// constraint, adding schema defaults, declaring an inverse, and flagging a
+    /// field for cloud encryption must all be invisible to the data.
+    func testV2StoreMigratesToLiveSchemaUnchanged() throws {
+        let url = try makeStoreURL()
+        let trackedSince = Date(timeIntervalSince1970: 1_720_000_000)
+        var appId: UUID!
+        var siteId: UUID!
+
+        try autoreleasepool {
+            let v2Schema = Schema(versionedSchema: SchemaV2.self)
+            let v2 = try ModelContainer(
+                for: v2Schema,
+                configurations: [ModelConfiguration(schema: v2Schema, url: url)])
+            let ctx = ModelContext(v2)
+
+            let app = SchemaV2.Target(displayName: "Instagram", urlScheme: "instagram://",
+                                      sfSymbol: "camera", isPro: true, sortOrder: 2,
+                                      bundleIdentifier: "com.burbn.instagram")
+            app.trackedSince = trackedSince
+            appId = app.id
+            ctx.insert(app)
+
+            ctx.insert(SchemaV2.Reach(target: app, at: Date(timeIntervalSince1970: 1_721_000_000),
+                                      surface: "appIntent", intercepted: true,
+                                      reflection: "avoiding the thing I said I'd do",
+                                      inputMethod: "spoken"))
+            // A paused slide-through: intercepted == false, no words. The one
+            // row that proves `intercepted` did not get re-defaulted to its
+            // new schema default of `true`.
+            ctx.insert(SchemaV2.Reach(target: app, at: Date(timeIntervalSince1970: 1_721_003_600),
+                                      surface: "appIntent", intercepted: false))
+
+            let site = SchemaV2.WebTarget(host: "reddit.com", displayName: "Reddit",
+                                          matchScope: "page", path: "/r/all",
+                                          isTracked: false, sortOrder: 1)
+            site.trackedSince = trackedSince
+            siteId = site.id
+            ctx.insert(site)
+            ctx.insert(SchemaV2.Reach(webTarget: site, at: Date(timeIntervalSince1970: 1_721_007_200),
+                                      surface: "safariExt", intercepted: true,
+                                      reflection: "just one more scroll", inputMethod: "typed"))
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+
+        let targets = try ctx.fetch(FetchDescriptor<Target>())
+        XCTAssertEqual(targets.count, 1)
+        let app = try XCTUnwrap(targets.first)
+        XCTAssertEqual(app.id, appId,
+                       "the Shortcuts-facing UUID is unchanged — automations keep resolving")
+        XCTAssertEqual(app.displayName, "Instagram")
+        XCTAssertEqual(app.urlScheme, "instagram://")
+        XCTAssertEqual(app.sfSymbol, "camera", "not re-defaulted to app.dashed")
+        XCTAssertEqual(app.isPro, true)
+        XCTAssertEqual(app.sortOrder, 2, "not re-defaulted to 0")
+        XCTAssertEqual(app.bundleIdentifier, "com.burbn.instagram")
+        XCTAssertEqual(app.trackedSince, trackedSince)
+        XCTAssertEqual(app.reaches.count, 2, "the target→reaches inverse still resolves")
+
+        let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
+        XCTAssertEqual(reaches.count, 3)
+        XCTAssertEqual(reaches.map(\.reflection),
+                       ["avoiding the thing I said I'd do", nil, "just one more scroll"],
+                       "the words survive being marked for cloud encryption")
+        XCTAssertEqual(reaches.map(\.intercepted), [true, false, true],
+                       "a false `intercepted` is not overwritten by the new schema default")
+        XCTAssertEqual(reaches[0].inputMethod, "spoken")
+        XCTAssertEqual(reaches[0].target?.id, appId)
+
+        let sites = try ctx.fetch(FetchDescriptor<WebTarget>())
+        let site = try XCTUnwrap(sites.first)
+        XCTAssertEqual(site.id, siteId)
+        XCTAssertEqual(site.host, "reddit.com")
+        XCTAssertEqual(site.matchScope, "page", "not re-defaulted to domain")
+        XCTAssertEqual(site.path, "/r/all")
+        XCTAssertEqual(site.isTracked, false, "an untracked site stays untracked")
+        XCTAssertEqual(site.sortOrder, 1)
+        XCTAssertEqual(site.trackedSince, trackedSince)
+        XCTAssertEqual(site.reaches.map(\.reflection), ["just one more scroll"],
+                       "the newly-declared webTarget→reaches inverse resolves over existing rows")
+        XCTAssertEqual(reaches[2].webTarget?.id, siteId,
+                       "and the forward direction is untouched")
+    }
+
+    // MARK: - The live schema stays CloudKit-legal
+
+    /// CloudKit's admission requirements, asserted rather than remembered
+    /// (0065). A container built from a schema that breaks any of these
+    /// refuses to open once `cloudKitDatabase:` is set — which would be
+    /// discovered at sync-enablement time, long after the offending change
+    /// landed. Failing here instead makes the cost visible in the PR that
+    /// causes it.
+    func testLiveSchemaMeetsCloudKitRequirements() throws {
+        let schema = Schema(versionedSchema: SchemaV3.self)
+
+        for entity in schema.entities {
+            XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
+                          """
+                          \(entity.name) declares a uniqueness constraint. CloudKit \
+                          cannot enforce uniqueness across devices and refuses the \
+                          schema outright — dedupe by natural key in app code instead \
+                          (see WebIngest/TrackedSitesView/TrackedAppsView).
+                          """)
+
+            for attribute in entity.attributes {
+                XCTAssertFalse(attribute.isUnique,
+                               "\(entity.name).\(attribute.name) is unique; CloudKit forbids it")
+                XCTAssertTrue(attribute.isOptional || attribute.defaultValue != nil,
+                              """
+                              \(entity.name).\(attribute.name) is neither optional nor \
+                              defaulted. CloudKit requires one or the other — give it a \
+                              schema default (init can still set it explicitly).
+                              """)
+            }
+
+            for relationship in entity.relationships {
+                XCTAssertNotNil(relationship.inverseName,
+                                """
+                                \(entity.name).\(relationship.name) has no inverse. \
+                                CloudKit requires every relationship to have one.
+                                """)
+                XCTAssertNotEqual(relationship.deleteRule, .deny,
+                                  "\(entity.name).\(relationship.name) uses .deny, which CloudKit forbids")
+            }
+        }
+    }
+
+    /// The user's words are the field that must never be readable in iCloud,
+    /// and encryption cannot be added to a field after its schema reaches
+    /// CloudKit production. Pinned here so it cannot be quietly dropped.
+    func testReflectionTextIsMarkedForCloudEncryption() throws {
+        let schema = Schema(versionedSchema: SchemaV3.self)
+        let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
+        let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
+        XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),
+                      "Reach.reflection must stay cloud-encrypted — see SchemaV3")
     }
 }

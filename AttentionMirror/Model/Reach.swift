@@ -20,20 +20,29 @@ import SwiftData
 /// else (0045). What we keep is exactly what we care about: reaches, reasons, times.
 @Model
 final class Reach {
-    @Attribute(.unique) var id: UUID
+    var id: UUID = UUID()
     var target: Target?
     /// The website this reach was for (0033) — set instead of `target` when the Safari
     /// extension triggered it (`surface == "safariExt"`).
     var webTarget: WebTarget?
-    var at: Date
-    var surface: String            // "appIntent" | "safariExt" | "manual" | …
+    var at: Date = Date()
+    var surface: String = Surface.appIntent.rawValue   // "appIntent" | "safariExt" | …
     /// Did the reflection screen appear (true), or did the app slide open
     /// silently while globally paused (false)? Deliberately dormant (0054,
     /// Ananta): nothing reads it yet, but it is the only record of the
     /// paused/slid-through distinction — a future report dimension ("N of
     /// these slid by while you were paused").
-    var intercepted: Bool
-    var reflection: String?        // the user's words (free-form); nil = skipped / not intercepted
+    var intercepted: Bool = true
+    /// The user's words (free-form); nil = skipped / not intercepted.
+    ///
+    /// **The one field marked for cloud encryption** (0065, SchemaV3). It
+    /// changes nothing locally — the option governs only how the value would
+    /// be written to CloudKit, where it lands in `CKRecord.encryptedValues`
+    /// (keyed from the user's iCloud Keychain, end-to-end under Advanced Data
+    /// Protection). Declared now rather than when sync ships because
+    /// encryption status is part of the deployed CloudKit schema: a field that
+    /// ever reaches production unencrypted can never be flipped afterwards.
+    @Attribute(.allowsCloudEncryption) var reflection: String?
     var inputMethod: String?       // "typed" | "spoken" | "mixed"; nil when there are no words
 
     init(target: Target? = nil,
