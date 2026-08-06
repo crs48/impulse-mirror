@@ -209,6 +209,20 @@ LEDGER_DAYS="$($PSQL -c "select round(extract(epoch from (expires_at - now())) /
 	|| fail "the ledger row expires in ${LEDGER_DAYS}d — that is the KEY's expiry, not the subscription's"
 pass "the ledger carries the subscription's expiry (${LEDGER_DAYS}d), not the key's"
 
+# 0063 — the finish ping, keyed on Apple's own id. This is the paid half of the
+# delivery ledger, and the only place it runs end to end: a real purchase, a
+# real JWS, the desk verifying it, and a row a sweep can attribute to a
+# SUBSCRIBER rather than to a pilot uuid that churns with every reinstall.
+RECEIPTS="$($PSQL -c "select count(*) from review_receipts
+	where outcome = 'produced' and original_transaction_id not like 'pilot:%'")"
+[ "$RECEIPTS" -ge 1 ] \
+	|| fail "a paid install wrote a review and the desk was never told"
+SAME_ID="$($PSQL -c "select count(*) from review_receipts r
+	join entitlements e on e.original_transaction_id = r.original_transaction_id")"
+[ "$SAME_ID" = "$RECEIPTS" ] \
+	|| fail "a receipt does not join the entitlement it belongs to"
+pass "the paid receipt joins its subscription by Apple's transaction id"
+
 # ---------------------------------------------------------------- 4 & 5
 
 echo "▸ the desk refuses a second key inside seven days"

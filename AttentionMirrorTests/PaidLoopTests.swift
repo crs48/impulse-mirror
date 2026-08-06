@@ -114,6 +114,20 @@ final class PaidLoopTests: XCTestCase {
         XCTAssertEqual(spy.posts.first?.title, "Your week is ready")
         XCTAssertEqual(spy.posts.first?.userInfo[ReviewAnnounce.weekKey], stored.weekEnding)
         XCTAssertEqual(spy.posts.first?.identifier, "review.\(stored.weekEnding)")
+
+        // 5 — the finish ping, on the PAID credential (0063).
+        //
+        // The whole delivery ledger exists for paying users, and this is the
+        // only place the paid half runs end to end: a real StoreKit purchase, a
+        // real JWS, the real desk verifying it, and a row keyed on Apple's own
+        // `originalTransactionId` rather than a pilot uuid. `verify-paid-loop.sh`
+        // reads that row back out of Postgres; here we only need to know the
+        // desk accepted it, which is what an empty queue means.
+        XCTAssertFalse(ReviewReceiptOutbox.owed().isEmpty,
+                       "a produced week owes a receipt")
+        await ReviewReceiptOutbox.flushOwed()
+        XCTAssertTrue(ReviewReceiptOutbox.owed().isEmpty,
+                      "the desk refused a receipt from a paying, entitled install")
     }
 
     // MARK: - Pass 2 — the lapse

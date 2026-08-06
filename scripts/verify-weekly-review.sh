@@ -96,6 +96,23 @@ else:
 PY
 }
 
+# The newest week on disk (0063), so an assertion can pair a stored review with
+# the receipt that reported it. Counting reviews would not do: the app container
+# survives between runs of this script while the throwaway Postgres does not, so
+# "reviews on disk" accumulates and "receipts at the desk" starts empty.
+stored_week() {
+	local container
+	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+	local dir="$container/Library/Application Support/WeeklyReviews"
+	[ -d "$dir" ] || { echo ""; return; }
+	python3 - "$dir" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+files = sorted(f for f in os.listdir(d) if f.endswith(".json"))
+print(json.load(open(os.path.join(d, files[-1])))["weekEnding"] if files else "")
+PY
+}
+
 outbox_state() {
 	local container plist
 	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
@@ -135,13 +152,28 @@ pass "the ledger has one pilot row and one issued event"
 # 0063 — the finish ping. Everything above proves the device *tried*; this is
 # the first assertion in the harness that the desk learns it SUCCEEDED, which is
 # the whole gap the delivery ledger exists to close.
-PRODUCED="$($PSQL -c "select count(*) from review_receipts where outcome = 'produced'")"
-[ "$PRODUCED" = "1" ] || fail "expected one 'produced' receipt at the desk, got $PRODUCED"
+#
+# Asserted by PAIRING a stored review to its receipt, not by counting either.
+# Two things make a count wrong, and both were discovered the hard way:
+#   - the backfill settles up to `backfillCloses` closes per run, and how many
+#     clear the evidence floor depends on the demo seed and the day (1 locally,
+#     4 on a CI runner — the mechanism working, not a bug);
+#   - the app container survives between runs of this script while the throwaway
+#     Postgres does not, so reviews on disk accumulate and receipts start empty.
+# What is invariant is that the week just written was reported.
+STORED_WEEK="$(stored_week)"
+[ -n "$STORED_WEEK" ] || fail "no stored review to pair a receipt with"
+REPORTED="$($PSQL -c "select outcome from review_receipts where week = '$STORED_WEEK'")"
+[ "$REPORTED" = "produced" ] \
+	|| fail "the week on disk ($STORED_WEEK) was reported as '${REPORTED:-nothing}'"
+pass "the week just written was reported to the desk as produced"
+
+# Every receipt must be keyed on something that can join `entitlements`, or the
+# sweep can never attribute it to a subscriber.
+STRAY="$($PSQL -c "select count(*) from review_receipts where original_transaction_id not like 'pilot:%'")"
+[ "$STRAY" = "0" ] || fail "$STRAY receipt(s) are keyed on an id that cannot join the ledger"
 RECEIPT_ID="$($PSQL -c "select original_transaction_id from review_receipts limit 1")"
-case "$RECEIPT_ID" in
-	pilot:*) pass "the desk holds a 'produced' receipt, keyed on the pilot's ledger id" ;;
-	*)       fail "the receipt is keyed on '$RECEIPT_ID', which cannot join the ledger" ;;
-esac
+pass "the receipts are keyed on the pilot's ledger id"
 
 # A lost week must be visible AT THE DESK, with its reason — the assertion the
 # whole exploration is for. Driven by curl rather than by the app: making a real
