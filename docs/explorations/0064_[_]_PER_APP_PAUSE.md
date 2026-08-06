@@ -576,13 +576,13 @@ struct PauseOptionsSheet: View {
       paused row — including one with the global banner *and* a `zzz` row
       together (the load-bearing rendering rule). No `MigrationTests` change —
       no schema change.
-- [ ] **Copy audit** — every pause surface must read as "the interface goes
+- [x] **Copy audit** — every pause surface must read as "the interface goes
       quiet," never "tracking stops": the row menu item and paused-row label,
       the parameterized sheet title/note, the banner, the Settings section,
       and the `MirrorView` caption. `PausePhrase.stillCountedNote` carries the
       sentence; new strings go through `PausePhrase` so they can't drift from
       it.
-- [ ] `./scripts/gen.sh` if any files are added to targets.
+- [x] `./scripts/gen.sh` if any files are added to targets.
 
 ## Validation Checklist
 

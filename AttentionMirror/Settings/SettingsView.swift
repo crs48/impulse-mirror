@@ -45,7 +45,7 @@ struct SettingsView: View {
                     } else {
                         Button {
                             showPauseSheet = true
-                        } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
+                        } label: { Label(PausePhrase.globalSheetTitle, systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
                             PauseOptionsSheet { pause.pause($0) }
                         }

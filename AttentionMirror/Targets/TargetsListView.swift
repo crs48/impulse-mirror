@@ -282,7 +282,10 @@ struct TargetsListView: View {
         ContentUnavailableView {
             Label("No apps yet", systemImage: "square.grid.2x2")
         } description: {
-            Text("Add the apps you want to pause and reflect on before opening.")
+            // 0064 copy audit: "pause" is now a feature that SILENCES the
+            // asking, so inviting the user to "add the apps you want to pause"
+            // said the opposite of what this screen means.
+            Text("Add the apps you want to reflect on before opening.")
         } actions: {
             Button("Add an app") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
