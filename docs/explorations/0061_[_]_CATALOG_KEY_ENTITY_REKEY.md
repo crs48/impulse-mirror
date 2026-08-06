@@ -204,15 +204,15 @@ into the existing `SetupIncompleteView` repair screen.
 - [x] Extend `MigrationTests` with V2 → V3: on-disk V2 store with targets
       (catalog + custom) and reaches → migrates, backfills keys, keeps
       reaches and custom targets' nil key.
-- [ ] 0060 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
+- [x] 0060 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
       0060; cross-reference notes in 0014 and 0032.
-- [ ] CLAUDE.md: note the frozen-key contract beside the existing migration
+- [x] CLAUDE.md: note the frozen-key contract beside the existing migration
       discipline paragraph.
 
 ## Validation Checklist
 
-- [ ] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3).
-- [ ] App and Mac targets build.
+- [x] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3).
+- [x] App and Mac targets build.
 - [ ] Device (Ananta): update over an existing store → history and targets
       intact; automations either still fire or are re-bound in one tap;
       new automation binds via picker; firing records a reach and flips

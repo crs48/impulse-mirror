@@ -55,11 +55,21 @@ There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
 holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (current), and
 `MirrorMigrationPlan`; `AppDatabase` opens with the plan, so a pre-0054 store
 migrates in place — reaches, reflections, targets, and Shortcuts-facing
-target IDs all survive. The destructive reset survives only as a last resort
+identities all survive. The destructive reset survives only as a last resort
 for stores the plan cannot open. **Discipline: every future model change
 needs a new `VersionedSchema` in SchemaHistory plus a stage in the plan** —
 an undeclared change crashes existing stores instead of migrating them.
-`MigrationTests` proves the V1 → V2 path against a real on-disk store.
+`MigrationTests` proves the V1 → V2 → V3 chain against real on-disk stores.
+
+**The Shortcuts contract is frozen catalog keys, not UUIDs (0061).** What a
+user's automation stores in the action's App field is `TargetAppEntity.id` —
+since V3 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
+token independent of display name AND scheme, so bindings survive resets,
+reinstalls, and migrations. **Never change a shipped key** — renaming an app
+touches `name` only; a stale-looking key ("x") is correct, not a bug.
+`SchemeRegistryFreezeTests` hardcodes every shipped key and is the tripwire.
+UUID-string identifiers still resolve (pre-0061 bindings, grandfathered
+custom targets); `Target.catalogKey` is backfilled by the V2 → V3 stage.
 
 Weekly-review JSONs follow the no-remnants policy, NOT the store's migrate-in-
 place one: `ReviewStore.load` DELETES any pre-0054 file (detected structurally
