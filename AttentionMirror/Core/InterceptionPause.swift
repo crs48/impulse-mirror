@@ -124,7 +124,9 @@ final class PauseState {
 
     // MARK: Per-app (0064)
 
-    func until(app id: UUID) -> Date? { appUntil[id] }
+    /// This app's pause end, or nil. Named apart from the `until` property so a
+    /// call site can never be read as the global one.
+    func pausedUntil(app id: UUID) -> Date? { appUntil[id] }
 
     func pause(app id: UUID, until date: Date) {
         TargetPause.pause(id, until: date)

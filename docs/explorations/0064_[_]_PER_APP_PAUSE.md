@@ -566,7 +566,7 @@ struct PauseOptionsSheet: View {
       (`reaches.filter { !$0.intercepted }`), and remove/update the
       "deliberately dormant" comment on `Reach.intercepted` (`Model/Reach.swift`)
       and the declared-dormant ledger entry — the flag has a reader now.
-- [ ] Tests: `TargetPause` expiry math (incl. past-date = expired, matching
+- [x] Tests: `TargetPause` expiry math (incl. past-date = expired, matching
       `StampWindow`'s fail-open stance); gate ordering (cooldown beats per-app
       pause; per-app-paused fire records `intercepted: false` and does not arm
       cooldown; global resume leaves per-app pause standing; arming one scope

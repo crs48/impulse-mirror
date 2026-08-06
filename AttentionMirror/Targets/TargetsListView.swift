@@ -255,7 +255,7 @@ struct TargetsListView: View {
             onResumeApp: { pause.resume(app: $0) },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
-                                      pausedUntil: pause.until(app: $0.id)) })
+                                      pausedUntil: pause.pausedUntil(app: $0.id)) })
     }
 
     private func countLabel(for target: Target) -> String {
@@ -302,7 +302,7 @@ struct HomeScroll: View {
         /// 0064 — this app's own pause end, independent of the global one. The
         /// mark stays visible even while the global banner is up, so "Resume
         /// reflections" never silently promises this app back.
-        var pausedUntil: Date?
+        var pausedUntil: Date? = nil
     }
 
     var pausedUntil: Date?
