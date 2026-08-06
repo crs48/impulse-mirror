@@ -49,9 +49,10 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     #endif
 
     /// The title doubles as the unset-field placeholder in the Shortcuts editor, so it
-    /// carries the warning (the One Sec pattern): the user sees
-    /// "…reaching for [App (must be selected ⚠️)]…" until they set it.
-    @Parameter(title: "App (must be selected ⚠️)")
+    /// carries the warning (the One Sec pattern; the ⚠️ itself is just the universal
+    /// misconfigured sign): the user sees "…opening [App (required ⚠️)]…" until they
+    /// set it.
+    @Parameter(title: "App (required ⚠️)")
     var target: TargetAppEntity?
 
     /// The action's body in the Shortcuts editor: says what it does, and makes the
@@ -61,9 +62,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     /// setup-incomplete screen instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Select the same app as this automation's trigger.")
+            Summary("Reflect in Attention Mirror before opening \(\.$target). Select the same app as this automation's trigger.")
         } otherwise: {
-            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Continue to the app when you're done, or put it down.")
+            Summary("Reflect in Attention Mirror before opening \(\.$target). Continue to the app when you're done, or put it down.")
         }
     }
 
