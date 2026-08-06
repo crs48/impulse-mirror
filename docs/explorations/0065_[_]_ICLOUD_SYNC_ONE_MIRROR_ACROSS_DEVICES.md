@@ -54,6 +54,13 @@ order reaches → review artifacts → corpus semantics.
 
 ## Current State In The Repository
 
+> Written before the pre-ship work landed, and left as written — this is the
+> analysis that justified the change. What has since moved: `SchemaHistory.swift`
+> now holds a frozen `SchemaV2` and a live `SchemaV3`, the three models carry no
+> uniqueness constraints and are fully defaulted, `WebTarget.reaches` exists, and
+> `Reach.reflection` is cloud-encrypted. Everything in "the per-device state",
+> "identity that must not wobble", and "the edges" is still true.
+
 ### The store
 
 - [`AttentionMirror/Core/AppDatabase.swift`](../../AttentionMirror/Core/AppDatabase.swift)
@@ -529,6 +536,16 @@ final class GeneratedWeek {
 
 ## Implementation Checklist
 
+> **Status: the pre-ship half has landed.** SchemaV3 is in, the store is
+> CloudKit-legal, and `MigrationTests` enforces that structurally on every run.
+> Sync itself is **not** on — no iCloud container exists, no entitlement is
+> requested, no CloudKit schema is deployed — which is the recommendation of
+> this document, not an unfinished edge. The Phase 1–3 boxes below stay
+> unchecked on purpose and are gated on shipping: a CloudKit production schema
+> is append-only forever, so freezing the model before it has taken any user
+> feedback is the one irreversible mistake available here. This doc therefore
+> keeps its `[_]` until sync actually ships.
+
 Now (pre-ship):
 
 - [x] Add `SchemaV3` to `SchemaHistory.swift`: no `.unique`, all attributes
@@ -576,9 +593,9 @@ Later (Phase 3 — corpus honesty):
 
 ## Validation Checklist
 
-- [ ] `MigrationTests` proves V1 → V2 → V3 against a real on-disk store; app
+- [x] `MigrationTests` proves V1 → V2 → V3 against a real on-disk store; app
       code compiles with zero references to `.unique`.
-- [ ] A store opened with the V3 schema round-trips reaches, targets,
+- [x] A store opened with the V3 schema round-trips reaches, targets,
       reflections, and Shortcuts-facing target IDs unchanged.
 - [ ] (Phase 1) Two physical devices converge: a reach recorded on one appears
       in the other's mirror; a Target added on both dedups to one row and
