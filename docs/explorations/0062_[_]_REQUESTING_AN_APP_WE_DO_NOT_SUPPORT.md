@@ -659,18 +659,30 @@ visible in one place:
 | Button, after a search | `Request "<query>"` |
 | Sheet body | `Tell us which app you'd like Attention Mirror to support.` |
 | Field placeholder | `App name` |
-| Sent, unknown app | `Thank you for your request. We will let you know on the home screen when this app is available.` |
-| Sent, on the wishlist | `<App> is on our wishlist too. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
-| Sent, already in the catalog | `Good news. That one's already in the app as <name>.` |
-| Already asked | `Thanks for the enthusiasm. This one's already noted. We add apps in batches, so it may take a couple of releases.` |
+| Unknown app | `Thank you for your request. We will let you know on the home screen when this app is available.` |
+| On the wishlist | `<App> is on our wishlist too. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
+| Already in the catalog | `Good news. That one's already in the app as <name>.` |
 | Failed | `Couldn't send that. Try again.` |
 
-On the repeat case: the latch still stops the second POST, because the per-name
+**Three confirmations, not four.** An earlier draft had a fourth for the repeat
+case ("You've already asked for this one"), then softened it, and Ananta's read
+is that it should simply match the unknown-app line. Following that through
+gives a better rule than a merged string:
+
+> **What we say depends on the app. Whether we send depends on the latch.**
+
+Those were always two concerns wearing one state. Resolve the message from
+catalog → wishlist → generic, and let the latch decide only whether a POST goes
+out. A repeat request for a wishlist app then gets the *wishlist* answer, which
+is more useful than either version of the scolding line, and the sheet loses a
+branch.
+
+Nothing said this way is untrue. The user's request **is** on record, from the
+first time; the home-screen promise still holds; the only thing not surfaced is
+that this particular tap sent no packet, which is an implementation detail they
+have no stake in. The latch still suppresses the duplicate, because the per-name
 count is the prioritisation signal and one keen user tapping five times would
-inflate it. What changes is the tone. "You've already asked for this one" read
-as a reprimand for a user doing the most engaged thing available to them, which
-is the wrong reaction to enthusiasm. The new line thanks them and is careful not
-to imply the repeat registered as a second vote, because it did not.
+inflate it — that reasoning was never about the copy.
 
 ### The wishlist as data (Ananta, this pass)
 
@@ -685,27 +697,29 @@ rule stands untouched: a catalog entry is a promise that tapping Open opens
 something, and an entry with no scheme quietly is not. Nothing new appears in
 `TrackedAppsView`; the wishlist is consulted at submit time and nowhere else.
 
+Two independent decisions, which is why the diagram forks rather than chains:
+
 ```mermaid
 flowchart TD
-    S([User submits a name]) --> L{"In the local<br/>appRequest.sent latch?"}
-    L -->|yes| A["'You've already asked for this one'<br/>send nothing"]
-    L -->|no| C{"Matches SchemeRegistry.known?"}
-    C -->|"yes (an alias, e.g. Twitter → X)"| B["'Already in the app as X'"]
-    C -->|no| W{"Matches the wishlist?"}
-    W -->|yes| D["'Already on our list,<br/>no working link yet'"]
-    W -->|no| E["'Got it'"]
-    B --> POST[["POST /v1/app-request"]]
-    D --> POST
-    E --> POST
+    S([User submits a name]) --> SAY{"What do we know<br/>about the app?"}
+    S --> SEND{"In the local<br/>appRequest.sent latch?"}
 
-    style A fill:#432,color:#fff
+    SAY -->|"in SchemeRegistry.known<br/>(often via an alias)"| B["'Already in the app as X'"]
+    SAY -->|"on the wishlist"| D["'On our wishlist too,<br/>no working link yet'"]
+    SAY -->|"neither"| E["'Thank you for your request'"]
+
+    SEND -->|no| POST[["POST /v1/app-request<br/>+ latch the name"]]
+    SEND -->|yes| SKIP["send nothing<br/>(the vote is already counted)"]
+
+    style SKIP fill:#432,color:#fff
 ```
 
-**Every branch except the latch still sends.** A wishlist hit is the *most*
-valuable request we can receive, not a reason to swallow one: it is a vote on a
-queue that already exists, and the count per name is exactly the signal that
-decides which scheme hunt is worth an afternoon. The body does not change and
-carries no "matched" flag — the name is enough, and the server can group by it.
+**A first-time request always sends, whatever branch the message took.** A
+wishlist hit is the *most* valuable request we can receive, not a reason to
+swallow one: it is a vote on a queue that already exists, and the count per name
+is exactly the signal that decides which scheme hunt is worth an afternoon. The
+body does not change and carries no "matched" flag — the name is enough, and the
+server can group by it.
 
 **One matcher, three callers.** Case- and whitespace-insensitive, punctuation
 stripped. The catalog check, the wishlist check, and the arrival notice all want
@@ -767,8 +781,8 @@ the server about, and answering would need either a request id (an identifier we
 refused) or a name-keyed `GET` that leaks which names we have declined. All true,
 and all beside the point — the wishlist is a property of the **app**, it ships in
 the binary, and consulting it costs no round trip and reveals nothing about who
-asked. The "already asked" line still says batches, because that one really is
-about the request; the wishlist line says what we know about the app.
+asked. And since the message now depends only on the app, the repeat case needs
+no line of its own at all — it inherits whichever of the three fits.
 
 **The table.** Deliberately shaped like `contributions`: a `date`, not a
 timestamp, and no column by which a row could be joined to anything else.
@@ -847,13 +861,18 @@ stateDiagram-v2
     Composing --> Idle: cancel
     Composing --> Invalid: empty / too long / bad characters
     Invalid --> Composing
-    Composing --> Sending: Send
+    Composing --> Sending: Send, name not latched
+    Composing --> Thanked: Send, name already latched<br/>(no request goes out)
     Sending --> Thanked: 202
     Sending --> Failed: 4xx / 5xx / offline
     Failed --> Composing: "Try again"
     Thanked --> Idle: dismiss
-    Thanked --> AlreadySent: same name again
-    AlreadySent --> Idle: "You already asked for this"
+
+    note right of Thanked
+        One of three messages, chosen by
+        what we know about the app, not
+        by which arrow arrived here.
+    end note
 ```
 
 ## Risks And Open Questions
@@ -917,7 +936,7 @@ stateDiagram-v2
 - [ ] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
 - [ ] Add the request button to [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:96)'s search empty state, pre-filling the sheet's field from `query`, plus one row at the end of the list for users who scroll rather than search. Comment it with 0062's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
 - [ ] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`.
-- [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Sending / Thanked / Failed / AlreadySent states from the state diagram.
+- [ ] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Composing / Sending / Thanked / Failed states. The Thanked message is chosen by the catalog → wishlist → generic ladder, independently of whether a POST went out.
 - [ ] Copy: the signed-off strings verbatim, from the table in Example Code, including the three distinct "sent" variants (unknown, on the wishlist, already in the catalog). No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
 - [ ] Promote the wishlist comment in [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift) to a `wishlist: [Wish]` array (name, category, tried scheme). Data only, never rendered as catalog rows. Update `WANTED_RE` in [`scripts/check-schemes.py`](../../scripts/check-schemes.py) in the same commit, or its zero-entries guard fires.
 - [ ] One name matcher (case- and whitespace-insensitive, punctuation stripped) with three callers: the catalog check, the wishlist check, and the arrival notice. Written and tested once.
@@ -948,7 +967,7 @@ stateDiagram-v2
 - [ ] Send with an empty field is impossible; 65 characters is refused with a visible reason; `hello@example.com` is refused.
 - [ ] A real request lands: the row appears in `app_requests` with today's `received_on`, and the webhook fires with the name.
 - [ ] The desk's log for that request contains **no** name. `grep` the deploy log for the submitted string and find nothing.
-- [ ] A duplicate request for the same name sends nothing and shows the already-asked state.
+- [ ] A duplicate request for the same name sends nothing (check the desk) and shows the user the same confirmation as the first time.
 - [ ] The sixth request within an hour from one device returns 429 and the sheet shows a plain failure, not a crash.
 - [ ] Airplane mode: Send fails, the sheet offers "Try again", and nothing is latched — the same name can still be sent once connectivity returns.
 - [ ] `app.requested` fires once per accepted request and never on a duplicate or a failure. Not device-observable while `TELEMETRYDECK_APP_ID` is empty in `Signing.xcconfig`, so verify by inspection like 0059 did.
