@@ -241,7 +241,38 @@ expiry). Keeping it in the same file keeps both pause scopes on one page.
 
 **Choice: C1**, with C4 noted as the follow-up.
 
-### D. Web targets in scope?
+### D. What is it called?
+
+Candidates raised in review: keep **"pause"**, or give the per-app scope its
+own name (**"quiet mode"**, **"bypass mode"**) the way Slack names scopes
+differently (*mute* a channel, *pause* notifications globally).
+
+The Slack precedent cuts the other way on inspection: Slack's two names mark
+two *behaviors* (muting still delivers, unbolded; pausing suppresses). Here
+the behavior is identical at both scopes — same presets, same silent
+`intercepted: false` record, same "reaches are still counted" promise — only
+the blast radius differs. A second name would imply a second mechanism that
+doesn't exist, and `PausePhrase.stillCountedNote`, the copy that carries the
+product's core promise, would have to fork. Natural language already encodes
+the scope in the object: "Pause all" vs "Pause Instagram."
+
+- **"Bypass mode"** — rejected outright: it frames the user as sneaking past
+  their own mirror, and is ambiguous about *what* is bypassed (implying the
+  counting might be is exactly the wrong reading).
+- **"Quiet mode"** — attractive, but for a *different feature* than the one
+  specced here. A timed break is a pause; a mirror deliberately *set* to
+  watch-without-asking is quiet. If the observe-only onboarding case (track a
+  new app for a week before turning prompts on) ever grows into a first-class
+  non-expiring mode, that is a distinct behavior and earns the distinct name
+  ("quiet mirror") — at which point the two-names-for-two-behaviors rule
+  supports it. Reserve the word rather than spend it on a synonym. (Risk 2 —
+  the forgotten indefinite pause — is really the seam between these two
+  concepts: an "Until I unpause" pause is a quiet mode wearing pause's
+  clothes.)
+
+**Choice: "pause" at both scopes**, "quiet" reserved.
+
+### E. Web targets in scope?
 
 Deferred again — see Recommendation. Including them would mean publishing
 pause end-dates through `WebRulesPublisher` into the App Group, `content.js`
@@ -335,9 +366,60 @@ stateDiagram-v2
   persist through it (they were armed for app-specific reasons the global
   resume knows nothing about). No second banner: per-app pause is row-local,
   deliberately quieter, with the `MirrorView` caption as the honesty backstop.
+  Full interaction semantics below.
 - `PauseState` grows a per-app dictionary (`appUntil: [UUID: Date]`), rebuilt
   in `refresh()` from the tracked ids, with the single expiry task sleeping
   until the earliest pending end among global + per-app pauses.
+
+### How the two scopes interact
+
+One invariant makes every interleaving predictable:
+
+> **The two scopes are disjunctive and never write each other's state.** An
+> app is silenced iff `InterceptionPause.isPaused() || TargetPause.isPaused(id)`.
+> Arming either scope never mutates the other; each resume affordance clears
+> exactly the scope it names; expiry is lazy per key.
+
+| Global pause | App pause (say, Instagram) | Open Instagram | Open Maps | Home shows |
+|---|---|---|---|---|
+| — | — | reflect | reflect | normal |
+| active | — | silent reach | silent reach | banner |
+| — | active | silent reach | reflect | `zzz` on Instagram row |
+| active | active | silent reach | silent reach | banner **and** `zzz` on Instagram row |
+
+The load-bearing rendering rule sits in the last line: **a per-app-paused row
+keeps its `zzz` mark even while the global banner is up.** That is what makes
+the transitions unsurprising:
+
+- **Both active → global ends** (banner Resume, or a timed global pause
+  lapses). Every other mirror resumes; Instagram stays silent. Because its
+  `zzz` was visible under the banner the whole time, nothing changes shape at
+  resume — the user was never promised Instagram back. Without that rule,
+  "Resume reflections" followed by a silent Instagram open reads as a bug.
+- **Both active → app pause ends** (row Resume, or it expires). No observable
+  change at the interception seam — the global pause still silences it. The
+  row drops its `zzz`; the banner alone now explains the silence. A timed app
+  pause may expire entirely "under cover" of a longer global one — correct,
+  and invisible by design (lazy expiry has no events to miss).
+- **Arming an app pause while globally paused is allowed** — the context menu
+  stays enabled. It is genuinely useful: "pause all for this meeting hour,
+  Instagram until tomorrow." The layering does the right thing with no
+  special case.
+- **"Pause all" while apps are individually paused** neither absorbs, extends,
+  nor truncates them. Per-app end dates keep their own clocks;
+  effective-silence-per-app is simply the max of the two end dates, emerging
+  from the disjunction rather than computed anywhere.
+
+**Rejected alternative — "Pause all" as sugar** (no global key; the button
+just sets a per-app pause on every tracked row). Attractive for having one
+mechanism and always-truthful rows, but it fails three ways: an app tracked
+*mid*-pause would slip through the "all" the user asked for; the all-apps
+intent and the nil-target branch of `ReflectBeforeOpeningIntent` have no
+target at decision time and need a global answer anyway (at least until that
+pathway is deprecated — see Risks); and resume-all becomes a bulk clear that
+erases the user's individually-chosen app pauses — precisely the state this
+design promises to preserve. Two thin layers combined by `||` beat one layer
+mutated in bulk.
 
 ### The first reader of `intercepted`
 
@@ -412,7 +494,10 @@ struct PauseOptionsSheet: View {
 1. **The all-apps blind spot.** Users on the single all-apps automation get no
    per-app pause effect — opening a per-app-paused Instagram still raises the
    ask sheet. Accept silently for v1 (stating it in the sheet adds copy for an
-   edge most users won't hit); revisit if support traffic shows confusion.
+   edge most users won't hit). Softened by an owner note (Aug 2026): the
+   all-apps pathway is itself a candidate for deprecation — out of scope
+   here, but if it goes, this blind spot goes with it, which is one more
+   reason not to engineer around it now.
 2. **The forgotten quiet pause.** Global pause earns a loud banner precisely
    because a forgotten pause silently disables the product; a per-app "Until I
    unpause" is a `zzz` on one row — easier to forget, and it disables that
@@ -460,10 +545,13 @@ struct PauseOptionsSheet: View {
 - [ ] Tests: `TargetPause` expiry math (incl. past-date = expired, matching
       `StampWindow`'s fail-open stance); gate ordering (cooldown beats per-app
       pause; per-app-paused fire records `intercepted: false` and does not arm
-      cooldown; global resume leaves per-app pause standing; the two pause
-      scopes are independent); `pruneResidue` clears the key; a `HomeScroll`
-      snapshot with a paused row. No `MigrationTests` change — no schema
-      change.
+      cooldown; global resume leaves per-app pause standing; arming one scope
+      never mutates the other; app pause expiring under an active global
+      pause; the full four-row truth table from "How the two scopes
+      interact"); `pruneResidue` clears the key; `HomeScroll` snapshots with a
+      paused row — including one with the global banner *and* a `zzz` row
+      together (the load-bearing rendering rule). No `MigrationTests` change —
+      no schema change.
 - [ ] `./scripts/gen.sh` if any files are added to targets.
 
 ## Validation Checklist
@@ -472,9 +560,13 @@ struct PauseOptionsSheet: View {
 - [ ] Manual: pause one app → its automation fires silently (no
       foregrounding), a reach appears in its mirror with `intercepted: false`,
       other apps still intercept.
-- [ ] Manual: global pause + one per-app pause active → banner shows; banner
-      Resume restores every app except the per-app-paused one; its row still
-      shows paused.
+- [ ] Manual: global pause + one per-app pause active → banner shows **and**
+      the per-app row keeps its `zzz`; banner Resume restores every app except
+      the per-app-paused one; its row still shows paused (no surprise at
+      resume).
+- [ ] Manual: arm a per-app pause while globally paused (menu enabled); let a
+      timed app pause expire under a longer global pause → row's `zzz` clears,
+      silence continues, banner alone explains it.
 - [ ] Manual: untrack a paused app, re-track it → no stale pause.
 - [ ] `MirrorView` shows "N of these slid by while reflections were paused"
       after a paused period, and omits the caption when the window has none.
