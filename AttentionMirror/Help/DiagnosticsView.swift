@@ -3,16 +3,19 @@ import SwiftUI
 /// "Diagnostics & Data" (0052) — the first UI `TelemetryConsent` has ever had, and
 /// the screen `privacy.md` now points users at by name.
 ///
-/// Three toggles, in ascending order of sensitivity. The research one is
-/// deliberately **not** a peer of the other two: it sits in its own section, is off
-/// until asked for, states what it sends field by field, and says plainly what
-/// withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and a
-/// vague one is not informed.
+/// Two toggles ship. The research one is `#if DEBUG` only (0064: the corpus is
+/// parked for launch), and it was never a peer of the other two anyway: its own
+/// section, off until asked for, field by field about what it sends, plain about
+/// what withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and
+/// a vague one is not informed. Consent defaults off and no release build can set
+/// it, so the upload path in `WeeklyReviewCoordinator` is unreachable in release.
 struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
     @State private var runLog = ReviewRunLog.shared
+    #if DEBUG
     @State private var showResearchDetail = false
+    #endif
     @State private var diagnosticsFile: DiagnosticsFile?
     @State private var retried = false
     @Environment(\.openURL) private var openURL
@@ -72,7 +75,11 @@ struct DiagnosticsView: View {
                 Text("Both are on by default and send no identifier and nothing you wrote. Turn either off any time — it takes effect immediately.")
             }
 
-            // Stream 3: its own section, its own explanation, its own consequences.
+            // Stream 3: its own section, its own explanation, its own
+            // consequences. DEBUG only (0064) — the corpus is parked for
+            // launch, so the opt-in never reaches a shipping build. The whole
+            // flow stays alive here so the parked feature keeps working.
+            #if DEBUG
             Section {
                 toggle(.research)
                 Button("What exactly gets sent?") { showResearchDetail = true }
@@ -87,6 +94,19 @@ struct DiagnosticsView: View {
                 Text("Research")
             } footer: {
                 Text("Off unless you turn it on. One anonymous tally a week: which app, which hour, how many reaches. No identifier of any kind, so nothing links it to you or to last week.")
+            }
+            #endif
+
+            // 0053, relocated here by 0064: this used to live in the research
+            // disclosure sheet, which is now DEBUG only. The pilot key ships,
+            // so what it is has to be said somewhere a user can read it.
+            Section {
+                Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
+                    .font(.footnote)
+            } header: {
+                Text("About the weekly review key")
+            } footer: {
+                Text("That ID is used for that one request and nothing else. It is not your name, your email, your Apple ID, or any identifier your device already had.")
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {
@@ -160,7 +180,9 @@ struct DiagnosticsView: View {
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Diagnostics & Data")
         .inlineNavigationTitle()
+        #if DEBUG
         .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }
+        #endif
         .sheet(item: $diagnosticsFile, onDismiss: { LedgerExport.cleanup() }) { file in
             ShareLink(item: file.url) {
                 Label("Share attention-mirror-diagnostics.txt", systemImage: "doc.text")
@@ -185,14 +207,20 @@ struct DiagnosticsView: View {
     }
 }
 
-/// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
-/// so consent is informed rather than gestured at. Mirrors `privacy.md` § 3; if one
-/// changes, both must.
 private struct DiagnosticsFile: Identifiable {
     let id = UUID()
     let url: URL
 }
 
+/// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
+/// so consent is informed rather than gestured at.
+///
+/// DEBUG only (0064): the corpus is parked for launch and `privacy.md` § 3 now
+/// says so instead of describing a payload. If the corpus is un-parked, this view
+/// and § 3 go back to mirroring each other field for field — if one changes, both
+/// must. The "About the weekly review key" group moved to `DiagnosticsView`,
+/// which ships.
+#if DEBUG
 struct ResearchDisclosureView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -248,15 +276,9 @@ struct ResearchDisclosureView: View {
                         "When too few people have contributed, we say so instead of publishing a thin number.",
                     ])
 
-                    // 0053 — said out loud because "no install ID" above is true
-                    // of the tally and the app *does* now mint one for the pilot
-                    // key request. A reader who learns that elsewhere and not
-                    // here would be right to distrust the rest of this screen.
-                    group("About the weekly review key", [
-                        "While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.",
-                        "That ID is used for that one request. It is never sent with this tally, so nothing here can be linked back to it.",
-                        "It is not your name, your email, your Apple ID, or any identifier your device already had.",
-                    ])
+                    // 0053's "About the weekly review key" group moved to
+                    // DiagnosticsView (0064): the pilot key ships and this
+                    // sheet does not, so the disclosure had to outlive it.
                 }
                 .padding()
             }
@@ -282,3 +304,4 @@ struct ResearchDisclosureView: View {
         }
     }
 }
+#endif

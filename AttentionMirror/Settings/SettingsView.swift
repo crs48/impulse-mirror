@@ -1,15 +1,19 @@
 import SwiftUI
 
-/// Settings hub: the tracked-apps screen, journal entries, and help
-/// (replay the intro).
+/// Settings hub: the tracked-apps screen, the pause, and privacy.
+///
+/// Launch scope (0064) trimmed it to those: the Sites and Safari-extension rows
+/// went with the web park, and the Journal section went so that each mirror is
+/// the only door to its own entries.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
 
-    // The export lives here rather than on the home screen: it is a rare,
-    // deliberate act, and the Privacy footer already described it as one of the
-    // things the app lock covers.
+    // DEBUG only (0064): users do not get a bulk export, and privacy.md no
+    // longer promises one. Kept for our own debugging of a real store.
+    #if DEBUG
     @State private var exportItem: ExportItem?
+    #endif
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
@@ -22,15 +26,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    // Launch scope (0064): the Sites and Safari-extension rows
+                    // are gone with the web park. Apps are the whole surface.
                     NavigationLink {
                         TrackedAppsView()
                     } label: { Label("Apps", systemImage: "square.grid.2x2") }
-                    NavigationLink {
-                        TrackedSitesView()
-                    } label: { Label("Sites", systemImage: "globe") }
-                    NavigationLink {
-                        SafariSetupView()
-                    } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
                 } header: {
                     Text("Mirrors")
                 } footer: {
@@ -56,11 +56,8 @@ struct SettingsView: View {
                     Text(PausePhrase.stillCountedNote)
                 }
 
-                Section("Journal") {
-                    NavigationLink {
-                        JournalsListView()
-                    } label: { Label("Your journal entries", systemImage: "text.book.closed") }
-                }
+                // 0064 — no Journal section: a mirror shows its own entries,
+                // and that is the only way in.
 
                 // 0052 — the consent screen. Named to match privacy.md, which
                 // now points users here by name. 0054 — the flat app lock:
@@ -100,9 +97,10 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
+                    // DEBUG only (0064). The flat app lock still covers it
+                    // (0054): the JSON holds every reflection in full.
+                    #if DEBUG
                     Button {
-                        // The flat app lock covers the export too (0054): the JSON
-                        // holds every reflection in full.
                         Task {
                             if AppLock.shared.isActive,
                                !(await BiometricLock.authenticate(reason: "Export your reflections")) {
@@ -113,10 +111,11 @@ struct SettingsView: View {
                     } label: {
                         Label("Export your reflections", systemImage: "square.and.arrow.up")
                     }
+                    #endif
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, weekly review, and export behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on. When the AI writes your weekly review, that week's reasons go to the AI provider.")
+                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, and weekly review behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on, and you can turn them off there. When the AI writes your weekly review, that week's reasons go to the AI provider.")
                 }
 
                 Section {
@@ -141,6 +140,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            #if DEBUG
             .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
@@ -148,11 +148,14 @@ struct SettingsView: View {
                 .padding()
                 .compatDetents([.medium])
             }
+            #endif
         }
     }
 }
 
+#if DEBUG
 private struct ExportItem: Identifiable {
     let id = UUID()
     let url: URL
 }
+#endif

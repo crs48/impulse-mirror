@@ -5,11 +5,18 @@ import SwiftData
 /// opening an app. Each one lives on its `Reach`, so this is just the reaches that
 /// carry text. Behind the flat app lock when it is on (0054).
 ///
+/// Scoped to one app (0064): the mirror is the only door, and a mirror shows its
+/// own entries. `target == nil` keeps the every-app list, which nothing in a
+/// shipping build asks for any more.
+///
 /// Uses a manual `FetchDescriptor` (not `@Query`): this screen is pushed from the
 /// mirror, which already holds a live `@Query` on `Reach`, and two `@Query` observers
 /// on the same model type across a parent/child push hangs on navigation (0037). A
-/// one-shot fetch on appear (re-fetched after a delete) avoids it.
+/// one-shot fetch on appear (re-fetched after a delete) avoids it — which is also
+/// why scoping is a predicate change and not a new observer.
 struct JournalsListView: View {
+    var target: Target?
+
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
     @State private var entries: [Reach] = []
@@ -69,11 +76,19 @@ struct JournalsListView: View {
     }
 
     /// One-shot fetch of reaches that carry words, newest first (no live @Query — see
-    /// the type note).
+    /// the type note). Scoped to `target` when there is one.
     private func reload() {
-        let desc = FetchDescriptor<Reach>(
-            predicate: #Predicate { $0.reflection != nil },
-            sortBy: [SortDescriptor(\.at, order: .reverse)])
+        let sort = [SortDescriptor(\Reach.at, order: .reverse)]
+        let desc: FetchDescriptor<Reach>
+        if let targetId = target?.id {
+            desc = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.reflection != nil && $0.target?.id == targetId },
+                sortBy: sort)
+        } else {
+            desc = FetchDescriptor<Reach>(
+                predicate: #Predicate { $0.reflection != nil },
+                sortBy: sort)
+        }
         entries = (try? ctx.fetch(desc)) ?? []
         loaded = true
     }

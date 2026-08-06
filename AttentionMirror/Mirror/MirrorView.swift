@@ -295,9 +295,11 @@ struct MirrorView: View {
                             CardDivider()
                         }
                         NavigationLink {
-                            JournalsListView()
+                            // 0064 — this app's entries, not every app's. The
+                            // mirror is the only door to the journal now.
+                            JournalsListView(target: target)
                         } label: {
-                            Text("See all journal entries")
+                            Text("See all entries for \(target.displayName)")
                                 .font(.amBody)
                                 .foregroundStyle(Color.accentColor)
                                 .frame(maxWidth: .infinity, alignment: .leading)

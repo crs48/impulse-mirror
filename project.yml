@@ -66,10 +66,14 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorShare
-        embed: true
-      - target: AttentionMirrorWebExt
-        embed: true
+      # Launch scope (0064): web interception is parked, not dead. Both targets
+      # still build and their tests still run; the shipping app embeds neither,
+      # so no share-sheet entry and no Safari extension reach the user. Restore
+      # these two edges to un-park.
+      # - target: AttentionMirrorShare
+      #   embed: true
+      # - target: AttentionMirrorWebExt
+      #   embed: true
       - package: Sentry
         product: Sentry
       - package: TelemetryDeck

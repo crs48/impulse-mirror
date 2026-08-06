@@ -3,6 +3,13 @@ import SwiftData
 
 /// Submission of the weekly research tally (0052, stream 3).
 ///
+/// **PARKED (0064).** The corpus is deferred for launch. The consent guard in
+/// `WeeklyReviewCoordinator.contributeIfConsented` is still called on every
+/// close, but the only UI that can set the consent is `#if DEBUG` and it
+/// defaults off, so a release build never reaches the network here. Not dead
+/// code: debug builds and tests exercise this end to end, and un-parking is
+/// deleting one `#if DEBUG` pair in `DiagnosticsView`.
+///
 /// Fires from the Sunday close-out, once per week, only with explicit consent.
 /// Deliberately austere:
 /// - **No auth header and no device id.** A failed submission therefore cannot be

@@ -589,15 +589,15 @@ leave your device."
 
 ### PR 1a — park web (UI only)
 
-- [ ] `project.yml`: comment out the `AttentionMirrorShare` and
+- [x] `project.yml`: comment out the `AttentionMirrorShare` and
       `AttentionMirrorWebExt` embed edges under the iOS app target
       (`:69-72`) with a pointer to this doc; leave all five targets defined
       so `gen.sh`, Mac CI, and the appex build jobs stay untouched.
-- [ ] `Settings/SettingsView.swift:28-33`: delete the Sites and Safari
+- [x] `Settings/SettingsView.swift:28-33`: delete the Sites and Safari
       extension setup rows; reword the Mirrors section footer if it
       mentions sites.
-- [ ] `App/DeepLinkRouter.swift:19-36`: delete the `webTarget` branch.
-- [ ] Everything else web stays exactly as-is (`AttentionMirror/Web/`,
+- [x] `App/DeepLinkRouter.swift:19-36`: delete the `webTarget` branch.
+- [x] Everything else web stays exactly as-is (`AttentionMirror/Web/`,
       `WebReflectionView`, `TrackedSitesView`, `SafariSetupView`,
       `Surface.safariExt`, `WebTarget`, both `WebIngest.run()` calls, the
       DEBUG preview args, `WebTrackingTests`, `WebContractTests`).
