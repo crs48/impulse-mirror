@@ -105,6 +105,20 @@ final class JournalScopeTests: XCTestCase {
                        "newest first, same as the unscoped list always was")
     }
 
+    /// Agreement with `MirrorView.recentWords`, which filters on `!isEmpty`: a
+    /// reach holding an empty string is not an entry on either side.
+    @MainActor
+    func testAnEmptyStringIsNotAJournalEntry() throws {
+        let ctx = makeContext()
+        let (instagram, _) = seed(ctx)
+        ctx.insert(Reach(target: instagram, at: Date(), intercepted: true, reflection: ""))
+
+        let entries = try ctx.fetch(JournalsListView.entriesDescriptor(target: instagram))
+
+        XCTAssertEqual(entries.count, 2, "the empty string is not a third entry")
+        XCTAssertFalse(entries.contains { ($0.reflection ?? "").isEmpty })
+    }
+
     @MainActor
     func testATargetWithNoWordsGetsAnEmptyList() throws {
         let ctx = makeContext()

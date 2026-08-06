@@ -278,38 +278,45 @@ struct MirrorView: View {
                 if !recentWords.isEmpty {
                     SectionLabel("Why you reach for \(target.displayName)", tone: .strong)
                         .padding(.top, Tokens.Space.xl)
-                    Card {
-                        ForEach(recentWords, id: \.id) { reach in
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                    .font(.amBody)
-                                    .foregroundStyle(Tokens.textPrimary)
-                                    .lineLimit(3)
-                                Text(reach.at.formatted(.relative(presentation: .named)))
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
-                            }
+                }
+                // The card and its link stay mounted even with no words (0064
+                // review fix). `recentWords` is derived from a live @Query, so
+                // gating the NavigationLink on it meant that deleting your last
+                // entries from inside the pushed journal tore the link out of
+                // this view and popped the user back here mid-gesture, never
+                // showing the empty state. The mirror is the only door to the
+                // journal now, so the door has to stop moving.
+                Card {
+                    ForEach(recentWords, id: \.id) { reach in
+                        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                                .font(.amBody)
+                                .foregroundStyle(Tokens.textPrimary)
+                                .lineLimit(3)
+                            Text(reach.at.formatted(.relative(presentation: .named)))
+                                .font(.amCaption)
+                                .foregroundStyle(Tokens.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Tokens.Space.m)
+                        .padding(.vertical, 12)
+                        CardDivider()
+                    }
+                    NavigationLink {
+                        // 0064 — this app's entries, not every app's. The
+                        // mirror is the only door to the journal now.
+                        JournalsListView(target: target)
+                    } label: {
+                        Text("See all entries for \(target.displayName)")
+                            .font(.amBody)
+                            .foregroundStyle(Color.accentColor)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Tokens.Space.m)
                             .padding(.vertical, 12)
-                            CardDivider()
-                        }
-                        NavigationLink {
-                            // 0064 — this app's entries, not every app's. The
-                            // mirror is the only door to the journal now.
-                            JournalsListView(target: target)
-                        } label: {
-                            Text("See all entries for \(target.displayName)")
-                                .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, Tokens.Space.m)
-                                .padding(.vertical, 12)
-                        }
-                        .buttonStyle(.plain)
                     }
-                    .padding(.top, 12)
+                    .buttonStyle(.plain)
                 }
+                .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : 12)
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)

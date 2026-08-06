@@ -66,10 +66,22 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      # Launch scope (0064): web interception is parked, not dead. Both targets
-      # still build and their tests still run; the shipping app embeds neither,
-      # so no share-sheet entry and no Safari extension reach the user. Restore
-      # these two edges to un-park.
+      # Launch scope (0064): web interception is parked, not dead. The shipping
+      # app embeds neither target, so no share-sheet entry and no Safari
+      # extension reaches the user.
+      #
+      # RESTORING THESE TWO EDGES IS NOT ENOUGH TO UN-PARK. The interstitial
+      # still builds `attentionmirror://reflect?webTarget=…`, but the branch
+      # that parsed it is gone from DeepLinkRouter, and Settings has no Sites or
+      # Safari-setup row, so a re-embedded extension would hand off links the
+      # app silently ignores and offer no way to add a site. WebContractTests
+      # will NOT catch it — it pins the JS side only. Un-park needs all three:
+      # these edges, the DeepLinkRouter branch, and the two Settings rows.
+      #
+      # Note also that with these edges commented out nothing in CI compiles
+      # AttentionMirrorShare (its one Swift file lives in no other target), so
+      # it can rot silently. AttentionMirrorWebExt is covered indirectly, via
+      # the Mac twin that shares its sources.
       # - target: AttentionMirrorShare
       #   embed: true
       # - target: AttentionMirrorWebExt

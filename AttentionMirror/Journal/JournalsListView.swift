@@ -32,7 +32,9 @@ struct JournalsListView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Journal")
+        // Named for the app when it is one app's list (0064), so the screen says
+        // which entries these are rather than implying every app's.
+        .navigationTitle(target.map { "\($0.displayName) journal" } ?? "Journal")
         .inlineNavigationTitle()
         .task { reload() }
         // Backgrounding re-locks (0054 review).
@@ -59,7 +61,9 @@ struct JournalsListView: View {
         List {
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
-                                       description: Text("Reflections you write or speak before opening an app show up here."))
+                                       description: Text(target.map {
+                                           "Reflections you write or speak before opening \($0.displayName) show up here."
+                                       } ?? "Reflections you write or speak before opening an app show up here."))
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 6) {
@@ -82,15 +86,21 @@ struct JournalsListView: View {
     /// walking an optional relationship is exactly the shape that has translated
     /// badly before, and a reach with no `target` (an old web one) has to fall out
     /// of the scoped list rather than throw.
+    /// Empty strings are excluded as well as nil, so this agrees with
+    /// `MirrorView.recentWords` (which filters on `!isEmpty`). Otherwise a reach
+    /// holding `""` would be an entry here and not a quote there, and an app
+    /// whose only entries were empty would show a journal with nothing in it.
     static func entriesDescriptor(target: Target?) -> FetchDescriptor<Reach> {
         let sort = [SortDescriptor(\Reach.at, order: .reverse)]
         guard let targetId = target?.id else {
             return FetchDescriptor<Reach>(
-                predicate: #Predicate { $0.reflection != nil },
+                predicate: #Predicate { $0.reflection != nil && $0.reflection != "" },
                 sortBy: sort)
         }
         return FetchDescriptor<Reach>(
-            predicate: #Predicate { $0.reflection != nil && $0.target?.id == targetId },
+            predicate: #Predicate {
+                $0.reflection != nil && $0.reflection != "" && $0.target?.id == targetId
+            },
             sortBy: sort)
     }
 

@@ -3,12 +3,15 @@ import SwiftData
 
 /// Submission of the weekly research tally (0052, stream 3).
 ///
-/// **PARKED (0064).** The corpus is deferred for launch. The consent guard in
-/// `WeeklyReviewCoordinator.contributeIfConsented` is still called on every
-/// close, but the only UI that can set the consent is `#if DEBUG` and it
-/// defaults off, so a release build never reaches the network here. Not dead
-/// code: debug builds and tests exercise this end to end, and un-parking is
-/// deleting one `#if DEBUG` pair in `DiagnosticsView`.
+/// **PARKED (0064).** The corpus is deferred for launch, and the park is
+/// enforced *here*, at the sender: `submitIfConsented` returns immediately in a
+/// release build, before it reads consent at all. That is deliberate. Consent is
+/// a persisted `UserDefaults` value, so gating only the opt-in UI would leave a
+/// device that was opted in under a debug build (or restored from a backup taken
+/// while it was on) contributing forever, with no switch in the shipping UI to
+/// withdraw. Not dead code: debug builds and tests exercise this end to end.
+/// Un-parking means deleting the `#if !DEBUG` below *and* the `#if DEBUG` pair
+/// in `DiagnosticsView`.
 ///
 /// Fires from the Sunday close-out, once per week, only with explicit consent.
 /// Deliberately austere:
@@ -60,6 +63,16 @@ enum ResearchContribution {
         defaults: UserDefaults = .standard,
         send: (ResearchPayload) async throws -> Void = Self.post
     ) async -> ResearchPayload? {
+        // The park is on the WIRE, not just on the switch (0064, review fix).
+        // Consent is a persisted value, so a container that was opted in under a
+        // debug build — or restored from a backup taken while it was on — arrives
+        // at a release build still saying yes, and the release UI has no way to
+        // say no. Gating the sender is what makes "a release build never
+        // contributes" a property of the code instead of an assumption about
+        // which builds a device has seen.
+        #if !DEBUG
+        return nil
+        #else
         guard consent.isEnabled(.research) else { return nil }
         guard !contributed(week, defaults) else { return nil }
         guard let payload = ResearchPayload.build(from: reaches, week: week) else {
@@ -82,6 +95,7 @@ enum ResearchContribution {
             FailureLog.shared.record(.contributeFailed, detail: code)
             return nil
         }
+        #endif
     }
 
     /// Has this week already been sent (or settled as having nothing to send)?

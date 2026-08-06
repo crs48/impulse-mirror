@@ -50,19 +50,34 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
   particular **`WebTarget` is still in `SchemaV2`** — removing it is a
-  `SchemaV3` migration event, not a deletion. Un-parking is restoring the two
-  `project.yml` edges.
-- **The research corpus.** The opt-in (the Research section and
-  `ResearchDisclosureView` in `DiagnosticsView`) is `#if DEBUG`. Consent
-  defaults off and no release build can set it, so
-  `WeeklyReviewCoordinator.contributeIfConsented` — still called on every
-  close — is a permanent no-op in release. `ResearchPayload`,
+  `SchemaV3` migration event, not a deletion. **Un-parking takes three edits,
+  not one**: the two `project.yml` edges, the `?webTarget=` branch in
+  `DeepLinkRouter`, and the two Settings rows. Restore only the edges and the
+  extension hands off deep links the app silently drops — and
+  `WebContractTests` will not catch it, because it pins the JS side only.
+  Web reflections are also excluded from the weekly digest while web is
+  parked (`RealWeekDigest`), since nothing in a parked build can display or
+  delete them; un-parking restores them.
+- **The research corpus.** Parked at the **sender**:
+  `ResearchContribution.submitIfConsented` returns immediately under
+  `#if !DEBUG`. The opt-in UI (the Research section and
+  `ResearchDisclosureView`) is `#if DEBUG` as well, but that is not what makes
+  it safe — consent is a persisted `UserDefaults` value, so a device opted in
+  under a debug build would otherwise keep contributing with no switch left to
+  withdraw. `WeeklyReviewCoordinator.contributeIfConsented` is still called on
+  every close and is a no-op in release. `ResearchPayload`,
   `ResearchContribution`, and every corpus test are untouched and still run.
-  The server is untouched too. Un-parking is deleting one `#if DEBUG` pair.
+  The server is untouched too. Un-parking means deleting **both** gates.
 
 Also 0064: the JSON export is `#if DEBUG` (users get no bulk export), the
 Journal section is gone from Settings, and `JournalsListView` takes an optional
 `Target` — a mirror shows only its own entries and is the only door.
+
+Build coverage caveat (0064): CI builds only the `AttentionMirror` and
+`AttentionMirrorMac` schemes, both in Debug. So no CI job compiles the Release
+configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
+compiles `AttentionMirrorShare` at all, though `app-ci.yml` still triggers on
+its path.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 
@@ -73,12 +88,19 @@ are `app × category × hour × reaches`. The 0045-era placeholder dimensions
 the client, the zod schema, and the database (server migration 0002; the
 placeholder-grouped publish views are replaced by `publishable_app_by_hour`,
 same k-anonymity gate). Dating and news are bucketed to their category
-**on-device** (0061), not withheld server-side. The three consent/privacy
-copies — `privacy.md`, `ResearchDisclosureView`, `RESEARCH_METHODOLOGY.md` —
-must go back into lockstep describing the payload before it ships again; right
-now all three say, correctly, that it is not running.
+**on-device** (0061) as far as the client is concerned, though
+`RESEARCH_METHODOLOGY.md` still describes a server-side publish exclusion and
+contradicts itself about it. Resolve that with Chris before any revival.
 
-### Migration
+The three consent/privacy copies — `privacy.md`, `ResearchDisclosureView`,
+`RESEARCH_METHODOLOGY.md` — must go back into lockstep describing the payload
+before it ships again. Right now `privacy.md` and `RESEARCH_METHODOLOGY.md` say
+it is not running; **`ResearchDisclosureView` does not** — its body still
+describes the tally in the present tense, and only its doc comment mentions the
+park. That is tolerable while the view is DEBUG-only, but it is the first thing
+to fix if it ever ships again.
+
+## Migration
 
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
 holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (current), and

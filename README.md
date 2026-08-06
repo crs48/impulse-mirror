@@ -176,9 +176,11 @@ store upgrades in place.
 
 ## Privacy
 
-Local-first by design: **what you write stays on your device** — no account,
-and your reflections are never transmitted. The JSON export is DEBUG-only as of
-0064: users get no bulk export, and the privacy policy no longer offers one.
+Local-first by design: **what you write stays on your device** — no account, and
+no copy on our side. The one exception is the AI weekly review, which sends that
+week's reasons to the provider; `privacy.md` spells that out and the Settings
+footer says it in the app. The JSON export is DEBUG-only as of 0064: users get
+no bulk export, and the privacy policy no longer offers one.
 
 Two things the shipping app *can* send, each with its own switch in **Settings →
 Diagnostics & Data** (0052):

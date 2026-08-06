@@ -21,7 +21,15 @@ enum RealWeekDigest {
         let weekStart = cal.date(byAdding: .day, value: -7, to: now)!
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
-        let all = try ctx.fetch(FetchDescriptor<Reach>())
+        let fetched = try ctx.fetch(FetchDescriptor<Reach>())
+        // Web reaches are out of the review (0064 review fix). With the web
+        // surface parked, a reflection written against a site has no mirror to be
+        // read in and no screen that can delete it — `JournalsListView.delete` is
+        // the only path that erases reflection text, and it is scoped to a
+        // `Target`. Words the user can neither see nor remove must not keep going
+        // to the AI provider every week. They stay in the store; they just stop
+        // leaving the device. Un-parking web restores them to the digest.
+        let all = fetched.filter { $0.webTarget == nil }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)

@@ -7,8 +7,13 @@ import SwiftUI
 /// parked for launch), and it was never a peer of the other two anyway: its own
 /// section, off until asked for, field by field about what it sends, plain about
 /// what withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and
-/// a vague one is not informed. Consent defaults off and no release build can set
-/// it, so the upload path in `WeeklyReviewCoordinator` is unreachable in release.
+/// a vague one is not informed.
+///
+/// Hiding this section is NOT what makes the park safe — consent is persisted, so
+/// a hidden switch can still read `true`, and hiding "Stop contributing" would
+/// then remove the only way to withdraw. The upload is gated at the sender
+/// instead (`ResearchContribution.submitIfConsented`); this section is DEBUG-only
+/// so the shipping build offers no opt-in to a feature it would refuse to honour.
 struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
@@ -99,14 +104,17 @@ struct DiagnosticsView: View {
 
             // 0053, relocated here by 0064: this used to live in the research
             // disclosure sheet, which is now DEBUG only. The pilot key ships,
-            // so what it is has to be said somewhere a user can read it.
+            // so what it is has to be said somewhere a user can read it. The
+            // count of requests must match privacy.md's "two requests and
+            // nowhere else" — the earlier wording here said one, which was the
+            // narrower claim and therefore the wrong one to make.
             Section {
                 Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
                     .font(.footnote)
             } header: {
                 Text("About the weekly review key")
             } footer: {
-                Text("That ID is used for that one request and nothing else. It is not your name, your email, your Apple ID, or any identifier your device already had.")
+                Text("That ID goes to two requests and nowhere else: asking for a key, and reporting whether that week's review was written. It is not your name, your email, your Apple ID, or any identifier your device already had.")
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {
