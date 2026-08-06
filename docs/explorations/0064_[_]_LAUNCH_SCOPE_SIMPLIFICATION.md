@@ -12,6 +12,13 @@
 > (verified below: today the mirror's link opens the *global* list). Users
 > do not get export at all; the privacy copy is reworked to promise only
 > what ships, and the reworked wording is drafted in this doc.
+>
+> **Revision 3 (Ananta, same day).** There are no TestFlight users, so the
+> stored-consent concern is moot: default-off consent is enough. The corpus
+> toggle is not deleted but moved behind the developer debug gate — release
+> builds have no research UI at all, debug builds keep the full opt-in flow
+> working. Revision 2's kill switch, key sweep, and test inversion are all
+> dropped; the corpus code path stays byte-identical.
 
 ## Problem Statement
 
@@ -46,18 +53,17 @@ Everything is a *park*, executed at the UI surface; nothing is purged:
    event (`SchemaV3` + plan stage, ~30 files) — explicitly out of scope
    while web is deferred rather than dead.
 
-2. **Corpus — hide the switch, pin the kill switch.** Remove the Research
-   section and disclosure sheet from Diagnostics & Data
-   (`DiagnosticsView.swift:74-88`, `:196-284`). UI removal alone is not
-   enough: consent persists in `UserDefaults`, so a TestFlight-era opt-in
-   would keep uploading with no visible switch left to turn it off. The
-   two-line companion: delete the `contributeIfConsented` call at the
-   weekly-review close (`WeeklyReviewCoordinator.swift:121-122`) and sweep
-   the stored `telemetry.research` + `research.contributedWeeks` keys in
-   `LegacyCleanup`. `ResearchPayload`, `ResearchContribution`, the
-   `.research` consent case, and their tests all stay compiled and green.
-   The server is untouched — a dormant ingest route receiving nothing is
-   harmless, and retiring it is a later conversation with Chris.
+2. **Corpus — one `#if DEBUG` around the toggle.** Wrap the Research
+   section and its disclosure sheet (`DiagnosticsView.swift:74-88`,
+   `:196-284`) in `#if DEBUG`. Release builds have no research UI, and
+   since consent defaults off (`TelemetryConsent.swift:24`) and no
+   existing install carries a stored opt-in (there are no TestFlight
+   users), no release build can ever pass the consent guard — the upload
+   call at the weekly-review close stays exactly where it is as a
+   permanent no-op. Debug builds keep the complete opt-in flow working end
+   to end, the best possible parking spot for a deferred feature: nothing
+   deleted, nothing swept, every test untouched. The server is untouched
+   too — retiring or reviving it is a later conversation with Chris.
 
 3. **Settings — three trims, one verified fix.** (a) Delete the Journal
    section; the mirror becomes the only door. Verified: the mirror's "See
@@ -167,11 +173,10 @@ Client side, the corpus is three files plus one call site:
 
 ```mermaid
 flowchart TD
-    GID["generateIfDue (weekly review close)"] -->|":121-122 — DELETE this edge"| CIC["contributeIfConsented :449"]
-    CIC -->|"guard consent.isEnabled(.research)"| RC["ResearchContribution.submitIfConsented"]
+    GID["generateIfDue (weekly review close)"] -->|":121-122 — stays"| CIC["contributeIfConsented :449"]
+    CIC -->|"guard consent.isEnabled(.research)<br/>default OFF, no release UI can flip it"| RC["ResearchContribution.submitIfConsented"]
     RC -->|"POST /v1/contribute"| SRV["server — untouched, dormant"]
-    TOG["DiagnosticsView Research toggle :74-88 — DELETE"] -.->|only opt-in path| CIC
-    SWEEP["LegacyCleanup sweeps telemetry.research<br/>+ research.contributedWeeks"] -.->|neutralizes TestFlight opt-ins| CIC
+    TOG["DiagnosticsView Research toggle :74-88<br/>wrapped in #if DEBUG"] -.->|only opt-in path, debug builds only| CIC
     style RC stroke-dasharray: 5 5
     style SRV stroke-dasharray: 5 5
 ```
@@ -298,11 +303,13 @@ Other facts that shape the trims:
 1. **The Developer ask is already done.** `SettingsView.swift:127-136` is
    inside `#if DEBUG`, and both destinations (`ModelLabView`,
    `PilotDeskView`) are whole-file DEBUG-guarded. Zero work.
-2. **Default-off is not the same as off.** The research stream defaults off
-   (`TelemetryConsent.swift:24`), but consent persists in `UserDefaults` —
-   a TestFlight tester who opted in stays opted in. A UI-only cut without
-   the kill switch would keep uploading for exactly the users who can no
-   longer see a switch. Hence: delete the call, sweep the keys.
+2. **Default-off plus no opt-in UI equals off.** The research stream
+   defaults off (`TelemetryConsent.swift:24`) and consent persists in
+   `UserDefaults` — which would matter if any existing install carried an
+   opt-in, but none do (no TestFlight users). With the toggle behind
+   `#if DEBUG`, nothing in a release build can ever set
+   `telemetry.research`, so the untouched upload guard
+   (`WeeklyReviewCoordinator.swift:455`) is a permanent no-op in release.
 3. **The mirror's journal link is global today** (`MirrorView.swift:297-306`
    → unscoped fetch at `JournalsListView.swift:74-77`); the per-target part
    is only the three-quote preview card. Scoping is one optional parameter
@@ -353,33 +360,34 @@ green.
 
 ### Corpus
 
-| | A. Hide UI + kill switch + key sweep (chosen) | B. Delete client code | C. Delete full stack |
+| | A. `#if DEBUG` the toggle (chosen) | B. Delete the Research UI + kill switch | C. Delete client code |
 |---|---|---|---|
-| Edits | Research section + disclosure out of `DiagnosticsView`; delete the call at `WeeklyReviewCoordinator.swift:121-122`; sweep 2 keys in `LegacyCleanup` | + delete 3 client files, consent case, corpus test halves | + server route/tables with Chris |
-| Code left behind | ~600 dormant lines, all tested and green | none client-side | none |
-| Test churn | one integration test inverted (see below) | large (`TelemetryTests` surgery) | + server tests |
-| Re-enable cost | restore the call + the Section | restore from git history + copy re-review | + re-migrate |
-| Fits "deferred, UI only" | **yes** | no | no |
+| Edits | one `#if DEBUG` pair around the Section, one around the disclosure wiring | Section + sheet deleted; call deleted; keys swept | + delete 3 client files, consent case, corpus test halves |
+| Release behavior | no research UI; consent can never turn on; upload guard a permanent no-op | same | same |
+| Debug behavior | full opt-in flow still works end to end | gone | gone |
+| Test churn | none | close-out integration test inverted | large (`TelemetryTests` surgery) |
+| Re-enable cost | delete two lines | restore from git | restore from git + copy re-review |
+| Fits "deferred, UI only" | **yes, best** | yes | no |
 
-A is Revision 2's call. The dormant-code cost is real (the repo's 0054
-culture frowns on it) but it is the honest price of "deferred": the code is
-not dead, it is parked with its tests still proving it. Mark the park in
-code with a short comment pointing here, so the next 0054-style audit
-doesn't reap it by mistake. One test consequence: the close-out integration
-test (`TelemetryTests.swift:410-452`) asserts a consented week close
-*contributes* — with the call deleted it must be inverted (assert a
-consented close sends nothing) or narrowed to call
-`contributeIfConsented` directly; inverting is better, because "the close
-does not upload" is now the shipping behavior worth pinning.
+A is Revision 3's call, and it collapses Revision 2's machinery: with no
+TestFlight users there is no stored opt-in to neutralize, so the kill
+switch, the `LegacyCleanup` key sweep, and the inverted close-out test all
+evaporate. The upload path stays byte-identical — `generateIfDue` still
+calls `contributeIfConsented`, whose consent guard
+(`WeeklyReviewCoordinator.swift:455`) can never pass in a release build
+because nothing in a release build can set `telemetry.research`. Debug
+builds keep the whole flow — toggle, disclosure, payload, POST — alive,
+tested, and invisible. Mark the park with a short comment pointing here so
+the next 0054-style audit doesn't reap it by mistake.
 
 The server stays fully untouched — no route removal, no
 `0007_drop_corpus.sql`, no alias retirement. All of that moves to the
 future revive-or-retire conversation with Chris.
 
-One relocation regardless: `ResearchDisclosureView`'s last group ("About
+One relocation still needed: `ResearchDisclosureView`'s last group ("About
 the weekly review key", `DiagnosticsView.swift:~268-272`) documents the
-**pilot/entitlement** id, not the corpus — it moves up into the surviving
-Diagnostics screen rather than dying with the sheet.
+**pilot/entitlement** id — a flow that ships — so it moves out of the now
+DEBUG-gated sheet into the release-visible Diagnostics screen.
 
 ### Settings trims
 
@@ -408,9 +416,8 @@ flowchart TD
         W2["SettingsView: drop Sites, Safari setup, Journal sections"]
         W3["DeepLinkRouter: drop webTarget branch"]
         J1["JournalsListView: optional target scope;<br/>MirrorView passes its target"]
-        C1["DiagnosticsView: drop Research section + disclosure;<br/>relocate the weekly-review-key note"]
-        C2["Delete the contribute call at the week close;<br/>invert the close-out test"]
-        C3["LegacyCleanup: sweep telemetry.research +<br/>research.contributedWeeks"]
+        C1["DiagnosticsView: #if DEBUG around the Research<br/>section + disclosure sheet"]
+        C2["Relocate the weekly-review-key note to the<br/>release-visible part of Diagnostics"]
         E1["#if DEBUG around Export row/sheet/state"]
         E2["Footer + AppLock comment rewrites"]
     end
@@ -480,15 +487,22 @@ NavigationLink {
 } label: { ... }
 ```
 
-The corpus kill switch is a deletion, not a guard — `generateIfDue` loses
-these two lines (`WeeklyReviewCoordinator.swift:121-122`), and
-`contributeIfConsented` stays defined for the close-out test to exercise
-directly:
+The corpus gate, in `DiagnosticsView` (same shape as the Developer
+section):
 
 ```swift
-        await Self.contributeIfConsented(ctx: ctx, close: close,
-                                         defaults: defaults, consent: consent)
+            #if DEBUG
+                Section {
+                    toggle(.research)
+                    // "What exactly gets sent?" + "Stop contributing"
+                    // (DiagnosticsView.swift:74-88, unchanged inside)
+                }
+            #endif
 ```
+
+`WeeklyReviewCoordinator` is untouched: the close still calls
+`contributeIfConsented`, whose consent guard (`:455`) can never pass in a
+release build.
 
 The reworked Privacy-section footer (no em dashes in app copy):
 
@@ -535,9 +549,12 @@ leave your device."
 
 ## Risks And Open Questions
 
-- **TestFlight opt-ins are the sharp edge of "UI only".** Handled by the
-  kill switch + key sweep; without both, prior opt-ins would upload with no
-  visible switch left. The inverted close-out test pins this.
+- **The no-users assumption is load-bearing.** "Default-off is enough"
+  holds because no existing install carries a research opt-in. If a build
+  with the visible toggle ever did go to outside testers, revisit: a
+  stored `telemetry.research = true` would make the untouched upload path
+  live again. A debug build on Ananta's own device with the toggle on has
+  the same property — worth knowing, not worth guarding.
 - **Old words become less visible.** With no global journal anywhere in
   release, words on old *web* reaches (no mirror screen) are unreachable in
   UI, and each mirror shows only its own entries. Data is intact in the
@@ -585,30 +602,24 @@ leave your device."
       `Surface.safariExt`, `WebTarget`, both `WebIngest.run()` calls, the
       DEBUG preview args, `WebTrackingTests`, `WebContractTests`).
 
-### PR 1b — silence the corpus (UI + kill switch)
+### PR 1b — debug-gate the corpus toggle
 
-- [ ] `Help/DiagnosticsView.swift`: delete the Research section (`:74-88`)
-      and `ResearchDisclosureView` (`:196-284`); relocate the "About the
-      weekly review key" group into the surviving screen; drop the research
-      arms of the shared `toggle(_:)` helper (`:171-186`).
-- [ ] `Wrapped/WeeklyReviewCoordinator.swift:121-122`: delete the
-      `contributeIfConsented` call; keep the method, with a park comment
-      pointing here.
-- [ ] `Core/LegacyCleanup.swift`: sweep `telemetry.research` and
-      `research.contributedWeeks` (fold the existing `:64-66` pre-0055
-      handling in).
+- [ ] `Help/DiagnosticsView.swift`: wrap the Research section (`:74-88`)
+      and the disclosure-sheet wiring (`:163`, `:196-284`) in `#if DEBUG`.
+      The shared `toggle(_:)` helper (`:171-186`) stays as-is — streams
+      1-2 use it.
+- [ ] `Help/DiagnosticsView.swift`: move the "About the weekly review key"
+      group (`:~268-272`) out of the DEBUG-gated disclosure into the
+      release-visible screen — it documents the pilot/entitlement id,
+      which ships.
 - [ ] Park comments on `Core/ResearchPayload.swift` and
-      `Core/ResearchContribution.swift` headers ("parked per 0064, no call
-      sites in release") so a future dead-code audit doesn't reap them
-      blind.
-- [ ] `AttentionMirrorTests/TelemetryTests.swift:410-452`: invert the
-      close-out integration test — a consented week close must now send
-      nothing; keep the direct `contributeIfConsented`/payload tests as
-      the parked feature's proof.
-- [ ] Everything else corpus stays: `ResearchPayload`,
-      `ResearchContribution`, `TelemetryScope.research`,
-      `FailureLog.contributeFailed`, `UsageAnalytics` events,
-      `CORPUS_BASE_URL` wiring, all remaining tests, the entire server.
+      `Core/ResearchContribution.swift` headers ("parked per 0064; the
+      opt-in UI is DEBUG-only, so release never sends") so a future
+      dead-code audit doesn't reap them blind.
+- [ ] Everything else corpus stays byte-identical: the
+      `contributeIfConsented` call and method, `TelemetryScope.research`,
+      `LegacyCleanup`, `FailureLog.contributeFailed`, `UsageAnalytics`
+      events, `CORPUS_BASE_URL` wiring, every test, the entire server.
 
 ### PR 1c — settings trims + per-mirror journal
 
@@ -668,11 +679,11 @@ leave your device."
       own app's entries; swipe-to-delete still clears words without
       touching reach counts; Face ID gate and relock still work on the
       pushed list.
-- [ ] Install-over test on a TestFlight store that had research consent ON:
-      store opens (no migration ran), `telemetry.research` and
-      `research.contributedWeeks` swept, week close performs no request to
-      the corpus host (proxy or `FailureLog` check), Diagnostics shows only
-      the two surviving toggles plus the relocated weekly-review-key note.
+- [ ] Release build: Diagnostics & Data shows only the two surviving
+      toggles (crash, usage) plus the relocated weekly-review-key note; no
+      research section; a week close performs no request to the corpus
+      host (proxy or `FailureLog` check). Debug build: the research toggle
+      and disclosure sheet still work.
 - [ ] Weekly review + receipt path unaffected: `/v1/key`, `/v1/receipt`,
       pilot flow all green (`DeskContractTests`, `LiveDeskCanaryTests`).
 - [ ] Privacy site deploy shows the reworked policy; no remaining mention
