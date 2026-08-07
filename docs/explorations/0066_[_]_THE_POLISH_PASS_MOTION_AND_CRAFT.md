@@ -1081,15 +1081,15 @@ extension View {
 
 ### Phase 5 — content arriving
 
-- [ ] Check whether `Transcriber` can emit partial results; if so, stream them
+- [x] Check whether `Transcriber` can emit partial results; if so, stream them
       into the field.
-- [ ] Replace `QuickReflectionView.swift:257`'s `ProgressView()` with
+- [x] Replace `QuickReflectionView.swift:257`'s `ProgressView()` with
       `TranscribingPlaceholder`.
-- [ ] Replace `SafariSetupView.swift:80`'s spinner with a determinate or
+- [x] Replace `SafariSetupView.swift:80`'s spinner with a determinate or
       content-shaped state.
-- [ ] `DotPlot.dotColumn`: value-keyed scale + opacity transition at
+- [x] `DotPlot.dotColumn`: value-keyed scale + opacity transition at
       `Motion.content`.
-- [ ] `MirrorView`'s two `Chart`s: pinned y-domain +
+- [x] `MirrorView`'s two `Chart`s: pinned y-domain +
       `.motion(Motion.content, value: reaches.count)`.
 
 ### Phase 6 — the moments

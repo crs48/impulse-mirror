@@ -105,6 +105,16 @@ struct MirrorView: View {
         MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
 
+    /// Pinned chart ceilings (0066). Without them the axis rescales during the
+    /// grow-in and the marks appear to move for a reason that is not the data.
+    private var dailyCeiling: Int {
+        max(dailyReaches(lastDays: 14).map(\.count).max() ?? 1, 1)
+    }
+
+    private var hourlyCeiling: Int {
+        max(byHour.map(\.count).max() ?? 1, 1)
+    }
+
     /// The heaviest 3-hour window (wrapping past midnight), as a caption. This is the
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
@@ -224,7 +234,9 @@ struct MirrorView: View {
                                 }
                             }
                             .chartYAxis { AxisMarks(position: .leading) }
+                            .chartYScale(domain: 0...dailyCeiling)
                             .frame(height: 120)
+                            .motion(Motion.content, value: reaches.count)
 
                             Text(trendNote)
                                 .font(.amCaption)
@@ -258,7 +270,9 @@ struct MirrorView: View {
                             }
                             .chartYAxis { AxisMarks(position: .leading) }
                             .chartXScale(domain: 0...23)
+                            .chartYScale(domain: 0...hourlyCeiling)
                             .frame(height: 120)
+                            .motion(Motion.content, value: reaches.count)
 
                             if let peakWindowNote {
                                 Text(peakWindowNote)

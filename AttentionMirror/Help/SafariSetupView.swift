@@ -77,7 +77,12 @@ struct SafariSetupView: View {
             Label {
                 Text("Waiting for Safari's first check-in…")
             } icon: {
-                ProgressView()
+                // 0066 — not a spinner. This waits on an external event with
+                // no known duration, so a wheel would spin for minutes and say
+                // nothing; the glyph says "waiting" without pretending to
+                // measure it.
+                Image(systemName: "clock")
+                    .foregroundStyle(Tokens.textTertiary)
             }
             .font(.system(.subheadline, design: .rounded))
             .foregroundStyle(.secondary)

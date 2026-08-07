@@ -262,8 +262,7 @@ struct QuickReflectionView: View {
                     .frame(maxWidth: 260)
                     .transition(.opacity)
             } else if transcribing {
-                ProgressView()
-                    .tint(Tokens.textPrimary)
+                TranscribingPlaceholder()
                     .transition(.opacity)
             }
             // The main state's mic and its two flanking options are NOT here:
@@ -682,6 +681,39 @@ struct QuickReflectionView: View {
         if let rel = recordingRel {
             try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
         }
+    }
+}
+
+/// The shape the transcript is about to occupy (0066), in place of a spinner.
+///
+/// A spinner conveys no advancement — every second looks like the last — which
+/// is why people read spinner-loaded screens as slower than content-loaded ones
+/// at identical real latency. The user has just spoken; the honest answer is
+/// their words arriving, not a wheel. `Transcriber.transcribe` returns one
+/// finished `String?` rather than a stream, so the true progressive version
+/// would need it restructured into an `AsyncStream`; until then these bars at
+/// least reserve the layout so the text lands in place instead of shoving the
+/// screen around.
+private struct TranscribingPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            bar(widthFraction: 0.92)
+            bar(widthFraction: 0.78)
+            bar(widthFraction: 0.44)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.gutter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Transcribing your words")
+    }
+
+    private func bar(widthFraction: CGFloat) -> some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(Tokens.divider)
+                .frame(width: geo.size.width * widthFraction, height: 12)
+        }
+        .frame(height: 12)
     }
 }
 
