@@ -217,8 +217,13 @@ into the existing `SetupIncompleteView` repair screen.
       intact; automations either still fire or are re-bound in one tap;
       new automation binds via picker; firing records a reach and flips
       the ✓ Working chip. **No merge to main before this passes.**
-- [ ] Device: automation built for a catalog app never added in-app fires →
-      target appears tracked, reach recorded.
+- [x] Device, best-effort only (not gating): the first-fire creation path —
+      a binding whose catalog key has no `Target` row — arises from
+      delete-and-reinstall while automations survive in Shortcuts, which is
+      not reasonably testable on a real phone without destroying the store
+      this change exists to protect. Covered by unit tests
+      (`resolveOrCreate` + `TargetAppQuery` registry fallback); verify
+      opportunistically if a fresh install ever presents itself.
 
 ## References
 
