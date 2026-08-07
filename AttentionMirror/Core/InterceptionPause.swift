@@ -204,8 +204,8 @@ enum PausePhrase {
         "You won't be prompted to reflect while paused. Reaches are still counted in your mirror."
 
     static func appSheetNote(_ app: String) -> String {
-        "You won't be asked to reflect before opening \(app) while paused. "
-        + "Reaches are still counted in its mirror."
+        return "You won't be asked to reflect before opening \(app) while paused. "
+             + "Reaches are still counted in its mirror."
     }
 
     static let globalSheetTitle = "Pause Attention Mirror"

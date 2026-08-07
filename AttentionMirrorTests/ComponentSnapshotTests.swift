@@ -202,7 +202,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// `homeRows` with Instagram paused indefinitely — `.distantFuture` keeps the
     /// wording independent of the wall clock.
     private static var pausedAppRows: [HomeScroll.Row] {
-        homeRows.map { row in
+        homeRows.map { (row: HomeScroll.Row) -> HomeScroll.Row in
             guard row.name == "Instagram" else { return row }
             var paused = row
             paused.pausedUntil = .distantFuture
