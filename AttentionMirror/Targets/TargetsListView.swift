@@ -253,7 +253,7 @@ struct TargetsListView: View {
         return try? ctx.fetch(d).first
     }
 
-    /// 0066 — the first frame a new user ever sees. It used to be a stock
+    /// 0067 — the first frame a new user ever sees. It used to be a stock
     /// `ContentUnavailableView` with a system-blue capsule, sitting on the
     /// paper ground: three design languages, and the very first tap landed on
     /// the one that came free with the SDK.
@@ -275,7 +275,7 @@ struct HomeScroll: View {
         let id: UUID
         let name: String
         let count: String
-        /// The number inside `count`, for the numeric roll (0066).
+        /// The number inside `count`, for the numeric roll (0067).
         var countValue: Int?
     }
 
@@ -285,7 +285,7 @@ struct HomeScroll: View {
     var date: Date = .now
     let greeting: String
     let headline: String
-    /// The figure inside `headline`, so it rolls instead of blinking (0066).
+    /// The figure inside `headline`, so it rolls instead of blinking (0067).
     var headlineValue: Int?
     /// nil hides the plot (a day with no reaches has no "when" to show).
     var hourly: [Int]?

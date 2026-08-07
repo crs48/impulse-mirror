@@ -94,7 +94,7 @@ struct QuickReflectionView: View {
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
         }
-        // 0066 — one success on commit, one light tap when the mic opens or
+        // 0067 — one success on commit, one light tap when the mic opens or
         // closes. Not gated by Reduce Motion: that setting is about visual
         // movement, not touch.
         .sensoryFeedback(Motion.Feedback.committed, trigger: saved)
@@ -314,7 +314,7 @@ struct QuickReflectionView: View {
             Image(systemName: "mic")
                 // Pinned: the hero glyph inside a fixed 104pt disc.
                 .font(.system(size: 32, weight: .regular))
-                // 0066 — .bounce is the platform's verb for "that registered".
+                // 0067 — .bounce is the platform's verb for "that registered".
                 // On the Image, not the Button: the effect does not reach
                 // through a wrapping view.
                 .symbolEffect(.bounce, value: isRecording)
@@ -512,7 +512,7 @@ struct QuickReflectionView: View {
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
-        // 0066 — the haptic is declarative now (.sensoryFeedback on `saved`,
+        // 0067 — the haptic is declarative now (.sensoryFeedback on `saved`,
         // in `body`), so it fires on every platform path and needs no #if.
         withAnimation(reduceMotion ? nil : Motion.transition) { saved = true }
     }
@@ -684,7 +684,7 @@ struct QuickReflectionView: View {
     }
 }
 
-/// The shape the transcript is about to occupy (0066), in place of a spinner.
+/// The shape the transcript is about to occupy (0067), in place of a spinner.
 ///
 /// A spinner conveys no advancement — every second looks like the last — which
 /// is why people read spinner-loaded screens as slower than content-loaded ones

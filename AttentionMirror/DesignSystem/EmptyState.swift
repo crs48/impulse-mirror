@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A canvas-screen empty (or locked) state (0066).
+/// A canvas-screen empty (or locked) state (0067).
 ///
 /// `ContentUnavailableView` stays the right call on a utility `List` — 0060
 /// phase 4 decided those screens SHOULD look like system screens and inherit

@@ -62,7 +62,7 @@ struct WrappedReviewView: View {
                 }
             }
         }
-        .navigationTitle("Your week")
+        .navigationTitle("Your Week")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review).
         .onChange(of: scenePhase) { _, phase in
@@ -126,7 +126,7 @@ struct WrappedReviewView: View {
                     ForEach(cards) { card in
                         WrappedCardFace(card: card)
                             .containerRelativeFrame(.horizontal)
-                            // 0066 — Reduce Motion substitutes rather than
+                            // 0067 — Reduce Motion substitutes rather than
                             // removes here: this rides scroll position, not a
                             // state change, so dropping it entirely would lose
                             // the only cue that a card is off-centre. The scale

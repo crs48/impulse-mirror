@@ -34,7 +34,9 @@ struct PauseOptionsSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack {
-                Text("Pause Attention Mirror")
+                // "Reflections", not "Attention Mirror": pausing stops the
+                // question, never the counting (2026-08-07).
+                Text("Pause Reflections")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                 HStack {
                     Spacer()
@@ -52,7 +54,9 @@ struct PauseOptionsSheet: View {
             .padding(.top, 22)
             .padding(.bottom, 2)
 
-            Text("You won't be prompted to reflect while paused. Reaches are still counted in your mirror.")
+            // The shared sentence (PausePhrase), not a local rewording: this
+            // sheet had drifted its own copy of the counting note.
+            Text(PausePhrase.stillCountedNote)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet

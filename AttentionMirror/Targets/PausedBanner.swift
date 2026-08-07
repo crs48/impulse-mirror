@@ -5,7 +5,7 @@ import SwiftUI
 /// silently disables the whole product; resuming is one explicit tap, never
 /// automatic (auto-resume on app-open would kill an active screen-share pause).
 ///
-/// 0066 — sand, not system blue. This is the same kind of object as the
+/// 0067 — sand, not system blue. This is the same kind of object as the
 /// intercept's mic disc: a lit sand shape on the ground with dark ink on it, so
 /// it takes `noticeFill` + `onNotice` and, like every sand surface, does not
 /// darken at night. The hairline is load-bearing rather than decorative: sand
@@ -23,6 +23,11 @@ struct PausedBanner: View {
             Text(PausePhrase.stillCountedNote)
                 .font(.amFootnote)
                 .foregroundStyle(Tokens.onNotice.opacity(0.65))
+                // 0066's copy pass made this note two sentences, and inside a
+                // height-constrained parent SwiftUI answered by truncating it
+                // mid-word. The banner explains a state that silently disables
+                // the whole product, so it gets the height it needs.
+                .fixedSize(horizontal: false, vertical: true)
             Button { onResume() } label: {
                 Label("Resume reflections", systemImage: "play.fill")
                     .font(.amAction)

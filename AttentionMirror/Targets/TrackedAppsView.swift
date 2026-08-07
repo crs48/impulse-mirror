@@ -4,7 +4,8 @@ import SwiftData
 /// The mirror catalog (0016/0031): every app you can create a mirror for, and
 /// the handful you already have.
 ///
-/// Called "Add a mirror" rather than "Apps you track" (2026-08-04). The old
+/// Called "Add a Mirror" rather than "Apps you track" (2026-08-04; title-cased
+/// with every other navigation title on 2026-08-07). The old
 /// title described the minority of its own contents — nearly every row is an
 /// app you do *not* track — and "track" was implementation language leaking
 /// out: `isTracked` is the flag, "mirror" is the thing the user has. The rest
@@ -123,7 +124,7 @@ struct TrackedAppsView: View {
             .onChange(of: query) { _, _ in
                 proxy.scrollTo(Anchor.top, anchor: .top)
             }
-            .navigationTitle("Add a mirror")
+            .navigationTitle("Add a Mirror")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -138,7 +139,7 @@ struct TrackedAppsView: View {
                                      ctx.saveRecordingFailure()
                                      setupTarget = nil
                                  })
-                        .navigationTitle("Set up \(target.displayName)")
+                        .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
@@ -184,11 +185,14 @@ struct TrackedAppsView: View {
     }
 
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
-    /// then "✓ working". Untracked apps show an add affordance.
+    /// then "✓ working". Untracked apps show nothing at all (2026-08-07): the
+    /// whole row is already the button, and a plus glyph repeated down 190 rows
+    /// reads as furniture rather than as an invitation. The trailing edge carries
+    /// only the two states that are actually news.
     @ViewBuilder
     private func status(_ row: Row) -> some View {
         if !row.isTracked {
-            Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
+            EmptyView()
         } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
             Label("Working", systemImage: "checkmark.seal.fill")
                 .labelStyle(.titleAndIcon)

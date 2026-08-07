@@ -1,9 +1,16 @@
 # Research Methodology and Selection Bias
 
+> **Not running as of the launch build (0066).** The corpus is parked: the
+> opt-in lives behind `#if DEBUG`, consent defaults off, and no shipping build
+> can contribute. No data is being collected, so nothing described here is
+> being published. This page is kept as the design record and as the standard
+> any revival has to meet — if the corpus comes back, this is the document that
+> has to be true again first, alongside `privacy.md` and the in-app disclosure.
+
 _Standing statement for anything we publish from the Attention Mirror corpus
 (0052, serving [0008](explorations/0008_[_]_RESEARCH_BLOG_AND_DATA_JOURNALISM.md))._
 
-_Last updated: July 28, 2026._
+_Last updated: August 6, 2026._
 
 Every post drawing on the corpus links here. If a claim in a post cannot be
 traced to something on this page, treat the claim as unsupported.

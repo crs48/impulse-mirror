@@ -35,7 +35,7 @@ struct AppSetupView: View {
                     }
                 }
             }
-            // 0066 — the app's action block, not the system's. The glyph went
+            // 0067 — the app's action block, not the system's. The glyph went
             // with the stock button: PrimaryAction is title-only, and one
             // vocabulary is the point. Secondary sits above primary, so the
             // capsule lands where it lands on every other screen.

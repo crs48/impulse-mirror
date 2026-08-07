@@ -7,11 +7,11 @@ const items = [
   },
   {
     q: "Where does my data go?",
-    a: "What you write stays on your device. There's no account, and we never upload what you reflect on — not the apps you track, not your reasons, not a word of your journal. You can export it all as JSON anytime. There is a small server, but it only does two things: check a subscription receipt if you subscribe, and receive an anonymous weekly count if you turn that on.",
+    a: "What you write stays on your device. There's no account, and we never upload what you reflect on — not the apps you track, not your reasons, not a word of your journal. There is a small server, but it only does two things: check a subscription receipt if you subscribe, and record whether each week's review was written.",
   },
   {
     q: "Do you track me or use analytics?",
-    a: "We never build a profile of you and never track you across apps or the web — there's no advertising ID and nothing is sold. What we do collect: crash reports and anonymous counts of which screens get used, so the app actually works. You can turn both off. Separately, and only if you explicitly opt in, the app can contribute an anonymous weekly tally — which app, which hour, how many reaches, no names and no identifier — to the research we publish. The full details are in our Privacy Policy.",
+    a: "We never build a profile of you and never track you across apps or the web — there's no advertising ID and nothing is sold. What we do collect: crash reports and anonymous counts of which screens get used, so the app actually works. You can turn both off. The full details are in our Privacy Policy.",
   },
   {
     q: "How does it pop up before I open an app?",

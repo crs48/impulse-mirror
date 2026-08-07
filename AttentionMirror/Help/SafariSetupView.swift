@@ -57,7 +57,7 @@ struct SafariSetupView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Safari extension")
+        .navigationTitle("Safari Extension")
         .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { lastContact = WebExtensionVerification.lastContact() }
@@ -77,7 +77,7 @@ struct SafariSetupView: View {
             Label {
                 Text("Waiting for Safari's first check-in…")
             } icon: {
-                // 0066 — not a spinner. This waits on an external event with
+                // 0067 — not a spinner. This waits on an external event with
                 // no known duration, so a wheel would spin for minutes and say
                 // nothing; the glyph says "waiting" without pretending to
                 // measure it.

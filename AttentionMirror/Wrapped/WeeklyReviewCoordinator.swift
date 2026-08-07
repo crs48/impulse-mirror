@@ -452,6 +452,15 @@ enum WeeklyReviewCoordinator {
                                               close: Date,
                                               defaults: UserDefaults,
                                               consent: TelemetryConsent) async {
+        // Parked at the caller as well as the sender (0066 review fix).
+        // `submitIfConsented` already refuses in release, but reaching it costs
+        // an unbounded main-actor fetch of every Reach, and a fetch that threw
+        // would file a `.dataFetchThrew` entry about a parked feature into the
+        // user's Diagnostics ledger. Neither is worth paying for an answer that
+        // is always nil.
+        #if !DEBUG
+        return
+        #else
         guard consent.isEnabled(.research) else { return }
         let weekStart = Calendar.current.date(byAdding: .day, value: -7, to: close)!
         let reaches: [Reach]
@@ -465,6 +474,7 @@ enum WeeklyReviewCoordinator {
         await ResearchContribution.submitIfConsented(
             reaches: week, week: ResearchPayload.isoWeek(close),
             consent: consent, defaults: defaults)
+        #endif
     }
 
     /// Weeks with a generation in flight. The stored-review and latch checks
