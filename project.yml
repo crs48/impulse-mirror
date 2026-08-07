@@ -66,10 +66,45 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorShare
-        embed: true
-      - target: AttentionMirrorWebExt
-        embed: true
+      # Launch scope (0066): web interception is parked, not dead. The shipping
+      # app embeds neither target, so no share-sheet entry and no Safari
+      # extension reaches the user.
+      #
+      # RESTORING THESE TWO EDGES IS NOT ENOUGH TO UN-PARK. The interstitial
+      # still builds `attentionmirror://reflect?webTarget=…`, but the branch
+      # that parsed it is gone from DeepLinkRouter, and Settings has no Sites or
+      # Safari-setup row, so a re-embedded extension would hand off links the
+      # app silently ignores and offer no way to add a site. WebContractTests
+      # will NOT catch it — it pins the JS side only. The full list:
+      #
+      #   1. these two edges, AND the AttentionMirrorWebExtMac edge on the Mac
+      #      target below. The Mac compiles all of AttentionMirror/, so the
+      #      Swift half of the park applies to it whether or not you meant it
+      #      to; leaving its embed alone ships a working interstitial wired to
+      #      a router that ignores it.
+      #   2. the `?webTarget=` branch in DeepLinkRouter
+      #   3. the Sites and Safari-setup rows in SettingsView (both platforms
+      #      share this file, so this is what leaves macOS with no way to add
+      #      a site either)
+      #   4. the target filter in RealWeekDigest, plus the two tests that pin it
+      #      (RealWeekDigestTests) — otherwise web reflections stay out of the
+      #      weekly review and CI goes red
+      #   5. a screen that can SHOW and DELETE a web reflection. JournalsListView
+      #      is keyed on a Target, so today nothing can. That is the whole
+      #      justification for 4; un-park it without this and the justification
+      #      comes straight back.
+      #
+      # Weeks the parked build already settled as silent stay settled — that is
+      # terminal by design, and un-parking does not regenerate them.
+      #
+      # Note also that with these edges commented out nothing in CI compiles
+      # AttentionMirrorShare (its one Swift file lives in no other target), so
+      # it can rot silently. AttentionMirrorWebExt is covered indirectly, via
+      # the Mac twin that shares its sources.
+      # - target: AttentionMirrorShare
+      #   embed: true
+      # - target: AttentionMirrorWebExt
+      #   embed: true
       - package: Sentry
         product: Sentry
       - package: TelemetryDeck
@@ -316,8 +351,16 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorWebExtMac
-        embed: true
+      # Parked here too (0066, review fix). This edge was left in place on the
+      # theory that the Mac was out of launch scope — but the Mac target
+      # compiles ALL of AttentionMirror/ (see `sources` above), including the
+      # DeepLinkRouter whose `?webTarget=` branch the park deleted and the
+      # SettingsView whose Sites row it removed. Embedding the extension anyway
+      # shipped a macOS Safari interstitial whose Reflect button opened the app
+      # and then did nothing, with no screen left that could add a site. Broken
+      # is worse than absent, so the park is now both platforms.
+      # - target: AttentionMirrorWebExtMac
+      #   embed: true
       # 0052 — the Mac app needs these more than iOS does: a Developer-ID build
       # gets no Xcode Organizer crash reports at all.
       - package: Sentry

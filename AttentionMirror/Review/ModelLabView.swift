@@ -824,7 +824,7 @@ private struct PayloadPreview: View {
             }
             .padding()
         }
-        .navigationTitle("What gets sent")
+        .navigationTitle("What Gets Sent")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

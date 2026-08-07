@@ -95,7 +95,7 @@ private struct SetupIncompleteView: View {
                 }
             }
             .utilityGround()   // 0060: same flow, same ground
-            .navigationTitle("Setup incomplete")
+            .navigationTitle("Setup Incomplete")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { onClose() } }

@@ -21,7 +21,24 @@ enum RealWeekDigest {
         let weekStart = cal.date(byAdding: .day, value: -7, to: now)!
         let priorStart = cal.date(byAdding: .day, value: -14, to: now)!
 
-        let all = try ctx.fetch(FetchDescriptor<Reach>())
+        let fetched = try ctx.fetch(FetchDescriptor<Reach>())
+        // Only reaches that belong to a live app go to the writer (0066 review
+        // fix). With the web surface parked, a reflection written against a site
+        // has no mirror to be read in and no screen that can delete it —
+        // `JournalsListView.delete` is the only path that erases reflection text,
+        // and it is scoped to a `Target`. Words the user can neither see nor
+        // remove must not keep going to the AI provider every week.
+        //
+        // The test is the corpus's, deliberately (`ResearchPayload`): a nil
+        // target is excluded as well as a set webTarget, because unknown
+        // provenance is not a licence to include. Same principle, same wire, so
+        // the two outbound paths agree rather than nearly agreeing.
+        //
+        // These reaches stay in the store and stop leaving the device. Caveat
+        // for whoever un-parks web: this restores future weeks only. A week that
+        // the parked build already settled as silent is terminal — see
+        // `WeeklyReviewCoordinator`'s `outbox.settle` — and will not regenerate.
+        let all = fetched.filter { $0.webTarget == nil && $0.target != nil }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)

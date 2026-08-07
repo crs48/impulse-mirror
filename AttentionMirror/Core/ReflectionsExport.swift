@@ -36,8 +36,15 @@ enum ReflectionsExport {
 
     @MainActor
     static func write(ctx: ModelContext) -> URL? {
+        // Same "has words" test as the journal (0066 review fix): an empty
+        // string is not an entry there, a quote in the mirror, or a row here.
+        // Three predicates over one concept had drifted to two answers.
+        // Deliberately NOT filtered to app reaches, unlike the journal and the
+        // digest: this is a DEBUG-only local dump, and its job is to show
+        // everything the store actually holds — including web reflections the
+        // shipping UI can no longer reach.
         let reaches = (try? ctx.fetch(FetchDescriptor<Reach>(
-            predicate: #Predicate { $0.reflection != nil },
+            predicate: #Predicate { $0.reflection != nil && $0.reflection != "" },
             sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
 
         let rows: [Reflection] = reaches.compactMap { r in
