@@ -17,6 +17,9 @@ struct MirrorView: View {
     // on the screen you land on, and offer the way back.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
+    /// Drives the push to this app's journal. State, not a `NavigationLink`, so
+    /// the destination outlives the button that opened it (see the words card).
+    @State private var showingJournal = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the
     /// home banner speaks for that scope, and a mirror claiming to be paused
@@ -325,22 +328,33 @@ struct MirrorView: View {
                 // The qualitative layer: your own sentences, not the tallies. Private
                 // by the same flat rule as everything else: the app lock, when on,
                 // gates this whole screen.
-                // Header and card are both unconditional (0066 review fix, pass
-                // 2). `recentWords` comes from a live @Query, so gating the
-                // NavigationLink on it meant deleting your last entries from
-                // inside the pushed journal tore the link out of this view and
-                // popped the user back here mid-gesture, never showing the empty
-                // state — the mirror is the only door to the journal now, so the
-                // door has to stop moving. Hoisting the card alone was not
-                // enough: `Card` draws a filled, shadowed surface, so a target
-                // with no words rendered an unlabelled slab containing one link.
-                // The label comes with it, and says what an empty card means.
+                //
+                // "See all entries" is hidden with nothing to see (0067, Ananta),
+                // but the push is driven by state rather than by the button's
+                // existence — that distinction is the whole 0066 review fix
+                // (pass 2), rediscovered the hard way. `recentWords` is a live
+                // @Query, so with a plain NavigationLink, deleting your last
+                // entry from inside the pushed journal removed the link that was
+                // presenting it and popped the user back mid-gesture. A
+                // `navigationDestination(isPresented:)` on the container survives
+                // its button disappearing underneath it.
                 SectionLabel(recentWords.isEmpty
                                 ? "Your words for \(target.displayName)"
                                 : "Why you reach for \(target.displayName)",
                              tone: .strong)
                     .padding(.top, Tokens.Space.xl)
                 Card {
+                    if recentWords.isEmpty {
+                        // `Card` draws a filled, shadowed surface, so an empty
+                        // one is an unlabelled slab (0066). It says what it is
+                        // instead, and the button below offers the way out of it.
+                        Text("Nothing yet. What you write will show up here.")
+                            .font(.amBody)
+                            .foregroundStyle(Tokens.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Tokens.Space.m)
+                            .padding(.vertical, 12)
+                    }
                     ForEach(recentWords, id: \.id) { reach in
                         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                             Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
@@ -356,19 +370,17 @@ struct MirrorView: View {
                         .padding(.vertical, 12)
                         CardDivider()
                     }
-                    NavigationLink {
-                        // 0066 — this app's entries, not every app's. The
-                        // mirror is the only door to the journal now.
-                        JournalsListView(target: target)
-                    } label: {
-                        Text("See all entries for \(target.displayName)")
-                            .font(.amBody)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Tokens.Space.m)
-                            .padding(.vertical, 12)
+                    if !recentWords.isEmpty {
+                        Button { showingJournal = true } label: {
+                            Text("See all entries for \(target.displayName)")
+                                .font(.amBody)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Tokens.Space.m)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(.top, 12)   // always sits under its own SectionLabel now
 
@@ -400,6 +412,13 @@ struct MirrorView: View {
         // The ground is set once on `body`, so it covers the lock screen too.
         .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
+        // Unconditional, and deliberately not attached to the button: this is
+        // what lets the journal's own delete empty `recentWords` without the
+        // screen the user is standing on being torn down. 0066 — this app's
+        // entries, not every app's; the mirror is the only door to the journal.
+        .navigationDestination(isPresented: $showingJournal) {
+            JournalsListView(target: target)
+        }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,
             // the banner above owns the state and the way out of it.
