@@ -429,7 +429,7 @@ struct QuickReflectionView: View {
                 // capsule, always enabled — no dimmed/disabled in-between. Tapping
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
-                PrimaryAction("Save reflection") { save() }
+                PrimaryAction("Save Reflection") { save() }
             } else {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps

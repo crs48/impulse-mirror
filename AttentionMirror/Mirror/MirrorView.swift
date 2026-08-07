@@ -384,7 +384,7 @@ struct MirrorView: View {
                 // Same session the toolbar button opened: Surface.manual, which
                 // is journaling and never counted as a reach (the manual rule
                 // in MirrorStats.reaches, 0054).
-                PrimaryAction("Write a reflection", systemImage: "square.and.pencil") {
+                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {
                     ReflectionRouter.shared.begin(targetId: target.id,
                                                   surface: Surface.manual.rawValue)
                 }

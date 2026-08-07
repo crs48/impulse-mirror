@@ -21,6 +21,12 @@ struct ActionStack<Content: View>: View {
 /// `systemImage` is optional and off by default: the action screens name their
 /// action in words alone, and an icon there would be decoration. It exists for
 /// the mirror's button, which took over the compose glyph the toolbar gave up.
+///
+/// **Titles are Title Case** (0067, Ananta), extending 27db71b's navigation-title
+/// rule to this button: "Save Reflection", "Write a Reflection", "Continue to
+/// Reddit". Short articles and prepositions stay lowercase, as they do in the
+/// navigation titles. `SecondaryAction` is deliberately NOT included — the ghost
+/// is a quieter thing and reads as a sentence ("Put it down").
 struct PrimaryAction: View {
     let title: String
     var systemImage: String?
