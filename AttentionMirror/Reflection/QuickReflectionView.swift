@@ -159,6 +159,9 @@ struct QuickReflectionView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(reachHeadline)
                 .font(.amHeadline)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(reachCountToday)))
+                .motion(Motion.response, value: reachCountToday)
                 .tracking(-0.4)
                 .lineSpacing(3)
                 .foregroundStyle(Tokens.textPrimary.opacity(0.75))
@@ -312,6 +315,10 @@ struct QuickReflectionView: View {
             Image(systemName: "mic")
                 // Pinned: the hero glyph inside a fixed 104pt disc.
                 .font(.system(size: 32, weight: .regular))
+                // 0066 — .bounce is the platform's verb for "that registered".
+                // On the Image, not the Button: the effect does not reach
+                // through a wrapping view.
+                .symbolEffect(.bounce, value: isRecording)
                 .foregroundStyle(Tokens.onChip)
                 .frame(width: 104, height: 104)
                 .background(Circle().fill(Tokens.chip))   // flat fill, no shadow

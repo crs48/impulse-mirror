@@ -44,6 +44,27 @@ enum Motion {
     }
 }
 
+/// SF Symbol effects are the platform's shared verb set — `.bounce` confirms,
+/// `.replace` toggles a state, `.variableColor` shows a live signal, `.pulse`
+/// shows something ongoing. Users read them identically in every Apple app,
+/// which makes correct use free nativeness and incorrect use worse than none.
+///
+/// 0066 audited this app for each verb and found exactly **one** honest site:
+/// `.bounce` on the intercept's mic when recording starts. The others have no
+/// home here and were deliberately left unused:
+///
+/// - **`.replace`** needs one `Image` whose symbol name changes at runtime.
+///   There is no such glyph in the app. The paused banner's `zzz` and `play`
+///   are two separate always-present symbols, not a swap; the unviewed-review
+///   dot appears and disappears rather than becoming another symbol; and
+///   `TrackedSitesView`'s `doc.text`/`globe` is fixed when a site is added and
+///   never editable afterwards.
+/// - **`.pulse` and `.variableColor`** would both be decoration here: nothing
+///   in this app is continuously live except the recording waveform, which is
+///   already driven by the real mic level.
+///
+/// If a future screen gains a genuine state-toggling glyph, `.replace` is the
+/// right answer for it. Do not reach for one of these to make a screen livelier.
 extension View {
     /// Implicit animation with the Reduce Motion policy folded in, so no call
     /// site can forget it. Nine hand-written `reduceMotion ? nil :` ternaries

@@ -1065,17 +1065,17 @@ extension View {
 
 ### Phase 4 — the numbers and the glyphs
 
-- [ ] `StatHeadline` gains `value: Int?`, `.monospacedDigit()`,
+- [x] `StatHeadline` gains `value: Int?`, `.monospacedDigit()`,
       `.contentTransition(.numericText(value:))`, `.motion(Motion.response,
       value:)`.
-- [ ] `AppRow.detail` gains the same, keyed to the count.
-- [ ] Update the `StatHeadline` call sites and the intercept's confirmation
+- [x] `AppRow.detail` gains the same, keyed to the count.
+- [x] Update the `StatHeadline` call sites and the intercept's confirmation
       headline.
-- [ ] `.symbolEffect(.bounce, value:)` on the intercept's mic at record start
+- [x] `.symbolEffect(.bounce, value:)` on the intercept's mic at record start
       (on the `Image`, not the `Button`).
-- [ ] `.contentTransition(.symbolEffect(.replace))` where a glyph changes
+- [x] `.contentTransition(.symbolEffect(.replace))` where a glyph changes
       meaning: `PausedBanner`'s zzz ↔ play, the unviewed dot.
-- [ ] Nothing else — resist `.pulse` and `.variableColor`; neither is honest
+- [x] Nothing else — resist `.pulse` and `.variableColor`; neither is honest
       here.
 - [ ] Re-record goldens.
 

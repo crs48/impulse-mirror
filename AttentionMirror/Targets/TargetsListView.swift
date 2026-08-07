@@ -229,7 +229,8 @@ struct TargetsListView: View {
             onInvite: { showPaywall = true },
             onPause: { showPauseSheet = true },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
-                                      count: countLabel(for: $0)) })
+                                      count: countLabel(for: $0),
+                                      countValue: countsByTarget[$0.id] ?? 0) })
     }
 
     private func countLabel(for target: Target) -> String {
@@ -274,6 +275,8 @@ struct HomeScroll: View {
         let id: UUID
         let name: String
         let count: String
+        /// The number inside `count`, for the numeric roll (0066).
+        var countValue: Int?
     }
 
     var pausedUntil: Date?
@@ -282,6 +285,8 @@ struct HomeScroll: View {
     var date: Date = .now
     let greeting: String
     let headline: String
+    /// The figure inside `headline`, so it rolls instead of blinking (0066).
+    var headlineValue: Int?
     /// nil hides the plot (a day with no reaches has no "when" to show).
     var hourly: [Int]?
     var review: StoredReview?
@@ -317,7 +322,7 @@ struct HomeScroll: View {
                     .foregroundStyle(Tokens.textPrimary)
                     .padding(.top, Tokens.Space.xs)
 
-                StatHeadline(headline)
+                StatHeadline(headline, value: headlineValue)
                     .padding(.top, Tokens.Space.l)
 
                 if let hourly {
@@ -344,7 +349,7 @@ struct HomeScroll: View {
                 Card {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: row.id) {
-                            AppRow(name: row.name, detail: row.count)
+                            AppRow(name: row.name, detail: row.count, detailValue: row.countValue)
                         }
                         .buttonStyle(.pressable)
                         if index < rows.count - 1 {

@@ -181,7 +181,7 @@ struct MirrorView: View {
             VStack(alignment: .leading, spacing: 0) {
                 // No header and no label: the sentence says what the number is, in
                 // the same plain voice ("you've reached for Reddit 13 times today").
-                StatHeadline(todayHeadline)
+                StatHeadline(todayHeadline, value: reachesToday)
                     .padding(.top, Tokens.Space.s)
 
                 // Today's reaches for this app as countable dots — the same mark
