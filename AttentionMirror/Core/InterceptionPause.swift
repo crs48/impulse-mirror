@@ -95,9 +95,11 @@ final class PauseState {
 /// Human phrasing for a pause's end — shared by the chat confirmation, the home
 /// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
 enum PausePhrase {
-    /// The one "what pausing does" sentence, shared by the home banner and the
-    /// Settings footer so they can't drift apart. Both facts are load-bearing:
-    /// no interruption, and honest counting (0035). Said in the app's own voice
+    /// The one "what pausing does" sentence, shared by the home paused banner
+    /// and the pause sheet so they can't drift apart. (It used to be in the
+    /// Settings footer too; 0066's copy pass removed that footer, leaving the
+    /// sheet as the second reader.) Both facts are load-bearing: no
+    /// interruption, and honest counting (0035). Said in the app's own voice
     /// rather than the model's ("reaches are counted" was accurate and cold).
     static let stillCountedNote = "While paused, your apps open with no questions asked. Your mirror keeps counting quietly, so your patterns stay honest."
 

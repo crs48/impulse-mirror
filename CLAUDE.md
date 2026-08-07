@@ -43,10 +43,14 @@ Two whole features are **parked**: built, tested, and deliberately unreachable
 in a shipping build. They are NOT dead code, and the no-remnants policy does
 NOT apply to them. Do not delete them in a tidy-up pass.
 
-- **Web / Safari interception.** `project.yml` no longer embeds
-  `AttentionMirrorShare` or `AttentionMirrorWebExt` (the edges are commented
-  out, not removed), the Sites and Safari-setup rows are gone from Settings,
-  and `DeepLinkRouter` no longer handles `?webTarget=`. Everything else stays:
+- **Web / Safari interception, on BOTH platforms.** `project.yml` no longer
+  embeds `AttentionMirrorShare`, `AttentionMirrorWebExt`, or the Mac's
+  `AttentionMirrorWebExtMac` (the edges are commented out, not removed), the
+  Sites and Safari-setup rows are gone from Settings, and `DeepLinkRouter` no
+  longer handles `?webTarget=`. The Mac edge is not optional: that target
+  compiles all of `AttentionMirror/`, so it inherits the router and Settings
+  changes, and embedding its extension anyway shipped an interstitial whose
+  Reflect button opened the app and did nothing. Everything else stays:
   `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
   particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every

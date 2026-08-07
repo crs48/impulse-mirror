@@ -77,9 +77,15 @@ targets:
       # app silently ignores and offer no way to add a site. WebContractTests
       # will NOT catch it — it pins the JS side only. The full list:
       #
-      #   1. these two edges
+      #   1. these two edges, AND the AttentionMirrorWebExtMac edge on the Mac
+      #      target below. The Mac compiles all of AttentionMirror/, so the
+      #      Swift half of the park applies to it whether or not you meant it
+      #      to; leaving its embed alone ships a working interstitial wired to
+      #      a router that ignores it.
       #   2. the `?webTarget=` branch in DeepLinkRouter
-      #   3. the Sites and Safari-setup rows in SettingsView
+      #   3. the Sites and Safari-setup rows in SettingsView (both platforms
+      #      share this file, so this is what leaves macOS with no way to add
+      #      a site either)
       #   4. the target filter in RealWeekDigest, plus the two tests that pin it
       #      (RealWeekDigestTests) — otherwise web reflections stay out of the
       #      weekly review and CI goes red
@@ -345,8 +351,16 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorWebExtMac
-        embed: true
+      # Parked here too (0066, review fix). This edge was left in place on the
+      # theory that the Mac was out of launch scope — but the Mac target
+      # compiles ALL of AttentionMirror/ (see `sources` above), including the
+      # DeepLinkRouter whose `?webTarget=` branch the park deleted and the
+      # SettingsView whose Sites row it removed. Embedding the extension anyway
+      # shipped a macOS Safari interstitial whose Reflect button opened the app
+      # and then did nothing, with no screen left that could add a site. Broken
+      # is worse than absent, so the park is now both platforms.
+      # - target: AttentionMirrorWebExtMac
+      #   embed: true
       # 0052 — the Mac app needs these more than iOS does: a Developer-ID build
       # gets no Xcode Organizer crash reports at all.
       - package: Sentry

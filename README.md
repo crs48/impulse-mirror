@@ -124,7 +124,7 @@ Three pillars, and nothing outside them (doc 0054):
 |---|---|
 | **Interception** | Per-app Shortcuts automations → the audio-first reflection screen; macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt. *(Parked for launch, 0066: the Safari interstitial for tracked sites and the share-sheet "Track in Attention Mirror".)* |
 | **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, written by the AI when a desk key is available and on-device otherwise, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0066) |
-| **Settings** | Tracked apps; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, and review); Diagnostics & Data consent toggles; bug reporting |
+| **Settings** | Add a Mirror; Pause; one flat privacy switch (**Require Face ID to view your reflections**, gating mirrors, journal, and review); Diagnostics & Data consent toggles; a Feedback mailto; bug reporting |
 
 The paid AI review writer is **not** parked: `PaywallView` ships a real
 StoreKit 2 purchase, opened from the home-screen invitation whenever

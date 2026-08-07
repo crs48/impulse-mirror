@@ -147,10 +147,19 @@ is merely deferred:
 
 The Mac app is the *heaviest* web consumer (it additionally hosts a
 Chromium WebSocket bridge, `AttentionMirrorMac/LocalBridgeServer.swift`),
-but its own app interception is independent of web. The Mac app is out of
-launch scope either way; it only matters here because `gen.sh:97-110`
-hard-fails if entitlement templates go missing and CI builds the Mac scheme
-on every PR (`app-ci.yml:180-187`) — the park touches neither.
+but its own app interception is independent of web.
+
+**Corrected in review:** the claim that the Mac was out of scope and "the park
+touches neither" was wrong, and wrong in a way that shipped a broken screen.
+`AttentionMirrorMac` compiles *all* of `AttentionMirror/` (`project.yml`
+`sources`), so the Swift half of the park — the deleted `?webTarget=` branch in
+`DeepLinkRouter`, the removed Sites and Safari-setup rows in `SettingsView` —
+applied to macOS whether or not it was meant to, while the Mac target went on
+embedding `AttentionMirrorWebExtMac`. A Mac user would have got a Safari
+interstitial whose Reflect button activated the app and then did nothing, and
+no screen anywhere to add a site. The Mac embed is now commented out too: the
+park is both platforms. Nothing shares code across platforms without sharing
+its consequences.
 
 ### The corpus (what "don't run the corpus" touches)
 
@@ -436,8 +445,12 @@ Explicitly deferred, each with a named trigger:
   deferred; gets its own exploration.
 - **Corpus client/server removal or revival** — with Chris, when the
   research program's fate is decided.
-- **Mac target pruning** — out of launch scope; untouched keeps `gen.sh`
-  and Mac CI green.
+- **Mac target pruning** — out of launch scope, except for the one edge the
+  review forced: its `AttentionMirrorWebExtMac` embed is commented out, because
+  the Mac shares the app's Swift and could not keep a working web surface once
+  the router and Settings rows went. `MacApp`'s rules publisher and the menu
+  bar's "Copy browser pairing code" are now dormant in the same way the iOS web
+  code is: compiled, reachable by no user. Pruning them is a later pass.
 - **User-facing export's return** — when (if) it comes back, restore the
   privacy.md promise in the same PR.
 
