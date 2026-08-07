@@ -36,16 +36,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Quiet on purpose (copy pass, 2026-08-07): rows carry their own
+                // names, so the section headers said nothing the rows did not.
+                // Each footer that survives is load-bearing: a fact you cannot
+                // learn from the row itself.
                 Section {
                     // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
                     NavigationLink {
                         TrackedAppsView()
                     } label: { Label("Apps", systemImage: "square.grid.2x2") }
-                } header: {
-                    Text("Mirrors")
                 } footer: {
-                    Text("A mirror asks why you are reaching, then shows you the pattern. Removing one keeps its history.")
+                    Text("Removing an app keeps its history.")
                 }
 
                 // 0035 — pause interceptions globally; same presets as the home toolbar.
@@ -61,8 +63,6 @@ struct SettingsView: View {
                             PauseOptionsSheet { pause.pause($0) }
                         }
                     }
-                } header: {
-                    Text("Pause")
                 } footer: {
                     Text(PausePhrase.stillCountedNote)
                 }
@@ -108,10 +108,14 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
-                } header: {
-                    Text("Privacy")
                 } footer: {
-                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, and weekly review behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on, and you can turn them off there. When the AI writes your weekly review, that week's reasons go to the AI provider.")
+                    // The middle sentence is the app's ONLY in-app disclosure of
+                    // the AI-review send (the consent-gate question is still open
+                    // with Chris). It does not leave this footer without a new
+                    // home. The old lock-scope and crash/usage sentences moved
+                    // out: the lock teaches its scope on first use, and the
+                    // toggles explain themselves inside Diagnostics & Data.
+                    Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider. The rest of what the app sends, and what it never sends, is in Diagnostics & Data.")
                 }
 
                 Section {
