@@ -336,7 +336,7 @@ struct HomeScroll: View {
                         .font(.amLabel)
                         .foregroundStyle(Tokens.textSecondary)
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Pause Attention Mirror")
+                        .accessibilityLabel("Pause Reflections")
                 }
                 .padding(.top, Tokens.Space.xl)
 

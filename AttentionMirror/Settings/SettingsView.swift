@@ -36,10 +36,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                // Quiet on purpose (copy pass, 2026-08-07): rows carry their own
-                // names, so the section headers said nothing the rows did not.
-                // Each footer that survives is load-bearing: a fact you cannot
-                // learn from the row itself.
+                // Two groups, two headers (Ananta, 2026-08-07): what your
+                // mirrors do, and who can see them. The only footer left is the
+                // pause note, which teaches something its row cannot.
                 Section {
                     // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
@@ -48,21 +47,22 @@ struct SettingsView: View {
                     NavigationLink {
                         TrackedAppsView()
                     } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
-                }
 
-                // 0035 — pause interceptions globally; same presets as the home toolbar.
-                Section {
+                    // 0035 — pause interceptions globally; same presets as the
+                    // home toolbar.
                     if let until = pause.until {
                         Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
                         Button("Resume reflections") { pause.resume() }
                     } else {
                         Button {
                             showPauseSheet = true
-                        } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
+                        } label: { Label("Pause Reflections", systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
                             PauseOptionsSheet { pause.pause($0) }
                         }
                     }
+                } header: {
+                    Text("Mirrors")
                 } footer: {
                     Text(PausePhrase.stillCountedNote)
                 }
@@ -113,11 +113,29 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
+                } header: {
+                    Text("Privacy")
                 }
                 // No footer (Ananta, 2026-08-07): the data-flow disclosure moved
                 // to the top of DiagnosticsView, which is the screen it is
                 // about. The toggle above now names its own scope, so nothing
                 // here is left unexplained.
+
+                // A plain mailto (Ananta, 2026-08-07). Deliberately not the
+                // "Report a problem" flow in Diagnostics & Data: that one
+                // prefills a public GitHub issue for bugs. This is a private
+                // line for anything else, and it sends only what the user
+                // types. `Link` rather than a Button so a device with no mail
+                // client simply does nothing instead of appearing broken.
+                Section {
+                    Link(destination: URL(string: "mailto:hello@attentionmirror.app")!) {
+                        Label("hello@attentionmirror.app", systemImage: "envelope")
+                    }
+                } header: {
+                    Text("Feedback")
+                } footer: {
+                    Text("Tell us what is working and what is not. We read everything.")
+                }
 
                 Section {
                     Text("Attention Mirror · prototype v0")

@@ -34,7 +34,9 @@ struct PauseOptionsSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack {
-                Text("Pause Attention Mirror")
+                // "Reflections", not "Attention Mirror": pausing stops the
+                // question, never the counting (2026-08-07).
+                Text("Pause Reflections")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                 HStack {
                     Spacer()
