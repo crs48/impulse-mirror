@@ -32,7 +32,7 @@ No amount of animation fixes that frame. Animating a stock blue button on a
 custom paper ground makes the mismatch *more* legible, not less. So the work
 splits, and the order matters:
 
-1. **Consistency** — one button vocabulary, one typeface, one accent decision,
+1. **Consistency** — one button vocabulary, one typeface, no stray accent,
    no stock control ever standing next to a designed one. This is the bulk of
    the "basement hack" feeling and it involves almost no new code, only
    deletion and substitution.
@@ -58,7 +58,7 @@ inconsistency.**
 | --- | --- | --- |
 | Two primary-button vocabularies | 10 `.borderedProminent` / `.bordered` sites, including the first-run empty state, both lock screens, and the setup flow | Route every one through `PrimaryAction` / `SecondaryAction` |
 | Two typefaces | 90 non-token `.font()` sites; **22 in shipping screens render SF Pro beside the app's SF Rounded** | Extend the `.am*` scale by 2-3 styles, then sweep |
-| Undecided accent | 9 `Color.accentColor` sites = system blue, while the intercept explicitly sets `.tint(Tokens.textPrimary)` with the comment "no accent" | Decide it (0060 flagged this as blocking and it was never resolved) |
+| Undecided accent | 9 `Color.accentColor` sites = system blue, while the intercept explicitly sets `.tint(Tokens.textPrimary)` with the comment "no accent" | **Decided:** no accent hue at all. Ink for emphasis, sand for the one standing alert. |
 | Stock empty/lock states | 7 `ContentUnavailableView` | One `EmptyState` design-system component |
 | Spinners | 2 | Replace the transcription spinner with progressive text |
 
@@ -418,12 +418,34 @@ wrong shape to copy into a design system.
 | Option | What it means | Verdict |
 | --- | --- | --- |
 | **B1. Ink is the accent** | `Tokens.textPrimary` everywhere `.accentColor` is used today; the app is fully grayscale outside the wrapped costume | Most consistent with the intercept's stated policy; but the paused banner needs to read as *loud*, and ink cannot do loud |
-| **B2. Ink by default, plus one named `Tokens.notice`** (recommended) | A warm amber that belongs to the paper/sand family carries the two genuinely-alerting affordances (the paused banner, the unviewed dot); everything else goes ink | Keeps the grayscale discipline while letting the two things that must shout, shout. One new token. |
-| **B3. Keep system blue** | Zero work | Blue is the hue that fights a warm palette hardest, and it is the reason the app currently reads as two apps |
+| **B2. A new warm hue** | An amber in the paper/sand family carries the alerting affordances | Rejected on identity grounds: amber is Claude's, and the point is to look like ourselves |
+| **B3. Sand carries it** (**DECIDED**, Ananta, 2026-08-07) | `Tokens.chip` (`#ECE5D8`) fills the paused banner in both appearances, exactly as it fills the mic disc; ink carries every other emphasis | No new colour anywhere in the app. Sand is already the "lit object" token and already ships an on-colour (`onChip`). |
+| **B4. Keep system blue** | Zero work | Blue is the hue that fights a warm palette hardest, and it is the reason the app currently reads as two apps |
 
-**B2**, flagged as needing Ananta's call — this is a visual-identity decision,
-not an engineering one, and the exact hue should come from whoever set the
-night palette's "keep the warm cast" rule.
+**B3, with one measured caveat recorded rather than argued.** Sand against the
+light ground (`paper50` `#FBFAF7`) is a **1.2:1** luminance contrast — the
+banner is a soft presence by day rather than a loud one. Against the night
+ground it is **14.4:1** and unmissable. Ananta reviewed both renderings and
+chose sand as-is on the strength of how it looks; deepening the daytime value
+later is a one-line change to a single token, which is why "try it and see" is
+a cheap bet here.
+
+Two consequences follow and are not optional:
+
+- **A hairline gives sand its edge back without touching the fill.** A 1px
+  `Tokens.divider` border on the banner defines the shape in daylight while the
+  colour stays exactly `#ECE5D8`. This is the cheapest way to buy back the
+  contrast the measurement gives up.
+- **The unviewed-review dot cannot be sand.** At 9pt a 1.2:1 mark is not a
+  quiet signal, it is an absent one, and the dot's entire job is to be noticed.
+  It takes `Tokens.textPrimary` (ink by day, bone by night). The rule that
+  falls out is worth keeping: **sand for large filled areas, ink for small
+  marks.**
+
+If the daytime banner turns out to read as too quiet on device, the fix is
+`sand400 = #D2C098` for the light side only, keeping `#ECE5D8` at night. That
+value is measured at 1.7:1 against the ground with 9.4:1 for ink text on it,
+so it is known-good and pre-approved as the fallback.
 
 ### C. Where the motion tokens live
 
@@ -465,7 +487,7 @@ flowchart TD
     subgraph T0["Tier 0 — Consistency (prerequisite)"]
         C1["One button vocabulary<br/>10 stock sites → PrimaryAction / SecondaryAction"]
         C2["One typeface<br/>+2 type tokens, sweep 22 shipping sites"]
-        C3["Accent decided<br/>ink + one named notice token"]
+        C3["No accent hue<br/>ink for emphasis, sand for the alert"]
         C4["EmptyState component<br/>replaces stock ContentUnavailableView on canvas"]
         C5["Kill the spinners<br/>transcription becomes progressive"]
     end
@@ -722,19 +744,28 @@ and the first-run frame becomes:
  enum Tokens {
 +    // MARK: Emphasis (0066)
 +    //
-+    // The accent question 0060 called blocking, answered. Ink carries every
-+    // ordinary emphasis: the app is grayscale outside the wrapped costume, and
-+    // `Color.accentColor` (system blue with no asset override) was the single
-+    // loudest thing fighting the warm palette, in nine places.
++    // The accent question 0060 called blocking, answered (Ananta, 2026-08-07):
++    // there is no accent hue. `Color.accentColor` — system blue with no asset
++    // override — was the loudest thing fighting the warm palette, in nine
++    // places, and nothing new replaces it. Ink carries ordinary emphasis; sand
++    // carries the one standing alert.
 +    //
-+    // `notice` is the deliberate exception, for the two affordances that must
-+    // genuinely shout: the paused banner (a forgotten pause silently disables
-+    // the whole product) and the unviewed-review dot. Warm, so it belongs to
-+    // the paper-and-sand family rather than arriving from the system.
-+    static let emphasis = Color(light: ink900, dark: bone100)
-+    static let notice   = Color(light: amber600, dark: amber400)
-+    static let noticeFill = Color(light: amber600, dark: amber400,
-+                                  lightOpacity: 0.12, darkOpacity: 0.16)
++    // `noticeFill` is deliberately just `chip`. The paused banner is the same
++    // kind of object as the mic disc — a lit sand shape on the ground, dark ink
++    // on top — so it takes the same token and the same `onChip` rule, and it
++    // does not darken at night for the same reason nothing else sand does.
++    //
++    // Measured: sand on `paper50` is 1.2:1, so by day this reads as a soft
++    // presence rather than a shout, and the hairline below is what gives the
++    // shape its edge. On `night900` it is 14.4:1. If the daytime side proves
++    // too quiet on device, the pre-approved fallback is a `sand400` (#D2C098,
++    // 1.7:1 on the ground, 9.4:1 for ink on it) for the LIGHT side only.
++    static let emphasis   = Color(light: ink900, dark: bone100)
++    static let noticeFill = chip
++    static let onNotice   = onChip
++    /// The banner's edge. Sand alone is 1.2:1 against the light ground; this
++    /// buys the shape back without touching the fill.
++    static let noticeEdge = divider
  }
 ```
 
@@ -934,10 +965,12 @@ extension View {
   button or a non-rounded font changes. Mitigation: re-record once at the end of
   phase 2 and once at the end of phase 4, and review both diffs by eye rather
   than accepting them blind.
-- **The accent hue is a decision I should not make.** B2 proposes ink plus one
-  warm `notice`, but the actual value belongs to whoever wrote the night
-  palette's "every dark value keeps the warm cast, never a pure black" rule.
-  **Open, and blocking phase 2.**
+- **The daytime sand banner may read as too quiet on device.** Decided with the
+  measurement on the table (1.2:1 against the light ground); the hairline and
+  the pre-approved `sand400` are the two levers if it does. **The item in this
+  document most likely to need a second look after the first device build** —
+  and check it in daylight rather than the Simulator, since a bright screen in
+  a dim room flatters exactly this kind of low contrast.
 - **`ContentUnavailableView` is not wrong everywhere.** 0060 phase 4 decided
   utility `Form`/`List` screens *should* look like system screens. `EmptyState`
   replaces it on canvas screens only. Getting this boundary wrong in either
@@ -1000,10 +1033,13 @@ extension View {
       `ReflectionContainer`, `AppSetupView`).
 - [ ] Leave `ModelLabView` and `DiagnosticsView` alone, and say so in a comment
       so the omission reads as a decision.
-- [ ] **Get the accent decision from Ananta**, then add `Tokens.emphasis` /
-      `Tokens.notice` / `Tokens.noticeFill`.
-- [ ] Replace all 9 `Color.accentColor` uses; `PausedBanner` and the
-      unviewed-review dot take `notice`, everything else takes `emphasis`.
+- [ ] Add `Tokens.emphasis`, `noticeFill` (= `chip`), `onNotice` (= `onChip`),
+      `noticeEdge` (= `divider`). No new colour value enters the file.
+- [ ] `PausedBanner`: sand fill in both appearances, dark ink content per the
+      `onChip` rule, plus the 1px hairline that gives it an edge by day.
+- [ ] The unviewed-review dot takes `Tokens.textPrimary`, NOT sand: at 9pt a
+      1.2:1 mark is invisible, and being noticed is the dot's whole job.
+- [ ] Replace the remaining `Color.accentColor` uses with `emphasis`.
 - [ ] Re-record `ComponentSnapshotTests` goldens, both appearances; review the
       diff by eye.
 
