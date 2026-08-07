@@ -13,6 +13,12 @@ import Foundation
 ///     continued" stays one reach, not a new paused one.
 ///  2. **Pause** — otherwise, a paused fire is silent but still a reach
 ///     (`intercepted == false`), so a screen-share stays clean and honest.
+///     Two scopes arm this same condition: the global pause (0035) and this
+///     app's own pause (0067). They are disjunctive and never write each
+///     other's state — an app is silent iff it is globally paused OR
+///     app-paused, and each resume affordance clears only the scope it names.
+///     The two checks are indistinguishable in outcome, so their order inside
+///     this rule is prose, not policy.
 ///  3. Otherwise, present the reflection (an interception).
 ///
 /// **A paused fire deliberately does NOT arm the cooldown window** (Ananta, 0054
@@ -30,7 +36,12 @@ enum InterceptionGate {
     /// firing*, not a stored field (0045).
     enum Reason: Equatable {
         case cooldown   // inside the window a prior reach left → the same reach's echo
-        case paused     // globally paused → a silent reach, no interception shown
+        /// Paused → a silent reach, no interception shown. One case for both
+        /// scopes (global and per-app, 0067): `SilentOpen` behaves identically
+        /// for each, and a scope split would ripple through every seam's switch
+        /// for no behavioural difference. It can become an associated value if
+        /// a reader ever needs to tell them apart.
+        case paused
     }
 
     enum Decision: Equatable {
@@ -42,6 +53,7 @@ enum InterceptionGate {
     static func decide(targetId: UUID) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
+        if TargetPause.isPaused(targetId) { return .silent(.paused) }
         return .present
     }
 }

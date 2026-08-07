@@ -9,9 +9,22 @@ import SwiftData
 /// sizing — is the doc's on-device validation list.)
 final class PauseTests: XCTestCase {
 
+    /// Per-app pause keys touched by a test, cleared in tearDown — this suite
+    /// shares the app's real UserDefaults.
+    private var pausedApps: [UUID] = []
+
+    /// A fresh target id whose per-app pause is cleaned up automatically.
+    private func appId() -> UUID {
+        let id = UUID()
+        pausedApps.append(id)
+        return id
+    }
+
     override func tearDown() {
         // Shares the app's real UserDefaults; leave it unarmed.
         InterceptionPause.resume()
+        pausedApps.forEach { TargetPause.forget($0) }
+        pausedApps = []
         super.tearDown()
     }
 
@@ -127,6 +140,139 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(RetriggerGuard.shouldReflect(id))
     }
 
+    // MARK: - TargetPause — the same mechanism, one app wide (0064)
+
+    func testAppPauseIsActiveUntilItsEndDateAndNotAfter() {
+        let id = appId()
+        let now = Date()
+        TargetPause.pause(id, until: now.addingTimeInterval(60))
+
+        XCTAssertTrue(TargetPause.isPaused(id, now: now))
+        XCTAssertFalse(TargetPause.isPaused(id, now: now.addingTimeInterval(61)),
+                       "expiry is a pure date comparison, exactly as the global pause")
+        XCTAssertNil(TargetPause.until(id, now: now.addingTimeInterval(61)))
+    }
+
+    /// An end date already in the past is expired, never "paused forever" — the
+    /// same fail-open posture `StampWindow` takes for a clock that moved.
+    func testAnAppPauseEndingInThePastReadsAsExpired() {
+        let id = appId()
+        TargetPause.pause(id, until: Date().addingTimeInterval(-60))
+        XCTAssertFalse(TargetPause.isPaused(id))
+    }
+
+    func testAppPauseIsScopedToItsOwnApp() {
+        let paused = appId(), other = appId()
+        TargetPause.pause(paused, until: Date().addingTimeInterval(600))
+
+        XCTAssertTrue(TargetPause.isPaused(paused))
+        XCTAssertFalse(TargetPause.isPaused(other), "one app's pause is not another's")
+    }
+
+    func testIndefiniteAppPauseRoundTripsDistantFuture() {
+        let id = appId()
+        TargetPause.pause(id, until: .distantFuture)
+        XCTAssertEqual(TargetPause.until(id), .distantFuture)
+        XCTAssertEqual(PausePhrase.describe(TargetPause.until(id)!), "until you unpause")
+    }
+
+    func testResumingAnAppClearsItsPause() {
+        let id = appId()
+        TargetPause.pause(id, until: Date().addingTimeInterval(600))
+        TargetPause.resume(id)
+        XCTAssertFalse(TargetPause.isPaused(id))
+        XCTAssertNil(TargetPause.until(id))
+    }
+
+    /// Untracking an app clears its pause with the rest of its residue, so a
+    /// re-tracked app never resurrects a stale one.
+    func testPruneResidueClearsAnAppPause() {
+        let id = appId()
+        TargetPause.pause(id, until: .distantFuture)
+        Target.pruneResidue(for: id)
+        XCTAssertFalse(TargetPause.isPaused(id))
+    }
+
+    // MARK: - The gate with two pause scopes (0064)
+
+    func testGateSilencesAPausedAppAndOnlyThatApp() {
+        let paused = appId(), other = appId()
+        RetriggerGuard.stamp(paused, at: .distantPast)
+        RetriggerGuard.stamp(other, at: .distantPast)
+        RetriggerGuard.stampAny(at: .distantPast)
+        TargetPause.pause(paused, until: Date().addingTimeInterval(600))
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: paused), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present,
+                       "the whole point: the other mirrors keep asking")
+    }
+
+    func testGateCooldownPreemptsAnAppPause() {
+        // Rule 1 still wins: an echo of a prior interception is that same reach,
+        // whatever pause was armed since.
+        let id = appId()
+        RetriggerGuard.stamp(id)
+        defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
+        TargetPause.pause(id, until: Date().addingTimeInterval(600))
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+    }
+
+    // The all-apps blind spot this feature had to accept — a paused app still
+    // raising the ask sheet — died with the all-apps action itself (0064's
+    // retirement). `decideAnyApp` is gone, so the test that guarded the trade
+    // is gone with it: every remaining seam knows its target.
+
+    /// A paused fire arms no cooldown window (0055's rule, inherited): the gate
+    /// is a pure decision, so a run of opens while paused records a reach each.
+    func testAnAppPausedDecisionArmsNoCooldown() {
+        let id = appId()
+        RetriggerGuard.stamp(id, at: .distantPast)
+        TargetPause.pause(id, until: Date().addingTimeInterval(600))
+
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.paused))
+        XCTAssertTrue(RetriggerGuard.shouldReflect(id),
+                      "deciding must not stamp — the window belongs to an interception")
+    }
+
+    // MARK: - The two scopes are disjunctive and never write each other
+
+    /// The truth table from 0064: silent iff globally paused OR app-paused.
+    func testScopeTruthTable() {
+        let app = appId(), other = appId()
+        for id in [app, other] { RetriggerGuard.stamp(id, at: .distantPast) }
+        let soon = Date().addingTimeInterval(600)
+
+        // neither
+        XCTAssertEqual(InterceptionGate.decide(targetId: app), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present)
+
+        // global only — every mirror is silent
+        InterceptionPause.pause(until: soon)
+        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: other), .silent(.paused))
+
+        // both — indistinguishable at the seam
+        TargetPause.pause(app, until: soon)
+        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused))
+
+        // app only — the global resume leaves this app's pause standing
+        InterceptionPause.resume()
+        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused),
+                       "resuming everything must not silently promise this app back")
+        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present)
+    }
+
+    func testArmingOneScopeNeverWritesTheOther() {
+        let id = appId()
+        TargetPause.pause(id, until: Date().addingTimeInterval(600))
+        XCTAssertFalse(InterceptionPause.isPaused(), "an app pause is not a global one")
+
+        TargetPause.resume(id)
+        InterceptionPause.pause(until: Date().addingTimeInterval(600))
+        XCTAssertFalse(TargetPause.isPaused(id), "a global pause is not written per app")
+    }
+
     // MARK: - PausePhrase (copy: no em dashes, sensible day boundaries)
 
     func testPhraseForIndefinitePause() {
@@ -148,6 +294,64 @@ final class PauseTests: XCTestCase {
         let phrase = PausePhrase.describe(end, now: now, calendar: cal)
         XCTAssertTrue(phrase.hasPrefix("until "), "got: \(phrase)")
         XCTAssertFalse(phrase.contains("tomorrow"))
+    }
+
+    // MARK: - Copy: every pause surface promises the counting continues (0067)
+
+    /// Pause silences the interception interface, never the tracking. Both
+    /// scopes have to make that promise (0067 gave the note a per-app variant;
+    /// before that it was one string, after the sheet forked its own copy once
+    /// and 0066 pulled it back). Neither may quietly drop half of it.
+    func testThePauseNoteSaysTheCountingContinues() {
+        for copy in [PausePhrase.stillCountedNote().lowercased(),
+                     PausePhrase.stillCountedNote(app: "Reddit").lowercased()] {
+            XCTAssertTrue(copy.contains("count"),
+                          "pause copy must say the counting continues: \(copy)")
+            XCTAssertTrue(copy.contains("without prompting for reflection"),
+                          "and that the asking stops, naming what was asked: \(copy)")
+        }
+    }
+
+    /// The per-app note speaks about the app, not "your apps" — a drawer titled
+    /// "Pause Reddit Reflections" explaining what happens to apps in general
+    /// read as boilerplate under a specific heading.
+    func testThePerAppNoteNamesTheApp() {
+        let copy = PausePhrase.stillCountedNote(app: "Reddit")
+        XCTAssertTrue(copy.contains("Reddit"), "got: \(copy)")
+        XCTAssertFalse(copy.lowercased().contains("apps open"),
+                       "the per-app note must not fall back to the general subject: \(copy)")
+    }
+
+    /// The scope resolver both surfaces go through, so a new caller can't pick
+    /// the wrong title for its scope.
+    func testSheetTitleFollowsItsScope() {
+        XCTAssertEqual(PausePhrase.sheetTitle(app: nil), PausePhrase.globalSheetTitle)
+        XCTAssertEqual(PausePhrase.sheetTitle(app: "Reddit"), "Pause Reddit Reflections")
+    }
+
+    func testPerAppCopyNamesTheApp() {
+        XCTAssertEqual(PausePhrase.appSheetTitle("Instagram"), "Pause Instagram Reflections")
+        XCTAssertEqual(PausePhrase.pauseAppMenuItem("Instagram"), "Pause Instagram…")
+        XCTAssertEqual(PausePhrase.globalSheetTitle, "Pause Reflections",
+                       "the global scope names the thing paused, not the app")
+    }
+
+    /// A paused row says the one word (0067). The count used to ride along so
+    /// "still counted" was visible without opening anything; Ananta cut it,
+    /// leaving the promise to the pause sheet and the banner.
+    func testPausedRowSaysOnlyPaused() {
+        XCTAssertEqual(PausePhrase.pausedRowDetail, "Paused")
+    }
+
+    /// No em dashes in user-facing copy (the repo's standing rule).
+    func testPauseCopyAvoidsEmDashes() {
+        for copy in [PausePhrase.stillCountedNote(),
+                     PausePhrase.stillCountedNote(app: "Maps"),
+                     PausePhrase.globalSheetTitle,
+                     PausePhrase.appSheetTitle("Maps"),
+                     PausePhrase.pauseAppMenuItem("Maps")] {
+            XCTAssertFalse(copy.contains("\u{2014}"), "em dash in: \(copy)")
+        }
     }
 
     // 0059 — `testSelfOpenIsOneShot` sat here, guarding the one-shot window that the

@@ -6,6 +6,10 @@ import SwiftUI
 /// automatic (auto-resume on app-open would kill an active screen-share pause).
 struct PausedBanner: View {
     let until: Date
+    /// The app this banner speaks for, or nil for the global pause — the same
+    /// scope the pause drawer takes, so the two surfaces say the same sentence
+    /// about the same subject (0067).
+    var app: String? = nil
     var onResume: () -> Void
 
     var body: some View {
@@ -13,7 +17,7 @@ struct PausedBanner: View {
             Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .foregroundStyle(Color.accentColor)
-            Text(PausePhrase.stillCountedNote)
+            Text(PausePhrase.stillCountedNote(app: app))
                 .font(.system(.footnote, design: .rounded))
                 .foregroundStyle(.secondary)
             Button { onResume() } label: {

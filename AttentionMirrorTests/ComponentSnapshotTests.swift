@@ -172,6 +172,44 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// 0064 — one app paused, the rest still asking. The paused row trades its
+    /// count for the single word "Paused" (0067); the still-counting promise
+    /// moved to the pause sheet and the banner.
+    func testHomeWithOneAppPaused() throws {
+        try snapshot("home-app-paused", width: 390, height: 700) {
+            HomeScroll(date: Self.pinnedDate,
+                       greeting: "Good evening.",
+                       headline: "You reached for your apps 23 times today",
+                       hourly: Self.homeHistogram,
+                       rows: Self.pausedAppRows).content
+        }
+    }
+
+    /// The composition that has to stay legible (0064): the global banner AND a
+    /// per-app label at once. The row keeps its own state under the banner, so
+    /// "Resume reflections" never silently promises this app back.
+    func testHomePausedGloballyAndPerApp() throws {
+        try snapshot("home-paused-both", width: 390, height: 700) {
+            HomeScroll(pausedUntil: .distantFuture,
+                       date: Self.pinnedDate,
+                       greeting: "Good evening.",
+                       headline: "You reached for your apps 23 times today",
+                       hourly: Self.homeHistogram,
+                       rows: Self.pausedAppRows).content
+        }
+    }
+
+    /// `homeRows` with Instagram paused indefinitely — `.distantFuture` keeps the
+    /// wording independent of the wall clock.
+    private static var pausedAppRows: [HomeScroll.Row] {
+        homeRows.map { (row: HomeScroll.Row) -> HomeScroll.Row in
+            guard row.name == "Instagram" else { return row }
+            var paused = row
+            paused.pausedUntil = .distantFuture
+            return paused
+        }
+    }
+
     // MARK: - The add screen's states (0061)
 
     /// `TrackedAppsView` needs SwiftData, so these pin the pieces it composes
