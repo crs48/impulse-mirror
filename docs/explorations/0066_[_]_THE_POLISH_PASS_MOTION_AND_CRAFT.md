@@ -1,6 +1,21 @@
 # The Polish Pass: Motion And Craft
 
-> **Status:** exploration, unimplemented.
+> **Status:** phases 1-5 implemented (2026-08-07); phases 6-7 deferred, so the
+> filename box stays `[_]`.
+>
+> **What shipped:** the whole of Tier 0 (one button vocabulary, one typeface,
+> the sand decision, `EmptyState`, both spinners), the whole motion floor
+> (`Motion.swift`, press response, real Reduce Motion, declarative haptics), the
+> numeric rolls, the one honest symbol effect, and the content-appear on the dot
+> plot and both mirror charts.
+>
+> **What did not, and why:** phase 6's moments and phase 7's glass. Phase 6
+> carries a structural risk the doc flags — the home→mirror zoom holds both
+> views on screen longer than a push, and the home already dodges a parent/child
+> `@Query` hang by fetching by hand — which wants a device spike before it is
+> built on. Phase 7 was always conditional. The eleven unchecked validation
+> items are the ones that need a device in a hand; the eight checked ones were
+> provable from the suite.
 > **Ask:** "I want the app to feel fresher, faster, spiffier." Clarified:
 > *"modern and fast and thoughtful, kind of like Claude. Not necessarily
 > confetti. Just a polished app rather than a basement hack."*
