@@ -2,21 +2,29 @@ import Foundation
 import SwiftData
 
 /// A target app the user wants to reflect on before opening.
+///
+/// Every stored property is optional or defaulted, and `id` carries no
+/// uniqueness constraint — the CloudKit admission requirements, adopted in
+/// SchemaV3 (0065) ahead of any sync. The defaults belong to the schema, not
+/// to callers: `init` still sets each one, so no row is written with a
+/// placeholder. `id` in particular is minted once here and **never reused or
+/// recycled** — Shortcuts automations pin it (`TargetAppEntity`), so a target's
+/// UUID is a permanent public identifier.
 @Model
 final class Target {
-    @Attribute(.unique) var id: UUID
-    var displayName: String
-    var urlScheme: String          // e.g. "instagram://"
-    var sfSymbol: String
+    var id: UUID = UUID()
+    var displayName: String = ""
+    var urlScheme: String = ""     // e.g. "instagram://"
+    var sfSymbol: String = "app.dashed"
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
     /// entitlement desk (0043/0044) is real, tested, and parked, and this is
     /// the per-target half of that future gate. Not read by anything yet.
-    var isPro: Bool
+    var isPro: Bool = false
     /// Soft on/off for the tracked set (0016). Untracking hides the app from the
     /// picker + active stats but KEEPS the row and its reaches, so history is never
     /// lost and tracking can be turned back on. Defaulted so existing stores migrate.
     var isTracked: Bool = true
-    var sortOrder: Int
+    var sortOrder: Int = 0
     /// When tracking started (restored 0054: "we need to know when we started
     /// tracking an app" — Ananta). Survives untrack/re-track. Renamed from
     /// `createdAt` so pipelines and analysis read it unambiguously; the

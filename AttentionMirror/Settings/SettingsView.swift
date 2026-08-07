@@ -1,15 +1,19 @@
 import SwiftUI
 
-/// Settings hub: the tracked-apps screen, journal entries, and help
-/// (replay the intro).
+/// Settings hub: the tracked-apps screen, the pause, and privacy.
+///
+/// Launch scope (0066) trimmed it to those: the Sites and Safari-extension rows
+/// went with the web park, and the Journal section went so that each mirror is
+/// the only door to its own entries.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
 
-    // The export lives here rather than on the home screen: it is a rare,
-    // deliberate act, and the Privacy footer already described it as one of the
-    // things the app lock covers.
+    // Drives the export share sheet, which lives in the Developer section
+    // (0066): users get no bulk export and privacy.md no longer promises one.
+    #if DEBUG
     @State private var exportItem: ExportItem?
+    #endif
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
@@ -18,49 +22,55 @@ struct SettingsView: View {
     // flipping otherwise queues a Face ID prompt per flip.
     @State private var disarmInFlight = false
 
+    #if DEBUG
+    // Read back what the "Stamp Git Branch (Debug)" build phase wrote. A build
+    // made outside a checkout (or with the phase missing) reads "unstamped".
+    private static var gitStamp: String {
+        let info = Bundle.main.infoDictionary
+        guard let branch = info?["GitBranch"] as? String else { return "unstamped" }
+        let hash = info?["GitHash"] as? String ?? "?"
+        return "\(branch) @ \(hash)"
+    }
+    #endif
+
     var body: some View {
         NavigationStack {
             Form {
+                // Two groups, two headers (Ananta, 2026-08-07): what your
+                // mirrors do, and who can see them. No footers anywhere on this
+                // screen any more: each explanation now lives on the screen its
+                // row opens, so the hub is a list of doors.
                 Section {
+                    // Launch scope (0066): the Sites and Safari-extension rows
+                    // are gone with the web park. Apps are the whole surface.
+                    // No footer: "keeps your history" is said where removal
+                    // actually happens (AppSetupView's remove button).
                     NavigationLink {
                         TrackedAppsView()
-                    } label: { Label("Apps", systemImage: "square.grid.2x2") }
-                    NavigationLink {
-                        TrackedSitesView()
-                    } label: { Label("Sites", systemImage: "globe") }
-                    NavigationLink {
-                        SafariSetupView()
-                    } label: { Label("Safari extension setup", systemImage: "puzzlepiece.extension") }
-                } header: {
-                    Text("Mirrors")
-                } footer: {
-                    Text("A mirror asks why you are reaching, then shows you the pattern. Removing one keeps its history.")
-                }
+                    } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
 
-                // 0035 — pause interceptions globally; same presets as the home toolbar.
-                Section {
+                    // 0035 — pause interceptions globally; same presets as the
+                    // home toolbar.
                     if let until = pause.until {
                         Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
                         Button("Resume reflections") { pause.resume() }
                     } else {
                         Button {
                             showPauseSheet = true
-                        } label: { Label(PausePhrase.globalSheetTitle, systemImage: "zzz") }
+                        // The entry point keeps the app's name; the sheet it
+                        // opens is titled "Pause Reflections" and carries the
+                        // what-it-does sentence, so this row does not repeat it.
+                        } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
                             PauseOptionsSheet { pause.pause($0) }
                         }
                     }
                 } header: {
-                    Text("Pause")
-                } footer: {
-                    Text(PausePhrase.stillCountedNote)
+                    Text("Mirrors")
                 }
 
-                Section("Journal") {
-                    NavigationLink {
-                        JournalsListView()
-                    } label: { Label("Your journal entries", systemImage: "text.book.closed") }
-                }
+                // 0066 — no Journal section: a mirror shows its own entries,
+                // and that is the only way in.
 
                 // 0052 — the consent screen. Named to match privacy.md, which
                 // now points users here by name. 0054 — the flat app lock:
@@ -91,7 +101,12 @@ struct SettingsView: View {
                                 }
                             }
                         })) {
-                        Label("Lock with \(BiometricLock.uiName)", systemImage: "faceid")
+                        // Says what it locks (Ananta, 2026-08-07): the lock
+                        // covers the surfaces that SHOW your words and patterns
+                        // (mirrors, journal, weekly review), never the app or
+                        // the reflection prompt itself. "Lock with Face ID"
+                        // read as locking everything.
+                        Label("Require \(BiometricLock.uiName) to view your reflections", systemImage: "faceid")
                     }
                     // A device that cannot authenticate cannot arm the lock —
                     // authenticate() fails open there, which would make the
@@ -100,9 +115,59 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
+                } header: {
+                    Text("Privacy")
+                }
+                // No footer (Ananta, 2026-08-07): the data-flow disclosure moved
+                // to the top of DiagnosticsView, which is the screen it is
+                // about. The toggle above now names its own scope, so nothing
+                // here is left unexplained.
+
+                // A plain mailto (Ananta, 2026-08-07). Deliberately not the
+                // "Report a problem" flow in Diagnostics & Data: that one
+                // prefills a public GitHub issue for bugs. This is a private
+                // line for anything else, and it sends only what the user
+                // types. `Link` rather than a Button so a device with no mail
+                // client simply does nothing instead of appearing broken.
+                Section {
+                    Link(destination: URL(string: "mailto:hello@attentionmirror.app")!) {
+                        Label("hello@attentionmirror.app", systemImage: "envelope")
+                    }
+                } header: {
+                    Text("Feedback")
+                }
+
+                Section {
+                    Text("Attention Mirror · prototype v0")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                #if DEBUG
+                Section("Developer") {
+                    // First in the group (2026-08-07): which code this install is
+                    // running is what this section gets asked most, and it is the
+                    // one row that is read rather than tapped. Branch + commit,
+                    // stamped into Info.plist by the "Stamp Git Branch" build phase.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Build")
+                        Text(Self.gitStamp)
+                            .font(.footnote.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                    // 0040 — the review quality lab: fixture digests through N
+                    // models, rated blind against the template floor.
+                    NavigationLink("Review Lab") { ModelLabView() }
+                    // 0053 — the end-to-end pilot run: desk key → real digest →
+                    // OpenRouter → the deck, with the writer name surfaced.
+                    NavigationLink("Pilot Desk") { PilotDeskView() }
+                    // 0066 — a debugging tool, not a user feature: users get no
+                    // bulk export and privacy.md no longer offers one. It sits
+                    // here rather than under Privacy so the section it lives in
+                    // is the thing that gates it, and last in the group (2026-08-07)
+                    // because it is the only row that leaves the app. The flat app
+                    // lock still covers it (0054): the JSON holds every reflection
+                    // in full.
                     Button {
-                        // The flat app lock covers the export too (0054): the JSON
-                        // holds every reflection in full.
                         Task {
                             if AppLock.shared.isActive,
                                !(await BiometricLock.authenticate(reason: "Export your reflections")) {
@@ -113,25 +178,6 @@ struct SettingsView: View {
                     } label: {
                         Label("Export your reflections", systemImage: "square.and.arrow.up")
                     }
-                } header: {
-                    Text("Privacy")
-                } footer: {
-                    Text("Your reaches, reasons and times are stored on this device. Locking puts your mirrors, journal, weekly review, and export behind \(BiometricLock.uiName). Below, what the app sends and what it never sends. Crash reports and usage counts are on; contributing to research is off until you turn it on. When the AI writes your weekly review, that week's reasons go to the AI provider.")
-                }
-
-                Section {
-                    Text("Attention Mirror · prototype v0")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-
-                #if DEBUG
-                Section("Developer") {
-                    // 0040 — the review quality lab: fixture digests through N
-                    // models, rated blind against the template floor.
-                    NavigationLink("Review Lab") { ModelLabView() }
-                    // 0053 — the end-to-end pilot run: desk key → real digest →
-                    // OpenRouter → the deck, with the writer name surfaced.
-                    NavigationLink("Pilot Desk") { PilotDeskView() }
                 }
                 #endif
             }
@@ -141,6 +187,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            #if DEBUG
             .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
                 ShareLink(item: item.url) {
                     Label("Share attention-mirror-export.json", systemImage: "doc.text")
@@ -148,11 +195,14 @@ struct SettingsView: View {
                 .padding()
                 .compatDetents([.medium])
             }
+            #endif
         }
     }
 }
 
+#if DEBUG
 private struct ExportItem: Identifiable {
     let id = UUID()
     let url: URL
 }
+#endif

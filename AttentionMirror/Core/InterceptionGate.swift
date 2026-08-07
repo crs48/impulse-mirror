@@ -3,8 +3,8 @@ import Foundation
 /// The one decision every interception seam makes (0035): should this app-open fire
 /// present a reflection, or pass through silently?
 ///
-/// Extracted so the four seams that intercept — the per-app and all-apps App Intents,
-/// the deep-link router, and the macOS activation observer — and the deferred web
+/// Extracted so the three seams that intercept — the per-app App Intent, the
+/// deep-link router, and the macOS activation observer — and the deferred web
 /// seam can't each hand-copy (and drift on) the ordering. The rule is fixed here:
 ///
 ///  1. **The re-trigger window wins first (0044)** — a fire inside the window a
@@ -13,12 +13,12 @@ import Foundation
 ///     continued" stays one reach, not a new paused one.
 ///  2. **Pause** — otherwise, a paused fire is silent but still a reach
 ///     (`intercepted == false`), so a screen-share stays clean and honest.
-///     Two scopes arm the same condition: the global pause (0035) and this
-///     app's own pause (0064). They are disjunctive and never write each
+///     Two scopes arm this same condition: the global pause (0035) and this
+///     app's own pause (0067). They are disjunctive and never write each
 ///     other's state — an app is silent iff it is globally paused OR
 ///     app-paused, and each resume affordance clears only the scope it names.
-///     Steps 2 and 3 below are indistinguishable in outcome; the order is
-///     prose, not policy.
+///     The two checks are indistinguishable in outcome, so their order inside
+///     this rule is prose, not policy.
 ///  3. Otherwise, present the reflection (an interception).
 ///
 /// **A paused fire deliberately does NOT arm the cooldown window** (Ananta, 0054
@@ -37,7 +37,7 @@ enum InterceptionGate {
     enum Reason: Equatable {
         case cooldown   // inside the window a prior reach left → the same reach's echo
         /// Paused → a silent reach, no interception shown. One case for both
-        /// scopes (global and per-app, 0064): `SilentOpen` behaves identically
+        /// scopes (global and per-app, 0067): `SilentOpen` behaves identically
         /// for each, and a scope split would ripple through every seam's switch
         /// for no behavioural difference. It can become an associated value if
         /// a reader ever needs to tell them apart.
@@ -54,21 +54,6 @@ enum InterceptionGate {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
-        return .present
-    }
-
-    /// For the all-apps action, which learns the app by asking (no target yet), so it
-    /// consults the shared any-window instead of a per-app one.
-    ///
-    /// Per-app pause (0064) cannot apply here and deliberately isn't faked: there
-    /// is no target at decision time, and dismissing the ask sheet *after* the
-    /// user has named the app would be a worse surface than the prompt. So the
-    /// per-app automations, the deep link and the macOS observer honour per-app
-    /// pause; the all-apps automation honours only the global one. Same accepted
-    /// shape as the target-less paused reach this path already records.
-    static func decideAnyApp() -> Decision {
-        if !RetriggerGuard.shouldReflectAny() { return .silent(.cooldown) }
-        if InterceptionPause.isPaused() { return .silent(.paused) }
         return .present
     }
 }

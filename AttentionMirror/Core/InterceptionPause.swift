@@ -192,23 +192,21 @@ final class PauseState {
 /// Human phrasing for a pause's end — shared by the chat confirmation, the home
 /// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
 enum PausePhrase {
-    /// The one "what pausing does" sentence, shared by the home banner and the
-    /// Settings footer so they can't drift apart. Pause silences the interception
-    /// interface; it never pauses the tracking (0064) — every surface has to say
-    /// so, which is why this is one string and not several.
-    static let stillCountedNote = "Reaches are still counted. No reflections will appear."
+    /// The one "what pausing does" sentence, shared by the home paused banner
+    /// and the pause sheet so they can't drift apart. (It used to be in the
+    /// Settings footer too; 0066's copy pass removed that footer, leaving the
+    /// sheet as the second reader.) Both facts are load-bearing: no
+    /// interruption, and honest counting (0035). Said in the app's own voice
+    /// rather than the model's ("reaches are counted" was accurate and cold).
+    ///
+    /// Scope-agnostic on purpose (0067): pausing one app makes exactly this
+    /// promise about that app, so the per-app sheet says the same sentence
+    /// rather than forking a near-copy of it.
+    static let stillCountedNote = "While paused, your apps open with no questions asked. Your mirror keeps counting quietly, so your patterns stay honest."
 
-    /// The pause drawer's description, global and per-app. Same promise, same
-    /// shape, one scope narrower — routed through here so the two can't drift.
-    static let globalSheetNote =
-        "You won't be prompted to reflect while paused. Reaches are still counted in your mirror."
-
-    static func appSheetNote(_ app: String) -> String {
-        return "You won't be asked to reflect before opening \(app) while paused. "
-             + "Reaches are still counted in its mirror."
-    }
-
-    static let globalSheetTitle = "Pause Attention Mirror"
+    /// The pause drawer's title. "Reflections", not "Attention Mirror": pausing
+    /// stops the question, never the counting.
+    static let globalSheetTitle = "Pause Reflections"
     static func appSheetTitle(_ app: String) -> String { "Pause \(app)" }
 
     /// The row's context-menu item. The ellipsis is the iOS convention for "this

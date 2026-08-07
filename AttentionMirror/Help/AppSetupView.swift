@@ -19,12 +19,10 @@ struct AppSetupView: View {
         VStack(spacing: 0) {
             List {
                 Section {
-                    Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening (Per App)” action and select \(target.displayName) on it.")
+                    Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening” action and select \(target.displayName) on it.")
                         .font(.system(.body, design: .rounded))
                 } header: {
                     Text("Set up \(target.displayName)")
-                } footer: {
-                    Text("Prefer one automation for all your apps? Use “Reflect Before Opening (All Apps)” instead. It asks which app you opened each time.")
                 }
 
                 if let onUntrack {

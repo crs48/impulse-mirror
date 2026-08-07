@@ -107,8 +107,7 @@ struct TargetsListView: View {
             // paused: "pause all for this meeting, Instagram until tomorrow" is a
             // real request, and the two scopes simply layer.
             .sheet(item: $pausingApp) { app in
-                PauseOptionsSheet(title: PausePhrase.appSheetTitle(app.name),
-                                  note: PausePhrase.appSheetNote(app.name)) { preset in
+                PauseOptionsSheet(title: PausePhrase.appSheetTitle(app.name)) { preset in
                     pause.pause(app: app.id, preset)
                 }
             }

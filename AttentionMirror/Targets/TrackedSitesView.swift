@@ -49,7 +49,7 @@ struct TrackedSitesView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Site mirrors")
+        .navigationTitle("Site Mirrors")
         .inlineNavigationTitle()
         .sheet(isPresented: $showingAdd) {
             AddWebTargetView(nextSortOrder: sites.count) { publish() }
@@ -148,7 +148,7 @@ private struct AddWebTargetView: View {
                 }
             }
             .utilityGround()   // 0060 phase 4: the ground only; Form structure stays
-            .navigationTitle("Add a site")
+            .navigationTitle("Add a Site")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

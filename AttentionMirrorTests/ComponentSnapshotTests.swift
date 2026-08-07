@@ -216,7 +216,9 @@ final class ComponentSnapshotTests: XCTestCase {
     /// rather than the view: the same Card + row + SectionLabel arrangement in
     /// its three states. The ranking itself is covered by `AppSearchTests`.
     /// The plain-list shape (2026-08-04): no card, hairlines inset past the
-    /// icon, letter headers tight above their rows.
+    /// icon, letter headers tight above their rows. An untracked row carries
+    /// nothing on its trailing edge (2026-08-07): the plus went, so the goldens
+    /// go with it.
     private static func catalogRows(_ names: [String], tracked: Set<String> = [],
                                     indexInset: CGFloat = 22) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -228,9 +230,6 @@ final class ComponentSnapshotTests: XCTestCase {
                         .foregroundStyle(tracked.contains(name) ? Tokens.textPrimary : Tokens.textSecondary)
                     Text(name).font(.amBody).foregroundStyle(Tokens.textPrimary)
                     Spacer(minLength: Tokens.Space.s)
-                    if !tracked.contains(name) {
-                        Image(systemName: "plus.circle").foregroundStyle(Tokens.textTertiary)
-                    }
                 }
                 .padding(.leading, Tokens.gutter)
                 .padding(.trailing, Tokens.gutter + indexInset)

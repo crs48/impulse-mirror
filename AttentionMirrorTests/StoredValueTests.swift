@@ -17,7 +17,6 @@ final class StoredValueTests: XCTestCase {
     /// weekly digest, the export, and the research corpus.
     func testSurfaceRawValuesAreExactlyThese() {
         XCTAssertEqual(Surface.appIntent.rawValue, "appIntent")
-        XCTAssertEqual(Surface.appIntentAllApps.rawValue, "appIntentAllApps")
         XCTAssertEqual(Surface.safariExt.rawValue, "safariExt")
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
@@ -30,7 +29,10 @@ final class StoredValueTests: XCTestCase {
     }
 
     /// The counting rule, stated against the stored string rather than the
-    /// symbol, so it survives a rename of the enum case.
+    /// symbol, so it survives a rename of the enum case. "appIntentAllApps" is
+    /// no case of `Surface` (0064 retired the all-apps action) but stays in the
+    /// sweep as a *legacy* string: a historical row must degrade to an unknown
+    /// surface that still counts, not vanish from the mirror.
     func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
                         "macAppOpen", "manual", "onboardingDemo", "preview", "demoSeed"]

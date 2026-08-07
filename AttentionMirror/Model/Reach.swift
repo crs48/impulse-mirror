@@ -14,7 +14,7 @@ import SwiftData
 ///   reach, nothing new recorded.
 /// - **paused** — the app slid open while paused, no screen
 ///   (`intercepted == false`): still a reach. Either scope does this — the
-///   whole mirror (0035) or just this app (0064) — because pause silences the
+///   whole mirror (0035) or just this app (0067) — because pause silences the
 ///   interception interface, never the tracking.
 ///
 /// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
@@ -22,21 +22,30 @@ import SwiftData
 /// else (0045). What we keep is exactly what we care about: reaches, reasons, times.
 @Model
 final class Reach {
-    @Attribute(.unique) var id: UUID
+    var id: UUID = UUID()
     var target: Target?
     /// The website this reach was for (0033) — set instead of `target` when the Safari
     /// extension triggered it (`surface == "safariExt"`).
     var webTarget: WebTarget?
-    var at: Date
-    var surface: String            // "appIntent" | "safariExt" | "manual" | …
+    var at: Date = Date()
+    var surface: String = Surface.appIntent.rawValue   // "appIntent" | "safariExt" | …
     /// Did the reflection screen appear (true), or did the app slide open
     /// silently while paused (false)? The only record of the paused /
-    /// slid-through distinction. Dormant from 0054 until 0064 gave it its first
+    /// slid-through distinction. Dormant from 0054 until 0067 gave it its first
     /// reader — the mirror's "N of these slid by while reflections were paused"
     /// caption, which is what keeps a paused stretch from reading as a
     /// reflected one.
-    var intercepted: Bool
-    var reflection: String?        // the user's words (free-form); nil = skipped / not intercepted
+    var intercepted: Bool = true
+    /// The user's words (free-form); nil = skipped / not intercepted.
+    ///
+    /// **The one field marked for cloud encryption** (0065, SchemaV3). It
+    /// changes nothing locally — the option governs only how the value would
+    /// be written to CloudKit, where it lands in `CKRecord.encryptedValues`
+    /// (keyed from the user's iCloud Keychain, end-to-end under Advanced Data
+    /// Protection). Declared now rather than when sync ships because
+    /// encryption status is part of the deployed CloudKit schema: a field that
+    /// ever reaches production unencrypted can never be flipped afterwards.
+    @Attribute(.allowsCloudEncryption) var reflection: String?
     var inputMethod: String?       // "typed" | "spoken" | "mixed"; nil when there are no words
 
     init(target: Target? = nil,
@@ -65,7 +74,6 @@ final class Reach {
 /// through `Reach.surfaceKind`.
 enum Surface: String, CaseIterable {
     case appIntent          // the per-app Shortcuts automation
-    case appIntentAllApps   // the all-apps automation (asks which app)
     case safariExt          // the Safari extension's interstitial
     case deepLink           // attentionmirror:// deep link
     case macAppOpen         // macOS activation observer

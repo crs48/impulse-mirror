@@ -42,9 +42,13 @@ than intercepted ones because a paused fire arms no cooldown, weekly-review
 count cards including them — is **correct behavior, not drift to be
 mitigated**. Where that reads as surprising, the fix is communication (copy,
 and the `MirrorView` caption below), never a change to what is recorded. The
-existing `PausePhrase.stillCountedNote` — "Reaches are still counted. No
-reflections will appear." — is this sentence already in the user's language,
-and is the reason it is shared verbatim by every pause surface (0054 phase 13).
+existing `PausePhrase.stillCountedNote` is this sentence already in the user's
+language, and is the reason it is shared verbatim by every pause surface (0054
+phase 13). 0066's copy pass rewrote it into the app's own voice — "While
+paused, your apps open with no questions asked. Your mirror keeps counting
+quietly, so your patterns stay honest." — which says both halves better than
+the version this exploration was drafted against, so the per-app scope adopts
+it rather than forking a near-copy that names the app.
 
 ## Executive Summary
 
@@ -56,8 +60,11 @@ cooldown → global pause → **per-app pause** → present. A per-app-paused fi
 records the same silent `Reach` with `intercepted: false` through the existing
 `SilentOpen` path and, like the global rule, does not arm the cooldown. Every
 seam that goes through the gate — per-app intent, deep link, macOS observer —
-inherits the behavior with no seam code changed; the all-apps intent (which has
-no target at decision time) honors only the global pause, an accepted trade.
+inherits the behavior with no seam code changed. (This exploration was drafted
+against a codebase that still had the all-apps action, and accepted a blind
+spot there as the cost of shipping. 0064 retired that action outright before
+this landed, so the blind spot is gone rather than accepted: every remaining
+seam knows its target.)
 
 The UI is a long-press context menu on the home row — "Pause Instagram…" —
 presenting the existing `PauseOptionsSheet` with the same four presets. A
@@ -83,7 +90,7 @@ with the reason recorded.
 | State | `AttentionMirror/Core/InterceptionPause.swift` | One `UserDefaults.standard` Double under `"interceptionPause.until"`. Lazy expiry — `until(now:)` is a pure date comparison, no timer, readable in cold background intent runs (its doc comment states this is why it is not in the App Group). |
 | Observable face | `PauseState` (same file) | `@MainActor @Observable` singleton; caches `until`, `scheduleExpiry()` wakes the UI when a timed pause lapses, `refresh()` on scene activation. |
 | Presets | `PausePreset` (same file) | `oneHour` · `eightHours` · `untilTomorrow` (next 8 AM) · `untilUnpaused` (`.distantFuture`), plus a DEBUG two-minute one. |
-| Copy | `PausePhrase` (same file) | `stillCountedNote = "Reaches are still counted. No reflections will appear."` — deliberately shared by both pause surfaces (0054 phase 13). |
+| Copy | `PausePhrase` (same file) | `stillCountedNote` — the one "what pausing does" sentence, deliberately shared by every pause surface (0054 phase 13; rewritten into the app's voice by 0066). |
 | Entry points | `Targets/TargetsListView.swift` ("Pause all" in the `HomeScroll` mirrors header), `Settings/SettingsView.swift` (Pause section) | Both present `Targets/PauseOptionsSheet.swift`; an active pause shows `Targets/PausedBanner.swift` on home. |
 
 ### The gate and the silent reach
@@ -112,9 +119,10 @@ Seams routed through the gate: `Intents/ReflectBeforeOpeningIntent.swift`
 `AttentionMirrorMac/MacActivationObserver.swift`. Two seams are *not* fully
 covered:
 
-- `Intents/ReflectAllAppsIntent.swift` uses `decideAnyApp()` — no target at
-  decision time, so a paused all-apps fire logs a target-less reach (the
-  trade is acknowledged in the file).
+- ~~`Intents/ReflectAllAppsIntent.swift` uses `decideAnyApp()` — no target at
+  decision time.~~ **Superseded before this shipped:** 0064 retired the
+  all-apps action and the ask-app screen, and `decideAnyApp()` is gone with
+  them. Every interception seam now knows which app fired.
 - The web path ignores pause entirely: `Web/WebRulesPublisher.swift` publishes
   rules with no pause concept, `content.js` shows the interstitial regardless,
   the `webTarget` branch of `DeepLinkRouter` returns before the gate is
@@ -213,11 +221,13 @@ Sources: [one sec — app interventions](https://one-sec.app/blog/tags/app-inter
    any cooldown, one reach per open). A mirror that shows "31 reaches" with no
    hint that no reflection was ever asked stops being honest — and honesty of
    exactly this kind is why 0054 kept the flag.
-6. **The all-apps automation cannot honor a per-app pause, structurally.** It
-   learns the app by asking; there is no target when the gate runs. Patching
-   it post-pick (silently dismissing the ask sheet after the user answered)
-   would be worse than the prompt. Same shape as the already-accepted
-   "target-less paused reach" trade in `ReflectAllAppsIntent`.
+6. ~~**The all-apps automation cannot honor a per-app pause, structurally.**~~
+   **Overtaken by events.** The reasoning held while the all-apps action
+   existed: it learned the app by asking, so there was no target when the gate
+   ran, and patching it post-pick would have been worse than the prompt. 0064
+   retired the action entirely, which dissolves the problem instead of
+   accepting it — the strongest argument against a design constraint is
+   deleting the thing that imposed it.
 
 ## Options And Tradeoffs
 
@@ -312,8 +322,15 @@ interstitial records nothing, so suppressing it silently would violate "still
 counted," the one promise the feature makes. Shipping *per-site* pause before
 *global* web pause would also invert the feature's own layering. That is a
 coherent standalone exploration (global + per-site web pause riding the
-rules-publish transport, plus silent web reaches). This is the **third
-consecutive deferral** of web pause (0033 → 0035 → here); it accrues priority.
+rules-publish transport, plus silent web reaches). This was the **third
+consecutive deferral** of web pause (0033 → 0035 → here).
+
+**Overtaken, again in this feature's favour:** 0066 parked the web extension
+outright as part of the launch-scope cut — the Sites and Safari rows are gone
+from Settings, and the extension is parked on macOS too. So there is no web
+seam left to defer *to*. If web tracking returns, it returns needing pause at
+both scopes designed in from the start, not bolted on; the analysis above is
+the note to hand whoever picks that up.
 
 ## Recommendation
 
@@ -335,10 +352,10 @@ one gate line + a row context menu + one `MirrorView` caption. In detail:
 Inside that: one `Reason.paused`, no new case (`Reason` is a transient
 classification, deliberately not stored — 0045; a scope distinction can become
 an associated value if ever needed). A per-app-paused fire does **not** arm
-the cooldown, mirroring the 0055 rule. `decideAnyApp()` is unchanged: **the
-per-app automations, the deep link, and the macOS observer honor per-app
-pause; the all-apps automation honors only the global pause** — stated, not
-patched.
+the cooldown, mirroring the 0055 rule. **Every seam honors per-app pause** —
+the per-app automation, the deep link, and the macOS observer are the whole
+list now that 0064 retired the all-apps action, so the carve-out this section
+originally described no longer exists.
 
 ```mermaid
 flowchart TD
@@ -443,10 +460,10 @@ the transitions unsurprising:
 **Rejected alternative — "Pause all" as sugar** (no global key; the button
 just sets a per-app pause on every tracked row). Attractive for having one
 mechanism and always-truthful rows, but it fails three ways: an app tracked
-*mid*-pause would slip through the "all" the user asked for; the all-apps
-intent and the nil-target branch of `ReflectBeforeOpeningIntent` have no
-target at decision time and need a global answer anyway (at least until that
-pathway is deprecated — see Risks); and resume-all becomes a bulk clear that
+*mid*-pause would slip through the "all" the user asked for; the nil-target
+branch of `ReflectBeforeOpeningIntent` (an unconfigured automation) has no
+target at decision time and needs a global answer anyway; and resume-all
+becomes a bulk clear that
 erases the user's individually-chosen app pauses — precisely the state this
 design promises to preserve. Two thin layers combined by `||` beat one layer
 mutated in bulk.
@@ -498,7 +515,8 @@ static func decide(targetId: UUID) -> Decision {
     if TargetPause.isPaused(targetId)          { return .silent(.paused) }   // NEW
     return .present
 }
-// decideAnyApp() unchanged — no target, no per-app pause to consult.
+// That is the entire gate now: 0064 retired decideAnyApp() with the all-apps
+// action, so there is no target-less seam left to carve out.
 ```
 
 ```swift
@@ -513,7 +531,9 @@ static func pruneResidue(for id: UUID) {
 // Targets/PauseOptionsSheet.swift — parameterized; defaults keep global call sites source-compatible
 struct PauseOptionsSheet: View {
     var title: String = "Pause Attention Mirror"
-    var note: String = PausePhrase.globalSheetNote   // hoisted from the current hardcoded string
+    // No `note` parameter: the sheet had forked its own counting sentence once
+    // and 0066 pulled it back to PausePhrase.stillCountedNote. The title says
+    // which mirror; the shared sentence says what pausing does, at every scope.
     var onPick: (PausePreset) -> Void
     // body unchanged apart from reading title/note
 }
@@ -521,13 +541,14 @@ struct PauseOptionsSheet: View {
 
 ## Risks And Open Questions
 
-1. **The all-apps blind spot.** Users on the single all-apps automation get no
-   per-app pause effect — opening a per-app-paused Instagram still raises the
-   ask sheet. Accept silently for v1 (stating it in the sheet adds copy for an
-   edge most users won't hit). Softened by an owner note (Aug 2026): the
-   all-apps pathway is itself a candidate for deprecation — out of scope
-   here, but if it goes, this blind spot goes with it, which is one more
-   reason not to engineer around it now.
+1. ~~**The all-apps blind spot.**~~ **Closed, by deletion rather than by
+   design.** The risk read: users on the single all-apps automation get no
+   per-app pause effect, so a paused Instagram still raises the ask sheet —
+   accept it silently for v1. The owner note added at the time ("the all-apps
+   pathway is itself a candidate for deprecation") turned out to be the
+   resolution: 0064 retired the action and the ask-app screen before this
+   feature merged. Worth keeping visible as a record that the cheapest fix for
+   an accepted trade is sometimes removing the surface that forced it.
 2. **The forgotten quiet pause — partly closed in implementation.** Global
    pause earns a loud banner precisely because a forgotten pause silently
    disables the product; a per-app "Until I unpause" is a `zzz` on one row —
@@ -568,16 +589,17 @@ struct PauseOptionsSheet: View {
 - [x] `TargetPause` enum in `Core/InterceptionPause.swift` (key
       `"interceptionPause.app.<uuid>"`, lazy expiry, `forget`).
 - [x] `InterceptionGate.decide`: add the per-app check after global pause;
-      update the ordering doc comment. `decideAnyApp()` untouched, with a
-      comment recording the accepted all-apps trade.
+      update the ordering doc comment. (The `decideAnyApp()` half of this item
+      was overtaken by 0064's retirement of the all-apps action — that function
+      no longer exists, so there is nothing to carve out.)
 - [x] `Target.pruneResidue(for:)` calls `TargetPause.forget(id)`.
 - [x] `PauseState`: `appUntil` dictionary, `pause(app:_:)`, `resume(app:)`,
       `until(app:)`; `refresh()` rebuilds from tracked ids; expiry task sleeps
       until the earliest pending end (global or per-app, `untilUnpaused`
       excluded).
-- [x] `PauseOptionsSheet` parameterized (`title`, `note`); hoist the current
-      hardcoded strings into `PausePhrase` (`globalSheetNote`, new
-      `appSheetNote(name:)`).
+- [x] `PauseOptionsSheet` parameterized (`title` only — see above; the note
+      stays the shared `PausePhrase.stillCountedNote` at both scopes), with
+      `globalSheetTitle` / `appSheetTitle(_:)` in `PausePhrase`.
 - [x] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
       long-press context menu (pause presets / resume), paused-row rendering
       (`zzz` + "Paused · N today"), `onPauseApp` / `onResumeApp` callbacks.

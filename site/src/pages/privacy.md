@@ -5,26 +5,26 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: July 24, 2026. This is a plain-language summary, not legal advice._
+_Last updated: August 6, 2026. This is a plain-language summary, not legal advice._
 
 ## What you write, and where it goes
 
 Attention Mirror stores everything you log — the apps you reflect on, the reasons
 you give in your own words, and your journal entries — **only on
 your device**. There is no account. **We never receive what you reflect on**: not
-your typed or spoken reasons, not your journal transcripts, not the websites you
-track. Your reflections stay on your phone unless **you** export them, with one
-exception we spell out below: when the AI writes your weekly review, that week's
-reasons go to the AI provider. Nothing else sends them anywhere.
+your typed or spoken reasons, not your journal transcripts. Your reflections stay
+on your phone, with one exception we spell out below: when the AI writes your
+weekly review, that week's reasons go to the AI provider. Nothing else sends them
+anywhere.
 
 Because that data lives on your device, **we cannot see it, and we cannot recover
 it** if you delete the app.
 
-What the app *does* send is described below. There are three separate things, each
-with its own switch in **Settings → Diagnostics & Data**. None of them ever includes
+What the app *does* send is described below. There are two separate things, each
+with its own switch in **Settings → Diagnostics & Data**. Neither one ever includes
 a word you wrote.
 
-## The three things the app can send
+## The two things the app can send
 
 ### 1. Crash and error reports — on by default, you can turn it off
 
@@ -53,58 +53,16 @@ track, never the content of a reflection.
 There is **no advertising identifier**, no cross-app or cross-site tracking, and no
 personal profile. You can turn it off at any time.
 
-### 3. The anonymous research tally — OFF unless you explicitly turn it on
+## Research contributions — not in this release
 
-We publish writing about where people spend their attention. If — and only if — you
-explicitly opt in, the app sends **one anonymous tally per week**, containing for
-each combination:
+Earlier test builds offered an optional, anonymous weekly tally of which apps you
+reached for, so we could write about where people spend their attention. **This
+release does not.** There is no research switch in the app, and it sends no
+research data of any kind.
 
-- **which app**, from a fixed list we ship (anything not on that list is reported
-  only as "other" — your own app names are never sent). That list grew from 33
-  apps to about 145 in the August 2026 update, so an app that used to be
-  reported only as "other" may now be reported as itself;
-- **which category** it belongs to (social, games, shopping and so on). For
-  **dating and news apps, the category is all that is sent** — the app itself
-  is not. A reach for a dating app is reported as "dating", and a reach for a
-  news app as "news", so which dating app or which news outlet never leaves
-  your device at all;
-- **which hour** of the day (0–23), not a timestamp;
-- **how many** reaches.
-
-Alongside those, each tally carries the ISO week it covers, the app's marketing
-version, and whether it came from iOS or macOS — so we can tell the two
-platforms apart and notice a bad release. No build number, no device model, no
-OS point release: that combination would be a fingerprint.
-
-That is every field. Earlier versions carried empty placeholder slots for a
-reason category and a decision-speed bucket; neither was ever measured, and as
-of the July 2026 update the slots themselves are gone. Your reflections are your own free-typed
-or spoken words. They are never part of this tally, and we will not convert them
-into categories behind your back. (They are not device-only in every
-case — see "The server" below.) If a future version
-measures anything new, this page and the in-app disclosure will say so before
-it happens.
-
-That is the entire payload. It contains **no identifier of any kind** — no account,
-no device ID, no advertising ID, no random install ID, nothing that links this week's
-tally to last week's or to your subscription. Every website you track is
-excluded entirely.
-
-Because even an hour-by-hour pattern of app use can touch on how you were
-feeling, we treat this as **health-adjacent information**. That is why it requires your **explicit, separate
-opt-in**, is never bundled into another switch, is off until you turn it on, and can
-be turned off at any moment.
-
-**What withdrawal means, precisely.** Turning it off stops all future contributions
-immediately, and you will not appear in any analysis we run afterward. But because we
-deliberately keep **no identifier**, we have no way to find your past tallies and
-delete them — there is nothing linking them to you, which is exactly what makes them
-anonymous. We would rather be honest about that trade than hold an ID we would then
-have to promise to protect.
-
-**How we publish.** Nothing is published unless at least **50 separate weekly
-contributions** fall into the same group. When too few people have contributed to
-answer a question, we say so instead of publishing a thin number.
+If a future update brings it back, it will be **off by default and opt-in only**,
+and this page will describe the exact payload, field by field, before the switch
+exists.
 
 ## This website
 
@@ -124,7 +82,7 @@ is no cookie banner** — there is nothing to consent to.
 
 ## The server
 
-There is a small server. It does exactly three things:
+There is a small server. It does exactly two things:
 
 - **Checks your subscription receipt**, if you subscribe, and hands back a
   usage-capped key so the app can generate AI weekly reviews. It **never sees your
@@ -138,9 +96,6 @@ There is a small server. It does exactly three things:
   because nothing ran. It **never includes any part of the review itself** —
   there is no field for that, on purpose — and these records are deleted after
   about three months.
-- **Receives the anonymous weekly tally** described above, if you turned it on. It is
-  stored so that it **cannot be joined to your subscription**: separate tables, a
-  separate database account, and no shared identifier to join on.
 
 What the subscription check stores is **one opaque number Apple gives us** — the
 "original transaction ID" for your subscription — together with when that
@@ -161,15 +116,13 @@ the first time it asks for a key, keeps it in your device's keychain, and sends
 it so the server can hand out one key per week. It is not linked to you: not your
 name, not your email, not your Apple ID, not any identifier your device already
 had. It goes to two requests and nowhere else — asking for a key, and reporting
-whether that week's review was written — and in particular it is **never** sent
-with the anonymous research tally, so the "cannot be joined to your subscription"
-promise above holds for it too. When the pilot ends, this stops and the receipt
-check above takes over.
+whether that week's review was written. When the pilot ends, this stops and the
+receipt check above takes over.
 
 When your weekly review is written by the AI rather than on your device, the app
 sends that week to the AI provider: the counts, and **the reasons you wrote or
 spoke that week, in full**. That is the one time your own words leave your
-device without you exporting them. It goes with **zero data retention**
+device. It goes with **zero data retention**
 required, so the request is only routed to providers that keep nothing
 afterwards and do not train on it — but that is a promise about what happens to
 it after it arrives, not a claim that it stayed on your phone. If no such provider is
@@ -178,9 +131,8 @@ rather than sending it somewhere that would keep it.
 
 When the server itself hits an error, the technical details go to **Sentry** (EU),
 the same way they do for the app and this website. It is configured to send **no
-request or response bodies at all** — so a subscription receipt or a weekly tally
-can never end up in an error report — and no IP addresses, cookies, or credential
-headers.
+request or response bodies at all** — so a subscription receipt can never end up
+in an error report — and no IP addresses, cookies, or credential headers.
 
 ## Diagnostics on your device
 
