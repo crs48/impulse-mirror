@@ -434,9 +434,9 @@ prefix, the actual bottleneck, is identical in all three columns.
 
 > **Decision (Ananta, 2026-08-06):** links are ditched; this doc is the
 > closure record. The catalog-key entity re-key proceeds on its own merits —
-> design and plan in `0061_[_]_CATALOG_KEY_ENTITY_REKEY.md`. Ananta accepts
+> design and plan in `0068_[_]_CATALOG_KEY_ENTITY_REKEY.md`. Ananta accepts
 > rebinding existing automations, so the legacy-UUID dual-resolution is
-> best-effort rather than a gate; data preservation via SchemaV3 is the hard
+> best-effort rather than a gate; data preservation via SchemaV4 is the hard
 > requirement.
 
 **Option A. Adopt nothing; keep the question closed.** iCloud shortcut links
@@ -475,17 +475,17 @@ the two places they'd start digging again.
 - [ ] Add a one-line comment in `Core/ShortcutsApp.swift` pointing at this
       doc as the canonical "why no iCloud link / no import-shortcut" answer.
 - [ ] Note in `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md` (iCloud row) and
-      `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0060
+      `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0067
       documents the mechanism behind their verdicts.
 - [x] Entity re-key: superseded by decision — the re-key proceeds without a
       gating spike (Ananta accepts rebinding automations; 2026-08-06). The
       legacy-UUID branch ships as best-effort. Design, plan, and checklists
-      live in `0061_[_]_CATALOG_KEY_ENTITY_REKEY.md`.
+      live in `0068_[_]_CATALOG_KEY_ENTITY_REKEY.md`.
 
 ## Validation Checklist
 
-- [ ] `Core/ShortcutsApp.swift` comment references 0060.
-- [ ] 0014 and 0032 cross-reference 0060.
+- [ ] `Core/ShortcutsApp.swift` comment references 0067.
+- [ ] 0014 and 0032 cross-reference 0067.
 - [ ] No code path in the app references `icloud.com/shortcuts` or
       `import-shortcut` (unchanged from today; `grep -r` returns docs only).
 

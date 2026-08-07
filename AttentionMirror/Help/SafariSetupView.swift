@@ -36,7 +36,7 @@ struct SafariSetupView: View {
             } header: {
                 Text("Turn it on once")
             } footer: {
-                Text("Attention Mirror only acts on sites you track, and nothing about your browsing ever leaves this device.")
+                Text("Attention Mirror only acts on sites you have a mirror for, and nothing about your browsing ever leaves this device.")
             }
 
             Section {
@@ -57,7 +57,7 @@ struct SafariSetupView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Safari extension")
+        .navigationTitle("Safari Extension")
         .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { lastContact = WebExtensionVerification.lastContact() }

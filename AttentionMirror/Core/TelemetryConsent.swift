@@ -38,7 +38,7 @@ enum TelemetryScope: String, CaseIterable, Sendable {
         case .product:
             "Count which screens get used, so we know what to improve. Fixed event names only."
         case .research:
-            "Once a week, send an anonymous tally: which app, which hour, how many reaches. No names, no identifier, nothing you typed or said."
+            "Once a week, send an anonymous tally: which app, its category, which hour, how many reaches. Dating and news apps send only the category, never the app. No names, no identifier, nothing you typed or said."
         }
     }
 }

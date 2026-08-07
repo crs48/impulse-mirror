@@ -3,12 +3,12 @@ import AppIntents
 /// The Shortcuts-facing representation of a target app. Users bind one of these
 /// to the "Reflect Before Opening" action inside their per-app automation (0001).
 ///
-/// **The id is a frozen catalog key, not the database UUID (0061).** A binding
+/// **The id is a frozen catalog key, not the database UUID (0068).** A binding
 /// stores "instagram" (`SchemeRegistry.Entry.key`), so it means the *app*, not a
 /// row in one install's store — automations survive resets, reinstalls, and
 /// migrations, and the store's UUIDs stay private. Grandfathered pre-0059 custom
 /// targets have no catalog key and use their UUID string instead; identifiers
-/// from pre-0061 automations are UUID strings too, and both resolve through the
+/// from pre-0068 automations are UUID strings too, and both resolve through the
 /// same legacy branch below.
 struct TargetAppEntity: AppEntity, Identifiable {
     let id: String
@@ -42,7 +42,7 @@ struct TargetAppQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [String]) async throws -> [TargetAppEntity] {
         identifiers.compactMap { identifier in
-            // Legacy branch: pre-0061 automations and grandfathered customs bind
+            // Legacy branch: pre-0068 automations and grandfathered customs bind
             // UUID strings. Resolve under the *requested* id, so an old binding
             // stays stable instead of being half-rewritten to a catalog key.
             if let uuid = UUID(uuidString: identifier) {

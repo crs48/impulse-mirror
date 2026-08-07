@@ -66,10 +66,45 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorShare
-        embed: true
-      - target: AttentionMirrorWebExt
-        embed: true
+      # Launch scope (0066): web interception is parked, not dead. The shipping
+      # app embeds neither target, so no share-sheet entry and no Safari
+      # extension reaches the user.
+      #
+      # RESTORING THESE TWO EDGES IS NOT ENOUGH TO UN-PARK. The interstitial
+      # still builds `attentionmirror://reflect?webTarget=…`, but the branch
+      # that parsed it is gone from DeepLinkRouter, and Settings has no Sites or
+      # Safari-setup row, so a re-embedded extension would hand off links the
+      # app silently ignores and offer no way to add a site. WebContractTests
+      # will NOT catch it — it pins the JS side only. The full list:
+      #
+      #   1. these two edges, AND the AttentionMirrorWebExtMac edge on the Mac
+      #      target below. The Mac compiles all of AttentionMirror/, so the
+      #      Swift half of the park applies to it whether or not you meant it
+      #      to; leaving its embed alone ships a working interstitial wired to
+      #      a router that ignores it.
+      #   2. the `?webTarget=` branch in DeepLinkRouter
+      #   3. the Sites and Safari-setup rows in SettingsView (both platforms
+      #      share this file, so this is what leaves macOS with no way to add
+      #      a site either)
+      #   4. the target filter in RealWeekDigest, plus the two tests that pin it
+      #      (RealWeekDigestTests) — otherwise web reflections stay out of the
+      #      weekly review and CI goes red
+      #   5. a screen that can SHOW and DELETE a web reflection. JournalsListView
+      #      is keyed on a Target, so today nothing can. That is the whole
+      #      justification for 4; un-park it without this and the justification
+      #      comes straight back.
+      #
+      # Weeks the parked build already settled as silent stay settled — that is
+      # terminal by design, and un-parking does not regenerate them.
+      #
+      # Note also that with these edges commented out nothing in CI compiles
+      # AttentionMirrorShare (its one Swift file lives in no other target), so
+      # it can rot silently. AttentionMirrorWebExt is covered indirectly, via
+      # the Mac twin that shares its sources.
+      # - target: AttentionMirrorShare
+      #   embed: true
+      # - target: AttentionMirrorWebExt
+      #   embed: true
       - package: Sentry
         product: Sentry
       - package: TelemetryDeck
@@ -82,6 +117,26 @@ targets:
       - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
         name: Upload dSYMs to Sentry
         basedOnDependencyAnalysis: false
+      # Stamp Debug builds with the git branch + commit they were built from, so
+      # a device install is attributable (shown in Settings > Developer > Build).
+      # Debug-only: Release carries no stamp and no extra Info.plist keys.
+      # The inputFiles entry is load-bearing: without it the build system may
+      # schedule Info.plist processing AFTER this phase, silently clobbering
+      # the stamp (observed, not hypothetical).
+      - script: |
+          [ "$CONFIGURATION" = "Debug" ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+          [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
+          HASH=$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "?")
+          /usr/libexec/PlistBuddy -c "Delete :GitBranch" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
+        name: Stamp Git Branch (Debug)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_BASE)
@@ -116,6 +171,7 @@ targets:
           EXCLUDED_SOURCE_FILE_NAMES: &labResources >-
             $(inherited)
             */Review/Fixtures/*.json
+            */Testing/*
             review-prompt-v1.txt
             review-prompt-v2.txt
             review-prompt-v3.txt
@@ -126,8 +182,22 @@ targets:
             review-prompt-v8.txt
             review-prompt-v9.txt
     scheme:
-      testTargets:
-        - AttentionMirrorTests
+      # 0061 — a TEST PLAN rather than a bare `testTargets` list, because a
+      # scheme's `storeKitConfiguration` (below) lives on the **Launch** action
+      # and the Test action reads its store from the plan instead. That is what
+      # gives Cmd+U a local store.
+      #
+      # It does NOT give one to `xcodebuild test` from a terminal: the plan is
+      # recognised by `-showTestPlans` and no StoreKit entry ever reaches the
+      # generated `.xctestrun`. `AttentionMirror/Testing/README.md` has the full
+      # measurement and what the harness does instead.
+      testPlans:
+        - path: AttentionMirror.xctestplan
+          defaultPlan: true
+      # ...and the Launch action's copy, so Cmd+R exercises the paywall against
+      # the same store without an App Store account. Resolved against XcodeGen's
+      # default `schemePathPrefix` ("../../"), right for a non-workspace project.
+      storeKitConfiguration: AttentionMirror/Testing/Products.storekit
     info:
       path: AttentionMirror/Info.plist
       properties:
@@ -171,18 +241,17 @@ targets:
           - CFBundleURLName: app.attentionmirror.app
             CFBundleURLSchemes:
               - attentionmirror
-        LSApplicationQueriesSchemes:
-          - instagram
-          - youtube
-          - twitter
-          - tiktok
-          - reddit
-          - fb
   AttentionMirrorTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: AttentionMirrorTests
+      # 0061 — the local store, in the TEST bundle, because that is where
+      # `SKTestSession(configurationFileNamed:)` can find it. The scheme
+      # reference above covers Cmd+R; this covers `xcodebuild test`, which is
+      # how the paid-loop harness buys.
+      - path: AttentionMirror/Testing/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: AttentionMirror
     settings:
@@ -191,7 +260,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1"
 
-  # 0033 — the share-sheet capture path ("Track in Attention Mirror"): saves the
+  # 0033 — the share-sheet capture path (shown as "Attention Mirror"): saves the
   # shared page's domain (or exact page) to the App Group inbox; the app ingests
   # on foreground. Shares the SwiftData-free Web/ plumbing files with the app.
   AttentionMirrorShare:
@@ -282,8 +351,16 @@ targets:
         excludes:
           - "*.entitlements*"
     dependencies:
-      - target: AttentionMirrorWebExtMac
-        embed: true
+      # Parked here too (0066, review fix). This edge was left in place on the
+      # theory that the Mac was out of launch scope — but the Mac target
+      # compiles ALL of AttentionMirror/ (see `sources` above), including the
+      # DeepLinkRouter whose `?webTarget=` branch the park deleted and the
+      # SettingsView whose Sites row it removed. Embedding the extension anyway
+      # shipped a macOS Safari interstitial whose Reflect button opened the app
+      # and then did nothing, with no screen left that could add a site. Broken
+      # is worse than absent, so the park is now both platforms.
+      # - target: AttentionMirrorWebExtMac
+      #   embed: true
       # 0052 — the Mac app needs these more than iOS does: a Developer-ID build
       # gets no Xcode Organizer crash reports at all.
       - package: Sentry
@@ -298,6 +375,22 @@ targets:
       - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
         name: Upload dSYMs to Sentry
         basedOnDependencyAnalysis: false
+      # Same stamp as the iOS target (the Mac app compiles the same SettingsView,
+      # which reads it back); see that entry for why inputFiles is load-bearing.
+      - script: |
+          [ "$CONFIGURATION" = "Debug" ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+          [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
+          HASH=$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "?")
+          /usr/libexec/PlistBuddy -c "Delete :GitBranch" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
+        name: Stamp Git Branch (Debug)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_BASE)

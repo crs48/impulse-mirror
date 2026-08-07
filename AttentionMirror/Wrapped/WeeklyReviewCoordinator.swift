@@ -300,6 +300,11 @@ enum WeeklyReviewCoordinator {
             FailureLog.shared.record(.reviewDigestEmpty, detail: weekEnding)
             runLog.record(week: weekEnding, source: source, outcome: .silent,
                           writer: nil, errorCode: nil, at: now)
+            // 0063 — a silent week is still a delivered week. Reporting it is
+            // what stops the desk's sweep reading "nothing to say" as "we lost
+            // this person's review", which are opposite facts.
+            ReviewReceiptOutbox.owe(week: weekEnding, outcome: .silent,
+                                    defaults: defaults)
             return nil
         }
 
@@ -313,6 +318,9 @@ enum WeeklyReviewCoordinator {
             runLog.record(week: weekEnding, source: source, outcome: .silent,
                           writer: nil, errorCode: nil, at: now)
             UsageAnalytics.shared.send(.reviewSkippedThin)
+            ReviewReceiptOutbox.owe(week: weekEnding, outcome: .silent,
+                                    errorCode: ReviewError.belowEvidenceFloor.telemetryCode,
+                                    defaults: defaults)
             return nil
         }
 
@@ -328,6 +336,8 @@ enum WeeklyReviewCoordinator {
             outbox.settle(weekEnding, as: .silent, now: now)
             runLog.record(week: weekEnding, source: source, outcome: .silent,
                           writer: nil, errorCode: nil, at: now)
+            ReviewReceiptOutbox.owe(week: weekEnding, outcome: .silent,
+                                    defaults: defaults)
             return nil
         case .failed(let error):
             // The week is lost, and this is the one outcome worth being woken up
@@ -338,6 +348,13 @@ enum WeeklyReviewCoordinator {
             runLog.record(week: weekEnding, source: source, outcome: .failed,
                           writer: writer?.name, errorCode: error.telemetryCode, at: now)
             UsageAnalytics.shared.send(.reviewFailed)
+            // 0063 — the receipt that makes the abandonment attributable. The
+            // FailureLog line above reaches Sentry with no identifier on it by
+            // design, so it can say how many weeks were lost and never whose;
+            // this says whose, to the one server that already knows this
+            // subscription exists.
+            ReviewReceiptOutbox.owe(week: weekEnding, outcome: .failed,
+                                    errorCode: error.telemetryCode, defaults: defaults)
             Log.review.error(
                 "week \(weekEnding, privacy: .public) abandoned: \(error.telemetryCode, privacy: .public)")
             return nil
@@ -359,6 +376,9 @@ enum WeeklyReviewCoordinator {
                     runLog.record(week: weekEnding, source: source, outcome: .failed,
                                   writer: writerName, errorCode: failure.telemetryCode, at: now)
                     UsageAnalytics.shared.send(.reviewFailed)
+                    ReviewReceiptOutbox.owe(week: weekEnding, outcome: .failed,
+                                            errorCode: failure.telemetryCode,
+                                            defaults: defaults)
                 } else {
                     outbox.recordRetry(weekEnding, code: failure.telemetryCode, now: now)
                     runLog.record(week: weekEnding, source: source, outcome: .retry,
@@ -389,6 +409,11 @@ enum WeeklyReviewCoordinator {
             runLog.record(week: weekEnding, source: source, outcome: .produced,
                           writer: writerName, errorCode: nil, at: now)
             UsageAnalytics.shared.send(.reviewGenerated)
+            // 0063 — owed strictly after the save, exactly like the research
+            // tally below: a receipt claiming a review that is not on disk
+            // would be a lie told to the one ledger meant to catch lies.
+            ReviewReceiptOutbox.owe(week: weekEnding, outcome: .produced,
+                                    defaults: defaults)
             // 0052 — the research tally, only on this path. A `.retry`, `.silent`
             // or `.failed` week must never be contributed: the corpus should not
             // contain a week the user never saw a review for. Strictly downstream
@@ -427,6 +452,15 @@ enum WeeklyReviewCoordinator {
                                               close: Date,
                                               defaults: UserDefaults,
                                               consent: TelemetryConsent) async {
+        // Parked at the caller as well as the sender (0066 review fix).
+        // `submitIfConsented` already refuses in release, but reaching it costs
+        // an unbounded main-actor fetch of every Reach, and a fetch that threw
+        // would file a `.dataFetchThrew` entry about a parked feature into the
+        // user's Diagnostics ledger. Neither is worth paying for an answer that
+        // is always nil.
+        #if !DEBUG
+        return
+        #else
         guard consent.isEnabled(.research) else { return }
         let weekStart = Calendar.current.date(byAdding: .day, value: -7, to: close)!
         let reaches: [Reach]
@@ -440,6 +474,7 @@ enum WeeklyReviewCoordinator {
         await ResearchContribution.submitIfConsented(
             reaches: week, week: ResearchPayload.isoWeek(close),
             consent: consent, defaults: defaults)
+        #endif
     }
 
     /// Weeks with a generation in flight. The stored-review and latch checks

@@ -26,6 +26,12 @@ enum FailureCode: String, Codable, CaseIterable, Sendable {
     case webIngestThrew       = "web.ingest_threw"
     // Research contribution (0052)
     case contributeFailed     = "research.contribute_failed"
+    // Catalog (0061). A tracked app's scheme did not open anything: almost
+    // always a scheme that drifted with an app update, occasionally an app the
+    // user uninstalled. Stays `.warning` by the default below — the app still
+    // intercepted and still recorded the reach, so only the shortcut out is
+    // missing. Not worth waking anyone; worth noticing on a Monday.
+    case targetOpenFailed     = "target.open_failed"
 
     // `reviewNoClose` and `reviewRetryScheduled` were removed in 0056: both were
     // declared and never recorded by shipping code, which makes a closed
@@ -59,9 +65,22 @@ struct FailureRecord: Codable, Equatable, Identifiable {
     var at: Date
     var code: FailureCode
     /// Bounded, PII-free elaboration: a count, an HTTP status, a
-    /// `ReviewError.description`. Truncated hard, and lint-tested.
+    /// `ReviewError.description`. Truncated hard, lint-tested, and
+    /// **transmitted** with `.operational` consent.
     var detail: String?
     var version: String
+
+    /// The app a failure concerns, when there is one (0061). **On-device
+    /// only**, and separate from `detail` for exactly that reason.
+    ///
+    /// `privacy.md` promises that a bug report "never contains the apps you
+    /// track", and `detail` is both transmitted to the operational stream and
+    /// included in `reportLines`. Putting an app there would make a published
+    /// promise false and turn the stream into per-event app usage — the thing
+    /// `ResearchPayload` is designed never to be. So this field exists, is
+    /// never passed to `CrashReporter`, and never appears in a report; it is
+    /// here so the *user* can see which app failed on their own device.
+    var app: AppCode?
 
     var id: String { "\(at.timeIntervalSince1970)-\(code.rawValue)" }
 }
@@ -98,12 +117,15 @@ final class FailureLog {
 
     /// Record a failure. Never throws — a ledger that can fail loudly is worse
     /// than one that drops a record.
-    func record(_ code: FailureCode, detail: String? = nil) {
+    /// `app` is recorded locally and deliberately never transmitted — see
+    /// `FailureRecord.app`.
+    func record(_ code: FailureCode, detail: String? = nil, app: AppCode? = nil) {
         let version = Bundle.main
             .infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let record = FailureRecord(at: Date(), code: code,
                                    detail: detail.map { String($0.prefix(Self.detailCap)) },
-                                   version: version)
+                                   version: version,
+                                   app: app)
         records.insert(record, at: 0)
         if records.count > Self.cap { records.removeLast(records.count - Self.cap) }
         Log.diagnostics.error("failure \(code.rawValue, privacy: .public)")
@@ -113,6 +135,9 @@ final class FailureLog {
     }
 
     /// The lines appended to a bug report — only after the user has read them.
+    ///
+    /// Deliberately does NOT include `record.app`: privacy.md promises a report
+    /// never names the apps you track, and this is the function that builds it.
     func reportLines(limit: Int = 5) -> [String] {
         records.prefix(limit).map { r in
             "\(Self.stamp(r.at)) \(r.code.rawValue)" + (r.detail.map { " (\($0))" } ?? "")

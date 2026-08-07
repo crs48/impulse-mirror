@@ -2,28 +2,37 @@ import Foundation
 import SwiftData
 
 /// A target app the user wants to reflect on before opening.
+///
+/// Every stored property is optional or defaulted, and `id` carries no
+/// uniqueness constraint — the CloudKit admission requirements, adopted in
+/// SchemaV3 (0065) ahead of any sync. The defaults belong to the schema, not
+/// to callers: `init` still sets each one, so no row is written with a
+/// placeholder. `id` is minted once here and **never reused or recycled** —
+/// since 0068 the Shortcuts contract pins `catalogKey` instead, but pre-0068
+/// bindings and grandfathered custom targets still resolve by UUID string
+/// (`TargetAppQuery`'s legacy branch), so the UUID remains load-bearing.
 @Model
 final class Target {
-    @Attribute(.unique) var id: UUID
-    var displayName: String
-    var urlScheme: String          // e.g. "instagram://"
-    var sfSymbol: String
+    var id: UUID = UUID()
+    var displayName: String = ""
+    var urlScheme: String = ""     // e.g. "instagram://"
+    var sfSymbol: String = "app.dashed"
     /// The frozen catalog token (`SchemeRegistry.Entry.key`) this target was created
-    /// from — the Shortcuts-facing identity since 0061 (`TargetAppEntity.id`), so
+    /// from — the Shortcuts-facing identity since 0068 (`TargetAppEntity.id`), so
     /// automations bind to "instagram", not to this row's UUID, and survive resets,
     /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
-    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V2 → V3
-    /// migration stage.
+    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V3 → V4
+    /// migration stage. Optional, so it stays CloudKit-legal (0065).
     var catalogKey: String?
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
     /// entitlement desk (0043/0044) is real, tested, and parked, and this is
     /// the per-target half of that future gate. Not read by anything yet.
-    var isPro: Bool
+    var isPro: Bool = false
     /// Soft on/off for the tracked set (0016). Untracking hides the app from the
     /// picker + active stats but KEEPS the row and its reaches, so history is never
     /// lost and tracking can be turned back on. Defaulted so existing stores migrate.
     var isTracked: Bool = true
-    var sortOrder: Int
+    var sortOrder: Int = 0
     /// When tracking started (restored 0054: "we need to know when we started
     /// tracking an app" — Ananta). Survives untrack/re-track. Renamed from
     /// `createdAt` so pipelines and analysis read it unambiguously; the

@@ -27,13 +27,15 @@ struct StampWindow {
     private func key(_ id: UUID) -> String { "\(namespace).app.\(id.uuidString)" }
 
     /// Stamps this app's window *and* the shared any-window: a seam that knows the
-    /// target still arms the any-window for the seams that don't.
+    /// target still arms the any-window for the one consumer that doesn't (the
+    /// incomplete-setup guard, whose misconfigured action names no app).
     func stamp(_ id: UUID, at: Date = Date()) {
         store.set(at.timeIntervalSince1970, forKey: key(id))
         store.set(at.timeIntervalSince1970, forKey: anyKey)
     }
 
-    /// Stamp only the shared window, for the seams that fire with no target known.
+    /// Stamp only the shared window, for a fire with no target known
+    /// (the incomplete-setup screen).
     func stampAny(at: Date = Date()) {
         store.set(at.timeIntervalSince1970, forKey: anyKey)
     }

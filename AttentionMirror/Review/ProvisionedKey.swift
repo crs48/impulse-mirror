@@ -23,14 +23,23 @@ enum ProvisionedKey {
     /// hostname that resolves to nothing, which is what was here before (0053).
     ///
     /// DEBUG builds accept `-deskBaseURL http://localhost:PORT` (0056), which is
-    /// what `scripts/verify-weekly-review.sh` points at a locally-booted desk.
-    /// Release ignores the argument entirely — a shipping build must not be
-    /// steerable to another server by anything, including itself.
+    /// what `scripts/verify-weekly-review.sh` points at a locally-booted desk,
+    /// **or** the `AM_DESK_BASE_URL` environment variable (0061), which is what
+    /// `scripts/verify-paid-loop.sh` uses.
+    ///
+    /// Two mechanisms because the two harnesses drive the app differently and
+    /// only one of them can pass launch arguments. The paid loop's purchase
+    /// needs `SKTestSession`, `SKTestSession` needs a test process, and a test
+    /// process launched by `xcodebuild test` inherits an environment but not an
+    /// argument vector. `LiveDeskCanaryTests` already reads its configuration
+    /// this way, so the channel is one this repo has proven rather than a new one.
+    ///
+    /// Release ignores both entirely — a shipping build must not be steerable to
+    /// another server by anything, including itself.
     static var deskBaseURL: URL {
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-deskBaseURL"), args.indices.contains(i + 1),
-           let override = URL(string: args[i + 1]) {
+        if let override = DebugOverride.url(argument: "-deskBaseURL",
+                                            environment: "AM_DESK_BASE_URL") {
             return override
         }
         #endif
@@ -108,7 +117,7 @@ enum ProvisionedKey {
     /// usable key at all.
     ///
     /// The window is deliberately the same width as the desk's overlap
-    /// (`PILOT_KEY_LIFE_DAYS - PILOT_REISSUE_AFTER_DAYS` = 3 days): open it any
+    /// (`KEY_LIFE_DAYS - REISSUE_AFTER_DAYS` = 3 days): open it any
     /// earlier and the desk refuses with a 429 every wake; open it any later and
     /// there is no slack left for a desk that happens to be down.
     static let renewalWindow: TimeInterval = 3 * 86_400
@@ -141,8 +150,19 @@ enum ProvisionedKey {
     /// only) and returns the grant. Throws `ReviewError.missingKey` on a 403
     /// (not entitled) so callers can distinguish "not paying" from a transport
     /// failure.
+    ///
+    /// **Not the shipping entry point** — that is `obtainEntitled`, which
+    /// coalesces concurrent callers. This is the bare request, kept public for
+    /// `DeskContractTests`, which asserts one status code at a time.
+    ///
+    /// A 429 is `already_issued_this_week` (0061 brought the pilot's weekly rule
+    /// to the paid route). Like the pilot's, it is answered from cache when
+    /// there is a usable key, and is `.missingKey` rather than a fault when
+    /// there is not: no key is coming this week, which is a situation, not a
+    /// breakage.
     @discardableResult
-    static func obtain(jws: String, session: URLSession = .shared) async throws -> Grant {
+    static func obtain(jws: String, session: URLSession = .shared,
+                       now: Date = Date()) async throws -> Grant {
         var req = URLRequest(url: deskBaseURL.appendingPathComponent("v1/key"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -151,12 +171,58 @@ enum ProvisionedKey {
         let (data, resp) = try await session.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if status == 403 { throw ReviewError.missingKey }
+        if status == 429 {
+            if let cached = currentIfValid(now: now), let model = currentModel() {
+                return Grant(key: cached, model: model,
+                             models: currentModels(), expiresAt: currentExpiry())
+            }
+            throw ReviewError.missingKey
+        }
         guard status == 200 else {
             throw ReviewError.upstream(status: status, message: "entitlement desk")
         }
+        // Decoded BEFORE anything is written, for the reason `requestPilotGrant`
+        // spells out: a 200 whose body we cannot read must leave the cache
+        // exactly as it was.
         let grant = try decodeGrant(data)
         store(grant)
         return grant
+    }
+
+    /// The shipping paid-path entry point (0061): exchange a **fresh** JWS for a
+    /// key, with concurrent callers coalesced into one request.
+    ///
+    /// The coalescing is not optional. Four wake sources race by design — that
+    /// redundancy is what makes "late is fine, missing is not" true — and
+    /// `obtain` suspends at the network call, so a second caller arriving during
+    /// that suspension sees no cached key and asks again. The desk has no lock
+    /// either, so both requests find no prior row and both mint; the device
+    /// keeps one and the other is an orphan burning against the account balance.
+    /// `verify-weekly-review.sh` found exactly this on the pilot path on its
+    /// first run, and the paid path would have re-earned it.
+    ///
+    /// `clearFirst` chooses between the two correct behaviours for a failed mint:
+    ///
+    /// - **Renewing a still-valid key** (`false`): keep what we have. That is
+    ///   what the desk's three-day overlap is *for* — an unreachable desk must
+    ///   not cost a review the key in hand can still write.
+    /// - **Replacing a dead or missing key** (`true`): clear first. There is
+    ///   nothing to lose, and holding a corpse the Keychain reports as healthy
+    ///   is the longest-lived bug this pipeline has had (0056).
+    @MainActor
+    @discardableResult
+    static func obtainEntitled(jws: String,
+                               session: URLSession = .shared,
+                               now: Date = Date()) async throws -> Grant {
+        if let existing = inFlightGrant { return try await existing.value }
+        let clearFirst = currentIfValid(now: now) == nil
+        let task = Task { () throws -> Grant in
+            if clearFirst { clear() }
+            return try await obtain(jws: jws, session: session, now: now)
+        }
+        inFlightGrant = task
+        defer { inFlightGrant = nil }
+        return try await task.value
     }
 
     /// Re-provision after OpenRouter rejects the cached key (401/403): a lapse,
@@ -234,7 +300,9 @@ enum ProvisionedKey {
     /// A per-install opaque id for the payment-free pilot.
     ///
     /// This **is** an identifier — that is the point, it is how the desk counts
-    /// one grant per week — and it must reach exactly one endpoint. In
+    /// one grant per week — and it must reach exactly two endpoints, and no
+    /// others: `/v1/pilot-key` and, since 0063, `/v1/receipt`. (`privacy.md` and
+    /// the in-app disclosure both say two; keep all three in step.) In
     /// particular it must never travel with a research contribution: 0052's
     /// whole claim is that no column can join a `contributions` row to the
     /// entitlement ledger, and a pilot id in a payload would be that column.
@@ -280,6 +348,10 @@ enum ProvisionedKey {
     /// configured. It ships in the binary, so it keeps the route off the open
     /// internet and nothing more.
     /// Grants in flight, so two callers arriving at once ask the desk **once**.
+    ///
+    /// Shared with the paid path since 0061, deliberately: a pilot grant and an
+    /// entitled grant must never be in flight together either, and one variable
+    /// makes that true by construction rather than by two variables agreeing.
     ///
     /// Found by `scripts/verify-weekly-review.sh` on its first run: a clean
     /// install minted *two* keys. The wake sources race by design — that is the

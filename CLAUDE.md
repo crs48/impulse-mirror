@@ -37,39 +37,154 @@ Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 journaling, never a reach. (The old rule "manual counts if it opened" died
 with opens.)
 
-### The corpus (0052, slimmed by 0054)
+## Parked for launch (0066) — read before "cleaning up" either of these
 
-The research payload is wire `schema: 2`: cells are `app × hour × reaches`,
-full stop. The 0045-era placeholder dimensions (`reason: "none"`,
-`deliberation: "quick"`) and the `opens` count are gone from the client, the
-zod schema, and the database (server migration 0002; the placeholder-grouped
-publish views are replaced by `publishable_app_by_hour`, same k-anonymity
-gate, dating apps still withheld — server-side only, deliberately). The three
-consent/privacy copies — `privacy.md` §3, `ResearchDisclosureView`,
-`RESEARCH_METHODOLOGY.md` — describe exactly this payload; if you touch the
-corpus, keep all three in sync (the disclosure doc-comment says the same).
+Two whole features are **parked**: built, tested, and deliberately unreachable
+in a shipping build. They are NOT dead code, and the no-remnants policy does
+NOT apply to them. Do not delete them in a tidy-up pass.
 
-### Migration
+- **Web / Safari interception, on BOTH platforms.** `project.yml` no longer
+  embeds `AttentionMirrorShare`, `AttentionMirrorWebExt`, or the Mac's
+  `AttentionMirrorWebExtMac` (the edges are commented out, not removed), the
+  Sites and Safari-setup rows are gone from Settings, and `DeepLinkRouter` no
+  longer handles `?webTarget=`. The Mac edge is not optional: that target
+  compiles all of `AttentionMirror/`, so it inherits the router and Settings
+  changes, and embedding its extension anyway shipped an interstitial whose
+  Reflect button opened the app and did nothing. Everything else stays:
+  `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
+  `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
+  particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every
+  version before it) — removing it needs a new `VersionedSchema` plus a
+  migration stage, not a deletion. **Un-parking is five edits, and
+  `project.yml`'s comment lists them all**: the two edges, the `?webTarget=`
+  branch in `DeepLinkRouter`, the two Settings rows, the target filter in
+  `RealWeekDigest` plus the tests pinning it, and — the one that is easy to
+  miss — a screen that can show and delete a web reflection, since
+  `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
+  the edges and the extension hands off deep links the app silently drops;
+  `WebContractTests` will not catch that, because it pins the JS side only.
+- **The research corpus.** Parked at the **sender**:
+  `ResearchContribution.submitIfConsented` returns immediately under
+  `#if !DEBUG`. The opt-in UI (the Research section and
+  `ResearchDisclosureView`) is `#if DEBUG` as well, but that is not what makes
+  it safe — consent is a persisted `UserDefaults` value, so a device opted in
+  under a debug build would otherwise keep contributing with no switch left to
+  withdraw. `WeeklyReviewCoordinator.contributeIfConsented` carries the same
+  `#if !DEBUG` return, so release does not even pay for the fetch. Un-parking
+  means deleting **all three** gates (sender, caller, UI). `ResearchPayload`
+  and every corpus test still run in Debug, and the server is untouched.
+  Note the consequence: Debug is now the only build that can POST, and
+  `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
+  toggle on a real device writes a real row.
+
+Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
+Journal section is gone from Settings, and `JournalsListView` takes an optional
+`Target` — a mirror shows only its own entries and is the only door.
+
+Build coverage caveat (0066): CI builds only the `AttentionMirror` and
+`AttentionMirrorMac` schemes, both in Debug. So no CI job compiles the Release
+configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
+compiles `AttentionMirrorShare` at all, though `app-ci.yml` still triggers on
+its path.
+
+### The corpus payload, if you un-park it (0052, slimmed by 0054)
+
+The research payload is wire `schema: 4` (the client's `ResearchPayload.schema`
+and the server's `z.literal(4)`; older docs saying "schema 2" are stale). Cells
+are `app × category × hour × reaches`. The 0045-era placeholder dimensions
+(`reason: "none"`, `deliberation: "quick"`) and the `opens` count are gone from
+the client, the zod schema, and the database (server migration 0002; the
+placeholder-grouped publish views are replaced by `publishable_app_by_hour`,
+same k-anonymity gate). Dating and news are bucketed to their category
+**on-device** (0061) as far as the client is concerned, though
+`RESEARCH_METHODOLOGY.md` still describes a server-side publish exclusion and
+contradicts itself about it. Resolve that with Chris before any revival.
+
+The three consent/privacy copies — `privacy.md`, `ResearchDisclosureView`,
+`RESEARCH_METHODOLOGY.md` — must go back into lockstep describing the payload
+before it ships again. Right now `privacy.md` and `RESEARCH_METHODOLOGY.md` say
+it is not running; **`ResearchDisclosureView` does not** — its body still
+describes the tally in the present tense, and only its doc comment mentions the
+park. That is tolerable while the view is DEBUG-only, but it is the first thing
+to fix if it ever ships again.
+
+## Migration
 
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
-holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (current), and
-`MirrorMigrationPlan`; `AppDatabase` opens with the plan, so a pre-0054 store
-migrates in place — reaches, reflections, targets, and Shortcuts-facing
-identities all survive. The destructive reset survives only as a last resort
-for stores the plan cannot open. **Discipline: every future model change
-needs a new `VersionedSchema` in SchemaHistory plus a stage in the plan** —
-an undeclared change crashes existing stores instead of migrating them.
-`MigrationTests` proves the V1 → V2 → V3 chain against real on-disk stores.
+holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
+frozen by 0065), `SchemaV3` (the 0065 CloudKit-legal shape, frozen by 0068),
+`SchemaV4` (current), and `MirrorMigrationPlan`; `AppDatabase` opens with the
+plan, so an older store migrates in place — reaches, reflections, targets,
+and Shortcuts-facing identities all survive. The destructive reset survives
+only as a last resort for stores the plan cannot open. **Discipline: every
+future model change needs a new `VersionedSchema` in SchemaHistory plus a
+stage in the plan** — an undeclared change crashes existing stores instead of
+migrating them. `MigrationTests` proves the V1 → V4 chain and the V2 → V4
+and V3 → V4 steps against real on-disk stores.
 
-**The Shortcuts contract is frozen catalog keys, not UUIDs (0061).** What a
+**The Shortcuts contract is frozen catalog keys, not UUIDs (0068).** What a
 user's automation stores in the action's App field is `TargetAppEntity.id` —
-since V3 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
+since V4 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
 token independent of display name AND scheme, so bindings survive resets,
 reinstalls, and migrations. **Never change a shipped key** — renaming an app
 touches `name` only; a stale-looking key ("x") is correct, not a bug.
-`SchemeRegistryFreezeTests` hardcodes every shipped key and is the tripwire.
-UUID-string identifiers still resolve (pre-0061 bindings, grandfathered
-custom targets); `Target.catalogKey` is backfilled by the V2 → V3 stage.
+`SchemeRegistryFreezeTests` hardcodes every shipped key→scheme pair and is
+the tripwire. UUID-string identifiers still resolve (pre-0068 bindings,
+grandfathered custom targets); `Target.catalogKey` is backfilled by the
+V3 → V4 stage.
+
+### Sync-readiness rules (0065) — read before changing a model
+
+The store is **CloudKit-legal but not synced**. Sync is not on: there is no
+iCloud container, no entitlement, no `cloudKitDatabase:` argument, and no
+deployed CloudKit schema. What SchemaV3 bought is that turning sync on later
+is a configuration change rather than a schema project. Keeping it that way
+costs nothing if you follow these; breaking one is only discovered at
+sync-enablement time, long after the change lands, so `MigrationTests`
+asserts the structural ones on every run:
+
+- **No `@Attribute(.unique)`, ever.** CloudKit cannot enforce uniqueness
+  across devices and refuses the whole schema. Dedupe by natural key in app
+  code — which `WebIngest`, `TrackedSitesView`, and `TrackedAppsView` already
+  do, and which is the same key a future sync dedup pass would use:
+  `Target` → `bundleIdentifier` / `urlScheme`; `WebTarget` →
+  `host` + `matchScope` + `path`. **`Reach` never dedupes** — reaches are
+  append-only events, and two devices cannot create "the same" one.
+- **Every attribute optional or defaulted, every relationship optional with
+  an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
+  defaults are not a licence to skip setting the value in `init`.
+- **Wire identifiers are forever.** Since 0068 the Shortcuts contract pins
+  `catalogKey` (`TargetAppEntity.id`), and pre-0068 bindings plus
+  grandfathered custom targets still pin `Target.id` as a UUID string: never
+  change a shipped catalog key, never recycle a UUID, and never delete a row
+  whose identifier an automation might hold without leaving something that
+  still resolves it.
+- **No new per-device latches.** Anything answering "did X already happen
+  this week?" must live where it can someday sync. The existing offenders
+  are known and deliberate: the weekly-review latch (`weekExists` over
+  `ReviewStore`'s JSON files) and the corpus latch
+  (`research.contributedWeeks` in UserDefaults) both mean *per device*
+  today and would each produce N reviews and N corpus rows for one
+  user-week once devices converge. Adding a third is not free.
+  Cooldown stamps (`RetriggerGuard`, `StampWindow`) are the deliberate
+  counterexample: those SHOULD stay device-local — a reach on the phone must
+  not suppress the reflection screen on the Mac.
+- **`Reach.reflection` stays cloud-encrypted.** Encryption status is part of
+  the deployed CloudKit schema; a field that ever reaches production
+  unencrypted can never be flipped afterwards.
+- **The container ID, when it is finally created, is
+  `iCloud.app.attentionmirror`** — decided in 0065 so `scripts/gen.sh` and
+  the entitlement templates have one source of truth. Do not create it, and
+  do not add the entitlement, before the sync milestone: an unused
+  entitlement is App Review bait (see the HealthKit note in
+  `AttentionMirror.entitlements.template`), and a CloudKit production schema
+  is append-only forever.
+- **Post-sync, the migration ceiling drops**: only lightweight stages remain
+  possible, and CloudKit's deployed schema allows no deletes, renames, or
+  retypes. A re-think as aggressive as 0054's purge is a pre-sync luxury.
+
+Full rationale, phasing, and the corpus consequence:
+`docs/explorations/0065_[_]_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md`.
 
 Weekly-review JSONs follow the no-remnants policy, NOT the store's migrate-in-
 place one: `ReviewStore.load` DELETES any pre-0054 file (detected structurally

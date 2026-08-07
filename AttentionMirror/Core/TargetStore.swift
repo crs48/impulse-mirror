@@ -3,7 +3,7 @@ import SwiftData
 
 /// Target access from outside the SwiftUI environment — used by the App Intent /
 /// EntityQuery (0001) and the deep-link router, over the shared `AppDatabase`
-/// container. Read-only except `resolveOrCreate(entityId:)`, the 0061
+/// container. Read-only except `resolveOrCreate(entityId:)`, the 0068
 /// first-fire creation path.
 @MainActor
 final class TargetStore {
@@ -34,17 +34,17 @@ final class TargetStore {
         return try? ctx.fetch(descriptor).first
     }
 
-    /// Lookup by the frozen catalog token (0061). Linear like `tracked(bundleId:)`,
+    /// Lookup by the frozen catalog token (0068). Linear like `tracked(bundleId:)`,
     /// for the same reasons: the set is tiny, and it dodges #Predicate's
     /// optional-String comparison edge cases.
     func target(catalogKey: String) -> Target? {
         all().first { $0.catalogKey == catalogKey }
     }
 
-    /// Resolve a Shortcuts wire id — catalog key, or UUID string for pre-0061
+    /// Resolve a Shortcuts wire id — catalog key, or UUID string for pre-0068
     /// bindings and grandfathered customs — to its row's UUID, the identity every
     /// internal seam keys on. For a known catalog key with no row yet, this is the
-    /// one write this store makes (0061): an automation firing for an app is an
+    /// one write this store makes (0068): an automation firing for an app is an
     /// unambiguous statement the user wants it intercepted, so the target is
     /// created tracked — resolution in `TargetAppQuery` stays read-only, creation
     /// happens only here, on first fire.

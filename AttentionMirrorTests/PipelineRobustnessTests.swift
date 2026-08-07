@@ -208,6 +208,105 @@ final class PipelineRobustnessTests: XCTestCase {
         }
     }
 
+    // MARK: - The finish ping (0063)
+
+    /// A produced week owes the desk a receipt, and owing it is the LAST thing
+    /// that happens — strictly after the review is on disk and the week is
+    /// latched.
+    ///
+    /// The ordering is the assertion. A receipt claiming a review that failed to
+    /// save would be a lie told to the one ledger built to catch lies, and the
+    /// delivery sweep would then read healthiest exactly when the pipeline was
+    /// most broken.
+    func testAProducedWeekOwesAReceiptForThatWeek() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        ReviewReceiptOutbox.clear(defaults)
+
+        let produced = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(), store: tempStore(),
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, source: .background, announce: false)
+
+        XCTAssertNotNil(produced)
+        XCTAssertEqual(receipt(for: "2026-07-19")?.outcome, "produced")
+        // The backfill settles the three older closes too, and each owes its own
+        // receipt. That is the design working: a week with no reaches is
+        // `silent`, and reporting it is what stops the desk reading a quiet
+        // month as three lost reviews.
+        XCTAssertEqual(ReviewReceiptOutbox.owed(defaults).count,
+                       WeeklyReviewCoordinator.backfillCloses)
+    }
+
+    /// A thin week owes a receipt too, and it says `silent` — not `failed`.
+    ///
+    /// This is the distinction the whole ledger turns on. "Nothing to say" and
+    /// "we lost your review" are opposite facts, and a desk that could not tell
+    /// them apart would page somebody every time a quiet user had a quiet week.
+    func testAThinWeekOwesASilentReceiptRatherThanAFailedOne() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: 2, at: date("2026-07-15 21:00"))     // below the floor
+        ReviewReceiptOutbox.clear(defaults)
+
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-22 09:00"), writer: StubWriter(), store: tempStore(),
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, source: .background, announce: false)
+
+        XCTAssertEqual(receipt(for: "2026-07-19")?.outcome, "silent")
+    }
+
+    /// The inertness property: **reporting must never cost a review.**
+    ///
+    /// A week with no writer is abandoned past the deadline, and it owes a
+    /// `failed` receipt carrying the reason. The receipt is *owed*, not sent —
+    /// nothing here touches the network, which is what guarantees that a desk
+    /// having a bad Sunday cannot turn into a user's missing review.
+    func testAFailedWeekOwesAReceiptCarryingTheReasonAndCostsNothing() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        ReviewReceiptOutbox.clear(defaults)
+        let store = tempStore()
+
+        // No writer at all — the 0056 shape: nothing to write with, past the
+        // deadline, so the week is abandoned rather than templated.
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-26 09:00"), writer: nil, store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, source: .background, announce: false)
+
+        XCTAssertEqual(outbox.record(for: "2026-07-19")?.state, .failed)
+        let owed = try XCTUnwrap(receipt(for: "2026-07-19"))
+        XCTAssertEqual(owed.outcome, "failed")
+        XCTAssertEqual(owed.errorCode, ReviewError.missingKey.telemetryCode,
+                       "the desk must learn WHY, in the same closed vocabulary Sentry gets")
+    }
+
+    /// An unsettled week owes nothing. Retries are the pipeline working, and a
+    /// receipt per retry would turn the ledger into a log of our own patience.
+    func testARetryingWeekOwesNoReceiptUntilItSettles() async throws {
+        let ctx = try inMemoryContext()
+        seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
+        ReviewReceiptOutbox.clear(defaults)
+
+        // Inside the deadline with no writer: `.retry`, not `.failed`.
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-19 21:00"), writer: nil, store: tempStore(),
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, source: .background, announce: false)
+
+        XCTAssertEqual(outbox.record(for: "2026-07-19")?.state, .open)
+        XCTAssertNil(receipt(for: "2026-07-19"),
+                     "an unsettled week must owe nothing — retries are the pipeline working")
+    }
+
+    /// The owed receipt for one week, if there is one. The backfill settles up
+    /// to four closes per run, so every one of these tests has neighbours in the
+    /// queue and none of them may assert on `.first`.
+    private func receipt(for week: String) -> ReviewReceipt? {
+        ReviewReceiptOutbox.owed(defaults).first { $0.week == week }
+    }
+
     // MARK: - The clock
 
     /// The case that actually happens: a timezone change while travelling, or an

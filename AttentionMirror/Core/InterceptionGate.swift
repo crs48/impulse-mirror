@@ -3,8 +3,8 @@ import Foundation
 /// The one decision every interception seam makes (0035): should this app-open fire
 /// present a reflection, or pass through silently?
 ///
-/// Extracted so the four seams that intercept — the per-app and all-apps App Intents,
-/// the deep-link router, and the macOS activation observer — and the deferred web
+/// Extracted so the three seams that intercept — the per-app App Intent, the
+/// deep-link router, and the macOS activation observer — and the deferred web
 /// seam can't each hand-copy (and drift on) the ordering. The rule is fixed here:
 ///
 ///  1. **The re-trigger window wins first (0044)** — a fire inside the window a
@@ -41,14 +41,6 @@ enum InterceptionGate {
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
     static func decide(targetId: UUID) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
-        if InterceptionPause.isPaused() { return .silent(.paused) }
-        return .present
-    }
-
-    /// For the all-apps action, which learns the app by asking (no target yet), so it
-    /// consults the shared any-window instead of a per-app one.
-    static func decideAnyApp() -> Decision {
-        if !RetriggerGuard.shouldReflectAny() { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         return .present
     }

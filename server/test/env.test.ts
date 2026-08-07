@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { loadEnv } from "../src/env.js";
+
+/// 0061 — the gating on `APPLE_ENVIRONMENT=LocalTesting`.
+///
+/// That value makes `SignedDataVerifier` skip signature verification so a
+/// StoreKit Test purchase can be verified by the real `issueKey`. It is a
+/// verification bypass, and the whole of its safety is that it cannot survive
+/// into a deployed environment. Two mechanisms enforce that — this refusal, and
+/// the `server-ci` grep over the committed configuration — because either alone
+/// is one careless variable away from silence.
+
+const base = {
+  DATABASE_URL: "postgres://user:pw@localhost:5432/db",
+  OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
+  BUNDLE_ID: "app.attentionmirror.app",
+  PRODUCT_ID: "app.attentionmirror.app.pro.monthly",
+  REVIEW_MODEL: "z-ai/glm-5.2",
+  INTERNAL_TOKEN: "internal",
+};
+
+describe("APPLE_ENVIRONMENT", () => {
+  it("accepts the two deployed values", () => {
+    expect(loadEnv({ ...base, APPLE_ENVIRONMENT: "Sandbox" }).APPLE_ENVIRONMENT)
+      .toBe("Sandbox");
+    expect(loadEnv({ ...base, APPLE_ENVIRONMENT: "Production",
+                    APP_APPLE_ID: "6478210001" }).APPLE_ENVIRONMENT)
+      .toBe("Production");
+  });
+
+  /// 0061 — the library throws "appAppleId is required when the environment is
+  /// Production" from its CONSTRUCTOR, which `index.ts` runs at import time. A
+  /// production desk missing this variable would not fail a request; it would
+  /// fail to boot, on the deploy that first took real money. Saying so here
+  /// turns a dependency's stack trace into a sentence naming the fix.
+  it("requires APP_APPLE_ID in Production", () => {
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Production" }))
+      .toThrow(/APP_APPLE_ID/);
+  });
+
+  it("does not require APP_APPLE_ID in Sandbox or LocalTesting", () => {
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Sandbox" })).not.toThrow();
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "LocalTesting" })).not.toThrow();
+  });
+
+  it("accepts LocalTesting outside production", () => {
+    // The harness's mode. Nothing else in the schema fails soft harder than
+    // this one fails loud, so the permissive case is worth pinning too.
+    expect(loadEnv({ ...base, APPLE_ENVIRONMENT: "LocalTesting" }).APPLE_ENVIRONMENT)
+      .toBe("LocalTesting");
+  });
+
+  it("REFUSES to boot with LocalTesting when NODE_ENV=production", () => {
+    expect(() =>
+      loadEnv({ ...base, APPLE_ENVIRONMENT: "LocalTesting", NODE_ENV: "production" }),
+    ).toThrow(/must never be set in production/);
+  });
+
+  it("rejects an unknown environment rather than falling back", () => {
+    // A typo must not become a default. `Local` is the plausible one, and it
+    // would be a silent Production desk if the enum were loose.
+    expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Local" })).toThrow();
+  });
+});

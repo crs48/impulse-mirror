@@ -19,7 +19,7 @@ struct TrackedSitesView: View {
         Form {
             if sites.isEmpty {
                 Section {
-                    Text("No sites yet. Add one here, or share a page from Safari and pick “Track in Attention Mirror.”")
+                    Text("No site mirrors yet. Add one here, or share a page from Safari and pick “Attention Mirror.”")
                         .font(.system(.footnote, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
@@ -29,16 +29,16 @@ struct TrackedSitesView: View {
                         row(site)
                             .swipeActions {
                                 if site.isTracked {
-                                    Button("Untrack", role: .destructive) { setTracked(site, false) }
+                                    Button("Remove", role: .destructive) { setTracked(site, false) }
                                 } else {
-                                    Button("Track") { setTracked(site, true) }.tint(.accentColor)
+                                    Button("Add") { setTracked(site, true) }.tint(.accentColor)
                                 }
                             }
                     }
                 } header: {
                     Text("Safari asks before opening these")
                 } footer: {
-                    Text("Untracking keeps your history and just stops the reflection prompt; swipe to turn it back on anytime.")
+                    Text("Removing a mirror keeps its history and just stops the reflection prompt; swipe to add it back anytime.")
                 }
             }
 
@@ -49,7 +49,7 @@ struct TrackedSitesView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Sites you track")
+        .navigationTitle("Site Mirrors")
         .inlineNavigationTitle()
         .sheet(isPresented: $showingAdd) {
             AddWebTargetView(nextSortOrder: sites.count) { publish() }
@@ -148,7 +148,7 @@ private struct AddWebTargetView: View {
                 }
             }
             .utilityGround()   // 0060 phase 4: the ground only; Form structure stays
-            .navigationTitle("Add a site")
+            .navigationTitle("Add a Site")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

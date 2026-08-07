@@ -1,21 +1,196 @@
 import Foundation
 
+// PARKED (0066). The corpus is deferred for launch: the opt-in lives behind
+// `#if DEBUG` in `DiagnosticsView`, consent defaults off, and nothing in a
+// release build can turn it on — so this payload is only ever built by debug
+// builds and tests. Not dead code. Its tests still run and still hold it to the
+// three-copies-in-sync rule; un-parking is deleting one `#if DEBUG` pair.
+
 /// Known apps as an enum, so an unknown or user-typed app collapses to `.other`
 /// instead of leaking a name (0052). Kept in sync with `SchemeRegistry.known` by
 /// `ResearchVocabularyTests` — if someone adds a tracked app and forgets this
 /// list, the test fails rather than the corpus silently reporting `.other`.
 enum AppCode: String, Codable, CaseIterable, Sendable {
-    case instagram, tiktok, x, reddit, facebook, threads, snapchat, pinterest
-    case linkedin, tumblr, bereal, youtube, netflix, twitch, disney, hulu
-    case spotify, whatsapp, messenger, telegram, discord, slack, imessage
-    case applenews, substack, medium, amazon, ebay, temu, shein
+    // One code per app, no buckets (0061). The catalog grew to ~190 and
+    // this list grew with it: a bucket would be a permanent loss of
+    // resolution to buy a temporary gain in publishability, and an app too
+    // thin to publish this year may not be next year. The consequence,
+    // accepted and documented in RESEARCH_METHODOLOGY.md: the published
+    // slice is the popular head of the catalog, not everything tracked.
+    //
+    // Kept in sync with `SchemeRegistry.known` by `ResearchVocabularyTests`.
+    // Social & feed
+    case instagram
+    case tiktok
+    case x
+    case reddit
+    case facebook
+    case threads
+    case snapchat
+    case pinterest
+    case linkedin
+    case tumblr
+    case bereal
+    case nextdoor
+    case quora
+    case rednote
+    case bluesky
+    case mastodon
+    // Video & streaming
+    case youtube
+    case netflix
+    case twitch
+    case disney
+    case hulu
+    case vimeo
+    case appletv
+    case primevideo
+    case crunchyroll
+    case plex
+    case peacock
+    case kick
+    case tubi
+    // Music & audio
+    case spotify
+    case applemusic
+    case soundcloud
+    case audible
+    case overcast
+    case tidal
+    case pandora
+    case youtubemusic
+    case pocketcasts
+    // Messaging
+    case whatsapp
+    case messenger
+    case telegram
+    case discord
+    case slack
+    case imessage
+    case signal
+    case viber
+    case teams
+    case wechat
+    case groupme
+    // Mail
+    case gmail
+    case outlook
+    case spark
+    case protonmail
+    case yahoomail
+    case applemail
+    case superhuman
+    case hey
+    // AI & chat
+    case chatgpt
+    case claude
+    case deepseek
+    case grok
+    // News & reading
+    case substack
+    case medium
+    case applebooks
+    case nyt
+    case flipboard
+    case feedly
+    case kindle
+    case wikipedia
+    case googlenews
+    case cnn
+    case bloomberg
+    case aljazeera
+    case skynews
+    case smartnews
+    case newsbreak
+    // Games
+    case clashofclans
+    case roblox
+    case candycrushsaga
+    case royalmatch
+    case monopolygo
+    case coinmaster
+    case homescapes
+    case toonblast
+    case township
+    case hayday
+    case clashroyale
+    case brawlstars
+    case pokémongo
+    case honkaistarrail
+    case marvelsnap
+    case bingoblitz
+    case subwaysurfers
+    case freefire
+    case amongus
+    // Shopping
+    case amazon
+    case ebay
+    case walmart
+    case etsy
+    case target
+    case aliexpress
+    case poshmark
+    case depop
+    case stockx
+    case zara
+    case costco
+    // Finance & trading
+    case venmo
+    case paypal
+    case cashapp
+    case coinbase
+    case robinhood
+    case revolut
+    case etrade
+    case fidelity
+    // Sports
+    case espn
+    case theathletic
+    case fotmob
+    case thescore
+    // Gambling & prediction
+    case sleeper
+    case polymarket
+    case kalshi
+    // Dating
+    case tinder
+    case hinge
+    case bumble
+    case grindr
+    case okcupid
+    case feeld
+    case raya
+    // Habit & streak
+    case duolingo
+    case strava
+    case myfitnesspal
+    case applefitness
+    case finch
+    // Food delivery
+    case doordash
+    case ubereats
+    case deliveroo
+    case instacart
+    case justeat
+    case postmates
+    case zomato
+    case swiggy
+    case starbucks
+    // Browsing & lurking
+    case zillow
+    case redfin
+    case rightmove
+
     // NOTE (0052 risk): dating apps. A published inference of the form "people
     // reach for <dating app> at 11pm" borders an Art. 9 inference about sex
-    // life. These codes are collected because the registry tracks them; they
-    // are withheld from publication by the server's publishable views (the
-    // `WHERE app_code NOT IN (...)` clauses in server/drizzle) — there is no
-    // client-side gate, deliberately: withholding is a publish-time policy.
-    case tinder, hinge, bumble
+    // life. 0061 quadrupled this category and added Grindr and Scruff, which
+    // are *more* directly Art. 9 than the original three: orientation rather
+    // than sex life. All of them are collected because the registry tracks
+    // them, and all are withheld from publication by the server's publishable
+    // views (the `WHERE app_code NOT IN (...)` clauses in server/drizzle) —
+    // there is no client-side gate, deliberately: withholding is a publish-time
+    // policy.
+
     /// Anything not on the shipped list. **Never a display name.**
     ///
     /// 0059 deleted the iOS custom-app form, so no iOS surface can mint a new
@@ -42,6 +217,51 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// The category a reach belongs to (0061). Mirrors `SchemeRegistry.Category`
+/// one-for-one and is sent on **every** cell, which buys two things.
+///
+/// First, and the reason it exists: a category is enough signal for the
+/// sensitive corners of the catalog, so those apps can be **bucketed on the
+/// device** and never sent as themselves. See `bucketsOnDevice`.
+///
+/// Second, k-anonymity. A category cell is fat where a per-app cell is thin,
+/// so "shopping at 11pm" clears the publication floor that forty individual
+/// retail apps never would. The long tail contributes instead of vanishing.
+enum CategoryCode: String, Codable, CaseIterable, Sendable {
+    case social, video, music, messaging, mail, ai, news, games, shopping
+    case finance, sports, gambling, dating, habit, delivery, browsing
+    /// Off-registry, and grandfathered pre-0059 customs.
+    case other
+
+    init(_ category: SchemeRegistry.Category?) {
+        guard let category, let code = CategoryCode(rawValue: category.rawValue) else {
+            self = .other; return
+        }
+        self = code
+    }
+
+    /// Categories whose apps are reported **only** by category.
+    ///
+    /// Not a legal requirement, and worth being precise about why, because an
+    /// earlier draft of 0061 got this wrong: a *published* finding here is
+    /// aggregate statistics over >= 50 contributions with no identifier
+    /// anywhere, which is not personal data at all, so Art. 9 does not reach
+    /// it. What bucketing protects is the other end — the single weekly
+    /// payload, the only place the data is ever about one person. Sending
+    /// "dating" instead of "grindr" means the sensitive specific never leaves
+    /// the phone, which is a better guarantee than sending it and promising
+    /// not to publish it.
+    ///
+    /// - `dating`: a specific app can infer orientation, not merely that
+    ///   someone dates.
+    /// - `news`: a specific outlet can infer political leaning, which is its
+    ///   own Art. 9 category. The category alone infers nothing — reaching
+    ///   for news at 2am is a fact about attention, not about politics.
+    static let bucketsOnDevice: Set<CategoryCode> = [.dating, .news]
+
+    var bucketsOnDevice: Bool { Self.bucketsOnDevice.contains(self) }
+}
+
 /// The **only** shape that may leave the device for research (0052, slimmed 0054).
 /// The 0045-era placeholder dimensions (`reason`, always "none"; `deliberation`,
 /// always "quick") are gone — agreed at the 0052 sync-up: the corpus carries only
@@ -64,7 +284,7 @@ struct ResearchPayload: Codable, Equatable, Sendable {
     /// than coercing them. 2 since 0054: cells slimmed to app × hour × reaches
     /// (the placeholder reason/deliberation dimensions and the opens count are
     /// gone — none of them was a measurement we cared about).
-    var schema: Int = 2
+    var schema: Int = 4
 
     /// ISO week, not a date — "2026-W30". Coarser than a timestamp on purpose.
     var week: String
@@ -81,7 +301,11 @@ struct ResearchPayload: Codable, Equatable, Sendable {
     /// One aggregated bucket: "8 reaches for app 3 at hour 23." A count, not an
     /// event.
     struct Cell: Codable, Equatable, Sendable {
-        var app: AppCode
+        /// The app, or **nil** when its category buckets on device: the whole
+        /// point is that no dating or news app is ever named in a payload.
+        /// A nil here is not missing data, it is data we chose not to take.
+        var app: AppCode?
+        var category: CategoryCode
         var hour: Int
         var reaches: Int
     }
@@ -123,7 +347,9 @@ extension ResearchPayload {
     ///
     /// (The per-target `isSensitive` exclusion left with the flag itself — 0054
     /// went flat. Names were never at risk: unregistered apps collapse to
-    /// `.other`, and dating-app codes are withheld at publish, server-side.)
+    /// `.other`. The server-side withhold list this comment used to cite is
+    /// retired — dating and news now bucket on the device, below, which is a
+    /// stronger guarantee than sending the app and promising not to publish.)
     @MainActor
     static func build(from reaches: [Reach],
                       week: String,
@@ -139,21 +365,38 @@ extension ResearchPayload {
         }
         guard !eligible.isEmpty else { return nil }
 
-        struct Key: Hashable { let app: AppCode, hour: Int }
+        // The category of a tracked app, by display name. Grandfathered and
+        // off-registry targets have none and land in `.other`.
+        let categoryByName = Dictionary(
+            SchemeRegistry.known.map { ($0.name, $0.category) },
+            uniquingKeysWith: { first, _ in first })
+
+        struct Key: Hashable { let app: AppCode?, category: CategoryCode, hour: Int }
         var buckets: [Key: Int] = [:]
         for r in eligible {
-            let key = Key(app: AppCode(displayName: r.target?.displayName),   // (2)
+            let name = r.target?.displayName
+            let category = CategoryCode(name.flatMap { categoryByName[$0] })
+            // THE bucketing step (0061). A dating or news app contributes its
+            // category and nothing else: `app` is nil, and the specific app
+            // never leaves the device. Everywhere else keeps per-app detail.
+            let app = category.bucketsOnDevice ? nil : AppCode(displayName: name)   // (2)
+            let key = Key(app: app, category: category,
                           hour: Calendar.current.component(.hour, from: r.at))
             buckets[key, default: 0] += 1
         }
 
         let cells = buckets
             .map { key, reaches in
-                Cell(app: key.app, hour: key.hour, reaches: reaches)
+                Cell(app: key.app, category: key.category,
+                     hour: key.hour, reaches: reaches)
             }
             // Sorted so the payload is deterministic — and so its byte order
             // carries no information about the order things happened in.
-            .sorted { ($0.app.rawValue, $0.hour) < ($1.app.rawValue, $1.hour) }
+            // Category first, since a bucketed cell has no app to sort on.
+            .sorted {
+                ($0.category.rawValue, $0.app?.rawValue ?? "", $0.hour)
+                    < ($1.category.rawValue, $1.app?.rawValue ?? "", $1.hour)
+            }
 
         return ResearchPayload(week: week, appVersion: appVersion,
                                platform: currentPlatform, cells: cells)

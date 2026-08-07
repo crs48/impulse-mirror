@@ -43,6 +43,9 @@ body:
     validations:
       required: false
 
+  # The Safari extension, Chromium extension and share sheet are parked for
+  # launch (0066) but still build and still run in debug builds, so they keep
+  # their options here — a parked surface can still have a bug worth filing.
   - type: dropdown
     id: surface
     attributes:

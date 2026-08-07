@@ -19,21 +19,19 @@ struct AppSetupView: View {
         VStack(spacing: 0) {
             List {
                 Section {
-                    Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening (Per App)” action and select \(target.displayName) on it.")
+                    Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening” action and select \(target.displayName) on it.")
                         .font(.system(.body, design: .rounded))
                 } header: {
                     Text("Set up \(target.displayName)")
-                } footer: {
-                    Text("Prefer one automation for all your apps? Use “Reflect Before Opening (All Apps)” instead. It asks which app you opened each time.")
                 }
 
                 if let onUntrack {
                     Section {
                         Button(role: .destructive) { onUntrack() } label: {
-                            Label("Untrack \(target.displayName)", systemImage: "minus.circle")
+                            Label("Remove \(target.displayName) mirror", systemImage: "minus.circle")
                         }
                     } footer: {
-                        Text("Keeps your history. The app just stops appearing here and in reflections; track it again anytime.")
+                        Text("Keeps your history. The app just stops appearing in your mirrors and in reflections; add it again anytime.")
                     }
                 }
             }

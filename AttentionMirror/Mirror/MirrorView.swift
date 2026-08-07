@@ -144,7 +144,7 @@ struct MirrorView: View {
         }
         // The lock screen sits on the same paper as the content it guards.
         .background(Tokens.surface.ignoresSafeArea())
-        .navigationTitle("\(target.displayName) mirror")
+        .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review): the unlock must not survive a
         // pocketed phone.
@@ -275,45 +275,58 @@ struct MirrorView: View {
                 // The qualitative layer: your own sentences, not the tallies. Private
                 // by the same flat rule as everything else: the app lock, when on,
                 // gates this whole screen.
-                if !recentWords.isEmpty {
-                    SectionLabel("Why you reach for \(target.displayName)", tone: .strong)
-                        .padding(.top, Tokens.Space.xl)
-                    Card {
-                        ForEach(recentWords, id: \.id) { reach in
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                    .font(.amBody)
-                                    .foregroundStyle(Tokens.textPrimary)
-                                    .lineLimit(3)
-                                Text(reach.at.formatted(.relative(presentation: .named)))
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
-                            }
+                // Header and card are both unconditional (0066 review fix, pass
+                // 2). `recentWords` comes from a live @Query, so gating the
+                // NavigationLink on it meant deleting your last entries from
+                // inside the pushed journal tore the link out of this view and
+                // popped the user back here mid-gesture, never showing the empty
+                // state — the mirror is the only door to the journal now, so the
+                // door has to stop moving. Hoisting the card alone was not
+                // enough: `Card` draws a filled, shadowed surface, so a target
+                // with no words rendered an unlabelled slab containing one link.
+                // The label comes with it, and says what an empty card means.
+                SectionLabel(recentWords.isEmpty
+                                ? "Your words for \(target.displayName)"
+                                : "Why you reach for \(target.displayName)",
+                             tone: .strong)
+                    .padding(.top, Tokens.Space.xl)
+                Card {
+                    ForEach(recentWords, id: \.id) { reach in
+                        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                                .font(.amBody)
+                                .foregroundStyle(Tokens.textPrimary)
+                                .lineLimit(3)
+                            Text(reach.at.formatted(.relative(presentation: .named)))
+                                .font(.amCaption)
+                                .foregroundStyle(Tokens.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Tokens.Space.m)
+                        .padding(.vertical, 12)
+                        CardDivider()
+                    }
+                    NavigationLink {
+                        // 0066 — this app's entries, not every app's. The
+                        // mirror is the only door to the journal now.
+                        JournalsListView(target: target)
+                    } label: {
+                        Text("See all entries for \(target.displayName)")
+                            .font(.amBody)
+                            .foregroundStyle(Color.accentColor)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Tokens.Space.m)
                             .padding(.vertical, 12)
-                            CardDivider()
-                        }
-                        NavigationLink {
-                            JournalsListView()
-                        } label: {
-                            Text("See all journal entries")
-                                .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, Tokens.Space.m)
-                                .padding(.vertical, 12)
-                        }
-                        .buttonStyle(.plain)
                     }
-                    .padding(.top, 12)
+                    .buttonStyle(.plain)
                 }
+                .padding(.top, 12)   // always sits under its own SectionLabel now
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
         }
         // The ground is set once on `body`, so it covers the lock screen too.
-        .navigationTitle("\(target.displayName) mirror")
+        .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .compatTopBarTrailing) {

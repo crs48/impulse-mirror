@@ -29,13 +29,16 @@ final class ReviewScheduleTests: XCTestCase {
 
     // MARK: - The configuration itself
 
-    /// The cadence in force, asserted outright. A test cadence that quietly
-    /// reverted — or that someone shipped by accident — should fail here and
-    /// say which of the two it is.
-    func testTheActiveCadenceIsTheTwiceDailyTestingSchedule() {
-        XCTAssertEqual(ReviewSchedule.active, .twiceDaily,
-                       "reviews close every day at 08:00 and 14:00 local; "
-                       + "set ReviewSchedule.active back to .weekly to ship")
+    /// The cadence in force, asserted outright. A test cadence shipped by
+    /// accident should fail here and say which of the two it is.
+    ///
+    /// 0061 restored `.weekly`: the twice-daily schedule existed to watch the
+    /// pipeline run without waiting for Sunday, and the two full-stack harnesses
+    /// now do that in ten minutes without changing what users experience.
+    func testTheActiveCadenceIsWeekly() {
+        XCTAssertEqual(ReviewSchedule.active, .weekly,
+                       "a review closes Sunday at 18:00 local; if this is "
+                       + ".twiceDaily, the testing cadence is about to ship")
         XCTAssertEqual(ReviewSchedule.twiceDaily.hours, [8, 14])
         XCTAssertTrue(ReviewSchedule.twiceDaily.weekdays.isEmpty, "every day, not one")
     }

@@ -16,13 +16,12 @@ import Foundation
 /// (The old `openAppWhenRun = true` foregrounded the app *unconditionally*, before
 /// any check could run, which made the loop impossible to break from inside the app.)
 ///
-/// The **per-app** action (0031): each automation sets the action's App field, so the
-/// reflection knows the app with no in-the-moment question. Its sibling,
-/// `ReflectAllAppsIntent`, is the parameterless all-apps flavor that asks instead.
+/// The **per-app** action (0031, the only action since 0064 retired the all-apps
+/// flavor): each automation sets the action's App field, so the reflection knows the
+/// app with no in-the-moment question.
 /// If this action's App is left unconfigured (`nil`), that's an incomplete setup — we
-/// foreground a screen that says so and how to fix it (the all-apps action is the
-/// right tool for a no-configuration automation). The conditional summary below keeps
-/// an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
+/// foreground a screen that says so and how to fix it. The conditional summary below
+/// keeps an empty field `nil` rather than defaulting to iOS's "Ask Each Time".
 /// ⚠️ **DO NOT RENAME THIS TYPE OR ITS `target` PROPERTY** (0055 audit). App
 /// Intents has no separate identifier: the Swift type name IS the action's
 /// persistent id, and a `@Parameter`'s property name IS its stored key. Every
@@ -33,7 +32,10 @@ import Foundation
 /// build can detect either — the title and description are safe to reword, the
 /// names are not.
 struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
-    static var title: LocalizedStringResource = "Reflect Before Opening (Per App)"
+    // "(Per App)" was this title's disambiguator against the all-apps action; with
+    // that action retired (0064), the suffix went with it. Retitling is safe — the
+    // TYPE name is the action's identity, not this string.
+    static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
         "Pause and reflect before opening an app, then continue or back out."
     )
@@ -47,9 +49,10 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     #endif
 
     /// The title doubles as the unset-field placeholder in the Shortcuts editor, so it
-    /// carries the warning (the One Sec pattern): the user sees
-    /// "…reaching for [App (must be selected ⚠️)]…" until they set it.
-    @Parameter(title: "App (must be selected ⚠️)")
+    /// carries the warning (the One Sec pattern; the ⚠️ itself is just the universal
+    /// misconfigured sign): the user sees "…opening [App (required ⚠️)]…" until they
+    /// set it.
+    @Parameter(title: "App (required ⚠️)")
     var target: TargetAppEntity?
 
     /// The action's body in the Shortcuts editor: says what it does, and makes the
@@ -59,9 +62,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     /// setup-incomplete screen instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Select the same app as this automation's trigger.")
+            Summary("Reflect in Attention Mirror before opening \(\.$target). Select the same app as this automation's trigger.")
         } otherwise: {
-            Summary("Starts a reflection in Attention Mirror before \(\.$target) opens. Continue to the app when you're done, or put it down.")
+            Summary("Reflect in Attention Mirror before opening \(\.$target).")
         }
     }
 
@@ -74,8 +77,8 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             try await presentIncompleteSetup()
             return .result()
         }
-        // 0061 — the entity's id is a wire token (catalog key, or a UUID string from a
-        // pre-0061 binding / grandfathered custom target), not the row's UUID. Map it
+        // 0068 — the entity's id is a wire token (catalog key, or a UUID string from a
+        // pre-0068 binding / grandfathered custom target), not the row's UUID. Map it
         // to the store here; a known catalog key with no row yet is created tracked on
         // this first fire. Everything below keys on the row UUID, exactly as before.
         guard let targetId = await MainActor.run(body: {
@@ -116,7 +119,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     }
 
     /// The shared repair path for "this automation can't name its app": the App field
-    /// is unset, or (0061) its stored binding resolves to nothing in this install.
+    /// is unset, or (0068) its stored binding resolves to nothing in this install.
     private func presentIncompleteSetup() async throws {
         if InterceptionPause.isPaused() { return }
         guard RetriggerGuard.shouldReflectAny() else { return }

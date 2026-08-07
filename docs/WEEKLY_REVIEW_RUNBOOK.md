@@ -32,19 +32,68 @@ people open their phones more often than iOS grants background time.
 
 ## Is it working?
 
-Four independent signals, cheapest first.
+Five independent signals. **The delivery ledger is the one that answers the
+question you actually care about** — did everybody who paid get their review —
+and the rest are cheaper or narrower.
 
 | Signal | Where | Says |
 | --- | --- | --- |
+| **The delivery sweep** (0063) | the desk's daily summary + its alert | **per subscriber**: settled, or started-and-vanished, or never woke |
 | The canary | `Weekly Review Canary` workflow, Mondays 03:00 UTC | the production desk mints, the real model writes, this week |
 | The dead man's switch | whatever holds `AM_CANARY_PING_URL` | the canary is still *running* — catches the failures a red build can't |
-| Sentry `review.week_abandoned` | error level, tagged `failure_code` | somebody lost a week, and the `detail` says why |
-| The desk's weekly heartbeat | the ledger (below) | how many installs woke up and tried at all |
+| Sentry `review.week_abandoned` | error level, tagged `failure_code` | somebody lost a week, and the `detail` says why — but never *who* |
+| Sentry `target.open_failed` | warning level, tagged `failure_code` | a tracked app's URL scheme has stopped opening it (0061) |
+
+### The delivery ledger (0063)
+
+Two pings per install per week, and the pair is the whole diagnosis:
+
+- the **start** ping is `entitlements.issued_at`, which moves on every key
+  renewal — the install woke up and asked for the means to write a review;
+- the **finish** ping is a row in `review_receipts`, which the device POSTs to
+  `/v1/receipt` once a week settles.
+
+```
+receipt present             -> settled     (its outcome says produced/silent/failed)
+no receipt, renewed lately  -> started_not_finished   <- OURS. This is the alert.
+neither                     -> missing_start          <- the device never woke
+```
+
+`started_not_finished` is the one worth acting on: the device asked us for a
+key and never came back, which is a failure between the key and the disk. Look
+at Sentry's `review.week_abandoned` codes for the same window — that is where
+the *reason* lives, since the receipt carries a code but Sentry carries the
+volume.
+
+`missing_start` is a phone in a drawer, a force-quit app, or an uninstall that
+is still paying. **No server design fixes it** — the review's inputs live on the
+device — but it was previously invisible, and a subscriber sitting in this
+bucket for a month is worth an email rather than a page.
+
+The daily summary line carries `settled`, `settledFailed`, `startedNotFinished`,
+`missingStart` and `deliveryAdvisory`. Watch `settledFailed` beside `settled`:
+forty settled weeks that all said `failed` is a healthy-looking number hiding a
+total outage.
+
+**`deliveryAdvisory: true` means don't trust it yet.** While every live ledger
+row is a `pilot:` id the denominator is pilot installs, which churn with every
+reinstall, so silence is ordinary noise rather than a lost customer. One real
+subscription flips it to authoritative. Nothing alerts while it is advisory, and
+the alert only fires for *newly* delinquent ids — an uninstalled-but-paying
+subscriber is delinquent forever, and a daily reminder of a fact nobody can act
+on is how an alert channel dies.
+
+The grace line is eleven days: a seven-day cadence plus the 48-hour generation
+deadline, up to six hours of renewal jitter, and the 26-hour spread between the
+first and last timezone to reach a Sunday close. `DELIVERY_WINDOW_DAYS` in
+`server/src/desk.ts` is that arithmetic, written down.
+
+Receipts are pruned after 13 weeks. The ledger is operational, not archival.
 
 ### The heartbeat query
 
-Weekly key rotation turned `issued_at` into a real per-install heartbeat: every
-active install renews once a week, so
+Still useful on its own — it is the start ping, and it needs no device
+cooperation beyond a renewal:
 
 ```sql
 select count(*) from entitlements
@@ -59,6 +108,34 @@ per-install jitter.
 Split first issues from renewals in the desk's daily summary line
 (`pilotFirstIssuesToday` / `pilotRenewalsToday`): renewals are liveness, first
 issues are growth.
+
+### Asking about one subscriber
+
+```sql
+select week, outcome, error_code, received_on
+from review_receipts
+where original_transaction_id = $1
+order by week desc limit 13;
+```
+
+The support answer to "I paid and I never got my review": either the weeks are
+there and one of them says `failed` with a code, or there are no rows at all and
+the device never reported — which, with a recent `issued_at`, means we lost it
+and, without one, means their phone never ran the app.
+
+### When `target.open_failed` climbs
+
+A scheme drifted: the app shipped an update and renamed it, and every "Open
+<app>" tap for that app now does nothing. Not urgent — the interception still
+fires and the reach is still recorded, so only the shortcut out is missing,
+which is why it is a warning and not the `.error` that `review.week_abandoned`
+is. It is a Monday job, not a page.
+
+The events deliberately do **not** say which app (privacy.md: a report never
+names the apps you track — the app is recorded on-device only, for the user's
+own Diagnostics screen). So the signal is a *rate*, not a diagnosis. When it
+climbs, re-run the scheme testbed from 0061 section H against the top twenty
+apps and fix what has moved.
 
 ## When something is wrong
 

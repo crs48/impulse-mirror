@@ -17,7 +17,6 @@ final class StoredValueTests: XCTestCase {
     /// weekly digest, the export, and the research corpus.
     func testSurfaceRawValuesAreExactlyThese() {
         XCTAssertEqual(Surface.appIntent.rawValue, "appIntent")
-        XCTAssertEqual(Surface.appIntentAllApps.rawValue, "appIntentAllApps")
         XCTAssertEqual(Surface.safariExt.rawValue, "safariExt")
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
@@ -30,7 +29,10 @@ final class StoredValueTests: XCTestCase {
     }
 
     /// The counting rule, stated against the stored string rather than the
-    /// symbol, so it survives a rename of the enum case.
+    /// symbol, so it survives a rename of the enum case. "appIntentAllApps" is
+    /// no case of `Surface` (0064 retired the all-apps action) but stays in the
+    /// sweep as a *legacy* string: a historical row must degrade to an unknown
+    /// surface that still counts, not vanish from the mirror.
     func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
                         "macAppOpen", "manual", "onboardingDemo", "preview", "demoSeed"]
@@ -81,8 +83,9 @@ final class StoredValueTests: XCTestCase {
     /// this process: the corpus server, and whatever reads a user's export.
     func testFormatVersionsAreExactlyThese() {
         XCTAssertEqual(ResearchPayload(week: "2026-W30", appVersion: "0.1.0",
-                                       platform: .iOS, cells: []).schema, 2,
-                       "the server's zod schema pins the literal 2")
+                                       platform: .iOS, cells: []).schema, 4,
+                       "the server's zod schema pins the literal 4 (0061: cells "
+                       + "gained a category so dating and news can bucket on device)")
     }
 
     /// Consent keys ARE the stored UserDefaults keys: change a raw value and a

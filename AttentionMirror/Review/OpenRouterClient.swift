@@ -35,18 +35,20 @@ struct OpenRouterClient {
 
     /// DEBUG builds accept `-openRouterBaseURL http://localhost:PORT/api/v1`,
     /// which is what `scripts/verify-weekly-review.sh` points at the fake
-    /// provider (0056). The device talks to OpenRouter *directly* — review
-    /// content never goes through our desk — so a full-stack harness has to be
-    /// able to redirect this leg too, or it can only test half the loop.
+    /// provider (0056), **or** `AM_OPENROUTER_BASE_URL` for the paid-loop
+    /// harness, which drives the app from a test process and so has an
+    /// environment rather than an argument vector (0061 — see `DebugOverride`).
+    /// The device talks to OpenRouter *directly* — review content never goes
+    /// through our desk — so a full-stack harness has to be able to redirect
+    /// this leg too, or it can only test half the loop.
     ///
-    /// Release ignores the argument. A shipping build must not be steerable to
-    /// another inference host by anything, including itself: that would be a way
-    /// to make the app send a user's reflections somewhere they did not choose.
+    /// Release ignores both. A shipping build must not be steerable to another
+    /// inference host by anything, including itself: that would be a way to make
+    /// the app send a user's reflections somewhere they did not choose.
     static var base: URL {
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-openRouterBaseURL"), args.indices.contains(i + 1),
-           let override = URL(string: args[i + 1]) {
+        if let override = DebugOverride.url(argument: "-openRouterBaseURL",
+                                            environment: "AM_OPENROUTER_BASE_URL") {
             return override
         }
         #endif

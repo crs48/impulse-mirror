@@ -81,11 +81,36 @@ final class TelemetryTests: XCTestCase {
                       "SchemeRegistry apps with no AppCode case: \(missing)")
     }
 
+    /// The other direction, which the test above does not cover and which has
+    /// already gone wrong once: a code for an app that left the catalog.
+    ///
+    /// When the schemeless apps moved to the wishlist, `AppCode` was still
+    /// generated from the candidate list, so Newsmax kept a code after ceasing
+    /// to be trackable. Harmless for a tracked target — there is none — but a
+    /// *grandfathered* target sharing the name would have sent that code
+    /// un-bucketed, because bucketing keys off a category and an off-catalog
+    /// app has none. A dating or news app is exactly the case that matters.
+    @MainActor
+    func testNoAppCodeSurvivesItsAppLeavingTheCatalog() {
+        let catalog = Set(SchemeRegistry.known.map { AppCode(displayName: $0.name) })
+        let orphans = AppCode.allCases.filter { $0 != .other && !catalog.contains($0) }
+        XCTAssertTrue(orphans.isEmpty,
+                      "codes with no catalog app: \(orphans.map(\.rawValue))")
+    }
+
+    /// The awkward display names: spaces, punctuation, and casing all have to
+    /// survive normalisation into a code.
+    ///
+    /// "Apple News" used to be the first example here and is now the example of
+    /// something else: its scheme died, so it left the catalog and its code
+    /// went with it (2026-08-05). An app off the catalog collapses to `.other`,
+    /// which is the line below.
     func testAppCodeNormalizesTheRegistrysDisplayNames() {
-        XCTAssertEqual(AppCode(displayName: "Apple News"), .applenews)
+        XCTAssertEqual(AppCode(displayName: "Apple Music"), .applemusic)
         XCTAssertEqual(AppCode(displayName: "Disney+"), .disney)
         XCTAssertEqual(AppCode(displayName: "eBay"), .ebay)
         XCTAssertEqual(AppCode(displayName: "iMessage"), .imessage)
+        XCTAssertEqual(AppCode(displayName: "Apple News"), .other)
     }
 
     func testUnknownAndUserTypedAppNamesCollapseToOther() {
@@ -102,7 +127,12 @@ final class TelemetryTests: XCTestCase {
     @MainActor
     private func hostileWeek(in ctx: ModelContext) -> [Reach] {
         let instagram = Target(displayName: "Instagram", urlScheme: "instagram")
-        let secret = Target(displayName: "Grindr", urlScheme: "grindr")
+        // An off-registry app whose *name* is the sensitive part, standing in
+        // for anything a person tracks that we do not ship. It used to be
+        // Grindr; 0061 put Grindr in the catalog, which moved it from the
+        // collapse path to the server's withhold list and left this fixture
+        // testing nothing. The name has to stay off-registry to test collapse.
+        let secret = Target(displayName: "A Private Clinic", urlScheme: "clinic")
         let obscure = Target(displayName: "SomeObscureApp", urlScheme: "obscure")
         let site = WebTarget(host: "embarrassing-forum.example", displayName: "a forum")
         for t in [instagram, secret, obscure] { ctx.insert(t) }
@@ -155,7 +185,8 @@ final class TelemetryTests: XCTestCase {
             XCTAssertFalse(json.contains(words), "leaked a reflection: \(words)")
         }
         // No off-registry app name, and no web host at all.
-        XCTAssertFalse(json.lowercased().contains("grindr"))
+        XCTAssertFalse(json.lowercased().contains("clinic"))
+        XCTAssertFalse(json.lowercased().contains("private"))
         XCTAssertFalse(json.contains("embarrassing-forum.example"))
         // An unregistered app collapses rather than leaking its name.
         XCTAssertFalse(json.contains("SomeObscureApp"))
@@ -357,12 +388,17 @@ final class TelemetryTests: XCTestCase {
                        ["schema", "week", "appVersion", "platform", "cells"])
         let cells = try XCTUnwrap(object["cells"] as? [[String: Any]])
         for cell in cells {
-            XCTAssertEqual(Set(cell.keys), ["app", "hour", "reaches"])
+            // `app` is absent, not null, on a bucketed cell (0061) — Swift
+            // omits a nil Optional rather than encoding JSON null, and the
+            // server's schema marks it optional to match.
+            XCTAssertTrue(Set(cell.keys) == ["app", "category", "hour", "reaches"]
+                          || Set(cell.keys) == ["category", "hour", "reaches"],
+                          "unexpected cell keys: \(Set(cell.keys))")
         }
         // The server rejects unknown keys, so client and server agree by
         // construction — but only if this stays true.
         XCTAssertEqual(object["week"] as? String, "2026-W30")
-        XCTAssertEqual(object["schema"] as? Int, 2)
+        XCTAssertEqual(object["schema"] as? Int, 4)
     }
 
     // MARK: - The close-out only contributes a week the user actually saw
@@ -552,6 +588,51 @@ final class SentryDSNTests: XCTestCase {
             "ftp://abc123@o1.ingest.us.sentry.io/2",        // wrong scheme
         ] {
             XCTAssertFalse(CrashReporter.isWellFormed(bad), "should reject: \(bad)")
+        }
+    }
+}
+
+/// The on-device bucketing (0061). The point of the category dimension is that
+/// a dating or news app is never named in a payload — not withheld later, not
+/// filtered server-side, simply never sent.
+extension TelemetryTests {
+
+    @MainActor
+    func testDatingAndNewsReachesSendACategoryAndNoApp() throws {
+        let ctx = try inMemoryContext()
+        let grindr = Target(displayName: "Grindr", urlScheme: "grindr")
+        let cnn = Target(displayName: "CNN", urlScheme: "cnn")
+        let reddit = Target(displayName: "Reddit", urlScheme: "reddit")
+        for t in [grindr, cnn, reddit] { ctx.insert(t) }
+        let reaches = [Reach(target: grindr, at: .now, surface: Surface.appIntent.rawValue, intercepted: true),
+                       Reach(target: cnn, at: .now, surface: Surface.appIntent.rawValue, intercepted: true),
+                       Reach(target: reddit, at: .now, surface: Surface.appIntent.rawValue, intercepted: true)]
+        for r in reaches { ctx.insert(r) }
+
+        let payload = try XCTUnwrap(ResearchPayload.build(from: reaches, week: "2026-W30"))
+        let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
+
+        // The specific apps never leave the device.
+        XCTAssertFalse(json.lowercased().contains("grindr"), "a dating app was named")
+        XCTAssertFalse(json.lowercased().contains("cnn"), "a news outlet was named")
+        // Their categories do, so the behaviour still contributes.
+        XCTAssertTrue(json.contains("dating"))
+        XCTAssertTrue(json.contains("news"))
+        // And an unbucketed app is still reported in full.
+        XCTAssertTrue(json.contains("reddit"))
+
+        let bucketed = payload.cells.filter { $0.app == nil }
+        XCTAssertEqual(Set(bucketed.map(\.category)), [.dating, .news])
+        XCTAssertTrue(payload.cells.contains { $0.app == .reddit && $0.category == .social })
+    }
+
+    @MainActor
+    func testEveryCatalogCategoryHasACorpusCode() {
+        // A category with no code would silently report `.other`, quietly
+        // erasing a whole slice of the catalog from the research.
+        for category in SchemeRegistry.Category.allCases {
+            XCTAssertNotEqual(CategoryCode(category), .other,
+                              "\(category) has no CategoryCode")
         }
     }
 }

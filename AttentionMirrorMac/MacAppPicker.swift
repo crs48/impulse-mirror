@@ -34,7 +34,7 @@ struct MacAppPicker: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Apps you track")
+        .navigationTitle("Apps You Track")
         .searchable(text: $search, prompt: "Search installed apps")
         .task { installed = InstalledApps.scan() }
     }

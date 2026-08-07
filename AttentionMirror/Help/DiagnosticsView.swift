@@ -3,22 +3,42 @@ import SwiftUI
 /// "Diagnostics & Data" (0052) — the first UI `TelemetryConsent` has ever had, and
 /// the screen `privacy.md` now points users at by name.
 ///
-/// Three toggles, in ascending order of sensitivity. The research one is
-/// deliberately **not** a peer of the other two: it sits in its own section, is off
-/// until asked for, states what it sends field by field, and says plainly what
-/// withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and a
-/// vague one is not informed.
+/// Two toggles ship. The research one is `#if DEBUG` only (0066: the corpus is
+/// parked for launch), and it was never a peer of the other two anyway: its own
+/// section, off until asked for, field by field about what it sends, plain about
+/// what withdrawal can and cannot do. A pre-ticked Art. 9 box is not consent, and
+/// a vague one is not informed.
+///
+/// Hiding this section is NOT what makes the park safe — consent is persisted, so
+/// a hidden switch can still read `true`, and hiding "Stop contributing" would
+/// then remove the only way to withdraw. The upload is gated at the sender
+/// instead (`ResearchContribution.submitIfConsented`); this section is DEBUG-only
+/// so the shipping build offers no opt-in to a feature it would refuse to honour.
 struct DiagnosticsView: View {
     @State private var consent = TelemetryConsent.shared
     @State private var ledger = FailureLog.shared
     @State private var runLog = ReviewRunLog.shared
+    #if DEBUG
     @State private var showResearchDetail = false
+    #endif
     @State private var diagnosticsFile: DiagnosticsFile?
     @State private var retried = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         Form {
+            // The data-flow disclosure, moved off the Settings hub (Ananta,
+            // 2026-08-07) so the hub is a list of doors and the explanation
+            // lives behind the one it belongs to.
+            //
+            // The AI-review sentence is the app's ONLY disclosure of that send
+            // (the consent-gate question is still open with Chris). It does not
+            // leave this screen without a new home.
+            Section {
+                Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider.")
+                    .font(.footnote)
+            }
+
             // 0051 — the answer to "where's my weekly review?", in words, before
             // any of the technical rows. This is the question users actually ask.
             Section {
@@ -72,7 +92,11 @@ struct DiagnosticsView: View {
                 Text("Both are on by default and send no identifier and nothing you wrote. Turn either off any time — it takes effect immediately.")
             }
 
-            // Stream 3: its own section, its own explanation, its own consequences.
+            // Stream 3: its own section, its own explanation, its own
+            // consequences. DEBUG only (0066) — the corpus is parked for
+            // launch, so the opt-in never reaches a shipping build. The whole
+            // flow stays alive here so the parked feature keeps working.
+            #if DEBUG
             Section {
                 toggle(.research)
                 Button("What exactly gets sent?") { showResearchDetail = true }
@@ -87,6 +111,22 @@ struct DiagnosticsView: View {
                 Text("Research")
             } footer: {
                 Text("Off unless you turn it on. One anonymous tally a week: which app, which hour, how many reaches. No identifier of any kind, so nothing links it to you or to last week.")
+            }
+            #endif
+
+            // 0053, relocated here by 0066: this used to live in the research
+            // disclosure sheet, which is now DEBUG only. The pilot key ships,
+            // so what it is has to be said somewhere a user can read it. The
+            // count of requests must match privacy.md's "two requests and
+            // nowhere else" — the earlier wording here said one, which was the
+            // narrower claim and therefore the wrong one to make.
+            Section {
+                Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
+                    .font(.footnote)
+            } header: {
+                Text("About the weekly review key")
+            } footer: {
+                Text("That ID goes to two requests and nowhere else: asking for a key, and reporting whether that week's review was written. It is not your name, your email, your Apple ID, or any identifier your device already had.")
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {
@@ -108,15 +148,26 @@ struct DiagnosticsView: View {
                     ForEach(ledger.records.prefix(10)) { record in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.code.rawValue).font(.footnote.monospaced())
-                            Text(record.at.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption2).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Text(record.at.formatted(date: .abbreviated, time: .shortened))
+                                // 0061 — shown to the user, on their own
+                                // device, because "a scheme failed" without
+                                // naming the app is not something anyone can
+                                // act on. It is NOT in the bug report the
+                                // button below builds: privacy.md promises a
+                                // report never names the apps you track.
+                                if let app = record.app {
+                                    Text("· \(app.rawValue)").monospaced()
+                                }
+                            }
+                            .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     Button("Clear", role: .destructive) { ledger.clear() }
                 } header: {
                     Text("Recent internal failures")
                 } footer: {
-                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content.")
+                    Text("A short local list of failure codes, kept so the app can tell you what went wrong. Codes only — never your content. An app name here stays on this device; it is not included when you report a problem.")
                 }
             }
 
@@ -149,7 +200,9 @@ struct DiagnosticsView: View {
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         .navigationTitle("Diagnostics & Data")
         .inlineNavigationTitle()
+        #if DEBUG
         .sheet(isPresented: $showResearchDetail) { ResearchDisclosureView() }
+        #endif
         .sheet(item: $diagnosticsFile, onDismiss: { LedgerExport.cleanup() }) { file in
             ShareLink(item: file.url) {
                 Label("Share attention-mirror-diagnostics.txt", systemImage: "doc.text")
@@ -174,14 +227,20 @@ struct DiagnosticsView: View {
     }
 }
 
-/// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
-/// so consent is informed rather than gestured at. Mirrors `privacy.md` § 3; if one
-/// changes, both must.
 private struct DiagnosticsFile: Identifiable {
     let id = UUID()
     let url: URL
 }
 
+/// The full disclosure behind "What exactly gets sent?" — the field-by-field list,
+/// so consent is informed rather than gestured at.
+///
+/// DEBUG only (0066): the corpus is parked for launch and `privacy.md` § 3 now
+/// says so instead of describing a payload. If the corpus is un-parked, this view
+/// and § 3 go back to mirroring each other field for field — if one changes, both
+/// must. The "About the weekly review key" group moved to `DiagnosticsView`,
+/// which ships.
+#if DEBUG
 struct ResearchDisclosureView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -192,28 +251,34 @@ struct ResearchDisclosureView: View {
                     Text("Once a week, if you turn this on, the app sends a tally like this — and nothing else:")
                         .font(.subheadline)
 
-                    // The WHOLE tally, shown literally (0054; corrected 0055):
-                    // the week, the app's version, the platform, then app × hour ×
-                    // reaches. If a field is added to ResearchPayload it must appear
-                    // here too — "that is every field" is a promise, not a summary.
+                    // The WHOLE tally, shown literally (0054; corrected 0055;
+                    // category added 0061): the week, the app's version, the
+                    // platform, then app × category × hour × reaches — with the
+                    // third row showing the bucketed shape, where the category
+                    // IS the whole cell. If a field is added to ResearchPayload
+                    // it must appear here too — "that is every field" is a
+                    // promise, not a summary.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("week: 2026-W30").font(.footnote.monospaced())
                         Text("app version: 0.1.0").font(.footnote.monospaced())
                         Text("platform: iOS").font(.footnote.monospaced())
-                        Text("instagram · 23:00 · 8 reaches")
+                        Text("instagram · social · 23:00 · 8 reaches")
                             .font(.footnote.monospaced())
-                        Text("youtube · 22:00 · 3 reaches")
+                        Text("youtube · video · 22:00 · 3 reaches")
+                            .font(.footnote.monospaced())
+                        Text("dating · 23:00 · 2 reaches")
                             .font(.footnote.monospaced())
                     }
                     .padding(12)
                     .background(Color.platformSecondaryBackground, in: .rect(cornerRadius: 10))
 
-                    Text("That is every field. The app version and platform are there so we can tell iPhone and Mac trends apart and spot a bad release. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
+                    Text("That is every field. The app version and platform are there so we can tell iPhone and Mac trends apart and spot a bad release. Each line also names the app's category. For dating and news, the category is the whole line, like the third one above. Nothing about why you reached, how long you deliberated, or whether you went on to open the app is measured or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
                     group("What it never contains", [
                         "Your own words — typed or spoken reasons, journal entries, transcripts.",
+                        "Which dating app, or which news outlet. Those reaches are sent as their category only, so the app itself never leaves your device.",
                         "Any app not on our shipped list — those are reported only as \u{201C}other\u{201D}.",
                         "Any website you track.",
                         "Any identifier: no account, no device ID, no ad ID, no install ID.",
@@ -231,19 +296,13 @@ struct ResearchDisclosureView: View {
                         "When too few people have contributed, we say so instead of publishing a thin number.",
                     ])
 
-                    // 0053 — said out loud because "no install ID" above is true
-                    // of the tally and the app *does* now mint one for the pilot
-                    // key request. A reader who learns that elsewhere and not
-                    // here would be right to distrust the rest of this screen.
-                    group("About the weekly review key", [
-                        "While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.",
-                        "That ID is used for that one request. It is never sent with this tally, so nothing here can be linked back to it.",
-                        "It is not your name, your email, your Apple ID, or any identifier your device already had.",
-                    ])
+                    // 0053's "About the weekly review key" group moved to
+                    // DiagnosticsView (0066): the pilot key ships and this
+                    // sheet does not, so the disclosure had to outlive it.
                 }
                 .padding()
             }
-            .navigationTitle("The weekly tally")
+            .navigationTitle("The Weekly Tally")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -265,3 +324,4 @@ struct ResearchDisclosureView: View {
         }
     }
 }
+#endif

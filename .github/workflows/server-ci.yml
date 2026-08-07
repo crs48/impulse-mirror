@@ -35,3 +35,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+
+      # 0061 — `APPLE_ENVIRONMENT=LocalTesting` makes the desk skip Apple's
+      # signature check so the paid-loop harness can buy. `loadEnv` refuses it
+      # when NODE_ENV=production, and this is the other half: nothing *committed*
+      # may name it as a deployed value either, because the refusal only fires
+      # for a desk that actually boots with both.
+      #
+      # Scoped to configuration the deploy reads — `.env.example` and
+      # `railway.json` — deliberately, not a repo-wide grep: the constant, its
+      # tests, the README section explaining it and the harness that sets it all
+      # mention the string legitimately, and a check that cannot tell those apart
+      # is a check somebody will delete.
+      - name: LocalTesting is not a deployed configuration
+        working-directory: .
+        run: |
+          # An actual assignment at the start of a line, in either file's
+          # syntax — `APPLE_ENVIRONMENT=LocalTesting` or
+          # `"APPLE_ENVIRONMENT": "LocalTesting"`. Prose that merely lists the
+          # value as an option is not a configuration that sets it.
+          if grep -rnE '^[[:space:]]*"?APPLE_ENVIRONMENT"?[[:space:]]*[=:][[:space:]]*"?LocalTesting' \
+               server/.env.example server/railway.json 2>/dev/null; then
+            echo "::error::APPLE_ENVIRONMENT=LocalTesting appears in deployed configuration"
+            exit 1
+          fi
+          echo "no deployed configuration sets LocalTesting"
