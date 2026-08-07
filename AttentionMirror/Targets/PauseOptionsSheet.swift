@@ -52,7 +52,9 @@ struct PauseOptionsSheet: View {
             .padding(.top, 22)
             .padding(.bottom, 2)
 
-            Text("You won't be prompted to reflect while paused. Reaches are still counted in your mirror.")
+            // The shared sentence (PausePhrase), not a local rewording: this
+            // sheet had drifted its own copy of the counting note.
+            Text(PausePhrase.stillCountedNote)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet

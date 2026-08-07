@@ -96,8 +96,10 @@ final class PauseState {
 /// banner, and Settings so the copy can't drift. No em dashes in user-facing copy.
 enum PausePhrase {
     /// The one "what pausing does" sentence, shared by the home banner and the
-    /// Settings footer so they can't drift apart.
-    static let stillCountedNote = "Reaches are still counted. No reflections will appear."
+    /// Settings footer so they can't drift apart. Both facts are load-bearing:
+    /// no interruption, and honest counting (0035). Said in the app's own voice
+    /// rather than the model's ("reaches are counted" was accurate and cold).
+    static let stillCountedNote = "While paused, your apps open with no questions asked. Your mirror keeps counting quietly, so your patterns stay honest."
 
     static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         if until == .distantFuture { return "until you unpause" }
