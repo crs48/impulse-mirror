@@ -13,10 +13,14 @@ import UIKit
 /// Getting it to feel like the real one took four fixes, each of which is the
 /// difference between "a column of letters" and "an index":
 ///
-/// 1. **A prepared haptic generator.** Constructing a
+/// 1. **A haptic that arrives on time.** Constructing a
 ///    `UISelectionFeedbackGenerator` per event and firing it immediately is the
 ///    common way to get haptics that arrive late or not at all — the engine has
-///    to spin up first. One instance, prepared on touch-down, fires on time.
+///    to spin up first. This used to be a single hand-prepared instance kept
+///    warm between letters; 0066 moved it to `.sensoryFeedback`, which owns the
+///    generator's lifecycle (preparation included) and compiles on the Mac
+///    target without a `#if`. The requirement is unchanged: the tap must land
+///    on the letter, not after it.
 /// 2. **A touch target far wider than the letters.** The rail *reads* as ~22pt
 ///    of text; it *responds* across 44, because a thumb on the edge of a phone
 ///    is not precise and Apple's is not either.
@@ -32,9 +36,6 @@ struct SectionIndexBar: View {
     let onSelect: (String) -> Void
 
     @State private var active: String?
-    #if canImport(UIKit)
-    @State private var haptics = UISelectionFeedbackGenerator()
-    #endif
 
     /// Visual width of the letters. The gesture area is wider — see below.
     private static let railWidth: CGFloat = 22
@@ -59,9 +60,13 @@ struct SectionIndexBar: View {
                     .onChanged { value in select(at: value.location.y, in: geo.size.height) }
                     .onEnded { _ in active = nil }
             )
-            #if canImport(UIKit)
-            .onAppear { haptics.prepare() }
-            #endif
+        }
+        // 0066 — one selection tap per letter crossed, declarative. The
+        // closure form, not the plain one: `active` also goes nil when the
+        // finger lifts, and a tap on release is a letter the user never
+        // crossed.
+        .sensoryFeedback(trigger: active) { _, new in
+            new == nil ? nil : Motion.Feedback.picked
         }
         .frame(width: Self.touchWidth)
         .padding(.vertical, Tokens.Space.l)
@@ -77,11 +82,7 @@ struct SectionIndexBar: View {
         let index = min(max(Int(y / step), 0), letters.count - 1)
         let letter = letters[index]
         guard letter != active else { return }
-        active = letter
-        #if canImport(UIKit)
-        haptics.selectionChanged()
-        haptics.prepare()   // keep it warm for the next letter
-        #endif
+        active = letter   // the .sensoryFeedback above rides this change
         onSelect(letter)
     }
 }

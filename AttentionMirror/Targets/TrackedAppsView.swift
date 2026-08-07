@@ -77,7 +77,7 @@ struct TrackedAppsView: View {
                                 // hairlines is what a long index wants.
                                 ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
                                     Button { open(row) } label: { appRow(row) }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(.pressable)
                                     if index < section.rows.count - 1 {
                                         CardDivider(inset: Tokens.rowDividerInset)
                                             .padding(.trailing, showsIndex ? Self.indexWidth : 0)

@@ -1045,23 +1045,23 @@ extension View {
 
 ### Phase 3 — the motion floor
 
-- [ ] Add `AttentionMirror/DesignSystem/Motion.swift` (tokens, `Feedback`,
+- [x] Add `AttentionMirror/DesignSystem/Motion.swift` (tokens, `Feedback`,
       `.motion(_:value:)`, `PressableButtonStyle`), ruled-out list in the doc
       comment.
-- [ ] `PrimaryAction` and `SecondaryAction`: `.plain` → `.pressable`.
-- [ ] Sweep the remaining `.buttonStyle(.plain)` sites (19 total, 8 files);
+- [x] `PrimaryAction` and `SecondaryAction`: `.plain` → `.pressable`.
+- [x] Sweep the remaining `.buttonStyle(.plain)` sites (19 total, 8 files);
       convert real controls, leave layout-only ones.
-- [ ] Replace `QuickReflectionView.swift:501-503`'s
+- [x] Replace `QuickReflectionView.swift:501-503`'s
       `UINotificationFeedbackGenerator` with
       `.sensoryFeedback(Motion.Feedback.committed, trigger: saved)`.
-- [ ] Replace `SectionIndexBar.swift:36`'s `UISelectionFeedbackGenerator` with
+- [x] Replace `SectionIndexBar.swift:36`'s `UISelectionFeedbackGenerator` with
       `.sensoryFeedback(Motion.Feedback.picked, trigger:)`.
-- [ ] Convert all nine `reduceMotion ? nil : .snappy(...)` sites to `.motion()`,
+- [x] Convert all nine `reduceMotion ? nil : .snappy(...)` sites to `.motion()`,
       moving each from its container onto the leaf that animates.
-- [ ] Gate the three unguarded sites: `OnboardingFlow.swift:17`,
+- [x] Gate the three unguarded sites: `OnboardingFlow.swift:17`,
       `WrappedReviewView.swift:166`, and the carousel's `.scrollTransition`
       (the last via an explicit `reduceMotion` read, per the policy).
-- [ ] `RecordingWave`'s `.linear(duration: 0.06)` → `Motion.live`.
+- [x] `RecordingWave`'s `.linear(duration: 0.06)` → `Motion.live`.
 
 ### Phase 4 — the numbers and the glyphs
 

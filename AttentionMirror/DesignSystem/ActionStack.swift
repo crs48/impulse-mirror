@@ -33,7 +33,7 @@ struct PrimaryAction: View {
                 .frame(height: Tokens.primaryHeight)
                 .background(Capsule().fill(Tokens.textPrimary))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)   // 0066 — .plain shipped no pressed state
     }
 }
 
@@ -60,6 +60,6 @@ struct SecondaryAction: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }

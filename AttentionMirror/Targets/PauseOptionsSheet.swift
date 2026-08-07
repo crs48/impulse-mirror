@@ -45,7 +45,7 @@ struct PauseOptionsSheet: View {
                             .frame(width: 40, height: 40)
                             .background(Circle().fill(cardFill))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Close")
                 }
             }
@@ -76,7 +76,7 @@ struct PauseOptionsSheet: View {
                             .padding(.horizontal, 16)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     if index < PausePreset.offered.count - 1 {
                         Divider().padding(.leading, 16)
                     }

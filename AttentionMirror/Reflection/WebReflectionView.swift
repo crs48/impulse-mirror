@@ -69,7 +69,7 @@ struct WebReflectionView: View {
                     .padding(12)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Close")
         }
         .task { logInterception() }

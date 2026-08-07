@@ -58,7 +58,7 @@ struct WrappedShareBar: View {
                 } label: {
                     shareLabel
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             } else if let exportImage, let card {
                 ShareLink(
                     item: exportImage,
@@ -67,7 +67,7 @@ struct WrappedShareBar: View {
                 ) {
                     shareLabel
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 // 0052 — the 0007 viral loop's one measurable step. A count only:
                 // never which card, which app, or what the card said.
                 .simultaneousGesture(TapGesture().onEnded {

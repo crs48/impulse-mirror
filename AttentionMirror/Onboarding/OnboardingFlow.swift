@@ -14,7 +14,7 @@ struct OnboardingFlow: View {
             Divider()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.snappy, value: onboarding.step)
+                .motion(Motion.transition, value: onboarding.step)
         }
         .background(Tokens.surface.ignoresSafeArea())   // 0060 phase 4: first impression on the paper ground
         // The live-test reflection (fired by the real automation) must appear

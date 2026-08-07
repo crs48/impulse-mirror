@@ -303,7 +303,7 @@ struct MirrorView: View {
                                 .padding(.horizontal, Tokens.Space.m)
                                 .padding(.vertical, 12)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     .padding(.top, 12)
                 }

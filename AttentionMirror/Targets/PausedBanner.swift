@@ -33,7 +33,7 @@ struct PausedBanner: View {
                         Capsule().fill(Tokens.onNotice.opacity(0.10))
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

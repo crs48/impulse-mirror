@@ -21,6 +21,7 @@ struct WrappedReviewView: View {
     var onClose: (() -> Void)? = nil
 
     @State private var currentCardId: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var unlocked = false
     @State private var didMarkOpened = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -125,9 +126,14 @@ struct WrappedReviewView: View {
                     ForEach(cards) { card in
                         WrappedCardFace(card: card)
                             .containerRelativeFrame(.horizontal)
+                            // 0066 — Reduce Motion substitutes rather than
+                            // removes here: this rides scroll position, not a
+                            // state change, so dropping it entirely would lose
+                            // the only cue that a card is off-centre. The scale
+                            // (the movement) goes; the fade (the cue) stays.
                             .scrollTransition { content, phase in
                                 content
-                                    .scaleEffect(phase.isIdentity ? 1 : 0.94)
+                                    .scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94)
                                     .opacity(phase.isIdentity ? 1 : 0.7)
                             }
                     }
@@ -160,7 +166,7 @@ struct WrappedReviewView: View {
                     .frame(width: 7, height: 7)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: currentCardId)
+        .motion(Motion.response, value: currentCardId)
         .accessibilityHidden(true)
     }
 

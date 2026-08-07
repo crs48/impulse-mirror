@@ -94,6 +94,11 @@ struct QuickReflectionView: View {
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
         }
+        // 0066 — one success on commit, one light tap when the mic opens or
+        // closes. Not gated by Reduce Motion: that setting is about visual
+        // movement, not touch.
+        .sensoryFeedback(Motion.Feedback.committed, trigger: saved)
+        .sensoryFeedback(Motion.Feedback.toggled, trigger: isRecording)
         .task { start() }
     }
 
@@ -122,7 +127,7 @@ struct QuickReflectionView: View {
                         .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Close and go to Attention Mirror")
         }
         .padding(.horizontal, Tokens.gutter)
@@ -262,9 +267,9 @@ struct QuickReflectionView: View {
             // they live in the footer, at thumb height. The middle stays empty
             // so the prompt has room to breathe above them.
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        .motion(Motion.response, value: isMain)
+        .motion(Motion.response, value: isRecording)
+        .motion(Motion.response, value: transcribing)
     }
 
     /// The three ways in: guided on the left, speak in the middle, type on
@@ -311,7 +316,7 @@ struct QuickReflectionView: View {
                 .frame(width: 104, height: 104)
                 .background(Circle().fill(Tokens.chip))   // flat fill, no shadow
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Speak your reason")
     }
 
@@ -332,11 +337,14 @@ struct QuickReflectionView: View {
                 actionButton
             }
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        .motion(Motion.response, value: isRecording)
+        .motion(Motion.response, value: transcribing)
         // The mic lives here now, so the main-to-typing swap is a footer
-        // change and has to animate here rather than in `hero`.
-        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
+        // change and has to animate here rather than in `hero`. Attached to
+        // the ActionStack rather than a leaf on purpose: the thing that
+        // animates IS the swap of its whole content, and the subtree is three
+        // controls deep.
+        .motion(Motion.response, value: isMain)
     }
 
     /// Above the action. On the bare main screen this is the whole choice of
@@ -372,7 +380,7 @@ struct QuickReflectionView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Type instead")
     }
 
@@ -385,7 +393,7 @@ struct QuickReflectionView: View {
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Tokens.chip))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Record your reason")
     }
 
@@ -404,7 +412,7 @@ struct QuickReflectionView: View {
                             .frame(width: 56, height: 56)   // match the check button in the pair
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Discard recording")
 
                 Button { confirmRecording() } label: {
@@ -415,7 +423,7 @@ struct QuickReflectionView: View {
                         .frame(width: 56, height: 56)
                         .background(Circle().fill(Tokens.chip))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Use recording")
             }
         }
@@ -440,7 +448,7 @@ struct QuickReflectionView: View {
         }
         .id("\(showField)-\(openFailed)")
         .transition(.opacity)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
+        .motion(Motion.response, value: showField)
         .disabled(isRecording || transcribing)
     }
 
@@ -498,10 +506,9 @@ struct QuickReflectionView: View {
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        #endif
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { saved = true }
+        // 0066 — the haptic is declarative now (.sensoryFeedback on `saved`,
+        // in `body`), so it fires on every platform path and needs no #if.
+        withAnimation(reduceMotion ? nil : Motion.transition) { saved = true }
     }
 
     /// Reaches for this app today (this one included), for the confirmation line.
@@ -552,7 +559,7 @@ struct QuickReflectionView: View {
                 // Routing to the confirmation is one failure UI for both
                 // paths, with the mirror link and the close button as exits.
                 reachCountToday = countReachesToday()
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                withAnimation(reduceMotion ? nil : Motion.transition) {
                     saved = true
                     openFailed = true
                 }
@@ -700,7 +707,7 @@ private struct RecordingWave: View {
             }
         }
         .frame(height: 36)
-        .animation(.linear(duration: 0.06), value: levels)
+        .animation(Motion.live, value: levels)
         .onReceive(timer) { _ in
             guard active else { return }
             var next = levels

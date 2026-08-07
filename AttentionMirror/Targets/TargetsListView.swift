@@ -336,7 +336,7 @@ struct HomeScroll: View {
                     Button("Pause all", action: onPause)
                         .font(.amLabel)
                         .foregroundStyle(Tokens.textSecondary)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityLabel("Pause Attention Mirror")
                 }
                 .padding(.top, Tokens.Space.xl)
@@ -346,7 +346,7 @@ struct HomeScroll: View {
                         NavigationLink(value: row.id) {
                             AppRow(name: row.name, detail: row.count)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         if index < rows.count - 1 {
                             CardDivider(inset: Tokens.rowDividerInset)
                         }
@@ -364,7 +364,7 @@ struct HomeScroll: View {
                         Button { onReview(review) } label: {
                             WeeklyReviewRow(review: review)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     .padding(.top, Tokens.Space.xl)
                 } else if showInvite {
@@ -374,7 +374,7 @@ struct HomeScroll: View {
                     // non-subscriber sees nothing here and is told nothing.
                     Card {
                         Button(action: onInvite) { WeeklyReviewInviteRow() }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                     }
                     .padding(.top, Tokens.Space.xl)
                 }
