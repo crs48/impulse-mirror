@@ -40,7 +40,7 @@ struct PauseOptionsSheet: View {
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.body.weight(.semibold))
+                            .font(.amBody.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .frame(width: 40, height: 40)
                             .background(Circle().fill(cardFill))

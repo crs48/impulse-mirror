@@ -33,8 +33,8 @@ struct OnboardingFlow: View {
             Spacer()
             if onboarding.step != .done {
                 Button("Skip") { onboarding.finish() }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.amFootnote)
+                    .foregroundStyle(Tokens.textSecondary)
             }
         }
         .padding(.horizontal)

@@ -298,7 +298,7 @@ struct MirrorView: View {
                         } label: {
                             Text("See all journal entries")
                                 .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Tokens.emphasis)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Tokens.Space.m)
                                 .padding(.vertical, 12)

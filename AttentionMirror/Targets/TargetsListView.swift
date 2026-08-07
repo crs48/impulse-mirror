@@ -408,7 +408,7 @@ private struct WeeklyReviewRow: View {
             }
             Spacer()
             if review.viewedAt == nil {
-                Circle().fill(.tint).frame(width: 9, height: 9)
+                Circle().fill(Tokens.textPrimary).frame(width: 9, height: 9)
                     .accessibilityLabel("New")
             }
             Image(systemName: "chevron.right")

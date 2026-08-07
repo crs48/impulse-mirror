@@ -192,13 +192,13 @@ struct TrackedAppsView: View {
         } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
             Label("Working", systemImage: "checkmark.seal.fill")
                 .labelStyle(.titleAndIcon)
-                .font(.caption).foregroundStyle(.green)
+                .font(.amCaption).foregroundStyle(Tokens.textSecondary)
         } else {
             Text("Test")
-                .font(.caption.weight(.semibold))
+                .font(.amCaption.weight(.semibold))
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+                .background(Capsule().fill(Tokens.chip))
+                .foregroundStyle(Tokens.onChip)
         }
     }
 

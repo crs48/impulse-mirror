@@ -163,6 +163,21 @@ extension View {
 /// The type scale (0060), in text styles so Dynamic Type works for free.
 /// `.rounded` is the app typeface; fixed point sizes survive only where a
 /// design pins them on purpose (the hero mic glyph, the wrapped cards).
+///
+/// 0066 swept the shipping screens onto these tokens. Three categories are
+/// deliberately still off-scale, so the omissions read as decisions rather than
+/// misses:
+///
+/// - **`ModelLabView` and `DiagnosticsView`** keep system fonts throughout.
+///   They are internal tools, not product surfaces, and dressing a debug table
+///   in the app's typeface would make it look like something a user should
+///   read.
+/// - **Monospaced text stays monospaced** (`.footnote.monospaced()`, the
+///   DEBUG writer footer). Alignment is the point; a rounded face would break
+///   the columns it exists to keep.
+/// - **SF Symbols keep text-style sizing** (`.font(.title3)` on an `Image`).
+///   A symbol has no typeface, so `.title3` there is a size, not a font
+///   choice, and swapping it would resize the glyph for no gain.
 extension Font {
     /// The greeting and other screen-opening display text.
     static let amDisplay  = Font.system(.largeTitle, design: .rounded).weight(.bold)

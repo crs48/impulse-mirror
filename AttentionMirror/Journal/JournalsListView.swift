@@ -56,9 +56,9 @@ struct JournalsListView: View {
                     HStack {
                         Image(systemName: "text.alignleft")
                         Text(entry.at, format: .dateTime.month().day().hour().minute())
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.amCaption).foregroundStyle(Tokens.textSecondary)
                     }
-                    Text(Self.preview(entry.reflection ?? "")).font(.callout).lineLimit(6)
+                    Text(Self.preview(entry.reflection ?? "")).font(.amBody).lineLimit(6)
                 }
             }
             .onDelete(perform: delete)

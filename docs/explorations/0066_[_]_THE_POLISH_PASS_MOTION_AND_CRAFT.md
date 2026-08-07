@@ -1025,21 +1025,21 @@ extension View {
 
 ### Phase 2 — type and accent
 
-- [ ] Add `.amFootnote` and `.amMicro` to the type scale.
-- [ ] Sweep the 22 non-rounded sites in shipping screens (`TrackedSitesView`,
+- [x] Add `.amFootnote` and `.amMicro` to the type scale.
+- [x] Sweep the 22 non-rounded sites in shipping screens (`TrackedSitesView`,
       `TrackedAppsView`, `PaywallView`, `SettingsView`, `OnboardingFlow`,
       `JournalsListView`, `WrappedReviewView`, `TargetsListView`,
       `PausedBanner`, `PauseOptionsSheet`, `PilotDeskView`,
       `ReflectionContainer`, `AppSetupView`).
-- [ ] Leave `ModelLabView` and `DiagnosticsView` alone, and say so in a comment
+- [x] Leave `ModelLabView` and `DiagnosticsView` alone, and say so in a comment
       so the omission reads as a decision.
-- [ ] Add `Tokens.emphasis`, `noticeFill` (= `chip`), `onNotice` (= `onChip`),
+- [x] Add `Tokens.emphasis`, `noticeFill` (= `chip`), `onNotice` (= `onChip`),
       `noticeEdge` (= `divider`). No new colour value enters the file.
-- [ ] `PausedBanner`: sand fill in both appearances, dark ink content per the
+- [x] `PausedBanner`: sand fill in both appearances, dark ink content per the
       `onChip` rule, plus the 1px hairline that gives it an edge by day.
-- [ ] The unviewed-review dot takes `Tokens.textPrimary`, NOT sand: at 9pt a
+- [x] The unviewed-review dot takes `Tokens.textPrimary`, NOT sand: at 9pt a
       1.2:1 mark is invisible, and being noticed is the dot's whole job.
-- [ ] Replace the remaining `Color.accentColor` uses with `emphasis`.
+- [x] Replace the remaining `Color.accentColor` uses with `emphasis`.
 - [ ] Re-record `ComponentSnapshotTests` goldens, both appearances; review the
       diff by eye.
 
