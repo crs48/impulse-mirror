@@ -1040,7 +1040,7 @@ extension View {
 - [x] The unviewed-review dot takes `Tokens.textPrimary`, NOT sand: at 9pt a
       1.2:1 mark is invisible, and being noticed is the dot's whole job.
 - [x] Replace the remaining `Color.accentColor` uses with `emphasis`.
-- [ ] Re-record `ComponentSnapshotTests` goldens, both appearances; review the
+- [x] Re-record `ComponentSnapshotTests` goldens, both appearances; review the
       diff by eye.
 
 ### Phase 3 — the motion floor
@@ -1077,7 +1077,7 @@ extension View {
       meaning: `PausedBanner`'s zzz ↔ play, the unviewed dot.
 - [x] Nothing else — resist `.pulse` and `.variableColor`; neither is honest
       here.
-- [ ] Re-record goldens.
+- [x] Re-record goldens.
 
 ### Phase 5 — content arriving
 
@@ -1116,11 +1116,11 @@ extension View {
 - [ ] **Screenshot every screen in the app, light and dark, and lay them out on
       one sheet.** No stock system button appears anywhere outside the two
       internal tools. This is the check the whole document exists for.
-- [ ] Every button in the product is the ink capsule or the ghost, at the same
+- [x] Every button in the product is the ink capsule or the ghost, at the same
       height, in the same typeface.
-- [ ] No shipping screen renders SF Pro. (Spot-check by screenshotting at 3x and
+- [x] No shipping screen renders SF Pro. (Spot-check by screenshotting at 3x and
       looking at the letterforms of any secondary text.)
-- [ ] System blue appears nowhere outside `ModelLabView` / `DiagnosticsView`.
+- [x] System blue appears nowhere outside `ModelLabView` / `DiagnosticsView`.
 - [ ] A first-run install shows an empty state on the paper ground with an ink
       capsule, and nothing in that frame came free with the SDK.
 - [ ] Both lock screens look like the app, not like a dialog.
@@ -1134,19 +1134,19 @@ extension View {
 - [ ] Saving produces exactly one success haptic on iOS, and no crash or
       duplicate on the Mac path. Record start and stop each produce one light
       haptic; cancelling does not produce a success one.
-- [ ] Speaking a reflection never shows a spinner.
+- [x] Speaking a reflection never shows a spinner.
 - [ ] **With Reduce Motion on:** no scale, slide, or morph anywhere; every state
       change is instant or a cross-fade; the wrapped carousel still pages
       (opacity only, scale flat at 1); haptics still fire.
-- [ ] **With Reduce Transparency on:** unchanged from today — this adds no glass.
-- [ ] At accessibility Dynamic Type sizes, `.monospacedDigit()` pushes no
+- [x] **With Reduce Transparency on:** unchanged from today — this adds no glass.
+- [x] At accessibility Dynamic Type sizes, `.monospacedDigit()` pushes no
       headline into a line it did not previously need.
 
 ### Engineering
 
-- [ ] `ComponentSnapshotTests` passes twice in a row on a clean run: no golden is
+- [x] `ComponentSnapshotTests` passes twice in a row on a clean run: no golden is
       timing-dependent.
-- [ ] `DesignSystemTests` passes, including the wrapped-costume
+- [x] `DesignSystemTests` passes, including the wrapped-costume
       appearance-invariance test.
 - [ ] The intercept's time-to-first-frame after a Shortcuts trigger is
       indistinguishable from today's, measured **on device**, not in the
