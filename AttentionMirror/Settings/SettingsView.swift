@@ -9,8 +9,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
 
-    // DEBUG only (0066): users do not get a bulk export, and privacy.md no
-    // longer promises one. Kept for our own debugging of a real store.
+    // Drives the export share sheet, which lives in the Developer section
+    // (0066): users get no bulk export and privacy.md no longer promises one.
     #if DEBUG
     @State private var exportItem: ExportItem?
     #endif
@@ -108,21 +108,6 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
-                    // DEBUG only (0066). The flat app lock still covers it
-                    // (0054): the JSON holds every reflection in full.
-                    #if DEBUG
-                    Button {
-                        Task {
-                            if AppLock.shared.isActive,
-                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
-                                return
-                            }
-                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
-                        }
-                    } label: {
-                        Label("Export your reflections", systemImage: "square.and.arrow.up")
-                    }
-                    #endif
                 } header: {
                     Text("Privacy")
                 } footer: {
@@ -142,6 +127,22 @@ struct SettingsView: View {
                     // 0053 — the end-to-end pilot run: desk key → real digest →
                     // OpenRouter → the deck, with the writer name surfaced.
                     NavigationLink("Pilot Desk") { PilotDeskView() }
+                    // 0066 — a debugging tool, not a user feature: users get no
+                    // bulk export and privacy.md no longer offers one. It sits
+                    // here rather than under Privacy so the section it lives in
+                    // is the thing that gates it. The flat app lock still covers
+                    // it (0054): the JSON holds every reflection in full.
+                    Button {
+                        Task {
+                            if AppLock.shared.isActive,
+                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
+                                return
+                            }
+                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
+                        }
+                    } label: {
+                        Label("Export your reflections", systemImage: "square.and.arrow.up")
+                    }
                     // Which code this install is running: branch + commit, stamped
                     // into Info.plist by the "Stamp Git Branch" build phase.
                     VStack(alignment: .leading, spacing: 2) {
