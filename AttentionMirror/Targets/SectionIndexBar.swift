@@ -14,7 +14,7 @@ import SwiftUI
 ///    `UISelectionFeedbackGenerator` per event and firing it immediately is the
 ///    common way to get haptics that arrive late or not at all — the engine has
 ///    to spin up first. This used to be a single hand-prepared instance kept
-///    warm between letters; 0067 moved it to `.sensoryFeedback`, which owns the
+///    warm between letters; 0068 moved it to `.sensoryFeedback`, which owns the
 ///    generator's lifecycle (preparation included) and compiles on the Mac
 ///    target without a `#if`. The requirement is unchanged: the tap must land
 ///    on the letter, not after it.
@@ -58,7 +58,7 @@ struct SectionIndexBar: View {
                     .onEnded { _ in active = nil }
             )
         }
-        // 0067 — one selection tap per letter crossed, declarative. The
+        // 0068 — one selection tap per letter crossed, declarative. The
         // closure form, not the plain one: `active` also goes nil when the
         // finger lifts, and a tap on release is a letter the user never
         // crossed.

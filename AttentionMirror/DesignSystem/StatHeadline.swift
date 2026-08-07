@@ -5,7 +5,7 @@ import SwiftUI
 /// explain what the number counts — the voice the mirror and the intercept
 /// already speak, generalized.
 ///
-/// 0067 — `value` is the figure the sentence is about, when there is one.
+/// 0068 — `value` is the figure the sentence is about, when there is one.
 /// Supplied separately because the sentence is prose: `.numericText` needs the
 /// *value* to know which way the digits should travel, and the string cannot
 /// tell it. Without it the day's central number blinked from N to N+1, which

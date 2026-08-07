@@ -99,8 +99,8 @@ struct PaywallView: View {
     }
 
     private var buyTitle: String {
-        if busy { return "One moment…" }
-        return priceLabel.map { "Subscribe — \($0) a month" } ?? "Subscribe"
+        if busy { return "One Moment…" }
+        return priceLabel.map { "Subscribe — \($0) a Month" } ?? "Subscribe"
     }
 
     private func buy() async {

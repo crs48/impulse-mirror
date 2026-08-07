@@ -1,9 +1,9 @@
 import XCTest
 @testable import AttentionMirror
 
-/// The design system's *source-level* contracts (0067).
+/// The design system's *source-level* contracts (0068).
 ///
-/// 0060 tokenised colour, type and space; 0067 swept the screens onto that
+/// 0060 tokenised colour, type and space; 0068 swept the screens onto that
 /// vocabulary and removed the system's. Every one of those removals is a thing
 /// a future edit can silently undo — a stock button is the path of least
 /// resistance, `Color.accentColor` is what autocomplete offers, and
@@ -17,7 +17,7 @@ import XCTest
 /// change this test and say why in the commit.
 ///
 /// **The two internal tools are exempt.** `ModelLabView` and `DiagnosticsView`
-/// are debug surfaces, not product ones, and 0067 deliberately left them in
+/// are debug surfaces, not product ones, and 0068 deliberately left them in
 /// system fonts and system controls — dressing a debug table in the app's
 /// typeface would make it look like something a user should read.
 final class DesignVocabularyTests: XCTestCase {
@@ -27,12 +27,12 @@ final class DesignVocabularyTests: XCTestCase {
 
     // MARK: - The contracts
 
-    /// One button vocabulary (0067 tier 0). The app's primary action is
+    /// One button vocabulary (0068 tier 0). The app's primary action is
     /// `PrimaryAction`'s ink capsule; the system's blue one shipped on ten
     /// screens, including the first frame a new user ever saw.
     func testNoSystemButtonStyles() throws {
         try assertAbsent(["buttonStyle(.borderedProminent)", "buttonStyle(.bordered)"],
-                         because: "use PrimaryAction / SecondaryAction — one button vocabulary (0067)")
+                         because: "use PrimaryAction / SecondaryAction — one button vocabulary (0068)")
     }
 
     /// Every control acknowledges touch. `.plain` strips the accent tint that
@@ -40,7 +40,7 @@ final class DesignVocabularyTests: XCTestCase {
     /// which is why `.pressable` exists.
     func testNoPlainButtonStyle() throws {
         try assertAbsent(["buttonStyle(.plain)"],
-                         because: "use .buttonStyle(.pressable) — .plain ships no pressed state (0067)")
+                         because: "use .buttonStyle(.pressable) — .plain ships no pressed state (0068)")
     }
 
     /// There is no accent hue (Ananta, 2026-08-07). `Color.accentColor` with no
@@ -48,7 +48,7 @@ final class DesignVocabularyTests: XCTestCase {
     /// paper-and-sand palette hardest.
     func testNoSystemAccentColour() throws {
         try assertAbsent(["Color.accentColor", ".tint(.accentColor)"],
-                         because: "use Tokens.emphasis, or Tokens.noticeFill for the standing alert (0067)")
+                         because: "use Tokens.emphasis, or Tokens.noticeFill for the standing alert (0068)")
     }
 
     /// Reduce Motion is a policy, not a per-site choice: `.motion(_:value:)`

@@ -68,7 +68,7 @@ enum Tokens {
     static let divider       = Color(light: ink600, dark: bone300,
                                      lightOpacity: 0.12, darkOpacity: 0.10)
 
-    // MARK: Emphasis (0067)
+    // MARK: Emphasis (0068)
     //
     // The accent question 0060 called blocking, answered (Ananta, 2026-08-07):
     // there is no accent hue. `Color.accentColor` — system blue with no asset
@@ -164,7 +164,7 @@ extension View {
 /// `.rounded` is the app typeface; fixed point sizes survive only where a
 /// design pins them on purpose (the hero mic glyph, the wrapped cards).
 ///
-/// 0067 swept the shipping screens onto these tokens. Three categories are
+/// 0068 swept the shipping screens onto these tokens. Three categories are
 /// deliberately still off-scale, so the omissions read as decisions rather than
 /// misses:
 ///
@@ -192,7 +192,7 @@ extension Font {
     /// Axis labels, timestamps, footnotes.
     static let amCaption  = Font.system(.caption, design: .rounded)
     /// Secondary prose: disclosures, footers, the notes under a control.
-    /// 0067 — the scale's missing rungs. Their absence is *why* 22 shipping
+    /// 0068 — the scale's missing rungs. Their absence is *why* 22 shipping
     /// sites reached for `.footnote` / `.caption2` and rendered SF Pro beside
     /// the app's SF Rounded: a gap in a type scale is a defect generator.
     static let amFootnote = Font.system(.footnote, design: .rounded)

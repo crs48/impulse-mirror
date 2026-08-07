@@ -75,7 +75,7 @@ struct OnboardingFlow: View {
             subtitle: "Let's choose which app to connect.",
             systemImage: "questionmark.circle"
         ) {
-            PrimaryAction("Choose an app") { onboarding.step = .pickApp }
+            PrimaryAction("Choose an App") { onboarding.step = .pickApp }
         }
     }
 }
@@ -124,7 +124,7 @@ private struct WelcomeStep: View {
             subtitle: "Before you open an app, Attention Mirror asks why. It never blocks you and never judges — it just helps you notice, then shows your patterns back to you.",
             systemImage: "sparkles"
         ) {
-            PrimaryAction("Show me", action: onContinue)
+            PrimaryAction("Show Me", action: onContinue)
         }
     }
 }
@@ -231,7 +231,7 @@ private struct DoneStep: View {
                     .foregroundStyle(Tokens.textSecondary)
                     .multilineTextAlignment(.center)
 
-                PrimaryAction("See my mirror") {
+                PrimaryAction("See My Mirror") {
                     UsageAnalytics.shared.send(.onboardingCompleted)
                     onFinish()
                 }

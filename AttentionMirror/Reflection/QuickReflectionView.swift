@@ -94,7 +94,7 @@ struct QuickReflectionView: View {
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
         }
-        // 0067 — one success on commit, one light tap when the mic opens or
+        // 0068 — one success on commit, one light tap when the mic opens or
         // closes. Not gated by Reduce Motion: that setting is about visual
         // movement, not touch.
         .sensoryFeedback(Motion.Feedback.committed, trigger: saved)
@@ -439,7 +439,7 @@ struct QuickReflectionView: View {
                 // capsule, always enabled — no dimmed/disabled in-between. Tapping
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
-                PrimaryAction("Save reflection") { save() }
+                PrimaryAction("Save Reflection") { save() }
             } else {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps
@@ -508,7 +508,7 @@ struct QuickReflectionView: View {
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
-        // 0067 — the haptic is declarative now (.sensoryFeedback on `saved`,
+        // 0068 — the haptic is declarative now (.sensoryFeedback on `saved`,
         // in `body`), so it fires on every platform path and needs no #if.
         withAnimation(reduceMotion ? nil : Motion.transition) { saved = true }
     }
@@ -680,7 +680,7 @@ struct QuickReflectionView: View {
     }
 }
 
-/// The shape the transcript is about to occupy (0067), in place of a spinner.
+/// The shape the transcript is about to occupy (0068), in place of a spinner.
 ///
 /// A spinner conveys no advancement — every second looks like the last — which
 /// is why people read spinner-loaded screens as slower than content-loaded ones

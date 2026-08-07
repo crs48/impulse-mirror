@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's motion tokens (0067) — the time dimension 0060 left out. Views
+/// The app's motion tokens (0068) — the time dimension 0060 left out. Views
 /// name *meanings* only, exactly as they name semantic colours:
 /// `Motion.response`, never `.snappy(duration: 0.22)`. Four indistinguishable
 /// durations in the 0.2-0.28 band is what this file exists to end.
@@ -49,7 +49,7 @@ enum Motion {
 /// shows something ongoing. Users read them identically in every Apple app,
 /// which makes correct use free nativeness and incorrect use worse than none.
 ///
-/// 0067 audited this app for every verb and found **no honest site**. The app
+/// 0068 audited this app for every verb and found **no honest site**. The app
 /// uses none of them, on purpose:
 ///
 /// - **`.bounce`** wants a glyph that persists through the moment it confirms.

@@ -1,8 +1,10 @@
 # The Polish Pass: Motion And Craft
 
-> **Renumbered 0066 → 0067** on 2026-08-07: `main` landed
-> `0066_[x]_LAUNCH_SCOPE_SIMPLIFICATION.md` while this branch was open, so the
-> number was taken. Every in-code `0067` comment refers to this document.
+> **Renumbered twice — 0066 → 0067 → 0068** (2026-08-07). `main` landed
+> `0066_[x]_LAUNCH_SCOPE_SIMPLIFICATION.md` and then
+> `0067_[_]_PER_APP_PAUSE.md` while this branch was open, taking each number in
+> turn. Every in-code `0068` comment refers to this document; `0066` and `0067`
+> comments in the same files belong to those two.
 >
 > **What the merge changed here.** Launch scope parked the Safari extension and
 > the site mirrors, scoped the journal per mirror, and ran a copy/title pass of
@@ -694,7 +696,7 @@ fine outcome.
 ```swift
 import SwiftUI
 
-/// A canvas-screen empty state (0067). `ContentUnavailableView` is the right
+/// A canvas-screen empty state (0068). `ContentUnavailableView` is the right
 /// call on a utility List (0060 phase 4 decided those SHOULD look like system
 /// screens), but on the paper ground it lands as a grey system illustration in
 /// SF Pro beside the app's SF Rounded, with a system-blue button underneath.
@@ -760,7 +762,7 @@ and the first-run frame becomes:
      static let amAction   = Font.system(.callout, design: .rounded).weight(.semibold)
      static let amLabel    = Font.system(.subheadline, design: .rounded).weight(.semibold)
      static let amCaption  = Font.system(.caption, design: .rounded)
-+    /// 0067 — the scale's two missing rungs. Their absence is why 22 shipping
++    /// 0068 — the scale's two missing rungs. Their absence is why 22 shipping
 +    /// sites reach for `.footnote` / `.caption2` and render SF Pro beside the
 +    /// app's SF Rounded. A gap in a type scale is a defect generator.
 +    static let amFootnote = Font.system(.footnote, design: .rounded)
@@ -770,7 +772,7 @@ and the first-run frame becomes:
 
 ```swift
  enum Tokens {
-+    // MARK: Emphasis (0067)
++    // MARK: Emphasis (0068)
 +    //
 +    // The accent question 0060 called blocking, answered (Ananta, 2026-08-07):
 +    // there is no accent hue. `Color.accentColor` — system blue with no asset
@@ -802,7 +804,7 @@ and the first-run frame becomes:
 ```swift
 import SwiftUI
 
-/// The app's motion tokens (0067), the time dimension 0060 left out. Views name
+/// The app's motion tokens (0068), the time dimension 0060 left out. Views name
 /// *meanings* only, exactly as they name semantic colours: `Motion.response`,
 /// never `.snappy(duration: 0.22)`. Four indistinguishable durations in the
 /// 0.2-0.28 band is what this file exists to end.
@@ -928,7 +930,7 @@ Call sites pass the count they already compute:
 -    ProgressView()
 -        .tint(Tokens.textPrimary)
 -        .transition(.opacity)
-+    // 0067 — no spinner. A spinner conveys no advancement: every second looks
++    // 0068 — no spinner. A spinner conveys no advancement: every second looks
 +    // like the last, which is why users read spinner-loaded screens as slower
 +    // than content-loaded ones at identical real latency. The user just spoke;
 +    // the honest answer is their words arriving, not a wheel.
@@ -957,7 +959,7 @@ placeholder alone still beats a spinner.
                  .background(Capsule().fill(Tokens.textPrimary))
          }
 -        .buttonStyle(.plain)
-+        .buttonStyle(.pressable)   // 0067 — .plain shipped no pressed state
++        .buttonStyle(.pressable)   // 0068 — .plain shipped no pressed state
      }
  }
 ```

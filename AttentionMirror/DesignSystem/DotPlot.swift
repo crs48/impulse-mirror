@@ -75,7 +75,7 @@ struct DotPlot: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .bottom)
-        // 0067 — keyed to the DATA, never to onAppear. A dot animates in when a
+        // 0068 — keyed to the DATA, never to onAppear. A dot animates in when a
         // reach is logged; a snapshot render changes no state, so the golden
         // captures the settled plot and stays deterministic.
         .motion(Motion.content, value: count)
