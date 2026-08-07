@@ -37,8 +37,9 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 // Two groups, two headers (Ananta, 2026-08-07): what your
-                // mirrors do, and who can see them. The only footer left is the
-                // pause note, which teaches something its row cannot.
+                // mirrors do, and who can see them. No footers anywhere on this
+                // screen any more: each explanation now lives on the screen its
+                // row opens, so the hub is a list of doors.
                 Section {
                     // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
@@ -56,15 +57,16 @@ struct SettingsView: View {
                     } else {
                         Button {
                             showPauseSheet = true
-                        } label: { Label("Pause Reflections", systemImage: "zzz") }
+                        // The entry point keeps the app's name; the sheet it
+                        // opens is titled "Pause Reflections" and carries the
+                        // what-it-does sentence, so this row does not repeat it.
+                        } label: { Label("Pause Attention Mirror", systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
                             PauseOptionsSheet { pause.pause($0) }
                         }
                     }
                 } header: {
                     Text("Mirrors")
-                } footer: {
-                    Text(PausePhrase.stillCountedNote)
                 }
 
                 // 0066 — no Journal section: a mirror shows its own entries,
@@ -133,8 +135,6 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Feedback")
-                } footer: {
-                    Text("Tell us what is working and what is not. We read everything.")
                 }
 
                 Section {
