@@ -43,11 +43,11 @@ struct SettingsView: View {
                 Section {
                     // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
+                    // No footer: "keeps your history" is said where removal
+                    // actually happens (AppSetupView's remove button).
                     NavigationLink {
                         TrackedAppsView()
-                    } label: { Label("Apps", systemImage: "square.grid.2x2") }
-                } footer: {
-                    Text("Removing an app keeps its history.")
+                    } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
                 }
 
                 // 0035 — pause interceptions globally; same presets as the home toolbar.

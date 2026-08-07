@@ -665,9 +665,10 @@ leave your device."
 - [x] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
       green on both (web tests and corpus payload tests included — they
       test parked code that must stay sound).
-- [ ] Release-config build on device: Settings shows exactly Mirrors (Apps)
-      · Pause · Privacy (lock + Diagnostics & Data); no Sites, no Safari
-      setup, no Journal section, no Export row, no Developer section.
+- [ ] Release-config build on device: Settings shows exactly Add a Mirror ·
+      Pause · lock + Diagnostics & Data (headers trimmed in the 2026-08-07
+      copy pass); no Sites, no Safari setup, no Journal section, no Export
+      row, no Developer section.
 - [ ] Debug build still shows Export and Developer (Review Lab, Pilot
       Desk); export share sheet works behind Face ID.
 - [ ] Share sheet on a web page no longer offers "Track in Attention
