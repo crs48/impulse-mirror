@@ -356,29 +356,6 @@ struct MirrorView: View {
                         .padding(.vertical, 12)
                         CardDivider()
                     }
-                    // 0067 — writing lives with the words it joins (Ananta),
-                    // not in the toolbar: a compose glyph next to the pause
-                    // glyph made a two-icon cluster that read as one control.
-                    // As a row it also gives the empty card something to say —
-                    // "Your words for X" used to be a labelled slab whose only
-                    // content was a link to more nothing.
-                    //
-                    // Same session the toolbar button opened: Surface.manual,
-                    // which is journaling and never counted as a reach
-                    // (the manual rule in MirrorStats.reaches, 0054).
-                    Button {
-                        ReflectionRouter.shared.begin(targetId: target.id,
-                                                      surface: Surface.manual.rawValue)
-                    } label: {
-                        Text("Write a reflection")
-                            .font(.amBody)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Tokens.Space.m)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.plain)
-                    CardDivider()
                     NavigationLink {
                         // 0066 — this app's entries, not every app's. The
                         // mirror is the only door to the journal now.
@@ -394,6 +371,28 @@ struct MirrorView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.top, 12)   // always sits under its own SectionLabel now
+
+                // 0067 — writing lives with the words it joins (Ananta), not in
+                // the toolbar, where a compose glyph next to the pause glyph
+                // made a two-icon cluster that read as one control. Its own
+                // button under the group rather than a row inside it: the card
+                // holds what the user has already written, and an action that
+                // adds to it is not one of its entries.
+                //
+                // Same session the toolbar button opened: Surface.manual, which
+                // is journaling and never counted as a reach (the manual rule
+                // in MirrorStats.reaches, 0054).
+                Button {
+                    ReflectionRouter.shared.begin(targetId: target.id,
+                                                  surface: Surface.manual.rawValue)
+                } label: {
+                    Label("Write a reflection", systemImage: "square.and.pencil")
+                        .font(.amBody)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, Tokens.Space.m)
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
