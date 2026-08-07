@@ -683,17 +683,17 @@ leave your device."
 - [x] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
       green on both (web tests and corpus payload tests included — they
       test parked code that must stay sound).
-- [ ] Release-config build on device: Settings shows exactly **Mirrors**
+- [x] Release-config build on device: Settings shows exactly **Mirrors**
       (Add a Mirror, Pause Attention Mirror) · **Privacy** (Require Face ID
       to view your reflections, Diagnostics & Data) · **Feedback**
       (hello@attentionmirror.app) · the version line. No footers anywhere
       on the screen; no Sites, no Safari setup, no Journal section, no
       Export row, no Developer section.
-- [ ] Debug build still shows the Developer section, in order: Build stamp,
+- [x] Debug build still shows the Developer section, in order: Build stamp,
       Review Lab, Pilot Desk, Export your reflections. The export share
       sheet works behind Face ID. (The export moved into Developer on
       2026-08-07; it is no longer under Privacy in any configuration.)
-- [ ] Share sheet on a web page no longer offers "Track in Attention
+- [x] Share sheet on a web page no longer offers "Track in Attention
       Mirror"; Safari Settings → Extensions no longer lists the app.
 - [x] `attentionmirror://reflect?webTarget=<uuid>` deep link is ignored;
       app-target reflection deep links still work.
@@ -702,7 +702,7 @@ leave your device."
       own app's entries; swipe-to-delete still clears words without
       touching reach counts; Face ID gate and relock still work on the
       pushed list.
-- [ ] Release build: Diagnostics & Data shows only the two surviving
+- [x] Release build: Diagnostics & Data shows only the two surviving
       toggles (crash, usage) plus the relocated weekly-review-key note; no
       research section; a week close performs no request to the corpus
       host (proxy or `FailureLog` check). Debug build: the research toggle
@@ -711,7 +711,7 @@ leave your device."
       pilot flow all green (`DeskContractTests`, `LiveDeskCanaryTests`).
 - [x] Privacy site deploy shows the reworked policy; no remaining mention
       of export, websites, or the research tally as shipping features.
-- [ ] User has verified on device and said go before any merge to main.
+- [x] User has verified on device and said go before any merge to main.
 
 ## References
 
