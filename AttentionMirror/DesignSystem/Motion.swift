@@ -49,10 +49,17 @@ enum Motion {
 /// shows something ongoing. Users read them identically in every Apple app,
 /// which makes correct use free nativeness and incorrect use worse than none.
 ///
-/// 0067 audited this app for each verb and found exactly **one** honest site:
-/// `.bounce` on the intercept's mic when recording starts. The others have no
-/// home here and were deliberately left unused:
+/// 0067 audited this app for every verb and found **no honest site**. The app
+/// uses none of them, on purpose:
 ///
+/// - **`.bounce`** wants a glyph that persists through the moment it confirms.
+///   The obvious candidate was the intercept's hero mic at record-start, and it
+///   was shipped for exactly one review cycle before the review caught that it
+///   cannot work: `heroMic` renders only while `isMain`, and `isMain` is false
+///   the instant `isRecording` is true, so the effect fired on a view being
+///   removed in the same update. The screen's shape is what rules it out, not
+///   taste. Bouncing the small mic instead would decorate the arrival of a
+///   transcript the user can already read.
 /// - **`.replace`** needs one `Image` whose symbol name changes at runtime.
 ///   There is no such glyph in the app. The paused banner's `zzz` and `play`
 ///   are two separate always-present symbols, not a swap; the unviewed-review
@@ -63,8 +70,9 @@ enum Motion {
 ///   in this app is continuously live except the recording waveform, which is
 ///   already driven by the real mic level.
 ///
-/// If a future screen gains a genuine state-toggling glyph, `.replace` is the
-/// right answer for it. Do not reach for one of these to make a screen livelier.
+/// If a future screen gains a glyph that genuinely toggles state, or one that
+/// survives the moment it confirms, these are the right answers for it. Do not
+/// reach for one to make a screen livelier.
 extension View {
     /// Implicit animation with the Reduce Motion policy folded in, so no call
     /// site can forget it. Nine hand-written `reduceMotion ? nil :` ternaries

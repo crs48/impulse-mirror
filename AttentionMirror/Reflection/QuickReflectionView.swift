@@ -314,10 +314,6 @@ struct QuickReflectionView: View {
             Image(systemName: "mic")
                 // Pinned: the hero glyph inside a fixed 104pt disc.
                 .font(.system(size: 32, weight: .regular))
-                // 0067 — .bounce is the platform's verb for "that registered".
-                // On the Image, not the Button: the effect does not reach
-                // through a wrapping view.
-                .symbolEffect(.bounce, value: isRecording)
                 .foregroundStyle(Tokens.onChip)
                 .frame(width: 104, height: 104)
                 .background(Circle().fill(Tokens.chip))   // flat fill, no shadow

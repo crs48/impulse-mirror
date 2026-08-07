@@ -1,7 +1,4 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// The App Library's letter rail (0061): tap a letter to jump, or drag down it
 /// to scrub. Sits over the trailing edge of a scrolling list.

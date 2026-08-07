@@ -101,24 +101,39 @@ struct MirrorView: View {
     /// The hourly shape of every counted reach, all time (decision 2026-08-04,
     /// on review: the trigger window is a trait, not a trend, so the whole
     /// history gets a vote and the chart carries no span label).
+    /// The 24-bucket histogram, computed once (0067 review fix): the chart, the
+    /// ceiling, and `peakWindowNote` all read it, and each call was a full pass
+    /// over every reach this app has ever logged.
+    private var byHourCounts: [Int] { MirrorStats.byHour(reaches) }
+
     private var byHour: [HourPoint] {
-        MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
+        byHourCounts.enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
+
+    /// The 14-day series, computed ONCE per body (0067 review fix). Both the
+    /// chart and its ceiling need it, and `dailySeries` builds a grouping
+    /// dictionary over the whole reach history — this view already recomputes
+    /// enough without asking for that twice.
+    private var dailySeries: [DayPoint] { dailyReaches(lastDays: 14) }
 
     /// Pinned chart ceilings (0067). Without them the axis rescales during the
     /// grow-in and the marks appear to move for a reason that is not the data.
+    ///
+    /// `+ 1` is not padding for its own sake: pinning to the exact data max
+    /// puts the tallest mark flush against the top of the plot area, which is
+    /// the headroom Swift Charts' `.automatic` was giving us for free.
     private var dailyCeiling: Int {
-        max(dailyReaches(lastDays: 14).map(\.count).max() ?? 1, 1)
+        (dailySeries.map(\.count).max() ?? 0) + 1
     }
 
     private var hourlyCeiling: Int {
-        max(byHour.map(\.count).max() ?? 1, 1)
+        (byHourCounts.max() ?? 0) + 1
     }
 
     /// The heaviest 3-hour window (wrapping past midnight), as a caption. This is the
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
-        guard let start = MirrorStats.peakWindowStart(byHour.map(\.count)) else { return nil }
+        guard let start = MirrorStats.peakWindowStart(byHourCounts) else { return nil }
         return "You reach for \(target.displayName) most often between \(hourLabel(start)) "
              + "and \(hourLabel((start + 3) % 24))."
     }
@@ -215,7 +230,7 @@ struct MirrorView: View {
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
-                            Chart(dailyReaches(lastDays: 14)) { point in
+                            Chart(dailySeries) { point in
                                 BarMark(
                                     x: .value("Day", point.day, unit: .day),
                                     y: .value("Reaches", point.count)
