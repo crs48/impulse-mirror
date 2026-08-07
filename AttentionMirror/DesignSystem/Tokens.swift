@@ -68,6 +68,38 @@ enum Tokens {
     static let divider       = Color(light: ink600, dark: bone300,
                                      lightOpacity: 0.12, darkOpacity: 0.10)
 
+    // MARK: Emphasis (0066)
+    //
+    // The accent question 0060 called blocking, answered (Ananta, 2026-08-07):
+    // there is no accent hue. `Color.accentColor` — system blue with no asset
+    // override — was the loudest thing fighting the warm palette, in nine
+    // places, and nothing new replaces it. Ink carries ordinary emphasis; sand
+    // carries the one standing alert.
+    //
+    // `noticeFill` is deliberately just `chip`. The paused banner is the same
+    // kind of object as the mic disc — a lit sand shape on the ground with dark
+    // ink on top — so it takes the same token and the same `onChip` rule, and
+    // it does not darken at night for the same reason nothing else sand does.
+    //
+    // Measured: sand on `paper50` is 1.2:1, so by day this is a soft presence
+    // rather than a shout, and `noticeEdge` is what gives the shape its edge.
+    // On `night900` it is 14.4:1. If the daytime side proves too quiet on
+    // device, the pre-approved fallback is a `sand400` (#D2C098 — 1.7:1 on the
+    // ground, 9.4:1 for ink on it) for the LIGHT side only.
+    //
+    // Sand for large filled areas, ink for small marks: at 9pt a 1.2:1 mark is
+    // not a quiet signal, it is an absent one, which is why the unviewed-review
+    // dot takes `textPrimary` and not this.
+
+    /// Ordinary emphasis. Was `Color.accentColor` in nine places.
+    static let emphasis   = Color(light: ink900, dark: bone100)
+    /// The standing-alert surface: the paused banner, and nothing else yet.
+    static let noticeFill = chip
+    /// Content on `noticeFill`. Sand never darkens, so this never inverts.
+    static let onNotice   = onChip
+    /// The alert's edge, so sand reads as a shape against the light ground.
+    static let noticeEdge = divider
+
     // MARK: Charts
 
     /// Chart marks sit on token grounds, so they use token ink, never the
@@ -144,4 +176,11 @@ extension Font {
     static let amLabel    = Font.system(.subheadline, design: .rounded).weight(.semibold)
     /// Axis labels, timestamps, footnotes.
     static let amCaption  = Font.system(.caption, design: .rounded)
+    /// Secondary prose: disclosures, footers, the notes under a control.
+    /// 0066 — the scale's missing rungs. Their absence is *why* 22 shipping
+    /// sites reached for `.footnote` / `.caption2` and rendered SF Pro beside
+    /// the app's SF Rounded: a gap in a type scale is a defect generator.
+    static let amFootnote = Font.system(.footnote, design: .rounded)
+    /// The smallest rung: dense metadata, legends.
+    static let amMicro    = Font.system(.caption2, design: .rounded)
 }

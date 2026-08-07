@@ -252,14 +252,15 @@ struct TargetsListView: View {
         return try? ctx.fetch(d).first
     }
 
+    /// 0066 — the first frame a new user ever sees. It used to be a stock
+    /// `ContentUnavailableView` with a system-blue capsule, sitting on the
+    /// paper ground: three design languages, and the very first tap landed on
+    /// the one that came free with the SDK.
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No apps yet", systemImage: "square.grid.2x2")
-        } description: {
-            Text("Add the apps you want to pause and reflect on before opening.")
-        } actions: {
-            Button("Add an app") { showingAdd = true }
-                .buttonStyle(.borderedProminent)
+        EmptyState(title: "No apps yet",
+                   message: "Add the apps you want to pause and reflect on before opening.",
+                   systemImage: "square.grid.2x2") {
+            PrimaryAction("Add an app") { showingAdd = true }
         }
     }
 

@@ -35,15 +35,12 @@ struct JournalsListView: View {
     }
 
     private var lockScreen: some View {
-        ContentUnavailableView {
-            Label("Private", systemImage: "lock.fill")
-        } description: {
-            Text("Your journal is locked. Unlock with \(BiometricLock.uiName) to view it.")
-        } actions: {
-            Button("Unlock") {
+        EmptyState(title: "Private",
+                   message: "Your journal is locked. Unlock with \(BiometricLock.uiName) to view it.",
+                   systemImage: "lock.fill") {
+            PrimaryAction("Unlock") {
                 Task { unlocked = await BiometricLock.authenticate(reason: "View your journal") }
             }
-            .buttonStyle(.borderedProminent)
         }
         // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
     }

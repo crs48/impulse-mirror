@@ -87,15 +87,12 @@ struct WrappedReviewView: View {
     }
 
     private var lockScreen: some View {
-        ContentUnavailableView {
-            Label("Private", systemImage: "lock.fill")
-        } description: {
-            Text("Your weekly review is locked. Unlock with \(BiometricLock.uiName) to view it.")
-        } actions: {
-            Button("Unlock") {
+        EmptyState(title: "Private",
+                   message: "Your weekly review is locked. Unlock with \(BiometricLock.uiName) to view it.",
+                   systemImage: "lock.fill") {
+            PrimaryAction("Unlock") {
                 Task { unlocked = await BiometricLock.authenticate(reason: "View your weekly review") }
             }
-            .buttonStyle(.borderedProminent)
         }
         // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
     }

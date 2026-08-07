@@ -1008,19 +1008,19 @@ extension View {
 
 ### Phase 1 — the button vocabulary
 
-- [ ] Add `AttentionMirror/DesignSystem/EmptyState.swift`, with the
+- [x] Add `AttentionMirror/DesignSystem/EmptyState.swift`, with the
       canvas-versus-utility boundary stated in its doc comment.
-- [ ] `TargetsListView.swift:256-264` — the first-run empty state → `EmptyState`
+- [x] `TargetsListView.swift:256-264` — the first-run empty state → `EmptyState`
       + `PrimaryAction`.
-- [ ] `MirrorView.swift:156-172` and `WrappedReviewView.swift:89-101` — both
+- [x] `MirrorView.swift:156-172` and `WrappedReviewView.swift:89-101` — both
       lock screens → `EmptyState` + `PrimaryAction`.
-- [ ] `JournalsListView.swift:38-46` — journal empty state.
-- [ ] `AppSetupView.swift:48` — "Open Shortcuts" → `PrimaryAction`;
+- [x] `JournalsListView.swift:38-46` — journal empty state.
+- [x] `AppSetupView.swift:48` — "Open Shortcuts" → `PrimaryAction`;
       "Set up later" → `SecondaryAction`.
-- [ ] `OnboardingFlow.swift:79, 131, 244` — three steps → `PrimaryAction`.
-- [ ] `ReflectionContainer.swift:64` — "Close" → `SecondaryAction`.
-- [ ] `PausedBanner.swift:23` — "Resume reflections" → `SecondaryAction`.
-- [ ] Grep for `borderedProminent` / `bordered` and confirm zero remain outside
+- [x] `OnboardingFlow.swift:79, 131, 244` — three steps → `PrimaryAction`.
+- [x] `ReflectionContainer.swift:64` — "Close" → `SecondaryAction`.
+- [x] `PausedBanner.swift:23` — "Resume reflections" → `SecondaryAction`.
+- [x] Grep for `borderedProminent` / `bordered` and confirm zero remain outside
       `Review/ModelLabView.swift` and `Help/DiagnosticsView.swift`.
 
 ### Phase 2 — type and accent

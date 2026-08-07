@@ -154,15 +154,14 @@ struct MirrorView: View {
     }
 
     private var lockScreen: some View {
-        ContentUnavailableView {
-            Label("Private", systemImage: "lock.fill")
-        } description: {
-            Text("This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.")
-        } actions: {
-            Button("Unlock") {
+        // 0066 — the app lock is a privacy promise, and the screen that makes
+        // it used to look like an unfinished system dialog.
+        EmptyState(title: "Private",
+                   message: "This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.",
+                   systemImage: "lock.fill") {
+            PrimaryAction("Unlock") {
                 Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
             }
-            .buttonStyle(.borderedProminent)
         }
         // No auto-auth on appear (0054 review, pass 2): a .task here fires at
         // the wrong moments — under the Settings sheet the instant the lock is
