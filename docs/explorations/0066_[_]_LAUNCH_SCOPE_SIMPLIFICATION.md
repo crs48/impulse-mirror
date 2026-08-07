@@ -631,13 +631,18 @@ leave your device."
       "See all entries" since it is now per-app.
 - [x] `SettingsView.swift`: wrap the export button (`:103-115`), sheet
       (`:144-150`), and `exportItem` state (`:12`) in `#if DEBUG`.
-- [x] `SettingsView.swift:119`: replace the Privacy footer with the
-      reworked copy above (no export, no research sentence; journal stays
-      in the lock list).
+- [x] `SettingsView.swift:119`: the Privacy footer. *(Done differently: the
+      2026-08-07 copy pass deleted it outright rather than reworking it. The
+      data-flow sentence, including the AI-review disclosure, moved to the top
+      of `DiagnosticsView` — the screen it is about. The reworked copy drafted
+      in this doc's Example Code section was superseded and never shipped.)*
 - [x] `Core/AppLock.swift:6-8`: drop "Export data" from the doc comment.
 - [x] `SettingsView.swift:3-4`: fix the stale doc comment (no journal row,
       no replay-the-intro row).
-- [x] Developer section: no change (verified already `#if DEBUG`).
+- [x] Developer section: no gating change needed (verified already
+      `#if DEBUG`). *(It did change later: the 2026-08-07 pass moved the
+      export into this section and reordered it — build stamp first, export
+      last.)*
 
 ### PR 2 — copy sync
 
@@ -665,12 +670,16 @@ leave your device."
 - [x] `scripts/gen.sh` succeeds; iOS and Mac schemes build; full test suite
       green on both (web tests and corpus payload tests included — they
       test parked code that must stay sound).
-- [ ] Release-config build on device: Settings shows exactly Add a Mirror ·
-      Pause · lock + Diagnostics & Data (headers trimmed in the 2026-08-07
-      copy pass); no Sites, no Safari setup, no Journal section, no Export
-      row, no Developer section.
-- [ ] Debug build still shows Export and Developer (Review Lab, Pilot
-      Desk); export share sheet works behind Face ID.
+- [ ] Release-config build on device: Settings shows exactly **Mirrors**
+      (Add a Mirror, Pause Attention Mirror) · **Privacy** (Require Face ID
+      to view your reflections, Diagnostics & Data) · **Feedback**
+      (hello@attentionmirror.app) · the version line. No footers anywhere
+      on the screen; no Sites, no Safari setup, no Journal section, no
+      Export row, no Developer section.
+- [ ] Debug build still shows the Developer section, in order: Build stamp,
+      Review Lab, Pilot Desk, Export your reflections. The export share
+      sheet works behind Face ID. (The export moved into Developer on
+      2026-08-07; it is no longer under Privacy in any configuration.)
 - [ ] Share sheet on a web page no longer offers "Track in Attention
       Mirror"; Safari Settings → Extensions no longer lists the app.
 - [x] `attentionmirror://reflect?webTarget=<uuid>` deep link is ignored;
