@@ -113,15 +113,11 @@ struct SettingsView: View {
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }
-                } footer: {
-                    // The middle sentence is the app's ONLY in-app disclosure of
-                    // the AI-review send (the consent-gate question is still open
-                    // with Chris). It does not leave this footer without a new
-                    // home. The old lock-scope and crash/usage sentences moved
-                    // out: the lock teaches its scope on first use, and the
-                    // toggles explain themselves inside Diagnostics & Data.
-                    Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider. The rest of what the app sends, and what it never sends, is in Diagnostics & Data.")
                 }
+                // No footer (Ananta, 2026-08-07): the data-flow disclosure moved
+                // to the top of DiagnosticsView, which is the screen it is
+                // about. The toggle above now names its own scope, so nothing
+                // here is left unexplained.
 
                 Section {
                     Text("Attention Mirror · prototype v0")

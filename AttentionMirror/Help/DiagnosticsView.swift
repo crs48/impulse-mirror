@@ -27,6 +27,18 @@ struct DiagnosticsView: View {
 
     var body: some View {
         Form {
+            // The data-flow disclosure, moved off the Settings hub (Ananta,
+            // 2026-08-07) so the hub is a list of doors and the explanation
+            // lives behind the one it belongs to.
+            //
+            // The AI-review sentence is the app's ONLY disclosure of that send
+            // (the consent-gate question is still open with Chris). It does not
+            // leave this screen without a new home.
+            Section {
+                Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider.")
+                    .font(.footnote)
+            }
+
             // 0051 — the answer to "where's my weekly review?", in words, before
             // any of the technical rows. This is the question users actually ask.
             Section {
