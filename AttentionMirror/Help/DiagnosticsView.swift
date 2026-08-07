@@ -302,7 +302,7 @@ struct ResearchDisclosureView: View {
                 }
                 .padding()
             }
-            .navigationTitle("The weekly tally")
+            .navigationTitle("The Weekly Tally")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

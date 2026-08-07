@@ -34,7 +34,7 @@ struct JournalsListView: View {
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
         // Named for the app when it is one app's list (0066), so the screen says
         // which entries these are rather than implying every app's.
-        .navigationTitle(target.map { "\($0.displayName) journal" } ?? "Journal")
+        .navigationTitle(target.map { "\($0.displayName) Journal" } ?? "Journal")
         .inlineNavigationTitle()
         .task { reload() }
         // Backgrounding re-locks (0054 review).

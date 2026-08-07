@@ -61,7 +61,7 @@ struct WrappedReviewView: View {
                 }
             }
         }
-        .navigationTitle("Your week")
+        .navigationTitle("Your Week")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review).
         .onChange(of: scenePhase) { _, phase in

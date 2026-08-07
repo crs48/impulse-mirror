@@ -144,7 +144,7 @@ struct MirrorView: View {
         }
         // The lock screen sits on the same paper as the content it guards.
         .background(Tokens.surface.ignoresSafeArea())
-        .navigationTitle("\(target.displayName) mirror")
+        .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review): the unlock must not survive a
         // pocketed phone.
@@ -326,7 +326,7 @@ struct MirrorView: View {
             .padding(.bottom, Tokens.Space.l)
         }
         // The ground is set once on `body`, so it covers the lock screen too.
-        .navigationTitle("\(target.displayName) mirror")
+        .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .compatTopBarTrailing) {

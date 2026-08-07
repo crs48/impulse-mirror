@@ -144,6 +144,16 @@ struct SettingsView: View {
 
                 #if DEBUG
                 Section("Developer") {
+                    // First in the group (2026-08-07): which code this install is
+                    // running is what this section gets asked most, and it is the
+                    // one row that is read rather than tapped. Branch + commit,
+                    // stamped into Info.plist by the "Stamp Git Branch" build phase.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Build")
+                        Text(Self.gitStamp)
+                            .font(.footnote.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
                     // 0040 — the review quality lab: fixture digests through N
                     // models, rated blind against the template floor.
                     NavigationLink("Review Lab") { ModelLabView() }
@@ -153,8 +163,10 @@ struct SettingsView: View {
                     // 0066 — a debugging tool, not a user feature: users get no
                     // bulk export and privacy.md no longer offers one. It sits
                     // here rather than under Privacy so the section it lives in
-                    // is the thing that gates it. The flat app lock still covers
-                    // it (0054): the JSON holds every reflection in full.
+                    // is the thing that gates it, and last in the group (2026-08-07)
+                    // because it is the only row that leaves the app. The flat app
+                    // lock still covers it (0054): the JSON holds every reflection
+                    // in full.
                     Button {
                         Task {
                             if AppLock.shared.isActive,
@@ -165,14 +177,6 @@ struct SettingsView: View {
                         }
                     } label: {
                         Label("Export your reflections", systemImage: "square.and.arrow.up")
-                    }
-                    // Which code this install is running: branch + commit, stamped
-                    // into Info.plist by the "Stamp Git Branch" build phase.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Build")
-                        Text(Self.gitStamp)
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
                     }
                 }
                 #endif

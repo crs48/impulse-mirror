@@ -57,7 +57,7 @@ struct SafariSetupView: View {
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
-        .navigationTitle("Safari extension")
+        .navigationTitle("Safari Extension")
         .inlineNavigationTitle()
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { lastContact = WebExtensionVerification.lastContact() }
