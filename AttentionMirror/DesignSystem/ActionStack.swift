@@ -14,24 +14,38 @@ struct ActionStack<Content: View>: View {
     }
 }
 
-/// The solid ink capsule. One per screen, always the ActionStack's bottom slot.
+/// The solid ink capsule. One per screen — the ActionStack's bottom slot on the
+/// screens that have one, and inline on a report screen that doesn't (0067: the
+/// mirror's "Write a reflection", which is the only capsule on that page).
+///
+/// `systemImage` is optional and off by default: the action screens name their
+/// action in words alone, and an icon there would be decoration. It exists for
+/// the mirror's button, which took over the compose glyph the toolbar gave up.
 struct PrimaryAction: View {
     let title: String
+    var systemImage: String?
     let action: () -> Void
 
-    init(_ title: String, action: @escaping () -> Void) {
+    init(_ title: String, systemImage: String? = nil, action: @escaping () -> Void) {
         self.title = title
+        self.systemImage = systemImage
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.amAction)
-                .foregroundStyle(Tokens.onInk)
-                .frame(maxWidth: .infinity)
-                .frame(height: Tokens.primaryHeight)
-                .background(Capsule().fill(Tokens.textPrimary))
+            Group {
+                if let systemImage {
+                    Label(title, systemImage: systemImage)
+                } else {
+                    Text(title)
+                }
+            }
+            .font(.amAction)
+            .foregroundStyle(Tokens.onInk)
+            .frame(maxWidth: .infinity)
+            .frame(height: Tokens.primaryHeight)
+            .background(Capsule().fill(Tokens.textPrimary))
         }
         .buttonStyle(.plain)
     }
