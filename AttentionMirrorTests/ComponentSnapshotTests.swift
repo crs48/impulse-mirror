@@ -172,9 +172,9 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0064 — one app paused, the rest still asking. The paused row keeps its
-    /// count behind the `zzz`, because pause silences the asking and not the
-    /// counting.
+    /// 0064 — one app paused, the rest still asking. The paused row trades its
+    /// count for the single word "Paused" (0067); the still-counting promise
+    /// moved to the pause sheet and the banner.
     func testHomeWithOneAppPaused() throws {
         try snapshot("home-app-paused", width: 390, height: 700) {
             HomeScroll(date: Self.pinnedDate,
@@ -186,7 +186,7 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     /// The composition that has to stay legible (0064): the global banner AND a
-    /// per-app mark at once. The row keeps its own state under the banner, so
+    /// per-app label at once. The row keeps its own state under the banner, so
     /// "Resume reflections" never silently promises this app back.
     func testHomePausedGloballyAndPerApp() throws {
         try snapshot("home-paused-both", width: 390, height: 700) {

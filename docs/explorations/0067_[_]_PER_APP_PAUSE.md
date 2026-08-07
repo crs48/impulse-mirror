@@ -44,11 +44,14 @@ mitigated**. Where that reads as surprising, the fix is communication (copy,
 and the `MirrorView` caption below), never a change to what is recorded. The
 existing `PausePhrase.stillCountedNote` is this sentence already in the user's
 language, and is the reason it is shared verbatim by every pause surface (0054
-phase 13). 0066's copy pass rewrote it into the app's own voice — "While
-paused, your apps open with no questions asked. Your mirror keeps counting
-quietly, so your patterns stay honest." — which says both halves better than
-the version this exploration was drafted against, so the per-app scope adopts
-it rather than forking a near-copy that names the app.
+phase 13). 0066's copy pass rewrote it into the app's own voice, and this
+exploration tightened it once more (Ananta) to "While paused, apps open without
+prompting for reflection. Your mirror still counts them." — bare "asking" never
+said what was being asked, and the old closing clause ("so your patterns stay honest")
+explained why to feel good about the promise instead of just making it. It
+says both halves better than the version this exploration was drafted against,
+so the per-app scope adopts it rather than forking a near-copy that names the
+app.
 
 ## Executive Summary
 
@@ -68,8 +71,20 @@ seam knows its target.)
 
 The UI is a long-press context menu on the home row — "Pause Instagram…" —
 presenting the existing `PauseOptionsSheet` with the same four presets. A
-paused row shows a `zzz` mark and "Paused · N today"; the global `PausedBanner`
+paused row shows the single word "Paused"; the global `PausedBanner`
 is untouched and its Resume clears only the global pause.
+
+> **Amendment (Ananta, during the build).** The paused row was drafted, and
+> first built, as a `zzz` glyph plus "Paused · N today" — the count riding
+> along so the still-counting promise was visible without opening anything.
+> Seen on device that is three signals for one state, and the noisiest row on
+> the screen is the one the user just asked to quiet. The row now says
+> "Paused" and nothing else. **Every `zzz` and "Paused · N today" below should
+> be read as "the row's Paused label"**; the truth tables and the transition
+> walkthroughs are otherwise unchanged, since what varies there is whether the
+> row shows its own state at all, not how. The still-counting promise now
+> lives only in the pause sheet and the banner, one tap away, and the count
+> itself is on the mirror the row opens.
 
 The feature also gives `Reach.intercepted` its first reader, four explorations
 after 0054 reserved it for exactly this: a caption in `MirrorView` — *"N of
@@ -90,8 +105,8 @@ with the reason recorded.
 | State | `AttentionMirror/Core/InterceptionPause.swift` | One `UserDefaults.standard` Double under `"interceptionPause.until"`. Lazy expiry — `until(now:)` is a pure date comparison, no timer, readable in cold background intent runs (its doc comment states this is why it is not in the App Group). |
 | Observable face | `PauseState` (same file) | `@MainActor @Observable` singleton; caches `until`, `scheduleExpiry()` wakes the UI when a timed pause lapses, `refresh()` on scene activation. |
 | Presets | `PausePreset` (same file) | `oneHour` · `eightHours` · `untilTomorrow` (next 8 AM) · `untilUnpaused` (`.distantFuture`), plus a DEBUG two-minute one. |
-| Copy | `PausePhrase` (same file) | `stillCountedNote` — the one "what pausing does" sentence, deliberately shared by every pause surface (0054 phase 13; rewritten into the app's voice by 0066). |
-| Entry points | `Targets/TargetsListView.swift` ("Pause all" in the `HomeScroll` mirrors header), `Settings/SettingsView.swift` (Pause section) | Both present `Targets/PauseOptionsSheet.swift`; an active pause shows `Targets/PausedBanner.swift` on home. |
+| Copy | `PausePhrase` (same file) | `stillCountedNote(app:)` — the one "what pausing does" sentence, written once and scoped by argument (0054 phase 13; into the app's voice by 0066; given a per-app subject during the 0067 build). |
+| Entry points | `Targets/TargetsListView.swift` (a `zzz` toolbar button; this was a "Pause all" text button in the `HomeScroll` mirrors header until 0067 moved it, which also makes it reachable from the empty state), `Settings/SettingsView.swift` (Pause section) | Both present `Targets/PauseOptionsSheet.swift`; an active pause shows `Targets/PausedBanner.swift` on home. |
 
 ### The gate and the silent reach
 
@@ -294,7 +309,9 @@ the behavior is identical at both scopes — same presets, same silent
 the blast radius differs. A second name would imply a second mechanism that
 doesn't exist, and `PausePhrase.stillCountedNote`, the copy that carries the
 product's core promise, would have to fork. Natural language already encodes
-the scope in the object: "Pause all" vs "Pause Instagram."
+the scope in the object: "Pause Reflections" vs "Pause Instagram Reflections".
+(Both titles name the object, as of the build. "Pause Instagram" alone read as
+pausing the *app* — a thing the feature cannot do and must not seem to.)
 
 - **"Bypass mode"** — rejected outright: it frames the user as sneaking past
   their own mirror, and is ambiguous about *what* is bypassed (implying the
@@ -406,8 +423,8 @@ stateDiagram-v2
   (the work-app case needs it). Paused → a disabled "Paused
   \(PausePhrase.describe(until))" label + **"Resume reflections"**.
 - **Row state:** `HomeScroll.Row` gains `pausedUntil: Date?`; a paused row
-  shows a small `zzz` glyph and "Paused · N today" — the count stays visible
-  because "still counted" is the promise.
+  shows the single word "Paused" (see the amendment above — this was drafted as
+  a `zzz` glyph plus "Paused · N today", and cut back on device).
 - **Composition with global pause:** `PausedBanner` unchanged, describes only
   the global pause; its Resume clears only the global pause — per-app pauses
   persist through it (they were armed for app-specific reasons the global
@@ -597,12 +614,16 @@ struct PauseOptionsSheet: View {
       `until(app:)`; `refresh()` rebuilds from tracked ids; expiry task sleeps
       until the earliest pending end (global or per-app, `untilUnpaused`
       excluded).
-- [x] `PauseOptionsSheet` parameterized (`title` only — see above; the note
-      stays the shared `PausePhrase.stillCountedNote` at both scopes), with
-      `globalSheetTitle` / `appSheetTitle(_:)` in `PausePhrase`.
+- [x] `PauseOptionsSheet` parameterized by **scope, not copy**: it takes the
+      app name (nil = global) and asks `PausePhrase` for both the title
+      (`sheetTitle(app:)`) and the note (`stillCountedNote(app:)`). Drafted as
+      a `title`-only parameter with one shared note; the build scoped the note
+      too, because a drawer headed "Pause Reddit Reflections" that went on to
+      explain what happens to "your apps" read as boilerplate. `PausedBanner`
+      takes the same scope, so the drawer and the banner agree.
 - [x] Home rows (`TargetsListView` / `HomeScroll`): `Row.pausedUntil`,
       long-press context menu (pause presets / resume), paused-row rendering
-      (`zzz` + "Paused · N today"), `onPauseApp` / `onResumeApp` callbacks.
+      (the "Paused" label), `onPauseApp` / `onResumeApp` callbacks.
 - [x] `MirrorView`: paused-reaches caption under the trend note
       (`reaches.filter { !$0.intercepted }`), and remove/update the
       "deliberately dormant" comment on `Reach.intercepted` (`Model/Reach.swift`)

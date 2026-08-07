@@ -6,14 +6,14 @@ import SwiftUI
 /// options. Chrome follows the WhatsApp mute sheet: no drag handle, a roomy
 /// header with a circled ✕, and white cards on a grouped-gray sheet.
 ///
-/// The title is injected (defaulting to the global wording) so the per-app scope
-/// reuses this sheet whole rather than growing a near-copy. The *note* is
-/// deliberately NOT injectable: this sheet had drifted its own copy of the
-/// counting sentence once already, and one scope naming an app is not a reason
-/// to fork the promise. The title says which mirror; `stillCountedNote` says
-/// what pausing does, at every scope.
+/// What is injected is the *scope*, never the copy: this sheet had drifted its
+/// own wording of the counting sentence once already. It takes the app's name
+/// (nil for the global pause) and asks `PausePhrase` for both the title and the
+/// note, so a scope can be added here without a single string being written
+/// twice.
 struct PauseOptionsSheet: View {
-    var title: String = PausePhrase.globalSheetTitle
+    /// The app this drawer pauses, or nil for every mirror at once.
+    var app: String? = nil
     var onPick: (PausePreset) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -45,7 +45,7 @@ struct PauseOptionsSheet: View {
                 // "Reflections", not "Attention Mirror": pausing stops the
                 // question, never the counting (2026-08-07). Per-app scopes
                 // pass the app's name in place of it.
-                Text(title)
+                Text(PausePhrase.sheetTitle(app: app))
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 48)   // clear of the ✕, for a long app name
@@ -66,8 +66,10 @@ struct PauseOptionsSheet: View {
             .padding(.bottom, 2)
 
             // The shared sentence (PausePhrase), not a local rewording: this
-            // sheet had drifted its own copy of the counting note.
-            Text(PausePhrase.stillCountedNote)
+            // sheet had drifted its own copy of the counting note. Scoped to
+            // the same app as the title, so a drawer that names Reddit does not
+            // then explain what happens to "your apps".
+            Text(PausePhrase.stillCountedNote(app: app))
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // never truncate in the constrained sheet

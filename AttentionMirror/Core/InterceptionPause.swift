@@ -27,7 +27,8 @@ enum InterceptionPause {
     static func resume() { store.removeObject(forKey: untilKey) }
 }
 
-/// The same pause, scoped to one app (0064). "Pause all" silences every mirror;
+/// The same pause, scoped to one app (0064). The global pause (the home
+/// toolbar's `zzz`) silences every mirror;
 /// this silences one — for the road trip where Maps' prompt is noise but
 /// Instagram's is not, the work app that is compulsory 9-5, and the new app you
 /// want counted before you are ready to be asked about it.
@@ -146,8 +147,15 @@ final class PauseState {
     /// across the expiry (timers don't run), or another process armed the pause.
     /// Called on scene activation. Pass the tracked ids so pauses armed in an
     /// earlier launch are picked up; the ids already known are always re-read.
+    /// Every write here is guarded on an actual change (0067). `@Observable`
+    /// publishes on assignment, not on difference, and this runs from `.task`
+    /// on two screens — so an unconditional `until = …` / `appUntil = …`
+    /// re-rendered every pause-aware view one frame after it appeared, even
+    /// when nothing had moved. On iOS 26 that re-formed the toolbar's Liquid
+    /// Glass group, which read as a shadow flashing under the buttons on load.
     func refresh(appIds: [UUID] = []) {
-        until = InterceptionPause.until()
+        let global = InterceptionPause.until()
+        if until != global { until = global }
         var live: [UUID: Date] = [:]
         for id in Set(appUntil.keys).union(appIds) {
             if let end = TargetPause.until(id) {
@@ -159,7 +167,7 @@ final class PauseState {
                 TargetPause.forget(id)
             }
         }
-        appUntil = live
+        if appUntil != live { appUntil = live }
         scheduleExpiry()
     }
 
@@ -174,7 +182,11 @@ final class PauseState {
         // would say one thing while the gate did another.
         let now = Date()
         if let until, until <= now { self.until = nil }
-        appUntil = appUntil.filter { $0.value > now }
+        // Same rule as `refresh`: assigning the filter result unconditionally
+        // published a change on every call, and this one runs from `init`,
+        // every arm, every resume and every expiry wake.
+        let live = appUntil.filter { $0.value > now }
+        if appUntil != live { appUntil = live }
 
         let ends = ([until].compactMap { $0 } + Array(appUntil.values))
             .filter { $0 != .distantFuture }
@@ -199,23 +211,51 @@ enum PausePhrase {
     /// interruption, and honest counting (0035). Said in the app's own voice
     /// rather than the model's ("reaches are counted" was accurate and cold).
     ///
-    /// Scope-agnostic on purpose (0067): pausing one app makes exactly this
-    /// promise about that app, so the per-app sheet says the same sentence
-    /// rather than forking a near-copy of it.
-    static let stillCountedNote = "While paused, your apps open with no questions asked. Your mirror keeps counting quietly, so your patterns stay honest."
+    /// Scoped, but never reworded (0067, Ananta). It was one scope-agnostic
+    /// string until a per-app drawer titled "Pause Reddit Reflections" went on
+    /// explaining what happens to "your apps" — the general sentence under the
+    /// specific heading read as boilerplate. Both variants say the same two
+    /// facts in the same order and differ only in their subject, which is the
+    /// point: the promise cannot drift, because there is still exactly one
+    /// place it is written.
+    ///
+    /// "prompting for reflection" names what actually stops: bare "asking" left
+    /// the reader to guess what was being asked. The old sentence closed on "so
+    /// your patterns stay honest" — a clause explaining why to feel good about
+    /// the promise, which is not how anyone talks. State the two facts and stop.
+    static func stillCountedNote(app: String? = nil) -> String {
+        guard let app else {
+            return "While paused, apps open without prompting for reflection. Your mirror still counts them."
+        }
+        return "While paused, \(app) opens without prompting for reflection. Your mirror still counts it."
+    }
 
     /// The pause drawer's title. "Reflections", not "Attention Mirror": pausing
     /// stops the question, never the counting.
+    ///
+    /// Both scopes name it (0067, Ananta). "Pause Reddit" read as pausing the
+    /// app — which this cannot do, and which is the one misunderstanding the
+    /// drawer must not invite; "Pause Reddit Reflections" says what stops and
+    /// keeps the two titles parallel.
     static let globalSheetTitle = "Pause Reflections"
-    static func appSheetTitle(_ app: String) -> String { "Pause \(app)" }
+    static func appSheetTitle(_ app: String) -> String { "Pause \(app) Reflections" }
+
+    /// The one place scope becomes copy: pass the app, or nil for everything.
+    static func sheetTitle(app: String?) -> String {
+        app.map(appSheetTitle) ?? globalSheetTitle
+    }
 
     /// The row's context-menu item. The ellipsis is the iOS convention for "this
     /// opens something that asks more".
     static func pauseAppMenuItem(_ app: String) -> String { "Pause \(app)…" }
 
-    /// What a paused row says in place of its count — the count stays, because
-    /// "still counted" is the promise.
-    static func pausedRowDetail(count: String) -> String { "Paused · \(count)" }
+    /// What a paused row says in place of its count. It used to carry the count
+    /// too ("Paused · 3 today") so the still-counting promise was visible on the
+    /// row itself; 0067 cut it back to the one word (Ananta) because "Paused",
+    /// a count and a zzz glyph made a paused row the loudest thing on a screen
+    /// whose whole point is quiet. The promise still has two homes the user can
+    /// reach: the pause sheet and the paused banner.
+    static let pausedRowDetail = "Paused"
 
     static func describe(_ until: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         if until == .distantFuture { return "until you unpause" }

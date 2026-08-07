@@ -298,33 +298,56 @@ final class PauseTests: XCTestCase {
 
     // MARK: - Copy: every pause surface promises the counting continues (0067)
 
-    /// Pause silences the interception interface, never the tracking. The
-    /// sentence that says so is deliberately ONE string at every scope — the
-    /// sheet forked its own copy once and 0066 pulled it back.
+    /// Pause silences the interception interface, never the tracking. Both
+    /// scopes have to make that promise (0067 gave the note a per-app variant;
+    /// before that it was one string, after the sheet forked its own copy once
+    /// and 0066 pulled it back). Neither may quietly drop half of it.
     func testThePauseNoteSaysTheCountingContinues() {
-        let copy = PausePhrase.stillCountedNote.lowercased()
-        XCTAssertTrue(copy.contains("counting"),
-                      "pause copy must say the counting continues: \(copy)")
-        XCTAssertTrue(copy.contains("no questions asked") || copy.contains("without asking"),
-                      "and that the asking stops: \(copy)")
+        for copy in [PausePhrase.stillCountedNote().lowercased(),
+                     PausePhrase.stillCountedNote(app: "Reddit").lowercased()] {
+            XCTAssertTrue(copy.contains("count"),
+                          "pause copy must say the counting continues: \(copy)")
+            XCTAssertTrue(copy.contains("without prompting for reflection"),
+                          "and that the asking stops, naming what was asked: \(copy)")
+        }
+    }
+
+    /// The per-app note speaks about the app, not "your apps" — a drawer titled
+    /// "Pause Reddit Reflections" explaining what happens to apps in general
+    /// read as boilerplate under a specific heading.
+    func testThePerAppNoteNamesTheApp() {
+        let copy = PausePhrase.stillCountedNote(app: "Reddit")
+        XCTAssertTrue(copy.contains("Reddit"), "got: \(copy)")
+        XCTAssertFalse(copy.lowercased().contains("apps open"),
+                       "the per-app note must not fall back to the general subject: \(copy)")
+    }
+
+    /// The scope resolver both surfaces go through, so a new caller can't pick
+    /// the wrong title for its scope.
+    func testSheetTitleFollowsItsScope() {
+        XCTAssertEqual(PausePhrase.sheetTitle(app: nil), PausePhrase.globalSheetTitle)
+        XCTAssertEqual(PausePhrase.sheetTitle(app: "Reddit"), "Pause Reddit Reflections")
     }
 
     func testPerAppCopyNamesTheApp() {
-        XCTAssertEqual(PausePhrase.appSheetTitle("Instagram"), "Pause Instagram")
+        XCTAssertEqual(PausePhrase.appSheetTitle("Instagram"), "Pause Instagram Reflections")
         XCTAssertEqual(PausePhrase.pauseAppMenuItem("Instagram"), "Pause Instagram…")
         XCTAssertEqual(PausePhrase.globalSheetTitle, "Pause Reflections",
                        "the global scope names the thing paused, not the app")
     }
 
-    /// The count survives the pause label: "still counted" has to be visible on
-    /// the row, not just promised in a drawer the user has closed.
-    func testPausedRowKeepsItsCount() {
-        XCTAssertEqual(PausePhrase.pausedRowDetail(count: "3 today"), "Paused · 3 today")
+    /// A paused row says the one word (0067). The count used to ride along so
+    /// "still counted" was visible without opening anything; Ananta cut it,
+    /// leaving the promise to the pause sheet and the banner.
+    func testPausedRowSaysOnlyPaused() {
+        XCTAssertEqual(PausePhrase.pausedRowDetail, "Paused")
     }
 
     /// No em dashes in user-facing copy (the repo's standing rule).
     func testPauseCopyAvoidsEmDashes() {
-        for copy in [PausePhrase.stillCountedNote, PausePhrase.globalSheetTitle,
+        for copy in [PausePhrase.stillCountedNote(),
+                     PausePhrase.stillCountedNote(app: "Maps"),
+                     PausePhrase.globalSheetTitle,
                      PausePhrase.appSheetTitle("Maps"),
                      PausePhrase.pauseAppMenuItem("Maps")] {
             XCTAssertFalse(copy.contains("\u{2014}"), "em dash in: \(copy)")

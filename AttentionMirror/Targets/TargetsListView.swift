@@ -77,14 +77,27 @@ struct TargetsListView: View {
             .background(Tokens.surface.ignoresSafeArea())
             .navigationTitle("")
             .inlineNavigationTitle()
-            // One item, one bar. The export moved to Settings → Privacy, which
-            // is where its footer already said it lived; a bottom bar carrying
-            // a single rare action was the last thing keeping a second toolbar
-            // on the home screen.
+            // One bar. The export moved to Settings → Privacy, which is where
+            // its footer already said it lived; a bottom bar carrying a single
+            // rare action was the last thing keeping a second toolbar on the
+            // home screen.
             .toolbar {
                 ToolbarItem(placement: .compatTopBarLeading) {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
+                }
+                // 0067 — the global pause, moved out of the "Your mirrors"
+                // header (Ananta). It sits on the NavigationStack root rather
+                // than inside `home`, so it is reachable from the empty state
+                // too, which previously had no way to pre-arm a pause at all.
+                //
+                // Liquid Glass comes from the toolbar itself on iOS 26, the same
+                // as the gear opposite it; wrapping this in `GlassControl` would
+                // put a second capsule inside the system's own. Below 26 both
+                // buttons are plain bar items, which is the existing look.
+                ToolbarItem(placement: .compatTopBarTrailing) {
+                    Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
+                        .accessibilityLabel("Pause Attention Mirror")
                 }
             }
             .sheet(isPresented: $showingAdd) {
@@ -107,7 +120,7 @@ struct TargetsListView: View {
             // paused: "pause all for this meeting, Instagram until tomorrow" is a
             // real request, and the two scopes simply layer.
             .sheet(item: $pausingApp) { app in
-                PauseOptionsSheet(title: PausePhrase.appSheetTitle(app.name)) { preset in
+                PauseOptionsSheet(app: app.name) { preset in
                     pause.pause(app: app.id, preset)
                 }
             }
@@ -249,7 +262,6 @@ struct TargetsListView: View {
             // cold launch before StoreKit has answered.
             showInvite: entitlement.isSubscribed == false,
             onInvite: { showPaywall = true },
-            onPause: { showPauseSheet = true },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
@@ -322,9 +334,10 @@ struct HomeScroll: View {
     /// weeks they already have, because those are theirs.
     var showInvite: Bool = false
     var onInvite: () -> Void = {}
-    var onPause: () -> Void = {}
     /// 0064 — a row asked to be paused (the sheet is presented by the owner) or
-    /// resumed. Separate from `onPause`/`onResume`, which are the global scope.
+    /// resumed. Separate from `onResume`, which is the global scope. (The global
+    /// *pause* has no hook here any more: 0067 moved it to the toolbar, which
+    /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
     let rows: [Row]
@@ -360,32 +373,27 @@ struct HomeScroll: View {
                         .padding(.top, Tokens.Space.l)
                 }
 
-                HStack {
-                    SectionLabel("Your mirrors")
-                    Spacer()
-                    // 0035 — pre-pause without triggering an interception first
-                    // ("meeting in five minutes"). The word, not a zzz glyph:
-                    // snooze implies the reflection comes back; this is a
-                    // do-not-disturb window. Lives in the section header now
-                    // (0060), where the mockup puts it.
-                    Button("Pause all", action: onPause)
-                        .font(.amLabel)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Pause Attention Mirror")
-                }
-                .padding(.top, Tokens.Space.xl)
+                // 0067 — the global pause moved off this header and into the
+                // toolbar (Ananta). It is a rare, screen-wide action, and a
+                // second tappable word beside "Your mirrors" read as a label
+                // for the list rather than a control over everything.
+                SectionLabel("Your mirrors")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Tokens.Space.xl)
 
                 Card {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: row.id) {
-                            // Paused rows keep their count: pause silences the
-                            // asking, never the counting (0064).
+                            // A paused row says one word and nothing else
+                            // (Ananta, 0067): the count and the zzz alongside
+                            // "Paused" made the busiest state the noisiest. The
+                            // still-counting promise lives in the pause sheet
+                            // and the banner, both a tap away; the count itself
+                            // is on the mirror this row opens.
                             AppRow(name: row.name,
                                    detail: row.pausedUntil == nil
                                        ? row.count
-                                       : PausePhrase.pausedRowDetail(count: row.count),
-                                   symbol: row.pausedUntil == nil ? nil : "zzz")
+                                       : PausePhrase.pausedRowDetail)
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }

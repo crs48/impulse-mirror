@@ -181,7 +181,7 @@ struct MirrorView: View {
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }
         .sheet(isPresented: $showPauseSheet) {
-            PauseOptionsSheet(title: PausePhrase.appSheetTitle(target.displayName)) { preset in
+            PauseOptionsSheet(app: target.displayName) { preset in
                 pause.pause(app: target.id, preset)
             }
         }
@@ -214,11 +214,13 @@ struct MirrorView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // 0064 — the same banner the home uses for "Pause all", scoped to
+                // 0064 — the same banner the home uses for the global pause,
+                // scoped to
                 // this mirror. A paused app must carry its own way back: the row's
                 // long-press menu is the quick path, not the only one.
                 if let pausedUntil {
-                    PausedBanner(until: pausedUntil) { pause.resume(app: target.id) }
+                    PausedBanner(until: pausedUntil,
+                                 app: target.displayName) { pause.resume(app: target.id) }
                         .padding(.top, Tokens.Space.s)
                 }
 
@@ -354,6 +356,29 @@ struct MirrorView: View {
                         .padding(.vertical, 12)
                         CardDivider()
                     }
+                    // 0067 — writing lives with the words it joins (Ananta),
+                    // not in the toolbar: a compose glyph next to the pause
+                    // glyph made a two-icon cluster that read as one control.
+                    // As a row it also gives the empty card something to say —
+                    // "Your words for X" used to be a labelled slab whose only
+                    // content was a link to more nothing.
+                    //
+                    // Same session the toolbar button opened: Surface.manual,
+                    // which is journaling and never counted as a reach
+                    // (the manual rule in MirrorStats.reaches, 0054).
+                    Button {
+                        ReflectionRouter.shared.begin(targetId: target.id,
+                                                      surface: Surface.manual.rawValue)
+                    } label: {
+                        Text("Write a reflection")
+                            .font(.amBody)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Tokens.Space.m)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+                    CardDivider()
                     NavigationLink {
                         // 0066 — this app's entries, not every app's. The
                         // mirror is the only door to the journal now.
@@ -386,19 +411,6 @@ struct MirrorView: View {
                     }
                     .accessibilityLabel("Pause \(target.displayName)")
                 }
-            }
-            ToolbarItem(placement: .compatTopBarTrailing) {
-                // A deliberate reflection from the reporting view (0035), with the
-                // system's compose glyph: this writes a new entry, it doesn't add a
-                // thing to a list. Its session logs with Surface.manual, journaling,
-                // never counted as a reach (the manual rule in MirrorStats.reaches,
-                // 0054).
-                Button {
-                    ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual.rawValue)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                }
-                .accessibilityLabel("New reflection")
             }
         }
     }

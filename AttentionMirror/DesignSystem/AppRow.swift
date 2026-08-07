@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// One tracked-app row inside a Card (0060): sand letter-avatar chip, name,
-/// and an optional trailing detail ("14 today") with a chevron. The letter
-/// chip replaces the old SF-symbol row treatment on canvas screens.
+/// and an optional trailing detail ("14 today", or "Paused") with a chevron.
+/// The letter chip replaces the old SF-symbol row treatment on canvas screens.
+///
+/// The detail is the row's whole trailing vocabulary — 0067 tried a state glyph
+/// beside it for the per-app pause and cut it: "Paused" already says the state,
+/// and the `zzz` only added weight to the row a user is trying to quiet.
 struct AppRow: View {
     let name: String
     var detail: String?
-    /// An SF Symbol shown just before the detail — the row's state at a glance
-    /// (0064 uses it for the per-app pause `zzz`).
-    var symbol: String?
     var showsChevron = true
 
     var body: some View {
@@ -25,14 +26,6 @@ struct AppRow: View {
                 .font(.amBody)
                 .foregroundStyle(Tokens.textPrimary)
             Spacer(minLength: Tokens.Space.s)
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.amCaption)
-                    .foregroundStyle(Tokens.textSecondary)
-                    // Decorative: `detail` already says the state in words, so
-                    // announcing the glyph too just reads "zzz" before "Paused".
-                    .accessibilityHidden(true)
-            }
             if let detail {
                 Text(detail)
                     .font(.amBody)
