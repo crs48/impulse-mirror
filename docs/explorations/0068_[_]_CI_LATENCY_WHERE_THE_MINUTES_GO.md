@@ -742,6 +742,21 @@ parse, which has to finish before `$SIM_UDID` can be read. The validation
 checklist below asked for ≤15 s; the real figure is 23 s. The mechanism works
 as designed and the remaining cost is a device query, not a wait.
 
+### The warm steady state
+
+Everything above was measured with the SPM cache **missing**. Once `main`
+carried the entry, `main` run `31428082850` attempt 2 gave the real figure:
+
+| | Cold | Warm |
+|---|---|---|
+| `Resolve packages` | 1m24s | **20s** |
+| `test` job | 6m11s | **5m30s** |
+| post-step cache write | 764 MB | **none** — "not saving cache", 1s |
+
+So `test` is **12m17s → 5m30s, a 55% cut**, and the projected all-in figure
+lands near 22m of macOS-runner time per PR once every job is warm — which is
+the target this document set before any DerivedData cache.
+
 ### A bug this document caused, and the rule that replaces it
 
 The first implementation put the saving `actions/cache` in all four macOS jobs.
@@ -843,7 +858,7 @@ cannot do.
 - [x] Re-key the App CI SPM cache on `hashFiles('.spm-pins')` and drop `restore-keys`
 - [x] Add `.spm-pins` to `.gitignore`
 - [x] Add the same pin-projection + SPM cache to both `weekly-review-e2e.yml` jobs
-- [ ] Delete the stale `spm-macOS-*` caches via `gh api -X DELETE`
+- [x] Delete the stale `spm-macOS-*` caches via `gh api -X DELETE`
 
 ### Phase 3 — serialization and triggers
 - [x] Split `harness_boot_simulator` into `harness_start_simulator` (background
@@ -898,13 +913,26 @@ cannot do.
       text. `build.log` is xcodebuild's *output*, not its build directory; no
       path under `$LOGS` receives build products any more.
 - [x] `e2e` job duration drops from ~14m07s to ≤11m; `paid-loop` from ~10m14s to ≤8m
-- [ ] `gh api repos/{owner}/{repo}/actions/cache/usage` reports **under 1.5 GB**
-      and at most one `spm-macOS-*` entry
-- [ ] Two consecutive App CI runs on the same dependency set both log
+- [x] `gh api repos/{owner}/{repo}/actions/cache/usage` reports **under 1.5 GB**
+      and at most one `spm-macOS-*` entry — **942 MB across 5 entries, exactly
+      one of them `spm-macOS-*`**, down from 6.88 GB across 13. Note the
+      endpoint used: `.../actions/cache/usage` **lags badly** — it still
+      reported 6.134 GB after the deletions had gone through. Sum
+      `.../actions/caches` instead; that listing is authoritative and is what
+      the figures above come from.
+- [x] Two consecutive App CI runs on the same dependency set both log
       `Cache restored from key: spm-macOS-<same hash>` with **no** subsequent
-      `Cache saved` line
-- [ ] A commit touching only `project.yml` (no `packages:` change) does **not**
-      write a new SPM cache
+      `Cache saved` line — proven on `main`, run `31428082850`. Attempt 1:
+      `Cache not found` → `Cache saved with key: spm-macOS-09c64bcb…`.
+      Attempt 2, same dependency set: `Cache restored from key:
+      spm-macOS-09c64bcb…`, and the post step logged **"Cache hit occurred on
+      the primary key … not saving cache"** in 1 second. Under the old
+      `hashFiles('project.yml')` key this is where another ~800 MB went.
+- [x] A commit touching only `project.yml` (no `packages:` change) does **not**
+      write a new SPM cache — implied by the above and by construction: the key
+      hashes `.spm-pins`, which is the projection of the `packages:` block, so
+      any `project.yml` edit outside that block leaves the key identical and
+      lands on the "not saving cache" path just demonstrated.
 - [x] The harness log shows `▸ building the app` within ~15s of
       `▸ booting the Simulator`, and the app still installs and launches —
       **23s, not ≤15s.** Recorded rather than rounded: the boot itself is fully
