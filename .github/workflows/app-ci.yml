@@ -248,8 +248,15 @@ jobs:
           grep -q exactVersion .spm-pins \
             || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
 
-      - name: Cache SPM packages
-        uses: actions/cache@v4
+      # RESTORE ONLY. Exactly one job in the repository writes this cache — the
+      # `test` job above — and every other reads it. The first version of 0068
+      # used the saving `actions/cache` in all four macOS jobs, and the result
+      # was immediate and visible: two 764 MB entries under the same key on the
+      # same ref from a single run, because `test` and `build-mac` raced to save
+      # identical content. Four writers of an 800 MB cache is how the 10 GB
+      # budget got eaten the first time.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
         with:
           path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}

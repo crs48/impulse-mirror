@@ -91,8 +91,11 @@ jobs:
           grep -q exactVersion .spm-pins \
             || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
 
-      - name: Cache SPM packages
-        uses: actions/cache@v4
+      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
+      # single writer; these two jobs would otherwise each save their own ~800 MB
+      # copy of identical content on every miss.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.derived/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
@@ -172,8 +175,11 @@ jobs:
           grep -q exactVersion .spm-pins \
             || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
 
-      - name: Cache SPM packages
-        uses: actions/cache@v4
+      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
+      # single writer; these two jobs would otherwise each save their own ~800 MB
+      # copy of identical content on every miss.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.derived/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}

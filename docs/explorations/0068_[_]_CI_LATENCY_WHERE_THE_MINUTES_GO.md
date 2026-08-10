@@ -723,6 +723,27 @@ invocation and produced nothing at all, because `xcbeautify` swallows the
 summary on its way through the pipe. It has been removed rather than left in
 place looking like an active measurement. The numbers below were taken locally.
 
+### A bug this document caused, and the rule that replaces it
+
+The first implementation put the saving `actions/cache` in all four macOS jobs.
+One run produced **two 764 MB entries under the same key on the same ref** —
+`test` and `build-mac` racing to save byte-identical content — and the E2E pair
+would have added two more. Repository cache usage went *up*, from 5.78 GB to
+6.88 GB, while ostensibly fixing a cache-bloat problem.
+
+The diagnosis is the same one this document already made about the key, one
+level up: **an 800 MB cache needs exactly one writer.** The rule now enforced
+across both workflows:
+
+- `test` in `app-ci.yml` uses `actions/cache` — the single writer.
+- `build-mac`, `e2e` and `paid-loop` use `actions/cache/restore` — readers.
+
+Cross-branch fallback is what makes one writer sufficient: a PR restores an
+exact-key hit from the default branch, so once `main` carries the entry every
+job on every branch reads it, including on PRs that never trigger `app-ci.yml`
+at all. That property is also why dropping `restore-keys` is safe — the
+fallback that matters is *ref*-based, not *key-prefix*-based.
+
 ### What this settles
 
 **Type-checking does not dominate, so annotating expressions is not the fix.**
