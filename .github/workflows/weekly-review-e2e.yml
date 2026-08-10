@@ -43,6 +43,12 @@ jobs:
   e2e:
     runs-on: macos-latest
     timeout-minutes: 45
+    # 0068 — a FIXED DerivedData path. The harness defaults to a PID-suffixed
+    # directory, which is right locally (two runs never collide) and useless
+    # here, because a cache cannot restore into a path nobody can predict.
+    # Overriding it is the affordance harness.sh documents.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
     steps:
       - uses: actions/checkout@v4
 
@@ -74,18 +80,43 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
+      # 0068 — this workflow had no SPM cache at all, on either job, and it is
+      # the workflow that builds the app from cold twice. Same key as
+      # app-ci.yml: the package pins only, so it moves when a dependency moves
+      # and at no other time. See that file for why project.yml was the wrong
+      # thing to hash.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
+      # single writer; these two jobs would otherwise each save their own ~800 MB
+      # copy of identical content on every miss.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.derived/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+
       - name: Verify the weekly review loop end to end
         run: |
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-weekly-review.sh
 
+      # Only on failure (0068). These logs exist to explain a red run; a green one
+      # has nothing to explain, and the upload is not free on a macOS runner —
+      # it was measured at 3m35s. The size is the other half of that fix: the
+      # harness used to put DerivedData under $LOGS, so this step was uploading
+      # a 1.17 GB build directory rather than the five files below it.
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/e2e-logs
           cp -R "${TMPDIR:-/tmp}"/am-weekly-logs-* /tmp/e2e-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: weekly-review-e2e-logs
           path: /tmp/e2e-logs
@@ -101,6 +132,9 @@ jobs:
   paid-loop:
     runs-on: macos-latest
     timeout-minutes: 45
+    # Same fixed DerivedData path as the e2e job, and for the same reason.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
     steps:
       - uses: actions/checkout@v4
 
@@ -130,18 +164,39 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
+      # 0068 — this workflow had no SPM cache at all, on either job, and it is
+      # the workflow that builds the app from cold twice. Same key as
+      # app-ci.yml: the package pins only, so it moves when a dependency moves
+      # and at no other time. See that file for why project.yml was the wrong
+      # thing to hash.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
+      # single writer; these two jobs would otherwise each save their own ~800 MB
+      # copy of identical content on every miss.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.derived/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+
       - name: Verify the paid loop end to end
         run: |
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-paid-loop.sh
 
+      # Failure only, and for the same two reasons as the e2e job above (0068).
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/paid-logs
           cp -R "${TMPDIR:-/tmp}"/am-paid-logs-* /tmp/paid-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: paid-loop-e2e-logs
           path: /tmp/paid-logs
