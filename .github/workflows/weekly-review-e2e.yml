@@ -43,6 +43,12 @@ jobs:
   e2e:
     runs-on: macos-latest
     timeout-minutes: 45
+    # 0068 — a FIXED DerivedData path. The harness defaults to a PID-suffixed
+    # directory, which is right locally (two runs never collide) and useless
+    # here, because a cache cannot restore into a path nobody can predict.
+    # Overriding it is the affordance harness.sh documents.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
     steps:
       - uses: actions/checkout@v4
 
@@ -73,6 +79,23 @@ jobs:
 
       - name: Generate the project
         run: ./scripts/gen.sh
+
+      # 0068 — this workflow had no SPM cache at all, on either job, and it is
+      # the workflow that builds the app from cold twice. Same key as
+      # app-ci.yml: the package pins only, so it moves when a dependency moves
+      # and at no other time. See that file for why project.yml was the wrong
+      # thing to hash.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      - name: Cache SPM packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.derived/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Verify the weekly review loop end to end
         run: |
@@ -106,6 +129,9 @@ jobs:
   paid-loop:
     runs-on: macos-latest
     timeout-minutes: 45
+    # Same fixed DerivedData path as the e2e job, and for the same reason.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
     steps:
       - uses: actions/checkout@v4
 
@@ -134,6 +160,23 @@ jobs:
 
       - name: Generate the project
         run: ./scripts/gen.sh
+
+      # 0068 — this workflow had no SPM cache at all, on either job, and it is
+      # the workflow that builds the app from cold twice. Same key as
+      # app-ci.yml: the package pins only, so it moves when a dependency moves
+      # and at no other time. See that file for why project.yml was the wrong
+      # thing to hash.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      - name: Cache SPM packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.derived/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Verify the paid loop end to end
         run: |

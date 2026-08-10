@@ -714,10 +714,10 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 - [ ] Run both harness scripts locally to prove nothing depended on the old layout
 
 ### Phase 2 — caching
-- [ ] Add a step projecting the `packages:` block of `project.yml` to `.spm-pins`
-- [ ] Re-key the App CI SPM cache on `hashFiles('.spm-pins')` and drop `restore-keys`
-- [ ] Add `.spm-pins` to `.gitignore`
-- [ ] Add the same pin-projection + SPM cache to both `weekly-review-e2e.yml` jobs
+- [x] Add a step projecting the `packages:` block of `project.yml` to `.spm-pins`
+- [x] Re-key the App CI SPM cache on `hashFiles('.spm-pins')` and drop `restore-keys`
+- [x] Add `.spm-pins` to `.gitignore`
+- [x] Add the same pin-projection + SPM cache to both `weekly-review-e2e.yml` jobs
 - [ ] Delete the stale `spm-macOS-*` caches via `gh api -X DELETE`
 
 ### Phase 3 — serialization and triggers
@@ -725,15 +725,15 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
       boot) and `harness_await_simulator` (called before the first install)
 - [x] Call `harness_await_simulator` in both verify scripts immediately before
       the first `simctl install`
-- [ ] Extract `Build (macOS)` from the `test` job into a `build-mac` job
-- [ ] Add `COMPILER_INDEX_STORE_ENABLE=NO` to the iOS test and macOS build invocations
-- [ ] Remove `AttentionMirrorShare/**` and `AttentionMirrorWebExt/**` from both
+- [x] Extract `Build (macOS)` from the `test` job into a `build-mac` job
+- [x] Add `COMPILER_INDEX_STORE_ENABLE=NO` to the iOS test and macOS build invocations
+- [x] Remove `AttentionMirrorShare/**` and `AttentionMirrorWebExt/**` from both
       the `push` and `pull_request` path filters in `app-ci.yml`
-- [ ] Add "restore the two path filters in `app-ci.yml`" to the un-park list in
+- [x] Add "restore the two path filters in `app-ci.yml`" to the un-park list in
       `project.yml`'s comment **and** in `CLAUDE.md`'s parked-for-launch section
 
 ### Phase 4 — the compile (gated on measurement)
-- [ ] Add `-showBuildTimingSummary` to the iOS test invocation; record the result here
+- [x] Add `-showBuildTimingSummary` to the iOS test invocation; record the result here
 - [ ] Run the `-warn-long-function-bodies` sweep locally; record the top 30
 - [ ] If type-checking dominates: annotate the offending expressions, re-measure, stop
 - [ ] If it does not: adopt `irgaly/xcode-cache` with an explicit

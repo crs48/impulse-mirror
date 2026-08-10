@@ -93,6 +93,14 @@ targets:
       #      is keyed on a Target, so today nothing can. That is the whole
       #      justification for 4; un-park it without this and the justification
       #      comes straight back.
+      #   6. the `AttentionMirrorShare/**` and `AttentionMirrorWebExt/**` path
+      #      globs in .github/workflows/app-ci.yml, removed by 0068 because
+      #      while the edges below are commented out nothing compiles either
+      #      target, so a commit to one spun a twelve-minute macOS job that
+      #      could not observe it. Restore them in the SAME change that
+      #      restores the edges: miss this and the extension's own sources stop
+      #      triggering the only job that would build them, which is silent
+      #      rather than red.
       #
       # Weeks the parked build already settled as silent stay settled — that is
       # terminal by design, and un-parking does not regenerate them.

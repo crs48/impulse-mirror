@@ -57,3 +57,9 @@ lab/playwright-report/
 *.failed.png
 __pycache__/
 *.bak
+
+# 0068 — CI scratch. `.spm-pins` is the projection of project.yml's `packages:`
+# block that the SPM cache key hashes; `.derived/` is the fixed DerivedData path
+# the E2E jobs point the harness at so that cache has somewhere stable to land.
+.spm-pins
+.derived/
