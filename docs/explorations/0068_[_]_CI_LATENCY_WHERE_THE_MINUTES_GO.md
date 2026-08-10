@@ -691,6 +691,38 @@ Two distinct sites, each appearing twice (app target and test-host pass).
 warnings in that build are Swift 6 `main actor` isolation notices and unused
 variables, unrelated to compile time.
 
+### What CI actually did (run `31425695591`, PR #90)
+
+| | Before | After | |
+|---|---|---|---|
+| `Test (iOS)` step | 9m24s | **4m43s** | −50% |
+| `test` job | 12m17s | **6m41s** | −45%, *with a cold SPM cache* |
+| `Build (macOS)` | 1m13s, serialized inside `test` | **2m38s as `build-mac`, in parallel** | −73s wall, +85s billable |
+| tests run | 341 | 360 (`main` moved), 6 skipped, 0 failures | |
+
+**The index store was the surprise.** `COMPILER_INDEX_STORE_ENABLE=NO` is
+responsible for essentially all of the 4m41s drop in `Test (iOS)` — nothing else
+in that step changed. Index-while-building was costing more than the entire
+test suite ran in, and it was buying nothing, because no CI job consumes an
+index store. This document projected `test` would stay compile-bound around
+11m until a DerivedData cache landed; it is 6m41s without one.
+
+Two caveats on those numbers, both honest-downward:
+
+- The 6m41s includes a **cold** `Resolve packages` at 1m24s, because the
+  re-keyed SPM cache necessarily missed on its first run. Warm, the job should
+  land near 5m30s.
+- `build-mac` costs ~85s of billable runner time it did not cost before
+  (checkout, brew, `gen.sh` on a second runner) to remove 73s from the critical
+  path. This document estimated ~30s of setup overhead; the real figure is
+  ~85s. It is still the right trade for wall clock and for getting a separate
+  red box, but it is a trade, not a free win.
+
+One thing that did **not** work: `-showBuildTimingSummary` was added to the CI
+invocation and produced nothing at all, because `xcbeautify` swallows the
+summary on its way through the pipe. It has been removed rather than left in
+place looking like an active measurement. The numbers below were taken locally.
+
 ### What this settles
 
 **Type-checking does not dominate, so annotating expressions is not the fix.**
@@ -829,14 +861,14 @@ cannot do.
       write a new SPM cache
 - [ ] The harness log shows `▸ building the app` within ~15s of
       `▸ booting the Simulator`, and the app still installs and launches
-- [ ] `build-mac` appears as its own check on the PR, and App CI wall clock
+- [x] `build-mac` appears as its own check on the PR, and App CI wall clock
       drops by roughly 70s
 - [ ] A commit touching only `AttentionMirrorWebExt/**` triggers **no** macOS job
-- [ ] A commit touching `AttentionMirror/**` still triggers App CI, and one
+- [x] A commit touching `AttentionMirror/**` still triggers App CI, and one
       touching `AttentionMirror/Review/**` still triggers both E2E jobs
-- [ ] All 341 tests still run — `Executed 341 tests, with 6 tests skipped` (or
+- [x] All 341 tests still run — `Executed 341 tests, with 6 tests skipped` (or
       more, never fewer) in the `Test (iOS)` step
-- [ ] `MigrationTests`, `WebContractTests`, and `WebTrackingTests` all still
+- [x] `MigrationTests`, `WebContractTests`, and `WebTrackingTests` all still
       appear in the test log
 - [ ] Total macOS-runner minutes per PR, from `gh run view --json jobs`, drops
       from ~36 to ~22 or below

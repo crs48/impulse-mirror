@@ -190,23 +190,23 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           echo "Using simulator $udid"
 
-      # 0068 — two flags, for two different reasons.
+      # 0068 — COMPILER_INDEX_STORE_ENABLE=NO skips index-while-building, which
+      # measured as by far the largest single win in this document: this step
+      # went from 9m24s to 4m43s. Nothing in CI consumes an index store (no
+      # Periphery, no index-import), and Xcode Cloud sets the same flag on its
+      # own build-for-testing.
       #
-      # COMPILER_INDEX_STORE_ENABLE=NO skips index-while-building. Nothing here
-      # consumes an index store (no Periphery, no index-import), and Xcode Cloud
-      # sets the same flag on its own build-for-testing.
-      #
-      # -showBuildTimingSummary is the measurement 0068 stopped at: this step
-      # spends 8m36s building and 38s running 341 tests, and the split of that
-      # 8m36s between the app, the test bundle and the simulator is still
-      # unknown. The summary prints it. Do not remove it until Phase 4 of 0068
-      # has an answer written down.
+      # `-showBuildTimingSummary` is deliberately NOT here. It was, briefly, to
+      # answer 0068's Phase 4 question — and it produced nothing, because
+      # xcbeautify swallows the summary on its way through the pipe. The
+      # measurement was taken locally instead and is written up in the doc; a
+      # flag that silently emits nothing is worse than no flag, because the next
+      # person reads it as evidence the number is being watched.
       - name: Test (iOS)
         run: |
           set -o pipefail
           xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
               echo "::error::iOS tests failed"; exit 1;
             }
