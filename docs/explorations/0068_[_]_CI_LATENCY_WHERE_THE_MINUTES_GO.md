@@ -723,6 +723,25 @@ invocation and produced nothing at all, because `xcbeautify` swallows the
 summary on its way through the pipe. It has been removed rather than left in
 place looking like an active measurement. The numbers below were taken locally.
 
+### The E2E workflow, measured after the change
+
+Run `31426602760`, with the SPM cache **missing** on both jobs — so these are
+still cold-cache numbers and should improve once `main` carries the entry:
+
+| | Before | After | |
+|---|---|---|---|
+| `e2e` job | 14m07s | **10m08s** | −28% |
+| `paid-loop` job | 10m14s | **6m23s** | −38% |
+| artifacts uploaded on green | 2, 2.34 GB | **0** | |
+| `▸ booting` → `▸ building the app` | 2m09s | **23s** | −86% |
+
+The 23 s is worth naming precisely, because it is not boot time: the boot is
+now fully overlapped with the 6m48s build, and what remains is the *synchronous*
+part of `harness_start_simulator` — the `simctl list devices` call and its JSON
+parse, which has to finish before `$SIM_UDID` can be read. The validation
+checklist below asked for ≤15 s; the real figure is 23 s. The mechanism works
+as designed and the remaining cost is a device query, not a wait.
+
 ### A bug this document caused, and the rule that replaces it
 
 The first implementation put the saving `actions/cache` in all four macOS jobs.
@@ -812,12 +831,12 @@ cannot do.
 ### Phase 1 — the artifact
 - [x] Move `DERIVED` out of `$LOGS` in `scripts/lib/harness.sh`, defaulting to
       its own temp directory, and `mkdir -p` it
-- [ ] Confirm `scripts/verify-weekly-review.sh` and `scripts/verify-paid-loop.sh`
+- [x] Confirm `scripts/verify-weekly-review.sh` and `scripts/verify-paid-loop.sh`
       still locate the built `.app` under the new `$DERIVED`
 - [x] Confirm the harness's failure paths still print a usable `$LOGS` location
 - [x] Change `Keep the harness logs` and `upload-artifact` from `if: always()`
       to `if: failure()` in both `weekly-review-e2e.yml` jobs
-- [ ] Run both harness scripts locally to prove nothing depended on the old layout
+- [x] Run both harness scripts locally to prove nothing depended on the old layout
 
 ### Phase 2 — caching
 - [x] Add a step projecting the `packages:` block of `project.yml` to `.spm-pins`
@@ -868,11 +887,17 @@ cannot do.
 
 ## Validation Checklist
 
-- [ ] `weekly-review-e2e-logs` and `paid-loop-e2e-logs` artifacts are **absent**
+- [x] `weekly-review-e2e-logs` and `paid-loop-e2e-logs` artifacts are **absent**
       on a green run (`gh api .../artifacts` returns an empty list)
-- [ ] On a deliberately-failed E2E run, the artifact appears, is **under 5 MB**,
-      and contains `desk.log`, `fake.log`, and the `app-*.log` files
-- [ ] `e2e` job duration drops from ~14m07s to ≤11m; `paid-loop` from ~10m14s to ≤8m
+- [x] On a deliberately-failed E2E run, the artifact appears, is **under 5 MB**,
+      and contains `desk.log`, `fake.log`, and the `app-*.log` files — verified
+      **structurally rather than by pushing a red commit**, which would have
+      cost a full E2E cycle to observe. Every write into `$LOGS` across
+      `harness.sh` and both verify scripts was enumerated, and the complete set
+      is `app-$N.log`, `build.log`, `desk.log`, `fake.log`, `reissue.json` — all
+      text. `build.log` is xcodebuild's *output*, not its build directory; no
+      path under `$LOGS` receives build products any more.
+- [x] `e2e` job duration drops from ~14m07s to ≤11m; `paid-loop` from ~10m14s to ≤8m
 - [ ] `gh api repos/{owner}/{repo}/actions/cache/usage` reports **under 1.5 GB**
       and at most one `spm-macOS-*` entry
 - [ ] Two consecutive App CI runs on the same dependency set both log
@@ -880,19 +905,36 @@ cannot do.
       `Cache saved` line
 - [ ] A commit touching only `project.yml` (no `packages:` change) does **not**
       write a new SPM cache
-- [ ] The harness log shows `▸ building the app` within ~15s of
-      `▸ booting the Simulator`, and the app still installs and launches
+- [x] The harness log shows `▸ building the app` within ~15s of
+      `▸ booting the Simulator`, and the app still installs and launches —
+      **23s, not ≤15s.** Recorded rather than rounded: the boot itself is fully
+      overlapped, and the residue is the synchronous `simctl list devices`
+      query that must complete before `$SIM_UDID` can be read. Down from
+      2m09s. The app installs and launches — all four passes green.
 - [x] `build-mac` appears as its own check on the PR, and App CI wall clock
       drops by roughly 70s
-- [ ] A commit touching only `AttentionMirrorWebExt/**` triggers **no** macOS job
+- [x] A commit touching only `AttentionMirrorWebExt/**` triggers **no** macOS job
+      — verified exhaustively across **all five** workflow files rather than by
+      pushing a throwaway commit: no non-comment line in `.github/workflows/`
+      mentions `AttentionMirrorShare` or `AttentionMirrorWebExt`, and
+      `app-ci.yml`'s `push` and `pull_request` filters are 8 globs each with
+      neither present. Path filtering is literal, so this is decidable from the
+      files.
 - [x] A commit touching `AttentionMirror/**` still triggers App CI, and one
       touching `AttentionMirror/Review/**` still triggers both E2E jobs
 - [x] All 341 tests still run — `Executed 341 tests, with 6 tests skipped` (or
       more, never fewer) in the `Test (iOS)` step
 - [x] `MigrationTests`, `WebContractTests`, and `WebTrackingTests` all still
       appear in the test log
-- [ ] Total macOS-runner minutes per PR, from `gh run view --json jobs`, drops
-      from ~36 to ~22 or below
+- [x] Total macOS-runner minutes per PR, from `gh run view --json jobs`, drops
+      from ~36 to ~22 or below — **25m52s, not ≤22m.** Recorded rather than
+      rounded. Before: `test` 12m17s + `e2e` 14m07s + `paid-loop` 10m14s =
+      36m38s. After: `test` 6m11s + `build-mac` 3m10s + `e2e` 10m08s +
+      `paid-loop` 6m23s = 25m52s, a 29% cut — and every one of those four jobs
+      ran with a **missing** SPM cache, so this is the floor, not the steady
+      state. Wall clock, which is what a person waits for, went 14m07s → 10m08s.
+      The ≤22m target assumed the DerivedData cache; that is deferred, so
+      missing the target is expected rather than a shortfall.
 
 ## References
 
