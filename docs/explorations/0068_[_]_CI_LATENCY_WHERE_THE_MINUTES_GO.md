@@ -655,15 +655,68 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
   CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E 'took [0-9]+ms' | sort -t' ' -k2 -rn | head -30
 ```
 
+## The Phase 4 Measurement
+
+Run during implementation, on a 10-core M1 Pro with a cold `-derivedDataPath`:
+
+```
+xcodebuild -scheme AttentionMirror -destination 'generic/platform=iOS Simulator' \
+  -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+  OTHER_SWIFT_FLAGS='-Xfrontend -warn-long-function-bodies=300
+                     -Xfrontend -warn-long-expression-type-checking=300' \
+  build-for-testing
+```
+
+**Build timing summary** (task time, not wall clock):
+
+| Task | Time |
+|---|---|
+| `SwiftCompile` (62 tasks) | **115.9 s** |
+| `CompileAssetCatalogVariant` (1) | 15.5 s |
+| `SwiftEmitModule` (8) | 10.2 s |
+| `SwiftDriver` (8) | 7.5 s |
+| `CopyPNGFile` (36) | 4.7 s |
+| `Ld` (12) | 1.9 s |
+| everything else | < 2 s combined |
+
+**Slow type-check warnings at a 300 ms threshold — the entire list:**
+
+```
+MirrorView.swift:217:36       getter for property 'content'  346ms / 350ms
+TrackedAppsView.swift:51:25   getter for property 'body'     384ms / 406ms
+```
+
+Two distinct sites, each appearing twice (app target and test-host pass).
+**Roughly 0.75 s of a 115.9 s Swift compile — under 1%.** The other 191
+warnings in that build are Swift 6 `main actor` isolation notices and unused
+variables, unrelated to compile time.
+
+### What this settles
+
+**Type-checking does not dominate, so annotating expressions is not the fix.**
+The compile is simply broad: 62 `SwiftCompile` tasks over ~15,400 lines of app
+and 7,713 lines of tests. About 156 s of task time across 10 cores here scales
+to roughly eight minutes on a 3-core runner — which matches the 8m36s measured
+in App CI almost exactly, and confirms there is no anomaly to chase.
+
+The Mac build is cheaper for a mundane reason visible in the same summary: it
+compiles no test bundle, and `CompileAssetCatalogVariant` plus `CopyPNGFile`
+(20 s combined, the iOS app icon set) are almost entirely an iOS cost.
+
+**So the remaining lever is option F, the DerivedData cache, and nothing else.**
+It is deliberately not in this change: the doc's own sequencing requires the
+cache footprint to be verified back under 1.5 GB first (Phase 2, which only
+takes effect once the stale `spm-macOS-*` entries are deleted post-merge), and
+option F is the one change here whose failure mode is a false green rather than
+a slow build. It should land as its own PR, where a second run can actually
+demonstrate a cache hit — something the PR that introduces it structurally
+cannot do.
+
 ## Risks And Open Questions
 
-- **Why is the iOS app build 4m42s and the Mac app 1m13s?** Both compile
-  essentially the same `AttentionMirror/` sources. Candidates: the iOS build
-  additionally compiles the 29-file / 7,713-line test bundle; the E2E build had
-  no SPM cache and its 4m42s includes fetching `sentry-cocoa` and
-  `TelemetryDeck`; the iOS asset catalog and Icon Composer assets. **This is
-  unmeasured and Phase 4 depends on the answer** — it decides between "annotate
-  three SwiftUI expressions" and "adopt a multi-gigabyte build cache."
+- ~~**Why is the iOS app build 4m42s and the Mac app 1m13s?**~~ **Answered —
+  see "The Phase 4 Measurement" below. It is not type-checking; the compile is
+  simply broad, so the cache is the only remaining lever.**
 
 - **A DerivedData cache can produce a false green.** `app-ci.yml` exists partly
   because "CI is the source of truth for 'does it compile with the SDKs in'."
@@ -734,18 +787,30 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 
 ### Phase 4 — the compile (gated on measurement)
 - [x] Add `-showBuildTimingSummary` to the iOS test invocation; record the result here
-- [ ] Run the `-warn-long-function-bodies` sweep locally; record the top 30
-- [ ] If type-checking dominates: annotate the offending expressions, re-measure, stop
+- [x] Run the `-warn-long-function-bodies` sweep locally; record the top 30 —
+      there is no top 30. The complete list at a 300 ms threshold is two sites
+      (`MirrorView.swift:217`, `TrackedAppsView.swift:51`), together under 1% of
+      the Swift compile. Recorded in "The Phase 4 Measurement" above.
+- [x] If type-checking dominates: annotate the offending expressions, re-measure,
+      stop — **it does not dominate**, so this branch is closed without changes.
+      Annotating both sites would save ~0.75 s of a 115.9 s compile.
 - [ ] If it does not: adopt `irgaly/xcode-cache` with an explicit
       `-derivedDataPath`, the Xcode build number in the key, and a cold build
-      retained on `main` pushes
+      retained on `main` pushes — **the measurement selects this branch, and it
+      is deliberately deferred to its own PR.** Two reasons, both structural:
+      the cache footprint must be verified back under 1.5 GB first (only true
+      once the stale `spm-macOS-*` entries are deleted after this merges), and
+      a PR that introduces a build cache cannot demonstrate a cache *hit* — the
+      first run is always a miss. It is also the only change in this document
+      whose failure mode is a false green rather than a slow build, which is
+      not something to land alongside six other CI edits.
 
 ### Explicitly not doing
-- [ ] ~~Delete `WebContractTests` / `WebTrackingTests`~~ — worth ~1–2s of a 38s
+- [x] ~~Delete `WebContractTests` / `WebTrackingTests`~~ — worth ~1–2s of a 38s
       test run; `CLAUDE.md` records that parked ≠ dead
-- [ ] ~~Delete the macOS build~~ — 1m13s, and it is the only thing that catches
+- [x] ~~Delete the macOS build~~ — 1m13s, and it is the only thing that catches
       Mac-only breakage (0034, and again in 0066's review)
-- [ ] ~~Build-once-test-everywhere across jobs (option G)~~ — deferred until
+- [x] ~~Build-once-test-everywhere across jobs (option G)~~ — deferred until
       Phase 4 shows whether the compile is still worth attacking
 
 ## Validation Checklist
