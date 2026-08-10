@@ -35,23 +35,19 @@ struct AppSetupView: View {
                     }
                 }
             }
-            VStack(spacing: 10) {
-                Button {
+            // 0068 — the app's action block, not the system's. The glyph went
+            // with the stock button: PrimaryAction is title-only, and one
+            // vocabulary is the point. Secondary sits above primary, so the
+            // capsule lands where it lands on every other screen.
+            ActionStack {
+                SecondaryAction("Set up later") { onDone() }
+                PrimaryAction("Open Shortcuts") {
                     // Deep-links to Shortcuts' Automations tab (the safe, stable path;
                     // create-automation exists but is undocumented).
                     if let url = ShortcutsApp.automationsTab { openURL(url) }
                     onDone()
-                } label: {
-                    Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
-
-                Button("Set up later") { onDone() }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
             }
-            .padding()
         }
         .utilityGround()   // 0060 phase 4: the ground only; List structure stays
     }

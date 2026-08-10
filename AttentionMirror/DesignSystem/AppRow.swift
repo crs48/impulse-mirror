@@ -10,6 +10,10 @@ import SwiftUI
 struct AppRow: View {
     let name: String
     var detail: String?
+    /// 0068 — the number inside `detail` ("14 today"), so the count rolls
+    /// rather than blinking when a reach lands. Optional: a row whose detail
+    /// carries no figure just does not animate.
+    var detailValue: Int?
     var showsChevron = true
 
     var body: some View {
@@ -29,6 +33,9 @@ struct AppRow: View {
             if let detail {
                 Text(detail)
                     .font(.amBody)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(detailValue ?? 0)))
+                    .motion(Motion.response, value: detailValue ?? 0)
                     .foregroundStyle(Tokens.textSecondary)
             }
             if showsChevron {

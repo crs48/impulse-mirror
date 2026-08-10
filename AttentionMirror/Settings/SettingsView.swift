@@ -139,7 +139,7 @@ struct SettingsView: View {
 
                 Section {
                     Text("Attention Mirror · prototype v0")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.amFootnote).foregroundStyle(Tokens.textSecondary)
                 }
 
                 #if DEBUG

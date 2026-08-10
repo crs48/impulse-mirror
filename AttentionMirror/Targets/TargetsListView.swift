@@ -266,7 +266,8 @@ struct TargetsListView: View {
             onResumeApp: { pause.resume(app: $0) },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
-                                      pausedUntil: pause.pausedUntil(app: $0.id)) })
+                                      pausedUntil: pause.pausedUntil(app: $0.id),
+                                      countValue: countsByTarget[$0.id] ?? 0) })
     }
 
     private func countLabel(for target: Target) -> String {
@@ -290,16 +291,18 @@ struct TargetsListView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No apps yet", systemImage: "square.grid.2x2")
-        } description: {
-            // 0064 copy audit: "pause" is now a feature that SILENCES the
-            // asking, so inviting the user to "add the apps you want to pause"
-            // said the opposite of what this screen means.
-            Text("Add the apps you want to reflect on before opening.")
-        } actions: {
-            Button("Add an app") { showingAdd = true }
-                .buttonStyle(.borderedProminent)
+        // 0068 — the first frame a new user ever sees. It used to be a stock
+        // ContentUnavailableView with a system-blue capsule, on the paper
+        // ground: three design languages, and the very first tap landed on the
+        // one that came free with the SDK.
+        //
+        // 0064's copy audit stands: "pause" now SILENCES the asking, so
+        // inviting the user to "add the apps you want to pause" said the
+        // opposite of what this screen means.
+        EmptyState(title: "No apps yet",
+                   message: "Add the apps you want to reflect on before opening.",
+                   systemImage: "square.grid.2x2") {
+            PrimaryAction("Add an App") { showingAdd = true }
         }
     }
 
@@ -317,6 +320,8 @@ struct HomeScroll: View {
         /// mark stays visible even while the global banner is up, so "Resume
         /// reflections" never silently promises this app back.
         var pausedUntil: Date? = nil
+        /// The number inside `count`, for the numeric roll (0068).
+        var countValue: Int?
     }
 
     var pausedUntil: Date?
@@ -325,6 +330,8 @@ struct HomeScroll: View {
     var date: Date = .now
     let greeting: String
     let headline: String
+    /// The figure inside `headline`, so it rolls instead of blinking (0068).
+    var headlineValue: Int?
     /// nil hides the plot (a day with no reaches has no "when" to show).
     var hourly: [Int]?
     var review: StoredReview?
@@ -365,7 +372,7 @@ struct HomeScroll: View {
                     .foregroundStyle(Tokens.textPrimary)
                     .padding(.top, Tokens.Space.xs)
 
-                StatHeadline(headline)
+                StatHeadline(headline, value: headlineValue)
                     .padding(.top, Tokens.Space.l)
 
                 if let hourly {
@@ -393,9 +400,13 @@ struct HomeScroll: View {
                             AppRow(name: row.name,
                                    detail: row.pausedUntil == nil
                                        ? row.count
-                                       : PausePhrase.pausedRowDetail)
+                                       : PausePhrase.pausedRowDetail,
+                                   // nil while paused: the row says a word, not
+                                   // a number, so there is no figure to roll.
+                                   detailValue: row.pausedUntil == nil
+                                       ? row.countValue : nil)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .contextMenu { rowMenu(row) }
                         if index < rows.count - 1 {
                             CardDivider(inset: Tokens.rowDividerInset)
@@ -414,7 +425,7 @@ struct HomeScroll: View {
                         Button { onReview(review) } label: {
                             WeeklyReviewRow(review: review)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     .padding(.top, Tokens.Space.xl)
                 } else if showInvite {
@@ -424,7 +435,7 @@ struct HomeScroll: View {
                     // non-subscriber sees nothing here and is told nothing.
                     Card {
                         Button(action: onInvite) { WeeklyReviewInviteRow() }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                     }
                     .padding(.top, Tokens.Space.xl)
                 }

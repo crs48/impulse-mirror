@@ -71,9 +71,14 @@ struct DotPlot: View {
                 Circle()
                     .fill(muted ? Tokens.chartMuted : Tokens.chartPrimary)
                     .frame(width: dot, height: dot)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, alignment: .bottom)
+        // 0068 — keyed to the DATA, never to onAppear. A dot animates in when a
+        // reach is logged; a snapshot render changes no state, so the golden
+        // captures the settled plot and stays deterministic.
+        .motion(Motion.content, value: count)
     }
 
     /// An equal-width cell in the label row; empty cells keep the grid so

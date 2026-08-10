@@ -14,7 +14,7 @@ struct OnboardingFlow: View {
             Divider()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.snappy, value: onboarding.step)
+                .motion(Motion.transition, value: onboarding.step)
         }
         .background(Tokens.surface.ignoresSafeArea())   // 0060 phase 4: first impression on the paper ground
         // The live-test reflection (fired by the real automation) must appear
@@ -33,8 +33,8 @@ struct OnboardingFlow: View {
             Spacer()
             if onboarding.step != .done {
                 Button("Skip") { onboarding.finish() }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.amFootnote)
+                    .foregroundStyle(Tokens.textSecondary)
             }
         }
         .padding(.horizontal)
@@ -75,8 +75,7 @@ struct OnboardingFlow: View {
             subtitle: "Let's choose which app to connect.",
             systemImage: "questionmark.circle"
         ) {
-            Button("Choose an app") { onboarding.step = .pickApp }
-                .buttonStyle(.borderedProminent)
+            PrimaryAction("Choose an App") { onboarding.step = .pickApp }
         }
     }
 }
@@ -125,10 +124,7 @@ private struct WelcomeStep: View {
             subtitle: "Before you open an app, Attention Mirror asks why. It never blocks you and never judges — it just helps you notice, then shows your patterns back to you.",
             systemImage: "sparkles"
         ) {
-            Button(action: onContinue) {
-                Text("Show me").frame(maxWidth: .infinity).padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
+            PrimaryAction("Show Me", action: onContinue)
         }
     }
 }
@@ -229,19 +225,16 @@ private struct DoneStep: View {
             // is to say so where the user will see it and name where to change it.
             // The research stream is deliberately NOT mentioned here — an Art. 9
             // ask buried in a celebration screen would not be informed consent.
-            VStack(spacing: 10) {
-                Text("What you write stays on your device. So we can keep the app working, it sends crash reports and anonymous counts of which screens get used — never your words. You can turn both off in Settings → Diagnostics & Data.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            VStack(spacing: Tokens.Space.m) {
+                Text("What you write stays on your device. So we can keep the app working, it sends crash reports and anonymous counts of which screens get used, never your words. You can turn both off in Settings → Diagnostics & Data.")
+                    .font(.amFootnote)
+                    .foregroundStyle(Tokens.textSecondary)
                     .multilineTextAlignment(.center)
 
-                Button {
+                PrimaryAction("See My Mirror") {
                     UsageAnalytics.shared.send(.onboardingCompleted)
                     onFinish()
-                } label: {
-                    Text("See my mirror").frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
             }
         }
     }

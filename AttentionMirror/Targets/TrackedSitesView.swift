@@ -31,7 +31,7 @@ struct TrackedSitesView: View {
                                 if site.isTracked {
                                     Button("Remove", role: .destructive) { setTracked(site, false) }
                                 } else {
-                                    Button("Add") { setTracked(site, true) }.tint(.accentColor)
+                                    Button("Add") { setTracked(site, true) }.tint(Tokens.emphasis)
                                 }
                             }
                     }
@@ -61,25 +61,25 @@ struct TrackedSitesView: View {
         HStack(spacing: 12) {
             Image(systemName: site.matchScope == WebMatchScope.page ? "doc.text" : "globe")
                 .frame(width: 28)
-                .foregroundStyle(site.isTracked ? Color.accentColor : Color.secondary)
+                .foregroundStyle(site.isTracked ? Tokens.emphasis : Tokens.textTertiary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(site.displayName)
                     .foregroundStyle(site.isTracked ? .primary : .secondary)
                 if site.matchScope == WebMatchScope.page {
                     Text(site.path.isEmpty ? "This page only" : site.path)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
                         .lineLimit(1)
                 }
                 if let stats = todayLine(site) {
                     Text(stats)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
                 }
             }
             Spacer()
             Text(site.matchScope == WebMatchScope.page ? "Page" : "Domain")
-                .font(.caption.weight(.semibold))
+                .font(.amCaption.weight(.semibold))
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Color.secondary.opacity(0.15)))
                 .foregroundStyle(.secondary)

@@ -129,14 +129,31 @@ struct MirrorView: View {
     /// The hourly shape of every counted reach, all time (decision 2026-08-04,
     /// on review: the trigger window is a trait, not a trend, so the whole
     /// history gets a vote and the chart carries no span label).
+    /// The 24-bucket histogram, computed once (0068): the chart, the ceiling
+    /// and `peakWindowNote` all read it, and each call was a full pass over
+    /// every reach this app has ever logged.
+    private var byHourCounts: [Int] { MirrorStats.byHour(reaches) }
+
     private var byHour: [HourPoint] {
-        MirrorStats.byHour(reaches).enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
+        byHourCounts.enumerated().map { HourPoint(hour: $0.offset, count: $0.element) }
     }
+
+    /// The 14-day series, computed once per body for the same reason:
+    /// `dailySeries` builds a grouping dictionary over the whole history.
+    private var dailySeries: [DayPoint] { dailyReaches(lastDays: 14) }
+
+    /// Pinned chart ceilings (0068). Without them the axis rescales during the
+    /// grow-in and the marks appear to move for a reason that is not the data.
+    /// `+ 1` is not padding for its own sake: pinning to the exact data max
+    /// puts the tallest mark flush against the top of the plot area, which is
+    /// the headroom Swift Charts' `.automatic` gave us for free.
+    private var dailyCeiling: Int { (dailySeries.map(\.count).max() ?? 0) + 1 }
+    private var hourlyCeiling: Int { (byHourCounts.max() ?? 0) + 1 }
 
     /// The heaviest 3-hour window (wrapping past midnight), as a caption. This is the
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
-        guard let start = MirrorStats.peakWindowStart(byHour.map(\.count)) else { return nil }
+        guard let start = MirrorStats.peakWindowStart(byHourCounts) else { return nil }
         return "You reach for \(target.displayName) most often between \(hourLabel(start)) "
              + "and \(hourLabel((start + 3) % 24))."
     }
@@ -191,15 +208,14 @@ struct MirrorView: View {
     }
 
     private var lockScreen: some View {
-        ContentUnavailableView {
-            Label("Private", systemImage: "lock.fill")
-        } description: {
-            Text("This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.")
-        } actions: {
-            Button("Unlock") {
+        // 0068 — the app lock is a privacy promise, and the screen that makes
+        // it used to look like an unfinished system dialog.
+        EmptyState(title: "Private",
+                   message: "This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.",
+                   systemImage: "lock.fill") {
+            PrimaryAction("Unlock") {
                 Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
             }
-            .buttonStyle(.borderedProminent)
         }
         // No auto-auth on appear (0054 review, pass 2): a .task here fires at
         // the wrong moments — under the Settings sheet the instant the lock is
@@ -229,7 +245,7 @@ struct MirrorView: View {
 
                 // No header and no label: the sentence says what the number is, in
                 // the same plain voice ("you've reached for Reddit 13 times today").
-                StatHeadline(todayHeadline)
+                StatHeadline(todayHeadline, value: reachesToday)
                     .padding(.top, Tokens.Space.s)
 
                 // Today's reaches for this app as countable dots — the same mark
@@ -253,7 +269,7 @@ struct MirrorView: View {
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
-                            Chart(dailyReaches(lastDays: 14)) { point in
+                            Chart(dailySeries) { point in
                                 BarMark(
                                     x: .value("Day", point.day, unit: .day),
                                     y: .value("Reaches", point.count)
@@ -272,7 +288,9 @@ struct MirrorView: View {
                                 }
                             }
                             .chartYAxis { AxisMarks(position: .leading) }
+                            .chartYScale(domain: 0...dailyCeiling)
                             .frame(height: 120)
+                            .motion(Motion.content, value: reaches.count)
 
                             Text(trendNote)
                                 .font(.amCaption)
@@ -312,7 +330,9 @@ struct MirrorView: View {
                             }
                             .chartYAxis { AxisMarks(position: .leading) }
                             .chartXScale(domain: 0...23)
+                            .chartYScale(domain: 0...hourlyCeiling)
                             .frame(height: 120)
+                            .motion(Motion.content, value: reaches.count)
 
                             if let peakWindowNote {
                                 Text(peakWindowNote)
@@ -364,12 +384,12 @@ struct MirrorView: View {
                         Button { showingJournal = true } label: {
                             Text("See all entries for \(target.displayName)")
                                 .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Tokens.emphasis)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Tokens.Space.m)
                                 .padding(.vertical, 12)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     .padding(.top, 12)
                 }

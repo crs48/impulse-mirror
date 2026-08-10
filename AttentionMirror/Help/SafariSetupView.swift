@@ -70,14 +70,19 @@ struct SafariSetupView: View {
             Label {
                 Text("Working — Safari checked in \(lastContact.formatted(.relative(presentation: .named)))")
             } icon: {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(Tokens.textSecondary)
             }
             .font(.system(.subheadline, design: .rounded))
         } else {
             Label {
                 Text("Waiting for Safari's first check-in…")
             } icon: {
-                ProgressView()
+                // 0068 — not a spinner. This waits on an external event with
+                // no known duration, so a wheel would spin for minutes and say
+                // nothing; the glyph says "waiting" without pretending to
+                // measure it.
+                Image(systemName: "clock")
+                    .foregroundStyle(Tokens.textTertiary)
             }
             .font(.system(.subheadline, design: .rounded))
             .foregroundStyle(.secondary)
@@ -87,10 +92,10 @@ struct SafariSetupView: View {
     private func step(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
-                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .font(.amLabel)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+                .background(Circle().fill(Tokens.chip))
+                .foregroundStyle(Tokens.onChip)
             Text(.init(text))
                 .font(.system(.subheadline, design: .rounded))
         }

@@ -35,7 +35,7 @@ struct WebReflectionView: View {
                 Image(systemName: "globe")
                     // Pinned: a hero glyph, sized as art rather than text.
                     .font(.system(size: 44))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Tokens.emphasis)
                 Text("Why are you opening \(target.displayName)?")
                     .font(.system(.title, design: .rounded).weight(.bold))
                     .multilineTextAlignment(.center)
@@ -69,7 +69,7 @@ struct WebReflectionView: View {
                     .padding(12)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Close")
         }
         .task { logInterception() }

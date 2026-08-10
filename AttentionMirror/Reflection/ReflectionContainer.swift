@@ -58,12 +58,12 @@ struct ReflectionContainer: View {
     }
 
     private var missing: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "questionmark.circle").font(.largeTitle).foregroundStyle(.secondary)
-            Text("Couldn't find that app.").font(.system(.headline, design: .rounded))
-            Button("Close") { finish() }.buttonStyle(.borderedProminent)
+        EmptyState(title: "Couldn't find that app.",
+                   message: "It may have been removed. Close this and add it again from Settings.",
+                   systemImage: "questionmark.circle") {
+            PrimaryAction("Close") { finish() }
         }
-        .padding()
+        .background(Tokens.surface.ignoresSafeArea())
     }
 
     private func finish() {

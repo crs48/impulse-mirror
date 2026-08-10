@@ -94,6 +94,11 @@ struct QuickReflectionView: View {
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
         }
+        // 0068 — one success on commit, one light tap when the mic opens or
+        // closes. Not gated by Reduce Motion: that setting is about visual
+        // movement, not touch.
+        .sensoryFeedback(Motion.Feedback.committed, trigger: saved)
+        .sensoryFeedback(Motion.Feedback.toggled, trigger: isRecording)
         .task { start() }
     }
 
@@ -122,7 +127,7 @@ struct QuickReflectionView: View {
                         .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Close and go to Attention Mirror")
         }
         .padding(.horizontal, Tokens.gutter)
@@ -154,6 +159,9 @@ struct QuickReflectionView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(reachHeadline)
                 .font(.amHeadline)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(reachCountToday)))
+                .motion(Motion.response, value: reachCountToday)
                 .tracking(-0.4)
                 .lineSpacing(3)
                 .foregroundStyle(Tokens.textPrimary.opacity(0.75))
@@ -254,17 +262,16 @@ struct QuickReflectionView: View {
                     .frame(maxWidth: 260)
                     .transition(.opacity)
             } else if transcribing {
-                ProgressView()
-                    .tint(Tokens.textPrimary)
+                TranscribingPlaceholder()
                     .transition(.opacity)
             }
             // The main state's mic and its two flanking options are NOT here:
             // they live in the footer, at thumb height. The middle stays empty
             // so the prompt has room to breathe above them.
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        .motion(Motion.response, value: isMain)
+        .motion(Motion.response, value: isRecording)
+        .motion(Motion.response, value: transcribing)
     }
 
     /// The three ways in: guided on the left, speak in the middle, type on
@@ -311,7 +318,7 @@ struct QuickReflectionView: View {
                 .frame(width: 104, height: 104)
                 .background(Circle().fill(Tokens.chip))   // flat fill, no shadow
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Speak your reason")
     }
 
@@ -332,11 +339,14 @@ struct QuickReflectionView: View {
                 actionButton
             }
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
+        .motion(Motion.response, value: isRecording)
+        .motion(Motion.response, value: transcribing)
         // The mic lives here now, so the main-to-typing swap is a footer
-        // change and has to animate here rather than in `hero`.
-        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: isMain)
+        // change and has to animate here rather than in `hero`. Attached to
+        // the ActionStack rather than a leaf on purpose: the thing that
+        // animates IS the swap of its whole content, and the subtree is three
+        // controls deep.
+        .motion(Motion.response, value: isMain)
     }
 
     /// Above the action. On the bare main screen this is the whole choice of
@@ -372,7 +382,7 @@ struct QuickReflectionView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Type instead")
     }
 
@@ -385,7 +395,7 @@ struct QuickReflectionView: View {
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Tokens.chip))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel("Record your reason")
     }
 
@@ -404,7 +414,7 @@ struct QuickReflectionView: View {
                             .frame(width: 56, height: 56)   // match the check button in the pair
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Discard recording")
 
                 Button { confirmRecording() } label: {
@@ -415,7 +425,7 @@ struct QuickReflectionView: View {
                         .frame(width: 56, height: 56)
                         .background(Circle().fill(Tokens.chip))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Use recording")
             }
         }
@@ -440,7 +450,7 @@ struct QuickReflectionView: View {
         }
         .id("\(showField)-\(openFailed)")
         .transition(.opacity)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
+        .motion(Motion.response, value: showField)
         .disabled(isRecording || transcribing)
     }
 
@@ -498,10 +508,9 @@ struct QuickReflectionView: View {
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        #endif
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { saved = true }
+        // 0068 — the haptic is declarative now (.sensoryFeedback on `saved`,
+        // in `body`), so it fires on every platform path and needs no #if.
+        withAnimation(reduceMotion ? nil : Motion.transition) { saved = true }
     }
 
     /// Reaches for this app today (this one included), for the confirmation line.
@@ -552,7 +561,7 @@ struct QuickReflectionView: View {
                 // Routing to the confirmation is one failure UI for both
                 // paths, with the mirror link and the close button as exits.
                 reachCountToday = countReachesToday()
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                withAnimation(reduceMotion ? nil : Motion.transition) {
                     saved = true
                     openFailed = true
                 }
@@ -671,6 +680,39 @@ struct QuickReflectionView: View {
     }
 }
 
+/// The shape the transcript is about to occupy (0068), in place of a spinner.
+///
+/// A spinner conveys no advancement — every second looks like the last — which
+/// is why people read spinner-loaded screens as slower than content-loaded ones
+/// at identical real latency. The user has just spoken; the honest answer is
+/// their words arriving, not a wheel. `Transcriber.transcribe` returns one
+/// finished `String?` rather than a stream, so the true progressive version
+/// would need it restructured into an `AsyncStream`; until then these bars at
+/// least reserve the layout so the text lands in place instead of shoving the
+/// screen around.
+private struct TranscribingPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            bar(widthFraction: 0.92)
+            bar(widthFraction: 0.78)
+            bar(widthFraction: 0.44)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.gutter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Transcribing your words")
+    }
+
+    private func bar(widthFraction: CGFloat) -> some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(Tokens.divider)
+                .frame(width: geo.size.width * widthFraction, height: 12)
+        }
+        .frame(height: 12)
+    }
+}
+
 /// A dictation-style waveform driven by the live mic level (0035-era style): bars
 /// roll in from the right at the current input level, so it reacts to the voice —
 /// tall and dark when you speak, faint short marks in the quiet gaps. Freezes to a
@@ -700,7 +742,7 @@ private struct RecordingWave: View {
             }
         }
         .frame(height: 36)
-        .animation(.linear(duration: 0.06), value: levels)
+        .animation(Motion.live, value: levels)
         .onReceive(timer) { _ in
             guard active else { return }
             var next = levels
