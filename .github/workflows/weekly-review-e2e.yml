@@ -79,13 +79,18 @@ jobs:
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-weekly-review.sh
 
+      # Only on failure (0068). These logs exist to explain a red run; a green one
+      # has nothing to explain, and the upload is not free on a macOS runner —
+      # it was measured at 3m35s. The size is the other half of that fix: the
+      # harness used to put DerivedData under $LOGS, so this step was uploading
+      # a 1.17 GB build directory rather than the five files below it.
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/e2e-logs
           cp -R "${TMPDIR:-/tmp}"/am-weekly-logs-* /tmp/e2e-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: weekly-review-e2e-logs
           path: /tmp/e2e-logs
@@ -135,13 +140,14 @@ jobs:
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-paid-loop.sh
 
+      # Failure only, and for the same two reasons as the e2e job above (0068).
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/paid-logs
           cp -R "${TMPDIR:-/tmp}"/am-paid-logs-* /tmp/paid-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: paid-loop-e2e-logs
           path: /tmp/paid-logs

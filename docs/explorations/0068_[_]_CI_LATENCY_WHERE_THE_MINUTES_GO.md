@@ -704,12 +704,12 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 ## Implementation Checklist
 
 ### Phase 1 — the artifact
-- [ ] Move `DERIVED` out of `$LOGS` in `scripts/lib/harness.sh`, defaulting to
+- [x] Move `DERIVED` out of `$LOGS` in `scripts/lib/harness.sh`, defaulting to
       its own temp directory, and `mkdir -p` it
 - [ ] Confirm `scripts/verify-weekly-review.sh` and `scripts/verify-paid-loop.sh`
       still locate the built `.app` under the new `$DERIVED`
-- [ ] Confirm the harness's failure paths still print a usable `$LOGS` location
-- [ ] Change `Keep the harness logs` and `upload-artifact` from `if: always()`
+- [x] Confirm the harness's failure paths still print a usable `$LOGS` location
+- [x] Change `Keep the harness logs` and `upload-artifact` from `if: always()`
       to `if: failure()` in both `weekly-review-e2e.yml` jobs
 - [ ] Run both harness scripts locally to prove nothing depended on the old layout
 
@@ -721,9 +721,9 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 - [ ] Delete the stale `spm-macOS-*` caches via `gh api -X DELETE`
 
 ### Phase 3 — serialization and triggers
-- [ ] Split `harness_boot_simulator` into `harness_start_simulator` (background
+- [x] Split `harness_boot_simulator` into `harness_start_simulator` (background
       boot) and `harness_await_simulator` (called before the first install)
-- [ ] Call `harness_await_simulator` in both verify scripts immediately before
+- [x] Call `harness_await_simulator` in both verify scripts immediately before
       the first `simctl install`
 - [ ] Extract `Build (macOS)` from the `test` job into a `build-mac` job
 - [ ] Add `COMPILER_INDEX_STORE_ENABLE=NO` to the iOS test and macOS build invocations
