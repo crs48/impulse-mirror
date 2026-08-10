@@ -27,12 +27,60 @@ final class MigrationTests: XCTestCase {
     /// pass either way — the bug this test exists to catch would sail through.)
     private static let v1TrackedSince = Date(timeIntervalSince1970: 1_690_000_000)
 
-    /// A fresh directory + store URL, cleaned up when the test ends.
+    // MARK: - Seeding rule
+    //
+    // **Insert first, then wire relationships — never pass one to a frozen
+    // model's `init`.** Both seeds below look like they could be terser (and
+    // were, until this comment): `SchemaV2.Reach(target: app, …)` reads better
+    // than an insert followed by an assignment. It is also nondeterministically
+    // wrong, and it is what made this suite fail locally while CI stayed green.
+    //
+    // Three `@Model` classes named `Target` (and three named `Reach`) are
+    // registered in this process — `SchemaV1`'s, `SchemaV2`'s, and the live
+    // ones. A relationship assigned to an object that is not yet registered with
+    // a `ModelContext` is held aside and transferred on `insert`, and that
+    // transfer resolves the destination entity by *name*, which is ambiguous
+    // here. Measured on an iPhone 16 Pro simulator (iOS 26): seeding with the
+    // relationship in `init` produced the right link in 8 of 25 runs, inserting
+    // first and assigning after in 25 of 25. Repeating the measurement with no
+    // migration in the picture at all was equally bad, which is what rules the
+    // migration — the thing this suite exists to prove — out as the culprit.
+    //
+    // This is a property of the *frozen* schema classes, not of SwiftData
+    // generally: the live models are unambiguous, and the identical
+    // construct-then-insert shape in `QuickReflectionView`, `WebReflectionView`
+    // and `SilentOpen` measured 25 of 25. Production is not affected and does
+    // not need this dance.
+
+    /// Sweep the stores the *previous* run left behind, before this run opens
+    /// anything.
+    ///
+    /// Deliberately not a teardown block, which is what this replaces. A
+    /// `ModelContainer` has no close, and its SQLite file handles outlive the
+    /// last reference to it, so deleting the directory at teardown unlinks files
+    /// the store still has open — every run of this suite printed three
+    /// `BUG IN CLIENT OF libsqlite3.dylib: database integrity compromised`
+    /// lines for it. Nothing was actually lost (each test gets its own
+    /// directory, and the assertions have all run by then), but this is the
+    /// suite where an alarming log line people learn to scroll past is most
+    /// expensive. At class setup no container of ours is open and last run's
+    /// process is dead, so the same cleanup is free of the violation.
+    override class func setUp() {
+        super.setUp()
+        let fm = FileManager.default
+        let leftovers = (try? fm.contentsOfDirectory(at: fm.temporaryDirectory,
+                                                     includingPropertiesForKeys: nil)) ?? []
+        for dir in leftovers where dir.lastPathComponent.hasPrefix("migration-") {
+            try? fm.removeItem(at: dir)
+        }
+    }
+
+    /// A fresh directory + store URL. Removed by the next run's `setUp`, not by
+    /// a teardown block — see above.
     private func makeStoreURL() throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir.appendingPathComponent("store.sqlite")
     }
 
@@ -66,33 +114,49 @@ final class MigrationTests: XCTestCase {
             app.createdAt = Self.v1TrackedSince   // backdated: see the note above
             ctx.insert(app)
 
-            let opened = SchemaV1.Reach(target: app, at: Date(timeIntervalSince1970: 1_700_000_000),
+            // Insert before wiring, every time — see the seeding rule above.
+            let opened = SchemaV1.Reach(at: Date(timeIntervalSince1970: 1_700_000_000),
                                         surface: "appIntent", intercepted: true,
                                         reflection: "bored on the couch",
                                         inputMethod: "typed", isSensitive: true)
             ctx.insert(opened)
-            let open = SchemaV1.Open(at: opened.at.addingTimeInterval(3))
-            open.reach = opened
-            ctx.insert(open)
+            opened.target = app
 
-            let walkedAway = SchemaV1.Reach(target: app, at: Date(timeIntervalSince1970: 1_700_003_600),
+            let open = SchemaV1.Open(at: opened.at.addingTimeInterval(3))
+            ctx.insert(open)
+            open.reach = opened
+
+            let walkedAway = SchemaV1.Reach(at: Date(timeIntervalSince1970: 1_700_003_600),
                                             surface: "appIntent", intercepted: true)
             ctx.insert(walkedAway)
+            walkedAway.target = app
 
             let site = SchemaV1.WebTarget(host: "reddit.com", displayName: "Reddit")
             site.createdAt = Self.v1TrackedSince
             ctx.insert(site)
-            let visit = SchemaV1.WebVisit(webTarget: site, startedAt: Date(),
+
+            let visit = SchemaV1.WebVisit(webTarget: nil, startedAt: Date(),
                                           seconds: 120, sliceCount: 3, endedReason: "hidden")
             ctx.insert(visit)
-            let webReach = SchemaV1.Reach(webTarget: site, at: Date(timeIntervalSince1970: 1_700_007_200),
+            visit.webTarget = site
+
+            let webReach = SchemaV1.Reach(at: Date(timeIntervalSince1970: 1_700_007_200),
                                           surface: "safariExt", intercepted: true,
                                           reflection: "doomscrolling again", inputMethod: "typed")
             ctx.insert(webReach)
+            webReach.webTarget = site
 
             ctx.insert(SchemaV1.CheckInResponse(itemId: "ds.now", packId: "doomscroll",
                                                 value: "yes", status: "answered"))
             try ctx.save()   // the check-in row exists in V1; its entity is gone in V2
+
+            // Guard the fixture before trusting anything it proves: a seed whose
+            // relationships never landed would fail the assertions below exactly
+            // as if the migration had dropped them, which is the misreading this
+            // suite spent a long time producing.
+            XCTAssertEqual(app.reaches.count, 2, "fixture: reach→target links must be written")
+            XCTAssertEqual(webReach.webTarget?.host, "reddit.com",
+                           "fixture: the web reach's site link must be written")
         }
 
         // ---- Reopen under the live schema with the plan, which now runs TWO
@@ -150,15 +214,21 @@ final class MigrationTests: XCTestCase {
             appId = app.id
             ctx.insert(app)
 
-            ctx.insert(SchemaV2.Reach(target: app, at: Date(timeIntervalSince1970: 1_721_000_000),
-                                      surface: "appIntent", intercepted: true,
-                                      reflection: "avoiding the thing I said I'd do",
-                                      inputMethod: "spoken"))
+            // Insert before wiring, every time — see the seeding rule above.
+            let reflected = SchemaV2.Reach(at: Date(timeIntervalSince1970: 1_721_000_000),
+                                           surface: "appIntent", intercepted: true,
+                                           reflection: "avoiding the thing I said I'd do",
+                                           inputMethod: "spoken")
+            ctx.insert(reflected)
+            reflected.target = app
+
             // A paused slide-through: intercepted == false, no words. The one
             // row that proves `intercepted` did not get re-defaulted to its
             // new schema default of `true`.
-            ctx.insert(SchemaV2.Reach(target: app, at: Date(timeIntervalSince1970: 1_721_003_600),
-                                      surface: "appIntent", intercepted: false))
+            let slidThrough = SchemaV2.Reach(at: Date(timeIntervalSince1970: 1_721_003_600),
+                                             surface: "appIntent", intercepted: false)
+            ctx.insert(slidThrough)
+            slidThrough.target = app
 
             let site = SchemaV2.WebTarget(host: "reddit.com", displayName: "Reddit",
                                           matchScope: "page", path: "/r/all",
@@ -166,10 +236,18 @@ final class MigrationTests: XCTestCase {
             site.trackedSince = trackedSince
             siteId = site.id
             ctx.insert(site)
-            ctx.insert(SchemaV2.Reach(webTarget: site, at: Date(timeIntervalSince1970: 1_721_007_200),
-                                      surface: "safariExt", intercepted: true,
-                                      reflection: "just one more scroll", inputMethod: "typed"))
+
+            let webReach = SchemaV2.Reach(at: Date(timeIntervalSince1970: 1_721_007_200),
+                                          surface: "safariExt", intercepted: true,
+                                          reflection: "just one more scroll", inputMethod: "typed")
+            ctx.insert(webReach)
+            webReach.webTarget = site
             try ctx.save()
+
+            // Same fixture guard as the V1 seed, same reason.
+            XCTAssertEqual(app.reaches.count, 2, "fixture: reach→target links must be written")
+            XCTAssertEqual(webReach.webTarget?.host, "reddit.com",
+                           "fixture: the web reach's site link must be written")
         }
 
         let ctx = try openLive(at: url)
