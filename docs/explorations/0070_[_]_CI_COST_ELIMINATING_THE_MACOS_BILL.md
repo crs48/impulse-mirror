@@ -524,10 +524,10 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
       file, forcing `if: github.event_name != 'schedule'` guards onto all
       four. A separate workflow is the same intent without the guards, and it
       also covers the clean **Mac** build, which the in-file sketch did not.
-- [ ] Keep `review-canary.yml` on `macos-latest` — verify nothing else
+- [x] Keep `review-canary.yml` on `macos-latest` — verify nothing else
       references hosted macOS outside `clean-build` and the canary
 - [ ] Set the Actions spending limit to $0 in account billing settings
-- [ ] Update `CLAUDE.md`'s build-coverage caveat: CI now runs on a warm
+- [x] Update `CLAUDE.md`'s build-coverage caveat: CI now runs on a warm
       self-hosted machine; the weekly `clean-build` is the clean-machine truth
 
 ### Deliberately not doing
