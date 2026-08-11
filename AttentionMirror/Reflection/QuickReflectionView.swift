@@ -18,15 +18,34 @@ struct QuickReflectionView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
 
-    // Audio: record → (✓) transcribe into the field, or (✕) discard. Once transcribed,
-    // the audio file is thrown away — only the text is kept (0045).
+    // Audio: record, then transcribe into the field. Once transcribed, the
+    // audio file is thrown away — only the text is kept (0045). There is no
+    // discard: 0068 removed cancel from both flows, so a recording only ever
+    // resolves one way.
     @State private var recorder = JournalRecorder.shared
     @State private var recordingRel: String?
     @State private var transcribing = false
+    @State private var mode: RecordMode = .none
+    /// The in-flight `recorder.start()`. A release can outrun it, so every
+    /// resolution awaits this before deciding what to do with the file.
+    @State private var startTask: Task<Void, Never>?
+    /// Whether a finger is still on the mic. A recording can outlive the press
+    /// that asked for it — the permission alert steals the touch, and a slow
+    /// start can simply outlast a short hold — and a hold with nobody holding
+    /// it would never resolve.
+    @State private var fingerDown = false
+    /// Where the answer field is, so the swipe-to-dismiss gesture can leave
+    /// drags that belong to it alone.
+    @State private var fieldRect: CGRect = .zero
+    /// A recording came back with no words in it. Said out loud, briefly,
+    /// because silence is the one outcome the screen cannot show by itself.
+    @State private var nothingHeard = false
+    @State private var noticeTask: Task<Void, Never>?
 
     @State private var loggedReach: Reach?
     @State private var started = false
@@ -45,10 +64,47 @@ struct QuickReflectionView: View {
     // spec). The palette itself lives in Tokens (0060); this view names only
     // semantic tokens.
 
+    /// Which grammar is on screen (0068). `recorder.isRecording` cannot answer
+    /// this: a hold and a hands-free session both have the mic open, and they
+    /// resolve differently: a hold ends when the finger lifts, a hands-free
+    /// session when the button is pressed again. `recorder.isRecording` is
+    /// demoted to a device-liveness detail, asked only when we need to know
+    /// whether hardware is running.
+    private enum RecordMode { case none, hold, handsFree }
+
+    /// Named so the dismiss gesture and the field's measured frame agree on a
+    /// origin; `.local` would mean two different things to the two of them.
+    private static let space = "intercept"
+
+    /// The answer field's frame, published upward so the root gesture can tell
+    /// a drag over the words from a drag over the rest of the screen.
+    private struct FieldRectKey: PreferenceKey {
+        static let defaultValue: CGRect = .zero
+        static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+            let next = nextValue()
+            if next != .zero { value = next }
+        }
+    }
+
     private var isDemo: Bool { surface == Surface.onboardingDemo.rawValue }
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var hasText: Bool { !trimmed.isEmpty }
-    private var isRecording: Bool { recorder.isRecording }
+    private var isRecording: Bool { mode != .none }
+    private var isHolding: Bool { mode == .hold }
+    /// Held, but the recorder has not landed yet. Opening a microphone is slow
+    /// enough to see, so the screen says so rather than implying it is already
+    /// listening.
+    private var micWarming: Bool { isRecording && recordingRel == nil }
+    private var micPhase: HoldToSpeakMic.Phase {
+        switch mode {
+        case .none:      return .idle
+        case .hold:      return .holding
+        case .handsFree: return .handsFree
+        }
+    }
+    /// The whole "the screen is busy capturing words" condition, named once so
+    /// the header and the footer cannot drift apart.
+    private var micIsOpen: Bool { isRecording || transcribing }
     // Audio-first: the hero mic owns the screen until you type, speak, or have words.
     private var showField: Bool { typing || hasText }
     private var isMain: Bool { !showField && !isRecording && !transcribing }
@@ -76,12 +132,26 @@ struct QuickReflectionView: View {
             }
         }
         .tint(Tokens.textPrimary)                       // no accent; cursor tinted on the field itself
-        // Swipe down anywhere to dismiss the keyboard. Simultaneous so it rides
-        // alongside taps on the field / pills / buttons rather than blocking them.
+        .coordinateSpace(name: Self.space)
+        .onPreferenceChange(FieldRectKey.self) { fieldRect = $0 }
+        // Swipe down to dismiss the keyboard — but not over the answer itself.
+        //
+        // This used to be "anywhere", and anywhere included the field: dragging
+        // to select your own words moved the keyboard out from under you
+        // mid-selection. The field has its own dismissal already, the
+        // interactive one that follows your finger
+        // (`scrollDismissesKeyboard`), so the only thing the blanket version
+        // added there was a way to lose the keyboard while trying to do
+        // something else. Everywhere above and below it still works.
+        //
+        // Simultaneous so it rides alongside taps on pills and buttons rather
+        // than blocking them.
         .simultaneousGesture(
-            DragGesture(minimumDistance: 24).onEnded { value in
-                if value.translation.height > 40 { fieldFocused = false }
-            }
+            DragGesture(minimumDistance: 24, coordinateSpace: .named(Self.space))
+                .onEnded { value in
+                    guard !fieldRect.contains(value.startLocation) else { return }
+                    if value.translation.height > 40 { fieldFocused = false }
+                }
         )
         // Keyboard down with nothing typed → fall back to the audio-first hero.
         .onChange(of: fieldFocused) { _, focused in
@@ -93,6 +163,28 @@ struct QuickReflectionView: View {
         .onChange(of: draft) { _, _ in
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
+        }
+        // Leaving the app mid-recording ends it, in EITHER mode. For a hold
+        // the touch goes with the app, so `onEnded` may never fire; for a
+        // hands-free session there is no finger to lift and nothing else would
+        // ever stop it — the microphone stayed open, the idle timer stayed
+        // disabled so the phone would not sleep, and whatever audio we
+        // interrupted stayed silenced. Guarding on `isHolding` alone left that
+        // whole second case running.
+        //
+        // Treated as a release-to-send rather than a discard: this screen
+        // exists to collect the words, and the ones already spoken are real.
+        // `.inactive` counts — Control Center and the app switcher both end a
+        // gesture without ending the app.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active, isRecording else { return }
+            // Logged because this is the other way a recording can end with
+            // nothing to show for it and nothing to read afterwards. The app
+            // settling into the foreground can deliver an `.inactive` a moment
+            // after the intercept appears, and a press caught by that looks
+            // exactly like a press that failed.
+            Log.interception.error("mic ended by scene phase: \(String(describing: phase), privacy: .public)")
+            confirmRecording()
         }
         .task { start() }
     }
@@ -107,6 +199,7 @@ struct QuickReflectionView: View {
             Text("Attention Mirror")
                 .font(.amCaption.weight(.semibold))
         }
+
         .foregroundStyle(Tokens.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
@@ -124,6 +217,20 @@ struct QuickReflectionView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close and go to Attention Mirror")
+            // Gone while the mic is open, in BOTH modes and through the
+            // transcription gap (0068). It leaves the screen with no
+            // confirmation, so while a recording is running it is a way to
+            // throw away words you just spoke by brushing the top of the
+            // screen — and during `transcribing` it drops a transcript that is
+            // already in flight. Nothing is lost by waiting: every recording
+            // resolves on its own, back to a state where this is live again.
+            //
+            // Hidden three ways, because invisible is not enough: a stray thumb
+            // could still hit it, and VoiceOver would still offer it.
+            .opacity(micIsOpen ? 0 : 1)
+            .allowsHitTesting(!micIsOpen)
+            .accessibilityHidden(micIsOpen)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: micIsOpen)
         }
         .padding(.horizontal, Tokens.gutter)
         .padding(.top, 8)
@@ -200,9 +307,15 @@ struct QuickReflectionView: View {
 
     // MARK: The flexible middle — answer scroll (with words) or the centered hero
 
+    /// **No recording state may swap the field out.** Unmounting a focused
+    /// `TextEditor` resigns first responder, which drops the keyboard, which
+    /// clears `typing`, which clears `showField` — and the whole row you were
+    /// recording in collapses back to the hero mic. The hands-free session used
+    /// to be excused from this because it put a waveform here; it does not any
+    /// more, so nothing is excused. The words simply stay on screen.
     private var middle: some View {
         Group {
-            if showField && !isRecording && !transcribing {
+            if showField && !transcribing {
                 answerScroll
             } else {
                 // Color.clear keeps this region filling the slack even when `hero` is
@@ -222,6 +335,12 @@ struct QuickReflectionView: View {
     /// the controls and scrolls to reveal all of it.
     private var answerScroll: some View {
         TextEditor(text: $draft)
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(key: FieldRectKey.self,
+                                           value: geo.frame(in: .named(Self.space)))
+                }
+            )
             .font(.amBody)
             .lineSpacing(6)
             .foregroundStyle(Tokens.textPrimary)
@@ -229,7 +348,12 @@ struct QuickReflectionView: View {
             .scrollContentBackground(.hidden)     // drop the editor's default fill
             .scrollDismissesKeyboard(.interactively)
             .focused($fieldFocused)
-            .disabled(isRecording || transcribing)
+            // `.disabled(true)` on a focused field resigns it just as surely
+            // as unmounting it — the same trap as `middle` above, by a second
+            // route. Neither recording state disables it; nobody is typing
+            // mid-recording anyway, and the cost of pretending otherwise is
+            // the keyboard.
+            .disabled(transcribing)
             // TextEditor insets its text ~5pt; nudge so it lines up with the 28pt gutter.
             .padding(.horizontal, Tokens.gutter - 5)   // TextEditor insets text ~5pt
             .padding(.top, 6)
@@ -249,14 +373,35 @@ struct QuickReflectionView: View {
     @ViewBuilder
     private var hero: some View {
         Group {
-            if isRecording {
-                RecordingWave(color: Tokens.textPrimary, active: !reduceMotion)
-                    .frame(maxWidth: 260)
-                    .transition(.opacity)
-            } else if transcribing {
+            // The meter lives here, above the disc, in both modes.
+            if transcribing {
                 ProgressView()
                     .tint(Tokens.textPrimary)
                     .transition(.opacity)
+            } else if nothingHeard && !showField {
+                nothingHeardNotice
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 52)
+                    .transition(.opacity)
+            } else if isRecording && !showField {
+                // Above the disc, not below it: a thumb resting on a 104pt
+                // button covers everything under it, so the one moment this
+                // exists for is the one moment it could not be seen.
+                //
+                // Wider than it looks like it needs to be. At a polite gap the
+                // meter and the disc were closer to each other than either was
+                // to anything else on the screen, so they read as one object
+                // with a fringe. This is enough for the meter to be its own
+                // thing while still obviously belonging to the button.
+                Group {
+                    if micWarming { WarmingDots() }
+                    else {
+                        RecordingTrace(color: Tokens.textPrimary, active: !reduceMotion)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 52)
+                .transition(.opacity)
             }
             // The main state's mic and its two flanking options are NOT here:
             // they live in the footer, at thumb height. The middle stays empty
@@ -275,11 +420,21 @@ struct QuickReflectionView: View {
     /// should be reachable without shifting your grip, and the intercept
     /// fires one-handed by definition. The mic used to float in the centre of
     /// the screen with the keyboard stranded below it.
+    ///
+    /// Recording empties the screen (0068): while a finger is down, the two
+    /// flankers go. They fade with `.opacity`, **never** with an `if` —
+    /// removing them from the hierarchy re-centres this `HStack` and slides the
+    /// disc out from under the thumb that is holding it.
     private var heroRow: some View {
         HStack(alignment: .bottom, spacing: 32) {
-            guidedPlaceholder
+            // The re-assertion is not redundant: `hiddenWhileRecording` ends in
+            // `.accessibilityHidden(holding)`, and an outer `false` would
+            // otherwise undo the placeholder's permanent hiding the moment the
+            // finger lifts. This one is inert by design and VoiceOver must
+            // never offer it.
+            guidedPlaceholder.hiddenWhileRecording(isRecording).accessibilityHidden(true)
             heroMic
-            keyboardToggle
+            keyboardToggle.hiddenWhileRecording(isRecording)
         }
     }
 
@@ -302,26 +457,25 @@ struct QuickReflectionView: View {
             .accessibilityHidden(true)
     }
 
+    /// Pinned: the hero glyph inside a fixed 104pt disc.
     private var heroMic: some View {
-        Button { startRecording() } label: {
-            Image(systemName: "mic")
-                // Pinned: the hero glyph inside a fixed 104pt disc.
-                .font(.system(size: 32, weight: .regular))
-                .foregroundStyle(Tokens.onChip)
-                .frame(width: 104, height: 104)
-                .background(Circle().fill(Tokens.chip))   // flat fill, no shadow
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Speak your reason")
+        HoldToSpeakMic(diameter: 104, glyphSize: 32,
+                       phase: micPhase,
+                       isWarming: micWarming,
+                       onPressBegan: micPressBegan,
+                       onPressEnded: micPressEnded,
+                       onTap: startRecording)
     }
 
     // MARK: Footer — recording controls, or the accessory row + action
 
+    /// Note which branch a recording takes: the same one as the main state, in
+    /// **both** modes, so `heroRow` (and the gesture recogniser inside it) is
+    /// never rebuilt while a finger is on it. The only wholesale swap left is
+    /// `transcribing`, and by then the finger is long gone.
     private var footer: some View {
         ActionStack {
-            if isRecording {
-                recordingControls
-            } else if transcribing {
+            if transcribing {
                 Text("Transcribing…")
                     .font(.amLabel)
                     .foregroundStyle(Tokens.textSecondary)
@@ -329,7 +483,7 @@ struct QuickReflectionView: View {
                     .padding(.vertical, 12)
             } else {
                 accessoryRow
-                actionButton
+                actionSlot
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
@@ -343,9 +497,12 @@ struct QuickReflectionView: View {
     /// ways in (`heroRow`, mic included) sitting at thumb height. Once there
     /// are words, it shrinks to the keyboard toggle and the small mic — the
     /// always-there "speak instead" — pinned right.
+    /// Keyed on `showField` alone, not on `isMain` (0068). A hold renders
+    /// through here too, and it must land in the same branch as the state it
+    /// started from, or the mic is torn down and rebuilt under the finger.
     @ViewBuilder
     private var accessoryRow: some View {
-        if isMain {
+        if !showField {
             heroRow
                 .frame(maxWidth: .infinity)
                 // Lifts the row off the Skip action (ActionStack's own 16 plus
@@ -355,9 +512,39 @@ struct QuickReflectionView: View {
                 .padding(.bottom, Tokens.Space.l)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
         } else {
+            // `smallMic` is the LAST child of this HStack in both branches, so
+            // it keeps its position in the tuple and therefore its identity:
+            // entering the hold never rebuilds the gesture under the finger.
+            // It also stays pinned to the trailing edge either way, so the
+            // disc does not move a pixel.
             HStack(spacing: 12) {
-                Spacer(minLength: 0)
-                if !fieldFocused { keyboardToggle }   // raise the keyboard again when it's down
+                if nothingHeard {
+                    nothingHeardNotice
+                    Spacer(minLength: 0)
+                } else if isRecording {
+                    // The same meter the hero shows, so one thing means
+                    // "recording" everywhere rather than two. It spans the row
+                    // up to the disc, which is the only place in this row it
+                    // can go: tucked beside the disc it was both too small to
+                    // read and sitting under the thumb pressing the disc — the
+                    // same thing that moved the hero's meter above its own
+                    // button. Spanning puts its middle, where the movement is,
+                    // well clear of the hand. Dots until the microphone is
+                    // actually open, in the same span so nothing jumps when it
+                    // opens.
+                    if micWarming {
+                        WarmingDots().frame(maxWidth: .infinity)
+                    } else {
+                        RecordingTrace(color: Tokens.textPrimary, active: !reduceMotion,
+                                       width: nil)
+                    }
+                } else {
+                    Spacer(minLength: 0)
+                    keyboardToggle
+                        .opacity(fieldFocused ? 0 : 1)   // raise the keyboard again when it's down
+                        .allowsHitTesting(!fieldFocused)
+                        .accessibilityHidden(fieldFocused)
+                }
                 smallMic
             }
         }
@@ -376,55 +563,46 @@ struct QuickReflectionView: View {
         .accessibilityLabel("Type instead")
     }
 
+    /// Pinned: a glyph inside the fixed 44pt sand disc. The same control as the
+    /// hero, at the other size.
+    ///
+    /// It does NOT grow for a hands-free session, though that read well as a
+    /// mock-up. Animating `diameter` glides the circle but the glyph is a
+    /// symbol at a point size, and a symbol re-rasterises at discrete sizes
+    /// rather than interpolating — so the ink inside stepped while the sand
+    /// around it slid, on top of the replace transition and the 1.04 press
+    /// scale already firing on the same phase change. Growing it smoothly
+    /// would mean `scaleEffect` on the whole disc, which is a different
+    /// argument to have than the one this was worth.
     private var smallMic: some View {
-        Button { startRecording() } label: {
-            Image(systemName: "mic")
-                // Pinned: a glyph inside the fixed 44pt sand disc below.
-                .font(.system(size: 18))
-                .foregroundStyle(Tokens.onChip)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Tokens.chip))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Record your reason")
+        HoldToSpeakMic(diameter: 44, glyphSize: 18,
+                       phase: micPhase,
+                       isWarming: micWarming,
+                       // It becomes the send target while held, the way a
+                       // compose mic does — the words are travelling towards
+                       // it, so it points the way.
+                       heldGlyph: "arrow.up",
+                       onPressBegan: micPressBegan,
+                       onPressEnded: micPressEnded,
+                       onTap: startRecording)
     }
 
-    private var recordingControls: some View {
-        VStack(spacing: 16) {
-            Text("Listening…")
-                .font(.amLabel)
-                .foregroundStyle(Tokens.textSecondary)
-            HStack(spacing: 44) {
-                Button { cancelRecording() } label: {
-                    GlassControl(shape: Circle(), interactive: false) {
-                        Image(systemName: "xmark")
-                            // Pinned: a glyph inside the fixed 56pt disc below.
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Tokens.textPrimary)
-                            .frame(width: 56, height: 56)   // match the check button in the pair
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Discard recording")
-
-                Button { confirmRecording() } label: {
-                    Image(systemName: "checkmark")
-                        // Pinned: a glyph inside the fixed 56pt disc below.
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Tokens.onChip)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().fill(Tokens.chip))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Use recording")
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var actionButton: some View {
+    /// The primary slot. Every occupant keeps `Tokens.primaryHeight`, so
+    /// nothing below the mic reflows when a hold begins.
+    private var actionSlot: some View {
         Group {
-            if showField {
+            if isRecording {
+                // With the keyboard up, Save stays put and goes inert rather
+                // than vanishing: an empty gap under the row read as something
+                // having broken.
+                if showField {
+                    PrimaryAction("Save reflection") {}
+                        .disabled(true)
+                        .opacity(0.4)
+                } else {
+                    warmingSlot
+                }
+            } else if showField {
                 // Keyboard raised (or words already present): the full solid ink
                 // capsule, always enabled — no dimmed/disabled in-between. Tapping
                 // it commits whatever's there, even nothing, and shows the
@@ -438,10 +616,50 @@ struct QuickReflectionView: View {
                                       height: Tokens.primaryHeight) { skipAndOpen() }
             }
         }
-        .id("\(showField)-\(openFailed)")
+        .id("\(isRecording)-\(showField)-\(openFailed)")
         .transition(.opacity)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
-        .disabled(isRecording || transcribing)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: isRecording)
+    }
+
+    /// What the finger is currently doing, in the slot the Skip ghost just
+    /// vacated. Not an instruction: it exists only while a finger is down, it
+    /// changes as that finger moves, and the armed version stands in front of
+    /// the only destructive outcome in the flow.
+    ///
+    /// Hidden from VoiceOver, which cannot perform the gesture it describes.
+    /// The slot the Skip ghost vacates while recording. It holds its height and
+    /// otherwise says nothing. The meter above the disc and the disc's own
+    /// glyph are the whole story; a line of words underneath was a second
+    /// telling of it.
+    /// Deliberately not `accessibilityHidden`: a VoiceOver user has even less
+    /// to go on here than anyone else, since the empty field is the only other
+    /// evidence that nothing landed.
+    private var nothingHeardNotice: some View {
+        Text("Sorry, couldn't catch that.")
+            .font(.amCaption)
+            .foregroundStyle(Tokens.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    /// Show it, then take it away. It is a note about the last few seconds, not
+    /// a state of the screen, so it should not still be sitting there a minute
+    /// later.
+    private func reportNothingHeard() {
+        noticeTask?.cancel()
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { nothingHeard = true }
+        noticeTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { nothingHeard = false }
+        }
+    }
+
+    private var warmingSlot: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: Tokens.primaryHeight)
     }
 
     // MARK: Actions
@@ -458,6 +676,12 @@ struct QuickReflectionView: View {
         guard !started else { return }
         started = true
         logInterception()
+        // Off the main thread, and nothing here touches the audio session:
+        // that raced `start()` and broke the first press (0068). Only the
+        // permission read and the taptic engine are warmed, both of which are
+        // first-touch costs the press should not pay.
+        Haptics.prepare()
+        recorder.prepareForUse()
         // No auto-focus: the reflection lands calmer without the keyboard animating
         // up over the intercept. The keyboard toggle or the mic each raise it.
     }
@@ -498,9 +722,7 @@ struct QuickReflectionView: View {
         discardLiveRecording()
         saveContent()
         reachCountToday = countReachesToday()
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        #endif
+        Haptics.success()
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { saved = true }
     }
 
@@ -614,34 +836,167 @@ struct QuickReflectionView: View {
     private func finish() {
         guard !dismissed else { return }
         dismissed = true
+        recorder.release()   // hand the mic back, and let their audio resume
         onFinish()
     }
 
     // MARK: Recording
 
+    /// The tap path: hands free, ended by activating the same button again.
+    /// Reached only from VoiceOver, which cannot hold a drag gesture — a
+    /// sighted tap arrives as a press and resolves in `micPressEnded`.
+    ///
+    /// It takes the mode **before** awaiting the recorder, for the same two
+    /// reasons the press path does. It is the feedback (the disc becomes a stop
+    /// button and the dots appear, rather than a second of nothing while the
+    /// microphone opens), and it is what makes a second activation land on the
+    /// stop branch below instead of starting a rival recording: two starts in
+    /// flight both assign `recordingRel`, and the superseded one assigns nil,
+    /// so whichever finished last decided whether there was a file — a stop
+    /// button with nothing behind it if that went the wrong way.
     private func startRecording() {
-        fieldFocused = false
-        Task {
-            guard await recorder.requestPermission() else { return }
-            recordingRel = try? recorder.start()
+        guard !transcribing else { return }
+        if mode == .handsFree {
+            Task { await startTask?.value; confirmRecording() }
+            return
+        }
+        guard mode == .none else { return }
+        noticeTask?.cancel()
+        nothingHeard = false
+        mode = .handsFree
+        Haptics.impact(.rigid)
+        startTask = Task {
+            // `start()` asks for permission itself now, so this does not.
+            let rel = await recorder.start()
+            // Ended while the microphone was still opening. Same shape as the
+            // press path: do not install a recording nobody is waiting for.
+            guard mode != .none else {
+                _ = recorder.stop()
+                if let rel {
+                    try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+                }
+                return
+            }
+            recordingRel = rel
+            guard rel != nil else { mode = .none; return }   // refused; do not pretend
+            Haptics.impact(.light)
         }
     }
 
-    private func cancelRecording() {
-        _ = recorder.stop()
-        deleteRecordingFile()
-        recordingRel = nil
+    /// A finger landed on the mic. Start capturing immediately: waiting for a
+    /// hold threshold would eat the first half second of speech, which on this
+    /// screen is usually the verb of the sentence. Whether this turns out to be
+    /// a tap or a hold is decided at release, on the same recording.
+    ///
+    /// Deliberately does NOT dismiss the keyboard. That is the tap path's job,
+    /// once we know it was a tap: dropping the keyboard mid-press slides the
+    /// whole footer down and moves the mic out from under the finger.
+    private func micPressBegan() {
+        guard !transcribing else { return }
+        // The same disc ends the hands-free session it started. That flow used
+        // to hand off to a ✕/✓ pair; now the button simply becomes a stop
+        // button, so pressing it again is the obvious thing and the screen
+        // never rearranges itself around a recording.
+        if mode == .handsFree {
+            Haptics.impact(.soft)
+            Task { await startTask?.value; confirmRecording() }
+            return
+        }
+        guard mode == .none else { return }
+        // **Nothing is allowed to gate this.** Not a framework call, not a
+        // permission read, not a cached answer to one. The previous version
+        // waited on whether a hold was permitted, and a press arriving before
+        // that answer took a fallback path with no haptic at all — so the very
+        // first press of the app sat silent for seconds while a question was
+        // being answered that it did not need answered. Feedback is the one
+        // thing that must never queue behind anything.
+        //
+        // So: state and haptic now, unconditionally. `start()` sorts out
+        // permission itself, and if it comes back empty-handed the hold is
+        // withdrawn below.
+        fingerDown = true
+        noticeTask?.cancel()
+        nothingHeard = false   // a new attempt supersedes the last one's verdict
+        mode = .hold
+        Haptics.impact(.rigid)
+        startTask = Task {
+            let rel = await recorder.start()
+            // Claim it for `.handsFree` as well as `.hold`. A quick release
+            // turns this very recording into the hands-free session, and
+            // checking for `.hold` alone dropped the file on every tap: the
+            // recorder was live, `recordingRel` was nil, and the ✓ then had
+            // nothing to transcribe.
+            guard mode != .none else {
+                _ = recorder.stop()
+                if let rel {
+                    try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+                }
+                return
+            }
+            recordingRel = rel
+            guard rel != nil else { mode = .none; return }   // refused; do not pretend
+            // The third beat. A press this slow needs its own "now" — the
+            // haptic on touch said the press landed, the dots said we were
+            // working, and this says the microphone is finally hearing you.
+            // Lighter than the press, because it confirms rather than announces.
+            Haptics.impact(.light)
+            // The recording outlived its press: the permission alert took the
+            // touch, or opening the mic outlasted a short hold. There is no
+            // finger to release, so hand it to the flow that has buttons —
+            // unless a release is already resolving it, which is what
+            // `transcribing` means here.
+            if !fingerDown, mode == .hold, !transcribing { mode = .handsFree }
+        }
     }
 
-    /// Stop, then transcribe the file into the field (never on cancel).
+    /// Each branch settles the UI immediately and then waits for the recorder
+    /// before touching the file. The wait matters on the very first hold, where
+    /// opening the microphone can outlast a short one: resolving without it
+    /// would stop a recording that had not started and throw away the words.
+    private func micPressEnded(_ elapsed: TimeInterval) {
+        fingerDown = false
+        guard isHolding else { return }
+        if elapsed < HoldToSpeakMic.tapThreshold {
+            // Too quick to have been a hold, so it was a tap. The recording
+            // simply carries on into the hands-free flow with its audio
+            // intact — nothing spoken during those milliseconds is lost, and
+            // nothing needs resolving yet.
+            //
+            // And the keyboard stays exactly where it was. Dropping it here is
+            // what made a tap on the small mic unpredictable: with no words
+            // typed yet, losing focus cleared `typing`, which cleared
+            // `showField`, which swapped the compose row out for the hero mic
+            // mid-recording. With words, it merely stole the keyboard. Neither
+            // was asked for; the recording is not a reason to stop editing.
+            mode = .handsFree
+        } else {
+            // `transcribing` carries the UI out of the hold — the footer checks
+            // it first — while `mode` deliberately stays `.hold` until the
+            // recording has actually landed.
+            //
+            // Clearing it here instead was a real bug: the in-flight `start()`
+            // bails on `mode == .none` and tears its own recording down, so a
+            // hold that outran the microphone opening (which is every first
+            // hold, since that takes about a second) resolved with nothing to
+            // transcribe. The words were gone and nothing said so.
+            transcribing = true
+            Haptics.impact(.soft)
+            Task { await startTask?.value; confirmRecording() }
+        }
+    }
+
+    /// Stop, then transcribe the file into the field. Every resolution is this
+    /// one now: there is no discard-by-gesture, only leaving the screen.
     private func confirmRecording() {
-        _ = recorder.stop()
-        guard let rel = recordingRel else { return }
+        _ = recorder.stop()   // also disowns any start still in flight
+        mode = .none
+        guard let rel = recordingRel else { transcribing = false; return }
         recordingRel = nil
         transcribing = true
         Task {
             let text = await Transcriber.transcribe(JournalRecorder.url(forRelPath: rel))
             transcribing = false
+            if text == nil || text?.isEmpty == true { reportNothingHeard() }
             if let text, !text.isEmpty {
                 ignoreNextDraftChange = true   // this draft edit is transcription, not typing
                 draft = draft.isEmpty ? text : "\(draft) \(text)"
@@ -655,13 +1010,19 @@ struct QuickReflectionView: View {
         }
     }
 
-    /// If a recording is still live when the user leaves, stop and discard it —
-    /// leaving mid-record shouldn't strand a mic session or a stray file.
+    /// The only discard there is (0068). Leaving the screen mid-recording stops
+    /// and drops it, so nothing strands a mic session or a stray file. Sliding
+    /// to cancel is gone: nothing is sent anywhere, the words land in a field
+    /// you can edit, and a hidden gesture that destroyed them was the single
+    /// irreversible thing in the flow.
     private func discardLiveRecording() {
-        guard isRecording else { return }
+        // `recorder.isRecording`, not `isRecording`: this asks whether the
+        // hardware is running, which is the thing that needs stopping.
+        guard recorder.isRecording else { return }
         _ = recorder.stop()
         deleteRecordingFile()
         recordingRel = nil
+        mode = .none
     }
 
     private func deleteRecordingFile() {
@@ -671,42 +1032,114 @@ struct QuickReflectionView: View {
     }
 }
 
-/// A dictation-style waveform driven by the live mic level (0035-era style): bars
-/// roll in from the right at the current input level, so it reacts to the voice —
-/// tall and dark when you speak, faint short marks in the quiet gaps. Freezes to a
-/// resting shape under Reduce Motion.
-private struct RecordingWave: View {
+private extension View {
+    /// Recording empties the screen (0068), in either mode. Everything that is
+    /// not the recording goes, but it goes by fading, never by leaving the
+    /// hierarchy: the mic sits in an `HStack` between two of these, and
+    /// removing them would re-centre it out from under the thumb.
+    ///
+    /// Three modifiers, because invisible is not enough — a stray thumb could
+    /// still hit it and VoiceOver would still offer it.
+    func hiddenWhileRecording(_ recording: Bool) -> some View {
+        opacity(recording ? 0 : 1)
+            .allowsHitTesting(!recording)
+            .accessibilityHidden(recording)
+            .animation(.snappy(duration: 0.18), value: recording)
+    }
+}
+
+/// The recording meter: segments reading the level, lighting outward from the
+/// middle.
+///
+/// Solid marks on a light ground, because that is what the rest of this screen
+/// is made of. Six attempts at a soft halo failed for one reason, which Ananta
+/// named: the app is flat fills and hard edges throughout, and an object made
+/// of opacity reads as weak beside them however it is tuned.
+///
+/// Every number below was dialled by hand against a live signal rather than
+/// guessed. Two of them carry the family resemblance to `DotPlot`, which is
+/// what the screen was measured against: a resting segment is exactly as tall
+/// as it is wide, so the meter rests as a **row of dots** and grows into bars;
+/// and unlit segments sit at 0.3, the same weight as `chartMuted`, rather than
+/// fading almost to nothing.
+struct RecordingTrace: View {
     var color: Color
     var active: Bool
-    private static let count = 42
+    /// Nil fills whatever the row offers, which is what the compose bar wants:
+    /// everything up to the disc.
+    var width: CGFloat? = 176
+    var height: CGFloat = 26
+    /// Pins the level for a snapshot golden; a live microphone is not
+    /// reproducible.
+    var levelOverride: CGFloat?
 
-    @State private var levels: [CGFloat]
-    private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
+    @State private var levels: [CGFloat] = Array(repeating: 0.03, count: 56)
+    @State private var smoothed: CGFloat = 0
+    private let timer = Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
 
-    init(color: Color, active: Bool) {
-        self.color = color
-        self.active = active
-        // A gentle resting ripple so it isn't a dead flat line before sound arrives.
-        _levels = State(initialValue: (0..<Self.count).map { 0.05 + 0.04 * abs(sin(Double($0) * 0.7)) })
-    }
+    /// How much of each reading to take. A raw meter spikes on every consonant,
+    /// and the meter style quantises that into segments — so every spike became
+    /// a segment popping on and off and the whole thing juddered. The mock-up
+    /// looked smooth because it was fed a synthetic sine, not a microphone.
+    ///
+    /// Rising faster than falling, so a word arrives promptly and the gap after
+    /// it decays rather than dropping out.
+    private static let attack: CGFloat = 0.35
+    private static let release: CGFloat = 0.12
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(levels.indices, id: \.self) { i in
-                let lvl = levels[i]
-                Capsule()
-                    .fill(color.opacity(lvl < 0.1 ? 0.3 : 0.9))   // quiet reads as faint marks
-                    .frame(width: 2.5, height: 4 + lvl * 30)
-            }
-        }
-        .frame(height: 36)
-        .animation(.linear(duration: 0.06), value: levels)
+        Canvas { ctx, size in draw(ctx, size) }
+        .frame(width: width, height: height)
         .onReceive(timer) { _ in
             guard active else { return }
+            let raw = JournalRecorder.shared.level()
+            let k: CGFloat = raw > smoothed ? Self.attack : Self.release
+            smoothed += (raw - smoothed) * k
             var next = levels
             next.removeFirst()
-            next.append(JournalRecorder.shared.level())
+            next.append(smoothed)
             levels = next
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Fifteen segments lighting from the centre outward. No history: it is a
+    /// level meter, and it looks the same at one second as at thirty. A clock
+    /// carried duration for a while and was not missed; if it ever is, that is
+    /// the thing to bring back rather than more movement here.
+    private static let segments = 15
+    private static let barWidth: CGFloat = 3
+    private static let gap: CGFloat = 6
+    private static let tallest: CGFloat = 24
+    /// Equal to `barWidth`, so an unlit segment is a circle.
+    private static let resting: CGFloat = 3
+    /// How much shorter each segment gets going outward. At 3 the fall exactly
+    /// spans the range: the middle reaches `tallest`, and the outermost pair
+    /// tops out at `resting` — still a dot even at full voice. So the lit shape
+    /// is a clean pyramid rather than a block with rounded corners.
+    private static let taper: CGFloat = 3
+    /// `Tokens.chartMuted`'s weight. The dot chart never fades anything; it has
+    /// two solid tones, and the meter reads as its sibling for having the same.
+    private static let unlit: Double = 0.3
+
+    private func draw(_ ctx: GraphicsContext, _ size: CGSize) {
+        let n = Self.segments
+        let total = CGFloat(n) * (Self.barWidth + Self.gap) - Self.gap
+        let x0 = (size.width - total) / 2
+        let reach = CGFloat(n) * (levelOverride ?? levels.last ?? 0) / 2
+        for i in 0..<n {
+            let fromMiddle = abs(CGFloat(i) - CGFloat(n - 1) / 2)
+            // Fractional, not on-or-off: a segment at the edge of the lit
+            // region fades in over its last half step instead of appearing
+            // whole, which is half of why this used to judder.
+            let on = min(1, max(0, reach - fromMiddle + 0.5))
+            let full = max(Self.resting, Self.tallest - fromMiddle * Self.taper)
+            let h = Self.resting + (full - Self.resting) * on
+            let rect = CGRect(x: x0 + CGFloat(i) * (Self.barWidth + Self.gap),
+                              y: size.height / 2 - h / 2,
+                              width: Self.barWidth, height: h)
+            ctx.fill(Path(roundedRect: rect, cornerRadius: Self.barWidth / 2),
+                     with: .color(color.opacity(Self.unlit + (1 - Self.unlit) * on)))
         }
     }
 }
