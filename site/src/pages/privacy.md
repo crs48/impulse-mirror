@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: August 6, 2026. This is a plain-language summary, not legal advice._
+_Last updated: August 11, 2026. This is a plain-language summary, not legal advice._
 
 ## What you write, and where it goes
 
@@ -110,15 +110,6 @@ Apple also tells the server when a subscription **ends, is refunded, or is
 revoked**, so the key we issued can be deleted promptly rather than waiting to
 expire. Those messages carry the same opaque number and nothing else about you.
 
-While the app is in its **pilot**, there is no subscription to check and weekly
-reviews are free. In place of a receipt, the app makes up a random ID for itself
-the first time it asks for a key, keeps it in your device's keychain, and sends
-it so the server can hand out one key per week. It is not linked to you: not your
-name, not your email, not your Apple ID, not any identifier your device already
-had. It goes to two requests and nowhere else — asking for a key, and reporting
-whether that week's review was written. When the pilot ends, this stops and the
-receipt check above takes over.
-
 When your weekly review is written by the AI rather than on your device, the app
 sends that week to the AI provider: the counts, and **the reasons you wrote or
 spoke that week, in full**. That is the one time your own words leave your
@@ -183,5 +174,6 @@ be clearly disclosed — and, where it touches anything sensitive, **opt-in**.
 
 ## Contact
 
-Questions? Open an issue at
+Email [hello@attentionmirror.app](mailto:hello@attentionmirror.app), or open
+an issue at
 [github.com/crs48/attention-mirror](https://github.com/crs48/attention-mirror).

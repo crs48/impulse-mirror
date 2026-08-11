@@ -473,18 +473,18 @@ enum Legal {
 
 - [x] `Entitlement.status()` returning `Product.SubscriptionInfo.Status?`
 - [x] `EntitlementState.status`, refreshed alongside `isSubscribed`
-- [ ] `SubscriptionStatusRow` — plan, price, renewal date, state
-- [ ] `Subscription` section in `SettingsView`, between Mirrors and Privacy
-- [ ] `.manageSubscriptionsSheet` wired to Manage Subscription
-- [ ] Switch Plan opens `PaywallView` preselected on the other product
-- [ ] Restore reachable from Settings for every state, including `nil`
-- [ ] `.refundRequestSheet` behind a quiet Request a Refund row
-- [ ] One-device-per-week footer (D1)
+- [x] `SubscriptionStatusRow` — plan, price, renewal date, state
+- [x] `Subscription` section in `SettingsView`, between Mirrors and Privacy
+- [x] `.manageSubscriptionsSheet` wired to Manage Subscription
+- [x] Switch Plan opens `PaywallView` preselected on the other product
+- [x] Restore reachable from Settings for every state, including `nil`
+- [x] `.refundRequestSheet` behind a quiet Request a Refund row
+- [x] One-device-per-week footer (D1)
 - [x] `PaywallView` accepts a preselected product id
 
 ### Honest copy for the new states
 
-- [ ] `WeeklyReviewStatus.describe` learns `.inGracePeriod` and
+- [x] `WeeklyReviewStatus.describe` learns `.inGracePeriod` and
       `.inBillingRetryPeriod`
 - [x] Fix "Cancel any time in Settings" → name iOS Settings, or point at the
       manage sheet
