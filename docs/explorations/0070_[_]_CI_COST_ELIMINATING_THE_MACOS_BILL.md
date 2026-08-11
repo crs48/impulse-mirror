@@ -10,7 +10,7 @@ beyond it. The question is how to significantly reduce that cost, or eliminate
 it altogether.
 
 This document is the *cost* companion to
-[0068](0068_[_]_CI_LATENCY_WHERE_THE_MINUTES_GO.md), which attacked
+[0068](0068_[x]_CI_LATENCY_WHERE_THE_MINUTES_GO.md), which attacked
 *per-run duration* and already cut ~29–55% out of each run. 0068's levers are
 exhausted short of the deferred DerivedData cache; what remains are three
 orthogonal axes 0068 deliberately did not touch:
@@ -539,10 +539,10 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
       `AM_SKIP_HOOK=1` is the escape hatch; CI stays the real gate.
 
 ### Deliberately not doing
-- [ ] ~~Eliminate CI / pre-push hooks only~~ — re-creates the pre-0051 world
-- [ ] ~~Make the repo public for free minutes~~ — a product decision, not a CI one
-- [ ] ~~Cirrus-style flat-fee slots~~ — $150/mo exceeds the entire current bill
-- [ ] ~~DerivedData cache (0068 option F)~~ — dissolved by self-hosting;
+- [x] ~~Eliminate CI / pre-push hooks only~~ — re-creates the pre-0051 world
+- [x] ~~Make the repo public for free minutes~~ — a product decision, not a CI one
+- [x] ~~Cirrus-style flat-fee slots~~ — $150/mo exceeds the entire current bill
+- [x] ~~DerivedData cache (0068 option F)~~ — dissolved by self-hosting;
       close it out in 0068 when Phase 2 lands
 
 ## Validation Checklist
@@ -568,7 +568,7 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
 ## References
 
 ### In this repository
-- [`docs/explorations/0068_[_]_CI_LATENCY_WHERE_THE_MINUTES_GO.md`](0068_[_]_CI_LATENCY_WHERE_THE_MINUTES_GO.md) — the per-run cost work this builds on
+- [`docs/explorations/0068_[x]_CI_LATENCY_WHERE_THE_MINUTES_GO.md`](0068_[x]_CI_LATENCY_WHERE_THE_MINUTES_GO.md) — the per-run cost work this builds on
 - [`.github/workflows/app-ci.yml`](../../.github/workflows/app-ci.yml), [`weekly-review-e2e.yml`](../../.github/workflows/weekly-review-e2e.yml), [`review-canary.yml`](../../.github/workflows/review-canary.yml)
 - [`scripts/lib/harness.sh`](../../scripts/lib/harness.sh), [`scripts/verify-weekly-review.sh`](../../scripts/verify-weekly-review.sh), [`scripts/verify-paid-loop.sh`](../../scripts/verify-paid-loop.sh) — the locally-runnable harness
 - [`docs/explorations/0056_[_]_PROVING_THE_WEEKLY_REVIEW_ARRIVES.md`](0056_[_]_PROVING_THE_WEEKLY_REVIEW_ARRIVES.md) — why the E2E harness and canary exist
