@@ -511,7 +511,10 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
       `./svc.sh uninstall`, remove the runner in repo Settings, re-register
       under the new account. Labels are the registration defaults
       (`self-hosted, macOS, ARM64`), which is what the jobs target.
-- [ ] `pmset` so the machine does not sleep on AC power
+- [x] `pmset` so the machine does not sleep on AC power — already the
+      machine's standing configuration (`pmset -g custom`: AC `sleep 0`);
+      nothing to change. On battery it still sleeps, which is the availability
+      caveat the Risks section already owns.
 - [x] Switch `test`, `build-mac` (app-ci.yml) and `e2e`, `paid-loop`
       (weekly-review-e2e.yml) to `runs-on: [self-hosted, macOS, ARM64]`
 - [x] Remove the SPM cache/restore steps and the `Select the newest Xcode`
