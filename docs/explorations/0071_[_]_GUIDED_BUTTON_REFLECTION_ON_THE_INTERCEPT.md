@@ -406,57 +406,118 @@ router.**
 
 ## Recommendation
 
-Ship the narrow thing:
+### The drawer is a keyboard
+
+Options A through F above were settled in review (2026-08-11, Ananta) by a
+reframing that makes most of them moot. **The chips are not a screen. They are
+an input accessory** — a keyboard whose keys are answers.
+
+The first sketch put the question at the top and the chips at the bottom, and
+the owner's note killed it in one sentence: *there's always two things
+changing, the top of screen and the bottom of screen.* Every fix that keeps
+the chips inside their own screen has that problem, because a question and its
+answers are two regions of one 390pt display. The fix is to stop giving the
+guided flow a screen at all.
+
+So:
+
+- **The intercept stays exactly where it is, fully lit.** No scrim, no dim,
+  and emphatically **no blur** — you never blur the document behind a
+  keyboard, and softness is a foreign material here (this app is flat fills
+  and hard edges).
+- **A raised drawer rises from the bottom** over the mic row and the Skip
+  action, the same real estate and the same manners as the system keyboard.
+  White (`Tokens.surfaceRaised`) on the warm ground, `Tokens.cardRadius` on
+  the top corners only, `Card`'s existing elevation recipe. **Fixed height**
+  across all three questions, for the reason `ActionStack` exists: the chips
+  land on the same pixels every step and the bottom edge never moves.
+- **It holds one question and its chips. Nothing else.** No accumulated
+  sentence, no step counter, no Skip.
+- **Each tap types a clause into the real `draft` field** behind it, in ink,
+  where the typed and spoken answers go. The sentence assembles itself in the
+  place it will be saved from, and the user watches it happen.
+- **Back is backspace.** It removes the last clause from `draft` and steps
+  back one question.
+- **The last tap dismisses the drawer**, leaving the ordinary save view: the
+  sentence in the field, the keyboard toggle and the small mic in the
+  accessory row, `Save Reflection` in the primary slot. Nothing about that
+  screen changes.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Main: intercept appears, Reach logged
-    Main --> Q1: tap text.bubble
-    Q1 --> Q2: tap yes / no
-    Q2 --> Q3: tap a context chip
-    Q3 --> Saved: tap good / bad / neutral → save()
-    Q2 --> Q1: back
-    Q3 --> Q2: back
-    Q1 --> Main: back
-    Main --> Saved: type or speak, then Save Reflection
+    Main --> Drawer: tap text.bubble
+    state Drawer {
+        [*] --> Q1
+        Q1 --> Q2: tap → append clause
+        Q2 --> Q3: tap → append clause
+        Q2 --> Q1: back → drop last clause
+        Q3 --> Q2: back → drop last clause
+    }
+    Drawer --> Field: last tap, drawer dismisses
+    Drawer --> Field: swipe down (keeps what was answered)
+    Main --> Field: type or speak
+    Field --> Saved: Save Reflection
     Saved --> [*]: Open Twitter / See your mirror
-    note right of Q3
-        The last tap IS the save.
-        No Continue button anywhere.
+    note right of Field
+        The ordinary save view.
+        Unchanged: mic and keyboard
+        still available, sentence editable.
     end note
 ```
 
-1. `InputMethod` gains `case buttons`, with the mixed rule written into the
+### What that buys
+
+The feature gets substantially smaller than the pre-review plan, because the
+guided flow's entire job collapses to *append a string to `draft`*:
+
+- **`saveContent()` does not change at all.** It already reads `draft`.
+- **Dictating after the guided sentence already works.** Transcription
+  appends rather than replaces
+  ([`QuickReflectionView.swift:1002`](../../AttentionMirror/Reflection/QuickReflectionView.swift:1002)),
+  so holding the mic continues the sentence with no new code.
+- **The confirmation screen does not change.** The sentence was on screen and
+  editable the whole time, so there is nothing to reveal at save. This also
+  retires the "could read as scolding" risk: nothing is read back at anyone,
+  they simply pressed Save on words they were already looking at.
+- **`buttons` versus `mixed` becomes a sharper distinction.** `buttons` now
+  means *they accepted the composed sentence untouched*; `mixed` means they
+  edited it into their own. Which makes the `ownWords` exclusion (option E2)
+  obviously right rather than a judgement call: exclude `buttons`, quote
+  `mixed`.
+
+### The build
+
+1. `InputMethod` gains `case buttons`, with the untouched/edited rule in the
    doc comment.
-2. `GuidedReflection.swift`: `GuidedScript` (an ordered `[Question]`, each with
-   a `prompt` closure over the app name and an ordered `[Option]` of
-   `label` + `clause?`), `GuidedAnswers` (the chosen indices), and
-   `sentence(appName:) -> String?` which joins the non-nil clauses with a
-   space and returns `nil` when nothing was answered. Pure, `Sendable`,
-   no SwiftUI import.
-3. `Chip.swift` in `DesignSystem/`: a flat capsule, hairline `Tokens.divider`
-   border at rest, `Tokens.chip` fill with `Tokens.onChip` when selected, no
-   shadow and no blur (the ground rule: this app is flat fills and hard
-   edges). Minimum 44pt tall. Golden in both appearances.
-4. `GuidedQuestionView.swift`: the prompt in `.amHeadline` where the existing
-   question sits, a vertical stack of chips in the middle, a back chevron in
-   the footer's secondary slot. `Haptics.impact(.light)` per tap.
-5. `QuickReflectionView`: `@State private var guided: GuidedAnswers?`, the
-   placeholder becomes a real `Button` with an accessibility label, `middle`
-   and `actionSlot` gain a guided branch, `actionSlot`'s `.id()` gains the
-   guided step, and `saveContent()` prefers the guided sentence when there is
-   one.
-6. The confirmation screen renders the composed sentence above the
-   reached-count headline, quietly, in `.amBody` / `textSecondary`.
-7. `WeeklyDigest.quotableAnswers` + the `RealWeekDigest` filter + the two
+2. `GuidedReflection.swift`: `GuidedOption` (`label` + `clause?`),
+   `GuidedQuestion`, `GuidedScript.standard`, and `GuidedAnswers` with
+   `sentence(appName:)`. Pure, `Sendable`, no SwiftUI import.
+3. `Chip.swift` in `DesignSystem/`: flat capsule, hairline `Tokens.divider`
+   border at rest, `Tokens.chip` fill with `Tokens.onChip` selected, ≥44pt,
+   no shadow and no blur.
+4. `GuidedDrawer.swift`: the fixed-height raised drawer — grabber, back
+   control, question in `.amBody.weight(.semibold)`, wrapping chip flow.
+   `Haptics.impact(.light)` per tap.
+5. `QuickReflectionView`: `@State private var guided: GuidedAnswers?`; the
+   placeholder becomes a real `Button`; `showField` gains `|| guided != nil`
+   so the empty field shows instead of the hero mic on the first question;
+   the drawer is an `.overlay(alignment: .bottom)` on the root.
+6. Every programmatic `draft` write sets `ignoreNextDraftChange` first, the
+   same way transcription does, or `onChange(of: draft)` marks the keyboard
+   as used and every guided reflection saves as `mixed`.
+7. The drawer cannot open while the mic is open, for the same reason the ✕
+   hides during recording.
+8. `WeeklyDigest.quotableAnswers` + the `RealWeekDigest` filter + the two
    review call sites (option E2).
-8. `ReflectionsExport`'s field comment gains `"buttons"`. **No
+9. `ReflectionsExport`'s field comment gains `"buttons"`. **No
    `schemaVersion` bump** — the shape is unchanged and the field was always a
-   nullable string. Flagged as an open question below.
+   nullable string.
 
 What deliberately does not happen: no new SwiftData attribute, no
-`VersionedSchema`, no migration stage, no corpus change, no per-app scripts,
-no free-text routing, no engine.
+`VersionedSchema`, no migration stage, no corpus change, no change to
+`saveContent`, no change to the confirmation screen, no per-app scripts, no
+free-text routing, no engine.
 
 ## Example Code
 
@@ -598,46 +659,51 @@ private var inputMethod: String {
 }
 ```
 
-### The save path
+### The tap path
+
+The drawer never saves. It writes into the draft and gets out of the way.
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant G as GuidedQuestionView
+    participant D as GuidedDrawer
     participant Q as QuickReflectionView
     participant C as ModelContext
-    U->>G: taps "Bad" (last question)
-    G->>Q: onAnswer(step: 2, option: 1)
+    U->>D: taps "Bad" (last question)
+    D->>Q: onChoose(step: 2, option: 1)
     Q->>Q: guided.chosen[2] = 1; usedGuided = true
-    Q->>Q: save()
-    Q->>Q: saveContent()
-    Note over Q: draft is empty, so the guided<br/>sentence is the reflection
-    Q->>C: reach.reflection = sentence<br/>reach.inputMethod = "buttons"
-    C-->>Q: save()
-    Q->>Q: reachCountToday = countReachesToday()
-    Q->>U: confirmation: the sentence,<br/>the count, Open / See your mirror
+    Q->>Q: ignoreNextDraftChange = true
+    Q->>Q: draft = guided.sentence(appName:)
+    Note over Q: last question answered,<br/>so the drawer dismisses
+    Q->>U: the ordinary save view:<br/>sentence in the field, mic, keyboard
+    U->>Q: taps "Save Reflection"
+    Q->>C: reach.reflection = draft<br/>reach.inputMethod = "buttons"
 ```
 
 ```swift
-// QuickReflectionView.saveContent() — one branch, and the precedence is stated
+// QuickReflectionView — the draft IS the sentence, rewritten on every tap.
 
-/// Write the words onto the reach. Idempotent; never touches the reach's
-/// identity. Reflection text lives here and nowhere else (0045).
+/// Recompose the draft from the answers so far and hand it to the field.
 ///
-/// Typed and spoken words win over the guided sentence when both exist
-/// (0071): the guided sentence is our prose and theirs is theirs, and if
-/// someone went to the trouble of saying it in their own words that is the
-/// record. Today the two cannot both exist, since guided mode has no field;
-/// they can the moment "Something else" hands off to the keyboard, and the
-/// rule should already be written down when it does.
-private func saveContent() {
-    guard !isDemo, let r = loggedReach else { return }
-    let words = hasText ? trimmed : guided?.sentence(appName: target.displayName)
-    r.reflection = words
-    r.inputMethod = words == nil ? nil : inputMethod
-    try? ctx.save()
+/// A full rewrite rather than an append, because Back has to be able to take
+/// a clause away again and there is no honest way to un-append a string. It
+/// is also why this refuses to run once the user has edited: the moment they
+/// have made the sentence theirs, the drawer no longer owns the field.
+///
+/// `ignoreNextDraftChange` is not optional here. `onChange(of: draft)` treats
+/// every edit it has not been warned about as typing, so without this every
+/// guided reflection would save as `mixed` — the exact trap transcription
+/// already sets this flag to avoid.
+private func writeGuidedDraft() {
+    guard !usedKeyboard, !usedVoice else { return }
+    ignoreNextDraftChange = true
+    draft = guided?.sentence(appName: target.displayName) ?? ""
 }
 ```
+
+`saveContent()` is untouched. It reads `draft` as it always has; the only
+change anywhere in the save path is that `inputMethod` can now resolve to
+`buttons`.
 
 ### The `ownWords` exclusion
 
@@ -731,22 +797,24 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
 - [ ] New `AttentionMirror/DesignSystem/Chip.swift`: flat capsule, hairline
       border at rest, `Tokens.chip` fill selected, `Tokens.onChip` ink,
       ≥44pt tall, no shadow and no blur.
-- [ ] New `AttentionMirror/Reflection/GuidedQuestionView.swift`: prompt in the
-      existing question position, chip stack in `middle`, back chevron in the
-      footer, `Haptics.impact(.light)` per tap, `reduceMotion`-aware
-      transitions.
+- [ ] New `AttentionMirror/Reflection/GuidedDrawer.swift`: the fixed-height
+      raised drawer — grabber, back control, question, wrapping chip flow,
+      `Haptics.impact(.light)` per tap, `reduceMotion`-aware transition.
+      No scrim and no blur.
 - [ ] `QuickReflectionView`: add `@State private var guided: GuidedAnswers?`
       and `usedGuided`; turn `guidedPlaceholder` into a `Button` with an
       accessibility label and delete its "look-only" doc comment.
-- [ ] `QuickReflectionView.middle`: guided branch. Verify it cannot unmount a
-      focused `TextEditor` (entering guided mode must clear `typing` first,
-      and leaving it must not restore a stale `typing`).
-- [ ] `QuickReflectionView.actionSlot`: guided branch, and add the guided step
-      to the `.id(...)` key so the slot actually swaps.
-- [ ] `QuickReflectionView.saveContent()`: prefer typed/spoken words, fall
-      back to the guided sentence, with the precedence rule commented.
-- [ ] `savedConfirmation`: render the composed sentence above the
-      reached-count headline, `.amBody` / `textSecondary`, no framing line.
+- [ ] `QuickReflectionView`: mount the drawer as an `.overlay(alignment:
+      .bottom)` on the root, so no existing branch of `middle`, `heroRow`, or
+      `actionSlot` is restructured and nothing can unmount a focused
+      `TextEditor` or rebuild the mic under a finger.
+- [ ] `QuickReflectionView.showField`: gains `|| guided != nil`, so the empty
+      field is on screen from the first question instead of the hero mic.
+- [ ] `QuickReflectionView.writeGuidedDraft()`: recompose `draft` from the
+      answers on every tap and on Back, setting `ignoreNextDraftChange` first
+      and refusing once the user has typed or spoken.
+- [ ] The drawer cannot open while `micIsOpen`, the same condition that hides
+      the ✕ during a recording.
 - [ ] Guard `isDemo` on every guided write path, the way `logInterception` and
       `saveContent` already do, so the onboarding walkthrough writes nothing.
 - [ ] `WeeklyDigest`: add `var quotableAnswers: [String]?` with the
@@ -779,6 +847,8 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
 - [ ] `GuidedReflectionTests`: every composable sentence passes
       `ReviewLint.bannedPhrases` and `ReviewLint.shameVocabulary`, so a guided
       reflection can never be the thing that fails a week's lint.
+- [ ] `GuidedReflectionTests`: `sentence()` after a Back drops exactly the
+      last clause, so the field can never keep an answer the user withdrew.
 - [ ] A test that a `Reach` saved from the guided flow has
       `inputKind == .buttons`, and that the same reach after typing into it
       has `inputKind == .mixed`.
@@ -793,17 +863,22 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
 - [ ] `MigrationTests` unchanged and green, confirming the enum case was not a
       schema change.
 - [ ] `ComponentSnapshotTests`: goldens for `Chip` (rest and selected) and for
-      one `GuidedQuestionView` step, in **both** appearances, recorded on the
+      one `GuidedDrawer` step, in **both** appearances, recorded on the
       pinned runtime.
 - [ ] VoiceOver: the `text.bubble` button announces a real label; each chip
       announces its label and its selected state; the back control is
       reachable.
-- [ ] Dynamic Type at the largest accessibility size: five chips plus a
-      prompt plus the footer do not clip on the smallest supported phone.
-- [ ] Device pass (Ananta): enter guided mode, answer all three, confirm the
-      sentence on the confirmation screen, confirm the entry in the app's
-      journal, then confirm the app opens and the automation echo is
-      swallowed by `RetriggerGuard`.
+- [ ] Dynamic Type at the largest accessibility size: the five-chip question
+      fits the fixed drawer height on the smallest supported phone, or the
+      drawer scrolls its chips rather than clipping them.
+- [ ] Device pass (Ananta): open the drawer, answer all three, watch the
+      sentence assemble in the field, save, and confirm the entry in the
+      app's journal.
+- [ ] Device pass: Back removes the last clause from the field, and swiping
+      the drawer down keeps whatever was answered.
+- [ ] Device pass: hold the mic after finishing the guided flow and confirm
+      the dictation appends rather than replacing, and that the reach saves
+      as `mixed`.
 - [ ] Device pass: abandon the flow at Q2 by pressing the ✕, and confirm the
       reach still counts with no reflection attached.
 - [ ] Device pass: a target with a dead URL scheme still lands on the
