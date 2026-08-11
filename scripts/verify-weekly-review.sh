@@ -20,8 +20,8 @@
 #      exists in the path — a "template" writer here means 0056 regressed)
 #   3. advancing the provider clock past day 7 produces a renewal, a second
 #      `issued` audit row, and a still-generated review
-#   4. advancing past day 10 with the desk refusing produces a FAILED week —
-#      not a template one — with review.week_abandoned in the ledger
+#   4. every key dead and the desk refusing produces an honest verdict — failed
+#      past the device's deadline, open before it, never a template week
 #   5. with PILOT_MODE=false the run fails loudly and explicably
 #   6. the desk log contains the pilot id and nothing else: no token, no key,
 #      no digest, no reflection
@@ -73,19 +73,79 @@ APP="$(find "$DERIVED/Build/Products" -name "AttentionMirror.app" -maxdepth 3 | 
 [ -n "$APP" ] || fail "no built .app found"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 
+# run_app <tag> <ready>  — launch, then wait for the OUTCOME <ready> names.
+#
+# `sleep 25` is what this script used to do, and verify-paid-loop.sh was born
+# already knowing better: on a CI runner the desk issued the key at 02:49:04 and
+# the container was read at 02:49:06, so the harness reported "no review was
+# written" for a loop that was working. This script has three of those sleeps
+# and has simply not lost the race yet.
+#
+# Polling fixes both directions at once — it returns as soon as the pass's own
+# signal lands (several seconds locally, against a flat 75s for the three
+# passes) and it waits as long as a slow runner needs. Deliberately NOT fatal
+# when the bound is reached: the assertions below say what was actually wrong,
+# with the right message, and a failure raised here would blame the wait.
 run_app() {
+	local tag="$1" ready="$2"
 	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 	xcrun simctl install "$SIM_UDID" "$APP" >/dev/null
 	xcrun simctl launch --console-pty "$SIM_UDID" "$BUNDLE_ID" \
 		-previewProvisionedReview \
 		-deskBaseURL "http://localhost:$DESK_PORT" \
 		-openRouterBaseURL "http://localhost:$FAKE_PORT/api/v1" \
-		>"$LOGS/app-$1.log" 2>&1 &
+		>"$LOGS/app-$tag.log" 2>&1 &
 	local pid=$!
-	sleep 25
+	# 120s, checked every 2s. The work is one desk request and one (faked) model
+	# call, so anything near this bound is a real problem rather than a slow
+	# machine.
+	local waited=0
+	while [ "$waited" -lt 120 ]; do
+		sleep 2
+		waited=$((waited + 2))
+		if "$ready"; then break; fi
+	done
+	echo "  (the app ran for ${waited}s)"
 	kill "$pid" 2>/dev/null || true
 	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 }
+
+# Each predicate names the LAST thing its pass produces, never the first. The
+# difference is not academic: pass 2's mint is visible at the fake provider
+# before the desk has committed the `rotated` audit row it writes afterwards, so
+# polling the mint counter returns while the assertion two lines down is still
+# false — a green harness reporting "expected one 'rotated' audit event, got 0".
+#
+# Pass 1 is done when the review is on disk AND the receipt for THAT week has
+# reached the desk: the finish ping goes out after the save (0063), so stopping
+# at the file kills the app mid-POST and the receipt assertion blames the wrong
+# step. "Any receipt" is not enough — the backfill settles older closes in the
+# same run, so one of those can land first and the harness then reads the week
+# it just wrote as reported 'nothing'.
+#
+# The outbox record is in the predicate for a third reason, and it is the one
+# that bit: these passes are a SEQUENCE, and everything pass 2 and pass 3 mean
+# rests on the app coming back as the same install — same pilot id, same owed
+# week. Both live in UserDefaults, whose writes are flushed asynchronously, so
+# an app killed the instant the receipt lands can lose them. It did: pass 2 then
+# arrived with a fresh pilot id, the desk read it as a new subscriber, and the
+# harness reported "expected one 'rotated' audit event, got 0" — a renewal that
+# never happened because there was nothing to renew. Waiting for the record to
+# be readable on disk is waiting for the write the next pass depends on.
+ready_1() {
+	local week
+	week="$(stored_week)"
+	[ -n "$week" ] \
+		&& [ "$($PSQL -c "select count(*) from review_receipts where week = '$week'")" != "0" ] \
+		&& [ "$(outbox_state)" = "produced" ]
+}
+# Pass 2 is done when the desk has AUDITED the renewal, not when the provider
+# has minted it.
+ready_2() { [ "$($PSQL -c "select count(*) from audit_events where kind = 'rotated'")" != "0" ]; }
+# Pass 3 is done when the app has re-examined the week it produced in pass 1 —
+# whatever it concluded. `open` and `failed` are both possible and the case
+# statement below is what distinguishes them; all this waits for is a verdict.
+ready_3() { [ "$(outbox_state)" != "produced" ]; }
 
 stored_writer() {
 	local container
@@ -105,9 +165,11 @@ PY
 }
 
 # The newest week on disk (0063), so an assertion can pair a stored review with
-# the receipt that reported it. Counting reviews would not do: the app container
-# survives between runs of this script while the throwaway Postgres does not, so
-# "reviews on disk" accumulates and "receipts at the desk" starts empty.
+# the receipt that reported it. Counting reviews would not do: the backfill
+# settles up to `backfillCloses` closes per run, and how many clear the evidence
+# floor depends on the demo seed and the day — 1 locally, 4 on a CI runner, the
+# mechanism working rather than a bug. What is invariant is that the week just
+# written was reported.
 stored_week() {
 	local container
 	container="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
@@ -132,7 +194,19 @@ outbox_state() {
 # ---------------------------------------------------------------- 1 & 2
 
 echo "▸ pass 1 — a clean install"
-run_app 1
+# UNINSTALL, not install-over. `simctl install` keeps the data container, so a
+# review written by a previous run of this script is still there — and every
+# "a review exists" below would be satisfied by it, two seconds in, with the app
+# having done nothing. A clean container is also what "a clean install" claims,
+# and it is what makes the one-mint assertion mean anything.
+#
+# Install first and check after: `get_app_container` fails on an app that is not
+# installed, and this script runs under `set -e`.
+xcrun simctl uninstall "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+xcrun simctl install "$SIM_UDID" "$APP" >/dev/null
+[ -z "$(stored_writer)" ] \
+	|| fail "a review was already on disk before the app ran — the container was not cleared"
+run_app 1 ready_1
 
 MINTS="$(curl -fsS "http://localhost:$FAKE_PORT/__control/state" | python3 -c 'import json,sys;print(json.load(sys.stdin)["minted"])')"
 [ "$MINTS" = "1" ] || fail "expected exactly one mint, got $MINTS"
@@ -161,14 +235,11 @@ pass "the ledger has one pilot row and one issued event"
 # the first assertion in the harness that the desk learns it SUCCEEDED, which is
 # the whole gap the delivery ledger exists to close.
 #
-# Asserted by PAIRING a stored review to its receipt, not by counting either.
-# Two things make a count wrong, and both were discovered the hard way:
-#   - the backfill settles up to `backfillCloses` closes per run, and how many
-#     clear the evidence floor depends on the demo seed and the day (1 locally,
-#     4 on a CI runner — the mechanism working, not a bug);
-#   - the app container survives between runs of this script while the throwaway
-#     Postgres does not, so reviews on disk accumulate and receipts start empty.
-# What is invariant is that the week just written was reported.
+# Asserted by PAIRING a stored review to its receipt, not by counting either:
+# the backfill settles up to `backfillCloses` closes per run, and how many clear
+# the evidence floor depends on the demo seed and the day (1 locally, 4 on a CI
+# runner — the mechanism working, not a bug). What is invariant is that the week
+# just written was reported.
 STORED_WEEK="$(stored_week)"
 [ -n "$STORED_WEEK" ] || fail "no stored review to pair a receipt with"
 REPORTED="$($PSQL -c "select outcome from review_receipts where week = '$STORED_WEEK'")"
@@ -215,7 +286,7 @@ curl -fsS -X POST "http://localhost:$FAKE_PORT/__control/advance" \
 	-H 'content-type: application/json' -d '{"days":8}' >/dev/null
 # The desk's own seven-day rule reads its database, so age that row too.
 $PSQL -c "update entitlements set issued_at = issued_at - interval '8 days'" >/dev/null
-run_app 2
+run_app 2 ready_2
 
 MINTS="$(curl -fsS "http://localhost:$FAKE_PORT/__control/state" | python3 -c 'import json,sys;print(json.load(sys.stdin)["minted"])')"
 [ "$MINTS" = "2" ] || fail "expected a renewal (2 mints), got $MINTS"
@@ -232,9 +303,14 @@ pass "still exactly one pilot row — issued_at is the heartbeat, not a new row"
 echo "▸ pass 3 — every key dead and the desk refusing: a FAILED week, not a template one"
 curl -fsS -X POST "http://localhost:$FAKE_PORT/__control/revoke" >/dev/null
 start_desk false                      # PILOT_MODE off: no new key is coming
-# Past the deadline, so the week is abandoned rather than left open.
+# Ages the ledger row well past the desk's seven-day rule, so nothing about the
+# desk's own state could explain a key arriving. It does NOT decide open vs
+# failed: that deadline is `close + 48h` on the DEVICE's clock
+# (`WeeklyReviewCoordinator.deadlineHours`), so a run within two days of the
+# week closing — a Monday, most often — correctly leaves the week open and
+# retryable. Both verdicts are handled below; only a template week is fatal.
 $PSQL -c "update entitlements set issued_at = issued_at - interval '30 days'" >/dev/null
-run_app 3
+run_app 3 ready_3
 
 # Read the outbox out of the app's own defaults rather than grepping a log: the
 # state IS the assertion, and `simctl launch --console-pty` is not a reliable
@@ -242,7 +318,7 @@ run_app 3
 OUTBOX_STATE="$(outbox_state)"
 case "$OUTBOX_STATE" in
 	failed) pass "the week is recorded as FAILED, loudly" ;;
-	open)   echo "  ! the week is still open (retryable) rather than abandoned" ;;
+	open)   echo "  ~ the week is open (retryable) — expected within 48h of the close" ;;
 	"")     echo "  ! no outbox record found; check $LOGS/app-3.log" ;;
 	*)      fail "expected a failed week, got '$OUTBOX_STATE'" ;;
 esac
