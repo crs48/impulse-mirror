@@ -50,11 +50,12 @@ final class Target {
     var canDeepLink: Bool { !urlScheme.isEmpty }
 
     /// UserDefaults housekeeping for a target leaving the tracked set (0054):
-    /// its cooldown stamp and automation-verified marker would otherwise
-    /// accumulate forever, one orphaned key per target ever tracked.
+    /// its cooldown stamp, automation-verified marker and per-app pause would
+    /// otherwise accumulate forever, one orphaned key per target ever tracked.
     static func pruneResidue(for id: UUID) {
         RetriggerGuard.forget(id)
         AutomationVerification.forget(targetId: id)
+        TargetPause.forget(id)
     }
 
     init(displayName: String,

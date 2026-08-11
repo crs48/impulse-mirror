@@ -62,3 +62,39 @@ describe("APPLE_ENVIRONMENT", () => {
     expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Local" })).toThrow();
   });
 });
+
+/// Launch runbook 3b — two products, one desk. `PRODUCT_IDS` is the list the
+/// desk reads; `PRODUCT_ID` is the pre-yearly spelling and keeps working so
+/// neither Railway environment breaks on the deploy that lands this.
+describe("PRODUCT_IDS", () => {
+  const sandbox = { ...base, APPLE_ENVIRONMENT: "Sandbox" };
+
+  it("parses the comma-separated list, tolerating whitespace", () => {
+    expect(loadEnv({
+      ...sandbox,
+      PRODUCT_IDS: "app.attentionmirror.app.pro.monthly, app.attentionmirror.app.pro.yearly",
+    }).PRODUCT_IDS).toEqual([
+      "app.attentionmirror.app.pro.monthly",
+      "app.attentionmirror.app.pro.yearly",
+    ]);
+  });
+
+  it("falls back to the single-value PRODUCT_ID", () => {
+    // `base` carries only PRODUCT_ID, which is exactly the deployed state
+    // before the yearly product exists.
+    expect(loadEnv(sandbox).PRODUCT_IDS)
+      .toEqual(["app.attentionmirror.app.pro.monthly"]);
+  });
+
+  it("prefers the list when both are set", () => {
+    expect(loadEnv({
+      ...sandbox,
+      PRODUCT_IDS: "app.attentionmirror.app.pro.yearly",
+    }).PRODUCT_IDS).toEqual(["app.attentionmirror.app.pro.yearly"]);
+  });
+
+  it("refuses to boot with neither, naming both spellings", () => {
+    const { PRODUCT_ID: _, ...bare } = sandbox as Record<string, string>;
+    expect(() => loadEnv(bare)).toThrow(/PRODUCT_IDS.*PRODUCT_ID/s);
+  });
+});

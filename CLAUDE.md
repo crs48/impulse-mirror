@@ -63,6 +63,10 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
   the edges and the extension hands off deep links the app silently drops;
   `WebContractTests` will not catch that, because it pins the JS side only.
+  0068 added a **sixth** edit to that list: the `AttentionMirrorShare/**` and
+  `AttentionMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
+  the edges are commented out nothing compiles either target and a commit to
+  one spun a twelve-minute macOS job that could not observe it.
 - **The research corpus.** Parked at the **sender**:
   `ResearchContribution.submitIfConsented` returns immediately under
   `#if !DEBUG`. The opt-in UI (the Research section and
@@ -82,10 +86,12 @@ Journal section is gone from Settings, and `JournalsListView` takes an optional
 `Target` — a mirror shows only its own entries and is the only door.
 
 Build coverage caveat (0066): CI builds only the `AttentionMirror` and
-`AttentionMirrorMac` schemes, both in Debug. So no CI job compiles the Release
+`AttentionMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
+since 0068 (`test` and `build-mac`). So no CI job compiles the Release
 configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
-compiles `AttentionMirrorShare` at all, though `app-ci.yml` still triggers on
-its path.
+compiles `AttentionMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
+path either (0068): the trigger without the build was twelve macOS minutes
+spent on a change nothing could observe.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 

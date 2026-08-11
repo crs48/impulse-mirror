@@ -12,6 +12,20 @@ struct MirrorView: View {
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
+    // 0064 — this app's own pause, shown and undone here. The row's long-press
+    // menu is quick but hidden; a mirror that has stopped asking has to say so
+    // on the screen you land on, and offer the way back.
+    @State private var pause = PauseState.shared
+    @State private var showPauseSheet = false
+    /// Drives the push to this app's journal. State, not a `NavigationLink`, so
+    /// the destination outlives the button that opened it (see the words card).
+    @State private var showingJournal = false
+
+    /// Non-nil while THIS app is paused. Deliberately not the global pause: the
+    /// home banner speaks for that scope, and a mirror claiming to be paused
+    /// when the user paused everything would misreport which switch to flip.
+    private var pausedUntil: Date? { pause.pausedUntil(app: target.id) }
+
     init(target: Target) {
         self.target = target
         let id = target.id
@@ -90,6 +104,20 @@ struct MirrorView: View {
         count == 1 ? "once" : "\(count) times"
     }
 
+    /// The first reader of `Reach.intercepted` (0064), which 0054 kept dormant for
+    /// exactly this. Pause silences the asking, not the counting — so without this
+    /// line a paused stretch is indistinguishable here from a reflected one, and
+    /// the bars quietly overstate how much of this history was ever asked about.
+    /// Scoped to the 14 days the bars above cover, so the caption and the chart
+    /// describe the same window.
+    private var pausedNote: String? {
+        guard let start = priorWeekStart else { return nil }
+        let n = reaches.filter { !$0.intercepted && $0.at >= start }.count
+        guard n > 0 else { return nil }
+        let count = n == 1 ? "One" : "\(n)"
+        return "\(count) of these slid by while reflections were paused."
+    }
+
     // MARK: when (the trigger window)
 
     private struct HourPoint: Identifiable {
@@ -150,6 +178,15 @@ struct MirrorView: View {
         // pocketed phone.
         .onChange(of: scenePhase) { _, phase in
             if AppLock.shouldRelock(on: phase) { unlocked = false }
+            // 0064 — a timed pause can lapse while this screen sits open.
+            if phase == .active { pause.refresh(appIds: [target.id]) }
+        }
+        // Seed this app's pause: reachable without the home having done it.
+        .task { pause.refresh(appIds: [target.id]) }
+        .sheet(isPresented: $showPauseSheet) {
+            PauseOptionsSheet(app: target.displayName) { preset in
+                pause.pause(app: target.id, preset)
+            }
         }
     }
 
@@ -180,6 +217,16 @@ struct MirrorView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // 0064 — the same banner the home uses for the global pause,
+                // scoped to
+                // this mirror. A paused app must carry its own way back: the row's
+                // long-press menu is the quick path, not the only one.
+                if let pausedUntil {
+                    PausedBanner(until: pausedUntil,
+                                 app: target.displayName) { pause.resume(app: target.id) }
+                        .padding(.top, Tokens.Space.s)
+                }
+
                 // No header and no label: the sentence says what the number is, in
                 // the same plain voice ("you've reached for Reddit 13 times today").
                 StatHeadline(todayHeadline)
@@ -230,6 +277,12 @@ struct MirrorView: View {
                             Text(trendNote)
                                 .font(.amCaption)
                                 .foregroundStyle(Tokens.textSecondary)
+
+                            if let pausedNote {
+                                Text(pausedNote)
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
                         }
                         .padding(Tokens.Space.m)
                     }
@@ -275,52 +328,67 @@ struct MirrorView: View {
                 // The qualitative layer: your own sentences, not the tallies. Private
                 // by the same flat rule as everything else: the app lock, when on,
                 // gates this whole screen.
-                // Header and card are both unconditional (0066 review fix, pass
-                // 2). `recentWords` comes from a live @Query, so gating the
-                // NavigationLink on it meant deleting your last entries from
-                // inside the pushed journal tore the link out of this view and
-                // popped the user back here mid-gesture, never showing the empty
-                // state — the mirror is the only door to the journal now, so the
-                // door has to stop moving. Hoisting the card alone was not
-                // enough: `Card` draws a filled, shadowed surface, so a target
-                // with no words rendered an unlabelled slab containing one link.
-                // The label comes with it, and says what an empty card means.
-                SectionLabel(recentWords.isEmpty
-                                ? "Your words for \(target.displayName)"
-                                : "Why you reach for \(target.displayName)",
-                             tone: .strong)
-                    .padding(.top, Tokens.Space.xl)
-                Card {
-                    ForEach(recentWords, id: \.id) { reach in
-                        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                .font(.amBody)
-                                .foregroundStyle(Tokens.textPrimary)
-                                .lineLimit(3)
-                            Text(reach.at.formatted(.relative(presentation: .named)))
-                                .font(.amCaption)
-                                .foregroundStyle(Tokens.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Tokens.Space.m)
-                        .padding(.vertical, 12)
-                        CardDivider()
-                    }
-                    NavigationLink {
-                        // 0066 — this app's entries, not every app's. The
-                        // mirror is the only door to the journal now.
-                        JournalsListView(target: target)
-                    } label: {
-                        Text("See all entries for \(target.displayName)")
-                            .font(.amBody)
-                            .foregroundStyle(Color.accentColor)
+                //
+                // The whole section is gone with nothing in it (0067, Ananta):
+                // no heading, no card. A label reading "Your words for
+                // Instacart" over an empty slab announced an absence nobody
+                // asked about; the write button below is the only thing an
+                // empty mirror has to say, and it says it without a preamble.
+                //
+                // When the section IS here, "See all entries" is a plain Button
+                // over a state-driven destination, never a NavigationLink. That
+                // distinction is the 0066 review fix (pass 2): `recentWords` is
+                // a live @Query, so a link gated on it vanished mid-gesture when
+                // the user deleted their last entry from inside the very journal
+                // it was presenting, popping them back here. See the
+                // `navigationDestination(isPresented:)` below.
+                if !recentWords.isEmpty {
+                    SectionLabel("Why you reach for \(target.displayName)", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
+                    Card {
+                        ForEach(recentWords, id: \.id) { reach in
+                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                                    .font(.amBody)
+                                    .foregroundStyle(Tokens.textPrimary)
+                                    .lineLimit(3)
+                                Text(reach.at.formatted(.relative(presentation: .named)))
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Tokens.Space.m)
                             .padding(.vertical, 12)
+                            CardDivider()
+                        }
+                        Button { showingJournal = true } label: {
+                            Text("See all entries for \(target.displayName)")
+                                .font(.amBody)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Tokens.Space.m)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.top, 12)
                 }
-                .padding(.top, 12)   // always sits under its own SectionLabel now
+
+                // Unconditional (0067, Ananta): an empty mirror is exactly where
+                // writing matters most, so this is the one thing that never
+                // depends on there already being words. The design system's ink
+                // capsule rather than a system-tinted button, carrying the
+                // compose glyph the toolbar gave up — two icons up there read as
+                // a single control.
+                //
+                // Same session the toolbar button opened: Surface.manual, which
+                // is journaling and never counted as a reach (the manual rule
+                // in MirrorStats.reaches, 0054).
+                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {
+                    ReflectionRouter.shared.begin(targetId: target.id,
+                                                  surface: Surface.manual.rawValue)
+                }
+                .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
@@ -328,19 +396,23 @@ struct MirrorView: View {
         // The ground is set once on `body`, so it covers the lock screen too.
         .navigationTitle("\(target.displayName) Mirror")
         .inlineNavigationTitle()
+        // Unconditional, and deliberately not attached to the button: this is
+        // what lets the journal's own delete empty `recentWords` without the
+        // screen the user is standing on being torn down. 0066 — this app's
+        // entries, not every app's; the mirror is the only door to the journal.
+        .navigationDestination(isPresented: $showingJournal) {
+            JournalsListView(target: target)
+        }
         .toolbar {
-            ToolbarItem(placement: .compatTopBarTrailing) {
-                // A deliberate reflection from the reporting view (0035), with the
-                // system's compose glyph: this writes a new entry, it doesn't add a
-                // thing to a list. Its session logs with Surface.manual, journaling,
-                // never counted as a reach (the manual rule in MirrorStats.reaches,
-                // 0054).
-                Button {
-                    ReflectionRouter.shared.begin(targetId: target.id, surface: Surface.manual.rawValue)
-                } label: {
-                    Image(systemName: "square.and.pencil")
+            // Pausing lives here only while this mirror is asking; once paused,
+            // the banner above owns the state and the way out of it.
+            if pausedUntil == nil {
+                ToolbarItem(placement: .compatTopBarTrailing) {
+                    Button { showPauseSheet = true } label: {
+                        Image(systemName: "zzz")
+                    }
+                    .accessibilityLabel("Pause \(target.displayName)")
                 }
-                .accessibilityLabel("New reflection")
             }
         }
     }

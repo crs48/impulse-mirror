@@ -469,6 +469,16 @@ enum SchemeRegistry {
 
     @MainActor private static var displayCache: [String: String] = [:]
 
+    /// How many distinct names `displaySymbol` has resolved so far.
+    ///
+    /// This exists for `AddScreenRenderTests`, which asks the question the
+    /// move above was made to answer — does opening the add screen resolve the
+    /// dozen rows on screen, or the whole catalog? — as a **count**
+    /// rather than a stopwatch. The count is the same number on a laptop and
+    /// on a contended CI runner; the stopwatch was not, which is what made the
+    /// timing version of that guard a flake (see the test).
+    @MainActor static var resolvedSymbolCount: Int { displayCache.count }
+
     /// Normalize a scheme like "myapp" → "myapp://".
     static func normalize(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
