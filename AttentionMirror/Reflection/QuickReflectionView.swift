@@ -18,6 +18,7 @@ struct QuickReflectionView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var draft = ""
@@ -128,6 +129,17 @@ struct QuickReflectionView: View {
         InputMethod.resolve(voice: usedVoice, keyboard: usedKeyboard, guided: usedGuided).rawValue
     }
 
+    /// How far out of focus the intercept goes while the drawer is up.
+    ///
+    /// Zero under Reduce Transparency, which is the accessibility setting that
+    /// governs exactly this: a blurred backdrop is unreadable to some people
+    /// and nauseating to others. Those users get the flat ink wash below
+    /// instead, which separates the drawer just as well without softening
+    /// anything.
+    private var backdropBlur: CGFloat {
+        guided != nil && !reduceTransparency ? 14 : 0
+    }
+
     var body: some View {
         ZStack {
             Tokens.surface.ignoresSafeArea()   // flat warm off-white, all intercept states
@@ -139,6 +151,36 @@ struct QuickReflectionView: View {
                     promptBlock
                     middle
                     footer
+                }
+            }
+            // The backdrop, while the drawer is up (0071, Ananta). Applied to
+            // the content and not to the ground beneath it, so the warm fill
+            // stays flat and only the words and controls soften.
+            //
+            // It has one real cost, and it is worth knowing before anyone
+            // tunes the radius: the field behind the drawer is where the
+            // sentence assembles a clause at a time, and this is what puts it
+            // out of focus. If that reads wrong on a phone, `backdropBlur` is
+            // the one number to take back to zero.
+            .blur(radius: backdropBlur)
+            // Nothing behind a backdrop is tappable. Without this the header's
+            // ✕ is still live under a blur that says it is not, and brushing
+            // it mid-flow leaves the screen with no confirmation.
+            .allowsHitTesting(guided == nil)
+            .accessibilityHidden(guided != nil)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: guided == nil)
+            // A flat ink wash on top of the blur. Two jobs: it gives the
+            // drawer's white a darker ground to sit against, and it is the
+            // WHOLE backdrop under Reduce Transparency, where the blur above
+            // is zero. Deeper in that case, because it is then doing the work
+            // alone.
+            .overlay {
+                if guided != nil {
+                    Tokens.textPrimary
+                        .opacity(reduceTransparency ? 0.24 : 0.06)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
             }
             // The drawer rides ON TOP of the whole screen rather than inside

@@ -14,11 +14,16 @@ import SwiftUI
 ///
 /// - It rises over the mic row and the Skip action, the same real estate the
 ///   system keyboard takes, and swiping it down puts them back.
-/// - **Nothing behind it is dimmed or blurred.** You never blur the document
-///   behind a keyboard: the field above is precisely what the user is meant to
-///   be watching, because that is where their sentence is being typed. (Also:
-///   softness is a foreign material in this app. A scrim would be the wrong
-///   answer even if the field were empty.)
+/// - **The screen behind it blurs** (Ananta, 2026-08-12). This was argued the
+///   other way first, and the argument is still true on its own terms: the
+///   field above is where the sentence assembles a clause at a time, and a
+///   backdrop puts the one thing worth watching out of focus. It was
+///   overruled, and the decision is a taste call that a phone settles better
+///   than a paragraph does. `QuickReflectionView.backdropBlur` is the single
+///   number, and Reduce Transparency already routes around it to a flat wash.
+///   The consequence to keep in mind if it stays: the backdrop is not
+///   hit-testable, so this drawer is modal, and Back and the swipe are the
+///   only ways out of it.
 /// - It separates from the ground by being a raised card, which is `Card`'s
 ///   existing recipe: `surfaceRaised`, `cardRadius` on the top corners, and
 ///   the per-appearance shadow token that is simply zero at night.
@@ -54,7 +59,7 @@ struct GuidedDrawer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             grabber
-            backControl
+            header
             if let question = answers.current {
                 Text(question.promptText(appName: appName))
                     .font(.amBody.weight(.semibold))
@@ -107,7 +112,7 @@ struct GuidedDrawer: View {
                 .onEnded { if $0.translation.height > 40 { onDismiss() } }
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Guided reflection")
+        .accessibilityLabel("A few questions")
     }
 
     private var grabber: some View {
@@ -117,6 +122,33 @@ struct GuidedDrawer: View {
             .frame(maxWidth: .infinity)
             .padding(.bottom, 16)
             .accessibilityHidden(true)
+    }
+
+    /// Back on the left, the drawer's name in the middle.
+    ///
+    /// Centred in a `ZStack` rather than laid out in the `HStack`, so the
+    /// title sits on the drawer's centre line and not on whatever is left over
+    /// after the back control — which would shift it the moment that control's
+    /// label changed length under Dynamic Type.
+    ///
+    /// **Not "Quick Reflect".** That name is taken: `QuickReflectionView` is
+    /// the whole intercept, and the drawer is one of three ways to answer it,
+    /// beside the mic and the keyboard. Naming a third of the screen after the
+    /// screen would make every later conversation about this code ambiguous.
+    /// "A few questions" says what it is and, more usefully, promises it is
+    /// short — and it is the same phrase the button that opens it announces to
+    /// VoiceOver.
+    private var header: some View {
+        ZStack {
+            Text("A few questions")
+                .font(.amLabel)
+                .foregroundStyle(Tokens.textSecondary)
+            HStack(spacing: 0) {
+                backControl
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.bottom, 4)
     }
 
     /// One control, two meanings, one word. Mid-script it steps back a
@@ -137,7 +169,6 @@ struct GuidedDrawer: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(answers.canGoBack ? "Back, and undo the last answer" : "Close the questions")
-        .padding(.bottom, 4)
     }
 }
 

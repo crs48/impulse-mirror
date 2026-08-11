@@ -421,10 +421,17 @@ guided flow a screen at all.
 
 So:
 
-- **The intercept stays exactly where it is, fully lit.** No scrim, no dim,
-  and emphatically **no blur** — you never blur the document behind a
-  keyboard, and softness is a foreign material here (this app is flat fills
-  and hard edges).
+- **The intercept blurs behind the drawer** (Ananta, 2026-08-12, overruling
+  the first pass). This document originally argued the other way and the
+  argument still holds on its own terms: you do not blur the document behind
+  a keyboard, the field is where the sentence assembles, and softness is a
+  foreign material in an app of flat fills and hard edges. It is a taste call
+  and a phone settles it better than a paragraph does, so it ships blurred
+  and reverts to zero by changing one number
+  (`QuickReflectionView.backdropBlur`). Reduce Transparency takes the flat
+  ink wash instead, which is the version this doc first recommended. The
+  backdrop is not hit-testable either way, which makes the drawer modal:
+  Back and the swipe are the only exits.
 - **A raised drawer rises from the bottom** over the mic row and the Skip
   action, the same real estate and the same manners as the system keyboard.
   White (`Tokens.surfaceRaised`) on the warm ground, `Tokens.cardRadius` on
@@ -798,9 +805,9 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
       border at rest, `Tokens.chip` fill selected, `Tokens.onChip` ink,
       ≥44pt tall, no shadow and no blur.
 - [x] New `AttentionMirror/Reflection/GuidedDrawer.swift`: the fixed-height
-      raised drawer — grabber, back control, question, wrapping chip flow,
-      `Haptics.impact(.light)` per tap, `reduceMotion`-aware transition.
-      No scrim and no blur.
+      raised drawer — grabber, title, back control, question, wrapping chip
+      flow, `Haptics.impact(.light)` per tap, `reduceMotion`-aware transition,
+      and the blurred backdrop behind it.
 - [x] `QuickReflectionView`: add `@State private var guided: GuidedAnswers?`
       and `usedGuided`; turn `guidedPlaceholder` into a `Button` with an
       accessibility label and delete its "look-only" doc comment.
