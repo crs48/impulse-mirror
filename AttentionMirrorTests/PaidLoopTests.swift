@@ -80,7 +80,7 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 1 — buy, key, review, notification
 
     func testAPurchaseProducesAKeyAReviewAndExactlyOneNotification() async throws {
-        _ = try await session.buyProduct(identifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.monthlyProductId)
 
         // 1 — the entitlement is real, and its JWS is what the desk verifies.
         let proof = await Entitlement.currentJWS()
@@ -131,8 +131,8 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 2 — the lapse
 
     func testALapsedSubscriptionGetsNoKeyAndNoWriter() async throws {
-        _ = try await session.buyProduct(identifier: Entitlement.productId)
-        try session.expireSubscription(productIdentifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.monthlyProductId)
+        try session.expireSubscription(productIdentifier: Entitlement.monthlyProductId)
         ProvisionedKey.clear()
 
         // An expired-but-present transaction must be refused by the DESK, not
@@ -153,25 +153,34 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 0 — the local store resolves the product
 
     /// Cheap, and the first thing to look at when a purchase fails: does the
-    /// store the harness stood up actually contain the product the app asks
-    /// for? A drift between `Products.storekit`'s `productID` and
-    /// `Entitlement.productId` shows up here as an empty list, rather than three
-    /// paragraphs downstream as an opaque StoreKit error.
-    func testTheLocalStoreResolvesTheProduct() async throws {
+    /// store the harness stood up actually contain the products the app asks
+    /// for? A drift between `Products.storekit`'s `productID`s and
+    /// `Entitlement.productIds` shows up here as a short list, rather than
+    /// three paragraphs downstream as an opaque StoreKit error.
+    func testTheLocalStoreResolvesTheProducts() async throws {
         // Where the file actually is, before asking what is in it. A missing
         // resource and a misparsed one look identical from `Product.products`.
         let url = Bundle(for: Self.self).url(forResource: "Products", withExtension: "storekit")
         XCTAssertNotNil(url, "Products.storekit is not in the test bundle")
         if let url {
             let raw = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertTrue(raw.contains(Entitlement.productId),
-                          "the bundled configuration does not name the product")
+            for id in Entitlement.productIds {
+                XCTAssertTrue(raw.contains(id),
+                              "the bundled configuration does not name \(id)")
+            }
         }
-        let product = try await Entitlement.product()
-        XCTAssertEqual(product?.id, Entitlement.productId,
-                       "the local store has no such product — check "
-                       + "AttentionMirror/Testing/Products.storekit")
-        XCTAssertEqual(product?.type, .autoRenewable)
+        let products = try await Entitlement.products()
+        XCTAssertEqual(Set(products.map(\.id)), Entitlement.productIds,
+                       "the local store does not carry exactly the products the "
+                       + "app sells — check AttentionMirror/Testing/Products.storekit")
+        // Cheapest first is the paywall's display order: monthly, then yearly.
+        XCTAssertEqual(products.map(\.id),
+                       [Entitlement.monthlyProductId, Entitlement.yearlyProductId])
+        XCTAssertTrue(products.allSatisfy { $0.type == .autoRenewable })
+        // One group is what lets a subscriber SWITCH durations (a crossgrade)
+        // rather than stack two subscriptions.
+        XCTAssertEqual(Set(products.compactMap { $0.subscription?.subscriptionGroupID }).count, 1,
+                       "monthly and yearly must share one subscription group")
     }
 
     // MARK: - Pass 3 — never subscribed
@@ -188,7 +197,7 @@ final class PaidLoopTests: XCTestCase {
     // MARK: - Pass 4 — the provider revokes the key
 
     func testARevokedKeyIsDiscardedAndReProvisionedFromAFreshProof() async throws {
-        _ = try await session.buyProduct(identifier: Entitlement.productId)
+        _ = try await session.buyProduct(identifier: Entitlement.monthlyProductId)
         let proof = await Entitlement.currentJWS()
         let jws = try XCTUnwrap(proof)
         _ = try await ProvisionedKey.obtainEntitled(jws: jws)

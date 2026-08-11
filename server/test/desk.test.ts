@@ -28,7 +28,8 @@ const env: Env = {
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
   APPLE_ENVIRONMENT: "Sandbox",
   BUNDLE_ID: "app.attentionmirror.app",
-  PRODUCT_ID: "app.attentionmirror.app.pro.monthly",
+  PRODUCT_IDS: ["app.attentionmirror.app.pro.monthly",
+                "app.attentionmirror.app.pro.yearly"],
   REVIEW_MODEL: "google/gemini-3.1-flash-lite",
   REVIEW_MODEL_FALLBACKS: ["google/gemini-3.1-flash"],
   PROMPT_VERSION: "v5",
@@ -46,7 +47,7 @@ const future = NOW.getTime() + 30 * 86_400_000;
 function txn(overrides: Partial<JWSTransactionDecodedPayload> = {}) {
   return {
     originalTransactionId: "otx-1",
-    productId: env.PRODUCT_ID,
+    productId: env.PRODUCT_IDS[0],
     expiresDate: future,
     ...overrides,
   } as JWSTransactionDecodedPayload;
@@ -59,7 +60,7 @@ function makeFakes(
   const rows = new Map(
     Object.entries(seed).map(([id, v]) => [
       id,
-      { originalTransactionId: id, productId: env.PRODUCT_ID, issuedAt: NOW, updatedAt: NOW, ...v },
+      { originalTransactionId: id, productId: env.PRODUCT_IDS[0], issuedAt: NOW, updatedAt: NOW, ...v },
     ]),
   );
   const audits: { kind: string; id: string }[] = [];
@@ -237,11 +238,23 @@ describe("issueKey", () => {
     expect(f.audits).toContainEqual({ kind: "refused", id: "otx-1" });
   });
 
-  it("refuses a different product id", async () => {
+  /// Launch runbook 3b — monthly and yearly are the same service at two
+  /// durations, so the desk mints for either. The ledger keeps the id the
+  /// transaction actually carried; nothing downstream branches on it.
+  it("mints for the yearly product too, and the ledger records which", async () => {
+    const f = makeFakes();
+    const yearly = txn({ productId: env.PRODUCT_IDS[1] });
+    const res = await issueKey(deps(f, async () => yearly), "jws");
+    expect(res.ok).toBe(true);
+    expect(f.rows.get("otx-1")?.productId).toBe("app.attentionmirror.app.pro.yearly");
+    expect(f.audits).toContainEqual({ kind: "issued", id: "otx-1" });
+  });
+
+  it("refuses a product id outside the list", async () => {
     const f = makeFakes();
     const wrong = txn({ productId: "com.someone.else" });
     const res = await issueKey(deps(f, async () => wrong), "jws");
-    expect(res.ok).toBe(false);
+    expect(res).toEqual({ ok: false, reason: "not_entitled" });
     expect(f.openrouter.createKey).not.toHaveBeenCalled();
   });
 
@@ -562,6 +575,14 @@ describe("recordReceipt", () => {
       { originalTransactionId: "otx-1", week: "2026-08-09",
         outcome: "produced", errorCode: null },
     ]);
+  });
+
+  it("accepts a receipt on a yearly proof", async () => {
+    const f = paid();
+    const result = await recordReceipt(
+      deps(f, async () => txn({ productId: env.PRODUCT_IDS[1] })),
+      { jws: "signed" }, { week: "2026-08-09", outcome: "produced" });
+    expect(result).toEqual({ ok: true, originalTransactionId: "otx-1" });
   });
 
   /// The identity comes from the JWS, not from the client's say-so. A receipt

@@ -3,10 +3,12 @@
 A store that exists on this machine, so a subscription can be bought with no App
 Store, no sandbox account, and no network.
 
-**`productID` must equal the desk's `PRODUCT_ID`.** `issueKey` refuses a
-transaction for any other product, which is the check that makes a JWS for some
-other app's subscription useless here. Both are currently
-`app.attentionmirror.app.pro.monthly`.
+**Every `productID` must be in the desk's `PRODUCT_IDS`** (or its single-value
+fallback `PRODUCT_ID`). `issueKey` refuses a transaction for any other product,
+which is the check that makes a JWS for some other app's subscription useless
+here. Currently two products, one subscription group at the same level (the
+same service at two durations, so switching is a crossgrade):
+`app.attentionmirror.app.pro.monthly` and `app.attentionmirror.app.pro.yearly`.
 
 ## Where it works, and where it does not
 
