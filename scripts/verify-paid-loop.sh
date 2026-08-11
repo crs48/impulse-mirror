@@ -64,15 +64,22 @@ harness_start_desk --pilot-mode false --apple-env LocalTesting
 pass "desk healthy on :$DESK_PORT"
 
 harness_ensure_project
-harness_boot_simulator
+
+# Starts the boot and returns; the build below does not need a booted device.
+harness_start_simulator
 
 # ---------------------------------------------------------------- 1 & 2
 
 echo "▸ building the app"
 xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
-	CODE_SIGNING_ALLOWED=NO build >"$LOGS/build.log" 2>&1 \
+	CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build >"$LOGS/build.log" 2>&1 \
 	|| fail "the app did not build — see $LOGS/build.log"
+
+# ...and here is where a booted device starts to matter: the first install is in
+# run_app below.
+harness_await_simulator
+
 APP="$(find "$DERIVED/Build/Products" -name "AttentionMirror.app" -maxdepth 3 | head -1)"
 [ -n "$APP" ] || fail "no built .app found"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"

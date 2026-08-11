@@ -16,14 +16,19 @@ name: App CI
 # Paths are duplicated rather than shared with a YAML anchor: GitHub Actions does
 # not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
 # would run a 20-minute macOS job on every docs commit.
+#
+# `AttentionMirrorShare/**` and `AttentionMirrorWebExt/**` are deliberately NOT
+# here (0068). Web interception is parked (0066): project.yml embeds neither
+# target, so nothing in this workflow — or any other — compiles them, and a
+# commit to either used to spin a twelve-minute macOS job that could not
+# observe the change. RESTORING THESE TWO GLOBS IS PART OF UN-PARKING; see the
+# list in project.yml, which now names them.
 on:
   push:
     branches: [main]
     paths:
       - "AttentionMirror/**"
       - "AttentionMirrorMac/**"
-      - "AttentionMirrorShare/**"
-      - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
       - "lab/**"
@@ -34,8 +39,6 @@ on:
     paths:
       - "AttentionMirror/**"
       - "AttentionMirrorMac/**"
-      - "AttentionMirrorShare/**"
-      - "AttentionMirrorWebExt/**"
       - "HarnessWidget/**"
       - "AttentionMirrorTests/**"
       - "lab/**"
@@ -139,14 +142,36 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
+      # 0068 — the key is the package pins, NOT all of project.yml.
+      #
+      # `hashFiles` cannot hash a slice of a YAML document, and Package.resolved
+      # is not tracked (the generated .xcodeproj is gitignored), so project the
+      # pins out into a file first. This is not a refinement: project.yml is a
+      # 23 KB file edited on nearly every branch, while the pins inside it are
+      # `exactVersion` and change roughly never — so the old key missed almost
+      # every run, fell back through `restore-keys` to whatever was newest, and
+      # then spent 26s writing another ~800 MB copy. Six of them were live at
+      # once, 4.8 GB of a 5.78 GB repository cache footprint, evicting the pnpm
+      # caches the other jobs depend on.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+          cat .spm-pins
+
       # Cached separately from the build so a red test run doesn't re-download
       # Sentry's xcframeworks next time.
+      #
+      # No `restore-keys`: a prefix fallback is exactly what let the primary key
+      # miss silently for months. With a key that only moves when the packages
+      # move, any hit is an exact hit and a miss should resolve from the network
+      # and say so.
       - name: Cache SPM packages
         uses: actions/cache@v4
         with:
           path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
-          restore-keys: spm-${{ runner.os }}-
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Resolve packages
         run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
@@ -165,23 +190,82 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           echo "Using simulator $udid"
 
+      # 0068 — COMPILER_INDEX_STORE_ENABLE=NO skips index-while-building, which
+      # measured as by far the largest single win in this document: this step
+      # went from 9m24s to 4m43s. Nothing in CI consumes an index store (no
+      # Periphery, no index-import), and Xcode Cloud sets the same flag on its
+      # own build-for-testing.
+      #
+      # `-showBuildTimingSummary` is deliberately NOT here. It was, briefly, to
+      # answer 0068's Phase 4 question — and it produced nothing, because
+      # xcbeautify swallows the summary on its way through the pipe. The
+      # measurement was taken locally instead and is written up in the doc; a
+      # flag that silently emits nothing is worse than no flag, because the next
+      # person reads it as evidence the number is being watched.
       - name: Test (iOS)
         run: |
           set -o pipefail
           xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO test | xcbeautify || {
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
               echo "::error::iOS tests failed"; exit 1;
             }
 
-      # The Mac app shares ~all of AttentionMirror/ but compiles under a different
-      # module name and platform, which has broken things the iOS build could not
-      # see (0034). Build only — the test bundle is iOS.
+  # The Mac app shares ~all of AttentionMirror/ but compiles under a different
+  # module name and platform, which has broken things the iOS build could not
+  # see (0034) — and did again in 0066's review, where the Mac target's copy of
+  # DeepLinkRouter was the thing that shipped broken. Build only; the test
+  # bundle is iOS.
+  #
+  # Its own job since 0068. It is 1m13s that used to sit serialized behind a
+  # nine-minute test step for no reason: nothing in it depends on the iOS build,
+  # so as a separate job it costs the same runner minutes and no wall clock, and
+  # a Mac-only regression gets its own red box rather than hiding inside `test`.
+  # (The same argument weekly-review-e2e.yml already makes for splitting
+  # paid-loop out of e2e.)
+  build-mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $latest"
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen and xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      # RESTORE ONLY. Exactly one job in the repository writes this cache — the
+      # `test` job above — and every other reads it. The first version of 0068
+      # used the saving `actions/cache` in all four macOS jobs, and the result
+      # was immediate and visible: two 764 MB entries under the same key on the
+      # same ref from a single run, because `test` and `build-mac` raced to save
+      # identical content. Four writers of an 800 MB cache is how the 10 GB
+      # budget got eaten the first time.
+      - name: Restore SPM packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+
       - name: Build (macOS)
         run: |
           set -o pipefail
           xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
             -destination 'platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO build | xcbeautify || {
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify || {
               echo "::error::macOS build failed"; exit 1;
             }

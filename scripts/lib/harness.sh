@@ -28,7 +28,20 @@ SOCK="${TMPDIR:-/tmp}"
 LOGS="${LOGS:-${TMPDIR:-/tmp}/am-harness-logs-$$}"
 SIM_NAME="${SIM_NAME:-iPhone 17}"
 
-mkdir -p "$LOGS"
+# DerivedData is a build directory, not a log, and it must not live under $LOGS
+# (0068). It did, and weekly-review-e2e.yml uploads $LOGS wholesale — so every
+# GREEN E2E run uploaded 1.17 GB and spent three and a half macOS-runner minutes
+# doing it, twice. The logs the workflow actually wants are the five files
+# beside it.
+#
+# Overridable and deliberately NOT deleted on exit: point it at a stable path
+# (`DERIVED=~/am-dd scripts/verify-weekly-review.sh`) and the local harness
+# builds incrementally instead of from cold. Nothing removes it for you, which
+# is why cleanup does not either — `rm -rf` on a caller-supplied path is not a
+# trade this script should make.
+DERIVED="${DERIVED:-${TMPDIR:-/tmp}/am-harness-dd-$$}"
+
+mkdir -p "$LOGS" "$DERIVED"
 
 fail() { echo "  ✗ $1"; exit 1; }
 pass() { echo "  ✓ $1"; }
@@ -57,6 +70,7 @@ harness_cleanup() {
 	"$PGBIN/pg_ctl" -D "$DATA" stop -m immediate >/dev/null 2>&1 || true
 	rm -rf "$DATA"
 	echo "  logs kept at $LOGS"
+	echo "  build kept at $DERIVED"
 }
 trap harness_cleanup EXIT
 
@@ -136,9 +150,6 @@ harness_start_desk() {
 	fail "the desk never became healthy — see $LOGS/desk.log"
 }
 
-# Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
-# not necessarily have the model this was written against, and both harnesses
-# are device-agnostic. Exports SIM_UDID.
 # The Xcode project is generated (scripts/gen.sh), never committed, so a fresh
 # checkout or worktree does not have one. CI generates it as an explicit step;
 # a human running a harness directly should not have to know that.
@@ -151,7 +162,15 @@ harness_ensure_project() {
 		|| fail "project generation failed — see $LOGS/gen.log"
 }
 
-harness_boot_simulator() {
+# Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
+# not necessarily have the model this was written against, and both harnesses
+# are device-agnostic. Exports SIM_UDID.
+#
+# The boot runs in the BACKGROUND (0068): it measured 2m09s on a runner, against
+# a 4m42s build that does not depend on it, and the two used to run one after the
+# other. Choosing the UDID stays synchronous — the choice must not race with the
+# caller reading $SIM_UDID — and only the boot itself is detached.
+harness_start_simulator() {
 	echo "▸ booting the Simulator"
 	SIM_UDID="$(xcrun simctl list devices available --json | python3 -c "
 import json,sys
@@ -163,10 +182,26 @@ if not chosen:
     sys.exit('no available iPhone simulator')
 print(chosen[0]['udid'])")"
 	[ -n "$SIM_UDID" ] || fail "no available iPhone simulator"
-	xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-	xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
 	export SIM_UDID
-	DERIVED="$LOGS/dd"
+	xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 &
+	SIM_BOOT_PID=$!
+}
+
+# Called immediately before the first `simctl install`. Idempotent and cheap:
+# `bootstatus` returns at once on an already-booted device, so a caller that
+# waits twice pays nothing. Both `boot` and `bootstatus` are allowed to fail —
+# `boot` errors on an already-booted simulator, which is the normal case when a
+# previous run left one up, and the install is the real proof either way.
+harness_await_simulator() {
+	if [ -n "${SIM_BOOT_PID:-}" ]; then
+		# Every failure here is expected at least sometimes and none of them are
+		# ours: `boot` exits non-zero on an already-booted device, and a second
+		# `wait` on a reaped PID does too. Both callers run under `set -e`, so an
+		# unguarded status would abort the harness on the ordinary path.
+		wait "$SIM_BOOT_PID" 2>/dev/null || true
+		SIM_BOOT_PID=""
+	fi
+	xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
 }
 
 # What the desk's log may never contain. `eyJ` is the base64 prefix of every JWS
