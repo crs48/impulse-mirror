@@ -8,10 +8,14 @@ name: App CI
 # SwiftData model, a Sentry API that moved in 9.x, and a migration missing from the
 # drizzle journal. This workflow is the thing that would have caught them.
 #
-# It is also the only place the **packaged** build gets verified: Sentry Cocoa ships
-# its framework as binary xcframework artifacts, and some developer machines cannot
-# fetch them (see 0052's build caveat). A clean runner can, so CI is the source of
-# truth for "does it compile with the SDKs in".
+# The macOS jobs run on a SELF-HOSTED runner since 0070 — the dev Mac,
+# registered against this repo — because hosted macOS minutes bill at 10x and
+# were ~$190/month. The clean-machine role this workflow used to play ("does it
+# compile with the SDKs in, on a machine with no state" — Sentry Cocoa ships
+# binary xcframeworks some dev machines cannot fetch, see 0052) now lives in
+# clean-build.yml, weekly on macos-latest. Enrolling a replacement runner:
+# Settings > Actions > Runners > New self-hosted runner; the default labels
+# (self-hosted, macOS, ARM64) are exactly what these jobs target.
 
 # Paths are duplicated rather than shared with a YAML anchor: GitHub Actions does
 # not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
@@ -116,23 +120,21 @@ jobs:
           retention-days: 5
 
   test:
-    runs-on: macos-latest
+    # Self-hosted (0070): the dev Mac, registered as a repo runner. Warm SPM
+    # packages and warm DerivedData live on its disk, so there are no cache
+    # steps and no Xcode selection here — the machine's Xcode is the
+    # toolchain, and clean-build.yml's weekly macos-latest run is the pin
+    # against toolchain drift and the packaged-SDK truth App CI's header
+    # promises.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
 
-      # Pin to the newest installed Xcode rather than the runner image default,
-      # which lags. The app uses iOS 26 APIs behind availability guards, and a
-      # guarded call still needs the symbol to exist at compile time.
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          echo "Using $latest"
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
-
-      # Installed explicitly rather than relying on the runner image: both are
-      # sometimes present, and a missing one fails late and cryptically.
+      # Idempotent no-ops on the standing machine, kept so the job still
+      # passes on a freshly enrolled one.
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify
 
@@ -141,37 +143,6 @@ jobs:
       # them missing and the build fails confusingly.
       - name: Generate the project
         run: ./scripts/gen.sh
-
-      # 0068 — the key is the package pins, NOT all of project.yml.
-      #
-      # `hashFiles` cannot hash a slice of a YAML document, and Package.resolved
-      # is not tracked (the generated .xcodeproj is gitignored), so project the
-      # pins out into a file first. This is not a refinement: project.yml is a
-      # 23 KB file edited on nearly every branch, while the pins inside it are
-      # `exactVersion` and change roughly never — so the old key missed almost
-      # every run, fell back through `restore-keys` to whatever was newest, and
-      # then spent 26s writing another ~800 MB copy. Six of them were live at
-      # once, 4.8 GB of a 5.78 GB repository cache footprint, evicting the pnpm
-      # caches the other jobs depend on.
-      - name: Project the package pins out for the cache key
-        run: |
-          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
-          grep -q exactVersion .spm-pins \
-            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
-          cat .spm-pins
-
-      # Cached separately from the build so a red test run doesn't re-download
-      # Sentry's xcframeworks next time.
-      #
-      # No `restore-keys`: a prefix fallback is exactly what let the primary key
-      # miss silently for months. With a key that only moves when the packages
-      # move, any hit is an exact hit and a miss should resolve from the network
-      # and say so.
-      - name: Cache SPM packages
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Resolve packages
         run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
@@ -224,42 +195,20 @@ jobs:
   # (The same argument weekly-review-e2e.yml already makes for splitting
   # paid-loop out of e2e.)
   build-mac:
-    runs-on: macos-latest
+    # Self-hosted (0070), same shape as `test` above: no Xcode selection, no
+    # SPM cache — the runner's disk is the cache.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          echo "Using $latest"
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
 
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify
 
       - name: Generate the project
         run: ./scripts/gen.sh
-
-      - name: Project the package pins out for the cache key
-        run: |
-          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
-          grep -q exactVersion .spm-pins \
-            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
-
-      # RESTORE ONLY. Exactly one job in the repository writes this cache — the
-      # `test` job above — and every other reads it. The first version of 0068
-      # used the saving `actions/cache` in all four macOS jobs, and the result
-      # was immediate and visible: two 764 MB entries under the same key on the
-      # same ref from a single run, because `test` and `build-mac` raced to save
-      # identical content. Four writers of an 800 MB cache is how the 10 GB
-      # budget got eaten the first time.
-      - name: Restore SPM packages
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Build (macOS)
         run: |
