@@ -459,7 +459,7 @@ enum Legal {
 ### Legal surface (blocks submission)
 
 - [x] Add `AttentionMirror/Core/Legal.swift` with `site` / `terms` / `privacy`
-- [ ] Legal footer on `PaywallView` above the action stack
+- [x] Legal footer on `PaywallView` above the action stack
 - [ ] Add a **Subscriptions** section to `site/src/pages/terms.md`: what is
       sold, both prices, auto-renewal, cancellation, what happens to existing
       reviews
@@ -471,8 +471,8 @@ enum Legal {
 
 ### Plan management
 
-- [ ] `Entitlement.status()` returning `Product.SubscriptionInfo.Status?`
-- [ ] `EntitlementState.status`, refreshed alongside `isSubscribed`
+- [x] `Entitlement.status()` returning `Product.SubscriptionInfo.Status?`
+- [x] `EntitlementState.status`, refreshed alongside `isSubscribed`
 - [ ] `SubscriptionStatusRow` — plan, price, renewal date, state
 - [ ] `Subscription` section in `SettingsView`, between Mirrors and Privacy
 - [ ] `.manageSubscriptionsSheet` wired to Manage Subscription
@@ -480,15 +480,15 @@ enum Legal {
 - [ ] Restore reachable from Settings for every state, including `nil`
 - [ ] `.refundRequestSheet` behind a quiet Request a Refund row
 - [ ] One-device-per-week footer (D1)
-- [ ] `PaywallView` accepts a preselected product id
+- [x] `PaywallView` accepts a preselected product id
 
 ### Honest copy for the new states
 
 - [ ] `WeeklyReviewStatus.describe` learns `.inGracePeriod` and
       `.inBillingRetryPeriod`
-- [ ] Fix "Cancel any time in Settings" → name iOS Settings, or point at the
+- [x] Fix "Cancel any time in Settings" → name iOS Settings, or point at the
       manage sheet
-- [ ] Fix the stale `PaywallView` doc comment once Settings really is a door
+- [x] Fix the stale `PaywallView` doc comment once Settings really is a door
 
 ### Domain move
 
