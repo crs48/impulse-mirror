@@ -32,6 +32,17 @@ the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
 
+One caveat to "the user's own words" (0071): a reflection is **usually** their
+prose, but not always. The intercept's guided drawer composes a sentence out of
+button answers and writes it to the same field, tagged
+`InputMethod.buttons` — and `mixed` the moment they type or speak into it. The
+consequence that matters: **only `buttons` is excluded from the weekly review's
+verbatim `ownWords` quote card** (via `WeeklyDigest.quotableAnswers`, supplied
+by `RealWeekDigest` because a digest cannot see how a reflection was entered).
+Guided sentences stay in the reach log, where they belong — they are real
+reasons. Adding a new `InputMethod` case is **not** a schema change;
+`inputMethod` has always been a `String?`.
+
 Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 `manual`-surface ones — a reflection started deliberately from the mirror is
 journaling, never a reach. (The old rule "manual counts if it opened" died
