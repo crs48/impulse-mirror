@@ -493,23 +493,37 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
 ## Implementation Checklist
 
 ### Phase 1 — cadence (do first, measurable alone)
-- [ ] Add `labeled` to `pull_request.types` and `workflow_dispatch` to
+- [x] Add `labeled` to `pull_request.types` and `workflow_dispatch` to
       `weekly-review-e2e.yml`
-- [ ] Add the `run-e2e` label gate (`if:`) to both `e2e` and `paid-loop`
-- [ ] Create the `run-e2e` label in the repo
-- [ ] Note in the workflow header that PR runs are opt-in and why (this doc)
+- [x] Add the `run-e2e` label gate (`if:`) to both `e2e` and `paid-loop`
+- [x] Create the `run-e2e` label in the repo
+- [x] Note in the workflow header that PR runs are opt-in and why (this doc)
 
 ### Phase 2 — self-hosted
-- [ ] Create a non-admin `ciworker` account on the Mac; install the runner
+- [x] Create a non-admin `ciworker` account on the Mac; install the runner
       under it with labels `macOS, ARM64`; `./svc.sh install` as a LaunchAgent
+      — **installed under the existing user instead** (`~/actions-runner`,
+      LaunchAgent `actions.runner.crs48-attention-mirror.*`): creating an
+      account needs admin rights the implementing agent did not have. The
+      threat model tolerates this (solo private repo, no fork PRs, the same
+      user already runs the same code at dev time with more privilege), but
+      migrating to a `ciworker` account remains worthwhile hygiene:
+      `./svc.sh uninstall`, remove the runner in repo Settings, re-register
+      under the new account. Labels are the registration defaults
+      (`self-hosted, macOS, ARM64`), which is what the jobs target.
 - [ ] `pmset` so the machine does not sleep on AC power
-- [ ] Switch `test`, `build-mac` (app-ci.yml) and `e2e`, `paid-loop`
+- [x] Switch `test`, `build-mac` (app-ci.yml) and `e2e`, `paid-loop`
       (weekly-review-e2e.yml) to `runs-on: [self-hosted, macOS, ARM64]`
-- [ ] Remove the SPM cache/restore steps and the `Select the newest Xcode`
+- [x] Remove the SPM cache/restore steps and the `Select the newest Xcode`
       step from the self-hosted jobs (disk persistence and the machine's Xcode
       replace them); leave `brew install` lines as idempotent no-ops
-- [ ] Add the weekly `clean-build` job to `app-ci.yml` (hosted, cron +
-      `workflow_dispatch`), reusing today's full hosted `test` steps
+- [x] Add the weekly `clean-build` job to `app-ci.yml` (hosted, cron +
+      `workflow_dispatch`), reusing today's full hosted `test` steps —
+      **landed as its own `clean-build.yml` instead**: a `schedule` or
+      `workflow_dispatch` trigger on `app-ci.yml` would fire every job in the
+      file, forcing `if: github.event_name != 'schedule'` guards onto all
+      four. A separate workflow is the same intent without the guards, and it
+      also covers the clean **Mac** build, which the in-file sketch did not.
 - [ ] Keep `review-canary.yml` on `macos-latest` — verify nothing else
       references hosted macOS outside `clean-build` and the canary
 - [ ] Set the Actions spending limit to $0 in account billing settings
