@@ -250,6 +250,40 @@ final class RealWeekDigestTests: XCTestCase {
                        "no honest quote means no quote card, not a template in quote marks")
     }
 
+    /// The words go to the provider **once**.
+    ///
+    /// `quotableAnswers` is a subset of the reach log, so a `numbersOnly` that
+    /// forgot to strip it would send every quotable reflection a second time,
+    /// inside the fenced JSON block whose whole contract is that it holds
+    /// numbers. No fixture can catch that — every fixture predates the field
+    /// and encodes it as absent — so this test builds a real week instead,
+    /// which is exactly how it was missed the first time.
+    func testTheDocumentCarriesEachReflectionOnlyOnce() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        let words = "wanted to see if she replied"
+        for i in 0..<12 {
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: i == 0 ? words : nil,
+                             inputMethod: i == 0 ? InputMethod.typed.rawValue : nil))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertEqual(digest.quotable, [words], "the week has one quotable line")
+        XCTAssertNil(digest.numbersOnly.quotableAnswers,
+                     "the numbers block carries no qualitative layer")
+
+        let document = DigestDocument.render(digest)
+        XCTAssertEqual(document.components(separatedBy: words).count - 1, 1,
+                       "the reflection reaches the provider once, in the log")
+    }
+
     /// A quote has to be byte-identical to the log row it came from, or the
     /// card is quoting a string that appears nowhere in the document the model
     /// was handed.

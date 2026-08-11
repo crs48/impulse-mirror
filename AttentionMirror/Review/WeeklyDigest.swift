@@ -104,6 +104,15 @@ extension WeeklyDigest {
     var numbersOnly: WeeklyDigest {
         var copy = self
         copy.reachLog = nil
+        // `quotableAnswers` is a qualitative layer too (0071), and stripping
+        // it is not optional. It is a subset of the words already in the log,
+        // so leaving it in put every quotable reflection on the wire TWICE —
+        // inside the block whose entire contract is that it holds numbers.
+        // Fixtures cannot catch this, because every fixture predates the field
+        // and encodes it as absent; only a real week has one. The card gate
+        // and the quote picker read the digest directly and never see this
+        // copy, so nothing downstream misses it.
+        copy.quotableAnswers = nil
         return copy
     }
 }
