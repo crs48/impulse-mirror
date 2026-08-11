@@ -112,7 +112,7 @@ struct GuidedDrawer: View {
                 .onEnded { if $0.translation.height > 40 { onDismiss() } }
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("A few questions")
+        .accessibilityLabel("Quick Reflect")
     }
 
     private var grabber: some View {
@@ -131,16 +131,20 @@ struct GuidedDrawer: View {
     /// after the back control — which would shift it the moment that control's
     /// label changed length under Dynamic Type.
     ///
-    /// **Not "Quick Reflect".** That name is taken: `QuickReflectionView` is
-    /// the whole intercept, and the drawer is one of three ways to answer it,
-    /// beside the mic and the keyboard. Naming a third of the screen after the
-    /// screen would make every later conversation about this code ambiguous.
-    /// "A few questions" says what it is and, more usefully, promises it is
-    /// short — and it is the same phrase the button that opens it announces to
-    /// VoiceOver.
+    /// **"Quick Reflect"** (Ananta, 2026-08-12). This was first shipped as "A
+    /// few questions", on the reasoning that `QuickReflectionView` already
+    /// owns the word "quick" and naming a third of a screen after the whole
+    /// screen makes every later conversation about this code ambiguous. Two
+    /// things were wrong with that. It read like a customer-research survey,
+    /// which is the one register this app cannot afford at the moment someone
+    /// is reaching for Instagram at midnight. And the collision is backwards
+    /// anyway: from the user's side the mic and the keyboard are the *normal*
+    /// reflection and this is the quick one, so the name belongs here. The
+    /// type name is what is now slightly off, and a type is free to be renamed
+    /// later; copy on a screen is not free to be wrong today.
     private var header: some View {
         ZStack {
-            Text("A few questions")
+            Text("Quick Reflect")
                 .font(.amLabel)
                 .foregroundStyle(Tokens.textSecondary)
             HStack(spacing: 0) {

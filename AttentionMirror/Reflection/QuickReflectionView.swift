@@ -531,7 +531,11 @@ struct QuickReflectionView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Answer a few questions instead")
+        // Named, then explained: the label is what the drawer calls itself, so
+        // the two agree, and the hint carries what a glyph beside a mic and a
+        // keyboard conveys at a glance and a name alone does not.
+        .accessibilityLabel("Quick Reflect")
+        .accessibilityHint("Answer with buttons instead of typing or speaking")
     }
 
     /// Pinned: the hero glyph inside a fixed 104pt disc.
