@@ -460,12 +460,12 @@ enum Legal {
 
 - [x] Add `AttentionMirror/Core/Legal.swift` with `site` / `terms` / `privacy`
 - [x] Legal footer on `PaywallView` above the action stack
-- [ ] Add a **Subscriptions** section to `site/src/pages/terms.md`: what is
+- [x] Add a **Subscriptions** section to `site/src/pages/terms.md`: what is
       sold, both prices, auto-renewal, cancellation, what happens to existing
       reviews
-- [ ] Reconcile `terms.md`'s "the app sends nothing on its own" with
+- [x] Reconcile `terms.md`'s "the app sends nothing on its own" with
       `privacy.md`'s account of the weekly review
-- [ ] Remove the present-tense pilot paragraph from `privacy.md`
+- [x] Remove the present-tense pilot paragraph from `privacy.md`
 - [ ] App Store Connect: Privacy Policy URL, EULA (standard or custom), and the
       Terms link in the App Description
 
@@ -492,10 +492,10 @@ enum Legal {
 
 ### Domain move
 
-- [ ] `site/astro.config.mjs`: `site: 'https://attentionmirror.app'`, drop `base`
-- [ ] Rewrite `/attention-mirror/...` links in `terms.md`, `privacy.md`,
+- [x] `site/astro.config.mjs`: `site: 'https://attentionmirror.app'`, drop `base`
+- [x] Rewrite `/attention-mirror/...` links in `terms.md`, `privacy.md`,
       `index.astro`
-- [ ] `site/public/CNAME` with the apex domain; DNS at the registrar
+- [x] `site/public/CNAME` with the apex domain; DNS at the registrar
 - [x] `OpenRouterClient.swift:61` `HTTP-Referer` → `https://attentionmirror.app/`
 - [ ] Repo Settings → Pages → custom domain, Enforce HTTPS
 
@@ -524,7 +524,7 @@ enum Legal {
 - [ ] A second device on one subscription gets the honest failure, not a crash
 - [ ] `https://attentionmirror.app/terms` and `/privacy` serve over HTTPS with
       no `/attention-mirror/` links left
-- [ ] `scripts/verify-paid-loop.sh` and `scripts/verify-weekly-review.sh` still
+- [x] `scripts/verify-paid-loop.sh` and `scripts/verify-weekly-review.sh` still
       pass (nothing here touches the pipeline, and that should be provable)
 - [ ] `PaidLoopTests` still resolves exactly the products the app sells
 
