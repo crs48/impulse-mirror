@@ -54,6 +54,7 @@ pass "desk healthy on :$DESK_PORT"
 
 # ---------------------------------------------------------------- the app
 
+harness_ensure_project
 harness_boot_simulator
 
 echo "▸ building the app"
