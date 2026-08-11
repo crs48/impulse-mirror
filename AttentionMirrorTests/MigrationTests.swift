@@ -12,7 +12,7 @@ import SwiftData
 ///   check-in answers, sensitivity, visits) simply gone.
 /// - **V2 → V3** (0065): a 0054-era store opens under the CloudKit-legal
 ///   schema unchanged. This is the path almost every real store will take.
-/// - **V3 → V4** (0068): a 0065-era store gains its catalog keys — the frozen
+/// - **V3 → V4** (0070): a 0065-era store gains its catalog keys — the frozen
 ///   Shortcuts wire tokens — backfilled from schemes, custom targets keyless.
 /// - **The live schema stays CloudKit-legal**: a structural assertion, so the
 ///   requirements are enforced by the test suite rather than remembered.
@@ -37,9 +37,9 @@ final class MigrationTests: XCTestCase {
     // than an insert followed by an assignment. It is also nondeterministically
     // wrong, and it is what made this suite fail locally while CI stayed green.
     //
-    // Three `@Model` classes named `Target` (and three named `Reach`) are
-    // registered in this process — `SchemaV1`'s, `SchemaV2`'s, and the live
-    // ones. A relationship assigned to an object that is not yet registered with
+    // Four `@Model` classes named `Target` (and four named `Reach`) are
+    // registered in this process — `SchemaV1`'s, `SchemaV2`'s, `SchemaV3`'s,
+    // and the live ones. A relationship assigned to an object that is not yet registered with
     // a `ModelContext` is held aside and transferred on `insert`, and that
     // transfer resolves the destination entity by *name*, which is ambiguous
     // here. Measured on an iPhone 16 Pro simulator (iOS 26): seeding with the
@@ -298,7 +298,7 @@ final class MigrationTests: XCTestCase {
 
     // MARK: - V3 → V4
 
-    /// The 0068 stage on its own: a 0065-era (V3) store — one catalog target,
+    /// The 0070 stage on its own: a 0065-era (V3) store — one catalog target,
     /// one grandfathered custom target, reaches on both — opens under V4 with
     /// the catalog key backfilled from the scheme, the custom target left
     /// keyless, and every reach and word intact.
@@ -319,15 +319,23 @@ final class MigrationTests: XCTestCase {
                                          urlScheme: "customapp://", sortOrder: 1)
             ctx.insert(custom)
 
-            ctx.insert(SchemaV3.Reach(target: catalog,
-                                      at: Date(timeIntervalSince1970: 1_710_000_000),
-                                      intercepted: true,
-                                      reflection: "checking replies again",
-                                      inputMethod: "typed"))
-            ctx.insert(SchemaV3.Reach(target: custom,
-                                      at: Date(timeIntervalSince1970: 1_710_003_600),
-                                      intercepted: false))
+            // Insert before wiring, every time — see the seeding rule above.
+            let catalogReach = SchemaV3.Reach(at: Date(timeIntervalSince1970: 1_710_000_000),
+                                              intercepted: true,
+                                              reflection: "checking replies again",
+                                              inputMethod: "typed")
+            ctx.insert(catalogReach)
+            catalogReach.target = catalog
+
+            let customReach = SchemaV3.Reach(at: Date(timeIntervalSince1970: 1_710_003_600),
+                                             intercepted: false)
+            ctx.insert(customReach)
+            customReach.target = custom
             try ctx.save()
+
+            // Same fixture guard as the V1/V2 seeds, same reason.
+            XCTAssertEqual(catalog.reaches.count, 1, "fixture: reach→target links must be written")
+            XCTAssertEqual(custom.reaches.count, 1, "fixture: reach→target links must be written")
         }
 
         let ctx = try openLive(at: url)

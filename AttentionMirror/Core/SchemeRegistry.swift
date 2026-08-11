@@ -86,7 +86,7 @@ enum SchemeRegistry {
 
     struct Entry: Identifiable, Hashable {
         var id: String { key }
-        /// The frozen, write-once wire token for this app (0068): the value stored
+        /// The frozen, write-once wire token for this app (0070): the value stored
         /// inside users' Shortcuts automations (`TargetAppEntity.id`) and on
         /// `Target.catalogKey`. NEVER change one — a changed key silently breaks
         /// every automation bound to it, and nothing in the build can detect it
@@ -407,7 +407,7 @@ enum SchemeRegistry {
     // Browsing & lurking
     //   Autotrader                 tried: autotrader://
 
-    /// Entry lookup by frozen key — the wire-token half of the 0068 contract.
+    /// Entry lookup by frozen key — the wire-token half of the 0070 contract.
     static func entry(forKey key: String) -> Entry? {
         known.first { $0.key == key }
     }

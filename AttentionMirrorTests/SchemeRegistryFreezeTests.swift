@@ -1,7 +1,7 @@
 import XCTest
 @testable import AttentionMirror
 
-/// The catalog-key freeze (0068). `SchemeRegistry.Entry.key` is the value stored
+/// The catalog-key freeze (0070). `SchemeRegistry.Entry.key` is the value stored
 /// inside users' Shortcuts automations (via `TargetAppEntity.id`) and on
 /// `Target.catalogKey` — a persistent contract nothing in the build can protect.
 /// This test is the tripwire: it hardcodes every key ever shipped, so *changing or

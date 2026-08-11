@@ -393,12 +393,12 @@ enum SchemaV3: VersionedSchema {
     }
 }
 
-// MARK: - V4 — the 0068 shape (current)
+// MARK: - V4 — the 0070 shape (current)
 
 /// The live models. `AppDatabase` builds its container from this version.
 /// V3 → V4 is one addition: `Target.catalogKey`, the frozen catalog token
 /// (`SchemeRegistry.Entry.key`) that re-keys the Shortcuts contract off
-/// database UUIDs (0068). Optional, so it stays CloudKit-legal under 0065's
+/// database UUIDs (0070). Optional, so it stays CloudKit-legal under 0065's
 /// admission rules. The stage back-fills it from `urlScheme`; grandfathered
 /// custom targets stay `nil` and keep binding by UUID string.
 ///
@@ -433,7 +433,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // until a CloudKit container is attached. No data moves.
             .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
             // One added optional column, backfilled after the schema change
-            // from the registry's frozen keys (0068).
+            // from the registry's frozen keys (0070).
             .custom(fromVersion: SchemaV3.self, toVersion: SchemaV4.self,
                     willMigrate: nil,
                     didMigrate: { context in

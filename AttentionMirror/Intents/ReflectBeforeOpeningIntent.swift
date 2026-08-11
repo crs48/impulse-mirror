@@ -77,8 +77,8 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             try await presentIncompleteSetup()
             return .result()
         }
-        // 0068 — the entity's id is a wire token (catalog key, or a UUID string from a
-        // pre-0068 binding / grandfathered custom target), not the row's UUID. Map it
+        // 0070 — the entity's id is a wire token (catalog key, or a UUID string from a
+        // pre-0070 binding / grandfathered custom target), not the row's UUID. Map it
         // to the store here; a known catalog key with no row yet is created tracked on
         // this first fire. Everything below keys on the row UUID, exactly as before.
         guard let targetId = await MainActor.run(body: {
@@ -119,7 +119,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     }
 
     /// The shared repair path for "this automation can't name its app": the App field
-    /// is unset, or (0068) its stored binding resolves to nothing in this install.
+    /// is unset, or (0070) its stored binding resolves to nothing in this install.
     private func presentIncompleteSetup() async throws {
         if InterceptionPause.isPaused() { return }
         guard RetriggerGuard.shouldReflectAny() else { return }

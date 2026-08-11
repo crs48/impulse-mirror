@@ -4,7 +4,7 @@ import Foundation
 /// tab — the stable path; `shortcuts://create-automation` exists but is undocumented.
 ///
 /// Deliberately nothing else here: no `icloud.com/shortcuts` links, no
-/// `shortcuts://import-shortcut`. 0067 is the canonical "why not" — share links
+/// `shortcuts://import-shortcut`. 0069 is the canonical "why not" — share links
 /// carry shortcuts, never the personal automation that is our actual setup
 /// friction, and our action needs no distribution (App Intents self-register).
 enum ShortcutsApp {

@@ -12,9 +12,9 @@ builds — to a private implementation detail. Consequences today:
 - Every `SchemaHistory` migration is high-stakes because it must preserve
   `Target.id` values forever.
 - A shortcut or automation carrying a binding is meaningless on any other
-  install (this is what killed the pre-bound-links idea in 0067).
+  install (this is what killed the pre-bound-links idea in 0069).
 
-Decision (Ananta, 2026-08-06, in the 0067 session): re-key the entity to a
+Decision (Ananta, 2026-08-06, in the 0069 session): re-key the entity to a
 **frozen catalog token** — a stable string per `SchemeRegistry` entry,
 independent of display name (Twitter → X) *and* scheme (Threads deep-links
 via `barcelona://`). Ananta accepts rebinding existing automations; **the
@@ -78,7 +78,7 @@ The change is four moves:
   one lightweight stage. The V3 work must freeze V2 first.
 - `MigrationTests` — proves V1 → V2 against a real on-disk store; the
   pattern to extend.
-- Context docs: `0067_[_]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
+- Context docs: `0069_[_]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
   record and this design's origin), 0059 (catalog ceiling), 0054 (migration
   discipline), 0031 (entity/parameter contract lessons).
 
@@ -171,7 +171,7 @@ branch resolves on-device) or show a broken/empty App field: re-pick the app
 on the action, about a minute total. A missed one self-reports: it fires
 into the existing `SetupIncompleteView` repair screen.
 
-## Consequences (from the 0067 discussion, recorded)
+## Consequences (from the 0069 discussion, recorded)
 
 - Bindings become semantic and portable: they survive resets, reinstalls,
   and migrations, and would resolve on any install.
@@ -204,8 +204,8 @@ into the existing `SetupIncompleteView` repair screen.
 - [x] Extend `MigrationTests` with V3 → V4: on-disk V3 store with targets
       (catalog + custom) and reaches → migrates, backfills keys, keeps
       reaches and custom targets' nil key.
-- [x] 0067 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
-      0067; cross-reference notes in 0014 and 0032.
+- [x] 0069 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
+      0069; cross-reference notes in 0014 and 0032.
 - [x] CLAUDE.md: note the frozen-key contract beside the existing migration
       discipline paragraph.
 
@@ -227,7 +227,7 @@ into the existing `SetupIncompleteView` repair screen.
 
 ## References
 
-- `docs/explorations/0067_[_]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
+- `docs/explorations/0069_[_]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
   head-to-head, and the links closure this replaces.
 - 0059 (catalog ceiling), 0054 (SchemaHistory discipline), 0031
   (entity/parameter persistent-contract lessons), 0001 (original intent).
