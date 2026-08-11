@@ -550,17 +550,34 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
 
 ## Validation Checklist
 
-- [ ] A PR push touching `AttentionMirror/Review/**` without the `run-e2e`
+- [x] A PR push touching `AttentionMirror/Review/**` without the `run-e2e`
       label runs **no** E2E jobs (they show as skipped); adding the label
-      triggers them
+      triggers them — both halves observed on PR #100 (which touches the E2E
+      workflow file, a filtered path): run `31547207332` completed with both
+      jobs `skipped`; applying the label spawned run `31547447036`, which ran
+      both jobs and succeeded
 - [ ] A merge to `main` still runs both E2E jobs
-- [ ] `test`/`build-mac`/`e2e`/`paid-loop` execute on the self-hosted runner
-      (job log header names the machine, not a `GitHub Actions`-prefixed
-      hosted runner)
-- [ ] Self-hosted `test` completes in ≤3 min warm (vs 5m30s hosted)
+- [x] `test`/`build-mac`/`e2e`/`paid-loop` execute on the self-hosted runner
+      — all four ran on the enrolled dev-Mac runner on PR #100. One caveat
+      worth recording: the job-level check-runs lagged GitHub's run-level
+      conclusions by several minutes (runs concluded `success` while their
+      jobs still displayed `queued`), so trust `gh run view --json
+      status,conclusion` over the checks list right after a self-hosted run
+- [x] Self-hosted `test` completes in ≤3 min warm (vs 5m30s hosted) —
+      **1m45s on its first run** (23:37:57 → 23:39:42, worker log), with the
+      runner's workspace not even warm yet; `build-mac` behind it took 29s on
+      the DerivedData `test` had just heated. The E2E pair: 2m51s + 1m31s,
+      vs 10m08s + 6m23s hosted
 - [ ] The weekly `clean-build` run goes green on `macos-latest` with a cold
-      SPM resolve — the packaged-SDK compile is still verified on a clean image
-- [ ] The canary's Monday cron still fires and pings the dead-man's switch
+      SPM resolve — the packaged-SDK compile is still verified on a clean
+      image. **Blocked at implementation time**: the account's Actions budget
+      is already exhausted this cycle, so every hosted job fails at start
+      with "an Actions budget is preventing further use" (observed on PR
+      #100's Ubuntu bench jobs, 2–3s failures with zero steps). Dispatch
+      `clean-build.yml` once the budget resets or is raised
+- [ ] The canary's Monday cron still fires and pings the dead-man's switch —
+      same budget block applies until the cycle resets; the workflow itself
+      is untouched by this change
 - [ ] A full month's hosted usage (billing page) stays inside the included
       pool: **$0 charged**, with the spending limit at $0
 - [ ] All 360+ tests still run per App CI invocation; `MigrationTests`,
