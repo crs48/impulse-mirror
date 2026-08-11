@@ -1,0 +1,79 @@
+#!/bin/sh
+# pre-commit (0070) — run the tests for the areas this commit touches, so a
+# commit that lands is a commit that was tested. Wired up by scripts/gen.sh
+# (`git config core.hooksPath .githooks`); husky-style behavior without a root
+# package.json to hang husky off.
+#
+# Scoped by staged paths so a docs or workflow commit costs nothing:
+#   server/**                          -> vitest (seconds)
+#   lab/**                             -> the no-install conformance check,
+#                                         then vitest (seconds)
+#   app code / project.yml             -> the full iOS unit-test suite via
+#                                         xcodebuild (minutes; warm ~2-3)
+#
+# Escape hatch, for a WIP commit or a flake you did not cause:
+#   AM_SKIP_HOOK=1 git commit ...
+# CI remains the real gate either way; this exists so the default path is
+# "every commit was tested", not to replace the workflows.
+#
+# Caveat, deliberate: this tests the WORKING TREE, not the staged snapshot. A
+# partial `git add` can commit less than what was tested. The stash dance that
+# fixes this is slow and destructive around a multi-minute Swift build, and
+# the failure mode (tested more than committed) is the benign direction.
+set -u
+
+[ "${AM_SKIP_HOOK:-}" = 1 ] && exit 0
+
+staged=$(git diff --cached --name-only --diff-filter=ACMRD)
+[ -z "$staged" ] && exit 0
+
+touches() {
+	echo "$staged" | grep -q "$1"
+}
+
+fail() {
+	echo "" >&2
+	echo "pre-commit: $1" >&2
+	echo "pre-commit: fix it, or AM_SKIP_HOOK=1 git commit ... if this is not yours." >&2
+	exit 1
+}
+
+if touches '^server/'; then
+	echo "pre-commit: server/ staged — running its tests"
+	[ -d server/node_modules ] || pnpm -C server install --frozen-lockfile \
+		|| fail "pnpm install failed in server/"
+	pnpm -C server test || fail "server tests failed"
+fi
+
+if touches '^lab/'; then
+	echo "pre-commit: lab/ staged — conformance, then tests"
+	node --disable-warning=ExperimentalWarning lab/tools/conformance.ts \
+		|| fail "lab conformance failed (lab/src/core vs lab/goldens)"
+	[ -d lab/node_modules ] || pnpm -C lab install --frozen-lockfile \
+		|| fail "pnpm install failed in lab/"
+	pnpm -C lab test || fail "lab tests failed"
+fi
+
+if touches '^AttentionMirror/\|^AttentionMirrorMac/\|^AttentionMirrorTests/\|^HarnessWidget/\|^project\.yml$\|^Signing\.xcconfig$'; then
+	echo "pre-commit: app code staged — running the iOS test suite (warm ~2-3 min)"
+	[ -d AttentionMirror.xcodeproj ] || ./scripts/gen.sh || fail "gen.sh failed"
+	udid=$(xcrun simctl list devices available --json \
+		| python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))") \
+		|| fail "no available iPhone simulator"
+	log=$(mktemp -t am-precommit)
+	if command -v xcbeautify >/dev/null 2>&1; then
+		set -o pipefail 2>/dev/null || true
+		xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+			-destination "id=$udid" \
+			CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test \
+			2>"$log" | xcbeautify --quiet || { tail -40 "$log" >&2; fail "iOS tests failed"; }
+	else
+		xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+			-destination "id=$udid" \
+			CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test \
+			>"$log" 2>&1 || { tail -60 "$log" >&2; fail "iOS tests failed"; }
+	fi
+	rm -f "$log"
+fi
+
+exit 0

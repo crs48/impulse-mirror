@@ -530,6 +530,14 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
 - [x] Update `CLAUDE.md`'s build-coverage caveat: CI now runs on a warm
       self-hosted machine; the weekly `clean-build` is the clean-machine truth
 
+### Addendum (requested at implementation time)
+- [x] Committed pre-commit hook that runs the tests for the areas a commit
+      touches (`.githooks/pre-commit`, wired by `scripts/gen.sh` via
+      `core.hooksPath`), so every commit is tested locally before it exists —
+      husky-style behavior, but as a plain committed hook because the repo
+      deliberately has no root `package.json` for husky to hang off.
+      `AM_SKIP_HOOK=1` is the escape hatch; CI stays the real gate.
+
 ### Deliberately not doing
 - [ ] ~~Eliminate CI / pre-push hooks only~~ — re-creates the pre-0051 world
 - [ ] ~~Make the repo public for free minutes~~ — a product decision, not a CI one

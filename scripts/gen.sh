@@ -14,6 +14,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+# Wire up the committed hooks (0070): pre-commit runs the tests for whatever
+# areas a commit touches. Done here because gen.sh is the one script every
+# developer must run before building, so the hooks self-install with no extra
+# setup step. Harmless outside a work tree (CI checkouts included).
+git config core.hooksPath .githooks 2>/dev/null || true
+
 # resolve KEY — echo "<file>|<value>": the effective value of an xcconfig key
 # and which file it came from. A key set in the git-ignored local override wins
 # over the committed default (mirrors xcconfig "last assignment wins", since
