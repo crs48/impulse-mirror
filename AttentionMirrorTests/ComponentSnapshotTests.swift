@@ -286,6 +286,51 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - The intercept mic and its meter (0068)
+
+    /// The disc in each of its three states. It reads no level of its own —
+    /// the meter beside it carries all of that — so these need nothing pinned.
+    func testHeroMicAtRest() throws {
+        try snapshot("hold-mic-rest", width: 200) {
+            HoldToSpeakMic().padding(30)
+        }
+    }
+
+    func testHeroMicHolding() throws {
+        try snapshot("hold-mic-holding", width: 200) {
+            HoldToSpeakMic(phase: .holding).padding(30)
+        }
+    }
+
+    /// Hands free lives on the same disc: a stop button, rather than the
+    /// waveform and pair of discs this used to swap the screen out for.
+    func testHeroMicHandsFree() throws {
+        try snapshot("hold-mic-hands-free", width: 200) {
+            HoldToSpeakMic(phase: .handsFree).padding(30)
+        }
+    }
+
+    /// The accessory mic is the same component at 44pt, with the compose bar's
+    /// own send glyph rather than the default.
+    func testSmallMicHolding() throws {
+        try snapshot("hold-mic-small-holding", width: 140) {
+            HoldToSpeakMic(diameter: 44, glyphSize: 18, phase: .holding,
+                           heldGlyph: "arrow.up")
+                .padding(30)
+        }
+    }
+
+    /// The meter, at the level the goldens pin. Its shape is the whole point —
+    /// a pyramid that keeps a circle at each end however loud it gets — so a
+    /// golden that loses the taper or the round ends is a real regression.
+    func testRecordingMeter() throws {
+        try snapshot("recording-meter", width: 200) {
+            RecordingTrace(color: Tokens.textPrimary, active: false, levelOverride: 0.62)
+                .padding(20)
+        }
+    }
+
+
     // MARK: - Dynamic Type (0060 phase 0 moved the intercept onto text styles)
 
     /// The intercept's headline and actions at the largest non-accessibility
