@@ -556,7 +556,9 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
       workflow file, a filtered path): run `31547207332` completed with both
       jobs `skipped`; applying the label spawned run `31547447036`, which ran
       both jobs and succeeded
-- [ ] A merge to `main` still runs both E2E jobs
+- [x] A merge to `main` still runs both E2E jobs — the merge of PR #100
+      itself: push run `31547838387`, both jobs on the self-hosted runner,
+      conclusion `success`, no label involved
 - [x] `test`/`build-mac`/`e2e`/`paid-loop` execute on the self-hosted runner
       — all four ran on the enrolled dev-Mac runner on PR #100. One caveat
       worth recording: the job-level check-runs lagged GitHub's run-level
@@ -580,8 +582,11 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
       is untouched by this change
 - [ ] A full month's hosted usage (billing page) stays inside the included
       pool: **$0 charged**, with the spending limit at $0
-- [ ] All 360+ tests still run per App CI invocation; `MigrationTests`,
-      `WebContractTests`, `WebTrackingTests` still appear in the log
+- [x] All 360+ tests still run per App CI invocation; `MigrationTests`,
+      `WebContractTests`, `WebTrackingTests` still appear in the log —
+      `Executed 376 tests, with 6 tests skipped and 0 failures` in 8.9s
+      (job `93962152807`; the suite that took 38s on the hosted runner), all
+      three named suites present
 - [ ] `gh run list` a week after Phase 2 shows hosted macOS jobs only for
       `clean-build` and `review-canary`
 
