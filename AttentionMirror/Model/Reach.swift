@@ -104,6 +104,25 @@ enum InputMethod: String, CaseIterable {
     /// `mixed` — they made it theirs, and a `mixed` reflection IS quotable.
     case buttons
     case mixed              // more than one of the above contributed
+
+    /// Which of the four a reflection is, from what actually contributed to
+    /// it (0071). A static function rather than a switch inside the intercept
+    /// so the truth table is testable without standing up a view — it has four
+    /// cases and one of them (`buttons`) decides whether the weekly review may
+    /// quote the words, which is too much to leave un-pinned.
+    ///
+    /// Keyboard-only is the default for the "nothing contributed" row: an
+    /// empty reflection never reaches storage, so that row is unreachable, and
+    /// `typed` is the honest answer for a field someone opened and left alone.
+    static func resolve(voice: Bool, keyboard: Bool, guided: Bool) -> InputMethod {
+        switch (voice, keyboard, guided) {
+        case (false, false, true):  return .buttons
+        case (true, false, false):  return .spoken
+        case (false, true, false):  return .typed
+        case (false, false, false): return .typed
+        default:                    return .mixed
+        }
+    }
 }
 
 extension Reach {

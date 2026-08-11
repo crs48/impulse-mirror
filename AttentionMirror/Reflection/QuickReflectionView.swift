@@ -125,13 +125,7 @@ struct QuickReflectionView: View {
     /// theirs, and that is the difference the weekly review's quote card
     /// reads (0071).
     private var inputMethod: String {
-        switch (usedVoice, usedKeyboard, usedGuided) {
-        case (false, false, true): return InputMethod.buttons.rawValue
-        case (true, false, false): return InputMethod.spoken.rawValue
-        case (false, true, false): return InputMethod.typed.rawValue
-        case (false, false, false): return InputMethod.typed.rawValue   // keyboard-only, unedited
-        default:                    return InputMethod.mixed.rawValue
-        }
+        InputMethod.resolve(voice: usedVoice, keyboard: usedKeyboard, guided: usedGuided).rawValue
     }
 
     var body: some View {

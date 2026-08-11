@@ -827,48 +827,48 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
 - [x] `ReflectionsExport`: update the `inputMethod` field comment to include
       `"buttons"`; leave `schemaVersion` at 5 unless the open question above
       resolves the other way.
-- [ ] Confirm the Mac target compiles (`AttentionMirrorMac` builds all of
+- [x] Confirm the Mac target compiles (`AttentionMirrorMac` builds all of
       `AttentionMirror/`), including the chip's pointer behaviour or its
       explicit absence.
 
 ## Validation Checklist
 
-- [ ] `GuidedReflectionTests`: `sentence()` for every option combination of
+- [x] `GuidedReflectionTests`: `sentence()` for every option combination of
       the standard script, including the app-name substitution.
-- [ ] `GuidedReflectionTests`: an unanswered flow returns `nil`, not `""`, so
+- [x] `GuidedReflectionTests`: an unanswered flow returns `nil`, not `""`, so
       no empty reflection reaches the store (matching the
       `JournalsListView` / `MirrorView.recentWords` / export filters, which
       all exclude `""`).
-- [ ] `GuidedReflectionTests`: a partial flow (Q1 only, Q1+Q3, "Something
+- [x] `GuidedReflectionTests`: a partial flow (Q1 only, Q1+Q3, "Something
       else" chosen for Q2) produces a grammatical sentence with the missing
       clause simply absent.
-- [ ] `GuidedReflectionTests`: no clause in any script contains `" | "`, a
+- [x] `GuidedReflectionTests`: no clause in any script contains `" | "`, a
       newline, or `ReviewLint.emDash`.
-- [ ] `GuidedReflectionTests`: every composable sentence passes
+- [x] `GuidedReflectionTests`: every composable sentence passes
       `ReviewLint.bannedPhrases` and `ReviewLint.shameVocabulary`, so a guided
       reflection can never be the thing that fails a week's lint.
-- [ ] `GuidedReflectionTests`: `sentence()` after a Back drops exactly the
+- [x] `GuidedReflectionTests`: `sentence()` after a Back drops exactly the
       last clause, so the field can never keep an answer the user withdrew.
-- [ ] A test that a `Reach` saved from the guided flow has
+- [x] A test that a `Reach` saved from the guided flow has
       `inputKind == .buttons`, and that the same reach after typing into it
       has `inputKind == .mixed`.
-- [ ] `RealWeekDigestTests`: a week of guided reaches still produces reach-log
+- [x] `RealWeekDigestTests`: a week of guided reaches still produces reach-log
       rows carrying the sentences, and `quotableAnswers` excludes exactly
       those rows.
-- [ ] `ReviewTests` / `CardDeckTests`: a week whose *only* reflections are
+- [x] `ReviewTests` / `CardDeckTests`: a week whose *only* reflections are
       guided composes **no** `ownWords` card, rather than quoting a template.
-- [ ] `DigestFixtureConsistencyTests` and `DocumentGoldenTests` still pass
+- [x] `DigestFixtureConsistencyTests` and `DocumentGoldenTests` still pass
       unchanged, proving `quotableAnswers` decodes as nil from every stored
       fixture and changes nothing for pre-0071 weeks.
-- [ ] `MigrationTests` unchanged and green, confirming the enum case was not a
+- [x] `MigrationTests` unchanged and green, confirming the enum case was not a
       schema change.
-- [ ] `ComponentSnapshotTests`: goldens for `Chip` (rest and selected) and for
+- [x] `ComponentSnapshotTests`: goldens for `Chip` (rest and selected) and for
       one `GuidedDrawer` step, in **both** appearances, recorded on the
       pinned runtime.
 - [ ] VoiceOver: the `text.bubble` button announces a real label; each chip
       announces its label and its selected state; the back control is
       reachable.
-- [ ] Dynamic Type at the largest accessibility size: the five-chip question
+- [x] Dynamic Type at the largest accessibility size: the five-chip question
       fits the fixed drawer height on the smallest supported phone, or the
       drawer scrolls its chips rather than clipping them.
 - [ ] Device pass (Ananta): open the drawer, answer all three, watch the

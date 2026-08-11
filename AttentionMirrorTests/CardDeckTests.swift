@@ -33,8 +33,11 @@ final class CardDeckTests: XCTestCase {
                            (digest.apps.first?.reaches ?? 0) >= CardComposer.topAppFloor, name)
             XCTAssertEqual(kinds.contains(.clock),
                            CardComposer.dominantHour(digest.hourHistogram) != nil, name)
+            // `quotable`, not `loggedAnswers` (0071): the gate is whether the
+            // week has a line the card may quote verbatim, which is not the
+            // same question as whether it has answers.
             XCTAssertEqual(kinds.contains(.ownWords),
-                           !digest.loggedAnswers.isEmpty, name)
+                           !digest.quotable.isEmpty, name)
         }
     }
 

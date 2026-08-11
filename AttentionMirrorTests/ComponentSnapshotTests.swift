@@ -94,6 +94,31 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// Both chip states side by side (0071). The pair is the point: the
+    /// selected one is a sand fill with its outline *gone*, because an outline
+    /// around a filled capsule reads as a second edge on one object.
+    func testChipStates() throws {
+        try snapshot("chip-states", width: 390) {
+            HStack(spacing: 10) {
+                Chip("Killing time") {}
+                Chip("Relaxing", isSelected: true) {}
+            }
+            .padding(Tokens.gutter)
+        }
+    }
+
+    /// The drawer at its widest question — five options over three rows, which
+    /// is what its fixed height is sized for. Golden because the flow layout
+    /// is hand-rolled and a wrap that changes is a wrap nobody would notice.
+    func testGuidedDrawer() throws {
+        var answers = GuidedAnswers()
+        answers.choose(1)   // past question one, so Back is live
+        return try snapshot("guided-drawer", width: 390, height: 360) {
+            GuidedDrawer(appName: "Twitter", answers: answers,
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
     // MARK: - The home screen's states (0060)
 
     private static let homeRows: [HomeScroll.Row] = [
@@ -342,6 +367,21 @@ final class ComponentSnapshotTests: XCTestCase {
                 SecondaryAction("See your Reddit mirror") {}
                 PrimaryAction("Open Reddit") {}
             }
+        }
+    }
+
+    /// The drawer's fixed height is the one number in this feature that can
+    /// swallow a chip, and the largest accessibility sizes are where it would.
+    /// `@ScaledMetric` grows the drawer with the type, and past the point where
+    /// even that is enough the chips scroll rather than clip — this golden is
+    /// what shows which of the two is happening.
+    func testGuidedDrawerAtAccessibilityMedium() throws {
+        var answers = GuidedAnswers()
+        answers.choose(1)
+        return try snapshot("guided-drawer-a11y", width: 390, height: 560,
+                            type: .accessibility1) {
+            GuidedDrawer(appName: "Twitter", answers: answers,
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
         }
     }
 

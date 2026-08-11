@@ -43,7 +43,11 @@ struct GuidedDrawer: View {
     /// three rows) plus its furniture. Scaled so the whole drawer grows with
     /// Dynamic Type rather than clipping at the large accessibility sizes;
     /// past the point where even that is not enough, the chips scroll.
-    @ScaledMetric(relativeTo: .body) private var drawerHeight: CGFloat = 296
+    /// 10 top + 21 grabber + 48 back + 36 question + 152 chips (three 44pt
+    /// rows, two 10pt gaps) + 34 home indicator, and a little slack. Pinned
+    /// by the `guided-drawer` golden, which was how the first number was
+    /// caught cutting the fifth chip in half.
+    @ScaledMetric(relativeTo: .body) private var drawerHeight: CGFloat = 320
 
     private static let chipSpacing: CGFloat = 10
 

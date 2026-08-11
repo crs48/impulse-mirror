@@ -184,4 +184,93 @@ final class RealWeekDigestTests: XCTestCase {
         XCTAssertNil(try RealWeekDigest.build(ctx: ctx, now: now),
                      "nothing the writer is allowed to see means no digest at all")
     }
+
+    /// A guided reflection is a real reason and belongs in the log the writer
+    /// reads (0071). What it is not is prose the user wrote, so it stays out
+    /// of the set the `ownWords` card may put in quotation marks — otherwise
+    /// the review quotes the app back at the person who tapped three chips.
+    func testGuidedSentencesStayInTheLogAndOutOfTheQuotes() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        let composed = "I opened Instagram without meaning to. Right now I am killing time."
+        let theirOwn = "wanted to see if she replied"
+        let edited = "I opened Instagram on purpose. Also I have been avoiding my inbox."
+
+        for i in 0..<12 {
+            let words: String?
+            let method: String?
+            switch i {
+            case 0:  words = composed; method = InputMethod.buttons.rawValue
+            case 1:  words = theirOwn; method = InputMethod.typed.rawValue
+            case 2:  words = edited;   method = InputMethod.mixed.rawValue
+            default: words = nil;      method = nil
+            }
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: words, inputMethod: method))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertTrue(digest.loggedAnswers.contains(composed),
+                      "the writer still gets to read why they reached")
+        XCTAssertFalse(digest.quotable.contains(composed),
+                       "a sentence the app composed is not the user's own words")
+        XCTAssertTrue(digest.quotable.contains(theirOwn))
+        XCTAssertTrue(digest.quotable.contains(edited),
+                      "once they edit it, it is theirs and it is quotable")
+    }
+
+    /// The whole reason `quotableAnswers` had to be supplied by this type
+    /// rather than derived: a digest reads its answers back out of rendered
+    /// log rows and has never known how a reflection was entered.
+    func testAGuidedOnlyWeekHasALogAndNothingToQuote() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        for i in 0..<12 {
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: "I opened Instagram on purpose.",
+                             inputMethod: InputMethod.buttons.rawValue))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertEqual(digest.loggedAnswers.count, 12)
+        XCTAssertTrue(digest.quotable.isEmpty)
+        XCTAssertFalse(CardComposer.manifest(for: digest).contains { $0.kind == .ownWords },
+                       "no honest quote means no quote card, not a template in quote marks")
+    }
+
+    /// A quote has to be byte-identical to the log row it came from, or the
+    /// card is quoting a string that appears nowhere in the document the model
+    /// was handed.
+    func testAQuoteMatchesItsLogRowExactly() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let target = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        ctx.insert(target)
+
+        let messy = "bored  | again\nand the room went quiet"
+        for i in 0..<12 {
+            ctx.insert(Reach(target: target,
+                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: i == 0 ? messy : nil,
+                             inputMethod: i == 0 ? InputMethod.typed.rawValue : nil))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertEqual(digest.quotable, digest.loggedAnswers,
+                       "one normalisation, used by both")
+    }
 }
