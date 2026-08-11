@@ -58,7 +58,7 @@ struct OpenRouterClient {
     private var headers: [String: String] {
         ["Authorization": "Bearer \(apiKey)",
          "Content-Type": "application/json",
-         "HTTP-Referer": "https://crs48.github.io/attention-mirror/",
+         "HTTP-Referer": Legal.site.absoluteString,
          "X-Title": "Attention Mirror"]
     }
 

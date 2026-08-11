@@ -32,8 +32,29 @@ enum WeeklyReviewStatus {
                          // says before StoreKit has answered — the two nils
                          // want the same behaviour, so collapsing them costs
                          // nothing.
-                         isSubscribed: Bool? = nil) -> String {
+                         isSubscribed: Bool? = nil,
+                         // Same convention as `isSubscribed` (0069): nil means
+                         // "ask the shared state". Tests pin it; the app lets
+                         // it fall through to whatever StoreKit last said.
+                         phase: SubscriptionSnapshot.Phase? = nil) -> String {
         let subscribed = isSubscribed ?? EntitlementState.shared.isSubscribed
+        let phase = phase ?? EntitlementState.shared.snapshot?.phase
+
+        // 0069 — the two billing states, ahead of everything: a declined card
+        // is the one problem the subscriber can fix in thirty seconds, and
+        // before this the app either said nothing (grace) or invited a paying
+        // subscriber to subscribe (billing retry — the entitlement is gone, so
+        // the `subscribed == false` branch below would catch it and say
+        // exactly the wrong thing).
+        if phase == .billingRetry {
+            return "Your subscription's payment didn't go through, so weekly "
+                + "reviews are paused. Updating your payment method in the App "
+                + "Store brings them back — no need to subscribe again."
+        }
+        let gracePrefix = phase == .gracePeriod
+            ? "Your payment didn't go through — reviews keep working while "
+                + "Apple retries, but check your payment method in the App Store. "
+            : ""
         // 0061 — the fifth case, and the only one that is not about a failure.
         // Before it, a non-subscriber read "hasn't been written yet — it will be
         // the next time you open the app", which is both untrue and unactionable:
@@ -49,6 +70,17 @@ enum WeeklyReviewStatus {
                 + "Everything else — tracking, reflecting, your mirrors and your "
                 + "journal — stays free and stays on this device."
         }
+        return gracePrefix + pipelineStatus(now: now, store: store,
+                                            ledger: ledger, outbox: outbox)
+    }
+
+    /// The pipeline's own answer, split out (0069) so the grace-period warning
+    /// can precede every branch of it without touching any.
+    @MainActor
+    private static func pipelineStatus(now: Date,
+                                       store: ReviewStore,
+                                       ledger: FailureLog,
+                                       outbox: ReviewOutbox) -> String {
         guard let close = WeeklyReviewCoordinator.lastClose(now: now) else {
             return "No week has closed yet."
         }

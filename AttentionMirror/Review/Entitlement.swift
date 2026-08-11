@@ -112,6 +112,145 @@ enum Entitlement {
             }
         }
     }
+
+    /// Restore (0069). `AppStore.sync()` is the only thing that belongs behind
+    /// a Restore button in StoreKit 2 — `currentEntitlements` already reflects
+    /// a subscription on a new device without it. It exists because Apple
+    /// requires the button (3.1.1), and because it is the escape hatch when a
+    /// receipt genuinely needs refreshing.
+    ///
+    /// Lives here rather than in the paywall because the paywall stopped being
+    /// the only door: Settings offers Restore in every entitlement state,
+    /// including the `nil` where StoreKit has not answered yet — which is
+    /// precisely the state where a returning subscriber needs it most.
+    /// Returns whether a subscription was found; the caller owns the copy.
+    static func restore() async -> Bool {
+        try? await AppStore.sync()
+        guard let jws = await currentJWS() else { return false }
+        // Provision in the same breath, exactly like a fresh purchase:
+        // somebody who just restored should not wait until Sunday to learn
+        // whether it worked.
+        _ = try? await ProvisionedKey.obtainEntitled(jws: jws)
+        return true
+    }
+
+    /// The full picture, for screens that talk to a person (0069).
+    ///
+    /// Deliberately a plain struct rather than `Product.SubscriptionInfo.Status`
+    /// passed around: views stay free of StoreKit types, and the copy that
+    /// depends on a phase (`WeeklyReviewStatus`, the Settings section) becomes
+    /// testable, because a `SubscriptionSnapshot` can be constructed in a test
+    /// and a `Status` cannot.
+    ///
+    /// **Not a minting input.** `currentJWS()` remains the only thing
+    /// provisioning consults; a snapshot is for sentences, never for keys.
+    static func snapshot() async -> SubscriptionSnapshot? {
+        guard let products = try? await products(), !products.isEmpty,
+              let statuses = try? await products.first?.subscription?.status,
+              !statuses.isEmpty
+        else { return nil }
+        // One subscription group, so any product's `subscription` answers for
+        // the group — the statuses cover both plans, and Family Sharing can
+        // put several rows here. Map each, then keep the most alive.
+        let candidates = statuses.compactMap { status -> SubscriptionSnapshot? in
+            guard case .verified(let renewal) = status.renewalInfo,
+                  case .verified(let txn) = status.transaction,
+                  productIds.contains(txn.productID)
+            else { return nil }
+            let product = products.first { $0.id == txn.productID }
+            let phase: SubscriptionSnapshot.Phase
+            let until: Date?
+            switch status.state {
+            case .subscribed:
+                phase = renewal.willAutoRenew ? .subscribed : .cancelled
+                until = renewal.willAutoRenew
+                    ? (renewal.renewalDate ?? txn.expirationDate)
+                    : txn.expirationDate
+            case .inGracePeriod:
+                phase = .gracePeriod
+                until = renewal.gracePeriodExpirationDate ?? txn.expirationDate
+            case .inBillingRetryPeriod:
+                phase = .billingRetry
+                until = nil
+            case .revoked:
+                phase = .revoked
+                until = nil
+            default: // .expired, and anything Apple adds later
+                phase = .expired
+                until = txn.expirationDate
+            }
+            return SubscriptionSnapshot(
+                phase: phase,
+                productId: txn.productID,
+                planName: txn.productID == yearlyProductId ? "Yearly" : "Monthly",
+                price: product?.displayPrice,
+                until: until,
+                transactionId: txn.id)
+        }
+        return SubscriptionSnapshot.pick(candidates)
+    }
+}
+
+/// What a screen can truthfully say about the subscription (0069).
+///
+/// `EntitlementState.isSubscribed` answers "may this install generate?", which
+/// is one bit. This answers everything else a person asks about money: which
+/// plan, what it costs, when it renews or ends, and whether a declined card is
+/// currently eating into a grace period — the one state where the app has
+/// something useful to say and previously said nothing.
+struct SubscriptionSnapshot: Equatable {
+    enum Phase: Equatable {
+        /// Paid, auto-renew on. `until` is the next renewal.
+        case subscribed
+        /// Still entitled, auto-renew off. `until` is when reviews stop.
+        case cancelled
+        /// A charge failed and Apple is retrying; still entitled until
+        /// `until`. Fixable by the subscriber in thirty seconds — if told.
+        case gracePeriod
+        /// A charge failed and the entitlement is already gone; Apple is
+        /// still retrying, so it may come back without a repurchase.
+        case billingRetry
+        case expired
+        case revoked
+    }
+
+    var phase: Phase
+    var productId: String
+    /// "Monthly" / "Yearly" — the duration, because both products share the
+    /// display name "Attention Mirror Pro".
+    var planName: String
+    /// Localized, from the store — or nil when the catalog did not resolve.
+    var price: String?
+    /// The date the phase points at: renewal, end of service, or end of grace.
+    var until: Date?
+    /// Apple's transaction id, for `refundRequestSheet`.
+    var transactionId: UInt64?
+
+    /// Still entitled to a weekly review right now?
+    var isEntitled: Bool {
+        switch phase {
+        case .subscribed, .cancelled, .gracePeriod: true
+        case .billingRetry, .expired, .revoked: false
+        }
+    }
+
+    /// The most-alive candidate wins. Family Sharing (or a crossgrade caught
+    /// mid-flight) can produce several status rows for one group; the one that
+    /// still entitles is the one worth describing.
+    static func pick(_ candidates: [SubscriptionSnapshot]) -> SubscriptionSnapshot? {
+        candidates.min { rank($0.phase) < rank($1.phase) }
+    }
+
+    private static func rank(_ phase: Phase) -> Int {
+        switch phase {
+        case .subscribed: 0
+        case .gracePeriod: 1
+        case .cancelled: 2
+        case .billingRetry: 3
+        case .expired: 4
+        case .revoked: 5
+        }
+    }
 }
 
 /// The entitlement, readable synchronously by a view.
@@ -131,7 +270,14 @@ final class EntitlementState {
     /// at a subscriber on every launch.
     private(set) var isSubscribed: Bool?
 
+    /// The full picture (0069) — plan, price, renewal date, phase. Nil until
+    /// the first refresh, and nil whenever the store has nothing to say (no
+    /// catalog in an unconfigured Simulator, never subscribed). Same caveat as
+    /// `isSubscribed`: a cache for sentences, never a source of truth for keys.
+    private(set) var snapshot: SubscriptionSnapshot?
+
     func refresh() async {
         isSubscribed = await Entitlement.isSubscribed()
+        snapshot = await Entitlement.snapshot()
     }
 }
