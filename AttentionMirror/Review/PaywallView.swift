@@ -24,7 +24,12 @@ import StoreKit
 struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entitlement = EntitlementState.shared
-    @State private var priceLabel: String?
+    /// Cheapest first — monthly, then yearly (`Entitlement.products()`).
+    /// Empty until the store answers, or when it has nothing to say.
+    @State private var products: [Product] = []
+    /// The chosen plan's product id. An id rather than the `Product` itself so
+    /// selection survives the products reloading.
+    @State private var selectedId: String?
     @State private var busy = false
     /// Copy for the last failure. Never the underlying error — StoreKit's
     /// messages name products and accounts, and none of that helps here.
@@ -61,6 +66,21 @@ struct PaywallView: View {
                                          + "in between.")
                     }
 
+                    // Both durations, the reader's pick. The same service
+                    // either way — one subscription group, so a subscriber can
+                    // switch later and Apple treats it as a crossgrade.
+                    if !products.isEmpty {
+                        VStack(spacing: Tokens.Space.s) {
+                            ForEach(products, id: \.id) { product in
+                                PlanOption(name: planName(product),
+                                           priceLine: priceLine(product),
+                                           isSelected: product.id == selectedProduct?.id) {
+                                    selectedId = product.id
+                                }
+                            }
+                        }
+                    }
+
                     Text("Cancel any time in Settings. A cancelled subscription "
                          + "stops writing new reviews; the ones you have stay on "
                          + "your device.")
@@ -87,10 +107,11 @@ struct PaywallView: View {
         }
         .background(Tokens.surface)
         .task {
-            // The real price, in the reader's own currency, or nothing. A
+            // Real prices, in the reader's own currency, or nothing. A
             // hardcoded "$2.99" is wrong in most of the world and forbidden in
             // some of it.
-            priceLabel = (try? await Entitlement.product())??.displayPrice
+            products = (try? await Entitlement.products()) ?? []
+            if selectedId == nil { selectedId = products.first?.id }
             await entitlement.refresh()
         }
         .onChange(of: entitlement.isSubscribed) { _, subscribed in
@@ -98,9 +119,37 @@ struct PaywallView: View {
         }
     }
 
+    private var selectedProduct: Product? {
+        products.first { $0.id == selectedId } ?? products.first
+    }
+
     private var buyTitle: String {
         if busy { return "One Moment…" }
-        return priceLabel.map { "Subscribe — \($0) a Month" } ?? "Subscribe"
+        guard let product = selectedProduct else { return "Subscribe" }
+        return "Subscribe — \(product.displayPrice)\(periodSuffix(product))"
+    }
+
+    /// "Monthly" / "Yearly", from the period rather than the display name —
+    /// both products share the display name "Attention Mirror Pro", because
+    /// that is the name of the thing being bought, not of the duration.
+    private func planName(_ product: Product) -> String {
+        switch product.subscription?.subscriptionPeriod.unit {
+        case .month: return "Monthly"
+        case .year: return "Yearly"
+        default: return product.displayName
+        }
+    }
+
+    private func priceLine(_ product: Product) -> String {
+        product.displayPrice + periodSuffix(product).lowercased()
+    }
+
+    private func periodSuffix(_ product: Product) -> String {
+        switch product.subscription?.subscriptionPeriod.unit {
+        case .month: return " a Month"
+        case .year: return " a Year"
+        default: return ""
+        }
     }
 
     private func buy() async {
@@ -108,11 +157,22 @@ struct PaywallView: View {
         busy = true
         problem = nil
         defer { busy = false }
+        // Nothing to sell means the store never answered — an unconfigured
+        // App Store Connect, or no network. Retrying the fetch here beats a
+        // button that silently does nothing.
+        if products.isEmpty {
+            products = (try? await Entitlement.products()) ?? []
+            if selectedId == nil { selectedId = products.first?.id }
+        }
+        guard let product = selectedProduct else {
+            problem = "The App Store didn't answer. Try again in a moment."
+            return
+        }
         do {
             // The JWS comes back on success, so the key is provisioned in the
             // same breath as the purchase. Somebody who just paid should not
             // have to wait for Sunday to learn whether it worked.
-            if let jws = try await Entitlement.purchase() {
+            if let jws = try await Entitlement.purchase(product) {
                 _ = try? await ProvisionedKey.obtainEntitled(jws: jws)
             }
         } catch {
@@ -138,6 +198,47 @@ struct PaywallView: View {
         } else {
             problem = "We couldn't find a subscription on this Apple Account."
         }
+    }
+}
+
+/// One selectable plan. A raised card with a check disc, not a system picker:
+/// the choice should read at a glance on the same surface language as the rest
+/// of the screen, and there are only ever two of these.
+private struct PlanOption: View {
+    let name: String
+    let priceLine: String
+    let isSelected: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: Tokens.Space.m) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textPrimary)
+                    Text(priceLine)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.body)
+                    .foregroundStyle(isSelected ? Tokens.textPrimary : Tokens.textTertiary)
+            }
+            .padding(Tokens.Space.m)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.bannerRadius)
+                    .fill(Tokens.surfaceRaised)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.bannerRadius)
+                    .strokeBorder(isSelected ? Tokens.textPrimary : Tokens.divider,
+                                  lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

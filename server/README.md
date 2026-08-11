@@ -334,8 +334,10 @@ still-unchecked items in
    > end to end. `env.ts` only checks the variable is non-empty, so the
    > `.env.example` placeholder boots a desk that looks entirely healthy. The
    > boot-time probe (below) now says so in the first seconds of every deploy.
-2. **Apple**: define the subscription product in App Store Connect; create a
-   sandbox tester. Note the product id → `PRODUCT_ID`.
+2. **Apple**: define the subscription products in App Store Connect (one
+   group, monthly + yearly at the same level); create a sandbox tester. Note
+   the product ids → `PRODUCT_IDS` (comma-separated; the single-value
+   `PRODUCT_ID` still works as a fallback).
 3. **Railway**: new project, two environments (`staging`, `production`). Each:
    attach Postgres, set the `.env.example` variables (staging →
    `APPLE_ENVIRONMENT=Sandbox`), service **root directory** `server/`, **watch

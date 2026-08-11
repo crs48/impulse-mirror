@@ -10,7 +10,7 @@ import StoreKit
 /// downstream of `currentJWS()` (the resolver, the coordinator, the writer)
 /// already exists and does not change shape because a purchase now precedes it.
 ///
-/// One product, one question: does this install hold a current entitlement, and
+/// Two products, one question: does this install hold a current entitlement, and
 /// what is the JWS that proves it? The desk answers the rest.
 ///
 /// ## Why `currentEntitlements` and not a stored purchase result
@@ -22,10 +22,15 @@ import StoreKit
 /// subscriber who still holds a receipt. We ask Apple every time we need proof;
 /// asking is cheap and local.
 enum Entitlement {
-    /// The one auto-renewable product. Must equal the desk's `PRODUCT_ID` —
-    /// `issueKey` refuses a transaction for anything else, which is the check
-    /// that makes a JWS for some *other* app's subscription useless here.
-    static let productId = "app.attentionmirror.app.pro.monthly"
+    /// The auto-renewable products — the same service at two durations, in
+    /// ONE subscription group at the same level, so switching either way is a
+    /// crossgrade that takes effect at the next renewal (launch runbook 3b).
+    /// Every id here must be in the desk's `PRODUCT_IDS` — `issueKey` refuses
+    /// a transaction for anything else, which is the check that makes a JWS
+    /// for some *other* app's subscription useless here.
+    static let monthlyProductId = "app.attentionmirror.app.pro.monthly"
+    static let yearlyProductId = "app.attentionmirror.app.pro.yearly"
+    static let productIds: Set<String> = [monthlyProductId, yearlyProductId]
 
     /// The proof to hand the desk, or nil when nobody has paid.
     ///
@@ -36,7 +41,7 @@ enum Entitlement {
     /// would only move the refusal to the desk, one round trip later.
     static func currentJWS() async -> String? {
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let txn) = result, txn.productID == productId else { continue }
+            guard case .verified(let txn) = result, productIds.contains(txn.productID) else { continue }
             return result.jwsRepresentation
         }
         return nil
@@ -49,12 +54,14 @@ enum Entitlement {
         await currentJWS() != nil
     }
 
-    /// The product, for a paywall that wants to show a real price rather than a
-    /// hardcoded one. Nil when the store has nothing under that id — an
-    /// unconfigured App Store Connect, or a build with no StoreKit configuration
-    /// in the Simulator.
-    static func product() async throws -> Product? {
-        try await Product.products(for: [productId]).first
+    /// The products, for a paywall that wants to show real prices rather than
+    /// hardcoded ones. Sorted cheapest first — monthly, then yearly — so the
+    /// paywall's order is stable rather than whatever order the store answers
+    /// in. Empty when the store has nothing under these ids — an unconfigured
+    /// App Store Connect, or a build with no StoreKit configuration in the
+    /// Simulator.
+    static func products() async throws -> [Product] {
+        try await Product.products(for: productIds).sorted { $0.price < $1.price }
     }
 
     /// Buy. Returns the JWS on success, so the caller can provision immediately
@@ -66,8 +73,7 @@ enum Entitlement {
     /// answer it, and `Transaction.updates` is what delivers the result when
     /// they do.
     @discardableResult
-    static func purchase() async throws -> String? {
-        guard let product = try await product() else { return nil }
+    static func purchase(_ product: Product) async throws -> String? {
         switch try await product.purchase() {
         case .success(let verification):
             guard case .verified(let txn) = verification else { return nil }
