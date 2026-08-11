@@ -74,9 +74,29 @@ harness_cleanup() {
 }
 trap harness_cleanup EXIT
 
+# The desk's dependencies, which every later step needs and none of them say so:
+# `pnpm migrate` is drizzle-kit, and both the fake provider and the desk itself
+# are `npx tsx`. CI installs them in an explicit step; a human running a harness
+# directly does not have one, and a fresh checkout or worktree has no
+# node_modules — where this used to die on `sh: drizzle-kit: command not found`,
+# nine words that name neither the harness nor the fix.
+#
+# Same bargain as harness_ensure_project: if the tool is missing, install it
+# rather than make the reader know that CI does.
+harness_ensure_server_deps() {
+	[ -x server/node_modules/.bin/drizzle-kit ] && [ -x server/node_modules/.bin/tsx ] && return 0
+	command -v pnpm >/dev/null \
+		|| fail "server/node_modules is missing and pnpm is not installed — brew install pnpm"
+	echo "▸ installing the desk's dependencies (pnpm install)"
+	(cd server && pnpm install --frozen-lockfile >"$LOGS/pnpm-install.log" 2>&1) \
+		|| fail "pnpm install failed — see $LOGS/pnpm-install.log"
+}
+
 # A throwaway cluster, migrated with the real start-command step. Exports
 # DATABASE_URL and defines $PSQL for the callers' ledger assertions.
 harness_start_postgres() {
+	harness_ensure_server_deps
+
 	echo "▸ starting a throwaway cluster on :$PGPORT"
 	"$PGBIN/initdb" -D "$DATA" -U postgres >/dev/null
 	"$PGBIN/pg_ctl" -D "$DATA" -o "-p $PGPORT -k $SOCK -c listen_addresses=''" \
@@ -90,7 +110,8 @@ harness_start_postgres() {
 	PSQL="$PGBIN/psql -p $PGPORT -h $SOCK -U postgres -d weekly_verify -t -A -v ON_ERROR_STOP=1"
 
 	echo "▸ applying migrations with the real start-command step"
-	(cd server && pnpm migrate >/dev/null)
+	(cd server && pnpm migrate >"$LOGS/migrate.log" 2>&1) \
+		|| fail "the migrations did not apply — see $LOGS/migrate.log"
 }
 
 harness_start_fake_provider() {
@@ -153,10 +174,45 @@ harness_start_desk() {
 # The Xcode project is generated (scripts/gen.sh), never committed, so a fresh
 # checkout or worktree does not have one. CI generates it as an explicit step;
 # a human running a harness directly should not have to know that.
+#
+# Missing is not the only bad state, and it is the less common one: a project
+# generated weeks ago still lists the files that existed then. A source file
+# retired since is still an input, and the harness dies on
+#
+#   error: Build input file cannot be found: …/ReflectAllAppsIntent.swift
+#
+# which names a file nobody touched and no step this script printed. CI never
+# sees it — every run generates into a fresh checkout — so the failure belongs
+# entirely to the person running the harness the way the runbook says to.
+#
+# Stale is decided by mtime against the DIRECTORIES of the source roots, not
+# their files: a directory's mtime moves when a file is added, removed or
+# renamed, which is exactly the change that invalidates a file list, and does
+# not move when a file is merely edited — so an incremental build (the whole
+# point of a caller-supplied $DERIVED) is not thrown away for every keystroke.
+# The signing inputs are in the list because gen.sh renders the git-ignored
+# entitlements from them.
+#
+# Prints the first input newer than the generated project, or nothing.
+harness_project_staleness() {
+	local proj="AttentionMirror.xcodeproj/project.pbxproj" input
+	[ -f "$proj" ] || { echo "AttentionMirror.xcodeproj"; return 0; }
+	for input in project.yml Signing.xcconfig Signing.local.xcconfig; do
+		if [ -f "$input" ] && [ "$input" -nt "$proj" ]; then echo "$input"; return 0; fi
+	done
+	find AttentionMirror AttentionMirrorTests AttentionMirrorMac \
+		-type d -newer "$proj" 2>/dev/null | head -1
+}
+
 harness_ensure_project() {
-	[ -d AttentionMirror.xcodeproj ] && return 0
+	if [ -d AttentionMirror.xcodeproj ]; then
+		local stale
+		stale="$(harness_project_staleness)"
+		[ -z "$stale" ] && return 0
+		echo "▸ the generated project is older than $stale — regenerating"
+	fi
 	command -v xcodegen >/dev/null \
-		|| fail "AttentionMirror.xcodeproj is missing and xcodegen is not installed — brew install xcodegen"
+		|| fail "AttentionMirror.xcodeproj is missing or stale and xcodegen is not installed — brew install xcodegen"
 	echo "▸ generating the Xcode project (scripts/gen.sh)"
 	./scripts/gen.sh >"$LOGS/gen.log" 2>&1 \
 		|| fail "project generation failed — see $LOGS/gen.log"
