@@ -17,11 +17,17 @@ import StoreKit
 /// ## Why it is quiet
 ///
 /// It is reachable from exactly two places — the home card that stands where a
-/// review would be, and Settings — and it is never presented on its own
-/// initiative. An app whose subject is compulsive attention has no business
-/// interrupting anybody to sell them something; the ask sits where the absence
-/// already is, and waits.
+/// review would be, and Settings → Subscription (0069, which also uses the
+/// preselection to open it on the *other* plan as "Switch Plan") — and it is
+/// never presented on its own initiative. An app whose subject is compulsive
+/// attention has no business interrupting anybody to sell them something; the
+/// ask sits where the absence already is, and waits.
 struct PaywallView: View {
+    /// Which plan to open on. Nil means cheapest-first (monthly); Settings
+    /// passes the plan the subscriber is *not* on, so "Switch Plan" lands on
+    /// the switch rather than on a screen selling what they already have.
+    var preselectedProductId: String?
+
     @Environment(\.dismiss) private var dismiss
     @State private var entitlement = EntitlementState.shared
     /// Cheapest first — monthly, then yearly (`Entitlement.products()`).
@@ -81,11 +87,24 @@ struct PaywallView: View {
                         }
                     }
 
-                    Text("Cancel any time in Settings. A cancelled subscription "
-                         + "stops writing new reviews; the ones you have stay on "
-                         + "your device.")
+                    // Names the real place (0069): cancellation lives in the
+                    // App Store's subscription settings, not in this app's
+                    // Settings tab — and "in Settings" promised the wrong one.
+                    Text("Cancel any time in your App Store subscription "
+                         + "settings. A cancelled subscription stops writing "
+                         + "new reviews; the ones you have stay on your device.")
                         .font(.amCaption)
                         .foregroundStyle(Tokens.textTertiary)
+
+                    // 3.1.2: an auto-renewable subscription screen must carry
+                    // functional links to both, in the binary. The most-cited
+                    // subscription rejection there is, and five lines to avoid.
+                    HStack(spacing: Tokens.Space.s) {
+                        Link("Terms of Use", destination: Legal.terms)
+                        Text("·").foregroundStyle(Tokens.textTertiary)
+                        Link("Privacy Policy", destination: Legal.privacy)
+                    }
+                    .font(.amCaption)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Tokens.gutter)
@@ -111,7 +130,9 @@ struct PaywallView: View {
             // hardcoded "$2.99" is wrong in most of the world and forbidden in
             // some of it.
             products = (try? await Entitlement.products()) ?? []
-            if selectedId == nil { selectedId = products.first?.id }
+            if selectedId == nil {
+                selectedId = preselectedProductId ?? products.first?.id
+            }
             await entitlement.refresh()
         }
         .onChange(of: entitlement.isSubscribed) { _, subscribed in
@@ -181,21 +202,17 @@ struct PaywallView: View {
         await entitlement.refresh()
     }
 
-    /// `AppStore.sync()` is the only thing that belongs behind a Restore button
-    /// in StoreKit 2 — `currentEntitlements` already reflects a subscription on
-    /// a new device without it. It is here because Apple requires the button,
-    /// and because it is the escape hatch when a receipt genuinely needs
-    /// refreshing.
+    /// The mechanism moved to `Entitlement.restore()` (0069) so Settings can
+    /// offer the same restore in every entitlement state; this wrapper owns
+    /// only the busy flag and the copy.
     private func restore() async {
         guard !busy else { return }
         busy = true
         problem = nil
         defer { busy = false }
-        try? await AppStore.sync()
+        let found = await Entitlement.restore()
         await entitlement.refresh()
-        if entitlement.isSubscribed == true, let jws = await Entitlement.currentJWS() {
-            _ = try? await ProvisionedKey.obtainEntitled(jws: jws)
-        } else {
+        if !found {
             problem = "We couldn't find a subscription on this Apple Account."
         }
     }

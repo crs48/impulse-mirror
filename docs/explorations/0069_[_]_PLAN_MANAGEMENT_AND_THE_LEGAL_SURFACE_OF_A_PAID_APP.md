@@ -458,7 +458,7 @@ enum Legal {
 
 ### Legal surface (blocks submission)
 
-- [ ] Add `AttentionMirror/Core/Legal.swift` with `site` / `terms` / `privacy`
+- [x] Add `AttentionMirror/Core/Legal.swift` with `site` / `terms` / `privacy`
 - [ ] Legal footer on `PaywallView` above the action stack
 - [ ] Add a **Subscriptions** section to `site/src/pages/terms.md`: what is
       sold, both prices, auto-renewal, cancellation, what happens to existing
@@ -496,7 +496,7 @@ enum Legal {
 - [ ] Rewrite `/attention-mirror/...` links in `terms.md`, `privacy.md`,
       `index.astro`
 - [ ] `site/public/CNAME` with the apex domain; DNS at the registrar
-- [ ] `OpenRouterClient.swift:61` `HTTP-Referer` → `https://attentionmirror.app/`
+- [x] `OpenRouterClient.swift:61` `HTTP-Referer` → `https://attentionmirror.app/`
 - [ ] Repo Settings → Pages → custom domain, Enforce HTTPS
 
 ### App Store Connect (no code)
