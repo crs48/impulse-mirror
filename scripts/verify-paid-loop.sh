@@ -63,6 +63,8 @@ echo "▸ starting the desk on :$DESK_PORT (paid gate only, LocalTesting)"
 harness_start_desk --pilot-mode false --apple-env LocalTesting
 pass "desk healthy on :$DESK_PORT"
 
+harness_ensure_project
+
 # Starts the boot and returns; the build below does not need a booted device.
 harness_start_simulator
 

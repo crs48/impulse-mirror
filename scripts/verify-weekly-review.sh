@@ -54,6 +54,8 @@ pass "desk healthy on :$DESK_PORT"
 
 # ---------------------------------------------------------------- the app
 
+harness_ensure_project
+
 # Starts the boot and returns; the build below does not need a booted device.
 harness_start_simulator
 

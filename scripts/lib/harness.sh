@@ -150,6 +150,18 @@ harness_start_desk() {
 	fail "the desk never became healthy — see $LOGS/desk.log"
 }
 
+# The Xcode project is generated (scripts/gen.sh), never committed, so a fresh
+# checkout or worktree does not have one. CI generates it as an explicit step;
+# a human running a harness directly should not have to know that.
+harness_ensure_project() {
+	[ -d AttentionMirror.xcodeproj ] && return 0
+	command -v xcodegen >/dev/null \
+		|| fail "AttentionMirror.xcodeproj is missing and xcodegen is not installed — brew install xcodegen"
+	echo "▸ generating the Xcode project (scripts/gen.sh)"
+	./scripts/gen.sh >"$LOGS/gen.log" 2>&1 \
+		|| fail "project generation failed — see $LOGS/gen.log"
+}
+
 # Prefer $SIM_NAME, fall back to any available iPhone. A CI runner's image does
 # not necessarily have the model this was written against, and both harnesses
 # are device-agnostic. Exports SIM_UDID.
