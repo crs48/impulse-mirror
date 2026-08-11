@@ -40,9 +40,20 @@ struct Chip: View {
                     Capsule().fill(isSelected ? Tokens.chip : Color.clear)
                 )
                 .overlay(
-                    // Gone once filled: an outline around a sand capsule reads
-                    // as a second edge on one object.
-                    Capsule().stroke(isSelected ? Color.clear : Tokens.divider, lineWidth: 1)
+                    // The outline stays in BOTH states, and the fill is the
+                    // whole of the state change. The first version dropped it
+                    // when filled, on the theory that an outline around a sand
+                    // capsule is a second edge on one object — but that made
+                    // the chosen chip the only one in the row without a drawn
+                    // edge, so the row's weight jumped around as you moved
+                    // through it. One object, drawn once, coloured in when you
+                    // pick it.
+                    //
+                    // `strokeBorder`, not `stroke`: stroke straddles the path
+                    // and puts half the line outside the capsule, which at
+                    // 1.5pt is visible against a neighbouring chip.
+                    Capsule().strokeBorder(isSelected ? Tokens.outlineOnChip : Tokens.outline,
+                                           lineWidth: Tokens.outlineWidth)
                 )
                 .contentShape(Capsule())
         }
