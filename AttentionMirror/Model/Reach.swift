@@ -46,7 +46,7 @@ final class Reach {
     /// encryption status is part of the deployed CloudKit schema: a field that
     /// ever reaches production unencrypted can never be flipped afterwards.
     @Attribute(.allowsCloudEncryption) var reflection: String?
-    var inputMethod: String?       // "typed" | "spoken" | "mixed"; nil when there are no words
+    var inputMethod: String?       // "typed" | "spoken" | "buttons" | "mixed"; nil when there are no words
 
     init(target: Target? = nil,
          webTarget: WebTarget? = nil,
@@ -94,7 +94,16 @@ enum Surface: String, CaseIterable {
 enum InputMethod: String, CaseIterable {
     case typed              // keyboard only
     case spoken             // recorded + transcribed, no manual edits
-    case mixed              // both: typed and spoken contributed
+    /// The guided drawer's chips composed the whole sentence and the user
+    /// saved it untouched (0071). The text on the reach is prose THIS APP
+    /// wrote out of their choices, and that distinction has one live
+    /// consequence: the weekly review's `ownWords` card must not quote it
+    /// back as their own words (`WeeklyDigest.quotableAnswers`).
+    ///
+    /// The moment they type or speak into it, it stops being this and becomes
+    /// `mixed` — they made it theirs, and a `mixed` reflection IS quotable.
+    case buttons
+    case mixed              // more than one of the above contributed
 }
 
 extension Reach {

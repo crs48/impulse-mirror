@@ -781,50 +781,50 @@ for answer in digest.quotableAnswers ?? digest.loggedAnswers {
 
 ## Implementation Checklist
 
-- [ ] Add `case buttons` to `InputMethod` in
+- [x] Add `case buttons` to `InputMethod` in
       [`Reach.swift`](../../AttentionMirror/Model/Reach.swift), with the
       "app wrote every word" rule in the doc comment, and update
       `inputMethod`'s inline comment on the stored property.
-- [ ] Confirm no schema work is needed: no new attribute, so no
+- [x] Confirm no schema work is needed: no new attribute, so no
       `VersionedSchema` and no stage in `MirrorMigrationPlan`. Note it in the
       commit message so the next reader does not re-derive it.
-- [ ] New `AttentionMirror/Reflection/GuidedReflection.swift`:
+- [x] New `AttentionMirror/Reflection/GuidedReflection.swift`:
       `GuidedOption`, `GuidedQuestion`, `GuidedScript.standard`,
       `GuidedAnswers` with `sentence(appName:)`. No SwiftUI import.
-- [ ] Write the three questions' copy to the standing rules: no em dashes,
+- [x] Write the three questions' copy to the standing rules: no em dashes,
       chips in sentence case, clauses in the warm register ("chilling", not
       "Relaxing").
-- [ ] New `AttentionMirror/DesignSystem/Chip.swift`: flat capsule, hairline
+- [x] New `AttentionMirror/DesignSystem/Chip.swift`: flat capsule, hairline
       border at rest, `Tokens.chip` fill selected, `Tokens.onChip` ink,
       ≥44pt tall, no shadow and no blur.
-- [ ] New `AttentionMirror/Reflection/GuidedDrawer.swift`: the fixed-height
+- [x] New `AttentionMirror/Reflection/GuidedDrawer.swift`: the fixed-height
       raised drawer — grabber, back control, question, wrapping chip flow,
       `Haptics.impact(.light)` per tap, `reduceMotion`-aware transition.
       No scrim and no blur.
-- [ ] `QuickReflectionView`: add `@State private var guided: GuidedAnswers?`
+- [x] `QuickReflectionView`: add `@State private var guided: GuidedAnswers?`
       and `usedGuided`; turn `guidedPlaceholder` into a `Button` with an
       accessibility label and delete its "look-only" doc comment.
-- [ ] `QuickReflectionView`: mount the drawer as an `.overlay(alignment:
+- [x] `QuickReflectionView`: mount the drawer as an `.overlay(alignment:
       .bottom)` on the root, so no existing branch of `middle`, `heroRow`, or
       `actionSlot` is restructured and nothing can unmount a focused
       `TextEditor` or rebuild the mic under a finger.
-- [ ] `QuickReflectionView.showField`: gains `|| guided != nil`, so the empty
+- [x] `QuickReflectionView.showField`: gains `|| guided != nil`, so the empty
       field is on screen from the first question instead of the hero mic.
-- [ ] `QuickReflectionView.writeGuidedDraft()`: recompose `draft` from the
+- [x] `QuickReflectionView.writeGuidedDraft()`: recompose `draft` from the
       answers on every tap and on Back, setting `ignoreNextDraftChange` first
       and refusing once the user has typed or spoken.
-- [ ] The drawer cannot open while `micIsOpen`, the same condition that hides
+- [x] The drawer cannot open while `micIsOpen`, the same condition that hides
       the ✕ during a recording.
-- [ ] Guard `isDemo` on every guided write path, the way `logInterception` and
+- [x] Guard `isDemo` on every guided write path, the way `logInterception` and
       `saveContent` already do, so the onboarding walkthrough writes nothing.
-- [ ] `WeeklyDigest`: add `var quotableAnswers: [String]?` with the
+- [x] `WeeklyDigest`: add `var quotableAnswers: [String]?` with the
       fallback-to-`loggedAnswers` semantics documented.
-- [ ] `RealWeekDigest.build`: populate `quotableAnswers` from
+- [x] `RealWeekDigest.build`: populate `quotableAnswers` from
       `thisWeek.filter { $0.inputKind != .buttons }`, in the same order as the
       log rows.
-- [ ] `ReviewWriter.quotableLine` and `CardComposer`'s `ownWords` gate: read
+- [x] `ReviewWriter.quotableLine` and `CardComposer`'s `ownWords` gate: read
       `quotableAnswers ?? loggedAnswers`.
-- [ ] `ReflectionsExport`: update the `inputMethod` field comment to include
+- [x] `ReflectionsExport`: update the `inputMethod` field comment to include
       `"buttons"`; leave `schemaVersion` at 5 unless the open question above
       resolves the other way.
 - [ ] Confirm the Mac target compiles (`AttentionMirrorMac` builds all of
