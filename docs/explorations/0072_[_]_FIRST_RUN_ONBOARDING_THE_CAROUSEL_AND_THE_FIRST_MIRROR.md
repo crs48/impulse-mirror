@@ -754,17 +754,17 @@ and it keeps the launch path free of an extra observation.
 
 **Phase 1 — delete**
 
-- [ ] Delete `AttentionMirror/Onboarding/OnboardingFlow.swift`
-- [ ] Delete `AttentionMirror/Onboarding/OnboardingState.swift`
-- [ ] Remove `Surface.onboardingDemo` from `Reach.swift`
-- [ ] Remove `isDemo` and its three guards from `QuickReflectionView`
+- [x] Delete `AttentionMirror/Onboarding/OnboardingFlow.swift`
+- [x] Delete `AttentionMirror/Onboarding/OnboardingState.swift`
+- [x] Remove `Surface.onboardingDemo` from `Reach.swift`
+- [x] Remove `isDemo` and its three guards from `QuickReflectionView`
       (lines 89, 693, 703, 749)
-- [ ] Update `StoredValueTests`: drop the `onboardingDemo` assertion, keep the
+- [x] Update `StoredValueTests`: drop the `onboardingDemo` assertion, keep the
       distinct-raw-values and `allCases` count checks honest
-- [ ] Add `onboarding.completed`, `onboarding.step`, `onboarding.setupTargetId`
+- [x] Add `onboarding.completed`, `onboarding.step`, `onboarding.setupTargetId`
       to `LegacyCleanup.run()`'s removal list, with a 0072 comment. No
       carry-forward — these record no work worth preserving
-- [ ] Confirm `firstTargetAdded` now has exactly one emitter
+- [x] Confirm `firstTargetAdded` now has exactly one emitter
       (`TrackedAppsView.open`)
 - [ ] Suite green with onboarding entirely absent, before anything new is added
 

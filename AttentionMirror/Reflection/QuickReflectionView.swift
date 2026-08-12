@@ -86,7 +86,6 @@ struct QuickReflectionView: View {
         }
     }
 
-    private var isDemo: Bool { surface == Surface.onboardingDemo.rawValue }
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var hasText: Bool { !trimmed.isEmpty }
     private var isRecording: Bool { mode != .none }
@@ -690,7 +689,7 @@ struct QuickReflectionView: View {
     /// user taps nothing (locks the phone, swipes home). The reach is the whole
     /// record; what happens after is deliberately not tracked (0054).
     private func logInterception() {
-        guard !isDemo, loggedReach == nil else { return }
+        guard loggedReach == nil else { return }
         let r = Reach(target: target, at: startedAt, surface: surface,
                       intercepted: true)
         ctx.insert(r); loggedReach = r
@@ -700,7 +699,7 @@ struct QuickReflectionView: View {
     /// Write the words onto the reach. Idempotent; never touches the reach's
     /// identity. Reflection text lives here and nowhere else (0045).
     private func saveContent() {
-        guard !isDemo, let r = loggedReach else { return }
+        guard let r = loggedReach else { return }
         let label = hasText ? trimmed : nil
         r.reflection = label
         r.inputMethod = label == nil ? nil : inputMethod
@@ -746,7 +745,6 @@ struct QuickReflectionView: View {
     /// a button and *nothing happened at all*. Now the failure both lands in the
     /// ledger and stays on screen as a sentence.
     private func openTarget() {
-        guard !isDemo else { finish(); return }
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
         guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
