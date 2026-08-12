@@ -160,6 +160,19 @@ struct SettingsView: View {
                     // 0053 — the end-to-end pilot run: desk key → real digest →
                     // OpenRouter → the deck, with the writer name surfaced.
                     NavigationLink("Pilot Desk") { PilotDeskView() }
+                    #if os(iOS)
+                    // 0072 — replay first-run onboarding on demand. The gate is
+                    // read once at launch, so this clears the flag AND asks the
+                    // root to re-present; the flag alone would only take effect
+                    // on the next cold start. Dismissing Settings first is not
+                    // cosmetic: the root swaps underneath this sheet, and
+                    // leaving it up would hide the flow it just started.
+                    Button("Replay Onboarding") {
+                        OnboardingProgress.shared.restart()
+                        dismiss()
+                        OnboardingPresenter.shared.present()
+                    }
+                    #endif
                     // 0066 — a debugging tool, not a user feature: users get no
                     // bulk export and privacy.md no longer offers one. It sits
                     // here rather than under Privacy so the section it lives in

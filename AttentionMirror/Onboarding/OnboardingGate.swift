@@ -1,0 +1,72 @@
+import Foundation
+import SwiftData
+
+/// Whether first-run onboarding presents, and nothing else (0072).
+///
+/// Every caller asks this type; nothing outside it reads the completion flag,
+/// so the policy is one function to argue with rather than a condition copied
+/// to three call sites.
+///
+/// Three signals, in priority order:
+///   1. The debug overrides — the branch switch below, and the launch argument.
+///   2. Does this device already have Mirrors? A person with Mirrors must never
+///      be asked to create their first one, whatever the flag says. A flag can
+///      be lost (reinstall, a write that did not survive a crash); a store full
+///      of targets cannot.
+///   3. The persisted completion flag, which is what records "walked the flow
+///      and skipped setup" — a state signal 2 cannot represent.
+///
+/// **The flag is deliberately per-device.** CLAUDE.md's sync rules ask that a
+/// new latch justify itself rather than quietly becoming an N-devices-N-rows
+/// bug at sync-enablement time. This one justifies itself: iOS personal
+/// automations do not sync between devices, so a second iPhone genuinely does
+/// need its own setup walk. Do not "fix" it into a synced value.
+///
+/// **Signal 2 expires at sync.** `Target` rows sync under 0065, so a second
+/// device would inherit Mirrors it has no automations for and skip the one
+/// screen that would have told it to make them. When sync lands, swap
+/// `hasMirrors` for a check on `AutomationVerification` — "has any automation
+/// ever fired on THIS device" is device-local by construction, and is the
+/// honest reading of "this device is set up". That is the only line that
+/// changes.
+@MainActor
+enum OnboardingGate {
+
+    /// TEMPORARY, THIS BRANCH ONLY: present onboarding on every launch, so the
+    /// flow can be iterated on without wiping the app between runs.
+    ///
+    /// **FLIP THIS TO `false` BEFORE MERGE.** `OnboardingGateTests` asserts it,
+    /// and that assertion is skipped on this branch and only on this branch —
+    /// un-skip it in the same commit that flips this line.
+    static let forceEveryLaunch = true
+
+    /// The DEBUG launch argument, for headless runs and snapshot tests. Unlike
+    /// the constant above, this one survives the merge: `-previewOnboarding`
+    /// joins the ~20 other `-previewX` affordances the app root already
+    /// documents.
+    static var forcedByLaunchArgument: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-previewOnboarding")
+        #else
+        false
+        #endif
+    }
+
+    static func shouldPresent(ctx: ModelContext) -> Bool {
+        if forceEveryLaunch || forcedByLaunchArgument { return true }
+        if hasMirrors(ctx: ctx) { return false }
+        return !OnboardingProgress.shared.completed
+    }
+
+    /// Any target at all, tracked or not: an untracked target is still someone
+    /// who has been here before, and untracking is soft (0016) precisely so
+    /// that history survives it.
+    ///
+    /// `fetchCount` with a limit rather than `fetch`: this runs on the launch
+    /// path before the first frame, and it needs a yes/no, not 220 rows.
+    static func hasMirrors(ctx: ModelContext) -> Bool {
+        var d = FetchDescriptor<Target>()
+        d.fetchLimit = 1
+        return ((try? ctx.fetchCount(d)) ?? 0) > 0
+    }
+}

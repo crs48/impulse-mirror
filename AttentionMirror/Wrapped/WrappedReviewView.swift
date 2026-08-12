@@ -155,16 +155,14 @@ struct WrappedReviewView: View {
         cards.first { $0.id == currentCardId } ?? cards.first
     }
 
+    /// 0072 — the shared component, adopted here so the app has one dot row.
+    /// The colours move from `.primary`/`.secondary` to token ink, which is
+    /// 0060's rule and is safe here: the dots sit *outside* the card, on the
+    /// app's own ground, so they follow the app's appearance exactly as the
+    /// system colours did. The card's pinned dark costume is unaffected.
     private var pageDots: some View {
-        HStack(spacing: 7) {
-            ForEach(cards) { card in
-                Circle()
-                    .fill(card.id == currentCard?.id ? Color.primary : Color.secondary.opacity(0.35))
-                    .frame(width: 7, height: 7)
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: currentCardId)
-        .accessibilityHidden(true)
+        PageDots(count: cards.count,
+                 current: cards.firstIndex { $0.id == currentCard?.id } ?? 0)
     }
 
     // MARK: - Accessibility fallback

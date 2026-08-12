@@ -5,6 +5,17 @@ import SwiftData
 struct AttentionMirrorApp: App {
     @State private var router = ReflectionRouter.shared
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+    /// 0072 — resolved ONCE, in `init`, and never re-derived from the gate.
+    /// Two reasons it is a stored decision rather than a computed one: the
+    /// first rendered frame must already be correct (a `fullScreenCover` over
+    /// the home would flash the empty state underneath it on a first launch),
+    /// and the gate's "has Mirrors" signal goes true the moment the flow
+    /// creates a target — a root that kept asking would swap the screen out
+    /// from under the user mid-flow.
+    @State private var showOnboarding: Bool
+    @State private var onboardingPresenter = OnboardingPresenter.shared
+    #endif
     #if DEBUG
     @State private var debugMirror = false
     @State private var debugDiagnostics = false
@@ -34,6 +45,13 @@ struct AttentionMirrorApp: App {
         // that way. It provisions nothing — it only drops a key a revoked
         // entitlement no longer justifies.
         entitlementListener = Entitlement.startListening()
+        #if os(iOS)
+        // 0072 — the gate, read before the first frame. Touching
+        // `AppDatabase.shared` here is not a new cost: `.modelContainer` below
+        // builds the same singleton during this launch anyway.
+        _showOnboarding = State(initialValue:
+            OnboardingGate.shouldPresent(ctx: AppDatabase.shared.context))
+        #endif
         #if DEBUG
         // 0035 — arm a 1-hour pause so the home banner (and the Settings row's
         // paused state) can be validated in the Simulator. In init, not the .task
@@ -44,9 +62,40 @@ struct AttentionMirrorApp: App {
         #endif
     }
 
+    /// The app's root content (0072). A `ZStack`, not a `Group`: a `Group`
+    /// propagates its modifiers to each child, so the `.task` bootstrap below
+    /// would attach to whichever branch is showing and **re-run** when
+    /// onboarding hands over to the home screen — a second `LegacyCleanup`
+    /// sweep and a second `WebIngest` per launch. The stack is one stable view
+    /// that owns the bootstrap, the reflection cover, and the deep-link handler
+    /// regardless of what is inside it.
+    ///
+    /// That the reflection cover lives out here is also what lets the guided
+    /// walk's live test work when it lands: the real intercept fires while
+    /// onboarding is on screen, and it must appear *above* it.
+    @ViewBuilder
+    private var root: some View {
+        ZStack {
+            #if os(iOS)
+            if showOnboarding {
+                OnboardingHost { showOnboarding = false }
+            } else {
+                TargetsListView()
+            }
+            #else
+            // macOS never onboards (0072): interception there is the
+            // NSWorkspace activation observer, not Shortcuts automations, so
+            // the flow's whole subject is absent. The Mac target compiles all
+            // of AttentionMirror/, so the code above still has to build here —
+            // it just never runs.
+            TargetsListView()
+            #endif
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
-            TargetsListView()
+            root
                 .task {
                     LegacyCleanup.run()                          // 0054 — pre-0054 residue sweep
                     WebIngest.run()                              // 0033 — captures, fresh rules
@@ -258,8 +307,6 @@ struct AttentionMirrorApp: App {
                     }
                     #endif
                 }
-                // Onboarding is disabled for now (internal tool) — the app drops
-                // straight onto the home view (empty state until apps are added).
                 .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
                         kind: pending.kind,
@@ -275,6 +322,15 @@ struct AttentionMirrorApp: App {
                     }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
+                #if os(iOS)
+                // 0072 — the developer panel's replay. The gate itself is read
+                // once at launch (see `showOnboarding`), so re-entry needs its
+                // own channel; a counter rather than a flag, so a second replay
+                // still registers.
+                .onChange(of: onboardingPresenter.replayRequests) { _, _ in
+                    showOnboarding = true
+                }
+                #endif
                 #if DEBUG
                 .fullScreenCover(isPresented: $debugMirror) {
                     if let t = TargetStore.shared.all().first {

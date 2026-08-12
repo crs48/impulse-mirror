@@ -766,37 +766,37 @@ and it keeps the launch path free of an extra observation.
       carry-forward — these record no work worth preserving
 - [x] Confirm `firstTargetAdded` now has exactly one emitter
       (`TrackedAppsView.open`)
-- [ ] Suite green with onboarding entirely absent, before anything new is added
+- [x] Suite green with onboarding entirely absent, before anything new is added
 
 **Phase 2 — gate and plumbing**
 
-- [ ] Add `Onboarding/OnboardingGate.swift` with the three-signal decision and
+- [x] Add `Onboarding/OnboardingGate.swift` with the three-signal decision and
       `forceEveryLaunch = true`
-- [ ] Add the `-previewOnboarding` DEBUG launch argument to the gate
-- [ ] Add `OnboardingProgress` — one `firstRun.completed` flag, no step
-- [ ] Add `OnboardingPresenter` so a runtime replay re-enters without a relaunch
-- [ ] Swap the app root to the `#if os(iOS)` conditional, resolving the gate
+- [x] Add the `-previewOnboarding` DEBUG launch argument to the gate
+- [x] Add `OnboardingProgress` — one `firstRun.completed` flag, no step
+- [x] Add `OnboardingPresenter` so a runtime replay re-enters without a relaunch
+- [x] Swap the app root to the `#if os(iOS)` conditional, resolving the gate
       once at launch
-- [ ] Confirm the root `.task` bootstrap still runs when onboarding is showing
+- [x] Confirm the root `.task` bootstrap still runs when onboarding is showing
       (`LegacyCleanup`, `WebIngest`, crash/analytics start)
-- [ ] Add `OnboardingGateTests`, including the `forceEveryLaunch == false`
+- [x] Add `OnboardingGateTests`, including the `forceEveryLaunch == false`
       assertion (skipped on this branch, not deleted)
 
 **Phase 3 — the carousel**
 
-- [ ] Extract `PageDots` into `DesignSystem/` and adopt it in `WrappedReviewView`
-- [ ] Add `OnboardingCarousel` using `ScrollView` + `.scrollTargetBehavior(.paging)`
+- [x] Extract `PageDots` into `DesignSystem/` and adopt it in `WrappedReviewView`
+- [x] Add `OnboardingCarousel` using `ScrollView` + `.scrollTargetBehavior(.paging)`
       + `.scrollPosition(id:)`
-- [ ] Pages 1 and 2 on a shared single-line layout: `.amDisplay`,
+- [x] Pages 1 and 2 on a shared single-line layout: `.amDisplay`,
       `Tokens.textPrimary`, centered, identical treatment
-- [ ] Page 3's three-line composition with the wordmark line
-- [ ] Page 4: "How it works", a step-row component taking a symbol name, step 1
+- [x] Page 3's three-line composition with the wordmark line
+- [x] Page 4: "How it works", a step-row component taking a symbol name, step 1
       final and steps 2-3 placeholder, `PrimaryAction("Create Your First Mirror")`
-- [ ] Quiet Skip in the carousel header, `SecondaryAction` voice
-- [ ] CTA and Skip as two distinct call sites, both setting `completed` and
+- [x] Quiet Skip in the carousel header, `SecondaryAction` voice
+- [x] CTA and Skip as two distinct call sites, both setting `completed` and
       landing on home (they diverge when the walk lands)
-- [ ] Accessibility-size fallback (plain scrolling page, CTA reachable)
-- [ ] Dots hidden from VoiceOver; page-by-page announcement verified
+- [x] Accessibility-size fallback (plain scrolling page, CTA reachable)
+- [x] Dots hidden from VoiceOver; page-by-page announcement verified
 
 **Phase 4 — the guided walk ▸ deferred, not this branch**
 
@@ -815,17 +815,17 @@ and it keeps the launch path free of an extra observation.
 
 **Phase 5 — developer panel and motion**
 
-- [ ] Add "Replay Onboarding" to the `#if DEBUG` `Section("Developer")` after
+- [x] Add "Replay Onboarding" to the `#if DEBUG` `Section("Developer")` after
       Pilot Desk
-- [ ] Decide the 0069 sequencing (rebase after merge, or a local `Motion` shim
+- [x] Decide the 0069 sequencing (rebase after merge, or a local `Motion` shim
       with matching case names) and apply the motion table above
-- [ ] No hand-written durations anywhere in `Onboarding/`
+- [x] No hand-written durations anywhere in `Onboarding/`
 
 **Phase 6 — hygiene**
 
-- [ ] Run `scripts/gen.sh` after adding files
-- [ ] Confirm the Mac scheme builds (it compiles all of `AttentionMirror/`)
-- [ ] No `.borderedProminent`, no bare `.font(.system(…))`, no colour literals
+- [x] Run `scripts/gen.sh` after adding files
+- [x] Confirm the Mac scheme builds (it compiles all of `AttentionMirror/`)
+- [x] No `.borderedProminent`, no bare `.font(.system(…))`, no colour literals
       in `Onboarding/`
 - [ ] **Flip `forceEveryLaunch` to `false` and un-skip its test before merge**
 
