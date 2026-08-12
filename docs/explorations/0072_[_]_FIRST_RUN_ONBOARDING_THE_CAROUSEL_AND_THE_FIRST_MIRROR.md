@@ -1,5 +1,28 @@
 # First-Run Onboarding: The Carousel And The First Mirror
 
+> **Status: phases 1-3, 5 and 6 implemented (2026-08-12); phase 4 deferred by
+> ruling 3, so the filename box stays `[_]`.**
+>
+> **What shipped:** the whole deletion pass (both `Onboarding/` files,
+> `Surface.onboardingDemo` and its four branches in `QuickReflectionView`, the
+> export and corpus filters, three stale defaults keys), the three-signal gate
+> with its branch override and `-previewOnboarding`, `OnboardingProgress` and
+> `OnboardingPresenter`, the root swap, the four-page carousel with dots, Skip
+> and the accessibility fallback, the shared `PageDots` adopted by the wrapped
+> review, `Motion.swift` brought over byte-identical from 0069's branch, and the
+> developer-panel replay. 375 tests, 0 failures; the Mac target compiles.
+>
+> **What did not, and why:** phase 4, the guided Shortcuts walk — deferred by
+> ruling 3 before a line was written, not abandoned partway. Page 4's steps 2
+> and 3 ship as `PLACEHOLDER (0072)` in the source and the three icons are
+> unassigned, both by design (see "Page 4's three steps").
+>
+> **Two things are owed at merge**, and they are one commit: flip
+> `OnboardingGate.forceEveryLaunch` to `false`, and delete the `XCTSkipIf` in
+> `OnboardingGateTests.testForceEveryLaunchIsOffBeforeMerge`. The sixteen
+> unchecked validation items are the ones that need a device or an eye; the five
+> checked ones were provable from the suite.
+
 > **Status:** Exploration → build spec. A new first-run flow: four swipeable
 > value screens with page dots, then the guided walk that ends with the user's
 > first Mirror configured and its Shortcuts automation tested. Plus the policy
