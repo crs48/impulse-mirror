@@ -24,12 +24,22 @@ it:
    and `OnboardingState.swift` are deleted, along with the demo intercept's
    entire footprint. This is a fresh build in an empty directory, not a rewrite
    of five steps into four.
+3. **This branch ships the carousel and nothing after it.** "Create Your First
+   Mirror" lands on the home screen. The app picker, the guided Shortcuts walk,
+   and the live test are the *next* piece of work — designed here, built later.
 
 The consequence worth stating up front: the two `Onboarding/` files, the
 `Surface.onboardingDemo` case, the `isDemo` branches in `QuickReflectionView`,
 and three stale `UserDefaults` keys all leave together, under the no-remnants
 policy. That deletion is a real simplification of the app's most-touched
 screen, and it is the first phase of the work rather than a tidy-up after it.
+
+Ruling 3 collapses the state this branch needs. With no Shortcuts round trip to
+survive, there is **no step machine and no persisted step** — the carousel's
+page is view state, and the only thing that outlives the process is one
+completion flag. The step machine arrives with the walk that needs it. Sections
+marked **▸ Deferred** below are the design for that later piece; everything
+else is this branch.
 
 ## Problem Statement
 
@@ -72,12 +82,14 @@ the wall every app in this category hits.
   three `onboarding.*` `UserDefaults` keys (swept in `LegacyCleanup`). Nothing
   in the new flow depends on anything in the old one, so this lands as its own
   commit and the branch is honest from that point on.
-- **Two halves with different natures.** A *carousel* (four screens, free
-  swipe, dots, skippable, pure copy and art) and a *guided sequence* (pick an
-  app → configure its automation → test it → done) that is forward-only and
-  must survive the app being killed while the user is away in Shortcuts. One
-  control model cannot serve both; conflating them is what makes onboarding
-  code rot.
+- **Two halves with different natures, and only the first one ships now.** A
+  *carousel* (four screens, free swipe, dots, skippable, pure copy and art) and
+  a *guided sequence* (pick an app → configure its automation → test it) that is
+  forward-only and must survive the app being killed while the user is away in
+  Shortcuts. One control model cannot serve both; conflating them is what makes
+  onboarding code rot. Per ruling 3 the CTA lands on home, so this branch builds
+  the carousel, the gate, and the developer entry — three things, no step
+  machine.
 - **Gate on three signals, not one**, in this order: a debug override, then
   "does this device already have Mirrors", then a persisted completion flag.
   The data check is the one that actually protects the user — a flag can be
@@ -92,13 +104,14 @@ the wall every app in this category hits.
   That is also what current SwiftUI guidance recommends over `TabView(.page)`
   for onboarding specifically. Two carousels in one app should not use two
   mechanisms — extract `PageDots` and let both call it.
-- **The guided Shortcuts walk is built into `AppSetupView`, not beside it.**
-  This is decision 1 applied to the sharpest conflict in the brief. The ask is
-  for richer interactive setup screens; 0031's rule is that there is exactly
-  one per-app setup surface, shared by onboarding and the add-a-mirror flow "so
-  they can't drift". Building a second, better one for onboarding breaks that
-  rule; upgrading the shared one satisfies both, and Settings → Add a Mirror
-  inherits the improvement for free.
+- **▸ Deferred: the guided Shortcuts walk is built into `AppSetupView`, not
+  beside it.** This is decision 1 applied to the sharpest conflict in the brief.
+  The ask is for richer interactive setup screens; 0031's rule is that there is
+  exactly one per-app setup surface, shared by onboarding and the add-a-mirror
+  flow "so they can't drift". Building a second, better one for onboarding
+  breaks that rule; upgrading the shared one satisfies both, and Settings → Add
+  a Mirror inherits the improvement for free. Recorded now so the later piece
+  starts from a decision rather than from scratch.
 - **Motion is the floor and nothing above it.** 0069's Tier 2 "moments" is a
   **closed list of three**, and onboarding is not on it. Its ruled-out list
   names animated splash screens and celebrations explicitly. So: page
@@ -369,63 +382,71 @@ flowchart LR
         H[OnboardingHost.swift<br/>step machine + host view]
         C[OnboardingCarousel.swift<br/>4 pages]
     end
-    subgraph Shared["Phase 3 — shared, upgraded"]
-        S[ShortcutSetupGuide<br/>the guided walk]
+    subgraph Shared["Phase 3 — shared"]
         PD[PageDots<br/>DesignSystem]
     end
     subgraph Edits["Phase 4 — two edits"]
         R[AttentionMirrorApp root swap]
         SET["SettingsView › Developer<br/>Replay Onboarding"]
     end
+    subgraph Later["▸ Deferred"]
+        S[ShortcutSetupGuide<br/>shared with AppSetupView]
+    end
     P1 --> New
     G --> R
     H --> C
-    H --> S
-    S --> AS[AppSetupView renders it too]
+    H -.-> S
     C --> PD
     PD --> WR[WrappedReviewView adopts it]
     SET --> G
 ```
 
-**The flow, end to end:**
+**The flow this branch ships**, and where the deferred half attaches:
 
 ```mermaid
 stateDiagram-v2
     [*] --> Carousel
     Carousel: 4 pages · free swipe · dots · Skip
-    Carousel --> PickApp: "Create Your First Mirror" (page 4)
-    Carousel --> Done: Skip
-    PickApp: TrackedAppsView, embedded
-    PickApp --> Setup: target created · firstTargetAdded
-    Setup: ShortcutSetupGuide — the numbered walk
-    Setup --> LiveTest: user leaves for Shortcuts
-    LiveTest: "Now open <App>" — waits on hasFired
-    LiveTest --> Reflection: automation fires
-    Reflection: the real intercept, over onboarding
-    Reflection --> Done: reflection saved
-    LiveTest --> Done: "Set up later"
-    Done: completed = true
-    Done --> [*]
+    Carousel --> Finish: "Create Your First Mirror" (page 4)
+    Carousel --> Finish: Skip
+    Finish: completed = true
+    Finish --> Home
+    Home: TargetsListView
+    Home --> [*]
+
+    state "▸ Deferred — the guided walk" as Later {
+        PickApp: TrackedAppsView, embedded
+        PickApp --> Setup: target created · firstTargetAdded
+        Setup: ShortcutSetupGuide — the numbered walk
+        Setup --> LiveTest: user leaves for Shortcuts
+        LiveTest: "Now open <App>" — waits on hasFired
+        LiveTest --> Reflection: automation fires
+        Reflection: the real intercept, over onboarding
+    }
+    Finish --> Later: later, the CTA routes here instead
 ```
 
 Notes on the shape:
 
-- The carousel is **one step**, not four. Its page index is view state, not
-  persisted state: a user killed mid-carousel resumes at page one, which is
-  right for eight seconds of reading. The step machine is `carousel`,
-  `pickApp`, `setup`, `done` — four cases, freshly written, `String`-backed
-  rather than `Int`-backed so a future insertion cannot silently renumber a
-  persisted value.
-- The **live test is its own beat**. It is the only moment the user sees the
-  product work on their own phone, and folding it into the setup screen wastes
-  it.
+- **No step machine on this branch.** The carousel's page index is view state —
+  a user killed mid-carousel resumes at page one, which is right for eight
+  seconds of reading. The only persisted value is `firstRun.completed`. When
+  the walk lands it brings its own `Step` (`pickApp`, `setup`, `liveTest`),
+  `String`-backed rather than `Int`-backed so a later insertion cannot silently
+  renumber a stored value.
+- **Both exits are the same exit.** CTA and Skip each set `completed` and land
+  on home. They differ later, when the CTA routes into the walk — so keep them
+  as two distinct call sites from the start, even though today they do the same
+  thing.
 - **Screens 1-3 carry no button.** Swipe advances. Page 4 carries the CTA. Skip
   lives quietly in a header on every carousel page — the research is
   unambiguous that it must exist, and the app's voice does not bully.
-- **The done step does not celebrate.** 0069 rules out streak celebrations and
-  confetti by name, and 0005 already says no copy *or animation* reads as
-  judgmental — which cuts both ways. It states what happened and offers the
-  door to the home screen.
+- **Nothing celebrates.** 0069 rules out streak celebrations and confetti by
+  name, and 0005 already says no copy *or animation* reads as judgmental —
+  which cuts both ways.
+- **▸ Deferred: the live test is its own beat.** It is the only moment the user
+  sees the product work on their own phone, and folding it into the setup
+  screen wastes it.
 
 ### The copy, as it will render
 
@@ -446,10 +467,27 @@ Notes on the shape:
   sentence-shaped, because `SecondaryAction` is deliberately excluded from the
   Title Case rule.
 
-Page 4's three steps are the one piece of copy still open. The honest content,
-given what the product does: **1.** Pick the apps you keep reaching for.
-**2.** They ask why, before they open. **3.** Your week comes back to you. That
-is a proposal for Ananta's pass, along with the three icons.
+### Page 4's three steps
+
+Step 1 is Ananta's and final. Steps 2 and 3 are **placeholders written to his
+stated intent**, to be replaced before this ships:
+
+| | Copy | Status |
+| --- | --- | --- |
+| 1 | **Put a Mirror on any app.** | Final |
+| 2 | *It asks why, every time you reach for it.* | Placeholder |
+| 3 | *Your words become patterns you can act on.* | Placeholder |
+
+The intent behind 2 and 3, recorded so a rewrite does not lose it: (2) the
+asking happens on **every** reach for a mirrored app, not once and not on a
+schedule; (3) Attention Mirror turns a stream of consciousness into real
+patterns the user can then act on. The thought underneath both is *your
+technology, your apps, on your terms* — worth considering as a closing line on
+the page rather than trying to compress into step 3.
+
+Icons are unassigned. 0061 recorded that iconography is design's call, so this
+document does not pick three SF Symbols; the page should be built with the
+step-row component taking a symbol name and the names filled in later.
 
 ### Motion, settled
 
@@ -533,34 +571,37 @@ enum OnboardingGate {
 }
 ```
 
-### The step machine, freshly written
+### The persisted state, in full
 
 ```swift
-/// Where the user is in the guided half. Persisted because the walk sends them
-/// to Shortcuts and then to the target app, and iOS may kill us while they are
-/// gone — the same reason 0011 persisted its step, arrived at independently.
+/// Everything about first-run onboarding that outlives the process. One flag,
+/// because the flow this branch ships has one thing to remember.
 ///
-/// `String`-backed, not `Int`-backed: a raw value that means something is a
-/// raw value a later insertion cannot silently renumber.
+/// **No step, deliberately** (ruling 3). A step only earns persistence when
+/// the flow leaves the app and might not survive the trip — which is the
+/// guided Shortcuts walk, and that is not this branch. The carousel's page is
+/// view state: killed mid-carousel, resuming at page one is correct.
+///
+/// New key namespace (`firstRun.*`), not the pre-0072 `onboarding.*` one:
+/// those keys belonged to a different flow with a different vocabulary, and
+/// `LegacyCleanup` removes them outright rather than carrying them across.
 @MainActor
 @Observable
 final class OnboardingProgress {
     static let shared = OnboardingProgress()
 
-    enum Step: String { case carousel, pickApp, setup, done }
+    private static let completedKey = "firstRun.completed"
 
-    var step: Step { didSet { defaults.set(step.rawValue, forKey: Keys.step) } }
-    var setupTargetId: UUID? { didSet { … } }
-    var completed: Bool { didSet { defaults.set(completed, forKey: Keys.completed) } }
-
-    /// New key namespace (`firstRun.*`), not the pre-0072 `onboarding.*` one:
-    /// those keys belonged to a different flow with a different step
-    /// vocabulary, and LegacyCleanup removes them outright.
-    private enum Keys {
-        static let step      = "firstRun.step"
-        static let target    = "firstRun.setupTargetId"
-        static let completed = "firstRun.completed"
+    var completed: Bool {
+        didSet { UserDefaults.standard.set(completed, forKey: Self.completedKey) }
     }
+
+    private init() {
+        completed = UserDefaults.standard.bool(forKey: Self.completedKey)
+    }
+
+    /// The developer-panel replay.
+    func restart() { completed = false }
 }
 ```
 
@@ -667,15 +708,17 @@ and it keeps the launch path free of an extra observation.
    the first checklist item, its comment says so, and `OnboardingGateTests`
    asserts it is `false`. On the branch that test is the one deliberate
    `XCTSkip` — skipped, not deleted, so it comes back to life at merge.
-2. **Page 4's three steps and their icons are unspecified.** Proposed above.
-   Blocking for the visual design, not for the plumbing — build the page with
-   the placeholder copy and swap it.
-3. **The guided walk's content is a design task this document does not do.**
-   D2 settles *where* it lives and *that* it is shared. What the numbered steps
-   say, whether they carry screenshots, and how the live test is staged still
-   need a pass. That is the highest-value remaining design work in the flow,
+2. **Page 4 ships with placeholder copy in steps 2 and 3.** Deliberate, and the
+   one place this branch knowingly ships unfinished words. The risk is that a
+   placeholder reads as finished and never gets replaced — so the step rows
+   carry a `// PLACEHOLDER (0072)` comment naming the intent, and the
+   replacement is the first item of the deferred phase.
+3. **▸ Deferred: the guided walk's content is a design task this document does
+   not do.** D2 settles *where* it lives and *that* it is shared. What the
+   numbered steps say, whether they carry screenshots, and how the live test is
+   staged still need a pass. That is the highest-value remaining design work,
    because it is the step users actually fail at.
-4. **`AppSetupView` serves two hosts with different chrome.** It is a pushed
+4. **▸ Deferred: `AppSetupView` will serve two hosts with different chrome.** It is a pushed
    sheet from the catalog (with Close, untrack, and "Set up later") and a step
    inside onboarding (with the flow's own progress and no untrack). Getting the
    split wrong produces either a duplicated walk or an untrack button in
@@ -698,17 +741,14 @@ and it keeps the launch path free of an extra observation.
    Both moves are needed here, and the fallback must still expose the CTA — a
    screen-reader user who cannot reach "Create Your First Mirror" is dead-ended
    at install.
-9. **Should skipping count as completed?** If yes, a skipper never sees the
-   flow again and lands on an empty home whose only affordance is "Add an app".
-   If no, they are re-onboarded every launch, which the research says is the
-   fastest route to an uninstall. **Recommend yes** — skip sets `completed`,
-   and the empty home plus the developer replay are the recovery paths.
-10. **The home empty state is still stock.** `TargetsListView.emptyState` is a
-    `ContentUnavailableView` with a `.borderedProminent` button — the exact
-    frame 0069 opens with as its evidence of "assembled, not designed". It is
-    where a skipper lands. Out of scope here (0069's `EmptyState` fixes it),
-    but worth knowing that the flow's exit and 0069's opening example are the
-    same screen.
+9. **Everyone lands on the home empty state, and it is still stock.**
+   `TargetsListView.emptyState` is a `ContentUnavailableView` with a
+   `.borderedProminent` button — the exact frame 0069 opens with as its
+   evidence of "assembled, not designed". Under ruling 3 that screen is now the
+   destination of *every* exit from onboarding, not just a skipper's, which
+   raises its priority: the flow's polished last page hands straight to the
+   app's least polished one. Fixing it is 0069's `EmptyState` and out of scope
+   here, but the branch should not pretend the seam is invisible.
 
 ## Implementation Checklist
 
@@ -733,7 +773,7 @@ and it keeps the launch path free of an extra observation.
 - [ ] Add `Onboarding/OnboardingGate.swift` with the three-signal decision and
       `forceEveryLaunch = true`
 - [ ] Add the `-previewOnboarding` DEBUG launch argument to the gate
-- [ ] Add `OnboardingProgress` (`firstRun.*` keys, `String`-backed `Step`)
+- [ ] Add `OnboardingProgress` — one `firstRun.completed` flag, no step
 - [ ] Add `OnboardingPresenter` so a runtime replay re-enters without a relaunch
 - [ ] Swap the app root to the `#if os(iOS)` conditional, resolving the gate
       once at launch
@@ -750,15 +790,17 @@ and it keeps the launch path free of an extra observation.
 - [ ] Pages 1 and 2 on a shared single-line layout: `.amDisplay`,
       `Tokens.textPrimary`, centered, identical treatment
 - [ ] Page 3's three-line composition with the wordmark line
-- [ ] Page 4: "How it works", three icon steps, `PrimaryAction("Create Your
-      First Mirror")`
-- [ ] Quiet Skip in the carousel header, `SecondaryAction` voice; skipping sets
-      `completed`
+- [ ] Page 4: "How it works", a step-row component taking a symbol name, step 1
+      final and steps 2-3 placeholder, `PrimaryAction("Create Your First Mirror")`
+- [ ] Quiet Skip in the carousel header, `SecondaryAction` voice
+- [ ] CTA and Skip as two distinct call sites, both setting `completed` and
+      landing on home (they diverge when the walk lands)
 - [ ] Accessibility-size fallback (plain scrolling page, CTA reachable)
 - [ ] Dots hidden from VoiceOver; page-by-page announcement verified
 
-**Phase 4 — the guided walk**
+**Phase 4 — the guided walk ▸ deferred, not this branch**
 
+- [ ] Replace steps 2 and 3 of page 4 with final copy, and assign the three icons
 - [ ] Extract `ShortcutSetupGuide(target:onDone:)` from `AppSetupView`
 - [ ] Build out the guided content: numbered steps, the automation's exact
       ingredients named, the Automations-tab deep link
@@ -767,10 +809,9 @@ and it keeps the launch path free of an extra observation.
 - [ ] Add the live-test step, polling `AutomationVerification.hasFired`
 - [ ] Present the live-test reflection **from the onboarding host**, so it
       stacks above the flow
-- [ ] Embed `TrackedAppsView` for the pick step; capture the created `Target`
-      into `setupTargetId`
-- [ ] Write the done step: states what happened, offers the door, does not
-      celebrate
+- [ ] Embed `TrackedAppsView` for the pick step
+- [ ] Add the persisted `Step` machine the walk needs (`String`-backed) plus
+      `setupTargetId`, and route the CTA into it instead of to home
 
 **Phase 5 — developer panel and motion**
 
@@ -803,15 +844,8 @@ and it keeps the launch path free of an extra observation.
 - [ ] With `forceEveryLaunch = true`, every launch presents regardless of state
 - [ ] Swipe forward and back across all four pages; dots track; only page 4
       shows the capsule
-- [ ] **On device:** page 4 CTA → catalog → pick an app → the guided walk →
-      Open Shortcuts → build the automation → open the app → the real intercept
-      appears **over** onboarding → save → return lands on the done step
-- [ ] Kill the app while in Shortcuts, relaunch → onboarding resumes at `setup`
-      with the right app
+- [ ] Page 4 CTA → home, with `completed` set
 - [ ] Kill the app mid-carousel, relaunch → resumes at page 1 of the carousel
-- [ ] "Set up later" from the walk → reaches done, sets `completed`
-- [ ] Settings › Add a Mirror → the same guided walk appears, with the untrack
-      row and Close, and no onboarding chrome
 - [ ] An upgraded device (pre-0072 build installed first) has no `onboarding.*`
       keys left after one launch
 - [ ] Dark mode: all four pages on the night palette, no colour literals
@@ -824,8 +858,9 @@ and it keeps the launch path free of an extra observation.
 - [ ] Nothing in the flow reads as celebratory (0069's own validation item,
       applied here)
 - [ ] macOS build: onboarding never presents, and the target still compiles
-- [ ] `onboardingCompleted` fires once per completed flow; `firstTargetAdded`
-      fires once, from `TrackedAppsView.open` only
+- [ ] `onboardingCompleted` fires once on each exit (CTA and Skip alike), never
+      twice; `firstTargetAdded` has exactly one emitter,
+      `TrackedAppsView.open`, now that `PickAppStep` is gone
 - [ ] Full suite green, including `StoredValueTests` and `MigrationTests`
 - [ ] `forceEveryLaunch` is `false` on the merge commit, and its test runs
 
