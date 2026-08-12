@@ -52,12 +52,14 @@ enum RealWeekDigest {
         guard !thisWeek.isEmpty else { return nil }
 
         let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty)
+        let ordered = thisWeek.sorted { $0.at < $1.at }
         return WeeklyDigest(weekEnding: dayString(now),
                             firstWeek: prior.isEmpty,
                             lastHeadline: nil,   // stored reviews arrive with 0038 Stage 3
                             apps: apps,
                             hourHistogram: histogram(thisWeek),
-                            reachLog: thisWeek.sorted { $0.at < $1.at }.map(logRow))
+                            reachLog: ordered.map(logRow),
+                            quotableAnswers: quotable(ordered))
     }
 
     // MARK: - Layers
@@ -76,16 +78,40 @@ enum RealWeekDigest {
     private static func logRow(_ r: Reach) -> String {
         let day = format(r.at, "EEE")
         let time = format(r.at, "h:mma").lowercased()
-        // A row is one line in a markdown table, so the two characters that
-        // would break it — the column separator and any newline the user typed
-        // or dictated — are the only edits made to what they said.
-        let words = (r.reflection ?? "no reason given")
-            .replacingOccurrences(of: " | ", with: " / ")
+        return "\(day) | \(time) | \(appName(r)) | \(rowWords(r.reflection ?? "no reason given"))"
+    }
+
+    /// A reflection flattened to one table cell. A row is one line in a
+    /// markdown table, so the two characters that would break it — the column
+    /// separator and any newline the user typed or dictated — are the only
+    /// edits made to what they said.
+    ///
+    /// Shared with `quotable` (0071) so a quote is byte-identical to the log
+    /// row it came from. Reading them back through two different
+    /// normalisations would let a card quote a string that appears nowhere in
+    /// the document the model was given.
+    private static func rowWords(_ text: String) -> String {
+        text.replacingOccurrences(of: " | ", with: " / ")
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
-        return "\(day) | \(time) | \(appName(r)) | \(words)"
+    }
+
+    /// The subset of the log's answers the `ownWords` card may quote verbatim
+    /// (0071): everything except the sentences the guided drawer composed and
+    /// the user saved untouched (`InputMethod.buttons`). A reach they typed
+    /// into afterwards is `mixed` and belongs here — they made it theirs.
+    ///
+    /// Deliberately built from the same ordered rows `reachLog` is, and with
+    /// the same "no words is not an answer" test `WeeklyDigest.loggedAnswers`
+    /// applies, so the two lists mean the same thing about the same week.
+    private static func quotable(_ ordered: [Reach]) -> [String] {
+        ordered.compactMap { r in
+            guard r.inputKind != .buttons, let text = r.reflection else { return nil }
+            let words = rowWords(text)
+            return words.isEmpty ? nil : words
+        }
     }
 
     private static func appWeeks(thisWeek: [Reach], prior: [Reach],

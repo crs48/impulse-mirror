@@ -11,7 +11,10 @@ enum ReflectionsExport {
         let timestamp: Date        // when the reach happened
         let app: String
         let text: String?          // the words; null when the reflection was empty
-        let inputMethod: String?   // "typed" | "spoken" | "mixed" | null
+        // 0071 added "buttons" (the guided drawer composed the sentence and it
+        // was saved untouched). No `schemaVersion` bump: the field's shape is
+        // unchanged and it was always a nullable string.
+        let inputMethod: String?   // "typed" | "spoken" | "buttons" | "mixed" | null
         let wordCount: Int
         let trigger: String        // human-readable provenance (see triggerName)
         let id: String             // stable across exports (the reach id)
