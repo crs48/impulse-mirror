@@ -603,6 +603,30 @@ sudo pmset -c sleep 0 displaysleep 10   # on AC power: never sleep, screen may
   from `gh api repos/crs48/attention-mirror/actions/runs/{id}/jobs`
   (the `timing` endpoint now returns zeroed `billable` blocks)
 
+### Salvaged from a superseded parallel exploration
+
+A parallel exploration written 2026-08-10 ("The CI Bill, And Whether To Leave
+GitHub", on the never-merged `claude/0069-ci-cost` branch, deleted after this
+doc landed) measured the same bill from the full run history — 181 runs,
+June–August 2026, billing each job the way GitHub does (`max(1,
+ceil(seconds/60))` per job, macOS drawing at 10× against included minutes).
+Its month-by-month table is worth keeping because this doc's 12-day window
+cannot show it:
+
+| Month | macOS jobs | macOS min | Linux min | included-minute units (10× macOS) |
+|---|---:|---:|---:|---:|
+| 2026-06 | 4 | 4 | 10 | 50 |
+| 2026-07 | 59 | 471 | 88 | 4,798 |
+| 2026-08 (first 10 days) | 86 | 767 | 120 | 7,790 |
+
+The durable datum is the shape: July ran at roughly $17/month and August at
+~5× that rate, so the bill tracked development volume, not pricing — which is
+why Phase 2's $0 end state beats any per-minute optimization. That doc also
+priced Depot explicitly, and declined it: macOS at $0.08/min against GitHub's
+post-January $0.062, gated behind a $200/month Startup-plan floor (Depot's
+"half the price of GitHub" launch claim predates the January 2026 rate cut
+and is now inverted).
+
 ### External
 - [Update to GitHub Actions pricing — GitHub Changelog](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/) — the January 2026 rate cut
 - [Pricing changes for GitHub Actions](https://github.com/resources/insights/2026-pricing-changes-for-github-actions) — macOS $0.062/min; self-hosted platform fee postponed
