@@ -52,8 +52,18 @@ enum OnboardingGate {
         #endif
     }
 
-    static func shouldPresent(ctx: ModelContext) -> Bool {
-        if forceEveryLaunch || forcedByLaunchArgument { return true }
+    /// `forced` is an injectable override rather than a direct read of the two
+    /// constants, so the *policy* stays testable while an override is on.
+    /// Without it, every assertion below signal 1 would be skipped on the branch
+    /// where `forceEveryLaunch` is true — which is precisely the branch where
+    /// the policy is being written, and the one place those tests earn their
+    /// keep.
+    ///
+    /// Optional-with-nil rather than a defaulted expression: a default argument
+    /// is evaluated in a nonisolated context, and both overrides are
+    /// `@MainActor`. Resolving inside the body is the whole fix.
+    static func shouldPresent(ctx: ModelContext, forced: Bool? = nil) -> Bool {
+        if forced ?? (forceEveryLaunch || forcedByLaunchArgument) { return true }
         if hasMirrors(ctx: ctx) { return false }
         return !OnboardingProgress.shared.completed
     }

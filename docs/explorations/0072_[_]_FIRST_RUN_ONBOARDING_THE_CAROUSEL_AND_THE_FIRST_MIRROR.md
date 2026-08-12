@@ -835,13 +835,13 @@ and it keeps the launch path free of an extra observation.
       frame, with no flash of the home empty state
 - [ ] Complete the flow → relaunch → home, no onboarding
 - [ ] Skip from page 1 → relaunch → home, no onboarding
-- [ ] Clear `firstRun.completed` only, with Mirrors present → home, no
+- [x] Clear `firstRun.completed` only, with Mirrors present → home, no
       onboarding (the data signal wins)
-- [ ] Clear everything, with Mirrors present → home, no onboarding
+- [x] Clear everything, with Mirrors present → home, no onboarding
 - [ ] Settings › Developer › Replay Onboarding → the flow re-enters
       immediately, without a relaunch, and Settings dismisses behind it
 - [ ] `-previewOnboarding` presents the flow with `forceEveryLaunch = false`
-- [ ] With `forceEveryLaunch = true`, every launch presents regardless of state
+- [x] With `forceEveryLaunch = true`, every launch presents regardless of state
 - [ ] Swipe forward and back across all four pages; dots track; only page 4
       shows the capsule
 - [ ] Page 4 CTA → home, with `completed` set
@@ -857,11 +857,11 @@ and it keeps the launch path free of an extra observation.
       scroll
 - [ ] Nothing in the flow reads as celebratory (0069's own validation item,
       applied here)
-- [ ] macOS build: onboarding never presents, and the target still compiles
+- [x] macOS build: onboarding never presents, and the target still compiles
 - [ ] `onboardingCompleted` fires once on each exit (CTA and Skip alike), never
       twice; `firstTargetAdded` has exactly one emitter,
       `TrackedAppsView.open`, now that `PickAppStep` is gone
-- [ ] Full suite green, including `StoredValueTests` and `MigrationTests`
+- [x] Full suite green, including `StoredValueTests` and `MigrationTests`
 - [ ] `forceEveryLaunch` is `false` on the merge commit, and its test runs
 
 ## References

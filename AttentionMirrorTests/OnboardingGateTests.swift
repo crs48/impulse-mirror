@@ -37,7 +37,6 @@ final class OnboardingGateTests: XCTestCase {
     // MARK: - The data signal outranks the flag
 
     func testADeviceWithMirrorsIsNeverOnboarded() throws {
-        try XCTSkipIf(OnboardingGate.forceEveryLaunch, "the override outranks everything")
         let ctx = try makeContext()
         ctx.insert(Target(displayName: "Instagram", urlScheme: "instagram://"))
         try ctx.save()
@@ -45,7 +44,7 @@ final class OnboardingGateTests: XCTestCase {
         OnboardingProgress.shared.completed = false
         defer { OnboardingProgress.shared.completed = false }
 
-        XCTAssertFalse(OnboardingGate.shouldPresent(ctx: ctx),
+        XCTAssertFalse(OnboardingGate.shouldPresent(ctx: ctx, forced: false),
                        "a person with Mirrors must never be asked to make their first")
     }
 
@@ -68,23 +67,34 @@ final class OnboardingGateTests: XCTestCase {
     // MARK: - The flag, when there is no data to go on
 
     func testAFreshDeviceIsOnboarded() throws {
-        try XCTSkipIf(OnboardingGate.forceEveryLaunch, "the override outranks everything")
         let ctx = try makeContext()
         OnboardingProgress.shared.completed = false
         defer { OnboardingProgress.shared.completed = false }
 
-        XCTAssertTrue(OnboardingGate.shouldPresent(ctx: ctx))
+        XCTAssertTrue(OnboardingGate.shouldPresent(ctx: ctx, forced: false))
+    }
+
+    /// Signal 1 outranks both of the others: this is what the branch switch
+    /// and `-previewOnboarding` buy, and it is the one assertion that must
+    /// keep passing after the constant is flipped off.
+    func testTheOverridePresentsEvenWithMirrorsAndACompletedFlag() throws {
+        let ctx = try makeContext()
+        ctx.insert(Target(displayName: "Instagram", urlScheme: "instagram://"))
+        try ctx.save()
+        OnboardingProgress.shared.completed = true
+        defer { OnboardingProgress.shared.completed = false }
+
+        XCTAssertTrue(OnboardingGate.shouldPresent(ctx: ctx, forced: true))
     }
 
     /// The state the data signal cannot represent: walked the flow, skipped
     /// setup, so there is no Target — and must still not be onboarded again.
     func testSomeoneWhoSkippedIsNotOnboardedAgain() throws {
-        try XCTSkipIf(OnboardingGate.forceEveryLaunch, "the override outranks everything")
         let ctx = try makeContext()
         OnboardingProgress.shared.completed = true
         defer { OnboardingProgress.shared.completed = false }
 
-        XCTAssertFalse(OnboardingGate.shouldPresent(ctx: ctx))
+        XCTAssertFalse(OnboardingGate.shouldPresent(ctx: ctx, forced: false))
     }
 
     // MARK: - The replay channel
