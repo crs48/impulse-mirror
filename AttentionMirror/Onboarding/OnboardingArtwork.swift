@@ -210,45 +210,29 @@ struct ReflectArt: View {
 /// A scatter of reaches with a lens over the cluster that turned out to mean
 /// something, and the sentence it found. Design box 327 × 198.
 struct PatternsArt: View {
-    // Every number below was **extracted from the mockup PNG**, not authored:
-    // a connected-component pass over `03-onboarding-patterns.png` for the two
-    // ink colours, then a least-squares circle fit for the lens. Two rounds of
-    // hand-placing this scatter produced something that read as a flat band
-    // with a circle floating over it, because the arrangement is not the kind
-    // of thing you can eyeball — it is a lattice, and which dots the lens
-    // catches is the whole point of the drawing.
+    // The graph itself is **design's own SVG**, shipped as an asset
+    // (`Assets.xcassets/PatternGraph.imageset`) rather than rebuilt in code.
     //
-    // Re-extract with the script recorded in docs/explorations/0072 if the
-    // mockup is ever redrawn. Positions are unit fractions of the 327 × 126
-    // field box, which is why they survive scaling.
+    // Two rounds of hand-placing this scatter, and then a third pass tracing
+    // it out of the mockup PNG, all read wrong — the arrangement is a lattice,
+    // and which dots the lens catches is the whole point of the drawing.
+    // Neither survives being eyeballed, and even the trace got it wrong: it
+    // reported 27 ink dots and 6 gold where the SVG has 26 and 7.
+    //
+    // The asset carries a **dark variant** rather than being a template,
+    // because the drawing is two-coloured and a template is a single-colour
+    // mask. The two files differ by one substitution — `#1d1d1f` (ink900) for
+    // `#f4f1ea` (bone100), which is exactly the pair `Tokens.chartPrimary`
+    // resolves to — and the gold is pinned across both, as everywhere else in
+    // these illustrations. On a redraw, drop in the new SVG and regenerate the
+    // dark one:
+    //
+    //     sed 's/#1d1d1f/#f4f1ea/g' pattern-graph.svg > pattern-graph-dark.svg
 
-    /// The field of ordinary reaches.
-    private static let field: [CGPoint] = [
-        CGPoint(x: 0.125, y: 0.967), CGPoint(x: 0.149, y: 0.832), CGPoint(x: 0.192, y: 0.935),
-        CGPoint(x: 0.259, y: 0.634), CGPoint(x: 0.259, y: 0.904), CGPoint(x: 0.284, y: 0.769),
-        CGPoint(x: 0.326, y: 0.967), CGPoint(x: 0.351, y: 0.832), CGPoint(x: 0.394, y: 0.665),
-        CGPoint(x: 0.394, y: 0.935), CGPoint(x: 0.418, y: 0.800), CGPoint(x: 0.460, y: 0.651),
-        CGPoint(x: 0.461, y: 0.904), CGPoint(x: 0.462, y: 0.613), CGPoint(x: 0.485, y: 0.769),
-        CGPoint(x: 0.528, y: 0.697), CGPoint(x: 0.528, y: 0.967), CGPoint(x: 0.553, y: 0.832),
-        CGPoint(x: 0.596, y: 0.935), CGPoint(x: 0.620, y: 0.800), CGPoint(x: 0.663, y: 0.904),
-        CGPoint(x: 0.730, y: 0.967), CGPoint(x: 0.755, y: 0.832), CGPoint(x: 0.797, y: 0.665),
-        CGPoint(x: 0.797, y: 0.935), CGPoint(x: 0.822, y: 0.800), CGPoint(x: 0.865, y: 0.904),
-    ]
-
-    /// The six the lens caught. Six, not the seven I first assumed — the
-    /// extraction settled it.
-    private static let caught: [CGPoint] = [
-        CGPoint(x: 0.394, y: 0.396), CGPoint(x: 0.418, y: 0.531), CGPoint(x: 0.461, y: 0.364),
-        CGPoint(x: 0.485, y: 0.229), CGPoint(x: 0.485, y: 0.499), CGPoint(x: 0.528, y: 0.427),
-    ]
-
-    /// Fitted, not eyeballed: centre in unit space, diameter in design points,
-    /// and the arc actually drawn. The gap runs 234°–294° clockwise from 3
-    /// o'clock, which puts the opening at the top and slightly left.
-    private static let lensCentre = CGPoint(x: 0.473, y: 0.317)
-    private static let lensDiameter: CGFloat = 80
-    private static let lensDrawn: CGFloat = 300.0 / 360.0
-    private static let lensStart: Double = 294
+    /// The SVG's viewBox, which is in points: `viewBox="14 62 276 144"`. The
+    /// drawing inside it is 250 × 126, matching the mockup's field almost
+    /// exactly, so it renders at 1:1 with the artwork it came from.
+    private static let graph = CGSize(width: 276, height: 144)
 
     /// The sentence the lens found. Internal so the tests can check it fits
     /// its pill — the same guard the quote bubbles have.
@@ -256,33 +240,12 @@ struct PatternsArt: View {
     /// Padding either side of the sentence, inside the pill.
     static let pillInset: CGFloat = 18
 
-    /// The mockup's own division of the 198: field, gap, pill.
-    private static let fieldHeight: CGFloat = 126
-    private static let dot: CGFloat = 7.5
-
     var body: some View {
-        VStack(spacing: 34) {
-            GeometryReader { geo in
-                let w = geo.size.width, h = geo.size.height
-                ZStack(alignment: .topLeading) {
-                    // An open circle, so the dots it holds stay visible
-                    // through it.
-                    Circle()
-                        .trim(from: 0, to: Self.lensDrawn)
-                        .rotation(.degrees(Self.lensStart))
-                        .stroke(OnboardingArt.gold, lineWidth: 2.5)
-                        .frame(width: Self.lensDiameter, height: Self.lensDiameter)
-                        .position(x: Self.lensCentre.x * w, y: Self.lensCentre.y * h)
-
-                    ForEach(Array(Self.field.enumerated()), id: \.offset) { _, p in
-                        mark(Tokens.chartPrimary).position(x: p.x * w, y: p.y * h)
-                    }
-                    ForEach(Array(Self.caught.enumerated()), id: \.offset) { _, p in
-                        mark(OnboardingArt.gold).position(x: p.x * w, y: p.y * h)
-                    }
-                }
-            }
-            .frame(height: Self.fieldHeight)
+        VStack(spacing: 16) {
+            Image(decorative: "PatternGraph")
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.graph.width, height: Self.graph.height)
 
             Text(Self.insight)
                 .font(OnboardingArt.pillFont)
@@ -297,11 +260,6 @@ struct PatternsArt: View {
         .accessibilityElement()
         .accessibilityLabel("A lens over a scatter of reaches, finding: you check the chat "
                             + "ten times more since muting it")
-    }
-
-    /// 7.5, measured — not the 9 the first pass guessed at.
-    private func mark(_ color: Color) -> some View {
-        Circle().fill(color).frame(width: Self.dot, height: Self.dot)
     }
 }
 

@@ -766,12 +766,31 @@ on my work neme…". `OnboardingFlowTests` now measures each string with CoreTex
 against the box it has to fit, so the two cannot drift apart again — including
 on a copy edit.
 
-**If the mockups are ever redrawn, re-extract rather than re-eyeball.** And if
-the design tool can export SVG, that is better still: it removes the tracing
-step entirely. The reason these are not SVGs today is that the patterns page is
-two-coloured, and a template SVG is a single-colour mask — it would need two
-stacked template layers, or a hand-authored dark variant, which is more moving
-parts than a coordinate array for a drawing that is entirely circles.
+**Superseded for the patterns page, and this is the pattern to follow.** Design
+exported the graph as SVG, and it now ships as an asset
+(`Assets.xcassets/PatternGraph.imageset`) rather than being rebuilt in code.
+The trace was close but not right — it reported 27 ink dots and 6 gold where
+the SVG has **26 and 7** — which is the argument for the source file over any
+amount of measuring.
+
+The asset carries a **dark variant** rather than being a template, because the
+drawing is two-coloured and a template is a single-colour mask. The two files
+differ by one substitution, `#1d1d1f` → `#f4f1ea` — exactly the pair
+`Tokens.chartPrimary` resolves to — and the gold is pinned across both, as
+everywhere else in these illustrations. On a redraw:
+
+```sh
+sed 's/#1d1d1f/#f4f1ea/g' pattern-graph.svg > pattern-graph-dark.svg
+```
+
+`DesignSystemTests` asserts the two appearances render differently, because
+forgetting that step fails silently: the catalog serves the light file in both,
+and ink-on-night is invisible only at night.
+
+The other three illustrations stay in code. They are a grid of rounded
+rectangles, three text capsules, and a disc — shapes that want tokens and live
+text, not traced paths. The extraction method above stands for anything else
+that has to come off a PNG.
 
 ## Risks And Open Questions
 

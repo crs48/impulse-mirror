@@ -44,6 +44,8 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // `ReflectArt`, which is built against this number.
         // 3 quotes (41) + the closing gaps (24, 18, 12) + the disc (90).
         case .reflect:  CGSize(width: 325, height: 267)
+        // The graph SVG (276 × 144) + 16 + the pill (38). The width is the
+        // pill's, which is the widest thing on the page.
         case .patterns: CGSize(width: 327, height: 198)
         case .terms:    CGSize(width: 239, height: 296)
         }

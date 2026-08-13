@@ -69,6 +69,31 @@ final class DesignSystemTests: XCTestCase {
     }
     #endif
 
+    // MARK: - The pattern graph ships design's own SVG, in both appearances
+
+    #if canImport(UIKit)
+    func testThePatternGraphIsInTheAssetCatalog() {
+        XCTAssertNotNil(UIImage(named: "PatternGraph"),
+                        "PatternGraph.imageset is missing or renamed")
+    }
+
+    /// The graph is two-coloured, so it cannot be a template — it ships a
+    /// light file and a dark one that differ by a single ink substitution.
+    /// Drop in a redrawn SVG and forget to regenerate the dark variant and the
+    /// catalog silently serves the light one in both, which puts `#1d1d1f`
+    /// dots on the night ground where they are invisible. Nothing else would
+    /// catch that: it builds, it renders, and it is only wrong at night.
+    func testThePatternGraphHasADistinctDarkVariant() throws {
+        func render(_ style: UIUserInterfaceStyle) throws -> Data {
+            let image = try XCTUnwrap(UIImage(named: "PatternGraph", in: nil,
+                                              compatibleWith: UITraitCollection(userInterfaceStyle: style)))
+            return try XCTUnwrap(image.pngData())
+        }
+        XCTAssertNotEqual(try render(.light), try render(.dark),
+                          "the dark variant is missing; the ink would vanish at night")
+    }
+    #endif
+
     // MARK: - The wrapped costume ignores the app's appearance
 
     #if canImport(UIKit)
