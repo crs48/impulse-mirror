@@ -154,9 +154,12 @@ final class OnboardingFlowTests: XCTestCase {
     /// copy: "Find your patterns." and its punchline belong on separate lines,
     /// and "Your apps," reads as a different sentence if it runs on. Pinned
     /// verbatim so a reflow or an edit has to come here and be argued with.
+    ///
+    /// The first one no longer matches its mockup, deliberately: it breaks on
+    /// the phrase rather than where the mockup's line ran out.
     func testHeadlinesBreakExactlyAsDrawn() {
         XCTAssertEqual(OnboardingPage.mirror.headline,
-                       "Put a mirror in front of\nany app")
+                       "Put a mirror\nin front of any app")
         XCTAssertEqual(OnboardingPage.reflect.headline,
                        "Reflect for a moment\neach time you open it")
         XCTAssertEqual(OnboardingPage.patterns.headline,
@@ -179,6 +182,22 @@ final class OnboardingFlowTests: XCTestCase {
     // MARK: - The illustrations' text fits the boxes they are drawn in
 
     #if canImport(UIKit)
+    /// Each authored line has to fit the narrowest phone at the headline's own
+    /// font, or it wraps to a third line and the page rebalances around it —
+    /// which is the fault that started this whole thread. The check is on the
+    /// *lines*, not the string, because the breaks are authored.
+    func testEveryHeadlineLineFitsTheNarrowestPhone() {
+        let available = 375 - OnboardingLayout.margin * 2   // SE and 13 mini
+        let font = roundedFont(22, .semibold)               // .amHeadline
+        for page in OnboardingPage.allCases {
+            for line in page.headline.components(separatedBy: "\n") {
+                let width = (line as NSString).size(withAttributes: [.font: font]).width
+                XCTAssertLessThanOrEqual(width, available,
+                                         "\u{201C}\(line)\u{201D} needs \(width)pt of \(available)")
+            }
+        }
+    }
+
     /// The mockups' box widths were measured off a tight grotesque; this app
     /// sets SF Rounded, which is about 16% wider at the same size. Trusting
     /// the mockup's 281 shipped a third quote reading "gotta check on my work

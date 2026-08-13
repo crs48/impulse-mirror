@@ -14,7 +14,11 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     /// and its punchline belong on separate lines.
     var headline: String {
         switch self {
-        case .mirror:   "Put a mirror in front of\nany app"
+        // The break is on the phrase, not where the line happened to run out
+        // (Ananta, 2026-08-13): "Put a mirror" is the thing you do, "in front
+        // of any app" is where. The mockup broke after "in front of", which
+        // left "any app" hanging as a two-word orphan.
+        case .mirror:   "Put a mirror\nin front of any app"
         case .reflect:  "Reflect for a moment\neach time you open it"
         case .patterns: "Find your patterns.\nEven the sneaky ones ;)"
         case .terms:    "Your apps,\non your terms."
