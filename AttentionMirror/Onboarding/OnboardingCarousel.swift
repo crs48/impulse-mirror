@@ -165,7 +165,11 @@ struct OnboardingPageView: View {
                 Color.clear
                     .frame(height: h * OnboardingLayout.artToHeadline)
                 Text(page.headline)
-                    .font(.amTitle)
+                    // The same voice as the intercept prompt (Ananta,
+                    // 2026-08-13). Bold at a larger size read as shouting
+                    // beside the rest of the app, and this is the screen that
+                    // introduces a product whose whole manner is quiet.
+                    .font(.amHeadline)
                     .foregroundStyle(Tokens.textPrimary)
                     .multilineTextAlignment(.center)
                     // Two lines, authored. The shrink is a floor, not a

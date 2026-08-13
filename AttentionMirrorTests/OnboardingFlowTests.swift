@@ -111,7 +111,7 @@ final class OnboardingFlowTests: XCTestCase {
     /// The bands plus a two-line headline must leave room, or the page runs
     /// past the dots.
     func testThePageFitsItsBandsOnEveryDevice() {
-        let twoLineHeadline: CGFloat = 68     // .amTitle at 28pt, two lines
+        let twoLineHeadline: CGFloat = 56     // .amHeadline at 22pt, two lines
         for d in Self.devices {
             let page = pageHeight(d)
             let used = page * (OnboardingLayout.artTopBand

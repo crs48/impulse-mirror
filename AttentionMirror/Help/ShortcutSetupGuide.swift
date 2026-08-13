@@ -44,7 +44,7 @@ struct ShortcutSetupGuide: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Connect it with Apple Shortcuts")
-                    .font(.amTitle)
+                    .font(.amHeadline)
                     .foregroundStyle(Tokens.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set.")
