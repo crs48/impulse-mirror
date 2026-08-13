@@ -31,7 +31,7 @@ struct OnboardingPickerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Create Your First Mirror")
-                .font(.amDisplay)
+                .font(.amTitle)
                 .foregroundStyle(Tokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Pick one app to start. You can add more anytime.")

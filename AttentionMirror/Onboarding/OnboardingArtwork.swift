@@ -2,13 +2,19 @@ import SwiftUI
 
 /// The four carousel illustrations (0072), drawn rather than shipped as
 /// images: they are built from tokens, a handful of SF Symbols, and shapes, so
-/// they follow the appearance and Dynamic Type instead of freezing one
-/// rendering into a PNG.
+/// they follow the appearance instead of freezing one rendering into a PNG.
 ///
-/// Geometry is expressed as fractions of a `size` the page passes in, so each
-/// drawing scales as one object between an iPhone SE and a Pro Max rather than
-/// having its parts drift apart. The numbers come from measuring the mockups
-/// at 402pt wide.
+/// **Each drawing lays itself out at a fixed design size**, the one measured
+/// off its mockup, and `ScaledArt` scales the finished thing to whatever space
+/// the page has. That split is deliberate. Laying these out against the live
+/// screen size let their parts move independently — tiles keeping their 56pt
+/// while the gaps shrank, a mic disc holding still while the bubbles reflowed
+/// around it — and the compositions came apart on a small phone. A uniform
+/// scale cannot do that.
+///
+/// So: the numbers below are in mockup points and should be read as ratios.
+/// Changing one changes the drawing's proportions; changing the design size in
+/// `OnboardingPage.artDesignSize` without changing these crops it.
 
 // MARK: - The home-screen grid
 
@@ -16,10 +22,10 @@ import SwiftUI
 /// the closing page is a callback to the opening one, at a different size and
 /// inside the mirror.
 struct AppTileGrid: View {
-    /// Edge length of one tile.
-    var tile: CGFloat = 56
-    /// Gap between tiles.
-    var gap: CGFloat = 22
+    /// Edge length of one tile. 55.5 and 22.5 are the mockup's own measures;
+    /// three tiles and two gaps make the 211.5 the design box is built on.
+    var tile: CGFloat = 55.5
+    var gap: CGFloat = 22.5
     /// Draw the mirrored tile with the dark outline (page 1 only).
     var highlightsMirroredTile = false
 
@@ -44,9 +50,9 @@ struct AppTileGrid: View {
             .frame(width: tile, height: tile)
             .overlay(
                 Image(systemName: t.symbol)
-                    // Pinned to the tile, not to text: these are drawings of
+                    // Sized to the tile, never to text: these are drawings of
                     // app icons, and a glyph that grew with Dynamic Type would
-                    // burst its tile.
+                    // burst the tile holding it.
                     .font(.system(size: tile * 0.36, weight: .regular))
                     // Always dark ink, never `textPrimary`: the tiles keep
                     // their pastels at night, so bone would vanish on them.
@@ -63,19 +69,19 @@ struct AppTileGrid: View {
 
 // MARK: - Page 1 — put a mirror in front of any app
 
-/// The grid, with the mark landing on the middle tile.
+/// The grid, with the mark landing on the middle tile. Design box 213 × 214.
 struct MirrorOnAppArt: View {
     var body: some View {
         AppTileGrid(highlightsMirroredTile: true)
             .overlay(alignment: .center) {
-                // The disc sits low-right of the highlighted tile, the way a
-                // badge would, rather than centred on it: centred it reads as
-                // the tile's own icon instead of something placed over it.
+                // Low and right of the highlighted tile, the way a badge sits.
+                // Centred on it, the mark reads as that tile's own icon rather
+                // than as something placed over it.
                 Circle()
                     .fill(Tokens.chip)
-                    .frame(width: 56, height: 56)
-                    .overlay(MirrorMark(height: 24).foregroundStyle(Tokens.onChip))
-                    .offset(x: 36, y: 34)
+                    .frame(width: 58, height: 58)
+                    .overlay(MirrorMark(height: 25).foregroundStyle(Tokens.onChip))
+                    .offset(x: 36, y: 33)
             }
             .accessibilityElement()
             .accessibilityLabel("A grid of apps, with an Attention Mirror placed over one of them")
@@ -85,10 +91,10 @@ struct MirrorOnAppArt: View {
 // MARK: - Page 2 — reflect for a moment
 
 /// Three overheard reasons, staggered, above the mic disc they were spoken
-/// into. The words are the product's actual voice: unedited, unflattering,
-/// and in the first person.
+/// into. The words are the product's actual voice: unedited, unflattering, and
+/// in the first person. Design box 281 × 279.
 struct ReflectArt: View {
-    /// Fixed rather than random: the drawing must be identical on every
+    /// Fixed rather than generated: the drawing must be identical on every
     /// launch and in every golden.
     private static let quotes: [(text: String, alignment: Alignment)] = [
         ("\u{201C}wondering if Sam posted\u{201D}", .leading),
@@ -96,14 +102,21 @@ struct ReflectArt: View {
         ("\u{201C}gotta check on my work nemesis\u{201D}", .leading),
     ]
 
+    /// Mockup measures: a bubble is 41 tall, the disc 90 across, and the three
+    /// gaps between them 22 — which is what makes the box 279 tall.
+    private static let bubbleHeight: CGFloat = 41
+    private static let disc: CGFloat = 90
+    private static let gap: CGFloat = 22
+
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Self.gap) {
             ForEach(Array(Self.quotes.enumerated()), id: \.offset) { _, quote in
                 Text(quote.text)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textPrimary)
+                    .lineLimit(1)
                     .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
+                    .frame(height: Self.bubbleHeight)
                     .background(
                         Capsule().fill(Tokens.surfaceRaised)
                             .shadow(color: Tokens.cardShadow,
@@ -112,41 +125,43 @@ struct ReflectArt: View {
                     .frame(maxWidth: .infinity, alignment: quote.alignment)
             }
             micDisc
-                .padding(.top, 4)
         }
         .accessibilityElement()
         .accessibilityLabel("Spoken reasons rising from a microphone: wondering if Sam posted, "
                             + "videos while I wait I guess, gotta check on my work nemesis")
     }
 
-    /// The disc, with the arcs the voice leaves behind it. Two arcs, not a
-    /// full ripple animation: the stills come first, and a static ripple that
-    /// never moves reads as a rendering bug.
+    /// The disc, with the arcs the voice left behind it. Two arcs, not a
+    /// ripple: the stills come first, and a frozen ripple reads as a rendering
+    /// bug rather than as sound.
     private var micDisc: some View {
         ZStack {
             ForEach(1...2, id: \.self) { ring in
                 Circle()
-                    .trim(from: 0.56, to: 0.94)
+                    .trim(from: 0.58, to: 0.92)
                     .stroke(Tokens.chip, lineWidth: 2)
-                    .frame(width: 100 + CGFloat(ring) * 46,
-                           height: 100 + CGFloat(ring) * 46)
+                    .frame(width: Self.disc + CGFloat(ring) * 34,
+                           height: Self.disc + CGFloat(ring) * 34)
             }
             Circle()
                 .fill(Tokens.chip)
-                .frame(width: 100, height: 100)
+                .frame(width: Self.disc, height: Self.disc)
                 .overlay(
                     Image(systemName: "mic")
-                        .font(.system(size: 34, weight: .regular))
+                        .font(.system(size: Self.disc * 0.34, weight: .regular))
                         .foregroundStyle(Tokens.onChip)
                 )
         }
+        // The arcs overhang the disc; the frame keeps the stack's height equal
+        // to the disc so they do not add to the design box.
+        .frame(width: Self.disc, height: Self.disc)
     }
 }
 
 // MARK: - Page 3 — find your patterns
 
 /// A scatter of reaches with a lens over the cluster that turned out to mean
-/// something, and the sentence it found.
+/// something, and the sentence it found. Design box 327 × 198.
 struct PatternsArt: View {
     /// Hand-placed, in unit coordinates. Deliberately not generated: a random
     /// scatter would differ per launch and per golden, and this one is
@@ -170,41 +185,42 @@ struct PatternsArt: View {
         CGPoint(x: 0.33, y: 0.34),
     ]
 
+    /// The scatter occupies the top of the box and the pill the bottom, with
+    /// the mockup's 22 between them: 132 + 22 + 44 makes 198.
+    private static let fieldHeight: CGFloat = 132
+    private static let lens: CGFloat = 86
+
     var body: some View {
         VStack(spacing: 22) {
-            GeometryReader { geo in
-                let w = geo.size.width, h = geo.size.height
-                ZStack(alignment: .topLeading) {
-                    // The lens: an open circle, so the dots it holds stay
-                    // visible through it.
-                    Circle()
-                        .trim(from: 0.04, to: 0.96)
-                        .stroke(OnboardingArt.gold, lineWidth: 2.5)
-                        .frame(width: w * 0.42, height: w * 0.42)
-                        .position(x: w * 0.475, y: h * 0.33)
+            ZStack(alignment: .topLeading) {
+                GeometryReader { geo in
+                    let w = geo.size.width, h = geo.size.height
+                    ZStack(alignment: .topLeading) {
+                        // An open circle, so the dots it holds stay visible
+                        // through it.
+                        Circle()
+                            .trim(from: 0.04, to: 0.96)
+                            .stroke(OnboardingArt.gold, lineWidth: 2.5)
+                            .frame(width: Self.lens, height: Self.lens)
+                            .position(x: w * 0.47, y: h * 0.30)
 
-                    ForEach(Array(Self.field.enumerated()), id: \.offset) { _, p in
-                        Circle()
-                            .fill(Tokens.chartPrimary)
-                            .frame(width: 9, height: 9)
-                            .position(x: p.x * w, y: p.y * h)
-                    }
-                    ForEach(Array(Self.caught.enumerated()), id: \.offset) { _, p in
-                        Circle()
-                            .fill(OnboardingArt.gold)
-                            .frame(width: 9, height: 9)
-                            .position(x: p.x * w, y: p.y * h)
+                        ForEach(Array(Self.field.enumerated()), id: \.offset) { _, p in
+                            dot(Tokens.chartPrimary).position(x: p.x * w, y: p.y * h)
+                        }
+                        ForEach(Array(Self.caught.enumerated()), id: \.offset) { _, p in
+                            dot(OnboardingArt.gold).position(x: p.x * w, y: p.y * h)
+                        }
                     }
                 }
             }
-            .frame(height: 150)
+            .frame(height: Self.fieldHeight)
 
             Text("you check the chat 10\u{00D7} more since muting it")
-                .font(.amBody.weight(.semibold))
+                .font(.amCaption.weight(.semibold))
                 .foregroundStyle(Tokens.textPrimary)
-                .multilineTextAlignment(.center)
+                .lineLimit(1)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .frame(height: 44)
                 .background(Capsule().fill(OnboardingArt.insightFill))
                 .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 1.5))
         }
@@ -212,30 +228,44 @@ struct PatternsArt: View {
         .accessibilityLabel("A lens over a scatter of reaches, finding: you check the chat "
                             + "ten times more since muting it")
     }
+
+    private func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 9, height: 9)
+    }
 }
 
 // MARK: - Page 4 — your apps, on your terms
 
 /// The grid again, smaller, held inside the mirror — and one habit drifting
-/// off the top of it.
+/// off the top of it. Design box 239 × 296.
 struct OnYourTermsArt: View {
+    /// Mockup measures: the disc is 232 across and the ghost pill overhangs it
+    /// to the top and right, which is where the extra 7 × 64 of the box goes.
+    private static let disc: CGFloat = 232
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Circle()
                 .fill(OnboardingArt.mirrorDisc)
-                .frame(width: 232, height: 232)
+                .frame(width: Self.disc, height: Self.disc)
+                // 46 and 16 keep the grid's proportions while fitting inside
+                // the disc: three tiles and two gaps make 170, comfortably
+                // inside 232's inscribed square.
                 .overlay(AppTileGrid(tile: 46, gap: 16))
+                .padding(.top, 32)
 
             Text("doomscroll")
                 .font(.amCaption.weight(.semibold))
                 .foregroundStyle(Tokens.textSecondary)
+                .lineLimit(1)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .frame(height: 38)
                 .background(Capsule().fill(OnboardingArt.ghostFill))
-                // Tilted and pushed off the disc: it is leaving, not labelling.
+                // Tilted and pushed clear of the disc: it is leaving, not
+                // labelling.
                 .rotationEffect(.degrees(-4))
-                .offset(x: 34, y: -14)
         }
+        .frame(width: 239, height: 296, alignment: .topTrailing)
         .accessibilityElement()
         .accessibilityLabel("Your apps held inside the mirror, with a doomscrolling habit "
                             + "drifting away")

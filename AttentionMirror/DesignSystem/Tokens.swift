@@ -134,6 +134,17 @@ extension View {
 extension Font {
     /// The greeting and other screen-opening display text.
     static let amDisplay  = Font.system(.largeTitle, design: .rounded).weight(.bold)
+    /// One step down from display: a screen whose title has to hold two lines
+    /// of a sentence rather than one or two words (0072's onboarding
+    /// headlines, and the titles on its picker and setup pages).
+    ///
+    /// It exists because `amDisplay` does not fit. At largeTitle's 34pt,
+    /// "Put a mirror in front of" needs about 340pt — wider than an iPhone
+    /// mini's 319pt of usable width — so every headline wrapped to a third
+    /// line and the whole page rebalanced around it. The mockups measure
+    /// roughly 26pt; `.title` is the text style nearest that, and being a
+    /// style rather than a size it still scales with Dynamic Type.
+    static let amTitle    = Font.system(.title, design: .rounded).weight(.bold)
     /// Screen headlines: the intercept prompt, the mirror's opening sentence.
     static let amHeadline = Font.system(.title2, design: .rounded).weight(.semibold)
     /// Prose and the reflection editor.

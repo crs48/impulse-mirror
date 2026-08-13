@@ -26,6 +26,19 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var spokenHeadline: String {
         headline.replacingOccurrences(of: "\n", with: " ")
     }
+
+    /// The size each illustration is drawn at, measured off the mockups. The
+    /// page scales the drawing to fit from here, so these are proportions
+    /// rather than pixel commitments — but they must stay in step with the
+    /// artwork, which lays itself out against exactly these numbers.
+    var artDesignSize: CGSize {
+        switch self {
+        case .mirror:   CGSize(width: 213, height: 214)
+        case .reflect:  CGSize(width: 281, height: 279)
+        case .patterns: CGSize(width: 327, height: 198)
+        case .terms:    CGSize(width: 239, height: 296)
+        }
+    }
 }
 
 /// The value carousel (0072): four pages, swipe either way, dots, and a
@@ -131,27 +144,42 @@ struct OnboardingCarousel: View {
 
 // MARK: - One page
 
-/// Art in the upper half, headline beneath it. The vertical rhythm is the
-/// mockups': the art's centre sits a little above the middle of the page and
-/// the headline hangs below it, with the remaining space absorbed at the
-/// bottom so every page's headline lands on the same line.
+/// Art above, headline beneath. Everything vertical is a **fraction of the
+/// page**, not a point measurement, so the composition holds its proportions
+/// from an iPhone mini to a Pro Max instead of drifting apart on the small one.
+///
+/// The fractions come from measuring the mockups (drawn at 402×874) and are
+/// documented on `OnboardingLayout`. The art scales to fit its band, which is
+/// what keeps each drawing's own internal proportions exactly as designed.
 struct OnboardingPageView: View {
     let page: OnboardingPage
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            art
-                .frame(maxHeight: 300)
-            Text(page.headline)
-                .font(.amDisplay)
-                .foregroundStyle(Tokens.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 56)
-                .accessibilityLabel(page.spokenHeadline)
-            Spacer(minLength: 0)
-            Spacer(minLength: 0)
+        GeometryReader { geo in
+            let h = geo.size.height
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: h * OnboardingLayout.artTopBand)
+                ScaledArt(designSize: page.artDesignSize) { art }
+                    .frame(height: h * OnboardingLayout.artBand)
+                Color.clear
+                    .frame(height: h * OnboardingLayout.artToHeadline)
+                Text(page.headline)
+                    .font(.amTitle)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .multilineTextAlignment(.center)
+                    // Two lines, authored. The shrink is a floor, not a
+                    // design: at the largest non-accessibility type sizes a
+                    // headline would otherwise take a third line and push the
+                    // art off the top. Past that range the accessibility
+                    // fallback takes over entirely.
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(page.spokenHeadline)
+                Spacer(minLength: 0)
+            }
+            .frame(width: geo.size.width)
         }
         .padding(.horizontal, OnboardingLayout.margin)
     }
@@ -169,13 +197,72 @@ struct OnboardingPageView: View {
 
 // MARK: - Layout
 
-/// The onboarding screens' shared measurements (0072).
+/// The onboarding screens' shared measurements (0072), taken off the mockups.
+///
+/// The vertical ones are **fractions of the page height**, because the
+/// mockups are one screen size and the app runs on several. Fixed points made
+/// the first build read correctly at 402×874 and awkwardly at 375×812, which
+/// is the whole reason this enum has numbers in it.
 enum OnboardingLayout {
-    /// The side margin, 28pt, measured off the mockups — wider than
-    /// `Tokens.gutter`'s 16 on purpose, and the one place in the app that
-    /// departs from it. First-run screens hold one idea each and are read at
-    /// arm's length, where the home screen is a dense list working to fit; the
-    /// mockups let them breathe accordingly. Named here rather than repeated
-    /// as a literal, so the departure is one decision rather than six.
+    /// The side margin, 28pt — wider than `Tokens.gutter`'s 16 on purpose, and
+    /// the one place in the app that departs from it. First-run screens hold
+    /// one idea each; the home screen is a dense list working to fit. Named
+    /// here so the departure is one decision rather than six literals.
     static let margin: CGFloat = 28
+
+    // The three bands above the headline. Derived from the mockups: art centre
+    // at 0.49 of the page, headline top at 0.77. Whatever is left over lands
+    // below the headline, which is where slack is least visible.
+    static let artTopBand: CGFloat    = 0.28
+    static let artBand: CGFloat       = 0.42
+    static let artToHeadline: CGFloat = 0.07
+
+    /// The box every illustration is scaled against: the widest design size
+    /// (the patterns page's 327) by the tallest (the closing page's 296).
+    ///
+    /// One shared reference, not each drawing's own size, and the distinction
+    /// matters. Scaling each art to fill the band independently made the short
+    /// ones balloon — the 214-tall grid grew to fill the same space as the
+    /// 296-tall mirror, so page one's tiles were a third bigger than page
+    /// four's, which are meant to be *smaller*. Against a shared reference all
+    /// four keep the size relationships they were drawn with.
+    static let artReference = CGSize(width: 327, height: 296)
+
+    /// The one factor every illustration is drawn at. Pulled out of the view
+    /// so it can be checked arithmetically at each device size — this layout's
+    /// failure mode is silent and only visible on hardware, so a test that
+    /// says "on a mini everything still fits its band" is worth more than
+    /// another rendering.
+    static func artScale(availableWidth: CGFloat, bandHeight: CGFloat) -> CGFloat {
+        min(availableWidth / artReference.width, bandHeight / artReference.height)
+    }
+}
+
+/// Draws its content at the size it was designed for, then scales it by the
+/// factor that makes `OnboardingLayout.artReference` fit the space available.
+///
+/// Two properties, both load-bearing:
+///
+/// 1. **Each drawing lays out at its design size**, so its internal parts
+///    cannot move relative to each other. Laid out against the live screen
+///    instead, the tiles kept their 55.5pt while the gaps shrank and the mic
+///    disc held still while the bubbles reflowed, and the compositions came
+///    apart on a small phone.
+/// 2. **The scale is shared, not per-drawing.** See `artReference` — fitting
+///    each art to the band on its own inverted the sizes the four pages were
+///    drawn with.
+struct ScaledArt<Content: View>: View {
+    let designSize: CGSize
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = OnboardingLayout.artScale(availableWidth: geo.size.width,
+                                                  bandHeight: geo.size.height)
+            content()
+                .frame(width: designSize.width, height: designSize.height)
+                .scaleEffect(scale)
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
 }

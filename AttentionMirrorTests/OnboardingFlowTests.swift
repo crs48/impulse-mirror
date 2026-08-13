@@ -72,6 +72,82 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1)
     }
 
+    // MARK: - The carousel's proportions hold on every phone
+
+    /// Every device the app runs on, as (name, points, top inset, bottom inset).
+    /// The mockups were drawn at 402×874; the first build hardcoded that and
+    /// read badly on a 13 mini, which is what these assertions exist to catch
+    /// without a device in hand.
+    private static let devices: [(name: String, w: CGFloat, h: CGFloat,
+                                  top: CGFloat, bottom: CGFloat)] = [
+        ("SE 3rd gen", 375, 667, 20, 0),
+        ("13 mini",    375, 812, 50, 34),
+        ("16 Pro",     402, 874, 59, 34),
+        ("16 Pro Max", 440, 956, 62, 34),
+    ]
+
+    /// Page height after the carousel's own chrome: the dots and their padding,
+    /// and the action stack's capsule.
+    private func pageHeight(_ d: (name: String, w: CGFloat, h: CGFloat,
+                                  top: CGFloat, bottom: CGFloat)) -> CGFloat {
+        d.h - d.top - d.bottom - 23 - 60
+    }
+
+    /// The tallest illustration must fit its band everywhere. If it does not,
+    /// the art overflows into the headline — silently, and only on hardware.
+    func testEveryIllustrationFitsItsBandOnEveryDevice() {
+        for d in Self.devices {
+            let band = pageHeight(d) * OnboardingLayout.artBand
+            let scale = OnboardingLayout.artScale(
+                availableWidth: d.w - OnboardingLayout.margin * 2, bandHeight: band)
+            for page in OnboardingPage.allCases {
+                let drawn = page.artDesignSize.height * scale
+                XCTAssertLessThanOrEqual(drawn, band + 0.5,
+                                         "\(page) overflows its band on \(d.name)")
+            }
+        }
+    }
+
+    /// The bands plus a two-line headline must leave room, or the page runs
+    /// past the dots.
+    func testThePageFitsItsBandsOnEveryDevice() {
+        let twoLineHeadline: CGFloat = 68     // .amTitle at 28pt, two lines
+        for d in Self.devices {
+            let page = pageHeight(d)
+            let used = page * (OnboardingLayout.artTopBand
+                               + OnboardingLayout.artBand
+                               + OnboardingLayout.artToHeadline) + twoLineHeadline
+            XCTAssertLessThan(used, page, "the page overflows on \(d.name)")
+        }
+    }
+
+    /// On the device the mockups were drawn at, the scale is ~1: the artwork
+    /// renders at the size it was measured. That is what makes the design
+    /// sizes in `artDesignSize` meaningful rather than arbitrary.
+    func testArtRendersAtDesignSizeOnTheMockupDevice() {
+        let mock = Self.devices.first { $0.name == "16 Pro" }!
+        let band = pageHeight(mock) * OnboardingLayout.artBand
+        let scale = OnboardingLayout.artScale(
+            availableWidth: mock.w - OnboardingLayout.margin * 2, bandHeight: band)
+        XCTAssertEqual(scale, 1.0, accuracy: 0.05,
+                       "the mockup device should render the art as drawn")
+    }
+
+    /// Smaller phone, smaller art — never the reverse. The bug this replaces
+    /// scaled each drawing to fill the band independently, which inverted the
+    /// sizes: page one's grid grew to match page four's mirror.
+    func testArtNeverGrowsOnASmallerScreen() {
+        var previous: CGFloat = 0
+        for d in Self.devices {   // ordered smallest to largest
+            let band = pageHeight(d) * OnboardingLayout.artBand
+            let scale = OnboardingLayout.artScale(
+                availableWidth: d.w - OnboardingLayout.margin * 2, bandHeight: band)
+            XCTAssertGreaterThanOrEqual(scale, previous,
+                                        "\(d.name) scales art down from a smaller phone")
+            previous = scale
+        }
+    }
+
     // MARK: - The step survives the trip to Shortcuts
 
     /// The whole reason the step is persisted: the setup page sends the user
