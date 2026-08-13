@@ -99,16 +99,30 @@ struct ReflectArt: View {
     ///
     /// The alignments are the mockup's stagger — left, right, and the longest
     /// one centred beneath them.
-    /// Internal, not private, so `OnboardingFlowTests` can measure them against
-    /// the design box. That test is why the truncation bug cannot come back.
-    static let quotes: [(text: String, alignment: Alignment)] = [
-        ("\u{201C}wondering if Sam posted\u{201D}", .leading),
-        ("\u{201C}videos while I wait, I guess\u{201D}", .trailing),
-        ("\u{201C}gotta check on my work nemesis\u{201D}", .center),
+    /// The three overheard reasons, furthest from the mic first.
+    ///
+    /// `offset` swings each one off centre and `tilt` angles it toward the
+    /// disc. Both shrink as the quote gets nearer, so the three read as
+    /// **travelling in** rather than as a list: a wide swing up top, almost
+    /// square on by the time a quote reaches the arcs. The first pass put them
+    /// at the left edge, the right edge and the centre with no tilt and equal
+    /// gaps, which is a zig-zag list — three things stacked, related to
+    /// nothing.
+    ///
+    /// Internal, not private, so `OnboardingFlowTests` can measure them
+    /// against the design box. That test is why the truncation cannot return.
+    static let quotes: [(text: String, offset: CGFloat, tilt: Double)] = [
+        ("\u{201C}wondering if Sam posted\u{201D}",       -40,  3.5),
+        ("\u{201C}videos while I wait, I guess\u{201D}",   32, -3.0),
+        ("\u{201C}gotta check on my work nemesis\u{201D}", -6,  1.0),
     ]
 
     /// Padding either side of a quote, inside its capsule.
     static let bubbleInset: CGFloat = 18
+
+    /// Gaps between the quotes, closing up as they near the disc — the visual
+    /// equivalent of arriving.
+    static let quoteGaps: [CGFloat] = [24, 18, 12]
 
     /// Mockup measures: a bubble is 41 tall, the disc 90 across, and the three
     /// gaps between them 22 — which is what makes the box 279 tall.
@@ -121,7 +135,6 @@ struct ReflectArt: View {
     /// to agree with it.
     private static let bubbleHeight: CGFloat = 41
     private static let disc: CGFloat = 90
-    private static let gap: CGFloat = 22
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -129,19 +142,21 @@ struct ReflectArt: View {
             // and into the lowest bubble; drawn in front they struck through
             // its words.
             arcs
-            VStack(spacing: Self.gap) {
-                ForEach(Array(Self.quotes.enumerated()), id: \.offset) { _, quote in
-                    bubble(quote.text, alignment: quote.alignment)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.quotes.enumerated()), id: \.offset) { index, quote in
+                    bubble(quote.text, offset: quote.offset, tilt: quote.tilt)
+                    Spacer(minLength: 0)
+                        .frame(height: Self.quoteGaps[index])
                 }
                 micDisc
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Spoken reasons rising from a microphone: wondering if Sam posted, "
-                            + "videos while I wait I guess, gotta check on my work nemesis")
+        .accessibilityLabel("Spoken reasons travelling toward a microphone: wondering if Sam "
+                            + "posted, videos while I wait I guess, gotta check on my work nemesis")
     }
 
-    private func bubble(_ text: String, alignment: Alignment) -> some View {
+    private func bubble(_ text: String, offset: CGFloat, tilt: Double) -> some View {
         Text(text)
             .font(OnboardingArt.quoteFont)
             .foregroundStyle(Tokens.textPrimary)
@@ -154,18 +169,25 @@ struct ReflectArt: View {
                     .shadow(color: Tokens.cardShadow,
                             radius: Tokens.cardShadowRadius / 2, y: 2)
             )
-            .frame(maxWidth: .infinity, alignment: alignment)
+            .rotationEffect(.degrees(tilt))
+            .offset(x: offset)
     }
 
-    /// Two arcs, not a ripple: the stills come first, and a frozen ripple reads
-    /// as a rendering bug rather than as sound. Each is centred on the disc,
-    /// which sits half its height above the stack's bottom edge.
+    /// Three arcs opening upward, widening as they rise, so the disc reads as
+    /// listening to what is coming down rather than as a button under a list.
+    /// Each is centred on the disc, which sits half its height above the
+    /// stack's bottom edge; the outer ones fade, which is what keeps a static
+    /// drawing from looking like three fixed rings.
+    ///
+    /// Arcs, not a ripple: the stills come first, and a frozen ripple reads as
+    /// a rendering bug rather than as sound.
     private var arcs: some View {
-        ForEach(1...2, id: \.self) { ring in
-            let d = Self.disc + CGFloat(ring) * 34
+        ForEach(1...3, id: \.self) { ring in
+            let d = Self.disc + CGFloat(ring) * 42
             Circle()
-                .trim(from: 0.58, to: 0.92)
+                .trim(from: 0.56, to: 0.94)
                 .stroke(OnboardingArt.arc, lineWidth: 2)
+                .opacity(1.0 - Double(ring - 1) * 0.28)
                 .frame(width: d, height: d)
                 .offset(y: d / 2 - Self.disc / 2)
         }
@@ -188,34 +210,45 @@ struct ReflectArt: View {
 /// A scatter of reaches with a lens over the cluster that turned out to mean
 /// something, and the sentence it found. Design box 327 × 198.
 struct PatternsArt: View {
-    /// Hand-placed, in unit coordinates. Deliberately not generated at render
-    /// time: a random scatter would differ per launch and per golden.
-    ///
-    /// The shape is the mockup's — a **mound**, its top edge rising toward the
-    /// centre so the lens sits on the crest of it. The first version spread
-    /// dots evenly across the full width and read as a flat band with a circle
-    /// floating over it. The field also stops at 0.11 and 0.89: in the mockup
-    /// the pill is what reaches the full width, not the dots.
+    // Every number below was **extracted from the mockup PNG**, not authored:
+    // a connected-component pass over `03-onboarding-patterns.png` for the two
+    // ink colours, then a least-squares circle fit for the lens. Two rounds of
+    // hand-placing this scatter produced something that read as a flat band
+    // with a circle floating over it, because the arrangement is not the kind
+    // of thing you can eyeball — it is a lattice, and which dots the lens
+    // catches is the whole point of the drawing.
+    //
+    // Re-extract with the script recorded in docs/explorations/0072 if the
+    // mockup is ever redrawn. Positions are unit fractions of the 327 × 126
+    // field box, which is why they survive scaling.
+
+    /// The field of ordinary reaches.
     private static let field: [CGPoint] = [
-        CGPoint(x: 0.113, y: 0.924), CGPoint(x: 0.131, y: 0.922), CGPoint(x: 0.159, y: 0.850),
-        CGPoint(x: 0.197, y: 0.836), CGPoint(x: 0.235, y: 0.783), CGPoint(x: 0.239, y: 0.770),
-        CGPoint(x: 0.276, y: 0.678), CGPoint(x: 0.288, y: 0.719), CGPoint(x: 0.323, y: 0.727),
-        CGPoint(x: 0.337, y: 0.701), CGPoint(x: 0.362, y: 0.565), CGPoint(x: 0.397, y: 0.577),
-        CGPoint(x: 0.423, y: 0.546), CGPoint(x: 0.465, y: 0.687), CGPoint(x: 0.486, y: 0.535),
-        CGPoint(x: 0.529, y: 0.487), CGPoint(x: 0.543, y: 0.703), CGPoint(x: 0.578, y: 0.521),
-        CGPoint(x: 0.584, y: 0.490), CGPoint(x: 0.617, y: 0.592), CGPoint(x: 0.635, y: 0.722),
-        CGPoint(x: 0.673, y: 0.545), CGPoint(x: 0.708, y: 0.572), CGPoint(x: 0.742, y: 0.700),
-        CGPoint(x: 0.746, y: 0.813), CGPoint(x: 0.782, y: 0.812), CGPoint(x: 0.794, y: 0.863),
-        CGPoint(x: 0.853, y: 0.841), CGPoint(x: 0.856, y: 0.860), CGPoint(x: 0.885, y: 0.931),
+        CGPoint(x: 0.125, y: 0.967), CGPoint(x: 0.149, y: 0.832), CGPoint(x: 0.192, y: 0.935),
+        CGPoint(x: 0.259, y: 0.634), CGPoint(x: 0.259, y: 0.904), CGPoint(x: 0.284, y: 0.769),
+        CGPoint(x: 0.326, y: 0.967), CGPoint(x: 0.351, y: 0.832), CGPoint(x: 0.394, y: 0.665),
+        CGPoint(x: 0.394, y: 0.935), CGPoint(x: 0.418, y: 0.800), CGPoint(x: 0.460, y: 0.651),
+        CGPoint(x: 0.461, y: 0.904), CGPoint(x: 0.462, y: 0.613), CGPoint(x: 0.485, y: 0.769),
+        CGPoint(x: 0.528, y: 0.697), CGPoint(x: 0.528, y: 0.967), CGPoint(x: 0.553, y: 0.832),
+        CGPoint(x: 0.596, y: 0.935), CGPoint(x: 0.620, y: 0.800), CGPoint(x: 0.663, y: 0.904),
+        CGPoint(x: 0.730, y: 0.967), CGPoint(x: 0.755, y: 0.832), CGPoint(x: 0.797, y: 0.665),
+        CGPoint(x: 0.797, y: 0.935), CGPoint(x: 0.822, y: 0.800), CGPoint(x: 0.865, y: 0.904),
     ]
 
-    /// The cluster the lens catches, in the same unit space — sitting on the
-    /// crest of the mound, inside the circle.
+    /// The six the lens caught. Six, not the seven I first assumed — the
+    /// extraction settled it.
     private static let caught: [CGPoint] = [
-        CGPoint(x: 0.470, y: 0.150), CGPoint(x: 0.412, y: 0.255), CGPoint(x: 0.516, y: 0.238),
-        CGPoint(x: 0.444, y: 0.345), CGPoint(x: 0.542, y: 0.330), CGPoint(x: 0.575, y: 0.418),
-        CGPoint(x: 0.386, y: 0.392),
+        CGPoint(x: 0.394, y: 0.396), CGPoint(x: 0.418, y: 0.531), CGPoint(x: 0.461, y: 0.364),
+        CGPoint(x: 0.485, y: 0.229), CGPoint(x: 0.485, y: 0.499), CGPoint(x: 0.528, y: 0.427),
     ]
+
+    /// Fitted, not eyeballed: centre in unit space, diameter in design points,
+    /// and the arc actually drawn. The gap runs 234°–294° clockwise from 3
+    /// o'clock, which puts the opening at the top and slightly left.
+    private static let lensCentre = CGPoint(x: 0.473, y: 0.317)
+    private static let lensDiameter: CGFloat = 80
+    private static let lensDrawn: CGFloat = 300.0 / 360.0
+    private static let lensStart: Double = 294
 
     /// The sentence the lens found. Internal so the tests can check it fits
     /// its pill — the same guard the quote bubbles have.
@@ -223,31 +256,29 @@ struct PatternsArt: View {
     /// Padding either side of the sentence, inside the pill.
     static let pillInset: CGFloat = 18
 
-    /// The scatter occupies the top of the box and the pill the bottom, with
-    /// the mockup's 22 between them: 132 + 22 + 44 makes 198.
-    private static let fieldHeight: CGFloat = 132
-    private static let lens: CGFloat = 86
+    /// The mockup's own division of the 198: field, gap, pill.
+    private static let fieldHeight: CGFloat = 126
+    private static let dot: CGFloat = 7.5
 
     var body: some View {
-        VStack(spacing: 22) {
-            ZStack(alignment: .topLeading) {
-                GeometryReader { geo in
-                    let w = geo.size.width, h = geo.size.height
-                    ZStack(alignment: .topLeading) {
-                        // An open circle, so the dots it holds stay visible
-                        // through it.
-                        Circle()
-                            .trim(from: 0.04, to: 0.96)
-                            .stroke(OnboardingArt.gold, lineWidth: 2.5)
-                            .frame(width: Self.lens, height: Self.lens)
-                            .position(x: w * 0.47, y: h * 0.30)
+        VStack(spacing: 34) {
+            GeometryReader { geo in
+                let w = geo.size.width, h = geo.size.height
+                ZStack(alignment: .topLeading) {
+                    // An open circle, so the dots it holds stay visible
+                    // through it.
+                    Circle()
+                        .trim(from: 0, to: Self.lensDrawn)
+                        .rotation(.degrees(Self.lensStart))
+                        .stroke(OnboardingArt.gold, lineWidth: 2.5)
+                        .frame(width: Self.lensDiameter, height: Self.lensDiameter)
+                        .position(x: Self.lensCentre.x * w, y: Self.lensCentre.y * h)
 
-                        ForEach(Array(Self.field.enumerated()), id: \.offset) { _, p in
-                            dot(Tokens.chartPrimary).position(x: p.x * w, y: p.y * h)
-                        }
-                        ForEach(Array(Self.caught.enumerated()), id: \.offset) { _, p in
-                            dot(OnboardingArt.gold).position(x: p.x * w, y: p.y * h)
-                        }
+                    ForEach(Array(Self.field.enumerated()), id: \.offset) { _, p in
+                        mark(Tokens.chartPrimary).position(x: p.x * w, y: p.y * h)
+                    }
+                    ForEach(Array(Self.caught.enumerated()), id: \.offset) { _, p in
+                        mark(OnboardingArt.gold).position(x: p.x * w, y: p.y * h)
                     }
                 }
             }
@@ -259,7 +290,7 @@ struct PatternsArt: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, Self.pillInset)
-                .frame(height: 44)
+                .frame(height: 38)
                 .background(Capsule().fill(OnboardingArt.insightFill))
                 .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 1.5))
         }
@@ -268,8 +299,9 @@ struct PatternsArt: View {
                             + "ten times more since muting it")
     }
 
-    private func dot(_ color: Color) -> some View {
-        Circle().fill(color).frame(width: 9, height: 9)
+    /// 7.5, measured — not the 9 the first pass guessed at.
+    private func mark(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: Self.dot, height: Self.dot)
     }
 }
 

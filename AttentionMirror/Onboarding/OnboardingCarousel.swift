@@ -42,7 +42,8 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // string set in SF Rounded, which is what this app actually uses, is
         // 293 — so at 281 it truncated to "work neme…" on device. See
         // `ReflectArt`, which is built against this number.
-        case .reflect:  CGSize(width: 325, height: 279)
+        // 3 quotes (41) + the closing gaps (24, 18, 12) + the disc (90).
+        case .reflect:  CGSize(width: 325, height: 267)
         case .patterns: CGSize(width: 327, height: 198)
         case .terms:    CGSize(width: 239, height: 296)
         }

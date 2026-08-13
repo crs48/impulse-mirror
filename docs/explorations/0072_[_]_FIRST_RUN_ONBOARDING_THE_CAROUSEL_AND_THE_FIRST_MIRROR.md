@@ -725,6 +725,54 @@ The root swap reads a `@State` resolved at launch, so a runtime replay needs a
 small observable (`OnboardingPresenter`) the root also watches. Three lines,
 and it keeps the launch path free of an extra observation.
 
+## Extracting Geometry From The Mockups
+
+The mockups are PNGs (`docs/design/onboarding-mocks/`, 804×1748 = 402×874 at
+2×), and the illustrations are rebuilt in SwiftUI rather than shipped as
+images, so every position had to come from somewhere. Two rounds of eyeballing
+the patterns page produced a flat band of evenly-spread dots with a circle
+floating over it — the arrangement is a lattice, and *which* dots the lens
+catches is the whole point of the drawing. Neither is something you can
+estimate.
+
+So it is measured. A connected-component pass over the PNG finds every dot of
+each ink colour and returns its centroid and radius; a least-squares circle fit
+recovers the lens's centre, radius, and the angular gap in its stroke. That
+settled several things guessing had got wrong: the dots are 7.5pt, not 9; the
+lens is 80pt, not 86; there are six gold dots, not seven; and the gap is at the
+top, not the upper right.
+
+```python
+# Dots: connected components of one colour, as unit fractions of the art box.
+from PIL import Image
+im = Image.open("03-onboarding-patterns.png").convert("RGB")
+def close(p, c, tol): return all(abs(p[i] - c[i]) <= tol for i in range(3))
+# flood-fill each region, keep components under ~26px across, take centroids,
+# then divide by the art box: x = (cx - 37) / 327, y = (cy - 326.9) / 126
+```
+
+```python
+# Lens: algebraic circle fit over the ring's pixels (the six dots excluded by
+# distance), then a sweep for which 3° steps have no gold on the stroke.
+cx = (D*C - B*E) / (A*C - B*B); cy = (A*E - B*D) / (A*C - B*B)
+r  = mean(hypot(x - cx, y - cy))
+```
+
+Text is the other half of the same problem, and it does not extract — it has to
+be *measured in the font the app actually sets*. The mockups are typeset in a
+tight grotesque; the app is SF Rounded, which is about 16% wider at the same
+size. Trusting a mockup's box width shipped a quote truncated to "gotta check
+on my work neme…". `OnboardingFlowTests` now measures each string with CoreText
+against the box it has to fit, so the two cannot drift apart again — including
+on a copy edit.
+
+**If the mockups are ever redrawn, re-extract rather than re-eyeball.** And if
+the design tool can export SVG, that is better still: it removes the tracing
+step entirely. The reason these are not SVGs today is that the patterns page is
+two-coloured, and a template SVG is a single-colour mask — it would need two
+stacked template layers, or a hand-authored dark variant, which is more moving
+parts than a coordinate array for a drawing that is entirely circles.
+
 ## Risks And Open Questions
 
 1. **`forceEveryLaunch` ships.** The whole risk of option F2. Mitigation: it is
