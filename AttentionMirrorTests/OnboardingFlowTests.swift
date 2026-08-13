@@ -99,7 +99,7 @@ final class OnboardingFlowTests: XCTestCase {
         for d in Self.devices {
             let band = pageHeight(d) * OnboardingLayout.artBand
             let scale = OnboardingLayout.artScale(
-                availableWidth: d.w - OnboardingLayout.margin * 2, bandHeight: band)
+                availableWidth: d.w - Tokens.gutter * 2, bandHeight: band)
             for page in OnboardingPage.allCases {
                 let drawn = page.artDesignSize.height * scale
                 XCTAssertLessThanOrEqual(drawn, band + 0.5,
@@ -128,7 +128,7 @@ final class OnboardingFlowTests: XCTestCase {
         let mock = Self.devices.first { $0.name == "16 Pro" }!
         let band = pageHeight(mock) * OnboardingLayout.artBand
         let scale = OnboardingLayout.artScale(
-            availableWidth: mock.w - OnboardingLayout.margin * 2, bandHeight: band)
+            availableWidth: mock.w - Tokens.gutter * 2, bandHeight: band)
         XCTAssertEqual(scale, 1.0, accuracy: 0.05,
                        "the mockup device should render the art as drawn")
     }
@@ -141,7 +141,7 @@ final class OnboardingFlowTests: XCTestCase {
         for d in Self.devices {   // ordered smallest to largest
             let band = pageHeight(d) * OnboardingLayout.artBand
             let scale = OnboardingLayout.artScale(
-                availableWidth: d.w - OnboardingLayout.margin * 2, bandHeight: band)
+                availableWidth: d.w - Tokens.gutter * 2, bandHeight: band)
             XCTAssertGreaterThanOrEqual(scale, previous,
                                         "\(d.name) scales art down from a smaller phone")
             previous = scale
@@ -187,7 +187,7 @@ final class OnboardingFlowTests: XCTestCase {
     /// which is the fault that started this whole thread. The check is on the
     /// *lines*, not the string, because the breaks are authored.
     func testEveryHeadlineLineFitsTheNarrowestPhone() {
-        let available = 375 - OnboardingLayout.margin * 2   // SE and 13 mini
+        let available = 375 - Tokens.gutter * 2   // SE and 13 mini
         let font = roundedFont(22, .semibold)               // .amHeadline
         for page in OnboardingPage.allCases {
             for line in page.headline.components(separatedBy: "\n") {

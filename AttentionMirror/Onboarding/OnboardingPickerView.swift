@@ -29,39 +29,45 @@ struct OnboardingPickerView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Create Your First Mirror")
-                .font(.amHeadline)
-                .foregroundStyle(Tokens.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Pick one app to start. You can add more anytime.")
-                .font(.amBody)
-                .foregroundStyle(Tokens.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Tokens.Space.s)
+        // A ScrollView on the app's gutter, exactly like the home screen: this
+        // is a content screen, not a hero one, and it was reading as a
+        // different app's screen on a wider margin with nothing above the
+        // title (Ananta, 2026-08-13).
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Create Your First Mirror")
+                    .font(.amHeadline)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Pick one app to start. You can add more anytime.")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Tokens.Space.s)
 
-            Card {
-                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    Button {
-                        selected = entry.name
-                    } label: {
-                        AppRow(name: entry.name,
-                               accessory: selected == entry.name ? .checkmark : .none)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected == entry.name ? [.isSelected] : [])
-                    if index < entries.count - 1 {
-                        CardDivider(inset: Tokens.rowDividerInset)
+                Card {
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        Button {
+                            selected = entry.name
+                        } label: {
+                            AppRow(name: entry.name,
+                                   accessory: selected == entry.name ? .checkmark : .none)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected == entry.name ? [.isSelected] : [])
+                        if index < entries.count - 1 {
+                            CardDivider(inset: Tokens.rowDividerInset)
+                        }
                     }
                 }
+                .padding(.top, Tokens.Space.l)
+                .motion(Motion.response, value: selected)
             }
-            .padding(.top, Tokens.Space.l)
-            .motion(Motion.response, value: selected)
-
-            Spacer(minLength: Tokens.Space.l)
+            .padding(.horizontal, Tokens.gutter)
+            .padding(.top, OnboardingLayout.topInset)
+            .padding(.bottom, Tokens.Space.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, OnboardingLayout.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             ActionStack {

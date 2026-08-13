@@ -19,6 +19,10 @@ struct AppSetupView: View {
     var onUntrack: (() -> Void)? = nil
 
     var body: some View {
-        ShortcutSetupGuide(target: target, onDone: onDone, onUntrack: onUntrack)
+        // This host is a sheet inside a NavigationStack whose bar already says
+        // "Set Up <App>", so the guide skips its own title and its bar-less
+        // top inset.
+        ShortcutSetupGuide(target: target, onDone: onDone, onUntrack: onUntrack,
+                           chrome: .underNavigationBar)
     }
 }

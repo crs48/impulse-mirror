@@ -15,11 +15,28 @@ import SwiftUI
 /// The guide owns the teaching; each host supplies its own chrome — onboarding
 /// its flow, `AppSetupView` its Close and its untrack row.
 struct ShortcutSetupGuide: View {
+    /// What the host already provides above this view.
+    ///
+    /// The two hosts differ in a way the guide cannot guess at: onboarding is
+    /// a bare full-screen step, while the add-a-mirror sheet arrives inside a
+    /// `NavigationStack` that already carries a title and a Close button.
+    /// Drawn the same in both, the sheet got two titles stacked and twice the
+    /// top spacing.
+    enum Chrome {
+        /// No navigation bar: the guide draws its own title and the standard
+        /// top inset for a bar-less screen.
+        case standalone
+        /// A navigation bar above, carrying the title. The guide starts at the
+        /// subtitle, on the ordinary under-bar spacing the home screen uses.
+        case underNavigationBar
+    }
+
     let target: Target
     /// Called after Shortcuts is opened, and by "Set up later".
     var onDone: () -> Void
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
+    var chrome: Chrome = .standalone
 
     @Environment(\.openURL) private var openURL
 
@@ -43,15 +60,17 @@ struct ShortcutSetupGuide: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Connect it with Apple Shortcuts")
-                    .font(.amHeadline)
-                    .foregroundStyle(Tokens.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if chrome == .standalone {
+                    Text("Connect it with Apple Shortcuts")
+                        .font(.amHeadline)
+                        .foregroundStyle(Tokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set.")
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Tokens.Space.s)
+                    .padding(.top, chrome == .standalone ? Tokens.Space.s : 0)
 
                 VStack(alignment: .leading, spacing: Tokens.Space.l) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -74,7 +93,10 @@ struct ShortcutSetupGuide: View {
                         .padding(.top, Tokens.Space.xs)
                 }
             }
-            .padding(.horizontal, OnboardingLayout.margin)
+            .padding(.horizontal, Tokens.gutter)
+            // Bar-less screens open on the standard inset; under a bar, the
+            // ordinary under-bar step the home screen uses.
+            .padding(.top, chrome == .standalone ? OnboardingLayout.topInset : Tokens.Space.m)
             .padding(.bottom, Tokens.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

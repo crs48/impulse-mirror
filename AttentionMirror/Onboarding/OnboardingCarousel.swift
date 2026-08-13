@@ -147,7 +147,7 @@ struct OnboardingCarousel: View {
                 }
                 PrimaryAction("Create Your First Mirror", action: onStart)
             }
-            .padding(.horizontal, OnboardingLayout.margin)
+            .padding(.horizontal, Tokens.gutter)
             .padding(.vertical, Tokens.Space.l)
         }
     }
@@ -196,7 +196,7 @@ struct OnboardingPageView: View {
             }
             .frame(width: geo.size.width)
         }
-        .padding(.horizontal, OnboardingLayout.margin)
+        .padding(.horizontal, Tokens.gutter)
     }
 
     @ViewBuilder
@@ -219,11 +219,22 @@ struct OnboardingPageView: View {
 /// the first build read correctly at 402×874 and awkwardly at 375×812, which
 /// is the whole reason this enum has numbers in it.
 enum OnboardingLayout {
-    /// The side margin, 28pt — wider than `Tokens.gutter`'s 16 on purpose, and
-    /// the one place in the app that departs from it. First-run screens hold
-    /// one idea each; the home screen is a dense list working to fit. Named
-    /// here so the departure is one decision rather than six literals.
-    static let margin: CGFloat = 28
+    /// Where content starts on a screen with no navigation bar (the picker and
+    /// the Shortcuts guide). `Tokens.Space.xl`, which is the same step the
+    /// intercept puts between its header and its question — the app's only
+    /// other full-screen surface without a bar.
+    ///
+    /// It exists because these screens had **no top padding at all** and hugged
+    /// the safe area, which reads as broken next to every other screen, all of
+    /// which sit under a navigation bar. The mockups put the title 49pt below
+    /// the inset; 34 is the token, and matching the app beats matching the
+    /// mockup to the pixel (Ananta, 2026-08-13).
+    ///
+    /// 0072 briefly had a 28pt side margin here too, taken off the mockups.
+    /// It is gone: onboarding uses `Tokens.gutter` like everything else. One
+    /// gutter was 0060's whole point, and the wider one made these screens
+    /// read as belonging to a different app.
+    static let topInset: CGFloat = Tokens.Space.xl
 
     // The three bands above the headline. Derived from the mockups: art centre
     // at 0.49 of the page, headline top at 0.77. Whatever is left over lands
