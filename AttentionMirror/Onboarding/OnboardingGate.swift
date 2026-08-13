@@ -7,14 +7,22 @@ import SwiftData
 /// so the policy is one function to argue with rather than a condition copied
 /// to three call sites.
 ///
-/// Three signals, in priority order:
+/// Four signals, in priority order:
 ///   1. The debug overrides — the branch switch below, and the launch argument.
-///   2. Does this device already have Mirrors? A person with Mirrors must never
+///   2. **Is onboarding already in progress?** If so it resumes, whatever else
+///      is true. This has to outrank signal 3, and the reason is not obvious:
+///      the picker creates a `Target` *in the middle of the flow*, so from the
+///      moment someone chooses their first app "this device has Mirrors" is
+///      true while onboarding is still running. Without this, anyone
+///      interrupted between picking an app and finishing its automation was
+///      dropped on the home screen with a Mirror that never fires and no way
+///      back to the walk that would have fixed it.
+///   3. Does this device already have Mirrors? A person with Mirrors must never
 ///      be asked to create their first one, whatever the flag says. A flag can
 ///      be lost (reinstall, a write that did not survive a crash); a store full
 ///      of targets cannot.
-///   3. The persisted completion flag, which is what records "walked the flow
-///      and skipped setup" — a state signal 2 cannot represent.
+///   4. The persisted completion flag, which is what records "reached the end"
+///      — a state signal 3 cannot represent on its own.
 ///
 /// **The flag is deliberately per-device.** CLAUDE.md's sync rules ask that a
 /// new latch justify itself rather than quietly becoming an N-devices-N-rows
@@ -63,9 +71,39 @@ enum OnboardingGate {
     /// is evaluated in a nonisolated context, and both overrides are
     /// `@MainActor`. Resolving inside the body is the whole fix.
     static func shouldPresent(ctx: ModelContext, forced: Bool? = nil) -> Bool {
-        if forced ?? (forceEveryLaunch || forcedByLaunchArgument) { return true }
+        if forced ?? isForced { return true }
+        if isInProgress { return true }
         if hasMirrors(ctx: ctx) { return false }
         return !OnboardingProgress.shared.completed
+    }
+
+    /// Either debug override is on.
+    static var isForced: Bool { forceEveryLaunch || forcedByLaunchArgument }
+
+    /// Someone is part-way through: they have left the carousel but not
+    /// finished. `step` alone is not enough — a completed run leaves `step` at
+    /// `.setup` forever — so this is explicitly "started and not finished".
+    static var isInProgress: Bool {
+        let progress = OnboardingProgress.shared
+        return !progress.completed && progress.step != .carousel
+    }
+
+    /// Rewind, if a debug override is what is presenting onboarding.
+    ///
+    /// Called by the app root at launch, and separate from `shouldPresent`
+    /// because it writes: a query that quietly mutates the thing it reports on
+    /// is the kind of function nobody trusts twice.
+    ///
+    /// The override means "always go through onboarding on every run", and
+    /// without this it meant "always show onboarding, resuming wherever you
+    /// last got to" — which pins the build to the last screen anyone reached
+    /// and hides every screen before it. **Consequence while an override is
+    /// on:** the resume-after-Shortcuts path cannot be exercised by cold
+    /// launch, because every cold launch rewinds. Test that with the override
+    /// off, or from Settings → Developer → Replay Onboarding.
+    static func rewindIfForced() {
+        guard isForced else { return }
+        OnboardingProgress.shared.restart()
     }
 
     /// Any target at all, tracked or not: an untracked target is still someone

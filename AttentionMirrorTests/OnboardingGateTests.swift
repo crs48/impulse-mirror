@@ -64,6 +64,86 @@ final class OnboardingGateTests: XCTestCase {
         XCTAssertFalse(OnboardingGate.hasMirrors(ctx: try makeContext()))
     }
 
+    // MARK: - A run in progress outranks the data
+
+    /// The picker creates the `Target` in the *middle* of the flow, so from
+    /// that moment "this device has Mirrors" is true while onboarding is still
+    /// running. Before this signal existed, anyone interrupted between picking
+    /// an app and finishing its automation was dropped on the home screen with
+    /// a Mirror that never fires, and no way back to the walk that fixes it.
+    func testAnInterruptedRunResumesEvenThoughAMirrorExists() throws {
+        let ctx = try makeContext()
+        ctx.insert(Target(displayName: "Reddit", urlScheme: "reddit://"))
+        try ctx.save()
+
+        let progress = OnboardingProgress.shared
+        progress.completed = false
+        progress.advance(to: .setup)
+        defer { progress.restart() }
+
+        XCTAssertTrue(OnboardingGate.shouldPresent(ctx: ctx, forced: false),
+                      "onboarding must resume, not be swallowed by its own Target")
+    }
+
+    /// The other side of it: someone who never onboarded and added apps from
+    /// Settings is not mid-run, and must not be pulled into the flow.
+    func testAddingAppsFromSettingsIsNotARunInProgress() throws {
+        let ctx = try makeContext()
+        ctx.insert(Target(displayName: "Reddit", urlScheme: "reddit://"))
+        try ctx.save()
+
+        let progress = OnboardingProgress.shared
+        progress.completed = false
+        progress.step = .carousel
+        defer { progress.restart() }
+
+        XCTAssertFalse(OnboardingGate.shouldPresent(ctx: ctx, forced: false))
+    }
+
+    /// A finished run leaves `step` at `.setup` forever, so "in progress" has
+    /// to mean started AND not finished, not merely "past the carousel".
+    func testAFinishedRunIsNotInProgress() {
+        let progress = OnboardingProgress.shared
+        progress.advance(to: .setup)
+        progress.completed = true
+        defer { progress.restart() }
+
+        XCTAssertFalse(OnboardingGate.isInProgress)
+    }
+
+    // MARK: - The override rewinds
+
+    /// What "present onboarding on every launch" has to mean. Without the
+    /// rewind it meant "resume at whichever screen was last reached", which
+    /// pinned a device to the Shortcuts page and hid every screen before it —
+    /// exactly the report this test exists for.
+    func testTheOverrideRewindsToTheCarousel() throws {
+        try XCTSkipUnless(OnboardingGate.isForced,
+                          "only meaningful while a debug override is on")
+        let progress = OnboardingProgress.shared
+        progress.advance(to: .setup)
+        progress.setupTargetId = UUID()
+        defer { progress.restart() }
+
+        OnboardingGate.rewindIfForced()
+
+        XCTAssertEqual(progress.step, .carousel)
+        XCTAssertNil(progress.setupTargetId)
+    }
+
+    /// And it must stay a no-op once the override is gone, or a real user is
+    /// thrown back to page one every time they return from Shortcuts.
+    func testTheRewindDoesNothingWithoutAnOverride() throws {
+        try XCTSkipIf(OnboardingGate.isForced, "the override is on for this branch")
+        let progress = OnboardingProgress.shared
+        progress.advance(to: .setup)
+        defer { progress.restart() }
+
+        OnboardingGate.rewindIfForced()
+
+        XCTAssertEqual(progress.step, .setup, "a real run must keep its place")
+    }
+
     // MARK: - The flag, when there is no data to go on
 
     func testAFreshDeviceIsOnboarded() throws {

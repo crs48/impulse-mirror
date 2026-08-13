@@ -49,6 +49,11 @@ struct AttentionMirrorApp: App {
         // 0072 — the gate, read before the first frame. Touching
         // `AppDatabase.shared` here is not a new cost: `.modelContainer` below
         // builds the same singleton during this launch anyway.
+        //
+        // The rewind comes first and only fires under a debug override, which
+        // is what makes "present onboarding every launch" mean *the whole
+        // flow* rather than "resume at whichever screen was reached last".
+        OnboardingGate.rewindIfForced()
         _showOnboarding = State(initialValue:
             OnboardingGate.shouldPresent(ctx: AppDatabase.shared.context))
         #endif
