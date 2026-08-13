@@ -1,80 +1,58 @@
 import SwiftUI
 
-/// One page of the value carousel (0072). A closed enum rather than a protocol
-/// or a bag of optionals: there are four pages, they are authored here, and
-/// the layouts differ enough that a single "title + subtitle" struct would be
-/// a lie told three different ways.
-enum OnboardingPage: Identifiable {
-    /// One display-sized line, centered. Pages 1 and 2.
-    case line(String)
-    /// Two lines that land, then the wordmark. Page 3.
-    case wordmark(lines: [String], mark: String)
-    /// The explainer, with its steps and the flow's only capsule. Page 4.
-    case howItWorks
+/// One page of the value carousel (0072). A closed enum with a case per page
+/// rather than a generic "art + headline" struct: the four illustrations have
+/// nothing in common structurally, and pretending otherwise would push their
+/// differences into a bag of optionals.
+enum OnboardingPage: Int, CaseIterable, Identifiable {
+    case mirror, reflect, patterns, terms
 
-    var id: Int {
+    var id: Int { rawValue }
+
+    /// The headline under the art. Two short lines each, centred, and the
+    /// break is authored rather than left to the layout: "Find your patterns."
+    /// and its punchline belong on separate lines.
+    var headline: String {
         switch self {
-        case .line(let text):        return text.hashValue
-        case .wordmark(_, let mark): return mark.hashValue
-        case .howItWorks:            return 0
+        case .mirror:   "Put a mirror in front of\nany app"
+        case .reflect:  "Reflect for a moment\neach time you open it"
+        case .patterns: "Find your patterns.\nEven the sneaky ones ;)"
+        case .terms:    "Your apps,\non your terms."
         }
+    }
+
+    /// Read instead of the headline by VoiceOver, which would otherwise
+    /// announce the authored line break as a pause mid-sentence.
+    var spokenHeadline: String {
+        headline.replacingOccurrences(of: "\n", with: " ")
     }
 }
 
-/// One step on the "How it works" page. `symbol` is deliberately optional:
-/// iconography is design's call (0061) and the three symbols are unassigned,
-/// so the page renders honestly without them rather than picking three
-/// placeholder glyphs that would read as decisions.
-struct OnboardingStep: Identifiable {
-    let id = UUID()
-    let text: String
-    var symbol: String?
-}
-
-/// The value carousel (0072): four pages, swipe either way, dots, a quiet Skip.
+/// The value carousel (0072): four pages, swipe either way, dots, and a
+/// capsule on the last one.
 ///
 /// Same mechanism as `WrappedReviewView`'s deck — a horizontal `ScrollView`
 /// with `.scrollTargetBehavior(.paging)` and a `scrollPosition` binding — so
-/// the app has one carousel idiom rather than two. A `TabView(.page)` would
-/// have brought free dots and a second way of doing this; it also fights
-/// per-page logic, which is exactly what page 4 needs.
+/// the app has one carousel idiom rather than two.
 ///
-/// The page index is **view state, not persisted**: killed mid-carousel,
-/// resuming at page one is right for eight seconds of reading.
+/// **No Skip** (Ananta, 2026-08-13). An earlier build had one, on the research
+/// that says always let people out. It does not apply here: the app does
+/// nothing at all until a Mirror exists and its automation is built, so
+/// skipping delivered someone to an empty home screen. The escape that *does*
+/// earn its place is one step further in — "Set up later" on the Shortcuts
+/// page, which is the step a person may genuinely be unable to finish now.
+///
+/// The page index is view state, not persisted: killed mid-carousel, resuming
+/// at page one is right for four screens of reading.
 struct OnboardingCarousel: View {
-    /// Page 4's capsule. Today both exits do the same thing; they are two
-    /// closures because the CTA routes into the guided walk when that lands,
-    /// and Skip never will.
+    /// The last page's capsule.
     var onStart: () -> Void
-    var onSkip: () -> Void
 
-    @State private var page: Int?
+    @State private var page: OnboardingPage.ID?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The copy, in order. Steps 2 and 3 of page 4 are PLACEHOLDER (0072):
-    /// step 1 is final, the other two are written to the stated intent and are
-    /// the first item of the deferred phase. Do not read them as settled.
-    static let pages: [OnboardingPage] = [
-        .line("Your apps unlock a lot of magic."),
-        .line("But also a lot of crap."),
-        .wordmark(lines: ["Embrace the magic.", "Cut the crap."],
-                  mark: "Attention Mirror"),
-        .howItWorks,
-    ]
-
-    static let steps: [OnboardingStep] = [
-        OnboardingStep(text: "Put a Mirror on any app."),
-        // PLACEHOLDER (0072) — intent: the asking happens on EVERY reach for a
-        // mirrored app, not once and not on a schedule.
-        OnboardingStep(text: "It asks why, every time you reach for it."),
-        // PLACEHOLDER (0072) — intent: a stream of consciousness becomes real
-        // patterns the user can act on. The thought underneath both is "your
-        // technology, your apps, on your terms".
-        OnboardingStep(text: "Your words become patterns you can act on."),
-    ]
-
-    private var current: Int { page ?? 0 }
-    private var isLastPage: Bool { current == Self.pages.count - 1 }
+    private var current: OnboardingPage { OnboardingPage(rawValue: page ?? 0) ?? .mirror }
+    private var isLastPage: Bool { current == .terms }
 
     var body: some View {
         Group {
@@ -90,14 +68,13 @@ struct OnboardingCarousel: View {
     // MARK: - Carousel
 
     private var carousel: some View {
-        VStack(spacing: Tokens.Space.m) {
-            header
+        VStack(spacing: 0) {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(Array(Self.pages.enumerated()), id: \.offset) { index, page in
-                        OnboardingPageView(page: page, steps: Self.steps)
+                    ForEach(OnboardingPage.allCases) { page in
+                        OnboardingPageView(page: page)
                             .containerRelativeFrame(.horizontal)
-                            .id(index)
+                            .id(page.id)
                             .scrollTransition { content, phase in
                                 content
                                     .opacity(phase.isIdentity ? 1 : 0)
@@ -111,11 +88,12 @@ struct OnboardingCarousel: View {
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
 
-            PageDots(count: Self.pages.count, current: current)
+            PageDots(count: OnboardingPage.allCases.count, current: current.rawValue)
+                .padding(.bottom, Tokens.Space.m)
 
-            // The flow's only capsule, and only on the last page. Reserved
-            // space rather than a conditional in the stack: appearing content
-            // that shifts the dots up as you reach page 4 reads as a bug.
+            // The flow's only capsule, and only on the last page. The slot is
+            // always occupied rather than conditional, so the dots do not jump
+            // up the screen as you arrive at page four.
             ActionStack {
                 PrimaryAction("Create Your First Mirror", action: onStart)
                     .opacity(isLastPage ? 1 : 0)
@@ -124,133 +102,80 @@ struct OnboardingCarousel: View {
                     .motion(Motion.transition, value: isLastPage)
             }
         }
-        .onAppear { page = page ?? 0 }
-    }
-
-    /// Skip, trailing and quiet. The research is unambiguous that it must
-    /// exist; the app's voice means it does not shout. `SecondaryAction`'s
-    /// sentence case is deliberate — the Title Case rule (0067) is the
-    /// capsule's alone.
-    private var header: some View {
-        HStack {
-            Spacer()
-            SecondaryAction("Skip", action: onSkip)
-                .frame(maxWidth: 88)
-        }
-        .padding(.horizontal, Tokens.gutter)
+        .onAppear { page = page ?? OnboardingPage.mirror.id }
     }
 
     // MARK: - Accessibility fallback
 
-    /// At accessibility type sizes the pinned page layouts would fight the
-    /// user's setting, so the same content reads as one plain scrolling page —
-    /// the move `WrappedReviewView` already makes. The CTA comes along: a
-    /// screen-reader user who cannot reach it is dead-ended at install.
+    /// At accessibility type sizes the pinned art and its two-line headlines
+    /// would fight the user's setting, so the same content reads as one plain
+    /// scrolling page — the move `WrappedReviewView` already makes. The
+    /// illustrations come along as their accessibility labels rather than as
+    /// drawings, and the capsule is always reachable.
     private var accessibleList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Space.l) {
-                ForEach(Self.pages) { page in
-                    OnboardingPageView(page: page, steps: Self.steps, stacked: true)
+            VStack(alignment: .leading, spacing: Tokens.Space.xl) {
+                ForEach(OnboardingPage.allCases) { page in
+                    Text(page.spokenHeadline)
+                        .font(.amHeadline)
+                        .foregroundStyle(Tokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 PrimaryAction("Create Your First Mirror", action: onStart)
-                SecondaryAction("Skip", action: onSkip)
             }
-            .padding(.horizontal, Tokens.gutter)
+            .padding(.horizontal, OnboardingLayout.margin)
             .padding(.vertical, Tokens.Space.l)
         }
     }
 }
 
-// MARK: - Pages
+// MARK: - One page
 
-/// One page's layout. `stacked` renders the same content for the accessibility
-/// fallback: leading-aligned, no vertical centering, no reserved space.
+/// Art in the upper half, headline beneath it. The vertical rhythm is the
+/// mockups': the art's centre sits a little above the middle of the page and
+/// the headline hangs below it, with the remaining space absorbed at the
+/// bottom so every page's headline lands on the same line.
 struct OnboardingPageView: View {
     let page: OnboardingPage
-    let steps: [OnboardingStep]
-    var stacked = false
 
     var body: some View {
-        switch page {
-        case .line(let text):
-            centered {
-                Text(text)
-                    .font(.amDisplay)
-                    .foregroundStyle(Tokens.textPrimary)
-            }
-        case .wordmark(let lines, let mark):
-            centered {
-                VStack(spacing: Tokens.Space.s) {
-                    ForEach(lines, id: \.self) { line in
-                        Text(line)
-                            .font(.amDisplay)
-                            .foregroundStyle(Tokens.textPrimary)
-                    }
-                    Text(mark)
-                        .font(.amDisplay)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .padding(.top, Tokens.Space.m)
-                }
-            }
-        case .howItWorks:
-            howItWorks
-        }
-    }
-
-    private var howItWorks: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.l) {
-            if !stacked { Spacer() }
-            Text("How it works")
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            art
+                .frame(maxHeight: 300)
+            Text(page.headline)
                 .font(.amDisplay)
                 .foregroundStyle(Tokens.textPrimary)
-            VStack(alignment: .leading, spacing: Tokens.Space.m) {
-                ForEach(steps) { step in
-                    stepRow(step)
-                }
-            }
-            if !stacked { Spacer() }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Tokens.gutter)
-    }
-
-    private func stepRow(_ step: OnboardingStep) -> some View {
-        HStack(alignment: .top, spacing: Tokens.Space.m) {
-            // The symbol slot holds its width whether or not a glyph is
-            // assigned, so filling the three in later does not re-flow the
-            // page it was designed against.
-            Group {
-                if let symbol = step.symbol {
-                    Image(systemName: symbol)
-                        .font(.title3)
-                        .foregroundStyle(Tokens.textPrimary)
-                } else {
-                    Color.clear
-                }
-            }
-            .frame(width: 30, height: 30)
-            Text(step.text)
-                .font(.amBody)
-                .foregroundStyle(Tokens.textSecondary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 56)
+                .accessibilityLabel(page.spokenHeadline)
+            Spacer(minLength: 0)
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, OnboardingLayout.margin)
     }
 
     @ViewBuilder
-    private func centered<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        if stacked {
-            content()
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            VStack {
-                Spacer()
-                content()
-                    .multilineTextAlignment(.center)
-                Spacer()
-            }
-            .padding(.horizontal, Tokens.gutter)
+    private var art: some View {
+        switch page {
+        case .mirror:   MirrorOnAppArt()
+        case .reflect:  ReflectArt()
+        case .patterns: PatternsArt()
+        case .terms:    OnYourTermsArt()
         }
     }
+}
+
+// MARK: - Layout
+
+/// The onboarding screens' shared measurements (0072).
+enum OnboardingLayout {
+    /// The side margin, 28pt, measured off the mockups — wider than
+    /// `Tokens.gutter`'s 16 on purpose, and the one place in the app that
+    /// departs from it. First-run screens hold one idea each and are read at
+    /// arm's length, where the home screen is a dense list working to fit; the
+    /// mockups let them breathe accordingly. Named here rather than repeated
+    /// as a literal, so the departure is one decision rather than six.
+    static let margin: CGFloat = 28
 }

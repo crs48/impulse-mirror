@@ -1,33 +1,67 @@
 import SwiftUI
+import SwiftData
 
-/// First-run onboarding (0072). Today it hosts one thing — the value carousel —
-/// and both of its exits land on the home screen.
+/// First-run onboarding (0072): the value carousel, the first Mirror, and the
+/// Shortcuts automation that makes it real.
 ///
-/// It exists as a host rather than the carousel being presented directly
-/// because the flow gains a second half: the app picker, the guided Shortcuts
-/// walk, and the live test (0072, deferred). Those need a persisted step, and
-/// this is where that machine will live. Keeping the seam now costs one small
-/// view and means the later work does not have to rewrite the app root.
+/// Three steps, forward-only, and **resumable** — the last one sends the user
+/// out to Shortcuts to build an automation by hand, and iOS may kill the app
+/// while they are gone. `OnboardingProgress` persists where they were and
+/// which Mirror they were setting up.
 ///
-/// **The two exits are two call sites on purpose.** They do the same thing
-/// today, and they will not: `finish(.created)` routes into the guided walk
-/// once it exists, while `finish(.skipped)` always goes straight home.
+/// The live test the exploration designed — "now open Reddit", waiting on
+/// `AutomationVerification.hasFired` — is deliberately not here yet (Ananta,
+/// 2026-08-13): it is not in the mockups, and it is a screen worth designing
+/// rather than improvising. Opening Shortcuts finishes onboarding for now.
 struct OnboardingHost: View {
     /// Called when onboarding is over and the app should show the home screen.
     var onFinish: () -> Void
 
+    @Environment(\.modelContext) private var ctx
+    @State private var progress = OnboardingProgress.shared
+
     var body: some View {
-        OnboardingCarousel(
-            onStart: { finish() },
-            onSkip: { finish() }
-        )
+        content
+            .motion(Motion.transition, value: progress.step)
     }
 
-    /// Both exits mark onboarding complete. Skipping counts: re-onboarding
-    /// someone who has already said no is the fastest route to an uninstall,
-    /// and the home screen plus the developer replay are the recovery paths.
+    @ViewBuilder
+    private var content: some View {
+        switch progress.step {
+        case .carousel:
+            OnboardingCarousel { progress.advance(to: .pickApp) }
+        case .pickApp:
+            OnboardingPickerView { target in
+                progress.setupTargetId = target.id
+                progress.advance(to: .setup)
+            }
+        case .setup:
+            if let target = setupTarget {
+                // No untrack row here: onboarding is where the Mirror is being
+                // made, and offering to remove it in the same breath is the
+                // add-a-mirror sheet's job, not this one's.
+                ShortcutSetupGuide(target: target, onDone: finish)
+            } else {
+                // The Mirror went missing between steps — a store reset, or a
+                // relaunch after the row was deleted elsewhere. Sending them
+                // back to the picker is the only honest recovery; a dead-end
+                // screen here would be unrecoverable without deleting the app.
+                OnboardingPickerView { target in
+                    progress.setupTargetId = target.id
+                }
+            }
+        }
+    }
+
+    private var setupTarget: Target? {
+        guard let id = progress.setupTargetId else { return nil }
+        var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? ctx.fetch(d).first
+    }
+
     private func finish() {
-        OnboardingProgress.shared.completed = true
+        progress.completed = true
         UsageAnalytics.shared.send(.onboardingCompleted)
         onFinish()
     }

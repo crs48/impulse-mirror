@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// The onboarding illustrations' palette (0072).
+///
+/// The third and last place in the app allowed to name a colour literal, after
+/// `Tokens` and `WrappedPalette` — and like `WrappedPalette` it lives beside
+/// the feature that uses it rather than in `Tokens`, because these are
+/// **illustration** colours. They mean "a pretend app tile", not "a raised
+/// surface"; folding them into the semantic palette would invite a real screen
+/// to reach for one.
+///
+/// Everything structural in these screens uses the real tokens, and the
+/// mockups were drawn on them: the ground is `paper50`, the ink is `ink900`,
+/// every disc and monogram chip is `sand200`, and the quote bubbles are
+/// `surfaceRaised`. Only what is listed here is new.
+///
+/// ## The night values, and the one rule they follow
+///
+/// The mockups are light-only, so each value below needed a night answer.
+/// **The tiles keep their pastels in both appearances**, and their glyphs are
+/// always `Tokens.onChip` — dark ink — exactly as the sand chip does (0060
+/// phase 5: sand does not darken, so a chip reads as a lit object on the dark
+/// ground rather than a shadow of itself). These tiles are the same kind of
+/// object as that chip, and the illustration is *of app icons*, which are lit
+/// objects on a real home screen at night too.
+///
+/// The surfaces behind and around them do darken, because they are surfaces:
+/// the mirror disc, the insight pill, and the ghost pill each carry a pair.
+/// Gold is pinned — it is a mark rather than a ground, and it holds contrast
+/// on both (roughly 7:1 on night, and it is never load-bearing for text: the
+/// insight pill's words are `Tokens.textPrimary`, only its stroke is gold).
+enum OnboardingArt {
+
+    // MARK: The nine tiles
+    //
+    // Sampled from the mockups. The order is the reading order of the 3x3
+    // grid, and pages 1 and 4 draw the same nine so the last page reads as a
+    // callback to the first.
+
+    /// One pretend app on the home-screen grid: a pastel tile and an outline
+    /// glyph. Not a real app — deliberately generic, so nobody reads the
+    /// illustration as a claim about which apps we support.
+    struct Tile: Identifiable {
+        let id: Int
+        let symbol: String
+        let fill: Color
+    }
+
+    static let tiles: [Tile] = [
+        Tile(id: 0, symbol: "play.circle",  fill: Color(light: 0xE2DCEC, dark: 0xE2DCEC)),
+        Tile(id: 1, symbol: "heart",        fill: Color(light: 0xF0D9D5, dark: 0xF0D9D5)),
+        Tile(id: 2, symbol: "music.note",   fill: Color(light: 0xE2E8EF, dark: 0xE2E8EF)),
+        Tile(id: 3, symbol: "globe",        fill: Color(light: 0xD8E4EC, dark: 0xD8E4EC)),
+        Tile(id: 4, symbol: "bubble.left",  fill: Color(light: 0xD8E4EC, dark: 0xD8E4EC)),
+        Tile(id: 5, symbol: "camera",       fill: Color(light: 0xE5DDD0, dark: 0xE5DDD0)),
+        Tile(id: 6, symbol: "bag",          fill: Color(light: 0xF3E7C4, dark: 0xF3E7C4)),
+        Tile(id: 7, symbol: "mappin.circle", fill: Color(light: 0xDBE4D6, dark: 0xDBE4D6)),
+        Tile(id: 8, symbol: "sun.max",      fill: Color(light: 0xE3D8B9, dark: 0xE3D8B9)),
+    ]
+
+    /// The tile the mirror lands on, in both grids. The middle of the grid, so
+    /// the mark has somewhere to sit without covering a corner.
+    static let mirroredTileIndex = 4
+
+    // MARK: Marks
+
+    /// The pattern-finding gold: the lens, the dots it catches, the insight
+    /// pill's stroke. Pinned across appearances — see the note above.
+    ///
+    /// Worth knowing this is a **new hue** in a palette that had none. 0069
+    /// removed the app's stray system-blue accent on the grounds that a
+    /// designed screen should not stand beside a stock one. This does not
+    /// reopen that: it is an illustration colour, scoped to two drawings, and
+    /// no control anywhere is allowed to tint itself with it.
+    static let gold = Color(light: 0xC9A227, dark: 0xC9A227)
+
+    // MARK: Surfaces
+
+    /// The insight pill on the patterns page. Pale yellow by day; by night a
+    /// warm amber-tinted dark, so it separates from the ground the way a card
+    /// does. Its text is `Tokens.textPrimary` and inverts with everything else.
+    static let insightFill = Color(light: 0xFDF6E3, dark: 0x2A2418)
+
+    /// The big disc the grid sits inside on the closing page — the mirror
+    /// itself. A paler sand than the chip by day; by night the raised tone,
+    /// warmed, since a sand-bright disc at that size would be a lamp.
+    static let mirrorDisc = Color(light: 0xF4F1E9, dark: 0x262320)
+
+    /// The thought being cast off ("doomscroll"). Deliberately greyer and
+    /// flatter than the quote bubbles on page 2, which are white and present:
+    /// this one is leaving.
+    static let ghostFill = Color(light: 0xF1F0EE, dark: 0x232120)
+}

@@ -1,0 +1,122 @@
+import SwiftUI
+
+/// "Connect it with Apple Shortcuts" (0072) — the guided walk, and the one
+/// place it is written.
+///
+/// This is the step every app in this category hits and most users fail at:
+/// iOS offers no API to create a personal automation and no deep link to the
+/// new-automation screen, so the automation has to be built by hand and all we
+/// can do is name its ingredients exactly and open the right tab. The three
+/// steps below name them: the trigger, the action, and what it looks like when
+/// it worked.
+///
+/// Shared by onboarding and by `AppSetupView`'s add-a-mirror sheet, per 0031's
+/// rule that there is exactly one per-app setup surface "so they can't drift".
+/// The guide owns the teaching; each host supplies its own chrome — onboarding
+/// its flow, `AppSetupView` its Close and its untrack row.
+struct ShortcutSetupGuide: View {
+    let target: Target
+    /// Called after Shortcuts is opened, and by "Set up later".
+    var onDone: () -> Void
+    /// Hosts that can untrack render a row for it; onboarding passes nil.
+    var onUntrack: (() -> Void)?
+
+    @Environment(\.openURL) private var openURL
+
+    private var app: String { target.displayName }
+
+    /// The action's name as it appears in Shortcuts. Quoted in step 2 because
+    /// the user has to find this exact string in a long list.
+    private static let actionName = "Reflect Before Opening"
+
+    private var steps: [(title: String, detail: String)] {
+        [
+            ("Create an automation",
+             "In Shortcuts: Automation, then New. When \(app) opens, run immediately."),
+            ("Add the action",
+             "Choose \u{201C}\(Self.actionName)\u{201D} and set it to \(app). Same app, both places."),
+            ("Done",
+             "\(app) now opens with your pause in front of it."),
+        ]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Connect it with Apple Shortcuts")
+                    .font(.amDisplay)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set.")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Tokens.Space.s)
+
+                VStack(alignment: .leading, spacing: Tokens.Space.l) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        stepRow(number: index + 1, title: step.title, detail: step.detail)
+                    }
+                }
+                .padding(.top, Tokens.Space.xl)
+
+                if let onUntrack {
+                    Button(role: .destructive) { onUntrack() } label: {
+                        Label("Remove \(app) mirror", systemImage: "minus.circle")
+                            .font(.amBody)
+                    }
+                    .padding(.top, Tokens.Space.xl)
+                    Text("Keeps your history. The app just stops appearing in your mirrors "
+                         + "and in reflections; add it again anytime.")
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Tokens.Space.xs)
+                }
+            }
+            .padding(.horizontal, OnboardingLayout.margin)
+            .padding(.bottom, Tokens.Space.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Tokens.surface.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            ActionStack {
+                // The escape hatch, and the only one in the flow (0072): this
+                // is the step a person may genuinely be unable to finish right
+                // now, and stranding them here is worse than letting them out
+                // with the Mirror created and the automation pending.
+                SecondaryAction("Set up later", action: onDone)
+                PrimaryAction("Open Shortcuts") {
+                    // The Automations tab: the safe, stable path. A
+                    // create-automation deep link exists but is undocumented.
+                    if let url = ShortcutsApp.automationsTab { openURL(url) }
+                    onDone()
+                }
+            }
+        }
+    }
+
+    private func stepRow(number: Int, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: Tokens.Space.m) {
+            Text("\(number)")
+                .font(.amLabel)
+                .foregroundStyle(Tokens.onChip)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Tokens.chip))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+                Text(detail)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        // One utterance per step: VoiceOver reading "1" as its own element,
+        // then a title, then a detail, turns three steps into nine stops.
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Step \(number). \(title). \(detail)")
+    }
+}

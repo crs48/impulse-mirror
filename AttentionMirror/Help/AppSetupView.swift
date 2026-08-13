@@ -1,9 +1,14 @@
 import SwiftUI
 
 /// The one per-app setup surface (0031), reused by onboarding **and** the
-/// add-app-later flow so they can't drift. Deliberately minimal: a single line
-/// telling the user to add an automation and naming the action to use, plus an
-/// "Open Shortcuts" shortcut.
+/// add-a-mirror flow so they can't drift.
+///
+/// 0072 moved the teaching itself into `ShortcutSetupGuide` and left this as
+/// the add-a-mirror flow's chrome around it. Before that, this screen was a
+/// single sentence and an "Open Shortcuts" button while onboarding was about
+/// to grow a properly guided version — which is exactly the drift the doc
+/// comment above has always warned about. Now there is one walk, and this
+/// sheet inherits every improvement to it.
 ///
 /// `onDone` is the host's continue/dismiss — advance onboarding, or dismiss the sheet.
 /// `onUntrack` (optional) renders a visible untrack row — the discoverable counterpart
@@ -13,46 +18,7 @@ struct AppSetupView: View {
     var onDone: () -> Void
     var onUntrack: (() -> Void)? = nil
 
-    @Environment(\.openURL) private var openURL
-
     var body: some View {
-        VStack(spacing: 0) {
-            List {
-                Section {
-                    Text("In Shortcuts, add an automation for \(target.displayName): when it opens, run the “Reflect Before Opening” action and select \(target.displayName) on it.")
-                        .font(.system(.body, design: .rounded))
-                } header: {
-                    Text("Set up \(target.displayName)")
-                }
-
-                if let onUntrack {
-                    Section {
-                        Button(role: .destructive) { onUntrack() } label: {
-                            Label("Remove \(target.displayName) mirror", systemImage: "minus.circle")
-                        }
-                    } footer: {
-                        Text("Keeps your history. The app just stops appearing in your mirrors and in reflections; add it again anytime.")
-                    }
-                }
-            }
-            VStack(spacing: 10) {
-                Button {
-                    // Deep-links to Shortcuts' Automations tab (the safe, stable path;
-                    // create-automation exists but is undocumented).
-                    if let url = ShortcutsApp.automationsTab { openURL(url) }
-                    onDone()
-                } label: {
-                    Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button("Set up later") { onDone() }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .padding()
-        }
-        .utilityGround()   // 0060 phase 4: the ground only; List structure stays
+        ShortcutSetupGuide(target: target, onDone: onDone, onUntrack: onUntrack)
     }
 }

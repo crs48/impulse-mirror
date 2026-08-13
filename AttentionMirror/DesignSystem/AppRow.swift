@@ -8,9 +8,19 @@ import SwiftUI
 /// beside it for the per-app pause and cut it: "Paused" already says the state,
 /// and the `zzz` only added weight to the row a user is trying to quiet.
 struct AppRow: View {
+    /// What the row shows on its trailing edge. Was a `showsChevron` Bool
+    /// until 0072 needed a third answer for the onboarding picker, where rows
+    /// are chosen rather than opened — and where an unselected row must show
+    /// nothing at all, so nine identical glyphs do not read as furniture.
+    enum Accessory {
+        case chevron
+        case checkmark
+        case none
+    }
+
     let name: String
     var detail: String?
-    var showsChevron = true
+    var accessory: Accessory = .chevron
 
     var body: some View {
         HStack(spacing: Tokens.Space.m) {
@@ -31,10 +41,17 @@ struct AppRow: View {
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
             }
-            if showsChevron {
+            switch accessory {
+            case .chevron:
                 Image(systemName: "chevron.right")
                     .font(.amCaption.weight(.semibold))
                     .foregroundStyle(Tokens.textTertiary)
+            case .checkmark:
+                Image(systemName: "checkmark")
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+            case .none:
+                EmptyView()
             }
         }
         .padding(.horizontal, Tokens.Space.m)
