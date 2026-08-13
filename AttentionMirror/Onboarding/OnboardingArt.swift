@@ -90,4 +90,27 @@ enum OnboardingArt {
     /// flatter than the quote bubbles on page 2, which are white and present:
     /// this one is leaving.
     static let ghostFill = Color(light: 0xF1F0EE, dark: 0x232120)
+
+    /// The arcs a voice leaves behind the mic disc.
+    ///
+    /// Quieter than `Tokens.chip`, which is what they were first drawn in.
+    /// Sand deliberately does not darken (0060 phase 5), which is right for a
+    /// disc — a lit object — and wrong for a hairline: at full strength on the
+    /// night ground the arcs read as bright wires cutting across the quote
+    /// above them rather than as sound leaving the disc.
+    static let arc = Color(light: 0xECE5D8, dark: 0x4A443A)
+
+    // MARK: Art type
+    //
+    // The illustrations' text is pinned to fixed sizes, exactly as the tile
+    // glyphs are: it is *drawing*, not reading matter. Left on the Dynamic
+    // Type scale it outgrows the boxes these compositions are built from and
+    // the quotes truncate mid-word — which is what shipped. Large type is
+    // served by the carousel's accessibility fallback, which replaces these
+    // drawings with their labels rather than trying to reflow them.
+
+    /// An overheard reason, in a quote bubble.
+    static let quoteFont = Font.system(size: 17, design: .rounded)
+    /// The insight pill, and the ghost pill.
+    static let pillFont = Font.system(size: 12, design: .rounded).weight(.semibold)
 }

@@ -96,65 +96,90 @@ struct MirrorOnAppArt: View {
 struct ReflectArt: View {
     /// Fixed rather than generated: the drawing must be identical on every
     /// launch and in every golden.
-    private static let quotes: [(text: String, alignment: Alignment)] = [
+    ///
+    /// The alignments are the mockup's stagger — left, right, and the longest
+    /// one centred beneath them.
+    /// Internal, not private, so `OnboardingFlowTests` can measure them against
+    /// the design box. That test is why the truncation bug cannot come back.
+    static let quotes: [(text: String, alignment: Alignment)] = [
         ("\u{201C}wondering if Sam posted\u{201D}", .leading),
         ("\u{201C}videos while I wait, I guess\u{201D}", .trailing),
-        ("\u{201C}gotta check on my work nemesis\u{201D}", .leading),
+        ("\u{201C}gotta check on my work nemesis\u{201D}", .center),
     ]
+
+    /// Padding either side of a quote, inside its capsule.
+    static let bubbleInset: CGFloat = 18
 
     /// Mockup measures: a bubble is 41 tall, the disc 90 across, and the three
     /// gaps between them 22 — which is what makes the box 279 tall.
+    ///
+    /// The **width** is not the mockup's. Its longest quote is 252pt; the same
+    /// string in SF Rounded, which is what this app actually sets, is 293. The
+    /// box was 281 and the quote truncated to "work neme…" on device. The 325
+    /// keeps the mockup's proportion of longest-bubble to box (about 0.9) at
+    /// the app's own typeface — see `OnboardingPage.artDesignSize`, which has
+    /// to agree with it.
     private static let bubbleHeight: CGFloat = 41
     private static let disc: CGFloat = 90
     private static let gap: CGFloat = 22
 
     var body: some View {
-        VStack(spacing: Self.gap) {
-            ForEach(Array(Self.quotes.enumerated()), id: \.offset) { _, quote in
-                Text(quote.text)
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textPrimary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 18)
-                    .frame(height: Self.bubbleHeight)
-                    .background(
-                        Capsule().fill(Tokens.surfaceRaised)
-                            .shadow(color: Tokens.cardShadow,
-                                    radius: Tokens.cardShadowRadius / 2, y: 2)
-                    )
-                    .frame(maxWidth: .infinity, alignment: quote.alignment)
+        ZStack(alignment: .bottom) {
+            // Behind the quotes, deliberately. The arcs reach up past the disc
+            // and into the lowest bubble; drawn in front they struck through
+            // its words.
+            arcs
+            VStack(spacing: Self.gap) {
+                ForEach(Array(Self.quotes.enumerated()), id: \.offset) { _, quote in
+                    bubble(quote.text, alignment: quote.alignment)
+                }
+                micDisc
             }
-            micDisc
         }
         .accessibilityElement()
         .accessibilityLabel("Spoken reasons rising from a microphone: wondering if Sam posted, "
                             + "videos while I wait I guess, gotta check on my work nemesis")
     }
 
-    /// The disc, with the arcs the voice left behind it. Two arcs, not a
-    /// ripple: the stills come first, and a frozen ripple reads as a rendering
-    /// bug rather than as sound.
-    private var micDisc: some View {
-        ZStack {
-            ForEach(1...2, id: \.self) { ring in
-                Circle()
-                    .trim(from: 0.58, to: 0.92)
-                    .stroke(Tokens.chip, lineWidth: 2)
-                    .frame(width: Self.disc + CGFloat(ring) * 34,
-                           height: Self.disc + CGFloat(ring) * 34)
-            }
+    private func bubble(_ text: String, alignment: Alignment) -> some View {
+        Text(text)
+            .font(OnboardingArt.quoteFont)
+            .foregroundStyle(Tokens.textPrimary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, Self.bubbleInset)
+            .frame(height: Self.bubbleHeight)
+            .background(
+                Capsule().fill(Tokens.surfaceRaised)
+                    .shadow(color: Tokens.cardShadow,
+                            radius: Tokens.cardShadowRadius / 2, y: 2)
+            )
+            .frame(maxWidth: .infinity, alignment: alignment)
+    }
+
+    /// Two arcs, not a ripple: the stills come first, and a frozen ripple reads
+    /// as a rendering bug rather than as sound. Each is centred on the disc,
+    /// which sits half its height above the stack's bottom edge.
+    private var arcs: some View {
+        ForEach(1...2, id: \.self) { ring in
+            let d = Self.disc + CGFloat(ring) * 34
             Circle()
-                .fill(Tokens.chip)
-                .frame(width: Self.disc, height: Self.disc)
-                .overlay(
-                    Image(systemName: "mic")
-                        .font(.system(size: Self.disc * 0.34, weight: .regular))
-                        .foregroundStyle(Tokens.onChip)
-                )
+                .trim(from: 0.58, to: 0.92)
+                .stroke(OnboardingArt.arc, lineWidth: 2)
+                .frame(width: d, height: d)
+                .offset(y: d / 2 - Self.disc / 2)
         }
-        // The arcs overhang the disc; the frame keeps the stack's height equal
-        // to the disc so they do not add to the design box.
-        .frame(width: Self.disc, height: Self.disc)
+    }
+
+    private var micDisc: some View {
+        Circle()
+            .fill(Tokens.chip)
+            .frame(width: Self.disc, height: Self.disc)
+            .overlay(
+                Image(systemName: "mic")
+                    .font(.system(size: Self.disc * 0.34, weight: .regular))
+                    .foregroundStyle(Tokens.onChip)
+            )
     }
 }
 
@@ -163,27 +188,40 @@ struct ReflectArt: View {
 /// A scatter of reaches with a lens over the cluster that turned out to mean
 /// something, and the sentence it found. Design box 327 × 198.
 struct PatternsArt: View {
-    /// Hand-placed, in unit coordinates. Deliberately not generated: a random
-    /// scatter would differ per launch and per golden, and this one is
-    /// composed — the caught cluster is denser than the field around it.
+    /// Hand-placed, in unit coordinates. Deliberately not generated at render
+    /// time: a random scatter would differ per launch and per golden.
+    ///
+    /// The shape is the mockup's — a **mound**, its top edge rising toward the
+    /// centre so the lens sits on the crest of it. The first version spread
+    /// dots evenly across the full width and read as a flat band with a circle
+    /// floating over it. The field also stops at 0.11 and 0.89: in the mockup
+    /// the pill is what reaches the full width, not the dots.
     private static let field: [CGPoint] = [
-        CGPoint(x: 0.03, y: 0.72), CGPoint(x: 0.08, y: 0.60), CGPoint(x: 0.10, y: 0.80),
-        CGPoint(x: 0.16, y: 0.66), CGPoint(x: 0.19, y: 0.86), CGPoint(x: 0.23, y: 0.55),
-        CGPoint(x: 0.26, y: 0.74), CGPoint(x: 0.31, y: 0.62), CGPoint(x: 0.34, y: 0.83),
-        CGPoint(x: 0.38, y: 0.70), CGPoint(x: 0.42, y: 0.57), CGPoint(x: 0.45, y: 0.79),
-        CGPoint(x: 0.49, y: 0.68), CGPoint(x: 0.53, y: 0.86), CGPoint(x: 0.57, y: 0.60),
-        CGPoint(x: 0.61, y: 0.76), CGPoint(x: 0.66, y: 0.64), CGPoint(x: 0.70, y: 0.82),
-        CGPoint(x: 0.74, y: 0.54), CGPoint(x: 0.78, y: 0.71), CGPoint(x: 0.83, y: 0.62),
-        CGPoint(x: 0.87, y: 0.80), CGPoint(x: 0.92, y: 0.68), CGPoint(x: 0.96, y: 0.77),
-        CGPoint(x: 0.30, y: 0.90), CGPoint(x: 0.63, y: 0.92), CGPoint(x: 0.47, y: 0.94),
+        CGPoint(x: 0.113, y: 0.924), CGPoint(x: 0.131, y: 0.922), CGPoint(x: 0.159, y: 0.850),
+        CGPoint(x: 0.197, y: 0.836), CGPoint(x: 0.235, y: 0.783), CGPoint(x: 0.239, y: 0.770),
+        CGPoint(x: 0.276, y: 0.678), CGPoint(x: 0.288, y: 0.719), CGPoint(x: 0.323, y: 0.727),
+        CGPoint(x: 0.337, y: 0.701), CGPoint(x: 0.362, y: 0.565), CGPoint(x: 0.397, y: 0.577),
+        CGPoint(x: 0.423, y: 0.546), CGPoint(x: 0.465, y: 0.687), CGPoint(x: 0.486, y: 0.535),
+        CGPoint(x: 0.529, y: 0.487), CGPoint(x: 0.543, y: 0.703), CGPoint(x: 0.578, y: 0.521),
+        CGPoint(x: 0.584, y: 0.490), CGPoint(x: 0.617, y: 0.592), CGPoint(x: 0.635, y: 0.722),
+        CGPoint(x: 0.673, y: 0.545), CGPoint(x: 0.708, y: 0.572), CGPoint(x: 0.742, y: 0.700),
+        CGPoint(x: 0.746, y: 0.813), CGPoint(x: 0.782, y: 0.812), CGPoint(x: 0.794, y: 0.863),
+        CGPoint(x: 0.853, y: 0.841), CGPoint(x: 0.856, y: 0.860), CGPoint(x: 0.885, y: 0.931),
     ]
 
-    /// The cluster the lens catches, in the same unit space.
+    /// The cluster the lens catches, in the same unit space — sitting on the
+    /// crest of the mound, inside the circle.
     private static let caught: [CGPoint] = [
-        CGPoint(x: 0.44, y: 0.18), CGPoint(x: 0.38, y: 0.30), CGPoint(x: 0.48, y: 0.28),
-        CGPoint(x: 0.41, y: 0.40), CGPoint(x: 0.51, y: 0.36), CGPoint(x: 0.55, y: 0.46),
-        CGPoint(x: 0.33, y: 0.34),
+        CGPoint(x: 0.470, y: 0.150), CGPoint(x: 0.412, y: 0.255), CGPoint(x: 0.516, y: 0.238),
+        CGPoint(x: 0.444, y: 0.345), CGPoint(x: 0.542, y: 0.330), CGPoint(x: 0.575, y: 0.418),
+        CGPoint(x: 0.386, y: 0.392),
     ]
+
+    /// The sentence the lens found. Internal so the tests can check it fits
+    /// its pill — the same guard the quote bubbles have.
+    static let insight = "you check the chat 10\u{00D7} more since muting it"
+    /// Padding either side of the sentence, inside the pill.
+    static let pillInset: CGFloat = 18
 
     /// The scatter occupies the top of the box and the pill the bottom, with
     /// the mockup's 22 between them: 132 + 22 + 44 makes 198.
@@ -215,11 +253,12 @@ struct PatternsArt: View {
             }
             .frame(height: Self.fieldHeight)
 
-            Text("you check the chat 10\u{00D7} more since muting it")
-                .font(.amCaption.weight(.semibold))
+            Text(Self.insight)
+                .font(OnboardingArt.pillFont)
                 .foregroundStyle(Tokens.textPrimary)
                 .lineLimit(1)
-                .padding(.horizontal, 18)
+                .fixedSize()
+                .padding(.horizontal, Self.pillInset)
                 .frame(height: 44)
                 .background(Capsule().fill(OnboardingArt.insightFill))
                 .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 1.5))
@@ -255,9 +294,10 @@ struct OnYourTermsArt: View {
                 .padding(.top, 32)
 
             Text("doomscroll")
-                .font(.amCaption.weight(.semibold))
+                .font(OnboardingArt.pillFont)
                 .foregroundStyle(Tokens.textSecondary)
                 .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 14)
                 .frame(height: 38)
                 .background(Capsule().fill(OnboardingArt.ghostFill))

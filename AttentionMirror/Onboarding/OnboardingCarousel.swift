@@ -34,7 +34,11 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var artDesignSize: CGSize {
         switch self {
         case .mirror:   CGSize(width: 213, height: 214)
-        case .reflect:  CGSize(width: 281, height: 279)
+        // Wider than the mockup's 281. Its longest quote is 252pt; the same
+        // string set in SF Rounded, which is what this app actually uses, is
+        // 293 — so at 281 it truncated to "work neme…" on device. See
+        // `ReflectArt`, which is built against this number.
+        case .reflect:  CGSize(width: 325, height: 279)
         case .patterns: CGSize(width: 327, height: 198)
         case .terms:    CGSize(width: 239, height: 296)
         }

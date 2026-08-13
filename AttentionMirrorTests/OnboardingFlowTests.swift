@@ -148,6 +148,81 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
+    // MARK: - The headlines break where the mockups break
+
+    /// Every headline is two authored lines, and the break is part of the
+    /// copy: "Find your patterns." and its punchline belong on separate lines,
+    /// and "Your apps," reads as a different sentence if it runs on. Pinned
+    /// verbatim so a reflow or an edit has to come here and be argued with.
+    func testHeadlinesBreakExactlyAsDrawn() {
+        XCTAssertEqual(OnboardingPage.mirror.headline,
+                       "Put a mirror in front of\nany app")
+        XCTAssertEqual(OnboardingPage.reflect.headline,
+                       "Reflect for a moment\neach time you open it")
+        XCTAssertEqual(OnboardingPage.patterns.headline,
+                       "Find your patterns.\nEven the sneaky ones ;)")
+        XCTAssertEqual(OnboardingPage.terms.headline,
+                       "Your apps,\non your terms.")
+    }
+
+    /// Two lines each, never three: the layout reserves room for two, and a
+    /// third pushes the art off the top of the page.
+    func testEveryHeadlineIsExactlyTwoLines() {
+        for page in OnboardingPage.allCases {
+            XCTAssertEqual(page.headline.components(separatedBy: "\n").count, 2,
+                           "\(page) is not two lines")
+            XCTAssertFalse(page.spokenHeadline.contains("\n"),
+                           "VoiceOver would read \(page)'s break as a pause")
+        }
+    }
+
+    // MARK: - The illustrations' text fits the boxes they are drawn in
+
+    #if canImport(UIKit)
+    /// The mockups' box widths were measured off a tight grotesque; this app
+    /// sets SF Rounded, which is about 16% wider at the same size. Trusting
+    /// the mockup's 281 shipped a third quote reading "gotta check on my work
+    /// neme…" on a real phone.
+    ///
+    /// These assertions measure the real font, so the box and the words can
+    /// never drift apart again — including if someone edits the copy.
+    private func roundedFont(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        guard let d = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: d, size: size)
+    }
+
+    func testEveryQuoteBubbleFitsTheReflectPageBox() {
+        let box = OnboardingPage.reflect.artDesignSize.width
+        let font = roundedFont(17)
+        for quote in ReflectArt.quotes {
+            let bubble = (quote.text as NSString)
+                .size(withAttributes: [.font: font]).width + ReflectArt.bubbleInset * 2
+            XCTAssertLessThanOrEqual(bubble, box,
+                                     "\(quote.text) needs \(bubble)pt in a \(box)pt box")
+        }
+    }
+
+    func testTheInsightPillFitsThePatternsPageBox() {
+        let box = OnboardingPage.patterns.artDesignSize.width
+        let pill = (PatternsArt.insight as NSString)
+            .size(withAttributes: [.font: roundedFont(12, .semibold)]).width
+            + PatternsArt.pillInset * 2
+        XCTAssertLessThanOrEqual(pill, box, "the insight needs \(pill)pt in a \(box)pt box")
+    }
+
+    /// The reference box has to cover the widest illustration, or that one is
+    /// scaled down relative to the others and the set stops being coherent.
+    func testTheArtReferenceCoversEveryDesignSize() {
+        for page in OnboardingPage.allCases {
+            XCTAssertLessThanOrEqual(page.artDesignSize.width,
+                                     OnboardingLayout.artReference.width, "\(page) width")
+            XCTAssertLessThanOrEqual(page.artDesignSize.height,
+                                     OnboardingLayout.artReference.height, "\(page) height")
+        }
+    }
+    #endif
+
     // MARK: - The step survives the trip to Shortcuts
 
     /// The whole reason the step is persisted: the setup page sends the user
