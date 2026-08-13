@@ -192,9 +192,10 @@ struct QuickReflectionView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Image(systemName: "rectangle.portrait")
-                // Pinned: a glyph sized to the wordmark beside it, not text.
-                .font(.system(size: 12, weight: .regular))
+            // The real mark, at last — `rectangle.portrait` was the stand-in
+            // for it. Pinned: art sized to the wordmark beside it, not text,
+            // so it does not grow with Dynamic Type and unbalance the pair.
+            MirrorMark(height: 14)
             Text("Attention Mirror")
                 .font(.amCaption.weight(.semibold))
         }

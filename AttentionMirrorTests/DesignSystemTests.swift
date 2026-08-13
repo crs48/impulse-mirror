@@ -41,6 +41,34 @@ final class DesignSystemTests: XCTestCase {
                       DotPlot.summary(hourly))
     }
 
+    // MARK: - The logo mark resolves
+
+    #if canImport(UIKit)
+    /// `MirrorMark` names its artwork with a string, and a string is the one
+    /// kind of reference the compiler will not check: rename the imageset, or
+    /// let a stray `git mv` take the SVG with it, and the mark silently renders
+    /// as nothing at all. SwiftUI's `Image` has no failable path to assert on,
+    /// so this asks UIKit the same question about the same catalog.
+    func testTheLogoMarkIsInTheAssetCatalog() throws {
+        XCTAssertNotNil(UIImage(named: "MirrorMark"),
+                        "MirrorMark.imageset is missing or renamed; MirrorMark "
+                        + "would render empty")
+    }
+
+    /// The two properties in its `Contents.json` that make the mark usable on
+    /// both grounds. Template rendering is the load-bearing one: without it the
+    /// artwork ships its own `#1d1d1f` stroke, which is `ink900` — correct by
+    /// day, invisible at night, and a failure no light-mode screenshot catches.
+    func testTheLogoMarkIsATemplateAndKeepsItsVector() throws {
+        let image = try XCTUnwrap(UIImage(named: "MirrorMark"))
+        XCTAssertEqual(image.renderingMode, .alwaysTemplate,
+                       "the mark must tint with foregroundStyle, or it vanishes "
+                       + "against the night ground")
+        XCTAssertTrue(image.isSymbolImage || image.imageAsset != nil,
+                      "the mark should resolve through the catalog, not a bare file")
+    }
+    #endif
+
     // MARK: - The wrapped costume ignores the app's appearance
 
     #if canImport(UIKit)
