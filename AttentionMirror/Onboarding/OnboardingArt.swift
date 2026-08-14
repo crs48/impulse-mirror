@@ -67,15 +67,14 @@ enum OnboardingArt {
         Tile(id: 1, symbol: "heart",       fill: Tint.rose),
         Tile(id: 2, symbol: "music.note",  fill: Tint.sky),
         Tile(id: 3, symbol: "globe",       fill: Tint.blue),
-        // The mirrored tile (Ananta, 2026-08-14). Photos rather than chat:
-        // the app the mirror is demonstrated on should be one people reach
-        // for out of habit, and messages are the category where an interception
-        // is most likely to be genuinely unwelcome.
-        Tile(id: 4, symbol: "photo",       fill: Tint.yellow),
+        // The mirrored tile: chat, in the yellow (Ananta, 2026-08-14). It is
+        // the same yellow the quote capsules on the next page wear, which
+        // makes the two drawings rhyme — this is the app the mirror is on,
+        // those are the words it caught.
+        Tile(id: 4, symbol: "bubble.left", fill: Tint.yellow),
         Tile(id: 5, symbol: "camera",      fill: Tint.clay),
-        Tile(id: 6, symbol: "bag",         fill: Tint.green),
-        // Chat, moved down out of the middle; it keeps its blue.
-        Tile(id: 7, symbol: "bubble.left", fill: Tint.blue),
+        Tile(id: 6, symbol: "cart",        fill: Tint.green),
+        Tile(id: 7, symbol: "gamecontroller", fill: Tint.blue),
         Tile(id: 8, symbol: "sun.max",     fill: Tint.amber),
     ]
 
