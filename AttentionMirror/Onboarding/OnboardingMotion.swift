@@ -82,14 +82,29 @@ enum OnboardingMotion {
         return CGFloat(-3 + 7 * smoothstep(leg))
     }
 
-    /// `halo`: a ring expanding out of an object and fading. Restarts rather
-    /// than alternating, so it reads as a pulse leaving rather than a bounce.
-    /// Still: absent — a frozen halo is just a stray ring.
-    static func halo(_ elapsed: Double?, duration: Double, delay: Double = 0)
-        -> (scale: CGFloat, opacity: Double) {
-        guard let elapsed else { return (1, 0) }
-        let e = easeOut(phase(elapsed, duration: duration, delay: delay))
-        return (CGFloat(1 + 0.55 * e), 0.6 * (1 - e))
+    /// A ripple leaving a disc: a hairline ring that starts exactly on its
+    /// edge, expands, thins, and fades. Still: absent — a frozen ripple is
+    /// just a stray ring.
+    ///
+    /// This replaces a filled disc scaling from 0.6 opacity to 0, which is
+    /// what the spec described and what shipped. A filled shape fading out has
+    /// no edge to read; over the mic it looked like a muddy shadow rather than
+    /// sound leaving (Ananta, 2026-08-14). A stroke has an edge by
+    /// construction, and at a third of the opacity.
+    ///
+    /// It also **stops**. `quiet` is the fraction of the cycle with nothing
+    /// drawn at all, so each ripple begins crisply from silence instead of
+    /// crossfading into the tail of the last one — two layers half a cycle
+    /// apart never let go, which is the other half of why it read as a smear.
+    static func ripple(_ elapsed: Double?, duration: Double, delay: Double = 0,
+                       quiet: Double = 0.4)
+        -> (scale: CGFloat, opacity: Double, lineWidth: CGFloat) {
+        guard let elapsed else { return (1, 0, 0) }
+        let p = phase(elapsed, duration: duration, delay: delay)
+        let active = 1 - quiet
+        guard p < active, active > 0 else { return (1, 0, 0) }
+        let e = easeOut(p / active)
+        return (CGFloat(1 + 0.42 * e), 0.32 * (1 - e), CGFloat(1.6 - 1.1 * e))
     }
 
     /// `twinkle`: a spark breathing between dim-and-small and bright-and-full.

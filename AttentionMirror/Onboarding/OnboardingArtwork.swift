@@ -90,16 +90,16 @@ struct MirrorOnAppArt: View {
     private var mark: some View {
         AmbientTimeline(isAnimating: isAnimating) { t in
             let bob = OnboardingMotion.float(t, duration: 3.6)
-            let pulse = OnboardingMotion.halo(t, duration: 3.0)
+            // The same ripple the mic uses, for the same reason: a filled halo
+            // fading out has no edge, and on this page it sat over the tile
+            // grid, where a soft blob reads as a smudge on the artwork.
+            let ring = OnboardingMotion.ripple(t, duration: 3.0)
             ZStack {
-                // The halo is a full-size disc under the mark, expanding out
-                // of it and fading. Under, not over: over the sand it would
-                // wash the glyph out at every pulse.
                 Circle()
-                    .fill(Tokens.chip)
+                    .stroke(OnboardingArt.arc, lineWidth: ring.lineWidth)
                     .frame(width: Self.disc, height: Self.disc)
-                    .scaleEffect(pulse.scale)
-                    .opacity(pulse.opacity)
+                    .scaleEffect(ring.scale)
+                    .opacity(ring.opacity)
                 Circle()
                     .fill(Tokens.chip)
                     .frame(width: Self.disc, height: Self.disc)
@@ -261,19 +261,22 @@ struct ReflectArt: View {
         }
     }
 
-    /// Two halo layers on the same 2.2s pulse, the second half a cycle behind,
-    /// so one is always leaving as the other starts: the disc breathes
-    /// continuously instead of pulsing and pausing.
+    /// One ripple per cycle, with silence after it.
+    ///
+    /// The spec asked for two filled halo layers half a cycle apart, breathing
+    /// continuously. Built, that read as a muddy shadow under the disc
+    /// (Ananta, 2026-08-14): a filled shape fading out has no edge, and two of
+    /// them overlapping means one is always mid-fade. A single hairline ring
+    /// that clears completely before the next begins gives the crisp start the
+    /// continuous version could never have.
     private func micDisc(_ t: Double?) -> some View {
         ZStack {
-            ForEach([0.0, 1.1], id: \.self) { lag in
-                let pulse = OnboardingMotion.halo(t, duration: 2.2, delay: lag)
-                Circle()
-                    .fill(Tokens.chip)
-                    .frame(width: Self.disc, height: Self.disc)
-                    .scaleEffect(pulse.scale)
-                    .opacity(pulse.opacity)
-            }
+            let ring = OnboardingMotion.ripple(t, duration: 2.6)
+            Circle()
+                .stroke(OnboardingArt.arc, lineWidth: ring.lineWidth)
+                .frame(width: Self.disc, height: Self.disc)
+                .scaleEffect(ring.scale)
+                .opacity(ring.opacity)
             Circle()
                 .fill(Tokens.chip)
                 .frame(width: Self.disc, height: Self.disc)

@@ -245,10 +245,35 @@ final class OnboardingFlowTests: XCTestCase {
     func testTheAmbientLoopsRestSensibly() {
         XCTAssertEqual(OnboardingMotion.float(nil, duration: 3.6), 0,
                        "a still bubble sits level")
-        XCTAssertEqual(OnboardingMotion.halo(nil, duration: 3).opacity, 0,
-                       "a frozen halo is just a stray ring")
+        XCTAssertEqual(OnboardingMotion.ripple(nil, duration: 3).opacity, 0,
+                       "a frozen ripple is just a stray ring")
         XCTAssertEqual(OnboardingMotion.twinkle(nil, duration: 3).opacity, 1,
                        "a still spark is lit, not dimmed mid-breath")
+    }
+
+    /// The ripple has to go fully quiet, or each one starts by crossfading
+    /// into the tail of the last and the whole thing smears — which is what
+    /// the two overlapping filled halos did.
+    func testTheRippleFallsCompletelySilent() {
+        let d = 2.6
+        let quiet = (0...200).map { Double($0) / 200 * d }
+            .filter { OnboardingMotion.ripple($0, duration: d).opacity == 0 }
+        XCTAssertGreaterThan(Double(quiet.count) / 201, 0.3,
+                             "the ripple should be absent for a real stretch of the cycle")
+    }
+
+    /// It starts at the disc's own edge, at full strength, so there is a crisp
+    /// line to see before it expands.
+    func testTheRippleStartsCrispOnTheEdge() {
+        let start = OnboardingMotion.ripple(0, duration: 2.6)
+        XCTAssertEqual(start.scale, 1, accuracy: 0.001, "it begins on the disc edge")
+        XCTAssertGreaterThan(start.opacity, 0.2, "and is visible the instant it appears")
+        XCTAssertLessThan(start.opacity, 0.4, "but never solid")
+        // Fainter and thinner as it goes out.
+        let later = OnboardingMotion.ripple(1.0, duration: 2.6)
+        XCTAssertLessThan(later.opacity, start.opacity)
+        XCTAssertLessThan(later.lineWidth, start.lineWidth)
+        XCTAssertGreaterThan(later.scale, start.scale)
     }
 
     /// The three quotes bob at near-but-unequal periods with staggered starts,
