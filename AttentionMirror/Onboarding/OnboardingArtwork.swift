@@ -227,14 +227,19 @@ struct ReflectArt: View {
 
     private func bubble(_ text: String, offset: CGFloat, tilt: Double) -> some View {
         Text(text)
+            // `onChip`, not `textPrimary` (Ananta, 2026-08-14). The capsules
+            // are the tile yellow now, and that yellow is pinned across both
+            // appearances like every tint here — so bone text would sit on a
+            // pale yellow ground at night and disappear. Same rule the tiles
+            // and the sand chip follow.
             .font(OnboardingArt.quoteFont)
-            .foregroundStyle(Tokens.textPrimary)
+            .foregroundStyle(Tokens.onChip)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, Self.bubbleInset)
             .frame(height: Self.bubbleHeight)
             .background(
-                Capsule().fill(Tokens.surfaceRaised)
+                Capsule().fill(OnboardingArt.Tint.yellow)
                     .shadow(color: Tokens.cardShadow,
                             radius: Tokens.cardShadowRadius / 2, y: 2)
             )

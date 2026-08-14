@@ -46,16 +46,37 @@ enum OnboardingArt {
         let fill: Color
     }
 
+    /// The tile pastels, named so they can be referred to rather than
+    /// re-typed. Each is pinned across appearances for the reason above, so
+    /// anything wearing one puts `Tokens.onChip` on it, never `textPrimary`.
+    enum Tint {
+        static let lavender = Color(light: 0xE2DCEC, dark: 0xE2DCEC)
+        static let rose     = Color(light: 0xF0D9D5, dark: 0xF0D9D5)
+        static let sky      = Color(light: 0xE2E8EF, dark: 0xE2E8EF)
+        static let blue     = Color(light: 0xD8E4EC, dark: 0xD8E4EC)
+        static let clay     = Color(light: 0xE5DDD0, dark: 0xE5DDD0)
+        static let yellow   = Color(light: 0xF3E7C4, dark: 0xF3E7C4)
+        static let green    = Color(light: 0xDBE4D6, dark: 0xDBE4D6)
+        static let amber    = Color(light: 0xE3D8B9, dark: 0xE3D8B9)
+    }
+
+    /// Reading order, so index 4 is the middle of the 3×3 — which is the tile
+    /// the mirror lands on, and the one the whole page is about.
     static let tiles: [Tile] = [
-        Tile(id: 0, symbol: "play.circle",  fill: Color(light: 0xE2DCEC, dark: 0xE2DCEC)),
-        Tile(id: 1, symbol: "heart",        fill: Color(light: 0xF0D9D5, dark: 0xF0D9D5)),
-        Tile(id: 2, symbol: "music.note",   fill: Color(light: 0xE2E8EF, dark: 0xE2E8EF)),
-        Tile(id: 3, symbol: "globe",        fill: Color(light: 0xD8E4EC, dark: 0xD8E4EC)),
-        Tile(id: 4, symbol: "bubble.left",  fill: Color(light: 0xD8E4EC, dark: 0xD8E4EC)),
-        Tile(id: 5, symbol: "camera",       fill: Color(light: 0xE5DDD0, dark: 0xE5DDD0)),
-        Tile(id: 6, symbol: "bag",          fill: Color(light: 0xF3E7C4, dark: 0xF3E7C4)),
-        Tile(id: 7, symbol: "mappin.circle", fill: Color(light: 0xDBE4D6, dark: 0xDBE4D6)),
-        Tile(id: 8, symbol: "sun.max",      fill: Color(light: 0xE3D8B9, dark: 0xE3D8B9)),
+        Tile(id: 0, symbol: "play.circle", fill: Tint.lavender),
+        Tile(id: 1, symbol: "heart",       fill: Tint.rose),
+        Tile(id: 2, symbol: "music.note",  fill: Tint.sky),
+        Tile(id: 3, symbol: "globe",       fill: Tint.blue),
+        // The mirrored tile (Ananta, 2026-08-14). Photos rather than chat:
+        // the app the mirror is demonstrated on should be one people reach
+        // for out of habit, and messages are the category where an interception
+        // is most likely to be genuinely unwelcome.
+        Tile(id: 4, symbol: "photo",       fill: Tint.yellow),
+        Tile(id: 5, symbol: "camera",      fill: Tint.clay),
+        Tile(id: 6, symbol: "bag",         fill: Tint.green),
+        // Chat, moved down out of the middle; it keeps its blue.
+        Tile(id: 7, symbol: "bubble.left", fill: Tint.blue),
+        Tile(id: 8, symbol: "sun.max",     fill: Tint.amber),
     ]
 
     /// The tile the mirror lands on, in both grids. The middle of the grid, so
