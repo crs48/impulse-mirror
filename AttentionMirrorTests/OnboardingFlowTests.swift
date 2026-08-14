@@ -272,6 +272,93 @@ final class OnboardingFlowTests: XCTestCase {
                        accuracy: 0.05)
     }
 
+    // MARK: - A habit bursts the instant it touches the circle
+
+    /// The requirement, stated geometrically: at the moment of contact the
+    /// pill's **nearest edge** is exactly on the circle. Not its centre — that
+    /// was the bug, and it let the leading half cross well inside before the
+    /// burst fired, so the pill appeared to pass through the mirror and then
+    /// explode.
+    ///
+    /// Checked by walking the capsule's outline and taking the closest point
+    /// to the disc centre, rather than by re-running the support function the
+    /// code uses — otherwise this only proves the formula equals itself.
+    func testEachHabitIsTangentToTheCircleWhenItBursts() {
+        let radius = OnYourTermsArt.disc / 2
+        for habit in OnYourTermsArt.habits {
+            let centre = OnYourTermsArt.contactOffset(habit)
+            var nearest = CGFloat.greatestFiniteMagnitude
+            // The capsule as its two end-circles swept along the long axis.
+            let a = habit.width / 2 - OnYourTermsArt.pillHeight / 2
+            let b = OnYourTermsArt.pillHeight / 2
+            let axis = OnYourTermsArt.unit(habit.tilt)
+            for step in -100...100 {
+                let s = a * CGFloat(step) / 100
+                let spine = CGPoint(x: centre.width + axis.dx * s,
+                                    y: centre.height + axis.dy * s)
+                nearest = min(nearest, hypot(spine.x, spine.y) - b)
+            }
+            XCTAssertEqual(nearest, radius, accuracy: 0.5,
+                           "\(habit.text) is \(nearest - radius)pt from tangent")
+        }
+    }
+
+    /// What actually governs the stopping distance is **alignment, not
+    /// width**: the same pill coming in end-on has to stop further out than
+    /// one arriving broadside, because its end cap reaches ahead of it. My
+    /// first attempt at this test asserted "wider stops further out" and
+    /// failed — "dopamine addiction" is the widest habit and stops nearest,
+    /// because it arrives almost flat against the circle.
+    func testArrivingEndOnStopsFurtherOutThanBroadside() {
+        let endOn = OnYourTermsArt.Habit(text: "x", width: 120, angle: 0, tilt: 0,
+                                         approach: 0, delay: 0)
+        let broadside = OnYourTermsArt.Habit(text: "x", width: 120, angle: 0, tilt: 90,
+                                             approach: 0, delay: 0)
+        XCTAssertGreaterThan(OnYourTermsArt.contactDistance(endOn),
+                             OnYourTermsArt.contactDistance(broadside))
+        // Broadside, only the pill's half-height stands between spine and rim.
+        XCTAssertEqual(OnYourTermsArt.contactDistance(broadside),
+                       OnYourTermsArt.disc / 2 + OnYourTermsArt.pillHeight / 2,
+                       accuracy: 0.01)
+    }
+
+    /// The design box has to contain the disc and all three pills, or the
+    /// drawing crops. Derived from them, so this is really a guard on the
+    /// derivation.
+    func testTheClosingPageBoxContainsEverything() {
+        let size = OnYourTermsArt.designSize
+        let centre = OnYourTermsArt.discCentre
+        let r = OnYourTermsArt.disc / 2
+        XCTAssertGreaterThanOrEqual(centre.x - r, -0.01)
+        XCTAssertGreaterThanOrEqual(centre.y - r, -0.01)
+        for habit in OnYourTermsArt.habits {
+            let o = OnYourTermsArt.contactOffset(habit)
+            let minX = centre.x + o.width - habit.width / 2
+            let maxX = centre.x + o.width + habit.width / 2
+            let minY = centre.y + o.height - OnYourTermsArt.pillHeight / 2
+            let maxY = centre.y + o.height + OnYourTermsArt.pillHeight / 2
+            XCTAssertGreaterThanOrEqual(minX, -0.01, "\(habit.text) off the left")
+            XCTAssertGreaterThanOrEqual(minY, -0.01, "\(habit.text) off the top")
+            XCTAssertLessThanOrEqual(maxX, size.width + 0.01, "\(habit.text) off the right")
+            XCTAssertLessThanOrEqual(maxY, size.height + 0.01, "\(habit.text) off the bottom")
+        }
+    }
+
+    #if canImport(UIKit)
+    /// The pinned widths are what the tangency arithmetic runs on, so they
+    /// have to be what the font actually produces. Edit a habit's words and
+    /// this is what tells you the geometry moved with them.
+    func testThePinnedHabitWidthsMatchTheFont() {
+        let font = roundedFont(12, .semibold)
+        for habit in OnYourTermsArt.habits {
+            let measured = (habit.text as NSString)
+                .size(withAttributes: [.font: font]).width + 28
+            XCTAssertEqual(habit.width, measured, accuracy: 1.0,
+                           "\(habit.text) is pinned at \(habit.width) but measures \(measured)")
+        }
+    }
+    #endif
+
     // MARK: - The headlines break where the mockups break
 
     /// Every headline is two authored lines, and the break is part of the

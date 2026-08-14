@@ -359,19 +359,112 @@ struct PatternsArt: View {
 struct OnYourTermsArt: View {
     var isAnimating = false
 
-    private static let disc: CGFloat = 232
-    private static let box = CGSize(width: 268, height: 272)
-    /// Centre of the disc within the box.
-    private static let centre = CGPoint(x: 134, y: 122)
+    static let disc: CGFloat = 232
+    static let pillHeight: CGFloat = 38
 
-    /// Each habit: where it lands, how it sits, and where it comes in from.
-    /// `start` points away from the circle, so the drift is always inward.
-    private static let habits: [(text: String, at: CGPoint, tilt: Double,
-                                 start: CGSize, delay: Double)] = [
-        ("doomscroll",         CGPoint(x: 220.7, y: 50.6),  -4, CGSize(width: 12, height: -9),  0.0),
-        ("dopamine addiction", CGPoint(x: 134.0, y: 247.0),  5, CGSize(width: 0,  height: 16),  2.2),
-        ("brain rot",          CGPoint(x: 42.6,  y: 50.6),  -6, CGSize(width: -11, height: -8), 4.4),
+    /// One habit coming at the mirror.
+    struct Habit {
+        let text: String
+        /// The capsule's width: the text at `OnboardingArt.pillFont` plus 14
+        /// either side. Pinned rather than measured at layout time because the
+        /// contact geometry below is arithmetic on it, and arithmetic on a
+        /// number SwiftUI computes later is arithmetic you cannot test.
+        /// `OnboardingFlowTests` checks each against the real font.
+        let width: CGFloat
+        /// Where it sits around the disc: degrees, 0 = right, clockwise.
+        let angle: Double
+        let tilt: Double
+        /// How far outside its contact point it starts, along the same ray.
+        let approach: CGFloat
+        let delay: Double
+    }
+
+    static let habits: [Habit] = [
+        Habit(text: "doomscroll",         width: 92.2,  angle: -39.5, tilt: -4,
+              approach: 14, delay: 0.0),
+        Habit(text: "dopamine addiction", width: 142.5, angle: 90,    tilt: 5,
+              approach: 16, delay: 2.2),
+        Habit(text: "brain rot",          width: 76.6,  angle: -142,  tilt: -6,
+              approach: 12, delay: 4.4),
     ]
+
+    /// How far a pill's centre sits from the disc centre at the moment it
+    /// bursts: exactly far enough that its **nearest edge** grazes the circle.
+    ///
+    /// Placing the pills by eye put their centres near the circle's edge, which
+    /// meant the leading half had already crossed well inside before the burst
+    /// fired — the pill looked like it went *through* the mirror and then
+    /// exploded (Ananta, 2026-08-14). Contact is when the first part touches.
+    ///
+    /// A capsule is every point within `b` of its spine, so its nearest point
+    /// to the disc centre is `distance(centre, spine) - b`. Tangency is
+    /// therefore: **the spine sits at `radius + b` from the disc centre.**
+    ///
+    /// The first version of this used the capsule's support function —
+    /// the boundary distance in the direction of travel — and it is wrong,
+    /// by up to 4pt here. That measures the boundary along the line through
+    /// the capsule's own centre, which is only the closest point when the
+    /// capsule is broadside. Every one of these arrives at an angle.
+    ///
+    /// Two cases, and both occur on this screen:
+    ///
+    /// - The perpendicular foot lands **on** the spine, so the nearest point
+    ///   is the middle of a long edge. "dopamine addiction" comes in almost
+    ///   broadside and meets the circle this way.
+    /// - The foot falls **past the end**, so the nearest point is an end cap.
+    ///   "doomscroll" and "brain rot" arrive at enough of an angle for that.
+    static func contactDistance(_ habit: Habit, radius: CGFloat = disc / 2) -> CGFloat {
+        let b = pillHeight / 2
+        let half = habit.width / 2 - b          // half the spine
+        let reach = radius + b                  // where the spine must sit
+        let u = unit(habit.angle)
+        let axis = unit(habit.tilt)
+        let alignment = min(abs(u.dx * axis.dx + u.dy * axis.dy), 1)
+
+        // Broadside enough that the perpendicular foot is on the spine.
+        let perpendicular = 1 - alignment * alignment
+        if perpendicular > 0 {
+            let d = reach / sqrt(perpendicular)
+            if d * alignment <= half { return d }
+        }
+        // Otherwise the end cap is what touches: solve
+        // |C - half·ê| = reach for |C|.
+        let k = half * alignment
+        return k + sqrt(max(reach * reach - half * half * perpendicular, 0))
+    }
+
+    static func unit(_ degrees: Double) -> CGVector {
+        let r = degrees * .pi / 180
+        return CGVector(dx: cos(r), dy: sin(r))
+    }
+
+    /// A habit's centre relative to the disc's, at the moment of contact.
+    static func contactOffset(_ habit: Habit) -> CGSize {
+        let u = unit(habit.angle)
+        let d = contactDistance(habit)
+        return CGSize(width: u.dx * d, height: u.dy * d)
+    }
+
+    /// The design box: the disc plus whatever room the pills need around it,
+    /// derived rather than written down. Hand-maintained, it drifts out of step
+    /// with the content — twice already on this screen — and the drawing
+    /// silently crops.
+    static var designSize: CGSize { bounds.size }
+    /// Where the disc's centre falls inside that box.
+    static var discCentre: CGPoint {
+        CGPoint(x: -bounds.origin.x, y: -bounds.origin.y)
+    }
+
+    private static var bounds: CGRect {
+        var rect = CGRect(x: -disc / 2, y: -disc / 2, width: disc, height: disc)
+        for habit in habits {
+            let o = contactOffset(habit)
+            rect = rect.union(CGRect(x: o.width - habit.width / 2,
+                                     y: o.height - pillHeight / 2,
+                                     width: habit.width, height: pillHeight))
+        }
+        return rect
+    }
 
     var body: some View {
         AmbientTimeline(isAnimating: isAnimating) { t in
@@ -383,13 +476,13 @@ struct OnYourTermsArt: View {
                     // inside the disc: three tiles and two gaps make 170,
                     // comfortably inside 232's inscribed square.
                     .overlay(AppTileGrid(tile: 46, gap: 16))
-                    .position(Self.centre)
+                    .position(Self.discCentre)
 
                 ForEach(Array(Self.habits.enumerated()), id: \.offset) { _, habit in
                     habitView(habit, t: t)
                 }
             }
-            .frame(width: Self.box.width, height: Self.box.height)
+            .frame(width: Self.designSize.width, height: Self.designSize.height)
         }
         .accessibilityElement()
         .accessibilityLabel("Your apps held inside the mirror, with doomscrolling, dopamine "
@@ -397,10 +490,10 @@ struct OnYourTermsArt: View {
     }
 
     @ViewBuilder
-    private func habitView(_ habit: (text: String, at: CGPoint, tilt: Double,
-                                     start: CGSize, delay: Double),
-                           t: Double?) -> some View {
+    private func habitView(_ habit: Habit, t: Double?) -> some View {
         let frame = OnboardingMotion.habitFrame(t, delay: habit.delay)
+        let contact = Self.contactOffset(habit)
+        let u = Self.unit(habit.angle)
 
         ZStack {
             Text(habit.text)
@@ -409,7 +502,7 @@ struct OnYourTermsArt: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 14)
-                .frame(height: 38)
+                .frame(height: Self.pillHeight)
                 .background(Capsule().fill(OnboardingArt.ghostFill))
                 .rotationEffect(.degrees(habit.tilt))
                 .scaleEffect(frame.pillScale)
@@ -429,8 +522,12 @@ struct OnYourTermsArt: View {
         }
         // The wrapper carries the drift; the pill and its particles move
         // inside it. Splitting the two is what lets the burst happen at the
-        // arrival point rather than being dragged along after it.
-        .offset(x: habit.start.width * frame.drift, y: habit.start.height * frame.drift)
-        .position(habit.at)
+        // arrival point rather than being dragged along after it. The drift
+        // runs along the same ray the pill sits on, so it always comes
+        // straight in at the circle rather than sliding across it.
+        .offset(x: u.dx * habit.approach * frame.drift,
+                y: u.dy * habit.approach * frame.drift)
+        .position(x: Self.discCentre.x + contact.width,
+                  y: Self.discCentre.y + contact.height)
     }
 }

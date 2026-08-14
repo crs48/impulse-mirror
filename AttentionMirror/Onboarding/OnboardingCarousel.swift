@@ -47,8 +47,10 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // The graph SVG at 1.15 (317 × 166) + 16 + the pill (38). The width is
         // the pill's, which is still the widest thing on the page.
         case .patterns: CGSize(width: 327, height: 220)
-        // The disc (232) plus the room the three habit pills need around it.
-        case .terms:    CGSize(width: 268, height: 272)
+        // Derived: the disc plus whatever room the three habit pills need to
+        // sit tangent to it. Hand-written, this drifted out of step with the
+        // drawing twice and cropped it.
+        case .terms:    OnYourTermsArt.designSize
         }
     }
 }
