@@ -49,9 +49,23 @@ enum OnboardingArt {
     /// The tile pastels, named so they can be referred to rather than
     /// re-typed. Each is pinned across appearances for the reason above, so
     /// anything wearing one puts `Tokens.onChip` on it, never `textPrimary`.
+    /// Nine tints for nine tiles — one each, no repeats.
+    ///
+    /// It was eight, which is why `globe` and `gamecontroller` were the same
+    /// hex and the grid read as having three blues (Ananta, 2026-08-14).
+    /// `blush` is the addition.
+    ///
+    /// Two families sit close enough to be worth knowing about when
+    /// rearranging: `sky`/`blue` are 7° apart in hue, and `clay`/`yellow`/
+    /// `amber` are all within 10°. A tile from either family must not end up
+    /// **orthogonally adjacent** to another from the same one — diagonals are
+    /// fine, since the tiles do not share an edge there. `OnboardingArtTests`
+    /// checks it, because the failure is a grid that quietly looks muddy
+    /// rather than anything that breaks.
     enum Tint {
         static let lavender = Color(light: 0xE2DCEC, dark: 0xE2DCEC)
         static let rose     = Color(light: 0xF0D9D5, dark: 0xF0D9D5)
+        static let blush    = Color(light: 0xEFD9E6, dark: 0xEFD9E6)
         static let sky      = Color(light: 0xE2E8EF, dark: 0xE2E8EF)
         static let blue     = Color(light: 0xD8E4EC, dark: 0xD8E4EC)
         static let clay     = Color(light: 0xE5DDD0, dark: 0xE5DDD0)
@@ -63,8 +77,13 @@ enum OnboardingArt {
     /// Reading order, so index 4 is the middle of the 3×3 — which is the tile
     /// the mirror lands on, and the one the whole page is about.
     static let tiles: [Tile] = [
-        Tile(id: 0, symbol: "play.circle", fill: Tint.lavender),
-        Tile(id: 1, symbol: "heart",       fill: Tint.rose),
+        Tile(id: 0, symbol: "play.circle", fill: Tint.clay),
+        // The heart keeps a pink, and takes the pinker one (Ananta). Rose here
+        // does not work: it is 21° from clay, and clay's only seats are the
+        // corners — everything else touches yellow or amber — so a rose heart
+        // in the top middle leaves clay with nowhere to sit that is not beside
+        // a colour it looks like. Rose moves one tile down to the camera.
+        Tile(id: 1, symbol: "heart",       fill: Tint.blush),
         Tile(id: 2, symbol: "music.note",  fill: Tint.sky),
         Tile(id: 3, symbol: "globe",       fill: Tint.blue),
         // The mirrored tile: chat, in the yellow (Ananta, 2026-08-14). It is
@@ -72,9 +91,9 @@ enum OnboardingArt {
         // makes the two drawings rhyme — this is the app the mirror is on,
         // those are the words it caught.
         Tile(id: 4, symbol: "bubble.left", fill: Tint.yellow),
-        Tile(id: 5, symbol: "camera",      fill: Tint.clay),
+        Tile(id: 5, symbol: "camera",      fill: Tint.rose),
         Tile(id: 6, symbol: "cart",        fill: Tint.green),
-        Tile(id: 7, symbol: "gamecontroller", fill: Tint.blue),
+        Tile(id: 7, symbol: "gamecontroller", fill: Tint.lavender),
         Tile(id: 8, symbol: "sun.max",     fill: Tint.amber),
     ]
 
