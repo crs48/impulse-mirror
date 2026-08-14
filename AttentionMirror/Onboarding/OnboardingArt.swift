@@ -91,15 +91,24 @@ enum OnboardingArt {
     /// this one is leaving.
     static let ghostFill = Color(light: 0xF1F0EE, dark: 0x232120)
 
-    /// Lift under the mirror mark on the opening page, and under the mic disc.
+    /// Lift under the mirror mark on the opening page. Nothing else uses it:
+    /// the mic disc sits flat on the ground, as it does in the mockup.
     ///
-    /// Stronger than `Tokens.cardShadow`'s 0.06, because these discs sit on
-    /// the tile grid rather than on the paper ground and were disappearing
-    /// into it. Zero at night for the reason 0060 gives for all elevation
-    /// there: shadows in the dark read as grime, and sand on a night ground
-    /// needs no help standing out.
+    /// **Tight, not big.** The first version was 0.16 at radius 10 and read as
+    /// a muddy grey haze rather than as a lifted object (Ananta, 2026-08-14) —
+    /// which is what a wide soft shadow always does on a pale ground. A
+    /// shadow says "lift" through being close and contained; the mockup's own
+    /// bubbles darken by about 3% over 4pt. This is a little stronger than
+    /// that, because the mark sits on the tile grid rather than on paper and
+    /// has more to compete with.
+    ///
+    /// Zero at night for the reason 0060 gives for all elevation there:
+    /// shadows in the dark read as grime, and sand on a night ground needs no
+    /// help standing out.
     static let discShadow = Color(light: 0x1D1D1F, dark: 0x171614,
-                                  lightOpacity: 0.16, darkOpacity: 0)
+                                  lightOpacity: 0.10, darkOpacity: 0)
+    static let discShadowRadius: CGFloat = 5
+    static let discShadowY: CGFloat = 2
 
     /// The arcs a voice leaves behind the mic disc.
     ///

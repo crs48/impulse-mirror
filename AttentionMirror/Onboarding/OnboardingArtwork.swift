@@ -105,10 +105,11 @@ struct MirrorOnAppArt: View {
                     .frame(width: Self.disc, height: Self.disc)
                     // The mark sits on the tiles rather than the ground, so it
                     // needs its own lift to read as placed *over* them
-                    // (Ananta, 2026-08-14). Stronger than a card's, and dark
-                    // only: at night the sand is already the brightest thing
-                    // on the screen.
-                    .shadow(color: OnboardingArt.discShadow, radius: 10, y: 3)
+                    // (Ananta, 2026-08-14). Tight and close — see the token,
+                    // which was twice this and read as haze.
+                    .shadow(color: OnboardingArt.discShadow,
+                            radius: OnboardingArt.discShadowRadius,
+                            y: OnboardingArt.discShadowY)
                     .overlay(MirrorMark(height: 25).foregroundStyle(Tokens.onChip))
             }
             // Low and right of the highlighted tile, the way a badge sits.
@@ -277,10 +278,12 @@ struct ReflectArt: View {
                 .frame(width: Self.disc, height: Self.disc)
                 .scaleEffect(ring.scale)
                 .opacity(ring.opacity)
+            // No shadow. The mockup's mic sits flat on the ground — sampled,
+            // and there is no darkening under it at all — and the one I had
+            // added read as haze around the disc rather than lift under it.
             Circle()
                 .fill(Tokens.chip)
                 .frame(width: Self.disc, height: Self.disc)
-                .shadow(color: OnboardingArt.discShadow, radius: 10, y: 3)
                 .overlay(
                     Image(systemName: "mic")
                         .font(.system(size: Self.disc * 0.34, weight: .regular))
