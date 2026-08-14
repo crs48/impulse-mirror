@@ -1,0 +1,110 @@
+name: Clean Build
+
+# The clean-runner truth App CI's header promises, weekly instead of per-push
+# (0070). App CI's macOS jobs moved to a self-hosted runner — a standing
+# machine with a warm Homebrew, warm SPM packages, and persistent DerivedData.
+# That machine structurally cannot answer the question App CI was created to
+# answer: "does it compile on a clean machine, with the packaged SDKs fetched
+# from the network?" (Sentry ships binary xcframeworks some dev machines
+# cannot fetch — see 0052.) This job answers it: a pristine hosted image, the
+# newest hosted Xcode, cold gen.sh, cold packages, the full iOS test suite.
+#
+# It is also the toolchain tripwire: the self-hosted runner's Xcode moves when
+# the developer updates it, but this job tracks the hosted image — an
+# API-availability break against a newer SDK surfaces here within a week
+# rather than at App Store submission.
+#
+# Cost: ~10 macOS-minutes weekly ≈ 100 multiplied minutes/month, inside the
+# free included pool. This and review-canary.yml are deliberately the only
+# hosted macOS left in the repository.
+
+on:
+  schedule:
+    # Monday 04:00 UTC — an hour after the review canary, so the two weekly
+    # hosted jobs never contend for anything and a shared-cause failure (a
+    # moved runner image, say) shows up as a pair.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: clean-build
+  cancel-in-progress: false
+
+jobs:
+  clean-build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pin to the newest installed Xcode rather than the runner image default,
+      # which lags. The app uses iOS 26 APIs behind availability guards, and a
+      # guarded call still needs the symbol to exist at compile time.
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $latest"
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
+      # Installed explicitly rather than relying on the runner image: both are
+      # sometimes present, and a missing one fails late and cryptically.
+      - name: Install XcodeGen and xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      # scripts/gen.sh, not bare xcodegen: it also renders the entitlements from
+      # their templates with the resolved App Group (0036). Bare generate leaves
+      # them missing and the build fails confusingly.
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
+      # 0068 — the key is the package pins, NOT all of project.yml. See that
+      # document for the history. This job is now the SPM cache's only writer
+      # and only reader — kept less for its own speed than to keep the
+      # single-writer pattern alive for any future hosted job.
+      - name: Project the package pins out for the cache key
+        run: |
+          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
+          grep -q exactVersion .spm-pins \
+            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
+
+      - name: Cache SPM packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+
+      - name: Resolve packages
+        run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          # Any available iPhone; ComponentSnapshotTests pins ITSELF to the
+          # runtime its goldens were recorded on and skips elsewhere — see
+          # app-ci.yml's history for why the picker is not load-bearing.
+          udid=$(xcrun simctl list devices available --json \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "Using simulator $udid"
+
+      - name: Test (iOS)
+        run: |
+          set -o pipefail
+          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
+              echo "::error::iOS tests failed on a clean machine"; exit 1;
+            }
+
+      # The Mac target compiles under a different module name and platform,
+      # which has broken things the iOS build could not see (0034, 0066). The
+      # self-hosted build-mac job covers it per-PR; this covers it clean.
+      - name: Build (macOS)
+        run: |
+          set -o pipefail
+          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify || {
+              echo "::error::macOS build failed on a clean machine"; exit 1;
+            }

@@ -28,7 +28,11 @@ enum CardComposer {
                                  numbers: [digest.hourHistogram[peak]]))
         }
 
-        if !digest.loggedAnswers.isEmpty {
+        // `quotable`, not `loggedAnswers` (0071): a week whose only
+        // reflections came from the guided drawer has plenty in its reach log
+        // and nothing the card can honestly put in quotation marks, so it
+        // earns no ownWords card at all.
+        if !digest.quotable.isEmpty {
             entries.append(.init(kind: .ownWords, numbers: []))
         }
 

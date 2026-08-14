@@ -32,6 +32,23 @@ struct WeeklyDigest: Codable, Equatable {
     /// | bored" (DigestDocument adds the outer pipes). Qualitative
     /// tier: the model may observe patterns here, never derive counts.
     var reachLog: [String]?
+
+    /// The answers eligible to be quoted **verbatim** on the `ownWords` card
+    /// (0071): `loggedAnswers` minus anything this app composed out of the
+    /// guided drawer's chips. Those sentences are real reasons and they stay
+    /// in `reachLog`, where the model should read them; they are just not
+    /// prose the user wrote, and a card that puts them in quotation marks is
+    /// the app quoting itself.
+    ///
+    /// It has to be supplied rather than derived. `loggedAnswers` reads the
+    /// answers back out of rendered log rows, and a digest has never known
+    /// how a reflection was entered — `RealWeekDigest` fills this in from the
+    /// reaches themselves.
+    ///
+    /// Optional with a nil default so every stored fixture and golden decodes
+    /// unchanged: nil means "not supplied", which falls back to
+    /// `loggedAnswers` and preserves pre-0071 behaviour exactly.
+    var quotableAnswers: [String]?
 }
 
 extension WeeklyDigest {
@@ -87,6 +104,15 @@ extension WeeklyDigest {
     var numbersOnly: WeeklyDigest {
         var copy = self
         copy.reachLog = nil
+        // `quotableAnswers` is a qualitative layer too (0071), and stripping
+        // it is not optional. It is a subset of the words already in the log,
+        // so leaving it in put every quotable reflection on the wire TWICE —
+        // inside the block whose entire contract is that it holds numbers.
+        // Fixtures cannot catch this, because every fixture predates the field
+        // and encodes it as absent; only a real week has one. The card gate
+        // and the quote picker read the digest directly and never see this
+        // copy, so nothing downstream misses it.
+        copy.quotableAnswers = nil
         return copy
     }
 }
@@ -102,6 +128,11 @@ extension WeeklyDigest {
             return cols[3]
         }
     }
+
+    /// What the `ownWords` card may quote (0071). Falls back to every logged
+    /// answer when the field was not supplied, which is every digest written
+    /// before this existed and every hand-authored fixture.
+    var quotable: [String] { quotableAnswers ?? loggedAnswers }
 }
 
 extension String {

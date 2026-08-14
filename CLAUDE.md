@@ -32,6 +32,17 @@ the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
 
+One caveat to "the user's own words" (0071): a reflection is **usually** their
+prose, but not always. The intercept's guided drawer composes a sentence out of
+button answers and writes it to the same field, tagged
+`InputMethod.buttons` — and `mixed` the moment they type or speak into it. The
+consequence that matters: **only `buttons` is excluded from the weekly review's
+verbatim `ownWords` quote card** (via `WeeklyDigest.quotableAnswers`, supplied
+by `RealWeekDigest` because a digest cannot see how a reflection was entered).
+Guided sentences stay in the reach log, where they belong — they are real
+reasons. Adding a new `InputMethod` case is **not** a schema change;
+`inputMethod` has always been a `String?`.
+
 Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 `manual`-surface ones — a reflection started deliberately from the mirror is
 journaling, never a reach. (The old rule "manual counts if it opened" died
@@ -92,6 +103,18 @@ configuration — every `#if DEBUG` gate above is unverified by CI — and nothi
 compiles `AttentionMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
+
+CI runner caveat (0070): every macOS job except two runs on a SELF-HOSTED
+runner — the dev Mac — with a warm Homebrew, warm SPM packages, persistent
+DerivedData, and whatever Xcode the machine has. A green run there does NOT
+prove a clean-machine build; `clean-build.yml` (weekly, `macos-latest`, cold
+everything, newest hosted Xcode) is the clean-machine truth now, and
+`review-canary.yml` is the other deliberate hosted holdout (it must fire when
+the dev Mac may be asleep). Two consequences worth knowing before touching CI:
+the Weekly Review E2E pair is label-gated on PRs (`run-e2e`) and otherwise
+runs only on merge to `main`; and if the runner is offline (lid closed,
+machine away) macOS jobs queue rather than run — `gh api
+repos/{owner}/{repo}/actions/runners` shows its status.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 

@@ -18,6 +18,7 @@ struct QuickReflectionView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var draft = ""
@@ -55,10 +56,15 @@ struct QuickReflectionView: View {
     @State private var openFailed = false // the scheme opened nothing; say so rather than vanish
     @State private var reachCountToday = 0
 
-    // Provenance of the words, for later analysis (typed vs spoken vs mixed).
+    // Provenance of the words, for later analysis (typed vs spoken vs buttons vs mixed).
     @State private var usedKeyboard = false
     @State private var usedVoice = false
-    @State private var ignoreNextDraftChange = false   // the programmatic transcription edit
+    @State private var usedGuided = false
+    @State private var ignoreNextDraftChange = false   // the programmatic transcription / guided edit
+
+    /// The guided drawer's state, or nil when it is closed (0071). A form,
+    /// not a latch: it is thrown away with the screen and never persisted.
+    @State private var guided: GuidedAnswers?
 
     // No accent colour on this screen — ink + sand carry everything (style
     // spec). The palette itself lives in Tokens (0060); this view names only
@@ -105,15 +111,32 @@ struct QuickReflectionView: View {
     /// the header and the footer cannot drift apart.
     private var micIsOpen: Bool { isRecording || transcribing }
     // Audio-first: the hero mic owns the screen until you type, speak, or have words.
-    private var showField: Bool { typing || hasText }
+    //
+    // `guided != nil` joins the list (0071) so the empty field is on screen
+    // from the drawer's first question rather than the hero mic. The drawer
+    // types into that field, and a keyboard with no visible document is a
+    // keyboard you cannot tell is working.
+    private var showField: Bool { typing || hasText || guided != nil }
     private var isMain: Bool { !showField && !isRecording && !transcribing }
 
+    /// Provenance of the words. `buttons` is the narrow case: the drawer
+    /// composed the whole sentence and nothing else touched it. The moment a
+    /// keyboard or a microphone contributes, it is `mixed` — they made it
+    /// theirs, and that is the difference the weekly review's quote card
+    /// reads (0071).
     private var inputMethod: String {
-        switch (usedVoice, usedKeyboard) {
-        case (true, true):  return InputMethod.mixed.rawValue
-        case (true, false): return InputMethod.spoken.rawValue
-        default:            return InputMethod.typed.rawValue   // keyboard-only
-        }
+        InputMethod.resolve(voice: usedVoice, keyboard: usedKeyboard, guided: usedGuided).rawValue
+    }
+
+    /// How far out of focus the intercept goes while the drawer is up.
+    ///
+    /// Zero under Reduce Transparency, which is the accessibility setting that
+    /// governs exactly this: a blurred backdrop is unreadable to some people
+    /// and nauseating to others. Those users get the flat ink wash below
+    /// instead, which separates the drawer just as well without softening
+    /// anything.
+    private var backdropBlur: CGFloat {
+        guided != nil && !reduceTransparency ? 14 : 0
     }
 
     var body: some View {
@@ -127,6 +150,53 @@ struct QuickReflectionView: View {
                     promptBlock
                     middle
                     footer
+                }
+            }
+            // The backdrop, while the drawer is up (0071, Ananta). Applied to
+            // the content and not to the ground beneath it, so the warm fill
+            // stays flat and only the words and controls soften.
+            //
+            // It has one real cost, and it is worth knowing before anyone
+            // tunes the radius: the field behind the drawer is where the
+            // sentence assembles a clause at a time, and this is what puts it
+            // out of focus. If that reads wrong on a phone, `backdropBlur` is
+            // the one number to take back to zero.
+            .blur(radius: backdropBlur)
+            // Nothing behind a backdrop is tappable. Without this the header's
+            // ✕ is still live under a blur that says it is not, and brushing
+            // it mid-flow leaves the screen with no confirmation.
+            .allowsHitTesting(guided == nil)
+            .accessibilityHidden(guided != nil)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: guided == nil)
+            // A flat ink wash on top of the blur. Two jobs: it gives the
+            // drawer's white a darker ground to sit against, and it is the
+            // WHOLE backdrop under Reduce Transparency, where the blur above
+            // is zero. Deeper in that case, because it is then doing the work
+            // alone.
+            .overlay {
+                if guided != nil {
+                    Tokens.textPrimary
+                        .opacity(reduceTransparency ? 0.24 : 0.06)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            // The drawer rides ON TOP of the whole screen rather than inside
+            // `middle` or `footer` (0071). Both of those carry recorded ways
+            // to break — swapping `middle` unmounts a focused `TextEditor`
+            // and drops the keyboard, rebuilding `heroRow` tears the mic out
+            // from under a finger holding it — and an overlay restructures
+            // neither. It is also simply what it is: a keyboard covering the
+            // bottom of a screen that is otherwise untouched.
+            .overlay(alignment: .bottom) {
+                if let answers = guided {
+                    GuidedDrawer(appName: target.displayName,
+                                 answers: answers,
+                                 onChoose: chooseGuided,
+                                 onBack: backGuided,
+                                 onDismiss: closeGuided)
+                        .transition(.move(edge: .bottom))
                 }
             }
         }
@@ -353,7 +423,14 @@ struct QuickReflectionView: View {
             // route. Neither recording state disables it; nobody is typing
             // mid-recording anyway, and the cost of pretending otherwise is
             // the keyboard.
-            .disabled(transcribing)
+            //
+            // The drawer DOES disable it (0071), and safely: `openGuided`
+            // clears `fieldFocused` before raising the drawer, so there is
+            // never a first responder here for this to resign. Without it, a
+            // tap on the words would raise the system keyboard on top of the
+            // drawer — two input surfaces stacked over a field neither of
+            // them can show.
+            .disabled(transcribing || guided != nil)
             // TextEditor insets its text ~5pt; nudge so it lines up with the 28pt gutter.
             .padding(.horizontal, Tokens.gutter - 5)   // TextEditor insets text ~5pt
             .padding(.top, 6)
@@ -427,34 +504,38 @@ struct QuickReflectionView: View {
     /// disc out from under the thumb that is holding it.
     private var heroRow: some View {
         HStack(alignment: .bottom, spacing: 32) {
-            // The re-assertion is not redundant: `hiddenWhileRecording` ends in
-            // `.accessibilityHidden(holding)`, and an outer `false` would
-            // otherwise undo the placeholder's permanent hiding the moment the
-            // finger lifts. This one is inert by design and VoiceOver must
-            // never offer it.
-            guidedPlaceholder.hiddenWhileRecording(isRecording).accessibilityHidden(true)
+            // Both flankers are real controls now (0071 gave the left one its
+            // destination), so both hide exactly the same way while a
+            // recording is running and come back the same way afterwards.
+            guidedToggle.hiddenWhileRecording(isRecording)
             heroMic
             keyboardToggle.hiddenWhileRecording(isRecording)
         }
     }
 
-    /// A LOOK-ONLY third option (2026-08-02), for the guided flow that does
-    /// not exist yet. It is here to answer one question before the flow is
-    /// built: does a third affordance crowd this screen or sit fine?
+    /// The third way in (0071): answer with buttons instead of words. It sat
+    /// here as an inert `Image` from 2026-08-02, put there to find out whether
+    /// a third affordance crowded this row before anyone built the flow behind
+    /// it. It did not, and this is the flow.
     ///
-    /// Deliberately an Image, not a Button: a control that does nothing when
-    /// tapped is worse than an obviously inert one, and VoiceOver should not
-    /// offer it. Styled exactly like the keyboard toggle, because a dimmed
-    /// or faded placeholder would feel lighter than the real thing and give
-    /// the wrong answer to the question it exists to ask.
-    ///
-    /// Delete this, or give it a real destination, once that is decided.
-    private var guidedPlaceholder: some View {
-        Image(systemName: "text.bubble")
-            .font(.system(size: 22))
-            .foregroundStyle(Tokens.textSecondary)
-            .frame(width: 44, height: 44)
-            .accessibilityHidden(true)
+    /// Styled identically to the keyboard toggle beside it, which is what the
+    /// placeholder was proving: the two quiet options flank the mic without
+    /// competing with it.
+    private var guidedToggle: some View {
+        Button { openGuided() } label: {
+            Image(systemName: "text.bubble")
+                // Pinned: a glyph inside the fixed 44pt tap target below.
+                .font(.system(size: 22))
+                .foregroundStyle(Tokens.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Named, then explained: the label is what the drawer calls itself, so
+        // the two agree, and the hint carries what a glyph beside a mic and a
+        // keyboard conveys at a glance and a name alone does not.
+        .accessibilityLabel("Quick Reflect")
+        .accessibilityHint("Answer with buttons instead of typing or speaking")
     }
 
     /// Pinned: the hero glyph inside a fixed 104pt disc.
@@ -670,6 +751,81 @@ struct QuickReflectionView: View {
     private func raiseKeyboard() {
         typing = true
         DispatchQueue.main.async { fieldFocused = true }
+    }
+
+    // MARK: The guided drawer (0071)
+
+    /// Open the drawer. Drops the keyboard first, for the reason a keyboard
+    /// drops when another input surface takes its place: two of them stacked
+    /// would leave the drawer somewhere above the middle of the screen with
+    /// the field hidden behind both.
+    ///
+    /// Refused while the mic is open, in either mode and through the
+    /// transcription gap, on the same reasoning that hides the ✕ there: a
+    /// screen rearranging itself around a live recording is how spoken words
+    /// get lost. Nothing is denied for long — every recording resolves on its
+    /// own.
+    private func openGuided() {
+        guard !micIsOpen, guided == nil else { return }
+        fieldFocused = false
+        typing = false
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+            guided = GuidedAnswers()
+        }
+    }
+
+    /// A chip. Record it, rewrite the draft, and close the drawer if that was
+    /// the last question — the flow ends on the ordinary save view, with the
+    /// sentence in the field and the mic and keyboard still there, because the
+    /// whole point is that this produces a normal reflection someone can still
+    /// make their own.
+    private func chooseGuided(_ option: Int) {
+        guard var answers = guided else { return }
+        answers.choose(option)
+        usedGuided = true
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+            guided = answers.isComplete ? nil : answers
+        }
+        writeGuidedDraft(answers)
+    }
+
+    /// Backspace. Mid-script it steps back and drops the clause that step
+    /// added; on the first question there is nothing to drop, so it closes.
+    private func backGuided() {
+        guard var answers = guided else { return }
+        guard answers.canGoBack else { closeGuided(); return }
+        answers.back()
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { guided = answers }
+        writeGuidedDraft(answers)
+    }
+
+    /// Swiped away, or backed out of the first question. A dismissal, never a
+    /// discard: whatever was answered stays in the field, because those words
+    /// are as real as any others and the mic has never thrown away a
+    /// half-finished sentence either.
+    private func closeGuided() {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { guided = nil }
+    }
+
+    /// Recompose the draft from the answers so far.
+    ///
+    /// A full rewrite rather than an append, because Back has to be able to
+    /// take a clause away again and there is no honest way to un-append a
+    /// string. It is also why it stands down the moment the user has typed or
+    /// spoken: once they have made the sentence theirs, the drawer no longer
+    /// owns the field, and a later chip must not overwrite their words.
+    ///
+    /// `ignoreNextDraftChange` is not optional here. `onChange(of: draft)`
+    /// treats every edit it was not warned about as typing, so without this
+    /// the first chip would mark the keyboard as used and every guided
+    /// reflection would save as `mixed` — the exact trap transcription
+    /// already sets this flag to avoid.
+    private func writeGuidedDraft(_ answers: GuidedAnswers) {
+        guard !usedKeyboard, !usedVoice else { return }
+        let sentence = answers.sentence(appName: target.displayName) ?? ""
+        guard sentence != draft else { return }
+        ignoreNextDraftChange = true
+        draft = sentence
     }
 
     private func start() {

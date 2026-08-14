@@ -234,7 +234,7 @@ extension TemplateWriter {
     /// own: short enough, and clean against the copy rules (the fixtures
     /// include hostile labels on purpose — quoting is not exempt from lint).
     private static func quotableLine(from digest: WeeklyDigest) -> String? {
-        for answer in digest.loggedAnswers {
+        for answer in digest.quotable {
             let words = answer.split(whereSeparator: \.isWhitespace)
             guard (3...28).contains(words.count),
                   !answer.contains(ReviewLint.emDash),

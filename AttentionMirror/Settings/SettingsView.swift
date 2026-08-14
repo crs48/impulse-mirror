@@ -72,6 +72,11 @@ struct SettingsView: View {
                 // 0066 — no Journal section: a mirror shows its own entries,
                 // and that is the only way in.
 
+                // 0069 — plan, price, renewal date, and the verbs: manage,
+                // switch, restore, refund. The paywall's doc comment finally
+                // stops lying about Settings being a door.
+                SubscriptionSettingsSection()
+
                 // 0052 — the consent screen. Named to match privacy.md, which
                 // now points users here by name. 0054 — the flat app lock:
                 // one switch instead of per-app sensitivity.

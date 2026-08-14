@@ -67,6 +67,26 @@ enum Tokens {
     /// Hairline between rows inside a raised card, and the dot plot's baseline.
     static let divider       = Color(light: ink600, dark: bone300,
                                      lightOpacity: 0.12, darkOpacity: 0.10)
+    /// The drawn edge of a standalone object: a chip, a capsule you can tap
+    /// (0071). **Not `divider`**, which is a hairline *between* things inside
+    /// a card and is deliberately almost invisible — borrowed as an object's
+    /// whole outline it reads as an accident rather than a decision. Drawn in
+    /// the text's own ink so the edge and the label look like one pen, which
+    /// is the flat, high-contrast, sketched register the rest of the app is
+    /// in.
+    static let outline       = Color(light: ink900, dark: bone100,
+                                     lightOpacity: 0.35, darkOpacity: 0.32)
+    /// That same drawn edge, but ON a `chip` fill. Always dark ink, for the
+    /// identical reason `onChip` is: the chip does not darken at night, so an
+    /// edge that inverted to bone would disappear into the sand it is meant to
+    /// be drawing around. Caught by the dark golden, which is what that
+    /// golden is for.
+    static let outlineOnChip = Color(light: ink900, dark: ink900,
+                                     lightOpacity: 0.35, darkOpacity: 0.35)
+    /// How thick that edge is. Above a hairline on purpose: at 1pt the stroke
+    /// reads as a rendering artifact of the shape, at 1.5 it reads as a line
+    /// someone drew.
+    static let outlineWidth: CGFloat = 1.5
 
     // MARK: Charts
 

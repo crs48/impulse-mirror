@@ -881,7 +881,7 @@ cannot do.
 - [x] If type-checking dominates: annotate the offending expressions, re-measure,
       stop — **it does not dominate**, so this branch is closed without changes.
       Annotating both sites would save ~0.75 s of a 115.9 s compile.
-- [ ] If it does not: adopt `irgaly/xcode-cache` with an explicit
+- [x] If it does not: adopt `irgaly/xcode-cache` with an explicit
       `-derivedDataPath`, the Xcode build number in the key, and a cold build
       retained on `main` pushes — **the measurement selects this branch, and it
       is deliberately deferred to its own PR.** Two reasons, both structural:
@@ -891,6 +891,12 @@ cannot do.
       first run is always a miss. It is also the only change in this document
       whose failure mode is a false green rather than a slow build, which is
       not something to land alongside six other CI edits.
+      **Closed without adoption by 0070**: the macOS jobs moved to a
+      self-hosted runner whose disk simply keeps DerivedData warm between
+      runs — the cache this item would have simulated now exists physically,
+      with no key to poison and no false-green mode. The one hosted compile
+      left (`clean-build.yml`, weekly) is *deliberately* cold; caching it
+      would defeat its purpose.
 
 ### Explicitly not doing
 - [x] ~~Delete `WebContractTests` / `WebTrackingTests`~~ — worth ~1–2s of a 38s

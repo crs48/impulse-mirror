@@ -11,6 +11,14 @@ name: Weekly Review E2E
 #
 # Path-filtered on both sides deliberately — a change to either half can break
 # the contract, and a docs commit should not spend ten macOS-runner minutes.
+#
+# PR runs are OPT-IN via the `run-e2e` label (0070). This pair fired on every
+# push to any PR touching these paths — 47 runs in one 12-day window, ~16
+# macOS-minutes each, 59% of the whole CI bill — for a contract check whose
+# pre-merge signal is rarely needed push-by-push. A merge to main always runs
+# it; a PR runs it only when the label asks. A contract break merged unlabeled
+# goes red on main one merge later, which solo is the same person fixing
+# forward. Label a PR when it touches the contract on purpose.
 
 on:
   push:
@@ -25,6 +33,9 @@ on:
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
   pull_request:
+    # `labeled` is not in the default set: applying `run-e2e` must itself
+    # trigger the run, or the label would only take effect on the next push.
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "AttentionMirror/Review/**"
       - "AttentionMirror/Wrapped/**"
@@ -34,6 +45,7 @@ on:
       - "scripts/lib/harness.sh"
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
+  workflow_dispatch:
 
 concurrency:
   group: weekly-review-e2e-${{ github.ref }}
@@ -41,28 +53,34 @@ concurrency:
 
 jobs:
   e2e:
-    runs-on: macos-latest
+    # Self-hosted (0070): the dev Mac, registered as a repo runner. The Xcode
+    # is the machine's own — the weekly clean-build workflow on macos-latest is
+    # now the pin against toolchain drift, not anything here.
+    runs-on: [self-hosted, macOS, ARM64]
+    # On PRs, only when asked (0070). A push to main always runs; the label is
+    # the opt-in for pre-merge signal on contract-touching PRs.
+    if: >
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-e2e')
     timeout-minutes: 45
     # 0068 — a FIXED DerivedData path. The harness defaults to a PID-suffixed
     # directory, which is right locally (two runs never collide) and useless
     # here, because a cache cannot restore into a path nobody can predict.
-    # Overriding it is the affordance harness.sh documents.
+    # On a self-hosted runner the workspace persists between runs, so this
+    # doubles as a warm incremental build for free.
     env:
       DERIVED: ${{ github.workspace }}/.derived
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
-
+      # Idempotent no-ops on the standing machine, kept so the job still
+      # passes on a freshly enrolled one.
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      # The runner image ships Postgres binaries but not a running server; the
-      # harness spins its own throwaway cluster, so only the binaries matter.
+      # The harness spins its own throwaway cluster, so only the binaries
+      # matter.
       - name: Install Postgres binaries
         run: brew install postgresql@14
 
@@ -80,25 +98,8 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
-      # 0068 — this workflow had no SPM cache at all, on either job, and it is
-      # the workflow that builds the app from cold twice. Same key as
-      # app-ci.yml: the package pins only, so it moves when a dependency moves
-      # and at no other time. See that file for why project.yml was the wrong
-      # thing to hash.
-      - name: Project the package pins out for the cache key
-        run: |
-          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
-          grep -q exactVersion .spm-pins \
-            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
-
-      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
-      # single writer; these two jobs would otherwise each save their own ~800 MB
-      # copy of identical content on every miss.
-      - name: Restore SPM packages
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ github.workspace }}/.derived/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+      # No SPM cache steps (0070): the packages persist on the runner's own
+      # disk between runs, which is the thing the cache was simulating.
 
       - name: Verify the weekly review loop end to end
         run: |
@@ -130,19 +131,19 @@ jobs:
   # itself is AttentionMirrorTests/PaidLoopTests, which needs a local StoreKit
   # store and therefore Xcode — see the script's header.
   paid-loop:
-    runs-on: macos-latest
+    # Self-hosted and label-gated like the e2e job above, for the same reasons
+    # (0070).
+    runs-on: [self-hosted, macOS, ARM64]
+    if: >
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-e2e')
     timeout-minutes: 45
     # Same fixed DerivedData path as the e2e job, and for the same reason.
     env:
       DERIVED: ${{ github.workspace }}/.derived
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -164,25 +165,7 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
-      # 0068 — this workflow had no SPM cache at all, on either job, and it is
-      # the workflow that builds the app from cold twice. Same key as
-      # app-ci.yml: the package pins only, so it moves when a dependency moves
-      # and at no other time. See that file for why project.yml was the wrong
-      # thing to hash.
-      - name: Project the package pins out for the cache key
-        run: |
-          sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
-          grep -q exactVersion .spm-pins \
-            || { echo "::error::.spm-pins captured no version pins — did project.yml move packages: below targets:?"; exit 1; }
-
-      # RESTORE ONLY — see the note in app-ci.yml. The `test` job there is the
-      # single writer; these two jobs would otherwise each save their own ~800 MB
-      # copy of identical content on every miss.
-      - name: Restore SPM packages
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ github.workspace }}/.derived/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
+      # No SPM cache steps (0070) — same reason as the e2e job.
 
       - name: Verify the paid loop end to end
         run: |
