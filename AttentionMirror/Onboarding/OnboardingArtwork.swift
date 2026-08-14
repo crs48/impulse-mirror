@@ -153,21 +153,13 @@ struct ReflectArt: View {
         ("\u{201C}gotta check on my work nemesis\u{201D}",       -6,  1.0, 3.7, 1.8),
     ]
 
-    /// Three sparks, breathing out of step, in the **gaps** — never over a
-    /// capsule, the disc, or the arcs.
-    ///
-    /// They are placed by hand in design-box coordinates while everything else
-    /// is laid out by the stack, so a change to a capsule's height or the
-    /// box's width moves the composition out from under them. That happened:
-    /// after the box went from 325 to 352 wide, one spark ended up *behind*
-    /// the middle capsule, blinking at its edge, and another sat on the arcs.
-    /// `layout(in:)` and the test over it exist so it cannot happen quietly
-    /// again.
-    static let sparks: [(at: CGPoint, lag: Double)] = [
-        (CGPoint(x: 300, y: 46), 0.4),    // first gap, right
-        (CGPoint(x: 30, y: 110), 1.2),    // second gap, left
-        (CGPoint(x: 322, y: 196), 2.0),   // clear of the arcs, beside the disc
-    ]
+    // There were three twinkling gold sparks here, and they are gone (Ananta,
+    // 2026-08-14: "random dots"). The animation spec asked for three; the
+    // mockup has exactly **one**, faint, and I placed the other two by eye.
+    // Three dots with no relationship to the drawing read as noise however
+    // gently they breathe — the fault was never the animation, which is why
+    // calming it did not help. The one in the mockup is not worth restoring
+    // alone either: at this size it is a speck.
 
     /// Padding either side of a quote, inside its capsule.
     static let bubbleInset: CGFloat = 18
@@ -196,8 +188,8 @@ struct ReflectArt: View {
     static let arcReach: CGFloat = 108
 
     /// Where everything lands inside the design box. The stack computes this
-    /// implicitly; this states it, so the hand-placed sparks can be checked
-    /// against it rather than eyeballed against a screenshot.
+    /// implicitly; stating it lets the tests check the drawing does not
+    /// overlap itself, which is otherwise only visible on a device.
     static func layout(in box: CGSize) -> (capsules: [CGRect], disc: CGRect, arcs: CGRect) {
         let centre = box.width / 2
         var y: CGFloat = 0
@@ -237,7 +229,6 @@ struct ReflectArt: View {
                 // through its words. Static, per the spec — the breathing is
                 // the mic's halos, and moving both would be a busy screen.
                 arcs
-                sparkLayer(t)
                 VStack(spacing: 0) {
                     ForEach(Array(Self.quotes.enumerated()), id: \.offset) { index, quote in
                         bubble(quote.text, offset: quote.offset, tilt: quote.tilt)
@@ -253,22 +244,6 @@ struct ReflectArt: View {
         .accessibilityElement()
         .accessibilityLabel("Spoken reasons travelling toward a microphone: wondering if Sam "
                             + "posted, videos while I wait I guess, gotta check on my work nemesis")
-    }
-
-    /// The sparks sit in the box's own coordinates, so they stay put while the
-    /// quotes above them bob.
-    private func sparkLayer(_ t: Double?) -> some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(Self.sparks.enumerated()), id: \.offset) { _, spark in
-                let s = OnboardingMotion.twinkle(t, duration: 4.2, delay: spark.lag)
-                Circle()
-                    .fill(OnboardingArt.gold)
-                    .frame(width: 4, height: 4)
-                    .scaleEffect(s.scale)
-                    .opacity(s.opacity)
-                    .position(x: spark.at.x, y: spark.at.y)
-            }
-        }
     }
 
     private func bubble(_ text: String, offset: CGFloat, tilt: Double) -> some View {

@@ -120,21 +120,11 @@ enum OnboardingMotion {
         ripple(elapsed, duration: 2.6, peak: 0.48, spread: 0.58, weight: 2.2)
     }
 
-    /// `twinkle`: a spark breathing between dim and bright. Still: lit.
-    ///
-    /// `dim` is a floor, not zero, and it matters. The first version swung
-    /// 0.2 → 1.0 on a 4pt dot, which does not read as a shimmer — it reads as
-    /// something switching on and off (Ananta, 2026-08-14: "weird flashing
-    /// dots"). A narrow range over a longer cycle is the difference between
-    /// a spark and a fault indicator.
-    static func twinkle(_ elapsed: Double?, duration: Double, delay: Double = 0,
-                        dim: Double = 0.35, bright: Double = 0.85)
-        -> (scale: CGFloat, opacity: Double) {
-        guard let elapsed else { return (1, bright) }
-        let p = phase(elapsed, duration: duration, delay: delay)
-        let f = smoothstep(p < 0.5 ? p * 2 : (1 - p) * 2)
-        return (CGFloat(0.85 + 0.15 * f), dim + (bright - dim) * f)
-    }
+    // A `twinkle` curve lived here for the gold sparks on the reflect page.
+    // Both are gone (0072, Ananta): three dots with no relationship to the
+    // drawing read as noise however gently they breathed, and the fault was
+    // the dots rather than the curve. Nothing else twinkles, so the curve went
+    // with them rather than waiting around for a caller.
 
     // MARK: The slide-four burst
     //
