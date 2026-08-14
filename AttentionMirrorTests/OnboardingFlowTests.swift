@@ -347,6 +347,19 @@ final class OnboardingFlowTests: XCTestCase {
                        accuracy: 0.01)
     }
 
+    /// The grid has to sit inside the disc with room to spare, or the circle
+    /// stops reading as something *holding* the apps and starts reading as
+    /// something stuffed with them. The inscribed square is the hard limit —
+    /// past it the corner tiles cross the rim — and the mockup leaves about
+    /// 8% of clearance inside that.
+    func testTheGridSitsInsideTheMirrorWithRoomToSpare() {
+        let inscribed = OnYourTermsArt.disc / 2 * sqrt(2)
+        XCTAssertLessThan(OnYourTermsArt.innerGridSpan, inscribed,
+                          "the corner tiles cross the disc's rim")
+        XCTAssertLessThan(OnYourTermsArt.innerGridSpan, inscribed * 0.95,
+                          "the grid fills the disc to its edge and looks cramped")
+    }
+
     /// The design box has to contain the disc and all three pills, or the
     /// drawing crops. Derived from them, so this is really a guard on the
     /// derivation.

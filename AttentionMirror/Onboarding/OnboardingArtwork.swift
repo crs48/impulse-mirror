@@ -368,6 +368,19 @@ struct OnYourTermsArt: View {
     static let disc: CGFloat = 232
     static let pillHeight: CGFloat = 38
 
+    /// The grid held inside the mirror — the mockup's own measures.
+    ///
+    /// The difference from the 46 / 16 I first used matters more than the
+    /// numbers suggest. That made a 170pt grid, and the inscribed square of a
+    /// 232pt circle is 164: the corner tiles pushed past the disc's widest
+    /// span, so the circle looked stuffed rather than holding something
+    /// (Ananta, 2026-08-14: "a little bit tight"). At 151.5 there is real
+    /// ground between the grid and the rim, which is what makes it read as
+    /// held.
+    static let innerTile: CGFloat = 39.5
+    static let innerGap: CGFloat = 16.5
+    static var innerGridSpan: CGFloat { innerTile * 3 + innerGap * 2 }
+
     /// One habit coming at the mirror.
     struct Habit {
         let text: String
@@ -478,10 +491,7 @@ struct OnYourTermsArt: View {
                 Circle()
                     .fill(OnboardingArt.mirrorDisc)
                     .frame(width: Self.disc, height: Self.disc)
-                    // 46 and 16 keep the grid's proportions while fitting
-                    // inside the disc: three tiles and two gaps make 170,
-                    // comfortably inside 232's inscribed square.
-                    .overlay(AppTileGrid(tile: 46, gap: 16))
+                    .overlay(AppTileGrid(tile: Self.innerTile, gap: Self.innerGap))
                     .position(Self.discCentre)
 
                 ForEach(Array(Self.habits.enumerated()), id: \.offset) { _, habit in
