@@ -148,9 +148,9 @@ struct ReflectArt: View {
     /// separate thoughts rather than one object with three parts.
     static let quotes: [(text: String, offset: CGFloat, tilt: Double,
                          bob: Double, lag: Double)] = [
-        ("\u{201C}wondering if Sam posted\u{201D}",       -40,  3.5, 3.4, 0.0),
-        ("\u{201C}videos while I wait, I guess\u{201D}",   32, -3.0, 4.1, 0.9),
-        ("\u{201C}gotta check on my work nemesis\u{201D}", -6,  1.0, 3.7, 1.8),
+        ("\u{201C}wondering if Sam posted\u{201D}",             -40,  3.5, 3.4, 0.0),
+        ("\u{201C}watching some content while I wait\u{201D}",   18, -3.0, 4.1, 0.9),
+        ("\u{201C}gotta check on my work nemesis\u{201D}",       -6,  1.0, 3.7, 1.8),
     ]
 
     /// Three sparks in the gaps between the quotes, breathing out of step.
@@ -166,19 +166,24 @@ struct ReflectArt: View {
     static let bubbleInset: CGFloat = 18
 
     /// Gaps between the quotes, closing up as they near the disc — the visual
-    /// equivalent of arriving.
-    static let quoteGaps: [CGFloat] = [24, 18, 12]
+    /// equivalent of arriving. Widened with the yellow, which needs more room
+    /// around it than white did.
+    static let quoteGaps: [CGFloat] = [28, 22, 16]
 
-    /// Mockup measures: a bubble is 41 tall, the disc 90 across, and the three
-    /// gaps between them 22 — which is what makes the box 279 tall.
+    /// Neither dimension is the mockup's any more, and both moved for reasons
+    /// worth keeping.
     ///
-    /// The **width** is not the mockup's. Its longest quote is 252pt; the same
-    /// string in SF Rounded, which is what this app actually sets, is 293. The
-    /// box was 281 and the quote truncated to "work neme…" on device. The 325
-    /// keeps the mockup's proportion of longest-bubble to box (about 0.9) at
-    /// the app's own typeface — see `OnboardingPage.artDesignSize`, which has
-    /// to agree with it.
-    private static let bubbleHeight: CGFloat = 41
+    /// **Width.** The mockup's longest quote is 252pt; the same string set in
+    /// SF Rounded, which is what this app actually uses, is 293 — the box was
+    /// 281 and it truncated to "work neme…" on device. It has grown again for
+    /// "watching some content while I wait" at 310.
+    ///
+    /// **Height.** Slimmer capsules and wider gaps between them (Ananta,
+    /// 2026-08-14: crowded once the capsules went yellow). Yellow is heavier
+    /// than white, and this drawing was the one filling its band almost
+    /// exactly — 267 of 271 on a 13 mini — so it had no air around it either.
+    /// 36 + 28 + 36 + 22 + 36 + 16 + 90 makes 264.
+    private static let bubbleHeight: CGFloat = 36
     private static let disc: CGFloat = 90
 
     var isAnimating = false
@@ -277,7 +282,7 @@ struct ReflectArt: View {
     /// continuous version could never have.
     private func micDisc(_ t: Double?) -> some View {
         ZStack {
-            let ring = OnboardingMotion.ripple(t, duration: 2.6)
+            let ring = OnboardingMotion.micRipple(t)
             Circle()
                 .stroke(OnboardingArt.arc, lineWidth: ring.lineWidth)
                 .frame(width: Self.disc, height: Self.disc)

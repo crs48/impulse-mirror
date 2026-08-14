@@ -97,14 +97,27 @@ enum OnboardingMotion {
     /// crossfading into the tail of the last one — two layers half a cycle
     /// apart never let go, which is the other half of why it read as a smear.
     static func ripple(_ elapsed: Double?, duration: Double, delay: Double = 0,
-                       quiet: Double = 0.4)
+                       quiet: Double = 0.4, peak: Double = 0.32,
+                       spread: CGFloat = 0.42, weight: CGFloat = 1.6)
         -> (scale: CGFloat, opacity: Double, lineWidth: CGFloat) {
         guard let elapsed else { return (1, 0, 0) }
         let p = phase(elapsed, duration: duration, delay: delay)
         let active = 1 - quiet
         guard p < active, active > 0 else { return (1, 0, 0) }
         let e = easeOut(p / active)
-        return (CGFloat(1 + 0.42 * e), 0.32 * (1 - e), CGFloat(1.6 - 1.1 * e))
+        return (1 + spread * e, peak * (1 - e), weight * (1 - 0.7 * e))
+    }
+
+    /// The mic's ripple, deliberately stronger than the default.
+    ///
+    /// It can afford to be: the disc lost the shadow I had put under it, so
+    /// this is now the only thing giving it presence, and there is nothing
+    /// left for a heavier ring to muddy (Ananta, 2026-08-14). The mirror mark
+    /// on the opening page keeps the quiet default — it still has its shadow,
+    /// and it sits on the busy tile grid.
+    static func micRipple(_ elapsed: Double?) -> (scale: CGFloat, opacity: Double,
+                                                  lineWidth: CGFloat) {
+        ripple(elapsed, duration: 2.6, peak: 0.48, spread: 0.58, weight: 2.2)
     }
 
     /// `twinkle`: a spark breathing between dim-and-small and bright-and-full.

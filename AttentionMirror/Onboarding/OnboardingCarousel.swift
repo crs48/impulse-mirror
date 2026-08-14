@@ -38,12 +38,12 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var artDesignSize: CGSize {
         switch self {
         case .mirror:   CGSize(width: 213, height: 214)
-        // Wider than the mockup's 281. Its longest quote is 252pt; the same
-        // string set in SF Rounded, which is what this app actually uses, is
-        // 293 — so at 281 it truncated to "work neme…" on device. See
-        // `ReflectArt`, which is built against this number.
-        // 3 quotes (41) + the closing gaps (24, 18, 12) + the disc (90).
-        case .reflect:  CGSize(width: 325, height: 267)
+        // Wide enough for the longest quote *plus its swing*: 310 of capsule
+        // at an 18pt offset needs 346, and the tilt wants a little more. The
+        // mockup's 281 was never enough — SF Rounded is wider than the type it
+        // was drawn in, and the quote truncated on device.
+        // Height: 3 capsules (36) + the closing gaps (28, 22, 16) + disc (90).
+        case .reflect:  CGSize(width: 352, height: 264)
         // The graph SVG at 1.15 (317 × 166) + 16 + the pill (38). The width is
         // the pill's, which is still the widest thing on the page.
         case .patterns: CGSize(width: 327, height: 220)

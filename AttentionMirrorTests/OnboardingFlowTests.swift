@@ -460,14 +460,29 @@ final class OnboardingFlowTests: XCTestCase {
         return UIFont(descriptor: d, size: size)
     }
 
-    func testEveryQuoteBubbleFitsTheReflectPageBox() {
+    /// Width **and its swing**. The first version of this checked the capsule
+    /// alone, which is not the thing that has to fit: each quote is offset off
+    /// centre to make the three converge, so the real extent is half the
+    /// capsule plus that offset. Lengthening a quote to "watching some content
+    /// while I wait" slid it past the right edge while this test still passed.
+    func testEveryQuoteBubbleFitsTheReflectPageBoxIncludingItsSwing() {
         let box = OnboardingPage.reflect.artDesignSize.width
         let font = roundedFont(17)
         for quote in ReflectArt.quotes {
             let bubble = (quote.text as NSString)
                 .size(withAttributes: [.font: font]).width + ReflectArt.bubbleInset * 2
-            XCTAssertLessThanOrEqual(bubble, box,
-                                     "\(quote.text) needs \(bubble)pt in a \(box)pt box")
+            let extent = (bubble / 2 + abs(quote.offset)) * 2
+            XCTAssertLessThanOrEqual(extent, box,
+                                     "\(quote.text) swings to \(extent)pt in a \(box)pt box")
+        }
+    }
+
+    /// The capsules step inward as they near the disc, which is what makes the
+    /// three read as converging rather than as a stack.
+    func testTheQuotesSwingLessAsTheyApproachTheMic() {
+        let swings = ReflectArt.quotes.map { abs($0.offset) }
+        for (a, b) in zip(swings, swings.dropFirst()) {
+            XCTAssertGreaterThan(a, b, "the quotes stop converging")
         }
     }
 
