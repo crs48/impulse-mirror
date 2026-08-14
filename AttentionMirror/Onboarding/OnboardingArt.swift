@@ -77,12 +77,18 @@ enum OnboardingArt {
     /// Reading order, so index 4 is the middle of the 3×3 — which is the tile
     /// the mirror lands on, and the one the whole page is about.
     static let tiles: [Tile] = [
-        Tile(id: 0, symbol: "play.circle", fill: Tint.clay),
+        // Camera and play swapped seats so the camera gets the neutral beige
+        // back (Ananta, 2026-08-14). It could not simply take clay where it
+        // was: the middle-right cell touches the centre, the centre is chat's
+        // yellow, and clay is 9° from yellow. Clay's seats are the corners,
+        // and the camera moved to one rather than the tint moving to it — an
+        // icon swap leaves every adjacency already proven below untouched.
+        Tile(id: 0, symbol: "camera",      fill: Tint.clay),
         // The heart keeps a pink, and takes the pinker one (Ananta). Rose here
         // does not work: it is 21° from clay, and clay's only seats are the
         // corners — everything else touches yellow or amber — so a rose heart
         // in the top middle leaves clay with nowhere to sit that is not beside
-        // a colour it looks like. Rose moves one tile down to the camera.
+        // a colour it looks like.
         Tile(id: 1, symbol: "heart",       fill: Tint.blush),
         Tile(id: 2, symbol: "music.note",  fill: Tint.sky),
         Tile(id: 3, symbol: "globe",       fill: Tint.blue),
@@ -91,7 +97,7 @@ enum OnboardingArt {
         // makes the two drawings rhyme — this is the app the mirror is on,
         // those are the words it caught.
         Tile(id: 4, symbol: "bubble.left", fill: Tint.yellow),
-        Tile(id: 5, symbol: "camera",      fill: Tint.rose),
+        Tile(id: 5, symbol: "play.circle", fill: Tint.rose),
         Tile(id: 6, symbol: "cart",        fill: Tint.green),
         Tile(id: 7, symbol: "gamecontroller", fill: Tint.lavender),
         Tile(id: 8, symbol: "sun.max",     fill: Tint.amber),
