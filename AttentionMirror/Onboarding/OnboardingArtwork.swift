@@ -153,13 +153,20 @@ struct ReflectArt: View {
         ("\u{201C}gotta check on my work nemesis\u{201D}",       -6,  1.0, 3.7, 1.8),
     ]
 
-    /// Three sparks in the gaps between the quotes, breathing out of step.
-    /// One is the mockup's, at (289, 381) in its coordinates; the other two
-    /// are placed in the free space either side, since the spec asks for three.
+    /// Three sparks, breathing out of step, in the **gaps** — never over a
+    /// capsule, the disc, or the arcs.
+    ///
+    /// They are placed by hand in design-box coordinates while everything else
+    /// is laid out by the stack, so a change to a capsule's height or the
+    /// box's width moves the composition out from under them. That happened:
+    /// after the box went from 325 to 352 wide, one spark ended up *behind*
+    /// the middle capsule, blinking at its edge, and another sat on the arcs.
+    /// `layout(in:)` and the test over it exist so it cannot happen quietly
+    /// again.
     static let sparks: [(at: CGPoint, lag: Double)] = [
-        (CGPoint(x: 272, y: 22), 0.4),
-        (CGPoint(x: 46, y: 88), 1.2),
-        (CGPoint(x: 256, y: 192), 2.0),
+        (CGPoint(x: 300, y: 46), 0.4),    // first gap, right
+        (CGPoint(x: 30, y: 110), 1.2),    // second gap, left
+        (CGPoint(x: 322, y: 196), 2.0),   // clear of the arcs, beside the disc
     ]
 
     /// Padding either side of a quote, inside its capsule.
@@ -183,8 +190,42 @@ struct ReflectArt: View {
     /// than white, and this drawing was the one filling its band almost
     /// exactly — 267 of 271 on a 13 mini — so it had no air around it either.
     /// 36 + 28 + 36 + 22 + 36 + 16 + 90 makes 264.
-    private static let bubbleHeight: CGFloat = 36
-    private static let disc: CGFloat = 90
+    static let bubbleHeight: CGFloat = 36
+    static let disc: CGFloat = 90
+    /// How far the widest arc reaches either side of the disc's centre.
+    static let arcReach: CGFloat = 108
+
+    /// Where everything lands inside the design box. The stack computes this
+    /// implicitly; this states it, so the hand-placed sparks can be checked
+    /// against it rather than eyeballed against a screenshot.
+    static func layout(in box: CGSize) -> (capsules: [CGRect], disc: CGRect, arcs: CGRect) {
+        let centre = box.width / 2
+        var y: CGFloat = 0
+        var capsules: [CGRect] = []
+        for (quote, gap) in zip(quotes, quoteGaps) {
+            let width = quoteWidth(quote.text)
+            capsules.append(CGRect(x: centre + quote.offset - width / 2, y: y,
+                                   width: width, height: bubbleHeight))
+            y += bubbleHeight + gap
+        }
+        let discRect = CGRect(x: centre - disc / 2, y: y, width: disc, height: disc)
+        return (capsules, discRect,
+                CGRect(x: centre - arcReach, y: discRect.midY - arcReach,
+                       width: arcReach * 2, height: arcReach * 2))
+    }
+
+    /// A capsule's width for the layout above. Measured on the same pinned
+    /// font the drawing uses, so it cannot drift from what is rendered.
+    static func quoteWidth(_ text: String) -> CGFloat {
+        #if canImport(UIKit)
+        let base = UIFont.systemFont(ofSize: 17, weight: .regular)
+        let font = base.fontDescriptor.withDesign(.rounded)
+            .map { UIFont(descriptor: $0, size: 17) } ?? base
+        return (text as NSString).size(withAttributes: [.font: font]).width + bubbleInset * 2
+        #else
+        return 0
+        #endif
+    }
 
     var isAnimating = false
 
@@ -219,7 +260,7 @@ struct ReflectArt: View {
     private func sparkLayer(_ t: Double?) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(Self.sparks.enumerated()), id: \.offset) { _, spark in
-                let s = OnboardingMotion.twinkle(t, duration: 3.0, delay: spark.lag)
+                let s = OnboardingMotion.twinkle(t, duration: 4.2, delay: spark.lag)
                 Circle()
                     .fill(OnboardingArt.gold)
                     .frame(width: 4, height: 4)

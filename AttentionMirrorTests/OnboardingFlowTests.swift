@@ -247,8 +247,14 @@ final class OnboardingFlowTests: XCTestCase {
                        "a still bubble sits level")
         XCTAssertEqual(OnboardingMotion.ripple(nil, duration: 3).opacity, 0,
                        "a frozen ripple is just a stray ring")
-        XCTAssertEqual(OnboardingMotion.twinkle(nil, duration: 3).opacity, 1,
-                       "a still spark is lit, not dimmed mid-breath")
+        // Its brightest, whatever that is — not a hardcoded 1, so calming the
+        // shimmer does not silently leave the still frame brighter than any
+        // frame the animation actually reaches.
+        let curve: [Double] = stride(from: 0.0, through: 4.2, by: 0.05)
+            .map { OnboardingMotion.twinkle($0, duration: 4.2).opacity }
+        let brightest: Double = curve.max() ?? 0
+        XCTAssertEqual(OnboardingMotion.twinkle(nil, duration: 4.2).opacity, brightest,
+                       accuracy: 0.01, "a still spark is lit, not dimmed mid-breath")
     }
 
     /// The ripple has to go fully quiet, or each one starts by crossfading
@@ -475,6 +481,39 @@ final class OnboardingFlowTests: XCTestCase {
             XCTAssertLessThanOrEqual(extent, box,
                                      "\(quote.text) swings to \(extent)pt in a \(box)pt box")
         }
+    }
+
+    /// The sparks are hand-placed while everything around them is laid out by
+    /// a stack, so a change to a capsule height or the box width slides the
+    /// composition out from under them. It happened: after the box widened,
+    /// one spark ended up behind the middle capsule, blinking at its edge.
+    func testNoSparkSitsUnderTheArtwork() {
+        let box = OnboardingPage.reflect.artDesignSize
+        let l = ReflectArt.layout(in: box)
+        for (index, spark) in ReflectArt.sparks.enumerated() {
+            let dot = CGRect(x: spark.at.x - 3, y: spark.at.y - 3, width: 6, height: 6)
+            for (n, capsule) in l.capsules.enumerated() {
+                XCTAssertFalse(capsule.intersects(dot),
+                               "spark \(index) is behind capsule \(n)")
+            }
+            XCTAssertFalse(l.disc.intersects(dot), "spark \(index) is under the disc")
+            // The arcs only occupy the upper half of their circle.
+            let upperArcs = CGRect(x: l.arcs.minX, y: l.arcs.minY,
+                                   width: l.arcs.width, height: l.arcs.height / 2)
+            XCTAssertFalse(upperArcs.intersects(dot), "spark \(index) is on the arcs")
+            XCTAssertTrue(CGRect(origin: .zero, size: box).contains(dot),
+                          "spark \(index) is outside the drawing")
+        }
+    }
+
+    /// A shimmer, not a switch. The 0.2 → 1.0 swing this replaces read as a
+    /// fault indicator on a 4pt dot rather than as light.
+    func testTheSparksShimmerRatherThanBlink() {
+        let samples = stride(from: 0.0, through: 4.2, by: 0.05)
+            .map { OnboardingMotion.twinkle($0, duration: 4.2).opacity }
+        let low = samples.min() ?? 0, high = samples.max() ?? 1
+        XCTAssertGreaterThan(low, 0.25, "the dim end is too dark; it reads as off")
+        XCTAssertLessThan(high - low, 0.6, "the swing is too wide to read as a shimmer")
     }
 
     /// The capsules step inward as they near the disc, which is what makes the

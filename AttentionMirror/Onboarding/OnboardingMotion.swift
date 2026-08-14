@@ -120,14 +120,20 @@ enum OnboardingMotion {
         ripple(elapsed, duration: 2.6, peak: 0.48, spread: 0.58, weight: 2.2)
     }
 
-    /// `twinkle`: a spark breathing between dim-and-small and bright-and-full.
-    /// Still: lit.
-    static func twinkle(_ elapsed: Double?, duration: Double, delay: Double = 0)
+    /// `twinkle`: a spark breathing between dim and bright. Still: lit.
+    ///
+    /// `dim` is a floor, not zero, and it matters. The first version swung
+    /// 0.2 → 1.0 on a 4pt dot, which does not read as a shimmer — it reads as
+    /// something switching on and off (Ananta, 2026-08-14: "weird flashing
+    /// dots"). A narrow range over a longer cycle is the difference between
+    /// a spark and a fault indicator.
+    static func twinkle(_ elapsed: Double?, duration: Double, delay: Double = 0,
+                        dim: Double = 0.35, bright: Double = 0.85)
         -> (scale: CGFloat, opacity: Double) {
-        guard let elapsed else { return (1, 1) }
+        guard let elapsed else { return (1, bright) }
         let p = phase(elapsed, duration: duration, delay: delay)
         let f = smoothstep(p < 0.5 ? p * 2 : (1 - p) * 2)
-        return (CGFloat(0.75 + 0.25 * f), 0.2 + 0.8 * f)
+        return (CGFloat(0.85 + 0.15 * f), dim + (bright - dim) * f)
     }
 
     // MARK: The slide-four burst
@@ -138,10 +144,13 @@ enum OnboardingMotion {
     // what makes the pill look like it burst *on contact* with the circle
     // rather than near it.
 
-    /// The cycle every part of the burst shares.
-    static let burstCycle: Double = 6.6
-    /// Delays, one per pill: a burst every 2.2s.
-    static let burstDelays: [Double] = [0, 2.2, 4.4]
+    /// The cycle every part of the burst shares. Quickened from 6.6 (Ananta,
+    /// 2026-08-14) — at that pace a habit spent nearly two seconds simply
+    /// sitting there before it burst.
+    static let burstCycle: Double = 5.4
+    /// Delays, one per pill: evenly around the cycle, so a burst every 1.8s
+    /// and never two at once. They must stay at a third of the cycle each.
+    static let burstDelays: [Double] = [0, 1.8, 3.6]
     /// The instant of contact.
     static let contact: Double = 0.772
 
