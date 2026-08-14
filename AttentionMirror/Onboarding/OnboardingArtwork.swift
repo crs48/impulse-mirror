@@ -70,21 +70,52 @@ struct AppTileGrid: View {
 // MARK: - Page 1 — put a mirror in front of any app
 
 /// The grid, with the mark landing on the middle tile. Design box 213 × 214.
+///
+/// The tiles are static and the mark is the only thing that moves: it bobs,
+/// and a halo pulses out of it. That division is the drawing's argument — the
+/// apps sit there being apps, and the mirror is the live thing you put in
+/// front of them.
 struct MirrorOnAppArt: View {
+    var isAnimating = false
+
+    private static let disc: CGFloat = 58
+
     var body: some View {
         AppTileGrid(highlightsMirroredTile: true)
-            .overlay(alignment: .center) {
-                // Low and right of the highlighted tile, the way a badge sits.
-                // Centred on it, the mark reads as that tile's own icon rather
-                // than as something placed over it.
-                Circle()
-                    .fill(Tokens.chip)
-                    .frame(width: 58, height: 58)
-                    .overlay(MirrorMark(height: 25).foregroundStyle(Tokens.onChip))
-                    .offset(x: 36, y: 33)
-            }
+            .overlay(alignment: .center) { mark }
             .accessibilityElement()
             .accessibilityLabel("A grid of apps, with an Attention Mirror placed over one of them")
+    }
+
+    private var mark: some View {
+        AmbientTimeline(isAnimating: isAnimating) { t in
+            let bob = OnboardingMotion.float(t, duration: 3.6)
+            let pulse = OnboardingMotion.halo(t, duration: 3.0)
+            ZStack {
+                // The halo is a full-size disc under the mark, expanding out
+                // of it and fading. Under, not over: over the sand it would
+                // wash the glyph out at every pulse.
+                Circle()
+                    .fill(Tokens.chip)
+                    .frame(width: Self.disc, height: Self.disc)
+                    .scaleEffect(pulse.scale)
+                    .opacity(pulse.opacity)
+                Circle()
+                    .fill(Tokens.chip)
+                    .frame(width: Self.disc, height: Self.disc)
+                    // The mark sits on the tiles rather than the ground, so it
+                    // needs its own lift to read as placed *over* them
+                    // (Ananta, 2026-08-14). Stronger than a card's, and dark
+                    // only: at night the sand is already the brightest thing
+                    // on the screen.
+                    .shadow(color: OnboardingArt.discShadow, radius: 10, y: 3)
+                    .overlay(MirrorMark(height: 25).foregroundStyle(Tokens.onChip))
+            }
+            // Low and right of the highlighted tile, the way a badge sits.
+            // Centred on it, the mark reads as that tile's own icon rather
+            // than as something placed over it.
+            .offset(x: 36, y: 33 + bob)
+        }
     }
 }
 
@@ -111,10 +142,23 @@ struct ReflectArt: View {
     ///
     /// Internal, not private, so `OnboardingFlowTests` can measure them
     /// against the design box. That test is why the truncation cannot return.
-    static let quotes: [(text: String, offset: CGFloat, tilt: Double)] = [
-        ("\u{201C}wondering if Sam posted\u{201D}",       -40,  3.5),
-        ("\u{201C}videos while I wait, I guess\u{201D}",   32, -3.0),
-        ("\u{201C}gotta check on my work nemesis\u{201D}", -6,  1.0),
+    /// `bob` and `lag` desync the three deliberately: near-but-unequal periods
+    /// with staggered starts never come back into step, so they read as three
+    /// separate thoughts rather than one object with three parts.
+    static let quotes: [(text: String, offset: CGFloat, tilt: Double,
+                         bob: Double, lag: Double)] = [
+        ("\u{201C}wondering if Sam posted\u{201D}",       -40,  3.5, 3.4, 0.0),
+        ("\u{201C}videos while I wait, I guess\u{201D}",   32, -3.0, 4.1, 0.9),
+        ("\u{201C}gotta check on my work nemesis\u{201D}", -6,  1.0, 3.7, 1.8),
+    ]
+
+    /// Three sparks in the gaps between the quotes, breathing out of step.
+    /// One is the mockup's, at (289, 381) in its coordinates; the other two
+    /// are placed in the free space either side, since the spec asks for three.
+    static let sparks: [(at: CGPoint, lag: Double)] = [
+        (CGPoint(x: 272, y: 22), 0.4),
+        (CGPoint(x: 46, y: 88), 1.2),
+        (CGPoint(x: 256, y: 192), 2.0),
     ]
 
     /// Padding either side of a quote, inside its capsule.
@@ -136,24 +180,48 @@ struct ReflectArt: View {
     private static let bubbleHeight: CGFloat = 41
     private static let disc: CGFloat = 90
 
+    var isAnimating = false
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // Behind the quotes, deliberately. The arcs reach up past the disc
-            // and into the lowest bubble; drawn in front they struck through
-            // its words.
-            arcs
-            VStack(spacing: 0) {
-                ForEach(Array(Self.quotes.enumerated()), id: \.offset) { index, quote in
-                    bubble(quote.text, offset: quote.offset, tilt: quote.tilt)
-                    Spacer(minLength: 0)
-                        .frame(height: Self.quoteGaps[index])
+        AmbientTimeline(isAnimating: isAnimating) { t in
+            ZStack(alignment: .bottom) {
+                // Behind the quotes, deliberately. The arcs reach up past the
+                // disc and into the lowest bubble; drawn in front they struck
+                // through its words. Static, per the spec — the breathing is
+                // the mic's halos, and moving both would be a busy screen.
+                arcs
+                sparkLayer(t)
+                VStack(spacing: 0) {
+                    ForEach(Array(Self.quotes.enumerated()), id: \.offset) { index, quote in
+                        bubble(quote.text, offset: quote.offset, tilt: quote.tilt)
+                            .offset(y: OnboardingMotion.float(t, duration: quote.bob,
+                                                              delay: quote.lag))
+                        Spacer(minLength: 0)
+                            .frame(height: Self.quoteGaps[index])
+                    }
+                    micDisc(t)
                 }
-                micDisc
             }
         }
         .accessibilityElement()
         .accessibilityLabel("Spoken reasons travelling toward a microphone: wondering if Sam "
                             + "posted, videos while I wait I guess, gotta check on my work nemesis")
+    }
+
+    /// The sparks sit in the box's own coordinates, so they stay put while the
+    /// quotes above them bob.
+    private func sparkLayer(_ t: Double?) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(Self.sparks.enumerated()), id: \.offset) { _, spark in
+                let s = OnboardingMotion.twinkle(t, duration: 3.0, delay: spark.lag)
+                Circle()
+                    .fill(OnboardingArt.gold)
+                    .frame(width: 4, height: 4)
+                    .scaleEffect(s.scale)
+                    .opacity(s.opacity)
+                    .position(x: spark.at.x, y: spark.at.y)
+            }
+        }
     }
 
     private func bubble(_ text: String, offset: CGFloat, tilt: Double) -> some View {
@@ -193,15 +261,29 @@ struct ReflectArt: View {
         }
     }
 
-    private var micDisc: some View {
-        Circle()
-            .fill(Tokens.chip)
-            .frame(width: Self.disc, height: Self.disc)
-            .overlay(
-                Image(systemName: "mic")
-                    .font(.system(size: Self.disc * 0.34, weight: .regular))
-                    .foregroundStyle(Tokens.onChip)
-            )
+    /// Two halo layers on the same 2.2s pulse, the second half a cycle behind,
+    /// so one is always leaving as the other starts: the disc breathes
+    /// continuously instead of pulsing and pausing.
+    private func micDisc(_ t: Double?) -> some View {
+        ZStack {
+            ForEach([0.0, 1.1], id: \.self) { lag in
+                let pulse = OnboardingMotion.halo(t, duration: 2.2, delay: lag)
+                Circle()
+                    .fill(Tokens.chip)
+                    .frame(width: Self.disc, height: Self.disc)
+                    .scaleEffect(pulse.scale)
+                    .opacity(pulse.opacity)
+            }
+            Circle()
+                .fill(Tokens.chip)
+                .frame(width: Self.disc, height: Self.disc)
+                .shadow(color: OnboardingArt.discShadow, radius: 10, y: 3)
+                .overlay(
+                    Image(systemName: "mic")
+                        .font(.system(size: Self.disc * 0.34, weight: .regular))
+                        .foregroundStyle(Tokens.onChip)
+                )
+        }
     }
 }
 
@@ -229,10 +311,12 @@ struct PatternsArt: View {
     //
     //     sed 's/#1d1d1f/#f4f1ea/g' pattern-graph.svg > pattern-graph-dark.svg
 
-    /// The SVG's viewBox, which is in points: `viewBox="14 62 276 144"`. The
-    /// drawing inside it is 250 × 126, matching the mockup's field almost
-    /// exactly, so it renders at 1:1 with the artwork it came from.
-    private static let graph = CGSize(width: 276, height: 144)
+    /// The SVG's viewBox is `viewBox="14 62 276 144"`, in points — the drawing
+    /// inside it is 250 × 126, matching the mockup's field almost exactly.
+    /// Rendered 15% up from that (Ananta, 2026-08-14: "a little bigger"),
+    /// which it can afford: this is the one page whose art is much shorter
+    /// than the band it sits in.
+    private static let graph = CGSize(width: 276 * 1.15, height: 144 * 1.15)
 
     /// The sentence the lens found. Internal so the tests can check it fits
     /// its pill — the same guard the quote bubbles have.
@@ -265,25 +349,61 @@ struct PatternsArt: View {
 
 // MARK: - Page 4 — your apps, on your terms
 
-/// The grid again, smaller, held inside the mirror — and one habit drifting
-/// off the top of it. Design box 239 × 296.
+/// The grid again, smaller, held inside the mirror — and the habits that come
+/// at it breaking up on contact. Design box 268 × 272.
+///
+/// Three pills drift in from outside, and each bursts the instant it touches
+/// the circle: the mirror as something that holds your apps and keeps the
+/// rest off. They share one 6.6s cycle 2.2s apart, so there is exactly one
+/// burst every 2.2 seconds and never two at once.
 struct OnYourTermsArt: View {
-    /// Mockup measures: the disc is 232 across and the ghost pill overhangs it
-    /// to the top and right, which is where the extra 7 × 64 of the box goes.
+    var isAnimating = false
+
     private static let disc: CGFloat = 232
+    private static let box = CGSize(width: 268, height: 272)
+    /// Centre of the disc within the box.
+    private static let centre = CGPoint(x: 134, y: 122)
+
+    /// Each habit: where it lands, how it sits, and where it comes in from.
+    /// `start` points away from the circle, so the drift is always inward.
+    private static let habits: [(text: String, at: CGPoint, tilt: Double,
+                                 start: CGSize, delay: Double)] = [
+        ("doomscroll",         CGPoint(x: 220.7, y: 50.6),  -4, CGSize(width: 12, height: -9),  0.0),
+        ("dopamine addiction", CGPoint(x: 134.0, y: 247.0),  5, CGSize(width: 0,  height: 16),  2.2),
+        ("brain rot",          CGPoint(x: 42.6,  y: 50.6),  -6, CGSize(width: -11, height: -8), 4.4),
+    ]
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Circle()
-                .fill(OnboardingArt.mirrorDisc)
-                .frame(width: Self.disc, height: Self.disc)
-                // 46 and 16 keep the grid's proportions while fitting inside
-                // the disc: three tiles and two gaps make 170, comfortably
-                // inside 232's inscribed square.
-                .overlay(AppTileGrid(tile: 46, gap: 16))
-                .padding(.top, 32)
+        AmbientTimeline(isAnimating: isAnimating) { t in
+            ZStack(alignment: .topLeading) {
+                Circle()
+                    .fill(OnboardingArt.mirrorDisc)
+                    .frame(width: Self.disc, height: Self.disc)
+                    // 46 and 16 keep the grid's proportions while fitting
+                    // inside the disc: three tiles and two gaps make 170,
+                    // comfortably inside 232's inscribed square.
+                    .overlay(AppTileGrid(tile: 46, gap: 16))
+                    .position(Self.centre)
 
-            Text("doomscroll")
+                ForEach(Array(Self.habits.enumerated()), id: \.offset) { _, habit in
+                    habitView(habit, t: t)
+                }
+            }
+            .frame(width: Self.box.width, height: Self.box.height)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Your apps held inside the mirror, with doomscrolling, dopamine "
+                            + "addiction and brain rot breaking up against it")
+    }
+
+    @ViewBuilder
+    private func habitView(_ habit: (text: String, at: CGPoint, tilt: Double,
+                                     start: CGSize, delay: Double),
+                           t: Double?) -> some View {
+        let frame = OnboardingMotion.habitFrame(t, delay: habit.delay)
+
+        ZStack {
+            Text(habit.text)
                 .font(OnboardingArt.pillFont)
                 .foregroundStyle(Tokens.textSecondary)
                 .lineLimit(1)
@@ -291,13 +411,26 @@ struct OnYourTermsArt: View {
                 .padding(.horizontal, 14)
                 .frame(height: 38)
                 .background(Capsule().fill(OnboardingArt.ghostFill))
-                // Tilted and pushed clear of the disc: it is leaving, not
-                // labelling.
-                .rotationEffect(.degrees(-4))
+                .rotationEffect(.degrees(habit.tilt))
+                .scaleEffect(frame.pillScale)
+                .opacity(frame.pillOpacity)
+
+            // Six particles, alternating gold and sand, thrown outward from
+            // where the pill was. They only exist for the ~0.4s after contact.
+            ForEach(Array(OnboardingMotion.particleDirections.enumerated()), id: \.offset) { i, d in
+                Circle()
+                    .fill(i.isMultiple(of: 2) ? OnboardingArt.gold : Tokens.chip)
+                    .frame(width: 6, height: 6)
+                    .scaleEffect(frame.particleScale)
+                    .opacity(frame.particleOpacity)
+                    .offset(x: d.width * frame.particleTravel,
+                            y: d.height * frame.particleTravel)
+            }
         }
-        .frame(width: 239, height: 296, alignment: .topTrailing)
-        .accessibilityElement()
-        .accessibilityLabel("Your apps held inside the mirror, with a doomscrolling habit "
-                            + "drifting away")
+        // The wrapper carries the drift; the pill and its particles move
+        // inside it. Splitting the two is what lets the burst happen at the
+        // arrival point rather than being dragged along after it.
+        .offset(x: habit.start.width * frame.drift, y: habit.start.height * frame.drift)
+        .position(habit.at)
     }
 }

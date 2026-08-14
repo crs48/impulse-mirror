@@ -121,7 +121,7 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
-    /// On the device the mockups were drawn at, the scale is ~1: the artwork
+    /// On the device the mockups were drawn at, the scale is 1: the artwork
     /// renders at the size it was measured. That is what makes the design
     /// sizes in `artDesignSize` meaningful rather than arbitrary.
     func testArtRendersAtDesignSizeOnTheMockupDevice() {
@@ -129,8 +129,20 @@ final class OnboardingFlowTests: XCTestCase {
         let band = pageHeight(mock) * OnboardingLayout.artBand
         let scale = OnboardingLayout.artScale(
             availableWidth: mock.w - Tokens.gutter * 2, bandHeight: band)
-        XCTAssertEqual(scale, 1.0, accuracy: 0.05,
+        XCTAssertEqual(scale, 1.0, accuracy: 0.02,
                        "the mockup device should render the art as drawn")
+    }
+
+    /// Never upscaled. Without the cap, a drawing getting *shorter* enlarges
+    /// every other page — page four lost 24pt when its habit pills were laid
+    /// out, and the carousel would have grown 8% in response.
+    func testArtIsNeverDrawnLargerThanItsDesignSize() {
+        for d in Self.devices {
+            let band = pageHeight(d) * OnboardingLayout.artBand
+            let scale = OnboardingLayout.artScale(
+                availableWidth: d.w - Tokens.gutter * 2, bandHeight: band)
+            XCTAssertLessThanOrEqual(scale, 1.0, "\(d.name) upscales the art")
+        }
     }
 
     /// Smaller phone, smaller art — never the reverse. The bug this replaces
@@ -146,6 +158,118 @@ final class OnboardingFlowTests: XCTestCase {
                                         "\(d.name) scales art down from a smaller phone")
             previous = scale
         }
+    }
+
+    // MARK: - The ambient motion
+
+    /// **The one that matters.** The slide-four effect is a pill breaking up
+    /// *on contact* with the circle, and that only reads if three separate
+    /// curves agree about a single instant: the wrapper finishes drifting in,
+    /// the pill puffs, and the particles fire. A few hundredths out and the
+    /// pill bursts short of the circle, or after passing through it.
+    func testThePillBurstsExactlyWhenItArrives() {
+        let contact = OnboardingMotion.contact
+        XCTAssertEqual(OnboardingMotion.drift(contact), 0, accuracy: 0.001,
+                       "the wrapper must have arrived by the moment of contact")
+        XCTAssertGreaterThan(OnboardingMotion.zap(contact).scale, 1.0,
+                             "the pill should be puffing at contact")
+        XCTAssertEqual(OnboardingMotion.poof(contact).opacity, 0, accuracy: 0.001,
+                       "particles fire just after contact, not before")
+        XCTAssertGreaterThan(OnboardingMotion.poof(contact + 0.02).opacity, 0.5,
+                             "and are visible immediately after")
+    }
+
+    /// Before the drift completes the pill must still be out in front of the
+    /// circle, or it arrives early and hangs there.
+    func testThePillIsStillTravellingBeforeContact() {
+        XCTAssertEqual(OnboardingMotion.drift(0.5), 1, accuracy: 0.001)
+        XCTAssertGreaterThan(OnboardingMotion.drift(0.6), 0.3)
+        XCTAssertLessThan(OnboardingMotion.drift(0.75), 0.15)
+    }
+
+    /// The calm hold: a readable stretch where the pill simply sits there.
+    /// Without it the whole thing is a flicker.
+    func testThePillHoldsStillLongEnoughToRead() {
+        for p in stride(from: 0.55, through: 0.75, by: 0.05) {
+            XCTAssertEqual(OnboardingMotion.zap(p).opacity, 1, accuracy: 0.001,
+                           "the pill should be fully visible at \(p)")
+            XCTAssertEqual(OnboardingMotion.zap(p).scale, 1, accuracy: 0.001)
+        }
+    }
+
+    /// One burst every 2.2s and never two at once — the delays are a third of
+    /// the cycle apart, so the three pills are evenly spaced around it.
+    func testTheThreeHabitsNeverBurstTogether() {
+        let cycle = OnboardingMotion.burstCycle
+        let phases = OnboardingMotion.burstDelays.map { $0 / cycle }
+        XCTAssertEqual(OnboardingMotion.burstDelays.count, 3)
+        for (a, b) in zip(phases, phases.dropFirst()) {
+            XCTAssertEqual(b - a, 1.0 / 3.0, accuracy: 0.01)
+        }
+    }
+
+    /// Still is not "the animation at zero" — `zap` at zero is *hidden*, so a
+    /// Reduce Motion or off-screen page rendered from a zero clock would show
+    /// three invisible pills and no habits at all.
+    func testTheStillFrameShowsEveryHabit() {
+        for delay in OnboardingMotion.burstDelays {
+            let rest = OnboardingMotion.habitFrame(nil, delay: delay)
+            XCTAssertEqual(rest.pillOpacity, 1, accuracy: 0.001)
+            XCTAssertEqual(rest.pillScale, 1, accuracy: 0.001)
+            XCTAssertEqual(rest.drift, 0, accuracy: 0.001,
+                           "a still pill sits where it lands, not out in space")
+            XCTAssertEqual(rest.particleOpacity, 0, accuracy: 0.001,
+                           "and nothing is mid-burst")
+        }
+    }
+
+    /// Why the still frame is assembled rather than picked: there is **no**
+    /// phase in the cycle where a pill is both arrived and calm. It bursts the
+    /// moment it lands — which is the effect — so anyone who "simplifies" the
+    /// resting frame into a single phase will reintroduce either a pill
+    /// hanging in space or three invisible ones.
+    func testNoSinglePhaseIsBothArrivedAndCalm() {
+        for step in 0...1000 {
+            let p = Double(step) / 1000
+            let arrived = OnboardingMotion.drift(p) < 0.001
+            let calm = OnboardingMotion.zap(p).opacity > 0.999
+                && abs(OnboardingMotion.zap(p).scale - 1) < 0.001
+            XCTAssertFalse(arrived && calm,
+                           "phase \(p) is both arrived and calm; the still frame "
+                           + "could be a phase after all, and this test is wrong")
+        }
+    }
+
+    /// The other loops' still frames, each of which has to be the sensible
+    /// one rather than an arbitrary point on the curve.
+    func testTheAmbientLoopsRestSensibly() {
+        XCTAssertEqual(OnboardingMotion.float(nil, duration: 3.6), 0,
+                       "a still bubble sits level")
+        XCTAssertEqual(OnboardingMotion.halo(nil, duration: 3).opacity, 0,
+                       "a frozen halo is just a stray ring")
+        XCTAssertEqual(OnboardingMotion.twinkle(nil, duration: 3).opacity, 1,
+                       "a still spark is lit, not dimmed mid-breath")
+    }
+
+    /// The three quotes bob at near-but-unequal periods with staggered starts,
+    /// which is what stops them drifting back into step and reading as one
+    /// object with three parts.
+    func testTheQuotesNeverBobInUnison() {
+        let periods = ReflectArt.quotes.map(\.bob)
+        XCTAssertEqual(Set(periods).count, periods.count, "durations must differ")
+        let lags = ReflectArt.quotes.map(\.lag)
+        XCTAssertEqual(Set(lags).count, lags.count, "starts must be staggered")
+    }
+
+    /// A loop has to return to where it began, or it jumps every cycle.
+    func testTheLoopsAreContinuousAcrossTheirSeam() {
+        let d = 3.0
+        XCTAssertEqual(OnboardingMotion.twinkle(0, duration: d).opacity,
+                       OnboardingMotion.twinkle(d - 0.001, duration: d).opacity,
+                       accuracy: 0.01)
+        XCTAssertEqual(OnboardingMotion.float(0, duration: d),
+                       OnboardingMotion.float(d * 2 - 0.001, duration: d),
+                       accuracy: 0.05)
     }
 
     // MARK: - The headlines break where the mockups break

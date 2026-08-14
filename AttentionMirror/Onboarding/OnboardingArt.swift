@@ -91,6 +91,16 @@ enum OnboardingArt {
     /// this one is leaving.
     static let ghostFill = Color(light: 0xF1F0EE, dark: 0x232120)
 
+    /// Lift under the mirror mark on the opening page, and under the mic disc.
+    ///
+    /// Stronger than `Tokens.cardShadow`'s 0.06, because these discs sit on
+    /// the tile grid rather than on the paper ground and were disappearing
+    /// into it. Zero at night for the reason 0060 gives for all elevation
+    /// there: shadows in the dark read as grime, and sand on a night ground
+    /// needs no help standing out.
+    static let discShadow = Color(light: 0x1D1D1F, dark: 0x171614,
+                                  lightOpacity: 0.16, darkOpacity: 0)
+
     /// The arcs a voice leaves behind the mic disc.
     ///
     /// Quieter than `Tokens.chip`, which is what they were first drawn in.

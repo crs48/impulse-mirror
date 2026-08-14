@@ -1,0 +1,206 @@
+import SwiftUI
+
+/// The onboarding illustrations' ambient motion (0072), as pure functions of
+/// elapsed time.
+///
+/// **Why this is not `Motion`.** 0069's vocabulary is for motion the user
+/// *causes* — a press, a value changing, a screen becoming another — and its
+/// ruled-out list names looping and ambient motion explicitly. These
+/// animations are exactly that: they run on their own, forever, on the first
+/// screen of the app. That is a deliberate exception for onboarding (Ananta,
+/// 2026-08-14), and it is confined here so it cannot leak: nothing outside
+/// `Onboarding/` may call into this file, and no control anywhere animates
+/// itself this way. 0069's list should gain a line saying so.
+///
+/// **Why functions of time rather than SwiftUI animations.** The spec is CSS
+/// keyframes with per-element delays that desync deliberately — three bubbles
+/// bobbing at 3.4/4.1/3.7s, three pills bursting 2.2s apart inside one 6.6s
+/// cycle. Expressed as `.repeatForever` animations that is a pile of state and
+/// `.delay`s whose phase drifts after the first cycle; expressed as `f(t)` it
+/// is arithmetic, and arithmetic can be unit-tested. `OnboardingFlowTests`
+/// checks the one property the whole slide-four effect rests on: the pill
+/// arrives at the circle on the exact frame it bursts.
+///
+/// Timing curves match the CSS: `linear` where the spec says so (every stop
+/// below is linearly interpolated), and smoothstep standing in for
+/// `ease-in-out` / `ease-out`, which is imperceptibly different at these
+/// durations and has no bezier solver behind it.
+enum OnboardingMotion {
+
+    // MARK: Curves
+
+    /// 3t² − 2t³. Stands in for CSS `ease-in-out`.
+    static func smoothstep(_ t: Double) -> Double {
+        let c = min(max(t, 0), 1)
+        return c * c * (3 - 2 * c)
+    }
+
+    /// 1 − (1−t)³. Stands in for CSS `ease-out`.
+    static func easeOut(_ t: Double) -> Double {
+        let c = min(max(t, 0), 1)
+        return 1 - pow(1 - c, 3)
+    }
+
+    /// Where we are in a cycle, 0..<1, given a delay. Delays are applied so
+    /// that elements share one clock and hold their phase relationship
+    /// forever — which is what "desynced on purpose" needs.
+    static func phase(_ elapsed: Double, duration: Double, delay: Double = 0) -> Double {
+        guard duration > 0 else { return 0 }
+        let shifted = (elapsed + delay).truncatingRemainder(dividingBy: duration)
+        return (shifted < 0 ? shifted + duration : shifted) / duration
+    }
+
+    /// Linear interpolation between the two stops a phase falls between.
+    /// Stops must be sorted by position.
+    static func stops(_ p: Double, _ points: [(at: Double, value: Double)]) -> Double {
+        guard let first = points.first else { return 0 }
+        if p <= first.at { return first.value }
+        for (a, b) in zip(points, points.dropFirst()) where p <= b.at {
+            guard b.at > a.at else { return b.value }
+            let t = (p - a.at) / (b.at - a.at)
+            return a.value + (b.value - a.value) * t
+        }
+        return points[points.count - 1].value
+    }
+
+    // MARK: Ambient loops
+
+    // Each loop takes an **optional** clock. `nil` means the illustration is
+    // still — Reduce Motion, or an off-screen page — and every one of them
+    // returns its own sensible resting frame rather than whatever `t = 0`
+    // happens to be. That distinction is not cosmetic: `zap` at t = 0 is
+    // *hidden*, so a still slide four rendered from a zero clock would show
+    // three invisible pills.
+
+    /// `float`: translateY(-3) → translateY(4), ease-in-out, **alternating**.
+    /// One cycle is out and back, so the wall-clock period is twice `duration`.
+    /// Still: level.
+    static func float(_ elapsed: Double?, duration: Double, delay: Double = 0) -> CGFloat {
+        guard let elapsed else { return 0 }
+        let p = phase(elapsed, duration: duration * 2, delay: delay)
+        let leg = p < 0.5 ? p * 2 : (1 - p) * 2
+        return CGFloat(-3 + 7 * smoothstep(leg))
+    }
+
+    /// `halo`: a ring expanding out of an object and fading. Restarts rather
+    /// than alternating, so it reads as a pulse leaving rather than a bounce.
+    /// Still: absent — a frozen halo is just a stray ring.
+    static func halo(_ elapsed: Double?, duration: Double, delay: Double = 0)
+        -> (scale: CGFloat, opacity: Double) {
+        guard let elapsed else { return (1, 0) }
+        let e = easeOut(phase(elapsed, duration: duration, delay: delay))
+        return (CGFloat(1 + 0.55 * e), 0.6 * (1 - e))
+    }
+
+    /// `twinkle`: a spark breathing between dim-and-small and bright-and-full.
+    /// Still: lit.
+    static func twinkle(_ elapsed: Double?, duration: Double, delay: Double = 0)
+        -> (scale: CGFloat, opacity: Double) {
+        guard let elapsed else { return (1, 1) }
+        let p = phase(elapsed, duration: duration, delay: delay)
+        let f = smoothstep(p < 0.5 ? p * 2 : (1 - p) * 2)
+        return (CGFloat(0.75 + 0.25 * f), 0.2 + 0.8 * f)
+    }
+
+    // MARK: The slide-four burst
+    //
+    // Three animations sharing one 6.6s cycle and one per-pill delay. The
+    // whole effect depends on them agreeing about a single instant: `drift`
+    // finishes at 77%, `zap` puffs at 77.2%, `poof` fires at 77.2%. That is
+    // what makes the pill look like it burst *on contact* with the circle
+    // rather than near it.
+
+    /// The cycle every part of the burst shares.
+    static let burstCycle: Double = 6.6
+    /// Delays, one per pill: a burst every 2.2s.
+    static let burstDelays: [Double] = [0, 2.2, 4.4]
+    /// The instant of contact.
+    static let contact: Double = 0.772
+
+    /// Everything one habit pill needs to draw itself, for one frame.
+    struct HabitFrame {
+        var drift: CGFloat
+        var pillScale: CGFloat
+        var pillOpacity: Double
+        var particleTravel: CGFloat
+        var particleScale: CGFloat
+        var particleOpacity: Double
+    }
+
+    /// One pill's frame, or its resting state when the page is still.
+    ///
+    /// The resting state is **not** a phase, and that is worth stating because
+    /// the obvious implementation is to pick one and it does not work: there
+    /// is no instant in this cycle where a pill is both arrived and calm. It
+    /// bursts the moment it arrives — that is the whole effect — so between
+    /// 52% and 76% the pill is whole but still out in flight, and by the time
+    /// it has landed it is already puffing. Still is assembled from the ends
+    /// of different curves instead: landed, whole, nothing bursting.
+    static func habitFrame(_ elapsed: Double?, delay: Double) -> HabitFrame {
+        guard let elapsed else {
+            return HabitFrame(drift: 0, pillScale: 1, pillOpacity: 1,
+                              particleTravel: 0, particleScale: 0.4, particleOpacity: 0)
+        }
+        let p = phase(elapsed, duration: burstCycle, delay: delay)
+        let pill = zap(p)
+        let burst = poof(p)
+        return HabitFrame(drift: drift(p),
+                          pillScale: pill.scale, pillOpacity: pill.opacity,
+                          particleTravel: burst.travel,
+                          particleScale: burst.scale, particleOpacity: burst.opacity)
+    }
+
+    /// The pill: hidden, fades in, holds, then puffs up and vanishes.
+    static func zap(_ p: Double) -> (scale: CGFloat, opacity: Double) {
+        let opacity = stops(p, [(0, 0), (0.47, 0), (0.52, 1), (0.76, 1),
+                                (0.772, 1), (0.785, 0), (1, 0)])
+        let scale = stops(p, [(0, 0.92), (0.47, 0.92), (0.52, 1), (0.76, 1),
+                              (0.772, 1.1), (0.785, 1.18), (1, 1.18)])
+        return (CGFloat(scale), opacity)
+    }
+
+    /// One burst particle. `travel` is the fraction of its `(dx, dy)` covered.
+    static func poof(_ p: Double) -> (travel: CGFloat, scale: CGFloat, opacity: Double) {
+        let travel = stops(p, [(0, 0), (0.772, 0), (0.79, 0.5), (0.84, 1), (1, 1)])
+        let scale = stops(p, [(0, 0.4), (0.772, 0.4), (0.79, 1), (0.84, 0.5), (1, 0.5)])
+        let opacity = stops(p, [(0, 0), (0.772, 0), (0.79, 1), (0.84, 0), (1, 0)])
+        return (CGFloat(travel), CGFloat(scale), opacity)
+    }
+
+    /// The wrapper drifting in toward the circle. 1 = out at its start offset,
+    /// 0 = arrived. Reaches 0 at 77%, one frame before the pill bursts.
+    static func drift(_ p: Double) -> CGFloat {
+        CGFloat(stops(p, [(0, 1), (0.5, 1), (0.77, 0), (1, 0)]))
+    }
+
+    /// The six directions a pill scatters in, evenly around the clock.
+    static let particleDirections: [CGSize] = [
+        CGSize(width: 30, height: 0), CGSize(width: 15, height: 25),
+        CGSize(width: -15, height: 25), CGSize(width: -30, height: 0),
+        CGSize(width: -15, height: -25), CGSize(width: 15, height: -25),
+    ]
+}
+
+/// Drives an illustration from a single clock, or holds it still.
+///
+/// Still is not a fallback — it is the correct rendering in two cases that
+/// matter. **Reduce Motion**, where every loop here must stop; and **any page
+/// that is not the one on screen**, because the carousel's `LazyHStack` builds
+/// its neighbours and four continuously-animating pages is three too many.
+///
+/// The closure is handed `nil` when still, and each curve in
+/// `OnboardingMotion` defines its own resting frame for that case.
+struct AmbientTimeline<Content: View>: View {
+    let isAnimating: Bool
+    @ViewBuilder var content: (Double?) -> Content
+
+    var body: some View {
+        if isAnimating {
+            TimelineView(.animation) { timeline in
+                content(timeline.date.timeIntervalSinceReferenceDate)
+            }
+        } else {
+            content(nil)
+        }
+    }
+}

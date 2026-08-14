@@ -44,10 +44,11 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // `ReflectArt`, which is built against this number.
         // 3 quotes (41) + the closing gaps (24, 18, 12) + the disc (90).
         case .reflect:  CGSize(width: 325, height: 267)
-        // The graph SVG (276 × 144) + 16 + the pill (38). The width is the
-        // pill's, which is the widest thing on the page.
-        case .patterns: CGSize(width: 327, height: 198)
-        case .terms:    CGSize(width: 239, height: 296)
+        // The graph SVG at 1.15 (317 × 166) + 16 + the pill (38). The width is
+        // the pill's, which is still the widest thing on the page.
+        case .patterns: CGSize(width: 327, height: 220)
+        // The disc (232) plus the room the three habit pills need around it.
+        case .terms:    CGSize(width: 268, height: 272)
         }
     }
 }
@@ -74,6 +75,9 @@ struct OnboardingCarousel: View {
 
     @State private var page: OnboardingPage.ID?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Every loop in these illustrations is ambient — it runs on its own,
+    /// forever — which is precisely what this setting is about.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var current: OnboardingPage { OnboardingPage(rawValue: page ?? 0) ?? .mirror }
     private var isLastPage: Bool { current == .terms }
@@ -96,7 +100,11 @@ struct OnboardingCarousel: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(OnboardingPage.allCases) { page in
-                        OnboardingPageView(page: page)
+                        // Only the page on screen animates. The LazyHStack
+                        // builds its neighbours, and four illustrations each
+                        // driving a per-frame timeline is three too many.
+                        OnboardingPageView(page: page,
+                                           isAnimating: page == current && !reduceMotion)
                             .containerRelativeFrame(.horizontal)
                             .id(page.id)
                             .scrollTransition { content, phase in
@@ -164,6 +172,7 @@ struct OnboardingCarousel: View {
 /// what keeps each drawing's own internal proportions exactly as designed.
 struct OnboardingPageView: View {
     let page: OnboardingPage
+    var isAnimating = false
 
     var body: some View {
         GeometryReader { geo in
@@ -202,10 +211,12 @@ struct OnboardingPageView: View {
     @ViewBuilder
     private var art: some View {
         switch page {
-        case .mirror:   MirrorOnAppArt()
-        case .reflect:  ReflectArt()
+        case .mirror:   MirrorOnAppArt(isAnimating: isAnimating)
+        case .reflect:  ReflectArt(isAnimating: isAnimating)
+        // Fully static, by design: this page is the one carrying a sentence to
+        // read, and something moving beside it would compete for the reading.
         case .patterns: PatternsArt()
-        case .terms:    OnYourTermsArt()
+        case .terms:    OnYourTermsArt(isAnimating: isAnimating)
         }
     }
 }
@@ -243,24 +254,39 @@ enum OnboardingLayout {
     static let artBand: CGFloat       = 0.42
     static let artToHeadline: CGFloat = 0.07
 
-    /// The box every illustration is scaled against: the widest design size
-    /// (the patterns page's 327) by the tallest (the closing page's 296).
+    /// The box every illustration is scaled against: the widest design size by
+    /// the tallest.
     ///
     /// One shared reference, not each drawing's own size, and the distinction
     /// matters. Scaling each art to fill the band independently made the short
     /// ones balloon — the 214-tall grid grew to fill the same space as the
-    /// 296-tall mirror, so page one's tiles were a third bigger than page
-    /// four's, which are meant to be *smaller*. Against a shared reference all
-    /// four keep the size relationships they were drawn with.
-    static let artReference = CGSize(width: 327, height: 296)
+    /// mirror, so page one's tiles were a third bigger than page four's, which
+    /// are meant to be *smaller*. Against a shared reference all four keep the
+    /// size relationships they were drawn with.
+    ///
+    /// Derived rather than written down: hardcoding it meant that when a
+    /// drawing shrank, every illustration stayed scaled against a box nothing
+    /// filled any more, quietly losing size across the whole carousel.
+    static var artReference: CGSize {
+        CGSize(width: OnboardingPage.allCases.map(\.artDesignSize.width).max() ?? 1,
+               height: OnboardingPage.allCases.map(\.artDesignSize.height).max() ?? 1)
+    }
 
     /// The one factor every illustration is drawn at. Pulled out of the view
     /// so it can be checked arithmetically at each device size — this layout's
     /// failure mode is silent and only visible on hardware, so a test that
     /// says "on a mini everything still fits its band" is worth more than
     /// another rendering.
+    /// Capped at 1: the drawings shrink to fit a small screen but never grow
+    /// past the size they were drawn at.
+    ///
+    /// Without the cap the scale is whatever the band happens to allow, so a
+    /// drawing getting *shorter* silently enlarged every other page — page
+    /// four lost 24pt of height when its habit pills were laid out, and the
+    /// whole carousel would have grown 8% in response. Design sizes are the
+    /// mockup's; 1:1 is the most they should ever be.
     static func artScale(availableWidth: CGFloat, bandHeight: CGFloat) -> CGFloat {
-        min(availableWidth / artReference.width, bandHeight / artReference.height)
+        min(availableWidth / artReference.width, bandHeight / artReference.height, 1)
     }
 }
 
