@@ -37,7 +37,9 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     /// artwork, which lays itself out against exactly these numbers.
     var artDesignSize: CGSize {
         switch self {
-        case .mirror:   CGSize(width: 213, height: 214)
+        // The grid alone: 3 tiles of 55.5 and 2 gaps of 22.5. It was 213 × 214
+        // when the mirror mark overhung it.
+        case .mirror:   CGSize(width: 211.5, height: 211.5)
         // Wide enough for the longest quote *plus its swing*: 310 of capsule
         // at an 18pt offset needs 346, and the tilt wants a little more. The
         // mockup's 281 was never enough — SF Rounded is wider than the type it
@@ -213,7 +215,8 @@ struct OnboardingPageView: View {
     @ViewBuilder
     private var art: some View {
         switch page {
-        case .mirror:   MirrorOnAppArt(isAnimating: isAnimating)
+        // Static since the mirror mark came off it (2026-08-14).
+        case .mirror:   MirrorOnAppArt()
         case .reflect:  ReflectArt(isAnimating: isAnimating)
         // Fully static, by design: this page is the one carrying a sentence to
         // read, and something moving beside it would compete for the reading.

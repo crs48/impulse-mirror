@@ -136,24 +136,13 @@ enum OnboardingArt {
     /// this one is leaving.
     static let ghostFill = Color(light: 0xF1F0EE, dark: 0x232120)
 
-    /// Lift under the mirror mark on the opening page. Nothing else uses it:
-    /// the mic disc sits flat on the ground, as it does in the mockup.
-    ///
-    /// **Tight, not big.** The first version was 0.16 at radius 10 and read as
-    /// a muddy grey haze rather than as a lifted object (Ananta, 2026-08-14) —
-    /// which is what a wide soft shadow always does on a pale ground. A
-    /// shadow says "lift" through being close and contained; the mockup's own
-    /// bubbles darken by about 3% over 4pt. This is a little stronger than
-    /// that, because the mark sits on the tile grid rather than on paper and
-    /// has more to compete with.
-    ///
-    /// Zero at night for the reason 0060 gives for all elevation there:
-    /// shadows in the dark read as grime, and sand on a night ground needs no
-    /// help standing out.
-    static let discShadow = Color(light: 0x1D1D1F, dark: 0x171614,
-                                  lightOpacity: 0.10, darkOpacity: 0)
-    static let discShadowRadius: CGFloat = 5
-    static let discShadowY: CGFloat = 2
+    // A `discShadow` lived here for the mirror mark on the opening page, and
+    // went with it (2026-08-14). If whatever replaces the mark needs lift, the
+    // finding worth keeping is that it has to be **tight**: at radius 10 and
+    // 0.16 opacity it read as grey haze around the disc rather than as
+    // anything lifted, and the mockup's own bubbles darken by only about 3%
+    // over 4pt. Zero at night either way — 0060's rule that shadows in the
+    // dark read as grime.
 
     /// The arcs a voice leaves behind the mic disc.
     ///

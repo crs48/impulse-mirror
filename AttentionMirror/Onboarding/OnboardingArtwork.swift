@@ -69,54 +69,19 @@ struct AppTileGrid: View {
 
 // MARK: - Page 1 — put a mirror in front of any app
 
-/// The grid, with the mark landing on the middle tile. Design box 213 × 214.
+/// The grid, with one tile singled out. Design box 212 × 212 — the grid's own
+/// size, since nothing overhangs it.
 ///
-/// The tiles are static and the mark is the only thing that moves: it bobs,
-/// and a halo pulses out of it. That division is the drawing's argument — the
-/// apps sit there being apps, and the mirror is the live thing you put in
-/// front of them.
+/// A sand disc carrying the `MirrorMark` sat over the middle tile until
+/// 2026-08-14, bobbing with a ripple pulsing out of it; Ananta removed it to
+/// put something else there. What is left says the same thing more quietly —
+/// the outlined tile is the app the mirror is on — and the page is now fully
+/// static, which is why it takes no `isAnimating`.
 struct MirrorOnAppArt: View {
-    var isAnimating = false
-
-    private static let disc: CGFloat = 58
-
     var body: some View {
         AppTileGrid(highlightsMirroredTile: true)
-            .overlay(alignment: .center) { mark }
             .accessibilityElement()
-            .accessibilityLabel("A grid of apps, with an Attention Mirror placed over one of them")
-    }
-
-    private var mark: some View {
-        AmbientTimeline(isAnimating: isAnimating) { t in
-            let bob = OnboardingMotion.float(t, duration: 3.6)
-            // The same ripple the mic uses, for the same reason: a filled halo
-            // fading out has no edge, and on this page it sat over the tile
-            // grid, where a soft blob reads as a smudge on the artwork.
-            let ring = OnboardingMotion.ripple(t, duration: 3.0)
-            ZStack {
-                Circle()
-                    .stroke(OnboardingArt.arc, lineWidth: ring.lineWidth)
-                    .frame(width: Self.disc, height: Self.disc)
-                    .scaleEffect(ring.scale)
-                    .opacity(ring.opacity)
-                Circle()
-                    .fill(Tokens.chip)
-                    .frame(width: Self.disc, height: Self.disc)
-                    // The mark sits on the tiles rather than the ground, so it
-                    // needs its own lift to read as placed *over* them
-                    // (Ananta, 2026-08-14). Tight and close — see the token,
-                    // which was twice this and read as haze.
-                    .shadow(color: OnboardingArt.discShadow,
-                            radius: OnboardingArt.discShadowRadius,
-                            y: OnboardingArt.discShadowY)
-                    .overlay(MirrorMark(height: 25).foregroundStyle(Tokens.onChip))
-            }
-            // Low and right of the highlighted tile, the way a badge sits.
-            // Centred on it, the mark reads as that tile's own icon rather
-            // than as something placed over it.
-            .offset(x: 36, y: 33 + bob)
-        }
+            .accessibilityLabel("A grid of apps, with one of them singled out")
     }
 }
 
