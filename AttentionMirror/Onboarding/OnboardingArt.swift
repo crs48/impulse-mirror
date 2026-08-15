@@ -144,6 +144,12 @@ enum OnboardingArt {
     // over 4pt. Zero at night either way — 0060's rule that shadows in the
     // dark read as grime.
 
+    /// The light that sweeps across the mirror pane once it has landed. White
+    /// in both appearances: the tiles it crosses keep their pastels at night,
+    /// so a sheen that inverted would be a dark smear on a light tile.
+    static let sheen = Color(light: 0xFFFFFF, dark: 0xFFFFFF,
+                             lightOpacity: 0.7, darkOpacity: 0.7)
+
     /// The arcs a voice leaves behind the mic disc.
     ///
     /// Quieter than `Tokens.chip`, which is what they were first drawn in.

@@ -22,12 +22,13 @@ import SwiftUI
 /// the closing page is a callback to the opening one, at a different size and
 /// inside the mirror.
 struct AppTileGrid: View {
-    /// Edge length of one tile. 55.5 and 22.5 are the mockup's own measures;
-    /// three tiles and two gaps make the 211.5 the design box is built on.
-    var tile: CGFloat = 55.5
+    /// 55.5 and 22.5 are the mockup's own measures; three tiles and two gaps
+    /// make the 211.5 the opening page's design box is built on. Exposed so
+    /// the mirror pane can be sized to a tile exactly.
+    static let defaultTile: CGFloat = 55.5
+
+    var tile: CGFloat = defaultTile
     var gap: CGFloat = 22.5
-    /// Draw the mirrored tile with the dark outline (page 1 only).
-    var highlightsMirroredTile = false
 
     private var corner: CGFloat { tile * 0.28 }
 
@@ -43,9 +44,12 @@ struct AppTileGrid: View {
         }
     }
 
+    /// No highlighted state any more: the opening page marked its chosen tile
+    /// with a permanent outline until 2026-08-14, and the mirror pane replaced
+    /// it. The pane has to arrive on an *ordinary* grid for the landing to
+    /// read, so nothing may distinguish that tile before it lands.
     private func tileView(_ t: OnboardingArt.Tile) -> some View {
-        let isMirrored = highlightsMirroredTile && t.id == OnboardingArt.mirroredTileIndex
-        return RoundedRectangle(cornerRadius: corner, style: .continuous)
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(t.fill)
             .frame(width: tile, height: tile)
             .overlay(
@@ -59,29 +63,72 @@ struct AppTileGrid: View {
                     // Same reasoning as `Tokens.onChip` on the sand chip.
                     .foregroundStyle(Tokens.onChip)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(Tokens.textPrimary, lineWidth: isMirrored ? 2 : 0)
-            )
-            .scaleEffect(isMirrored ? 1.06 : 1)
     }
 }
 
 // MARK: - Page 1 — put a mirror in front of any app
 
-/// The grid, with one tile singled out. Design box 212 × 212 — the grid's own
-/// size, since nothing overhangs it.
+/// The grid, and a mirror being set down on one of the apps. Design box
+/// 211.5 square — the grid's own size, since the pane sits flush inside a tile.
 ///
-/// A sand disc carrying the `MirrorMark` sat over the middle tile until
-/// 2026-08-14, bobbing with a ripple pulsing out of it; Ananta removed it to
-/// put something else there. What is left says the same thing more quietly —
-/// the outlined tile is the app the mirror is on — and the page is now fully
-/// static, which is why it takes no `isAnimating`.
+/// The page teaches one idea in one gesture: an ordinary home screen, then a
+/// pane of glass lowered onto the app you chose, then light across it to say
+/// it is glass. Everything about the pane is *additive* — it has no fill, so
+/// the app keeps its full colour underneath. It must never read as the app
+/// dimming or being switched off.
 struct MirrorOnAppArt: View {
+    var isAnimating = false
+
     var body: some View {
-        AppTileGrid(highlightsMirroredTile: true)
-            .accessibilityElement()
-            .accessibilityLabel("A grid of apps, with one of them singled out")
+        AmbientTimeline(isAnimating: isAnimating) { t in
+            let frame = OnboardingMotion.mirrorOn(t)
+            AppTileGrid()
+                // Centred, and the mirrored tile is the middle one, so the
+                // pane lands flush on it without any positioning arithmetic.
+                .overlay(alignment: .center) {
+                    MirrorPane(size: AppTileGrid.defaultTile, frame: frame)
+                }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("A grid of apps, with a mirror set down over one of them")
+    }
+}
+
+/// The pane: a rimmed sheet of glass exactly the size and corner of a tile.
+///
+/// No fill — the rim and the sheen are the whole thing, which is what keeps
+/// the app beneath fully visible. The rim is `onChip` rather than
+/// `textPrimary` for the reason the tile glyphs are: the tiles keep their
+/// pastels at night, so an ink that inverted to bone would vanish on them.
+private struct MirrorPane: View {
+    let size: CGFloat
+    let frame: OnboardingMotion.MirrorOnFrame
+
+    /// The tile's own corner, so the pane is flush rather than nearly flush.
+    private var corner: CGFloat { size * 0.28 }
+
+    var body: some View {
+        Color.clear
+            .frame(width: size, height: size)
+            .overlay {
+                if let sheen = frame.sheen {
+                    Rectangle()
+                        .fill(OnboardingArt.sheen)
+                        .frame(width: size * 0.4, height: size * 1.4)
+                        .blur(radius: 3)
+                        .rotationEffect(.degrees(14))
+                        // Travels from fully clear of one edge to fully clear
+                        // of the other, so no sweep starts or ends on screen.
+                        .offset(x: (sheen - 0.5) * size * 1.8)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(Tokens.onChip, lineWidth: 2)
+            )
+            .scaleEffect(frame.scale)
+            .opacity(frame.opacity)
     }
 }
 
