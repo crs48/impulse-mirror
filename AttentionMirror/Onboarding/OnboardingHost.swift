@@ -21,8 +21,13 @@ struct OnboardingHost: View {
     @State private var progress = OnboardingProgress.shared
 
     var body: some View {
+        // No `.motion` here. It was attached to `content`, which is an entire
+        // screen — a paging carousel or a card of rows — and `Motion`'s own
+        // documentation says to attach at the leaf that animates, never a
+        // container, since an implicit animation propagates through the whole
+        // subtree. Steps replace each other outright; there is nothing here a
+        // cross-fade of two full screens improves.
         content
-            .motion(Motion.transition, value: progress.step)
     }
 
     @ViewBuilder

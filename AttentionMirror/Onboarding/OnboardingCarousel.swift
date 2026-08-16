@@ -210,7 +210,10 @@ struct OnboardingCarousel: View {
 /// what keeps each drawing's own internal proportions exactly as designed.
 struct OnboardingPageView: View {
     let page: OnboardingPage
-    var isAnimating = false
+    /// Required, like the drawings' own flag. A default here is the same hole
+    /// one level up: a call site that omits it renders a permanently still
+    /// page and compiles without complaint.
+    let isAnimating: Bool
 
     var body: some View {
         GeometryReader { geo in
@@ -318,8 +321,13 @@ enum OnboardingLayout {
     /// 60pt on the last one. Reserving the height keeps the headline still and
     /// lets the dots move instead, which is what the mockups do: low on pages
     /// one to three, lifted above the capsule on four.
-    static let dotsHeight: CGFloat      = 7
+    static var dotsHeight: CGFloat { PageDots.diameter }
     static let dotsToCapsule: CGFloat   = 24
+    /// The capsule plus the breathing room under it. This assumes the
+    /// `ActionStack` below holds **one** control: it is a `VStack` on
+    /// `Space.m`, so a second would add its own height and a 16pt gap and
+    /// overflow the fixed bar. If this flow ever puts a ghost under the
+    /// capsule, this has to grow with it.
     static let capsuleZone: CGFloat     = Tokens.primaryHeight + 10
     static var bottomZone: CGFloat { dotsHeight + dotsToCapsule + capsuleZone }
 

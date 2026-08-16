@@ -75,11 +75,16 @@ struct OnboardingPickerView: View {
                     guard let entry = entries.first(where: { $0.name == selected }) else { return }
                     onContinue(MirrorCreation.track(entry, in: ctx))
                 }
-                // Disabled rather than hidden: the capsule is the page's
-                // anchor, and a button that appears once you choose would move
-                // the one thing the eye is resting on.
+                // Present but disabled, rather than hidden: the capsule is the
+                // page's anchor, and a button that appeared once you chose
+                // would move the one thing the eye is resting on.
+                //
+                // `.disabled`, not `.allowsHitTesting(false)` — that only stops
+                // touches. VoiceOver still announced an enabled "Continue",
+                // and activating it did nothing and said nothing. This marks it
+                // not-enabled, so it is read as dimmed.
                 .opacity(selected == nil ? 0.35 : 1)
-                .allowsHitTesting(selected != nil)
+                .disabled(selected == nil)
                 .motion(Motion.response, value: selected == nil)
             }
         }

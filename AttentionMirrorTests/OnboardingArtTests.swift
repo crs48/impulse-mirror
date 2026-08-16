@@ -11,13 +11,24 @@ import SwiftUI
 final class OnboardingArtTests: XCTestCase {
 
     #if canImport(UIKit)
-    /// Resolved sRGB components for a tint, in the light appearance.
+    /// Resolved sRGB components for a tint, in a given appearance.
+    ///
+    /// Resolved through `Color.resolve(in:)` with the scheme set on the
+    /// environment, which is the only route that actually varies.
+    ///
+    /// Two plausible-looking ways do not work, and both were shipped here:
+    /// `UIColor(someSwiftUIColor).resolvedColor(with:)` flattens to the current
+    /// traits *at conversion*, so it resolves something already static and
+    /// hands back the light value however dark you ask; and wrapping that
+    /// conversion in `performAsCurrent` does not reach the SwiftUI bridge
+    /// either. Every assertion here that claimed to check both appearances was
+    /// checking light twice, which is exactly as good as not checking.
     private func rgb(_ color: Color,
                      _ style: UIUserInterfaceStyle = .light) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
-        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return (r, g, b)
+        var env = EnvironmentValues()
+        env.colorScheme = style == .dark ? .dark : .light
+        let c = color.resolve(in: env)
+        return (CGFloat(c.red), CGFloat(c.green), CGFloat(c.blue))
     }
 
     /// Hue in degrees, which is what "these two look like the same colour"
@@ -115,11 +126,66 @@ final class OnboardingArtTests: XCTestCase {
         }
     }
 
-    /// The mirrored tile is the middle one — the drawing is about the mirror
-    /// landing on it, and the badge is positioned against the centre.
-    func testTheMirroredTileIsTheMiddleOfTheGrid() {
-        XCTAssertEqual(OnboardingArt.mirroredTileIndex, 4)
+    /// Nine tiles, so the 3×3 has a middle for the mirror pane to sit on.
+    func testTheGridHasNineTiles() {
         XCTAssertEqual(OnboardingArt.tiles.count, 9)
+    }
+
+    /// The gold exists twice: as this token, which strokes the insight pill,
+    /// and baked into `PatternGraph`'s two SVGs, which draw the lens and the
+    /// caught dots directly above that pill. They are inches apart on one
+    /// screen, and nothing but a `sed` in a comment keeps them equal.
+    ///
+    /// So: render the asset and look for the token's own colour in it. Change
+    /// one without the other — the likely edit, since the token is what a
+    /// developer finds first — and slide three shows a pill outlined in one
+    /// gold beside a lens drawn in another.
+    func testTheGraphAssetUsesTheSameGoldAsTheToken() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let base = try XCTUnwrap(UIImage(named: "PatternGraph"))
+            // `imageAsset.image(with:)` resolves the variant outright. Looking
+            // the image up `compatibleWith:` still hands back something dynamic
+            // that re-resolves at draw time, which silently drew the light
+            // artwork for both passes.
+            let image = base.imageAsset?.image(with: traits) ?? base
+            let want = rgb(OnboardingArt.gold, style)
+
+            // Drawn *inside* the trait collection. A dynamic image resolves
+            // against whatever traits are current at draw time, not the ones it
+            // was looked up with, so rendering outside this block quietly
+            // produced the light artwork in both passes.
+            let size = CGSize(width: 276, height: 144)
+            var rendered = UIImage()
+            traits.performAsCurrent {
+                rendered = UIGraphicsImageRenderer(size: size).image { ctx in
+                    UIColor.clear.setFill()
+                    ctx.fill(CGRect(origin: .zero, size: size))
+                    image.draw(in: CGRect(origin: .zero, size: size))
+                }
+            }
+            let cg = try XCTUnwrap(rendered.cgImage)
+            var found = false
+            var data = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            let context = CGContext(data: &data, width: cg.width, height: cg.height,
+                                    bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            var nearest = CGFloat.greatestFiniteMagnitude
+            for i in stride(from: 0, to: data.count, by: 4) where data[i + 3] > 200 {
+                let d = abs(CGFloat(data[i]) / 255 - want.r)
+                    + abs(CGFloat(data[i + 1]) / 255 - want.g)
+                    + abs(CGFloat(data[i + 2]) / 255 - want.b)
+                nearest = min(nearest, d)
+                if d < 0.09 { found = true; break }
+            }
+            XCTAssertTrue(found,
+                          "no pixel of the graph matches OnboardingArt.gold "
+                          + "(\(want)) in \(style); nearest was \(nearest). "
+                          + "The SVG and the token have drifted apart — "
+                          + "regenerate pattern-graph-dark.svg.")
+        }
     }
 
     /// Every glyph has to resolve, or the tile renders empty. These are

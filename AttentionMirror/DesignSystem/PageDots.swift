@@ -18,7 +18,10 @@ struct PageDots: View {
     /// Pinned: these are marks, sized as art rather than type, so they do not
     /// scale with Dynamic Type. At an accessibility size both carousels swap
     /// to a plain list and this disappears entirely.
-    private static let diameter: CGFloat = 7
+    /// Internal, not private: the onboarding carousel reserves a fixed-height
+    /// bar for the dots and the capsule, and it has to size that bar from the
+    /// real number rather than a copy of it.
+    static let diameter: CGFloat = 7
     private static let spacing: CGFloat = 7
 
     /// Colour alone marks the current page. The dot was briefly widened into a

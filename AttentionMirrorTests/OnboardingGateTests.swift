@@ -9,6 +9,34 @@ import SwiftData
 @MainActor
 final class OnboardingGateTests: XCTestCase {
 
+    /// `OnboardingProgress` is a singleton over `UserDefaults.standard`, so
+    /// these tests necessarily write to the host app's real defaults. Snapshot
+    /// them and put them back, or a test run leaves `firstRun.*` behind and
+    /// changes what the app does the next time it launches on that simulator —
+    /// which is the sort of thing that turns up later as "onboarding did not
+    /// show" and costs an hour.
+    private static let keys = ["firstRun.completed", "firstRun.step",
+                               "firstRun.setupTargetId"]
+    private var saved: [String: Any] = [:]
+
+    override func setUp() {
+        super.setUp()
+        saved = Self.keys.reduce(into: [:]) { out, key in
+            out[key] = UserDefaults.standard.object(forKey: key)
+        }
+    }
+
+    override func tearDown() {
+        for key in Self.keys {
+            if let value = saved[key] {
+                UserDefaults.standard.set(value, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        super.tearDown()
+    }
+
     /// An in-memory store per test, so "has Mirrors" is a fact this test
     /// controls rather than whatever the host app's store happens to hold.
     private func makeContext() throws -> ModelContext {

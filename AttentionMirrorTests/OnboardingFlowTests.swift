@@ -129,26 +129,25 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
-    /// Every drawing ends on the same line, so the distance from art to
-    /// headline is identical on all four pages. Bottom alignment is what
-    /// buys this; centred, the bottoms swung 30pt while the headline held
-    /// still, and the gap visibly changed as you swiped.
-    func testEveryIllustrationEndsOnTheSameLine() {
+    /// Every drawing has to fit **above** the shared bottom line, because that
+    /// line is where they all end and the headline hangs a fixed distance
+    /// below it.
+    ///
+    /// The alignment itself is not asserted here, and cannot be: it is
+    /// `ScaledArt`'s `.frame(alignment: .bottom)` and `scaleEffect(anchor:
+    /// .bottom)`, which are layout properties no unit test can observe. This
+    /// test previously *claimed* to check it by comparing a variable against
+    /// the value it had just been assigned — an assertion that could not fail,
+    /// guarding the branch's central layout invariant. Better to check the
+    /// half that is checkable and be honest about the other half.
+    func testEveryIllustrationFitsAboveTheSharedBottomLine() {
         for d in Self.devices {
-            let page = pageHeight(d)
-            let band = page * OnboardingLayout.artBand
+            let band = pageHeight(d) * OnboardingLayout.artBand
             let scale = OnboardingLayout.artScale(
                 availableWidth: d.w - Tokens.gutter * 2, bandHeight: band)
-            // Bottom-aligned and bottom-anchored: the drawn bottom is the
-            // band's bottom, whatever the drawing's height or the scale.
-            let bandBottom = page * (OnboardingLayout.artTopBand + OnboardingLayout.artBand)
-            for pageCase in OnboardingPage.allCases {
-                let drawnBottom = bandBottom
-                XCTAssertEqual(drawnBottom, bandBottom, accuracy: 0.001,
-                               "\(pageCase) does not end on the shared line on \(d.name)")
-                // And it still fits above that line.
-                XCTAssertLessThanOrEqual(pageCase.artDesignSize.height * scale, band + 0.5,
-                                         "\(pageCase) overflows its band on \(d.name)")
+            for page in OnboardingPage.allCases {
+                XCTAssertLessThanOrEqual(page.artDesignSize.height * scale, band + 0.5,
+                                         "\(page) overflows its band on \(d.name)")
             }
         }
     }

@@ -26,9 +26,9 @@ import SwiftUI
 ///
 /// The surfaces behind and around them do darken, because they are surfaces:
 /// the mirror disc, the insight pill, and the ghost pill each carry a pair.
-/// Gold is pinned — it is a mark rather than a ground, and it holds contrast
-/// on both (roughly 7:1 on night, and it is never load-bearing for text: the
-/// insight pill's words are `Tokens.textPrimary`, only its stroke is gold).
+/// So does the gold, for a different reason — it has to stay recognisably the
+/// tile yellow in both appearances, which is a matter of lightness rather than
+/// hue. See `gold`.
 enum OnboardingArt {
 
     // MARK: The nine tiles
@@ -103,9 +103,10 @@ enum OnboardingArt {
         Tile(id: 8, symbol: "sun.max",     fill: Tint.amber),
     ]
 
-    /// The tile the mirror lands on, in both grids. The middle of the grid, so
-    /// the mark has somewhere to sit without covering a corner.
-    static let mirroredTileIndex = 4
+    // A `mirroredTileIndex` lived here. Nothing read it once the permanent
+    // outline came off the chosen tile: the mirror pane is centred over the
+    // grid, and the middle of a 3x3 is the middle whatever a constant claims.
+    // Left in place it would have described the drawing without steering it.
 
     // MARK: Marks
 

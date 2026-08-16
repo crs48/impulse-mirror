@@ -136,11 +136,12 @@ enum OnboardingMotion {
 
     // MARK: The slide-four burst
     //
-    // Three animations sharing one 6.6s cycle and one per-pill delay. The
-    // whole effect depends on them agreeing about a single instant: `drift`
-    // finishes at 77%, `zap` puffs at 77.2%, `poof` fires at 77.2%. That is
-    // what makes the pill look like it burst *on contact* with the circle
-    // rather than near it.
+    // Three curves over one cycle, each habit entering on its own schedule.
+    // The whole effect depends on them agreeing about a single instant:
+    // `drift` finishes arriving, then `zap` puffs and `poof` fires, both at
+    // `contact`. That is what makes a habit look like it burst *on* the circle
+    // rather than near it — so those two read the constant rather than
+    // repeating it.
 
     /// The cycle every part of the burst shares. Quickened from 6.6 (Ananta,
     /// 2026-08-14) — at that pace a habit spent nearly two seconds simply
@@ -160,8 +161,14 @@ enum OnboardingMotion {
         guard count > 0 else { return 0 }
         return burstCycle * Double(index) / Double(count)
     }
-    /// The instant of contact.
+    /// The instant of contact — read by the curves below, not just by the
+    /// tests. It was a fourth copy of a number already written into three
+    /// stops arrays, on a branch that has twice lost an animation to exactly
+    /// that.
     static let contact: Double = 0.772
+    /// A hair earlier: the pill has to have finished arriving *before* it
+    /// bursts, not on the same frame.
+    static let arrival: Double = 0.77
 
     /// Everything one habit pill needs to draw itself, for one frame.
     struct HabitFrame {
@@ -226,24 +233,24 @@ enum OnboardingMotion {
     /// The pill: hidden, fades in, holds, then puffs up and vanishes.
     static func zap(_ p: Double) -> (scale: CGFloat, opacity: Double) {
         let opacity = stops(p, [(0, 0), (0.47, 0), (0.52, 1), (0.76, 1),
-                                (0.772, 1), (0.785, 0), (1, 0)])
+                                (contact, 1), (contact + 0.013, 0), (1, 0)])
         let scale = stops(p, [(0, 0.92), (0.47, 0.92), (0.52, 1), (0.76, 1),
-                              (0.772, 1.1), (0.785, 1.18), (1, 1.18)])
+                              (contact, 1.1), (contact + 0.013, 1.18), (1, 1.18)])
         return (CGFloat(scale), opacity)
     }
 
     /// One burst particle. `travel` is the fraction of its `(dx, dy)` covered.
     static func poof(_ p: Double) -> (travel: CGFloat, scale: CGFloat, opacity: Double) {
-        let travel = stops(p, [(0, 0), (0.772, 0), (0.79, 0.5), (0.84, 1), (1, 1)])
-        let scale = stops(p, [(0, 0.4), (0.772, 0.4), (0.79, 1), (0.84, 0.5), (1, 0.5)])
-        let opacity = stops(p, [(0, 0), (0.772, 0), (0.79, 1), (0.84, 0), (1, 0)])
+        let travel = stops(p, [(0, 0), (contact, 0), (0.79, 0.5), (0.84, 1), (1, 1)])
+        let scale = stops(p, [(0, 0.4), (contact, 0.4), (0.79, 1), (0.84, 0.5), (1, 0.5)])
+        let opacity = stops(p, [(0, 0), (contact, 0), (0.79, 1), (0.84, 0), (1, 0)])
         return (CGFloat(travel), CGFloat(scale), opacity)
     }
 
     /// The wrapper drifting in toward the circle. 1 = out at its start offset,
     /// 0 = arrived. Reaches 0 at 77%, one frame before the pill bursts.
     static func drift(_ p: Double) -> CGFloat {
-        CGFloat(stops(p, [(0, 1), (0.5, 1), (0.77, 0), (1, 0)]))
+        CGFloat(stops(p, [(0, 1), (0.5, 1), (arrival, 0), (1, 0)]))
     }
 
     // MARK: The sheen on the mirror pane

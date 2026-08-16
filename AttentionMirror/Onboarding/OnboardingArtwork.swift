@@ -179,6 +179,15 @@ struct ReflectArt: View {
     // calming it did not help. The one in the mockup is not worth restoring
     // alone either: at this size it is a speck.
 
+    /// What VoiceOver hears instead of the drawing. Derived, so editing a
+    /// quote edits this too.
+    static var spokenDescription: String {
+        let said = quotes
+            .map { $0.text.trimmingCharacters(in: CharacterSet(charactersIn: "\u{201C}\u{201D}")) }
+            .joined(separator: ", ")
+        return "Spoken reasons travelling toward a microphone: \(said)"
+    }
+
     /// Padding either side of a quote, inside its capsule.
     static let bubbleInset: CGFloat = 18
 
@@ -258,8 +267,11 @@ struct ReflectArt: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Spoken reasons travelling toward a microphone: wondering if Sam "
-                            + "posted, videos while I wait I guess, gotta check on my work nemesis")
+        // Built from `quotes`, never restated. Typed out by hand it said
+        // "videos while I wait I guess" for a while after that quote became
+        // "watching some content while I wait" — VoiceOver reading copy that
+        // was no longer on the screen.
+        .accessibilityLabel(Self.spokenDescription)
     }
 
     private func bubble(_ text: String, offset: CGFloat, tilt: Double) -> some View {
