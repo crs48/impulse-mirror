@@ -75,9 +75,12 @@ always full).
   a day into "today" / "yesterday" / "on Saturday" (inside a week) / "on 15
   August" (older). One place, unit-tested, so the headline, the dot plot's
   VoiceOver summary and the row detail cannot disagree about what day it is.
-- **The greeting slot becomes a fixed-height container** that cross-fades to
-  empty on a past day. Same height, no jump, and the blank reads as air at the
-  top of a page rather than as a hole.
+- **The greeting slot becomes a fixed-height container** holding the date line
+  plus one of two second lines: the greeting on today, a **14-tick day rail**
+  on any other day (option H5). Same height either way, and the reserved space
+  does orientation work instead of sitting blank.
+- **The dot cap stays at 8 and stops being silent**: an over-cap column draws
+  its top dot with a plus knocked out of it (option O4).
 - **The dot plot gets a fixed height and always renders**, including on an
   empty day, where it is a bare baseline and its hour labels. That is a
   deliberate change to today's quiet-day home, and it is what makes every page
@@ -330,39 +333,56 @@ flowchart TB
 
 ### C. The greeting slot on a past day
 
+Six treatments were mocked at 390pt and reviewed (2026-08-16). The slot is a
+fixed-height container in every one of them; they differ only in what it holds
+when the day on screen is not today.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Today
     Today --> Past : swipe right
     Past --> Today : swipe left / "Today" button
-    Past --> Past : swipe right (older)
+    Past --> Past : swipe right (older, stops at 14)
 
     state Today {
         [*] --> T1
-        T1 : date line "Tuesday, 21 July"
+        T1 : date line, secondary ink
         T1 --> T2
-        T2 : greeting "Good evening."
+        T2 : greeting "Good evening." (amDisplay)
     }
     state Past {
         [*] --> P1
-        P1 : (empty, height reserved)
+        P1 : date line, tertiary ink
+        P1 --> P2
+        P2 : the 14-tick day rail
     }
 ```
 
-- **C1 — both fade, height reserved (recommended).** Literally the ask. The
-  headline carries the date, so nothing is lost. Risk: a blank band at the top
-  of a past day.
-- **C2 — date line stays, only the greeting fades.** No blank band, smaller
-  diff, and the day identity is stated twice on a past day (line and headline),
-  which is redundant rather than wrong.
-- **C3 — the slot becomes a day label on past days** ("Saturday" in
-  `amDisplay` where the greeting was). No blank, no wasted space, but it
-  re-introduces the redundancy of C2 in the loudest type on the screen.
+| | Treatment | Verdict |
+|---|---|---|
+| H1 | Both lines fade, height held empty | Rejected. The page opens with a hole |
+| H2 | Day name takes the greeting's place, date line kept | Rejected |
+| H3 | Day name alone in `amDisplay`, no date line | Strong second. Needs "July 14." past a week or the weekday is ambiguous |
+| H4 | Headline promoted into the slot | Rejected. Two type treatments for one sentence |
+| **H5** | **Date line (tertiary) + a 14-tick day rail** | **Decided (Ananta).** The rail is the only option that says how far back you are and how far back you can go |
+| H6 | Greeting never moves; only the date line and sentence page | Considered. Restful, but the big type stops relating to the screen |
 
-Go with **C1** and treat the blank band as a device-test question. C2 is a
-one-line retreat if the band reads as a hole rather than as air. Note that
-whichever wins, the container is the same fixed-height `ZStack` with a
-cross-fade; only what is inside it changes.
+**What H5 means concretely.** The slot holds the date line in both states; the
+second line is the greeting on today and the rail on every other day. So the
+greeting survives (answering 0060's open question: it stays, but only where it
+is true), the day is always named, and the rail turns the reserved space into
+orientation rather than padding.
+
+The rail is 14 ticks, one per swipeable day, oldest at the left, the selected
+day filled. It is **a position indicator, not a control**, in v1: 5pt dots at
+~25pt pitch are drawable but not tappable, and a control that small on the
+screen's most-visited surface is a worse idea than a second swipe. Making it
+tappable later (a 25 × 44 hit area per tick, which also answers "jump back to
+today") is additive and does not change the drawing. It is also the natural
+place to hang the eventual day picker.
+
+The rail is hidden on today, where the greeting occupies the line, so the app
+never shows a 14-dot rail with the last dot lit as if that were news.
 
 ### D. Copy for a past day
 
@@ -396,15 +416,47 @@ here" beyond the pager simply not moving, and the eventual picker sets the
 selected day through the same `selectedDay` state this work introduces, so it
 is additive.
 
+### F. The over-cap column
+
+A fixed page height makes `DotPlot.maxDots` load-bearing. It is **8 today**,
+and it truncates silently: an hour with 19 reaches draws 8 dots and says
+nothing, which is invisible only because a tall column currently just makes the
+plot taller.
+
+**The cap stays at 8** (Ananta). Raising it to 10 or 12 costs 24pt or 48pt of
+empty air on every ordinary day to make a rarer truncation, and never removes
+the problem. And the dot size must be **identical on every page**: a busy day
+that shrank its dots to fit would not be comparable with a quiet one, which is
+the entire point of being able to swipe between them. Fixed dot, fixed cap, so
+the only question left is what an over-cap column says.
+
+| | Mark | Verdict |
+|---|---|---|
+| O1 | Nothing (today's behaviour) | Rejected. Silent truncation on the one chart whose promise is that you can count it |
+| O2 | A "+" above the stack | Rejected. Introduces a mark outside the column grid |
+| O3 | The 8th dot becomes a "+4" badge | Rejected. At 7pt the badge is wider than the dots, so it reads as a foreign object stuck to the chart |
+| **O4** | **A "+" inside the top dot** | **Decided (Ananta).** Same shape, same grid, same 8-dot silhouette; the top mark is simply different |
+
+**The honesty consequence, stated plainly.** O4 means "more than 8", not "8
+plus N". The exact hour count survives in `DotPlot.summary` (VoiceOver) and
+nowhere else on screen, and the day total in the headline is not the sum of the
+visible dots on a heavy day. That is the accepted trade: the plot's job is the
+shape of the day, and the sentence above it is where the arithmetic lives.
+
+At 7pt the glyph is near-illegible as a literal "+", and that is fine. It reads
+as *the top dot is different*, which is the whole message. Draw it as the
+plus knocked out of the dot in `Tokens.surface`, so it is the ground showing
+through rather than a second colour.
+
 ## Recommendation
 
-Build **A1 + B(ScrollView paging) + C1 + D + E**, in four commits:
+Build **A1 + B(ScrollView paging) + C(H5) + D + E + F(O4)**, in four commits:
 
 ```mermaid
 flowchart LR
     S1["1 · Data<br/>MirrorStats.onDay<br/>DaySnapshot + cache<br/>DayPhrase + tests"]
-    S2["2 · Fixed geometry<br/>DotPlot fixed height<br/>renders when empty<br/>day-aware summary"]
-    S3["3 · The strip<br/>DayStrip pager<br/>greeting slot cross-fade<br/>Today button"]
+    S2["2 · Fixed geometry<br/>DotPlot fixed height<br/>renders when empty<br/>overflow dot · day-aware summary"]
+    S3["3 · The strip<br/>DayStrip pager<br/>slot: greeting ⇄ day rail<br/>Today button"]
     S4["4 · Wiring<br/>TargetsListView state<br/>row counts animate<br/>goldens re-recorded"]
     S1 --> S2 --> S3 --> S4
 ```
@@ -573,45 +625,103 @@ struct DayStrip: View {
 }
 ```
 
-**The greeting slot**, which is the whole "same amount of space" answer:
+**The slot**, which is the whole "same amount of space" answer (H5):
 
 ```swift
-// The slot is always this tall. On today it holds the date line and the
-// greeting; on any other day it holds nothing, and holds it at the same
-// height, so the headline below does not walk up the screen mid-swipe.
-ZStack(alignment: .topLeading) {
-    if isToday {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text(day, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.amLabel)
-                .foregroundStyle(Tokens.textSecondary)
-            Text(greeting)
-                .font(.amDisplay)
+// Always this tall, whatever day is showing. The date line is constant; the
+// second line is the greeting on today and the day rail on any other day, so
+// the reserved space is doing orientation work rather than sitting blank and
+// the headline below never walks up the screen mid-swipe.
+VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+    Text(day, format: .dateTime.weekday(.wide).month(.wide).day())
+        .font(.amLabel)
+        .foregroundStyle(isToday ? Tokens.textSecondary : Tokens.textTertiary)
+
+    ZStack(alignment: .bottomLeading) {
+        if isToday {
+            Text(greeting)                    // "Good evening." — about now,
+                .font(.amDisplay)             // which is why it is only here
                 .foregroundStyle(Tokens.textPrimary)
+                .transition(.opacity)
+        } else {
+            DayRail(days: days, selected: day)
+                .transition(.opacity)
         }
-        .transition(.opacity)
     }
+    .frame(height: Tokens.slotSecondLineHeight, alignment: .bottomLeading)
 }
-.frame(height: Tokens.greetingSlotHeight, alignment: .topLeading)
 .frame(maxWidth: .infinity, alignment: .leading)
 .animation(.easeInOut(duration: 0.18), value: isToday)
 ```
 
-`Tokens.greetingSlotHeight` is a measured constant rather than a magic number:
-it is what `amLabel + xs + amDisplay` occupies at the default type size, and
-it belongs beside the other layout tokens so a font change moves it in one
-place.
+```swift
+/// Where you are in the fourteen days you can swipe, and how much is left in
+/// each direction (0072). A position indicator, NOT a control: at ~25pt pitch
+/// these are drawable but not honestly tappable, and the screen already has a
+/// gesture for moving between days. Making a tick tappable later is additive
+/// and changes nothing here; that is also where the day picker will hang.
+struct DayRail: View {
+    let days: [Date]          // oldest → today
+    let selected: Date
 
-**The dot plot's two changes.** Fixed height, and a day-aware summary:
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(days, id: \.self) { day in
+                Circle()
+                    .fill(day == selected ? Tokens.chartPrimary : Tokens.chartMuted)
+                    .frame(width: day == selected ? 6 : 5,
+                           height: day == selected ? 6 : 5)
+            }
+        }
+        .accessibilityHidden(true)   // the day is announced by the date line above
+    }
+}
+```
+
+`Tokens.slotSecondLineHeight` is a measured constant rather than a magic
+number: it is what `amDisplay` occupies at the default type size, and it
+belongs beside the other layout tokens so a font change moves it in one place.
+
+**The dot plot's three changes.** Fixed height, an honest overflow mark, and a
+day-aware summary:
 
 ```swift
 /// The plot is always `maxDots` tall, whatever the day holds (0072). Before
 /// the day axis a short day could simply be a short plot; now every page must
-/// be the same height or the screen breathes as the finger moves.
+/// be the same height or the screen breathes as the finger moves. It is also
+/// why `dot` must never vary per day: two pages drawn at different scales
+/// cannot be compared, which is the only reason to swipe between them.
 private var columnHeight: CGFloat { CGFloat(maxDots) * dot + CGFloat(maxDots - 1) * 5 }
 
 // ...
 .frame(height: columnHeight, alignment: .bottom)
+
+/// A column that ran past the cap says so (0072). The plus is knocked out of
+/// the dot in the ground colour, so the mark is the same shape, the same size
+/// and on the same grid as every other dot; only the top one is different.
+///
+/// It means "more than eight", not "eight plus n". The exact count lives in
+/// `summary` for VoiceOver, and the day's total lives in the sentence above
+/// the plot. The dots are the shape of the day; the arithmetic is the
+/// sentence's job.
+private func dotColumn(_ count: Int, muted: Bool) -> some View {
+    let shown = min(count, maxDots)
+    return VStack(spacing: 5) {
+        ForEach(0..<shown, id: \.self) { index in
+            Circle()
+                .fill(muted ? Tokens.chartMuted : Tokens.chartPrimary)
+                .frame(width: dot, height: dot)
+                .overlay {
+                    if index == 0 && count > maxDots {
+                        Image(systemName: "plus")
+                            .font(.system(size: dot * 0.62, weight: .black))
+                            .foregroundStyle(Tokens.surface)
+                    }
+                }
+        }
+    }
+    .frame(maxWidth: .infinity, alignment: .bottom)
+}
 
 /// `when` comes from `DayPhrase.when`, so the plot cannot claim "today" on a
 /// page showing last Tuesday.
@@ -652,10 +762,19 @@ if !isToday {
 
 ## Risks And Open Questions
 
-- **The blank greeting band.** C1 reserves ~60pt of nothing at the top of every
-  past day. It is what was asked for and it is the only option with no
-  redundancy, but it is a device-test call. C2 (keep the date line) is the
-  retreat.
+- **The rail may read as chrome.** Fourteen small dots under a date line are
+  new furniture on a screen that spent 0067 removing furniture. It earns its
+  place by answering "how far can I go", but that is a claim to test on device.
+  H3 (day name alone in the display slot) is the retreat, and it is a swap of
+  what sits in the second line, not a restructure.
+- **The plus is a glyph at 7pt.** It will not read as a literal "+" so much as
+  "this dot is different", which is the intent, but it needs checking in both
+  appearances and at the smallest Dynamic Type sizes before it is trusted. The
+  knockout is `Tokens.surface`, so a dark-mode golden is what catches it going
+  wrong.
+- **The dots no longer sum to the headline on a heavy day.** Accepted (option
+  O4), but it is the kind of thing a careful user notices, and the honest
+  answer is that the plot shows shape while the sentence shows arithmetic.
 - **Fixed plot height makes a quiet day look emptier.** Today a one-dot day is
   a compact 43pt plot; after this it is one dot at the bottom of a 91pt field.
   That is more honest (the field is the scale) and it is required by paging,
@@ -706,19 +825,22 @@ if !isToday {
 
 **2 — Fixed geometry**
 
-- [ ] Give `DotPlot` a fixed column height derived from `maxDots`
+- [ ] Give `DotPlot` a fixed column height derived from `maxDots` (cap stays 8)
+- [ ] Draw the overflow dot: a `plus` glyph knocked out in `Tokens.surface` on
+      the top dot of any column over the cap
 - [ ] Render `DotPlot` on an empty day (baseline plus labels), and change
       `HomeScroll.hourly` from `[Int]?` to `[Int]`
 - [ ] Add the `when:` parameter to `DotPlot.summary` and update the three
       `DesignSystemTests` assertions
-- [ ] Add `Tokens.greetingSlotHeight`
+- [ ] Add `Tokens.slotSecondLineHeight`
 
 **3 — The strip**
 
 - [ ] Build `DayStrip` (paging `ScrollView`, `LazyHStack`, `scrollTargetLayout`,
       `scrollPosition(id:)`, `defaultScrollAnchor(.trailing)`)
-- [ ] Build the day page: greeting slot (fixed height, cross-fade on `isToday`),
-      `StatHeadline`, `DotPlot`
+- [ ] Build `DayRail` (14 ticks, selected filled, `accessibilityHidden`)
+- [ ] Build the day page: slot (date line always; greeting on today, rail
+      otherwise, fixed height), `StatHeadline`, `DotPlot`
 - [ ] Add named accessibility actions "Previous day" / "Next day"
 - [ ] Add the accessibility-type-size fallback (stepper, no pager), following
       `WrappedReviewView.accessibleList`
@@ -739,8 +861,9 @@ if !isToday {
 
 **5 — Tests and goldens**
 
-- [ ] New snapshot cases: `home-yesterday`, `home-past-empty`,
-      `home-past-with-review` (the review row must stay put on a past page)
+- [ ] New snapshot cases: `home-yesterday` (rail visible), `home-past-empty`,
+      `home-past-with-review` (the review row must stay put on a past page),
+      `dot-plot-overflow` (a column over the cap, both appearances)
 - [ ] Re-record the six existing home goldens (the quiet-day one changes for
       certain; the plot height changes the rest) on the iOS 26 simulator
 - [ ] A test that a `manual`-surface reach on a past day is still excluded
@@ -754,8 +877,12 @@ if !isToday {
       August", in that order as you keep swiping
 - [ ] Nothing below the strip moves vertically at any point during a swipe,
       including between a 40-reach day and a zero-reach day
-- [ ] The date line and greeting fade out on the first swipe back and fade in
-      on the return to today, with no layout shift either way
+- [ ] The greeting cross-fades to the day rail on the first swipe back and
+      back again on the return to today, with no layout shift either way
+- [ ] The rail's filled tick tracks the day on screen and sits at the right
+      end on today
+- [ ] An hour with more than 8 reaches shows the plus in its top dot, in both
+      light and dark, and a column of exactly 8 does not
 - [ ] Per-app row counts change with the day and roll rather than pop
 - [ ] The pager stops 14 days back, or at the first ever reach if that is more
       recent, and does not page into
