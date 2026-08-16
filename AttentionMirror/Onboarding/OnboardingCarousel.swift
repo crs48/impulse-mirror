@@ -285,17 +285,22 @@ enum OnboardingLayout {
     // being generously oversized — the art is **bottom-aligned** in it, so
     // spare band height is empty space above the drawing and nothing else.
     //
-    // `artTopBand` is where the slack goes, and it went the wrong way once.
-    // Pushing the bands down to close the gap under the headline left ~290pt
-    // empty above the drawing — 40% of the screen before anything begins
-    // (Ananta, 2026-08-16). The page holds roughly 380pt of drawing and words
-    // in 690, so ~310pt has to sit somewhere; it belongs at the bottom, under
-    // the words, where a margin reads as a margin. Up top it reads as a screen
-    // that has not finished loading.
+    // `artTopBand` is where the ~310pt of slack goes — the page is 690 and
+    // holds about 380 of drawing and words — and it took three tries to place.
+    // 0.325 put the art centre at 52% of the screen and read as too much empty
+    // above it; 0.18 put it at 40% and left the headline floating over 175pt
+    // of nothing. This is the midpoint, and it is also where the convention
+    // and the mockups both sit:
     //
-    // At 0.18 the art centres land around 40% of the screen and the headline
-    // around 60% — the proportion most hero onboarding uses.
-    static let artTopBand: CGFloat    = 0.18
+    //   art centre  ~45% of screen height   (here: 46%)
+    //   headline     60–70%                 (here: 65–71%)
+    //
+    // The rule underneath those numbers is that the drawing and the headline
+    // are **one group**, so the slack splits around the pair rather than
+    // between them: the 59pt above the headline has to stay far smaller than
+    // the space below it, or the headline stops belonging to the art it is
+    // captioning and starts floating between two voids.
+    static let artTopBand: CGFloat    = 0.25
     static let artBand: CGFloat       = 0.40
     static let artToHeadline: CGFloat = 0.085
 

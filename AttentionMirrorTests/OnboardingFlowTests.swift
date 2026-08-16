@@ -153,6 +153,53 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
+    /// The headline is the drawing's caption, not a third element floating
+    /// between it and the dots. That only holds while the gap above it stays
+    /// well under the space below it — the property that broke in both
+    /// directions while this was being tuned.
+    func testTheHeadlineStaysAttachedToTheArt() {
+        let twoLineHeadline: CGFloat = 56
+        for d in Self.devices {
+            let page = pageHeight(d)
+            let above = page * OnboardingLayout.artToHeadline
+            let below = page - (page * (OnboardingLayout.artTopBand
+                                        + OnboardingLayout.artBand
+                                        + OnboardingLayout.artToHeadline) + twoLineHeadline)
+            XCTAssertLessThan(above, below,
+                              "the headline is closer to the dots than to the art on \(d.name)")
+            XCTAssertLessThan(above / below, 0.75,
+                              "the headline is drifting free of the art on \(d.name)")
+        }
+    }
+
+    /// Where the composition sits on the screen, against the proportion hero
+    /// onboarding generally uses: the art centred around 40–50% of the screen
+    /// and the headline beginning in the 58–72% band. Outside that it reads as
+    /// either an unfinished screen or a caption floating over a void, and both
+    /// have shipped on this branch.
+    func testTheCompositionSitsWhereHeroOnboardingSits() {
+        let twoLineHeadline: CGFloat = 56
+        for d in Self.devices {
+            let page = pageHeight(d)
+            let bandBottom = page * (OnboardingLayout.artTopBand + OnboardingLayout.artBand)
+            let scale = OnboardingLayout.artScale(
+                availableWidth: d.w - Tokens.gutter * 2,
+                bandHeight: page * OnboardingLayout.artBand)
+            // The shortest drawing, which sits highest under bottom alignment.
+            let shortest = (OnboardingPage.allCases.map(\.artDesignSize.height).min() ?? 0) * scale
+            let artCentre = (bandBottom - shortest / 2 + d.top) / d.h
+            XCTAssertTrue((0.35...0.52).contains(artCentre),
+                          "art centre at \(Int(artCentre * 100))% on \(d.name)")
+
+            let headline = (page * (OnboardingLayout.artTopBand + OnboardingLayout.artBand
+                                    + OnboardingLayout.artToHeadline) + d.top) / d.h
+            XCTAssertTrue((0.55...0.74).contains(headline),
+                          "headline starts at \(Int(headline * 100))% on \(d.name)")
+            XCTAssertLessThan(headline + twoLineHeadline / d.h, 0.82,
+                              "the headline runs into the dots on \(d.name)")
+        }
+    }
+
     /// The bar holding the dots and the capsule never changes height, which is
     /// what keeps the headline on the same line when the capsule appears on the
     /// last page.
