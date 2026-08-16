@@ -67,10 +67,11 @@ always full).
   day older than that is a **day picker**, designed later; the swipe is for
   recent context, not archaeology. At most 14 pages, so the `LazyHStack` and
   `.defaultScrollAnchor(.trailing)` are trivially cheap.
-- **Fetch per day, cache by day, prefetch the neighbours.** A
-  `DaySnapshot` value (hourly histogram + counts by target + total) keyed by
-  `startOfDay`, computed by the same `MirrorStats` functions the home already
-  calls. One day of one fetch stays the unit of work.
+- **One fetch for the whole window, grouped by day.** A `DaySnapshot` value
+  (hourly histogram + counts by target + total) per day, computed by the same
+  `MirrorStats` functions the home already calls. (The design started as
+  per-day fetches with a prefetch; see the data-flow note below for why it
+  could not be built that way.)
 - **Copy**: a `DayPhrase` helper alongside the existing `PausePhrase`, turning
   a day into "today" / "yesterday" / "on Saturday" (inside a week) / "on 15
   August" (older). One place, unit-tested, so the headline, the dot plot's
@@ -523,34 +524,35 @@ the rows follow.
 
 ### The data flow
 
+**Changed during implementation.** The design above was per-day fetches with a
+cache and a neighbour prefetch. That cannot be built as written: the pager asks
+its page builder for a day *during* `body`, and filling a cache there means
+mutating `@State` mid-render, which SwiftUI does not forgive. So the window is
+fetched **once, whole**, and grouped in memory:
+
 ```mermaid
 sequenceDiagram
     participant U as User
     participant DS as DayStrip
     participant TL as TargetsListView
-    participant C as DayCache
     participant DB as SwiftData
+
+    Note over TL,DB: on appear / foreground / reflection dismissed / stack change
+    TL->>DB: fetch Reach where at in [windowStart, tomorrow)
+    DB-->>TL: [Reach]
+    TL->>TL: reaches → group by day → byHour + countByTarget
+    TL->>TL: daySnapshots[day] for all 14
 
     U->>DS: swipe right
     DS->>TL: selectedDay = day - 1
-    TL->>C: snapshot(for: day - 1)
-    alt cached
-        C-->>TL: DaySnapshot (hit)
-    else miss
-        C->>DB: fetch Reach where at in [day-1, day)
-        DB-->>C: [Reach]
-        C->>C: MirrorStats.reaches → byHour + countByTarget
-        C-->>TL: DaySnapshot
-    end
-    TL->>C: prefetch(day - 2)
-    TL-->>DS: headline, hourly, isToday
-    TL-->>TL: withAnimation { row counts }
+    TL-->>DS: page(day) reads the dictionary, no I/O
+    TL-->>TL: row counts follow the selected day
 ```
 
-The prefetch of the *next* day back is what keeps the swipe from showing an
-empty plot for a frame. Because a page is bounded by `containerRelativeFrame`,
-only the current page and its immediate neighbours are ever built, so
-prefetching one day in the direction of travel is sufficient.
+Fourteen days of one person's reaches is a few hundred rows, so the whole
+window costs about what one day used to. It also removes the frame where a
+prefetch has not landed yet: every page the strip can show is already in
+memory before it is asked for.
 
 ### State that has to be handled
 
@@ -873,18 +875,18 @@ if !isToday {
 - [x] Add `DayPhrase` (`when`, `headline`) beside `PausePhrase`
 - [x] Unit-test `DayPhrase`: today / yesterday / in-week / older / cross-year /
       zero-count today / zero-count past / "once" singular
-- [ ] Add `DaySnapshot` and the `[Date: DaySnapshot]` cache to
+- [x] Add `DaySnapshot` and the `[Date: DaySnapshot]` cache to
       `TargetsListView`, replacing `todayReaches`
 - [x] Derive the day range: 14 days back from today, floored at the day of the
       earliest `Reach` (`min(at)`, `fetchLimit = 1`, sorted ascending)
-- [ ] Keep every fetch a manual `FetchDescriptor` (no `@Query` for `Reach`)
+- [x] Keep every fetch a manual `FetchDescriptor` (no `@Query` for `Reach`)
 
 **2 — Fixed geometry**
 
 - [x] Give `DotPlot` a fixed column height derived from `maxDots` (cap stays 8)
 - [x] Draw the overflow dot: a `plus` glyph knocked out in `Tokens.surface` on
       the top dot of any column over the cap
-- [ ] Render `DotPlot` on an empty day (baseline plus labels), and change
+- [x] Render `DotPlot` on an empty day (baseline plus labels), and change
       `HomeScroll.hourly` from `[Int]?` to `[Int]`
 - [x] Add the `when:` parameter to `DotPlot.summary` and update the three
       `DesignSystemTests` assertions
@@ -892,39 +894,40 @@ if !isToday {
 
 **3 — The strip**
 
-- [ ] Build `DayStrip` (paging `ScrollView`, `LazyHStack`, `scrollTargetLayout`,
+- [x] Build `DayStrip` (paging `ScrollView`, `LazyHStack`, `scrollTargetLayout`,
       `scrollPosition(id:)`, `defaultScrollAnchor(.trailing)`)
-- [ ] Build `DayRail` (14 ticks, selected filled, `accessibilityHidden`)
-- [ ] Build the day page: slot (date line always; greeting on today, rail
+- [x] Build `DayRail` (14 ticks, selected filled, `accessibilityHidden`)
+- [x] Build the day page: slot (date line always; greeting on today, rail
       otherwise, fixed height), `StatHeadline`, `DotPlot`
-- [ ] Add named accessibility actions "Previous day" / "Next day"
-- [ ] Add the accessibility-type-size fallback (stepper, no pager), following
+- [x] Add named accessibility actions "Previous day" / "Next day"
+- [x] Add the accessibility-type-size fallback (stepper, no pager), following
       `WrappedReviewView.accessibleList`
-- [ ] Add the "Today" toolbar button, shown only when off today
+- [x] Add the "Today" toolbar button, shown only when off today
 
 **4 — Wiring**
 
-- [ ] `TargetsListView`: `selectedDay` state, snapshot lookup, neighbour
-      prefetch in the direction of travel
-- [ ] Row detail becomes "14 today" on today and "14" on a past day
-- [ ] `.contentTransition(.numericText())` on the row detail and the headline,
+- [x] `TargetsListView`: `selectedDay` state, and one window fetch grouped
+      into a `DaySnapshot` per day (not per-day fetches: the pager's page
+      builder runs inside `body`)
+- [x] Row detail becomes "14 today" on today and "14" on a past day
+- [x] `.contentTransition(.numericText())` on the row detail and the headline,
       with the day change inside `withAnimation`
-- [ ] Foreground handling: invalidate today's snapshot, and follow a
+- [x] Foreground handling: invalidate today's snapshot, and follow a
       midnight rollover only when the user is sitting on today
-- [ ] Reflection-dismissed and `path.count` handlers invalidate today's
+- [x] Reflection-dismissed and `path.count` handlers invalidate today's
       snapshot without moving `selectedDay`
-- [ ] Verify the Mac target builds and that trackpad swipe pages the strip
-- [ ] `MirrorView`: confirm its plot picks up the new geometry, keeps passing
+- [x] Verify the Mac target builds and that trackpad swipe pages the strip
+- [x] `MirrorView`: confirm its plot picks up the new geometry, keeps passing
       `"today"` to the summary, and keeps hiding on an empty day (section G)
 
 **5 — Tests and goldens**
 
-- [ ] New snapshot cases: `home-yesterday` (rail visible), `home-past-empty`,
+- [x] New snapshot cases: `home-yesterday` (rail visible), `home-past-empty`,
       `home-past-with-review` (the review row must stay put on a past page),
       `dot-plot-overflow` (a column over the cap, both appearances)
-- [ ] Re-record the six existing home goldens (the quiet-day one changes for
+- [x] Re-record the six existing home goldens (the quiet-day one changes for
       certain; the plot height changes the rest) on the iOS 26 simulator
-- [ ] A test that a `manual`-surface reach on a past day is still excluded
+- [x] A test that a `manual`-surface reach on a past day is still excluded
       (the `MirrorStats.reaches` rule must survive the new path)
 
 ## Validation Checklist
