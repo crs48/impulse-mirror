@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One page of the day strip: the sentence and the shape of a single day
-/// (0072). A value, so the pager can be rendered from fixtures and the owner
+/// (0073). A value, so the pager can be rendered from fixtures and the owner
 /// stays the only thing that touches the store.
 struct DayPage {
     let headline: String
@@ -12,7 +12,7 @@ struct DayPage {
     static let blank = DayPage(headline: "", hourly: Array(repeating: 0, count: 24))
 }
 
-/// The home's day axis (0072). The only part of the screen that moves with the
+/// The home's day axis (0073). The only part of the screen that moves with the
 /// date: the header slot, the headline and the dot plot. The mirrors card, the
 /// weekly review row and the paused banner are the same on every day and stay
 /// outside it.
@@ -119,7 +119,7 @@ struct DayStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The header slot (0072, option H5). The date line is constant; the
+    /// The header slot (0073, option H5). The date line is constant; the
     /// second line is the greeting on today and the day rail on any other day.
     /// Both are the same height, reserved whichever is showing, so the
     /// sentence below never walks up the screen mid-swipe.
@@ -156,7 +156,7 @@ struct DayStrip: View {
 }
 
 /// Where you are in the fourteen days you can swipe, and how much is left in
-/// each direction (0072). It fills the line the greeting leaves behind, which
+/// each direction (0073). It fills the line the greeting leaves behind, which
 /// is the only reason the header can lose the greeting without leaving a hole.
 ///
 /// **A position indicator, not a control.** At roughly 25pt of pitch these are

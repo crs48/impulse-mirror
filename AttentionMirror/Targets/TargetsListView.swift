@@ -51,7 +51,7 @@ struct TargetsListView: View {
     @State private var showPaywall = false
 
     /// The swipeable window's counted reaches, aggregated per day and fetched
-    /// manually (0060, widened to fourteen days by 0072). NOT an `@Query`: the
+    /// manually (0060, widened to fourteen days by 0073). NOT an `@Query`: the
     /// pushed MirrorView queries `Reach`, and a same-model `@Query` in parent
     /// and pushed child hangs the app — so the home reads the store by hand
     /// and refreshes on foreground and on navigation changes.
@@ -110,7 +110,7 @@ struct TargetsListView: View {
                     Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
                         .accessibilityLabel("Pause Attention Mirror")
                 }
-                // 0072 — the way back from a swipe. Thirteen days back should
+                // 0073 — the way back from a swipe. Thirteen days back should
                 // not cost thirteen swipes forward. Absent on today, which is
                 // where the user is almost always, so the bar stays two
                 // controls wide in the ordinary case.
@@ -236,7 +236,7 @@ struct TargetsListView: View {
         PausedBanner(until: until) { pause.resume() }
     }
 
-    // MARK: The day window (0060, widened by 0072)
+    // MARK: The day window (0060, widened by 0073)
 
     /// The days the strip can page between: fourteen back from today, floored
     /// at the first reach ever recorded.
@@ -331,7 +331,7 @@ struct TargetsListView: View {
                                       pausedUntil: pause.pausedUntil(app: $0.id)) })
     }
 
-    /// "14 today" on today, bare "14" on any other day (0072): the day is
+    /// "14 today" on today, bare "14" on any other day (0073): the day is
     /// named directly above this card, and a row that restated it on every
     /// line would say it four times over.
     private func countLabel(for target: Target) -> String {
@@ -388,7 +388,7 @@ struct HomeScroll: View {
     /// Injectable so the snapshot goldens don't change with the calendar.
     var date: Date = .now
     let greeting: String
-    /// 0072 — the swipeable days, oldest first and today last. Empty means
+    /// 0073 — the swipeable days, oldest first and today last. Empty means
     /// "just `date`'s day", which is what a store with nothing in it gets.
     var days: [Date] = []
     var selectedDay: Binding<Date?> = .constant(nil)
@@ -427,7 +427,7 @@ struct HomeScroll: View {
                         .padding(.top, Tokens.Space.s)
                 }
 
-                // 0072 — the day axis. The date line, the greeting, the
+                // 0073 — the day axis. The date line, the greeting, the
                 // sentence and the plot all live inside it now, because all
                 // four are about one day and this is the thing that changes
                 // which day that is. Everything below stays put.
@@ -459,7 +459,7 @@ struct HomeScroll: View {
                                    detail: row.pausedUntil == nil
                                        ? row.count
                                        : PausePhrase.pausedRowDetail)
-                                // 0072 — the rows sit outside the day strip
+                                // 0073 — the rows sit outside the day strip
                                 // but their counts still belong to the day it
                                 // is showing, so they roll rather than pop as
                                 // the strip moves.

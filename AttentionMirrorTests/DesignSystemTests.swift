@@ -41,7 +41,7 @@ final class DesignSystemTests: XCTestCase {
                       DotPlot.summary(hourly))
     }
 
-    /// 0072 — the plot is drawn for whichever day the home is showing, so its
+    /// 0073 — the plot is drawn for whichever day the home is showing, so its
     /// one utterance has to name that day rather than assuming today.
     func testDotPlotSummaryNamesTheDayItWasGiven() {
         var hourly = Array(repeating: 0, count: 24)
@@ -53,7 +53,7 @@ final class DesignSystemTests: XCTestCase {
                        "No reaches on Saturday.")
     }
 
-    /// 0072 — an hour past the cap draws eight dots and a plus, so the summary
+    /// 0073 — an hour past the cap draws eight dots and a plus, so the summary
     /// is the only place the real number survives. It must be the real number.
     func testDotPlotSummaryReportsAnOverCapHourInFull()  {
         var hourly = Array(repeating: 0, count: 24)

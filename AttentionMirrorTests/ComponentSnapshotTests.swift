@@ -94,7 +94,7 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0072 — a column past the cap. The plot draws eight dots either way, so
+    /// 0073 — a column past the cap. The plot draws eight dots either way, so
     /// the plus in the top one is the only thing that says the hour ran over;
     /// the golden is how we know it survives a palette change (the plus is
     /// knocked out in the ground colour, which inverts at night).
@@ -158,7 +158,7 @@ final class ComponentSnapshotTests: XCTestCase {
         return hourly
     }
 
-    /// The fourteen swipeable days ending on the pinned Tuesday (0072).
+    /// The fourteen swipeable days ending on the pinned Tuesday (0073).
     private static var homeDays: [Date] {
         DayWindow.days(earliest: .distantPast, now: pinnedDate)
     }
@@ -194,7 +194,7 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0072 — the plot renders on a day with nothing in it rather than
+    /// 0073 — the plot renders on a day with nothing in it rather than
     /// vanishing. Every page has to be the same height, and an empty field is
     /// the honest way to say the day was quiet.
     func testHomeQuietDay() throws {
@@ -205,7 +205,7 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0072 — a past day: the greeting gives its line to the day rail, the
+    /// 0073 — a past day: the greeting gives its line to the day rail, the
     /// date line drops to tertiary ink, and the rows lose the word "today".
     func testHomeYesterday() throws {
         try snapshot("home-yesterday", width: 390, height: 700) {
@@ -216,7 +216,7 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0072 — the emptiest page there is: a past day with nothing on it, which
+    /// 0073 — the emptiest page there is: a past day with nothing on it, which
     /// must still be exactly as tall as a busy one.
     func testHomePastEmptyDay() throws {
         try snapshot("home-past-empty", width: 390, height: 700) {
@@ -274,7 +274,7 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     /// A busy day, with one hour past the cap so the overflow dot is in the
-    /// golden (0072).
+    /// golden (0073).
     private static var busyHistogram: [Int] {
         var hourly = Array(repeating: 0, count: 24)
         hourly[7] = 3; hourly[9] = 2; hourly[10] = 4; hourly[11] = 11
@@ -284,7 +284,7 @@ final class ComponentSnapshotTests: XCTestCase {
         return hourly
     }
 
-    /// The same rows on a past day: counts without the word "today" (0072).
+    /// The same rows on a past day: counts without the word "today" (0073).
     private static var pastDayRows: [HomeScroll.Row] {
         [.init(id: homeRows[0].id, name: "Reddit", count: "61"),
          .init(id: homeRows[1].id, name: "Instagram", count: "28"),

@@ -618,7 +618,7 @@ private func snapshot(for day: Date) -> DaySnapshot {
 **The copy helper**, beside the existing `PausePhrase`:
 
 ```swift
-/// How the home names a day (0072). One place, because the headline, the row
+/// How the home names a day (0073). One place, because the headline, the row
 /// detail and the dot plot's VoiceOver summary must never disagree about
 /// which day is on screen.
 enum DayPhrase {
@@ -653,7 +653,7 @@ enum DayPhrase {
 **The strip**, following the `WrappedReviewView` carousel:
 
 ```swift
-/// The day axis (0072). The only part of the home that moves with the date:
+/// The day axis (0073). The only part of the home that moves with the date:
 /// greeting slot, headline, dot plot. Everything below it is the same on
 /// every day and stays put.
 struct DayStrip: View {
@@ -714,7 +714,7 @@ VStack(alignment: .leading, spacing: Tokens.Space.xs) {
 
 ```swift
 /// Where you are in the fourteen days you can swipe, and how much is left in
-/// each direction (0072). A position indicator, NOT a control: at ~25pt pitch
+/// each direction (0073). A position indicator, NOT a control: at ~25pt pitch
 /// these are drawable but not honestly tappable, and the screen already has a
 /// gesture for moving between days. Making a tick tappable later is additive
 /// and changes nothing here; that is also where the day picker will hang.
@@ -744,7 +744,7 @@ belongs beside the other layout tokens so a font change moves it in one place.
 day-aware summary:
 
 ```swift
-/// The plot is always `maxDots` tall, whatever the day holds (0072). Before
+/// The plot is always `maxDots` tall, whatever the day holds (0073). Before
 /// the day axis a short day could simply be a short plot; now every page must
 /// be the same height or the screen breathes as the finger moves. It is also
 /// why `dot` must never vary per day: two pages drawn at different scales
@@ -754,7 +754,7 @@ private var columnHeight: CGFloat { CGFloat(maxDots) * dot + CGFloat(maxDots - 1
 // ...
 .frame(height: columnHeight, alignment: .bottom)
 
-/// A column that ran past the cap says so (0072). The plus is knocked out of
+/// A column that ran past the cap says so (0073). The plus is knocked out of
 /// the dot in the ground colour, so the mark is the same shape, the same size
 /// and on the same grid as every other dot; only the top one is different.
 ///

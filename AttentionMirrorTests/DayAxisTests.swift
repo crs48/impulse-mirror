@@ -1,7 +1,7 @@
 import XCTest
 @testable import AttentionMirror
 
-/// The home's day axis (0072): the day-slicing predicate and the copy that
+/// The home's day axis (0073): the day-slicing predicate and the copy that
 /// names a day. Both are pure functions over an injected `now`, so every
 /// branch is exercised here rather than on a device on the right afternoon.
 @MainActor

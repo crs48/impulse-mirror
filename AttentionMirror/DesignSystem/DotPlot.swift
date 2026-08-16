@@ -12,7 +12,7 @@ import SwiftUI
 /// The plot still never under-counts the day; the accessibility summary
 /// reports the true total and peak.
 ///
-/// **The height is fixed** (0072). It used to grow with the tallest column,
+/// **The height is fixed** (0073). It used to grow with the tallest column,
 /// which was fine while there was only ever one day on screen; the home now
 /// pages between days, and a plot that resized per day would make the whole
 /// screen below it breathe as the finger moves. For the same reason `dot`
@@ -28,7 +28,7 @@ struct DotPlot: View {
     var dot: CGFloat = 7
     /// Columns cap their rendered dots so one runaway hour cannot blow the
     /// layout, and the cap now also sets the plot's height. It stays at 8
-    /// (0072): raising it buys a rarer truncation at the cost of taller empty
+    /// (0073): raising it buys a rarer truncation at the cost of taller empty
     /// space on every ordinary day, and never removes the need to say when a
     /// column ran past it.
     var maxDots = 8
@@ -49,7 +49,7 @@ struct DotPlot: View {
                 dotColumn(countAfter, muted: true)
                     .padding(.leading, gutterGap)
             }
-            // The field, not a floor (0072): every day gets the full height a
+            // The field, not a floor (0073): every day gets the full height a
             // capped column would use, whether or not anything reaches it. The
             // empty air IS the scale, and it is what lets one day be swiped
             // against another without the page resizing.
@@ -89,7 +89,7 @@ struct DotPlot: View {
     /// One column of dots, bottom-aligned on the baseline. Gutter columns
     /// render muted: present, countable, but visibly off the clock.
     ///
-    /// A column that ran past the cap says so (0072): the top dot carries a
+    /// A column that ran past the cap says so (0073): the top dot carries a
     /// plus knocked out in the ground colour, so the mark is the same shape,
     /// the same size and on the same grid as every other dot, and only the top
     /// one is different. It means "more than eight", **not** "eight plus n" —

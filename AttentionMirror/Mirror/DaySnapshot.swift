@@ -1,6 +1,6 @@
 import Foundation
 
-/// One day of the home screen, already aggregated (0072). A value, so a page
+/// One day of the home screen, already aggregated (0073). A value, so a page
 /// can be drawn from it without touching the store, and so the snapshot tests
 /// can build one by hand.
 struct DaySnapshot {
@@ -18,7 +18,7 @@ struct DaySnapshot {
     }
 }
 
-/// Which days the home can swipe between (0072).
+/// Which days the home can swipe between (0073).
 ///
 /// **Fourteen days, and no further** (Ananta): the swipe is for recent context,
 /// not archaeology. The same span the mirror's bars cover, so the two screens

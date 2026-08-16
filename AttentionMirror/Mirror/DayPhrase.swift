@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the app names a day (0072). One place, because the home's headline, the
+/// How the app names a day (0073). One place, because the home's headline, the
 /// dot plot's VoiceOver summary and the per-app row detail all speak about the
 /// same day and must never disagree about which one it is.
 ///

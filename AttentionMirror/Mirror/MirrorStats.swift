@@ -48,7 +48,7 @@ enum MirrorStats {
         return reaches.filter { $0.at >= dayStart }
     }
 
-    /// The reaches that fall on `day`'s calendar date (0072, the home's day
+    /// The reaches that fall on `day`'s calendar date (0073, the home's day
     /// axis). `today(_:)` is this with `day = now` and no upper bound; a past
     /// day needs the half-open range, because "everything after midnight" is
     /// the whole future.
