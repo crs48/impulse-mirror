@@ -1,0 +1,796 @@
+# Swiping Back Through Days On The Home
+
+> **Status:** Exploration. Give the home screen a **day axis**: swipe right to
+> step back one day at a time, swipe left to come forward, with the dot plot,
+> the headline sentence and the per-app counts all following the selected day.
+> The headline stops saying "today" and names the day instead. The date line
+> and the greeting, which only mean anything on today, fade out on a past day
+> **without the page changing height**.
+>
+> Prior art in this repo: [0060 — One Surface: A Design System And Dark
+> Mode](0060_%5B_%5D_ONE_SURFACE_A_DESIGN_SYSTEM_AND_DARK_MODE.md) built the
+> home this document re-cuts, and left "does the greeting stay?" as an open
+> question. [0045](0045_%5B_%5D_REACH_AND_OPEN_AS_FIRST_CLASS_MODELS.md) and
+> [0054](0054_%5B_%5D_DEAD_DATA_PURGE_AND_HONEST_NAMES.md) decided what a day
+> is made of.
+
+## Problem Statement
+
+The home screen is a **today machine**. Every number on it is fetched from one
+predicate (`$0.at >= startOfDay`) and every sentence on it ends in the word
+"today". At midnight the whole screen resets to zero and yesterday becomes
+unreachable: the only surviving record of it is fourteen shaded bars on a
+per-app mirror, two taps away, aggregated to a day total with no hourly shape.
+
+The dot plot is the best thing on the screen. It is the one mark in the app
+where the count is literally countable, and it exists for exactly one day out
+of however many the store holds. Everything needed to draw last Tuesday's plot
+is already on disk (`Reach.at`, forever, with no pruning anywhere in the
+codebase) and the aggregation function that would draw it
+(`MirrorStats.byHour`) is already pure and already tested.
+
+The ask, in the owner's words:
+
+1. Swipe, one day at a time, and see that day's dot diagram.
+2. Instead of *"you reached for your apps 106 times today"*, say *"you reached
+   for your apps 106 times on <the date>"*.
+3. Possibly retire today's date line and "Good evening." on past days, with
+   some animation, and **the content should still take the same amount of
+   space**.
+
+The third point is the one carrying the most design weight, and it is not
+cosmetic. A horizontal pager whose pages are different heights makes the entire
+screen below it breathe in and out as the finger moves. Fixed page height is a
+requirement of the interaction, not a polish item. That constraint then forces
+three decisions that today's code makes implicitly and gets away with only
+because there is one page: what to do with a **quiet day** (today: hide the
+plot entirely), what to do with a **runaway hour** (today: cap at 8 dots but
+let the column set the height), and what to do with the **greeting slot** (today:
+always full).
+
+## Executive Summary
+
+- **Page the day block, not the whole screen.** A `DayStrip` holding the
+  greeting slot, the headline and the dot plot pages horizontally; the "Your
+  mirrors" card, the review row and the paused banner stay put. The per-app
+  row counts change in place with the selected day, animated with
+  `.contentTransition(.numericText())`.
+- **Use the carousel idiom this repo already has.** `ScrollView(.horizontal)`
+  + `.scrollTargetLayout()` + `.scrollTargetBehavior(.paging)` +
+  `scrollPosition(id:)`, exactly as
+  [`WrappedReviewView.carousel`](../../AttentionMirror/Wrapped/WrappedReviewView.swift#L124)
+  does. It is iOS 17 / macOS 14, which is the deployment floor, so it needs no
+  availability fence, and unlike `TabView(.page)` it compiles and works on the
+  Mac target.
+- **Bound the range**: from the day of the earliest `Reach` (one `min(at)`
+  fetch) to today, floored at 90 days. A `LazyHStack` over that range with
+  `.defaultScrollAnchor(.trailing)` starts on today and never builds a page
+  nobody looks at.
+- **Fetch per day, cache by day, prefetch the neighbours.** A
+  `DaySnapshot` value (hourly histogram + counts by target + total) keyed by
+  `startOfDay`, computed by the same `MirrorStats` functions the home already
+  calls. One day of one fetch stays the unit of work.
+- **Copy**: a `DayPhrase` helper alongside the existing `PausePhrase`, turning
+  a day into "today" / "yesterday" / "on Saturday" (inside a week) / "on 15
+  August" (older). One place, unit-tested, so the headline, the dot plot's
+  VoiceOver summary and the row detail cannot disagree about what day it is.
+- **The greeting slot becomes a fixed-height container** that cross-fades to
+  empty on a past day. Same height, no jump, and the blank reads as air at the
+  top of a page rather than as a hole.
+- **The dot plot gets a fixed height and always renders**, including on an
+  empty day, where it is a bare baseline and its hour labels. That is a
+  deliberate change to today's quiet-day home, and it is what makes every page
+  the same size.
+- **Add a way back to today** (a toolbar button that appears only when off
+  today), because twelve swipes back is twelve swipes forward.
+
+## Current State In The Repository
+
+### The home screen is one day wide, by construction
+
+[`TargetsListView.swift:219`](../../AttentionMirror/Targets/TargetsListView.swift#L219):
+
+```swift
+private func refreshToday() {
+    let dayStart = Calendar.current.startOfDay(for: Date())
+    let d = FetchDescriptor<Reach>(predicate: #Predicate { $0.at >= dayStart })
+    todayReaches = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
+}
+```
+
+Everything downstream reads that array:
+
+| Element | Source | Day-scoped? |
+|---|---|---|
+| Date line | `HomeScroll.date` (defaults `.now`) | Yes |
+| Greeting | `TargetsListView.greeting` (hour of `Date()`) | Yes, and time-of-day scoped |
+| Headline | `todayHeadline` (`appReaches.count`, ends "today") | Yes |
+| Dot plot | `MirrorStats.byHour(appReaches)`, `nil` hides it | Yes |
+| Row detail "14 today" | `countsByTarget` | Yes |
+| Paused banner | `PauseState.shared.until` | No |
+| Weekly review row / invite | `ReviewStore.latest`, `EntitlementState` | No |
+
+The split in that last column *is* the page boundary. The first five move with
+the day; the last two do not.
+
+Note also the deliberate `@State private var todayReaches` with a manual
+`FetchDescriptor` rather than an `@Query` — the comment at
+[line 53](../../AttentionMirror/Targets/TargetsListView.swift#L53) records
+why (a same-model `@Query` in this parent and in the pushed `MirrorView` hangs
+the app). Whatever this work does, it must stay a manual fetch.
+
+### `HomeScroll` is already a pure view, which is most of the battle
+
+[`TargetsListView.swift:311`](../../AttentionMirror/Targets/TargetsListView.swift#L311)
+`HomeScroll` takes plain data and closures precisely so the snapshot tests can
+render it without SwiftData. It already has an injectable `date` (so goldens
+survive the calendar). The new day-scoped inputs go in the same way, and the
+six existing home goldens in
+[`ComponentSnapshotTests.swift:147`](../../AttentionMirrorTests/ComponentSnapshotTests.swift#L147)
+extend to cover the new states for free.
+
+### The aggregation layer needs one new function, and it is three lines
+
+[`MirrorStats.swift`](../../AttentionMirror/Mirror/MirrorStats.swift) has
+`today(_:now:calendar:)` which filters `>= startOfDay`. A day in the past needs
+a half-open range instead:
+
+```swift
+static func onDay(_ reaches: [Reach], _ day: Date, calendar: Calendar = .current) -> [Reach]
+```
+
+`byHour`, `countByTarget` and the counting rule (`reaches`, which drops
+`manual` surfaces) are already day-agnostic and need nothing.
+
+### The dot plot is one word away from being day-agnostic
+
+[`DotPlot.swift:117`](../../AttentionMirror/DesignSystem/DotPlot.swift#L117):
+
+```swift
+static func summary(_ hourly: [Int]) -> String {
+    ...
+    return "Reached \(times) today, most between ..."
+}
+```
+
+The word "today" is baked into the accessibility label, and
+[`DesignSystemTests`](../../AttentionMirrorTests/DesignSystemTests.swift#L26)
+pins it in three assertions. The plot's *height* is the other thing that has to
+change: today it is `minHeight: dot * 4 + 5 * 3` bottom-aligned, so a day with
+one dot is 43pt tall and a day with a capped column is 91pt tall. Across pages
+that is a 48pt breathing screen.
+
+### The paging idiom is already in the codebase
+
+[`WrappedReviewView.swift:124`](../../AttentionMirror/Wrapped/WrappedReviewView.swift#L124)
+is a working, shipped paged carousel:
+
+```swift
+ScrollView(.horizontal) {
+    LazyHStack(spacing: 12) {
+        ForEach(cards) { card in
+            WrappedCardFace(card: card)
+                .containerRelativeFrame(.horizontal)
+                .scrollTransition { content, phase in ... }
+        }
+    }
+    .scrollTargetLayout()
+}
+.scrollTargetBehavior(.paging)
+.scrollPosition(id: $currentCardId)
+```
+
+It also carries the accessibility precedent worth copying: at accessibility
+type sizes it abandons the carousel entirely and renders
+[`accessibleList`](../../AttentionMirror/Wrapped/WrappedReviewView.swift#L174)
+instead. A fixed-height pager and a user who has asked for 60pt text are
+irreconcilable, and this app has already decided which one loses.
+
+### Constraints from CLAUDE.md that bear on this
+
+- **No schema change.** This is a read-side feature over `Reach.at`. No new
+  `VersionedSchema`, no migration stage, no CloudKit consequence.
+- **No new per-device latch.** Nothing here persists "which day you were
+  looking at" beyond the session, so the sync-readiness rule is untouched.
+- **The Mac target compiles all of `AttentionMirror/`**, and
+  [`MacApp.swift:17`](../../AttentionMirrorMac/MacApp.swift#L17) hosts
+  `TargetsListView` directly. Anything iOS-only here needs a `PlatformCompat`
+  shim, which is why `TabView(.page)` is out.
+
+## External Research
+
+**Screen Time is the reference implementation of this exact gesture.** Apple's
+own daily activity summary is navigated by swiping left and right on the chart
+to see previous days and weeks, with the chart itself as the paging surface
+rather than a separate control ([Apple
+Support](https://support.apple.com/guide/iphone/get-started-with-screen-time-iphbfa595995/ios)).
+Swift Charts formalised the same behaviour for third parties with
+`chartScrollTargetBehavior(.valueAligned(matching:majorAlignment:))`, whose
+whole purpose is that a swipe lands on a day or month boundary rather than
+wherever momentum stops ([WWDC23
+10037](https://developer.apple.com/videos/play/wwdc2023/10037/)). We are not
+using Swift Charts for the dot plot, but the alignment principle is the same:
+a day pager must snap, never free-scroll.
+
+**Paging: three approaches, and the tradeoff is bounded vs unbounded.**
+
+- iOS 17's `ScrollView` paging (`scrollTargetLayout` +
+  `scrollTargetBehavior(.paging)`) is now the sanctioned route and snaps to a
+  child view or to the page ([DevTechie on iOS 17 paging
+  support](https://medium.com/devtechie/paging-support-in-scrollview-using-swiftui-5-ios-17-9b698fc6baab)).
+  Its limitation, documented at length by Fatbobman, is that the paging gesture
+  itself is not customisable ([Mastering SwiftUI Scrolling: Implementing
+  Custom Paging](https://fatbobman.com/en/posts/mastering-swiftui-scrolling-implementing-custom-paging/)).
+  We do not need to customise it.
+- The three-page recycler: a `TabView` that keeps only previous / current /
+  next and resets its index after each transition, giving genuinely unbounded
+  paging with constant memory ([beader's Infinite Scrollable
+  TabView](https://gist.github.com/beader/e1312aa5b88af30407bde407235fbe67),
+  [SwiftUI-InfiniteTabView](https://github.com/alchyo/SwiftUI-InfiniteTabView)).
+  This is what calendar apps do because a calendar has no first day.
+- Generic infinite scroll libraries built on the same recursion
+  ([InfiniteScrollViews](https://github.com/b5i/InfiniteScrollViews),
+  [DozyCalendar](https://github.com/DozyCode/DozyCalendar), and Fatbobman's
+  [four-direction
+  pager](https://fatbobman.com/en/posts/developing-an-infinite-four-direction-scrollable-pager-with-swiftui/)).
+
+The deciding fact for us: **our day axis has a first day** (the earliest reach)
+and a last day (today). It is bounded, so the recycler's complexity buys
+nothing.
+
+**Animating the numbers.** `.contentTransition(.numericText())` is the
+one-line way to make a changing count roll rather than cross-fade; it needs the
+change wrapped in `withAnimation`, and although the API exists on iOS 16 it
+only actually animates from iOS 17 ([Sarunw, *Animating number changes in
+SwiftUI*](https://sarunw.com/posts/animating-number-changes-in-swiftui/);
+[onmyway133](https://onmyway133.com/posts/how-to-animate-number-change-from-ios-17/);
+[Create with Swift](https://www.createwithswift.com/animating-numeric-text-in-swiftui-with-the-content-transition-modifier/)).
+Our floor is iOS 17, so this is free.
+
+**VoiceOver and paged content.** A paging scroll is invisible to VoiceOver's
+own navigation unless it is told. Two mechanisms apply: `accessibilityScrollAction`,
+which VoiceOver calls when it finishes reading a page marked with the
+`isSummaryElement`/paged treatment, and `accessibilityAdjustableAction`, which
+collapses a carousel into one element navigated with swipe up / swipe down
+([Swift with Majid on accessibility
+actions](https://swiftwithmajid.com/2021/04/15/accessibility-actions-in-swiftui/);
+[Create with
+Swift](https://www.createwithswift.com/accessibility-actions/); the BBC's
+write-up of the same problem in
+[carousels](https://medium.com/bbc-product-technology/adding-voiceover-to-carousel-components-3c5e2607fe84)).
+The BBC's caution is worth heeding: an adjustable element *overrides* custom
+actions, so we should not make the day block adjustable if we also want
+per-element actions inside it. Named custom actions ("Previous day", "Next
+day") on the strip are the lower-risk choice.
+
+## Key Findings
+
+1. **The data is already there and already cheap.** No pruning exists in the
+   codebase, so the store holds every reach ever recorded. One day is one
+   bounded fetch of tens of rows.
+2. **The page boundary is legible in the current code.** Five elements are
+   day-scoped, two are not, and they are already separated in `HomeScroll`'s
+   body by a `SectionLabel`.
+3. **"Same amount of space" is not a polish request, it is the load-bearing
+   constraint.** It forces the plot to have a fixed height and to render on
+   empty days, and it forces the greeting slot to reserve its height.
+4. **The word "today" appears in four places** that must all move together:
+   the headline, the row detail, the dot plot's VoiceOver summary, and the
+   quiet-day copy. That is a copy helper, not four edits.
+5. **The greeting is time-of-day scoped, not just day scoped.** "Good evening."
+   on a day that ended nine hours ago is not merely redundant, it is wrong.
+   Fading it is the correct behaviour, not a stylistic preference.
+6. **This is the natural moment to answer 0060's open question** about whether
+   the greeting stays at all. It survives here, but only on today.
+7. **Nothing about this touches privacy.** The home screen is not behind
+   `AppLock` (the mirror, journal, review and export are), and showing more
+   days of the same on-device data does not change that. Worth stating
+   explicitly so nobody has to re-derive it.
+
+## Options And Tradeoffs
+
+### A. What pages?
+
+```mermaid
+flowchart TB
+    subgraph A1["A1 — page the day block only (recommended)"]
+        direction TB
+        a1b["banner (fixed)"] --> a1s["⟨ DayStrip: greeting slot · headline · dot plot ⟩"]
+        a1s --> a1c["Your mirrors card (fixed frame, counts animate)"]
+        a1c --> a1r["review row (fixed)"]
+    end
+    subgraph A2["A2 — page the whole scroll"]
+        direction TB
+        a2["⟨ entire HomeScroll per day ⟩"]
+    end
+    subgraph A3["A3 — no pager: prev/next buttons"]
+        direction TB
+        a3["date row with ◀ ▶ · everything else in place"]
+    end
+```
+
+| | Pros | Cons |
+|---|---|---|
+| **A1 day block** | Small surface; rows keep their `NavigationLink`s outside a paging scroll; only the day-scoped part moves, which is honest | Row counts change without moving, so the link between swipe and counts is subtler |
+| **A2 whole scroll** | Everything visibly belongs to the day | Vertical scroll position resets per page; `NavigationLink`s nested in a paging scroll; the review row and paused banner would appear to be day-scoped, which they are not |
+| **A3 buttons** | Trivially accessible; no gesture conflicts | Not what was asked; a button row is chrome on a screen that has been fighting to lose chrome (0067 moved the pause off this header for exactly this reason) |
+
+**A1.** A3's stepper survives as the accessibility-size fallback, which is the
+`WrappedReviewView` precedent.
+
+### B. Pager mechanism
+
+| Option | Verdict |
+|---|---|
+| `ScrollView` + `.scrollTargetBehavior(.paging)` + `scrollPosition(id:)` | **Recommended.** Already the house idiom; iOS 17 / macOS 14; trackpad swipe works on Mac for free |
+| `TabView(.page)` | Rejected. `PageTabViewStyle` is iOS-only, and the Mac target compiles this file |
+| Three-page recycler / infinite libraries | Rejected. Buys unbounded history we do not have and cannot show |
+| Custom `DragGesture` | Rejected. `QuickReflectionView` and `GuidedDrawer` already own custom drags; a third hand-rolled pager is a maintenance tax for no gain |
+
+### C. The greeting slot on a past day
+
+```mermaid
+stateDiagram-v2
+    [*] --> Today
+    Today --> Past : swipe right
+    Past --> Today : swipe left / "Today" button
+    Past --> Past : swipe right (older)
+
+    state Today {
+        [*] --> T1
+        T1 : date line "Tuesday, 21 July"
+        T1 --> T2
+        T2 : greeting "Good evening."
+    }
+    state Past {
+        [*] --> P1
+        P1 : (empty, height reserved)
+    }
+```
+
+- **C1 — both fade, height reserved (recommended).** Literally the ask. The
+  headline carries the date, so nothing is lost. Risk: a blank band at the top
+  of a past day.
+- **C2 — date line stays, only the greeting fades.** No blank band, smaller
+  diff, and the day identity is stated twice on a past day (line and headline),
+  which is redundant rather than wrong.
+- **C3 — the slot becomes a day label on past days** ("Saturday" in
+  `amDisplay` where the greeting was). No blank, no wasted space, but it
+  re-introduces the redundancy of C2 in the loudest type on the screen.
+
+Go with **C1** and treat the blank band as a device-test question. C2 is a
+one-line retreat if the band reads as a hole rather than as air. Note that
+whichever wins, the container is the same fixed-height `ZStack` with a
+cross-fade; only what is inside it changes.
+
+### D. Copy for a past day
+
+| Distance | Headline | Notes |
+|---|---|---|
+| Today | "You reached for your apps 106 times today" | Unchanged |
+| Yesterday | "You reached for your apps 106 times yesterday" | Relative reads better than "on Sunday" for D-1 |
+| Within 7 days | "You reached for your apps 106 times on Saturday" | Weekday alone is unambiguous inside a week |
+| Older | "You reached for your apps 106 times on 15 August" | Locale-formatted; add the year outside the current year |
+| Zero, today | "You haven't reached for your apps today" | Unchanged |
+| Zero, past | "You didn't reach for your apps on Saturday" | Past tense, so the sentence is not a claim about the future |
+
+Row detail: **"14 today" on today, bare "14" on a past day.** "14 that day" is
+clumsy and "14 on Saturday" repeats the header on every row. The day context is
+established one element above; the number does not need to restate it.
+
+(House rule check: none of these strings contain an em dash.)
+
+### E. How far back?
+
+| Option | Verdict |
+|---|---|
+| Earliest reach → today, floored at 90 days | **Recommended.** One `min(at)` fetch at load; a `LazyHStack` over ≤90 ids; no page exists for a day the app never saw |
+| Unbounded | Rejected. Pages of nothing, forever, with no signal that the history ended |
+| Fixed 14 days (matching the mirror's bars) | Tempting for consistency, but arbitrarily amputates real history the store holds |
+
+The floor is a v1 bound, not a principle. Note it as an open question: a user a
+year in will want more than 90 days, and lifting it is one constant plus a
+check that the `LazyHStack` still starts instantly at the trailing anchor.
+
+## Recommendation
+
+Build **A1 + B(ScrollView paging) + C1 + D + E**, in four commits:
+
+```mermaid
+flowchart LR
+    S1["1 · Data<br/>MirrorStats.onDay<br/>DaySnapshot + cache<br/>DayPhrase + tests"]
+    S2["2 · Fixed geometry<br/>DotPlot fixed height<br/>renders when empty<br/>day-aware summary"]
+    S3["3 · The strip<br/>DayStrip pager<br/>greeting slot cross-fade<br/>Today button"]
+    S4["4 · Wiring<br/>TargetsListView state<br/>row counts animate<br/>goldens re-recorded"]
+    S1 --> S2 --> S3 --> S4
+```
+
+Each commit is independently shippable: after 1 nothing looks different, after
+2 the quiet-day home changes (one golden), after 3 the gesture works, after 4
+the rows follow.
+
+### The data flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant DS as DayStrip
+    participant TL as TargetsListView
+    participant C as DayCache
+    participant DB as SwiftData
+
+    U->>DS: swipe right
+    DS->>TL: selectedDay = day - 1
+    TL->>C: snapshot(for: day - 1)
+    alt cached
+        C-->>TL: DaySnapshot (hit)
+    else miss
+        C->>DB: fetch Reach where at in [day-1, day)
+        DB-->>C: [Reach]
+        C->>C: MirrorStats.reaches → byHour + countByTarget
+        C-->>TL: DaySnapshot
+    end
+    TL->>C: prefetch(day - 2)
+    TL-->>DS: headline, hourly, isToday
+    TL-->>TL: withAnimation { row counts }
+```
+
+The prefetch of the *next* day back is what keeps the swipe from showing an
+empty plot for a frame. Because a page is bounded by `containerRelativeFrame`,
+only the current page and its immediate neighbours are ever built, so
+prefetching one day in the direction of travel is sufficient.
+
+### State that has to be handled
+
+| Event | Behaviour |
+|---|---|
+| App foregrounds | Invalidate the cache entry for today; if the calendar day rolled over while backgrounded and the user was on "today", move `selectedDay` to the new today |
+| A reflection is dismissed (a reach was just logged) | Invalidate today's entry only. **Do not** move `selectedDay`: a user reading last Tuesday must not be yanked forward |
+| Return from a pushed mirror (`path.count` changes) | Same as above |
+| Pause armed / resumed | Nothing. Not day-scoped |
+| Accessibility type size ≥ accessibility1 | Render the stepper fallback instead of the pager |
+
+### Example Code
+
+**`MirrorStats` gains one function** (the rest of the file is already
+day-agnostic):
+
+```swift
+/// The reaches that fall on `day`'s calendar date. `today(_:)` is this with
+/// `day = now` and no upper bound; a past day needs the half-open range,
+/// because "everything after midnight" is the whole future.
+@MainActor
+static func onDay(_ reaches: [Reach], _ day: Date,
+                  calendar: Calendar = .current) -> [Reach] {
+    let start = calendar.startOfDay(for: day)
+    guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+    return reaches.filter { $0.at >= start && $0.at < end }
+}
+```
+
+**The snapshot and its cache**, owned by `TargetsListView` (still a manual
+fetch, never an `@Query` — see the nested-query note at
+[`TargetsListView.swift:53`](../../AttentionMirror/Targets/TargetsListView.swift#L53)):
+
+```swift
+/// One day of the home screen, already aggregated. A value, so a page can be
+/// rendered from it without touching the store and the snapshot tests can
+/// build one by hand.
+struct DaySnapshot {
+    let day: Date            // startOfDay
+    let hourly: [Int]        // 24 buckets
+    let countsByTarget: [UUID: Int]
+    var total: Int { hourly.reduce(0, +) }
+}
+
+private func snapshot(for day: Date) -> DaySnapshot {
+    let start = Calendar.current.startOfDay(for: day)
+    if let hit = days[start] { return hit }
+    guard let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else {
+        return DaySnapshot(day: start, hourly: Array(repeating: 0, count: 24), countsByTarget: [:])
+    }
+    let d = FetchDescriptor<Reach>(predicate: #Predicate { $0.at >= start && $0.at < end })
+    let counted = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
+    let tracked = Set(targets.map(\.id))
+    let app = counted.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+    let snap = DaySnapshot(day: start,
+                           hourly: MirrorStats.byHour(app),
+                           countsByTarget: MirrorStats.countByTarget(app))
+    days[start] = snap
+    return snap
+}
+```
+
+**The copy helper**, beside the existing `PausePhrase`:
+
+```swift
+/// How the home names a day (0072). One place, because the headline, the row
+/// detail and the dot plot's VoiceOver summary must never disagree about
+/// which day is on screen.
+enum DayPhrase {
+    /// "today" · "yesterday" · "on Saturday" · "on 15 August"
+    static func when(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let d = calendar.startOfDay(for: day), t = calendar.startOfDay(for: now)
+        let back = calendar.dateComponents([.day], from: d, to: t).day ?? 0
+        switch back {
+        case 0:      return "today"
+        case 1:      return "yesterday"
+        case 2...6:  return "on \(d.formatted(.dateTime.weekday(.wide)))"
+        default:
+            let sameYear = calendar.component(.year, from: d) == calendar.component(.year, from: t)
+            return sameYear ? "on \(d.formatted(.dateTime.month(.wide).day()))"
+                            : "on \(d.formatted(.dateTime.month(.wide).day().year()))"
+        }
+    }
+
+    /// The home's opening sentence for a day.
+    static func headline(count: Int, day: Date, now: Date = .now) -> String {
+        let when = when(day, now: now)
+        guard count > 0 else {
+            return when == "today" ? "You haven't reached for your apps today"
+                                   : "You didn't reach for your apps \(when)"
+        }
+        let times = count == 1 ? "once" : "\(count) times"
+        return "You reached for your apps \(times) \(when)"
+    }
+}
+```
+
+**The strip**, following the `WrappedReviewView` carousel:
+
+```swift
+/// The day axis (0072). The only part of the home that moves with the date:
+/// greeting slot, headline, dot plot. Everything below it is the same on
+/// every day and stays put.
+struct DayStrip: View {
+    let days: [Date]                       // oldest → today, startOfDay
+    @Binding var selected: Date?           // scrollPosition id
+    let page: (Date) -> DayPage            // built by the owner from its cache
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    DayPageView(page: page(day))
+                        .containerRelativeFrame(.horizontal)
+                        .id(day)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $selected)
+        .scrollIndicators(.hidden)
+        .defaultScrollAnchor(.trailing)     // opens on today, builds nothing behind it
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Previous day") { step(-1) }
+        .accessibilityAction(named: "Next day") { step(1) }
+    }
+}
+```
+
+**The greeting slot**, which is the whole "same amount of space" answer:
+
+```swift
+// The slot is always this tall. On today it holds the date line and the
+// greeting; on any other day it holds nothing, and holds it at the same
+// height, so the headline below does not walk up the screen mid-swipe.
+ZStack(alignment: .topLeading) {
+    if isToday {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text(day, format: .dateTime.weekday(.wide).month(.wide).day())
+                .font(.amLabel)
+                .foregroundStyle(Tokens.textSecondary)
+            Text(greeting)
+                .font(.amDisplay)
+                .foregroundStyle(Tokens.textPrimary)
+        }
+        .transition(.opacity)
+    }
+}
+.frame(height: Tokens.greetingSlotHeight, alignment: .topLeading)
+.frame(maxWidth: .infinity, alignment: .leading)
+.animation(.easeInOut(duration: 0.18), value: isToday)
+```
+
+`Tokens.greetingSlotHeight` is a measured constant rather than a magic number:
+it is what `amLabel + xs + amDisplay` occupies at the default type size, and
+it belongs beside the other layout tokens so a font change moves it in one
+place.
+
+**The dot plot's two changes.** Fixed height, and a day-aware summary:
+
+```swift
+/// The plot is always `maxDots` tall, whatever the day holds (0072). Before
+/// the day axis a short day could simply be a short plot; now every page must
+/// be the same height or the screen breathes as the finger moves.
+private var columnHeight: CGFloat { CGFloat(maxDots) * dot + CGFloat(maxDots - 1) * 5 }
+
+// ...
+.frame(height: columnHeight, alignment: .bottom)
+
+/// `when` comes from `DayPhrase.when`, so the plot cannot claim "today" on a
+/// page showing last Tuesday.
+static func summary(_ hourly: [Int], when: String = "today") -> String {
+    let total = hourly.reduce(0, +)
+    guard total > 0, let peak = hourly.indices.max(by: { hourly[$0] < hourly[$1] }),
+          hourly[peak] > 0 else { return "No reaches \(when)." }
+    let times = total == 1 ? "once" : "\(total) times"
+    return "Reached \(times) \(when), most between \(hourLabel(peak)) and \(hourLabel((peak + 1) % 24))."
+}
+```
+
+Note the empty-day path now renders (a bare baseline and its hour labels)
+rather than being hidden by `hourly == nil` at the call site. `HomeScroll`'s
+`hourly: [Int]?` becomes a non-optional `[Int]`.
+
+**The row counts animate in place:**
+
+```swift
+AppRow(name: row.name, detail: row.detail)
+    .contentTransition(.numericText())
+// and, in the owner, on the day change:
+withAnimation(.easeInOut(duration: 0.18)) { selectedDay = newDay }
+```
+
+**The way back to today**, in the toolbar beside the gear and the pause:
+
+```swift
+// Only when off today: twelve swipes back should not cost twelve swipes
+// forward. Absent on today, so the bar stays two controls wide in the
+// state the user is in almost always.
+if !isToday {
+    ToolbarItem(placement: .compatTopBarTrailing) {
+        Button("Today") { withAnimation { selectedDay = Calendar.current.startOfDay(for: .now) } }
+    }
+}
+```
+
+## Risks And Open Questions
+
+- **The blank greeting band.** C1 reserves ~60pt of nothing at the top of every
+  past day. It is what was asked for and it is the only option with no
+  redundancy, but it is a device-test call. C2 (keep the date line) is the
+  retreat.
+- **Fixed plot height makes a quiet day look emptier.** Today a one-dot day is
+  a compact 43pt plot; after this it is one dot at the bottom of a 91pt field.
+  That is more honest (the field is the scale) and it is required by paging,
+  but it changes the feel of the most common screen in the app.
+- **`defaultScrollAnchor(.trailing)` plus `LazyHStack` plus `scrollPosition`**
+  is a combination with a history of first-frame jumps. Mitigation: keep the
+  range small (90 days), and if it misbehaves, fall back to setting
+  `selected = today` in `.onAppear` and accepting one settle frame.
+- **Dynamic Type.** Fixed-height pages and accessibility text sizes cannot both
+  win. The plan is the `WrappedReviewView` precedent (a non-paged fallback with
+  explicit previous/next buttons), which means a second layout to keep working.
+- **VoiceOver.** Named actions are proposed over `accessibilityAdjustableAction`
+  because adjustable elements swallow custom actions. Needs a real VoiceOver
+  pass on device, not a code review.
+- **Rotation and iPad.** `containerRelativeFrame(.horizontal)` handles the
+  width, but a rotation mid-swipe with a `scrollPosition` binding is worth one
+  manual check.
+- **The Mac.** Two-finger trackpad swipe drives a paging `ScrollView`, but it
+  is unverified here. Left/right arrow keys as a `keyboardShortcut` would be
+  the Mac-native affordance; out of scope unless the trackpad swipe disappoints.
+- **How far back should it really go?** 90 days is a guess. A user a year in
+  may reasonably expect a year. Open.
+- **Does the mirror screen get the same axis?** `MirrorView` has its own
+  "today" dot plot with the same problem, and the same `DayPhrase` and
+  `DaySnapshot` would serve it. Deliberately out of scope here; worth doing
+  next if the home lands well.
+- **Is a day the right unit at all?** The weekly review already owns the week.
+  This document assumes days, because that is what was asked and what the dot
+  plot draws, but a week-level pager is the obvious neighbouring idea and the
+  two would compete for the same gesture.
+
+## Implementation Checklist
+
+**1 — Data and copy (no visible change)**
+
+- [ ] Add `MirrorStats.onDay(_:_:calendar:)` with a half-open day range
+- [ ] Unit-test `onDay` across a midnight boundary and a DST day
+- [ ] Add `DayPhrase` (`when`, `headline`) beside `PausePhrase`
+- [ ] Unit-test `DayPhrase`: today / yesterday / in-week / older / cross-year /
+      zero-count today / zero-count past / "once" singular
+- [ ] Add `DaySnapshot` and the `[Date: DaySnapshot]` cache to
+      `TargetsListView`, replacing `todayReaches`
+- [ ] Add the earliest-reach fetch (`min(at)`, `fetchLimit = 1`, sorted
+      ascending) and derive the day range, floored at 90 days
+- [ ] Keep every fetch a manual `FetchDescriptor` (no `@Query` for `Reach`)
+
+**2 — Fixed geometry**
+
+- [ ] Give `DotPlot` a fixed column height derived from `maxDots`
+- [ ] Render `DotPlot` on an empty day (baseline plus labels), and change
+      `HomeScroll.hourly` from `[Int]?` to `[Int]`
+- [ ] Add the `when:` parameter to `DotPlot.summary` and update the three
+      `DesignSystemTests` assertions
+- [ ] Add `Tokens.greetingSlotHeight`
+
+**3 — The strip**
+
+- [ ] Build `DayStrip` (paging `ScrollView`, `LazyHStack`, `scrollTargetLayout`,
+      `scrollPosition(id:)`, `defaultScrollAnchor(.trailing)`)
+- [ ] Build the day page: greeting slot (fixed height, cross-fade on `isToday`),
+      `StatHeadline`, `DotPlot`
+- [ ] Add named accessibility actions "Previous day" / "Next day"
+- [ ] Add the accessibility-type-size fallback (stepper, no pager), following
+      `WrappedReviewView.accessibleList`
+- [ ] Add the "Today" toolbar button, shown only when off today
+
+**4 — Wiring**
+
+- [ ] `TargetsListView`: `selectedDay` state, snapshot lookup, neighbour
+      prefetch in the direction of travel
+- [ ] Row detail becomes "14 today" on today and "14" on a past day
+- [ ] `.contentTransition(.numericText())` on the row detail and the headline,
+      with the day change inside `withAnimation`
+- [ ] Foreground handling: invalidate today's snapshot, and follow a
+      midnight rollover only when the user is sitting on today
+- [ ] Reflection-dismissed and `path.count` handlers invalidate today's
+      snapshot without moving `selectedDay`
+- [ ] Verify the Mac target builds and that trackpad swipe pages the strip
+
+**5 — Tests and goldens**
+
+- [ ] New snapshot cases: `home-yesterday`, `home-past-empty`,
+      `home-past-with-review` (the review row must stay put on a past page)
+- [ ] Re-record the six existing home goldens (the quiet-day one changes for
+      certain; the plot height changes the rest) on the iOS 26 simulator
+- [ ] A test that a `manual`-surface reach on a past day is still excluded
+      (the `MirrorStats.reaches` rule must survive the new path)
+
+## Validation Checklist
+
+- [ ] Swiping right from today shows yesterday's dot plot, and the plot matches
+      the day's real reaches (cross-check one day against that app's mirror bars)
+- [ ] The headline names the day: "today", "yesterday", "on Saturday", "on 15
+      August", in that order as you keep swiping
+- [ ] Nothing below the strip moves vertically at any point during a swipe,
+      including between a 40-reach day and a zero-reach day
+- [ ] The date line and greeting fade out on the first swipe back and fade in
+      on the return to today, with no layout shift either way
+- [ ] Per-app row counts change with the day and roll rather than pop
+- [ ] The pager stops at the day of the first ever reach and does not page into
+      empty prehistory
+- [ ] The "Today" button appears only off today and returns in one tap
+- [ ] Midnight rollover: leave the app open on today past midnight, foreground
+      it, and confirm the screen is the new today rather than a stale one
+- [ ] Log a reach while parked on a past day and confirm the view does not jump
+      forward, and that returning to today shows the new reach
+- [ ] VoiceOver: the day block announces the day, and "Previous day" / "Next
+      day" actions work without the paging gesture
+- [ ] Accessibility text size: the stepper fallback appears and steps days
+- [ ] Mac: two-finger trackpad swipe pages the strip; the layout does not
+      breathe
+- [ ] Full suite green in the main checkout (worktrees fall back to ship
+      signing and fail the keychain tests)
+- [ ] Device test before merge
+
+## References
+
+**In this repository**
+
+- [`AttentionMirror/Targets/TargetsListView.swift`](../../AttentionMirror/Targets/TargetsListView.swift) — the home and `HomeScroll`
+- [`AttentionMirror/Mirror/MirrorStats.swift`](../../AttentionMirror/Mirror/MirrorStats.swift) — the aggregation layer and the counting rule
+- [`AttentionMirror/DesignSystem/DotPlot.swift`](../../AttentionMirror/DesignSystem/DotPlot.swift) — the mark this feature is for
+- [`AttentionMirror/Wrapped/WrappedReviewView.swift`](../../AttentionMirror/Wrapped/WrappedReviewView.swift) — the paging idiom and the accessibility-size fallback
+- [`AttentionMirror/Core/InterceptionPause.swift`](../../AttentionMirror/Core/InterceptionPause.swift) — `PausePhrase`, the copy-helper precedent
+- [`AttentionMirrorTests/ComponentSnapshotTests.swift`](../../AttentionMirrorTests/ComponentSnapshotTests.swift) — the home goldens
+- [0060 — One Surface: A Design System And Dark Mode](0060_%5B_%5D_ONE_SURFACE_A_DESIGN_SYSTEM_AND_DARK_MODE.md)
+- [0067 — Per-App Pause](0067_%5B_%5D_PER_APP_PAUSE.md) — why the home header lost its inline control
+
+**External**
+
+- [Get started with Screen Time on iPhone](https://support.apple.com/guide/iphone/get-started-with-screen-time-iphbfa595995/ios) — the reference gesture
+- [WWDC23: Explore pie charts and interactivity in Swift Charts](https://developer.apple.com/videos/play/wwdc2023/10037/) — value-aligned paging
+- [Paging support in ScrollView using SwiftUI 5 / iOS 17](https://medium.com/devtechie/paging-support-in-scrollview-using-swiftui-5-ios-17-9b698fc6baab)
+- [Fatbobman — Mastering SwiftUI Scrolling: Implementing Custom Paging](https://fatbobman.com/en/posts/mastering-swiftui-scrolling-implementing-custom-paging/)
+- [Fatbobman — Developing an Infinite Four-Direction Scrollable Pager](https://fatbobman.com/en/posts/developing-an-infinite-four-direction-scrollable-pager-with-swiftui/)
+- [beader — Infinite Scrollable TabView](https://gist.github.com/beader/e1312aa5b88af30407bde407235fbe67)
+- [InfiniteScrollViews](https://github.com/b5i/InfiniteScrollViews) · [DozyCalendar](https://github.com/DozyCode/DozyCalendar) · [SwiftUI-InfiniteTabView](https://github.com/alchyo/SwiftUI-InfiniteTabView)
+- [Sarunw — Animating number changes in SwiftUI](https://sarunw.com/posts/animating-number-changes-in-swiftui/)
+- [Create with Swift — Animating numeric text with contentTransition](https://www.createwithswift.com/animating-numeric-text-in-swiftui-with-the-content-transition-modifier/)
+- [Swift with Majid — Accessibility actions in SwiftUI](https://swiftwithmajid.com/2021/04/15/accessibility-actions-in-swiftui/)
+- [Create with Swift — Accessibility actions](https://www.createwithswift.com/accessibility-actions/)
+- [BBC Product & Technology — Adding VoiceOver to carousel components](https://medium.com/bbc-product-technology/adding-voiceover-to-carousel-components-3c5e2607fe84)
