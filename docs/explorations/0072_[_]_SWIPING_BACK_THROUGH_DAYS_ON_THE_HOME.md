@@ -62,10 +62,11 @@ always full).
   does. It is iOS 17 / macOS 14, which is the deployment floor, so it needs no
   availability fence, and unlike `TabView(.page)` it compiles and works on the
   Mac target.
-- **Bound the range**: from the day of the earliest `Reach` (one `min(at)`
-  fetch) to today, floored at 90 days. A `LazyHStack` over that range with
-  `.defaultScrollAnchor(.trailing)` starts on today and never builds a page
-  nobody looks at.
+- **Bound the range at 14 days** (Ananta), floored further at the day of the
+  earliest `Reach` so no page exists for a day the app never saw. Reaching a
+  day older than that is a **day picker**, designed later; the swipe is for
+  recent context, not archaeology. At most 14 pages, so the `LazyHStack` and
+  `.defaultScrollAnchor(.trailing)` are trivially cheap.
 - **Fetch per day, cache by day, prefetch the neighbours.** A
   `DaySnapshot` value (hourly histogram + counts by target + total) keyed by
   `startOfDay`, computed by the same `MirrorStats` functions the home already
@@ -384,13 +385,16 @@ established one element above; the number does not need to restate it.
 
 | Option | Verdict |
 |---|---|
-| Earliest reach → today, floored at 90 days | **Recommended.** One `min(at)` fetch at load; a `LazyHStack` over ≤90 ids; no page exists for a day the app never saw |
+| **14 days back, floored at the earliest reach** | **Decided (Ananta).** Same span as the mirror's bars; at most 14 pages, so the `LazyHStack` is trivial and the trailing anchor cannot misbehave. Beyond 14 days is a day-picker flow, designed later |
+| Earliest reach → today, floored at 90 | Rejected. A 90-swipe corridor is not a way to reach a day three months ago; that is a picker's job |
 | Unbounded | Rejected. Pages of nothing, forever, with no signal that the history ended |
-| Fixed 14 days (matching the mirror's bars) | Tempting for consistency, but arbitrarily amputates real history the store holds |
 
-The floor is a v1 bound, not a principle. Note it as an open question: a user a
-year in will want more than 90 days, and lifting it is one constant plus a
-check that the `LazyHStack` still starts instantly at the trailing anchor.
+**The swipe is for recent context, not for archaeology.** Past 14 days the
+gesture stops, and the answer to "show me a day in June" is a picker, not more
+swiping. Two consequences: nothing needs to signal "history continues past
+here" beyond the pager simply not moving, and the eventual picker sets the
+selected day through the same `selectedDay` state this work introduces, so it
+is additive.
 
 ## Recommendation
 
@@ -657,8 +661,8 @@ if !isToday {
   That is more honest (the field is the scale) and it is required by paging,
   but it changes the feel of the most common screen in the app.
 - **`defaultScrollAnchor(.trailing)` plus `LazyHStack` plus `scrollPosition`**
-  is a combination with a history of first-frame jumps. Mitigation: keep the
-  range small (90 days), and if it misbehaves, fall back to setting
+  is a combination with a history of first-frame jumps. Largely defused by the
+  14-page range; if it still misbehaves, fall back to setting
   `selected = today` in `.onAppear` and accepting one settle frame.
 - **Dynamic Type.** Fixed-height pages and accessibility text sizes cannot both
   win. The plan is the `WrappedReviewView` precedent (a non-paged fallback with
@@ -672,8 +676,10 @@ if !isToday {
 - **The Mac.** Two-finger trackpad swipe drives a paging `ScrollView`, but it
   is unverified here. Left/right arrow keys as a `keyboardShortcut` would be
   the Mac-native affordance; out of scope unless the trackpad swipe disappoints.
-- **How far back should it really go?** 90 days is a guess. A user a year in
-  may reasonably expect a year. Open.
+- **The day picker beyond 14 days.** Decided to exist, not designed. It sets
+  `selectedDay` and nothing else, so it can land later without touching this
+  work. Where it is reached from (the date line? a toolbar item? the mirror?)
+  is open.
 - **Does the mirror screen get the same axis?** `MirrorView` has its own
   "today" dot plot with the same problem, and the same `DayPhrase` and
   `DaySnapshot` would serve it. Deliberately out of scope here; worth doing
@@ -694,8 +700,8 @@ if !isToday {
       zero-count today / zero-count past / "once" singular
 - [ ] Add `DaySnapshot` and the `[Date: DaySnapshot]` cache to
       `TargetsListView`, replacing `todayReaches`
-- [ ] Add the earliest-reach fetch (`min(at)`, `fetchLimit = 1`, sorted
-      ascending) and derive the day range, floored at 90 days
+- [ ] Derive the day range: 14 days back from today, floored at the day of the
+      earliest `Reach` (`min(at)`, `fetchLimit = 1`, sorted ascending)
 - [ ] Keep every fetch a manual `FetchDescriptor` (no `@Query` for `Reach`)
 
 **2 — Fixed geometry**
@@ -751,7 +757,8 @@ if !isToday {
 - [ ] The date line and greeting fade out on the first swipe back and fade in
       on the return to today, with no layout shift either way
 - [ ] Per-app row counts change with the day and roll rather than pop
-- [ ] The pager stops at the day of the first ever reach and does not page into
+- [ ] The pager stops 14 days back, or at the first ever reach if that is more
+      recent, and does not page into
       empty prehistory
 - [ ] The "Today" button appears only off today and returns in one tap
 - [ ] Midnight rollover: leave the app open on today past midnight, foreground
