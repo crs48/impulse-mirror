@@ -110,14 +110,27 @@ enum OnboardingArt {
     // MARK: Marks
 
     /// The pattern-finding gold: the lens, the dots it catches, the insight
-    /// pill's stroke. Pinned across appearances — see the note above.
+    /// pill's stroke.
+    ///
+    /// **It is the tile yellow, carried through.** The chosen app is yellow on
+    /// the opening page, its reflections are yellow capsules on the next, and
+    /// these are its patterns — one thread across three drawings (Ananta,
+    /// 2026-08-14). The hue is already the tiles' 45°; what has to change per
+    /// appearance is *lightness*, and that is why this is no longer pinned.
+    ///
+    /// By day the tiles' 86% lightness would vanish on paper, so the mark is
+    /// a saturated 47%. At night that same 47% is a muddy smear on an 8%
+    /// ground while everything it echoes is pale — so the night value lifts to
+    /// 70%, between the tiles and the bone the field dots are drawn in. It has
+    /// to stay clear of that bone (94%, and barely saturated): if the caught
+    /// dots and the field dots converge, the drawing stops having a subject.
     ///
     /// Worth knowing this is a **new hue** in a palette that had none. 0069
     /// removed the app's stray system-blue accent on the grounds that a
     /// designed screen should not stand beside a stock one. This does not
     /// reopen that: it is an illustration colour, scoped to two drawings, and
     /// no control anywhere is allowed to tint itself with it.
-    static let gold = Color(light: 0xC9A227, dark: 0xC9A227)
+    static let gold = Color(light: 0xC9A227, dark: 0xE8CB7C)
 
     // MARK: Surfaces
 

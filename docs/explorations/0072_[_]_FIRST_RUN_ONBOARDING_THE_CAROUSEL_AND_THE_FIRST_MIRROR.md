@@ -775,12 +775,13 @@ amount of measuring.
 
 The asset carries a **dark variant** rather than being a template, because the
 drawing is two-coloured and a template is a single-colour mask. The two files
-differ by one substitution, `#1d1d1f` → `#f4f1ea` — exactly the pair
-`Tokens.chartPrimary` resolves to — and the gold is pinned across both, as
-everywhere else in these illustrations. On a redraw:
+differ by two substitutions: the ink, `#1d1d1f` → `#f4f1ea`, exactly the pair
+`Tokens.chartPrimary` resolves to; and the gold, which lifts at night so it
+still reads as the same yellow the first two pages carry. On a redraw:
 
 ```sh
-sed 's/#1d1d1f/#f4f1ea/g' pattern-graph.svg > pattern-graph-dark.svg
+sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#e8cb7c/g' \
+    pattern-graph.svg > pattern-graph-dark.svg
 ```
 
 `DesignSystemTests` asserts the two appearances render differently, because

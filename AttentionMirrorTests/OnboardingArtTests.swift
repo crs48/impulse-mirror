@@ -12,8 +12,9 @@ final class OnboardingArtTests: XCTestCase {
 
     #if canImport(UIKit)
     /// Resolved sRGB components for a tint, in the light appearance.
-    private func rgb(_ color: Color) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
-        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+    private func rgb(_ color: Color,
+                     _ style: UIUserInterfaceStyle = .light) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
+        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         ui.getRed(&r, green: &g, blue: &b, alpha: &a)
         return (r, g, b)
@@ -21,8 +22,8 @@ final class OnboardingArtTests: XCTestCase {
 
     /// Hue in degrees, which is what "these two look like the same colour"
     /// mostly comes down to across a set of pastels at one lightness.
-    private func hue(_ color: Color) -> CGFloat {
-        let c = rgb(color)
+    private func hue(_ color: Color, _ style: UIUserInterfaceStyle = .light) -> CGFloat {
+        let c = rgb(color, style)
         let maxV = max(c.r, c.g, c.b), minV = min(c.r, c.g, c.b)
         let d = maxV - minV
         guard d > 0 else { return 0 }
@@ -35,8 +36,9 @@ final class OnboardingArtTests: XCTestCase {
         return h < 0 ? h + 360 : h
     }
 
-    private func separation(_ a: Color, _ b: Color) -> CGFloat {
-        let d = abs(hue(a) - hue(b))
+    private func separation(_ a: Color, _ b: Color,
+                            _ style: UIUserInterfaceStyle = .light) -> CGFloat {
+        let d = abs(hue(a, style) - hue(b, style))
         return min(d, 360 - d)
     }
 
@@ -78,6 +80,39 @@ final class OnboardingArtTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(warm.count, 3, "the grid has gone cold")
         XCTAssertLessThanOrEqual(warm.count, 6, "the grid has gone hot")
+    }
+
+    // MARK: - The yellow runs through all three drawings
+
+    /// The chosen app is yellow, its reflections are yellow, and its patterns
+    /// are gold — one thread. Hue is what carries that, so the gold has to stay
+    /// in the tiles' family in **both** appearances.
+    func testTheGoldIsTheSameFamilyAsTheTileYellow() {
+        let tile = OnboardingArt.Tint.yellow
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let gap = separation(OnboardingArt.gold, tile, style)
+            XCTAssertLessThan(gap, 20,
+                              "the gold has drifted \(Int(gap))° off the tile yellow in \(style)")
+        }
+    }
+
+    /// And it has to stay clearly apart from the field dots it is scattered
+    /// among, or the drawing loses its subject: which dots the lens caught.
+    ///
+    /// This is the constraint that made the night value a judgement rather than
+    /// a lightening. The field is drawn in `chartPrimary`, which at night is
+    /// bone — pale and barely saturated — so a gold lifted too far converges
+    /// with it and the caught dots stop reading as caught.
+    func testTheCaughtDotsStayApartFromTheFieldInBothAppearances() {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let gold = rgb(OnboardingArt.gold, style)
+            let field = rgb(Tokens.chartPrimary, style)
+            let distance = sqrt(pow(gold.r - field.r, 2)
+                                + pow(gold.g - field.g, 2)
+                                + pow(gold.b - field.b, 2))
+            XCTAssertGreaterThan(distance, 0.25,
+                                 "gold and the field ink are too close in \(style)")
+        }
     }
 
     /// The mirrored tile is the middle one — the drawing is about the mirror

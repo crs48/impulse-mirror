@@ -115,9 +115,17 @@ enum OnboardingMotion {
     /// left for a heavier ring to muddy (Ananta, 2026-08-14). The mirror mark
     /// on the opening page keeps the quiet default — it still has its shadow,
     /// and it sits on the busy tile grid.
+    /// A **soft band**, not a drawn line (Ananta, 2026-08-14). `weight` is the
+    /// band's thickness and the call site blurs in proportion to it, so this
+    /// reads as a halo leaving the disc rather than a hoop drawn around it.
+    ///
+    /// It stays a ring rather than becoming a filled disc, which is the whole
+    /// difference from the version that read as a muddy shadow: a blurred
+    /// annulus keeps a hole in the middle, so the disc's own edge is still
+    /// visible through it and there is something for the eye to hold.
     static func micRipple(_ elapsed: Double?) -> (scale: CGFloat, opacity: Double,
                                                   lineWidth: CGFloat) {
-        ripple(elapsed, duration: 2.6, peak: 0.48, spread: 0.58, weight: 2.2)
+        ripple(elapsed, duration: 2.6, peak: 0.42, spread: 0.58, weight: 6)
     }
 
     // A `twinkle` curve lived here for the gold sparks on the reflect page.

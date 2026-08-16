@@ -317,6 +317,10 @@ struct ReflectArt: View {
             let ring = OnboardingMotion.micRipple(t)
             Circle()
                 .stroke(OnboardingArt.arc, lineWidth: ring.lineWidth)
+                // Blurred in proportion to its own thickness, so the band
+                // stays soft-edged at every size instead of sharpening as it
+                // thins out.
+                .blur(radius: ring.lineWidth * 0.55)
                 .frame(width: Self.disc, height: Self.disc)
                 .scaleEffect(ring.scale)
                 .opacity(ring.opacity)
@@ -351,13 +355,14 @@ struct PatternsArt: View {
     //
     // The asset carries a **dark variant** rather than being a template,
     // because the drawing is two-coloured and a template is a single-colour
-    // mask. The two files differ by one substitution — `#1d1d1f` (ink900) for
-    // `#f4f1ea` (bone100), which is exactly the pair `Tokens.chartPrimary`
-    // resolves to — and the gold is pinned across both, as everywhere else in
-    // these illustrations. On a redraw, drop in the new SVG and regenerate the
-    // dark one:
+    // mask. The two files differ by **two** substitutions: the ink, `#1d1d1f`
+    // for `#f4f1ea`, which is exactly the pair `Tokens.chartPrimary` resolves
+    // to; and the gold, which lifts at night so it still reads as the yellow
+    // the first two pages carry (see `OnboardingArt.gold`). On a redraw, drop
+    // in the new SVG and regenerate the dark one:
     //
-    //     sed 's/#1d1d1f/#f4f1ea/g' pattern-graph.svg > pattern-graph-dark.svg
+    //     sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#e8cb7c/g' \\
+    //         pattern-graph.svg > pattern-graph-dark.svg
 
     /// The SVG's viewBox is `viewBox="14 62 276 144"`, in points — the drawing
     /// inside it is 250 × 126, matching the mockup's field almost exactly.
