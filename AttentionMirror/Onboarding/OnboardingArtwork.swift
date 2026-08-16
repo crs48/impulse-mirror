@@ -438,16 +438,18 @@ struct OnYourTermsArt: View {
         let tilt: Double
         /// How far outside its contact point it starts, along the same ray.
         let approach: CGFloat
-        let delay: Double
+        // No `delay`. It is the habit's position in this list, spread over the
+        // cycle by `OnboardingMotion.burstDelay` — carried here as a literal it
+        // went stale the moment the cycle was shortened.
     }
 
     static let habits: [Habit] = [
         Habit(text: "doomscroll",         width: 92.2,  angle: -39.5, tilt: -4,
-              approach: 14, delay: 0.0),
+              approach: 14),
         Habit(text: "dopamine addiction", width: 142.5, angle: 90,    tilt: 5,
-              approach: 16, delay: 2.2),
+              approach: 16),
         Habit(text: "brain rot",          width: 76.6,  angle: -142,  tilt: -6,
-              approach: 12, delay: 4.4),
+              approach: 12),
     ]
 
     /// How far a pill's centre sits from the disc centre at the moment it
@@ -537,8 +539,8 @@ struct OnYourTermsArt: View {
                     .overlay(AppTileGrid(tile: Self.innerTile, gap: Self.innerGap))
                     .position(Self.discCentre)
 
-                ForEach(Array(Self.habits.enumerated()), id: \.offset) { _, habit in
-                    habitView(habit, t: t)
+                ForEach(Array(Self.habits.enumerated()), id: \.offset) { index, habit in
+                    habitView(habit, index: index, t: t)
                 }
             }
             .frame(width: Self.designSize.width, height: Self.designSize.height)
@@ -549,8 +551,9 @@ struct OnYourTermsArt: View {
     }
 
     @ViewBuilder
-    private func habitView(_ habit: Habit, t: Double?) -> some View {
-        let frame = OnboardingMotion.habitFrame(t, delay: habit.delay)
+    private func habitView(_ habit: Habit, index: Int, t: Double?) -> some View {
+        let frame = OnboardingMotion.habitFrame(
+            t, delay: OnboardingMotion.burstDelay(index, of: Self.habits.count))
         let contact = Self.contactOffset(habit)
         let u = Self.unit(habit.angle)
 

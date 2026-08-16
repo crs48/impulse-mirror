@@ -40,6 +40,22 @@ enum MirrorCreation {
         return target
     }
 
+    /// Re-track a `Target` that already exists, whatever created it.
+    ///
+    /// Separate from `track` because a row the user can already see must be
+    /// matched by **identity**, not by looking its name up in the catalog. A
+    /// pre-0059 custom app may share a display name with a catalog one while
+    /// having a different scheme, and `track` dedupes by scheme — so routing
+    /// that row through it inserted a second Target beside the user's own and
+    /// left theirs untracked.
+    ///
+    /// Sends no event: this is not a first Mirror by definition, since the
+    /// store already held this row.
+    static func retrack(_ target: Target, in ctx: ModelContext) {
+        if !target.isTracked { target.isTracked = true }
+        ctx.saveRecordingFailure()
+    }
+
     private static func allTargets(in ctx: ModelContext) -> [Target] {
         (try? ctx.fetch(FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
     }

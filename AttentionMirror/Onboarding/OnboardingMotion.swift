@@ -138,9 +138,20 @@ enum OnboardingMotion {
     /// 2026-08-14) — at that pace a habit spent nearly two seconds simply
     /// sitting there before it burst.
     static let burstCycle: Double = 5.4
-    /// Delays, one per pill: evenly around the cycle, so a burst every 1.8s
-    /// and never two at once. They must stay at a third of the cycle each.
-    static let burstDelays: [Double] = [0, 1.8, 3.6]
+
+    /// One habit's delay: its share of the cycle, so the bursts are evenly
+    /// spaced **by construction**.
+    ///
+    /// This was a `burstDelays` array of literals, and the literals went stale
+    /// the moment the cycle changed — 0 / 2.2 / 4.4 left over from a 6.6s
+    /// cycle put two bursts 2.2s apart and the third 1.0s after, which is
+    /// visible. Worse, the drawing read its own copy of those numbers while
+    /// the test read the array, so the test stayed green. Deriving both from
+    /// the cycle removes the second copy and the way to get it wrong.
+    static func burstDelay(_ index: Int, of count: Int) -> Double {
+        guard count > 0 else { return 0 }
+        return burstCycle * Double(index) / Double(count)
+    }
     /// The instant of contact.
     static let contact: Double = 0.772
 
@@ -213,8 +224,13 @@ enum OnboardingMotion {
     static let sheenFirst: Double = 0.8
     /// One sweep, edge to edge.
     static let sheenSweep: Double = 1.2
-    /// And how often it comes back.
-    static let sheenPeriod: Double = 4.5
+    /// And how often it comes back. Shortened from 4.5 (Ananta, 2026-08-14).
+    /// There is a floor here worth knowing about: the sweep itself takes 1.2s,
+    /// so much below ~3.5 the light is crossing more than a third of the time
+    /// and starts reading as a loop rather than an occasional glint — which is
+    /// the failure the mic's halos had. `testTheSheenRepeatsAndIsMostlyAbsent`
+    /// holds that line.
+    static let sheenPeriod: Double = 3.8
 
     /// Where the sheen sits across the pane, 0 to 1 — or `nil` when no sweep
     /// is running, which is most of the time and all of the time when still.

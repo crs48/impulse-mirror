@@ -284,11 +284,14 @@ struct TrackedAppsView: View {
     /// screens creating targets is how one emitter of that event silently stops
     /// firing — which this codebase has already done once.
     private func open(_ row: Row) {
-        // A grandfathered target (0059) has no catalog entry to hand, so it
-        // re-tracks in place; everything else goes through the shared path.
-        if let t = row.target, SchemeRegistry.known.first(where: { $0.name == row.name }) == nil {
-            if !t.isTracked { t.isTracked = true }
-            ctx.saveRecordingFailure()
+        // A row that already has a target re-tracks **that** one, whatever
+        // made it. Keying this on "the name is not in the catalog" was wrong:
+        // rows are grandfathered by scheme, so a pre-0059 custom app called
+        // "Reddit" with its own scheme has a catalog name, fell through to
+        // `track`, and — since `track` dedupes by scheme — got a second
+        // "Reddit" inserted beside it while the user's own stayed untracked.
+        if let t = row.target {
+            MirrorCreation.retrack(t, in: ctx)
             setupTarget = t
             return
         }

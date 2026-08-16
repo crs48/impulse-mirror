@@ -57,6 +57,26 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1)
     }
 
+    /// A pre-0059 custom app may carry a catalog app's *name* while having its
+    /// own scheme — the catalog list grandfathers it by scheme, so it gets its
+    /// own row. Tapping that row must revive that target, not mint a fresh one
+    /// from the catalog entry that happens to share its name.
+    func testRetrackingAGrandfatheredAppDoesNotDuplicateACatalogOne() throws {
+        let ctx = try makeContext()
+        // Same display name as the catalog's Reddit, different scheme.
+        let custom = Target(displayName: "Reddit", urlScheme: "myreddit://")
+        custom.isTracked = false
+        ctx.insert(custom)
+        try ctx.save()
+
+        MirrorCreation.retrack(custom, in: ctx)
+
+        XCTAssertTrue(custom.isTracked)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1,
+                       "a second Reddit was created beside the user's own")
+        XCTAssertEqual(custom.urlScheme, "myreddit://", "its scheme was overwritten")
+    }
+
     /// Untracking is soft (0016): the row and its history stay. Re-tracking
     /// has to revive that row rather than start a new one beside it.
     func testRetrackingRevivesTheUntrackedRow() throws {
@@ -197,22 +217,35 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
-    /// One burst every 2.2s and never two at once — the delays are a third of
-    /// the cycle apart, so the three pills are evenly spaced around it.
-    func testTheThreeHabitsNeverBurstTogether() {
-        let cycle = OnboardingMotion.burstCycle
-        let phases = OnboardingMotion.burstDelays.map { $0 / cycle }
-        XCTAssertEqual(OnboardingMotion.burstDelays.count, 3)
-        for (a, b) in zip(phases, phases.dropFirst()) {
-            XCTAssertEqual(b - a, 1.0 / 3.0, accuracy: 0.01)
+    /// Evenly spaced, and — the part that matters — measured through the same
+    /// call the drawing makes.
+    ///
+    /// This used to read a `burstDelays` array of literals while the habits
+    /// carried their own copy, so shortening the cycle from 6.6 to 5.4 left
+    /// bursts 2.2s, 2.2s and 1.0s apart with the test still green. Asking
+    /// `burstDelay` for each habit's index is the only version that can fail
+    /// when the drawing is wrong.
+    func testTheHabitsBurstEvenlyAroundTheCycle() {
+        let count = OnYourTermsArt.habits.count
+        let delays = (0..<count).map { OnboardingMotion.burstDelay($0, of: count) }
+        XCTAssertEqual(delays.first, 0, "the first habit should start the cycle")
+        for (a, b) in zip(delays, delays.dropFirst()) {
+            XCTAssertEqual(b - a, OnboardingMotion.burstCycle / Double(count),
+                           accuracy: 0.001, "bursts are not evenly spaced")
         }
+        // And the last gap — cycle end back round to the first — matches too.
+        let wrap = OnboardingMotion.burstCycle - (delays.last ?? 0)
+        XCTAssertEqual(wrap, OnboardingMotion.burstCycle / Double(count), accuracy: 0.001,
+                       "the gap across the seam is uneven")
     }
 
     /// Still is not "the animation at zero" — `zap` at zero is *hidden*, so a
     /// Reduce Motion or off-screen page rendered from a zero clock would show
     /// three invisible pills and no habits at all.
     func testTheStillFrameShowsEveryHabit() {
-        for delay in OnboardingMotion.burstDelays {
+        let count = OnYourTermsArt.habits.count
+        for index in 0..<count {
+            let delay = OnboardingMotion.burstDelay(index, of: count)
             let rest = OnboardingMotion.habitFrame(nil, delay: delay)
             XCTAssertEqual(rest.pillOpacity, 1, accuracy: 0.001)
             XCTAssertEqual(rest.pillScale, 1, accuracy: 0.001)
@@ -373,9 +406,9 @@ final class OnboardingFlowTests: XCTestCase {
     /// because it arrives almost flat against the circle.
     func testArrivingEndOnStopsFurtherOutThanBroadside() {
         let endOn = OnYourTermsArt.Habit(text: "x", width: 120, angle: 0, tilt: 0,
-                                         approach: 0, delay: 0)
+                                         approach: 0)
         let broadside = OnYourTermsArt.Habit(text: "x", width: 120, angle: 0, tilt: 90,
-                                             approach: 0, delay: 0)
+                                             approach: 0)
         XCTAssertGreaterThan(OnYourTermsArt.contactDistance(endOn),
                              OnYourTermsArt.contactDistance(broadside))
         // Broadside, only the pill's half-height stands between spine and rim.
