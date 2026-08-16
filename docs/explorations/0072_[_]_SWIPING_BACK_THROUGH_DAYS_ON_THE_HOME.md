@@ -881,14 +881,14 @@ if !isToday {
 
 **2 — Fixed geometry**
 
-- [ ] Give `DotPlot` a fixed column height derived from `maxDots` (cap stays 8)
-- [ ] Draw the overflow dot: a `plus` glyph knocked out in `Tokens.surface` on
+- [x] Give `DotPlot` a fixed column height derived from `maxDots` (cap stays 8)
+- [x] Draw the overflow dot: a `plus` glyph knocked out in `Tokens.surface` on
       the top dot of any column over the cap
 - [ ] Render `DotPlot` on an empty day (baseline plus labels), and change
       `HomeScroll.hourly` from `[Int]?` to `[Int]`
-- [ ] Add the `when:` parameter to `DotPlot.summary` and update the three
+- [x] Add the `when:` parameter to `DotPlot.summary` and update the three
       `DesignSystemTests` assertions
-- [ ] Add `Tokens.slotSecondLineHeight`
+- [x] Add `Tokens.slotSecondLineHeight`
 
 **3 — The strip**
 

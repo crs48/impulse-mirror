@@ -115,6 +115,12 @@ enum Tokens {
     /// Where a card's hairline starts, so it clears the avatar chip
     /// (16 leading + 44 chip + 16 spacing).
     static let rowDividerInset: CGFloat = 76
+    /// The home's second header line (0072), which holds the greeting on today
+    /// and the day rail on any other day. A measured constant rather than a
+    /// magic number: it is what `amDisplay` occupies at the default type size,
+    /// and it is reserved whichever of the two is showing, so the sentence
+    /// below it never walks up the screen mid-swipe.
+    static let slotSecondLineHeight: CGFloat = 41
 
     // MARK: Elevation
     //
