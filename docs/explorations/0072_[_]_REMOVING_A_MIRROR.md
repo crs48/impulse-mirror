@@ -1,0 +1,652 @@
+# Removing A Mirror
+
+## Problem Statement
+
+> "There's a bunch of apps I don't care about, so I want to be able to easily
+> just remove them from my dashboard. But other users might have other use
+> cases." — Ananta, Aug 2026
+
+Adding a mirror is a one-tap act from a 220-row catalog. Removing one is four
+taps down a path named for the opposite (`Settings → "Add a Mirror" → find the
+app → tap it, which re-tracks it → setup sheet → "Remove Reddit mirror"`), and
+it does not do what its name says: **a removed app keeps intercepting**.
+
+So this is not "add a button." It is: what does removing a mirror *mean*, what
+does the user get to decide, and what happens to the three things they might
+care about — the interruptions, the dashboard row, and the words they wrote.
+
+Two failures to fix and one question to answer:
+
+1. **Removal does not stop the asking.** Nothing on the iOS interception path
+   consults `isTracked`. The Shortcuts automation keeps firing, keeps
+   foregrounding the app, keeps presenting a reflection, and keeps logging
+   reaches for an app the user removed. macOS is already correct, so today one
+   act has two behaviours on two platforms.
+2. **Removal does not stop the tracking either.** Those fired interceptions mint
+   `Reach` rows, and a removed app's reaches keep flowing to the weekly review
+   and the AI writer.
+3. **Nobody has decided what happens to the data.** "Keeps your history" is what
+   the current copy promises. It is true of the store and false of the screen:
+   the mirror is the only door to the journal (0066), the home lists tracked
+   apps only, and a catalog tap re-tracks rather than opening a read-only
+   mirror. The history survives somewhere nobody can look.
+
+## Executive Summary
+
+**The model.** Users imagine a matrix of options. Only three points on it are
+coherent, and one already has a name:
+
+| | Asks before opening | On the dashboard | Reaches counted | Name |
+|---|---|---|---|---|
+| Tracked | yes | yes | yes | (default) |
+| **Paused** | no | yes, with a banner | **yes** | Pause (0067) |
+| **Removed** | no | no | **no** | this doc |
+
+There is no fourth state worth building. "Keep asking but hide it" is
+incoherent (the mirror is where you'd see it); "keep counting but stop asking"
+is exactly what pause already is. So removal is one state, and the only real
+choice inside it is **what happens to the words**.
+
+**The mechanism.** Keep the soft flag. Never delete the `Target` row —
+`isTracked = false` makes it a **tombstone**, and the tombstone is what makes
+everything else work: the UUID stays resolvable, so an orphaned Shortcuts
+automation still resolves to a target, hits the new tracking guard, and returns
+silently. The automation becomes inert rather than broken. Deleting the row
+instead would make every fire hit `target == nil` and foreground the
+**incomplete-setup screen** — worse than the bug we are fixing, and precisely
+what CLAUDE.md's "never delete a row whose id an automation might hold" is
+warning about.
+
+**The choice.** Two verbs, not a checkbox and not a setting:
+
+- **Remove Mirror** — stops asking, leaves the dashboard, keeps the words.
+- **Remove and Delete History** — the same, and purges this app's reaches and
+  reflections.
+
+**The ceremony scales with what is at stake.** An app with no history gets a
+single button and no data question at all — that is Ananta's declutter case, and
+it should feel like unchecking a box. An app with 40 reflections gets both verbs
+and a message that names the number. We can compute both signals already, and
+`AutomationVerification.hasFired` tells us whether a Shortcuts automation even
+exists, so the Shortcuts sentence appears only for users who have one.
+
+**The declutter case needs a second surface.** A per-mirror button is five taps
+times twelve apps. Phase 2 is an Edit mode on the home's "Your mirrors" card.
+
+## Current State In The Repository
+
+### What removal is today
+
+[`Target.isTracked`](../../AttentionMirror/Model/Target.swift:26) — a soft flag,
+chosen in 0016 (option B2 in that doc's table) because
+`@Relationship(deleteRule: .cascade, inverse: \Reach.target)` means deleting the
+row wipes the app's whole log.
+
+One place flips it: [`AppSetupView`](../../AttentionMirror/Help/AppSetupView.swift:28),
+rendered when its host passes `onUntrack`. The only host that does is
+[`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:136):
+
+```swift
+target.isTracked = false
+Target.pruneResidue(for: target.id)
+ctx.saveRecordingFailure()
+```
+
+[`Target.pruneResidue`](../../AttentionMirror/Model/Target.swift:47) clears the
+three UserDefaults latches keyed by target id: the cooldown stamp
+(`RetriggerGuard`), the "✓ working" marker (`AutomationVerification`), and this
+app's pause (`TargetPause`).
+
+### Who reads `isTracked` — and who doesn't
+
+| Reader | Effect of `isTracked == false` |
+|---|---|
+| [`TargetsListView`](../../AttentionMirror/Targets/TargetsListView.swift:16) `@Query` | Row leaves the home; its reaches drop out of today's headline and dot plot. |
+| [`TargetStore.tracked()`](../../AttentionMirror/Core/TargetStore.swift:21) | Feeds the Shortcuts App-field picker and the macOS bundle-id match. |
+| [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift:194) | Row loses its chip; tapping it **re-tracks and opens setup**. |
+| `MacActivationObserver` | Removed app never matches → macOS stops intercepting entirely. |
+
+| Non-reader | Consequence |
+|---|---|
+| [`InterceptionGate.decide`](../../AttentionMirror/Core/InterceptionGate.swift:53) | Cooldown, global pause, app pause. No tracking check → returns `.present`. |
+| [`TargetAppQuery.entities(for:)`](../../AttentionMirror/Intents/TargetAppEntity.swift:21) | Resolves from `all()`, so a removed app's UUID still yields a live entity. |
+| [`ReflectBeforeOpeningIntent.perform()`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift:71) | Foregrounds, presents, logs a reach — and calls `AutomationVerification.recordFired`, re-adding the id `pruneResidue` just removed. |
+| [`DeepLinkRouter`](../../AttentionMirror/App/DeepLinkRouter.swift:25) | Guards on existence, not on tracking. |
+| [`RealWeekDigest`](../../AttentionMirror/Review/RealWeekDigest.swift:41) | Filters `webTarget == nil && target != nil` only. A removed app is still named, counted, and quoted in Sunday's review. |
+
+That last row matters more than it looks. The comment above that filter is the
+repo's own statement of the principle this feature has to obey:
+
+> Words the user can neither see nor remove must not keep going to the AI
+> provider every week.
+
+After a removal, a kept-history app's reflections are exactly that: no door to
+the mirror, and `JournalsListView.delete` is the only path that erases
+reflection text, reachable only *from* the mirror. 0066 wrote the rule for
+parked web reaches; removal creates the same condition for apps.
+
+### Where the words live
+
+Three places, and a "delete my data" verb has to have an answer for each:
+
+```mermaid
+flowchart TD
+    R["Reach rows in SwiftData<br/>counts, times, reflection text"]
+    R --> M["MirrorView + JournalsListView<br/>(door closes on removal)"]
+    R --> D["RealWeekDigest → WeeklyDigest<br/>apps[].app, reachLog, quotableAnswers"]
+    D --> S["ReviewStore JSON on disk<br/>Application Support/WeeklyReviews/*.json<br/>verbatim words, kept forever"]
+    D --> W["The AI writer (network)<br/>weekly, while a desk key is cached"]
+    R -. "parked at the sender" .-> C["Research corpus<br/>counts only, no text"]
+```
+
+[`WeeklyDigest`](../../AttentionMirror/Review/WeeklyDigest.swift:12) carries the
+app's display name, a `reachLog`, and `quotableAnswers` — verbatim user text —
+and `ReviewStore` writes whole digests to JSON that survives everything. So
+purging `Reach` rows removes the app from *future* reviews and from the app's
+own screens, and leaves already-generated weeks holding the words. That is the
+one genuinely open question in this design.
+
+### The design system has no destructive vocabulary
+
+[`Tokens.swift`](../../AttentionMirror/DesignSystem/Tokens.swift) has no red;
+the palette is paper/ink and night/bone, with sand as the single exception, and
+the file's rule is that no view outside it may name a colour literal. The action
+components are two: `PrimaryAction` (ink capsule, Title Case) and
+`SecondaryAction` (muted ghost). Every destructive control in the app today is a
+system `Button(role: .destructive)` inside a `List`/`Form`
+([`AppSetupView`](../../AttentionMirror/Help/AppSetupView.swift:30),
+[`TrackedSitesView`](../../AttentionMirror/Targets/TrackedSitesView.swift:32),
+[`DiagnosticsView`](../../AttentionMirror/Help/DiagnosticsView.swift:105)),
+which is where its red comes from for free. `MirrorView` is a `ScrollView` on
+the design system, so `role: .destructive` there styles nothing.
+
+## External Research
+
+- **Archive is the default, delete is the exception.** Gmail, Photos ("Recently
+  Deleted"), and Files all make the reversible act the primary one and put
+  irreversible destruction behind a second, differently-named verb. Users have
+  been trained that removing something from a list does not destroy it. This is
+  the strongest argument for `Remove Mirror` being the plain verb and deletion
+  carrying its consequence in its name rather than in a checkbox.
+- **Apple HIG on destructive acts.** Confirm when the act is destructive and not
+  undoable; give the destructive button `role: .destructive` for the system red
+  and a Cancel as default. The counter-current is that Apple's own apps prefer
+  undo where undo is cheap. Both apply here in opposite directions: the flag
+  flip is trivially undoable, the purge is not, and the interruption habit is
+  not. ([Use Your Loaf](https://useyourloaf.com/blog/swiftui-confirmation-dialogs/),
+  [HIG: Alerts](https://codershigh.github.io/guidelines/ios/human-interface-guidelines/ui-views/alerts/index.html))
+- **`confirmationDialog` is a list of verbs, not a form.** It cannot carry a
+  checkbox; a checkbox needs a custom sheet. This is a real constraint on the
+  "checkboxes" idea and it pushes toward two buttons, which is also the better
+  design: each outcome is one tap and names its own consequence.
+- **One Sec treats the automation as the user's object.** Its help centre
+  manages automations *in Shortcuts*, including a feature that deliberately
+  makes deleting them harder. There is no API to delete a user's automation
+  from an app. The honest patterns are to say so and to link there —
+  [`ShortcutsApp.automationsTab`](../../AttentionMirror/Core/ShortcutsApp.swift:6)
+  already exists.
+  ([One Sec: preventing automation deletion](https://tutorials.one-sec.app/en/articles/4018306),
+  [Apple: Shortcuts user guide](https://support.apple.com/en-au/guide/shortcuts/apd602971e63/ios))
+- **Attrition is the failure mode this feature prevents.** 0067 named it, citing
+  the One Sec RCT: with no in-app valve, users disable the automation in
+  Shortcuts, "where we can't see it, where reaches stop being counted at all,
+  and where it may never come back." A visible removal is the sanctioned exit.
+  It also fixes the ordering: pause is the first offer, removal the second.
+
+## Key Findings
+
+1. **Only three states are coherent** (tracked / paused / removed), and pause
+   already owns the middle one. A settings matrix would be inventing states
+   nobody can hold in their head.
+2. **The tombstone is the design.** Keeping the `Target` row on removal is not a
+   compromise, it is the mechanism: it keeps the UUID resolvable so an orphaned
+   automation resolves, hits the tracking guard, and does nothing. Delete the
+   row and every fire hits `target == nil` → the incomplete-setup screen.
+3. **A removed app must record nothing**, not "record silently." `SilentOpen`
+   mints a reach for the paused case on purpose; removal is not pause, so the
+   check belongs *before* the gate, not inside it as a fourth `Reason`.
+4. **We know how much is at stake before we ask.** Reach count, reflection
+   count, and `AutomationVerification.hasFired` are all available at the moment
+   of the tap. Ceremony can scale instead of being uniform.
+5. **The Shortcuts sentence gets much softer once the tombstone works.** Not
+   "you must delete this or we keep interrupting you," but "it will stop doing
+   anything; delete it when you like." Most users will not remember creating it.
+6. **0066's own principle answers the digest question**: after removal, kept
+   words are words the user can neither see nor remove, so they must stop going
+   to the writer. Filter the digest on tracked targets.
+7. **Stored reviews are the leak.** JSON on disk holds verbatim quotes and app
+   names forever. Purging reaches does not touch them. This is the one thing a
+   "delete my data" verb cannot honestly claim without more work.
+8. **Ananta's own use case is not solved by the mirror button.** Twelve apps is
+   sixty taps. Bulk removal is a real phase, not a nice-to-have.
+
+## Options And Tradeoffs
+
+### A. What removal does to the interception
+
+| Option | For | Against |
+|---|---|---|
+| **A1 · Pre-gate guard in `ReflectBeforeOpeningIntent`: untracked → return, record nothing** ✅ | One seam, one branch. Matches macOS exactly. Stops `recordFired` resurrecting a pruned id. Nothing new in the gate's switch statements. | The gate stops being the only place the rule lives; needs a pointer in its doc comment. |
+| A2 · New `InterceptionGate` `Reason` case | Keeps the rule in the file 0035 built for it. | `.silent(_)` hands off to `SilentOpen`, which mints a reach — the opposite of what removal means. Every seam's switch changes for a case with no counting semantics. |
+| A3 · Filter `entities(for:)` to tracked | Smallest diff. | Intent sees `target == nil` → **incomplete-setup screen** on every open. Worse than the bug. |
+
+### B. What removal does to the data
+
+| Option | For | Against |
+|---|---|---|
+| **B1 · Two verbs in the dialog: keep or purge** ✅ | Each outcome is one tap and names its consequence. Matches the archive/delete convention. No global preference to misremember. | Two destructive-looking buttons need careful wording so the safe one reads as safe. |
+| B2 · Checkbox in a custom removal sheet | Both options visible at once; room for an explainer. | `confirmationDialog` can't do it, so it's a bespoke sheet for a rare act. A checkbox is a decision people skip; the default silently becomes the policy. |
+| B3 · A Settings preference ("when I remove an app, also delete its history") | Set once, applies forever. | The moment you use it you have forgotten what you set. A destructive default configured months earlier is how people lose things. |
+| B4 · Always keep; deletion is a separate screen | Simplest dialog. | The privacy case ("delete what I wrote about Hinge") is real and would have no answer at all. |
+
+### C. How much ceremony
+
+| App state | Dialog |
+|---|---|
+| **No reaches** (added and never used — the declutter case) | One button, `Remove Mirror`. No message about data, because there is none. |
+| **Reaches, no reflections** | `Remove Mirror` + `Remove and Delete History`, message names the reach count. |
+| **Reflections** | Same two verbs; message names the reflection count, because that is what people mind losing. |
+| **Plus: an automation has fired** | One extra sentence about Shortcuts. Omitted entirely for users who never got one working. |
+
+### D. Where removal is reachable
+
+| Option | For | Against |
+|---|---|---|
+| **D1 · Bottom of the mirror scroll** ✅ phase 1 | What was asked. Costs a scroll past everything the mirror has to say, which suits a rare act. In context: you are looking at the thing you're removing. | One app at a time. |
+| **D2 · Edit mode on the home's "Your mirrors" card** ✅ phase 2 | Solves the actual declutter case. The home is where "these are my apps" lives. | The home is a `ScrollView`, so no `.swipeActions` (same reason 0061 dropped the catalog swipe) — needs an explicit Edit affordance. |
+| D3 · Keep `AppSetupView`'s row as the only path | Zero work. | It is the status quo, and the status quo is the problem. |
+| D4 · Long-press menu on a home row | Cheap, no chrome. | Hidden. 0064 already noted the row's long-press menu is "quick but hidden" and made pause visible for that reason. |
+
+### E. What happens to a removed app's history
+
+| Option | For | Against |
+|---|---|---|
+| **E1 · Kept in the store, honest copy: "add the mirror back anytime to see them"** ✅ phase 1 | True as written, today, with no new screens. Re-adding genuinely restores everything. | Concedes there is no read-only door. |
+| E2 · 0016's archived section: catalog rows with history open a read-only mirror | Delivers what "keeps your history" implies. Reuses screens that work. | Changes 0061's uniform catalog-row behaviour; needs a read-only mode on `MirrorView`. Its own phase. |
+| E3 · Offer an export on the way out | The user leaves with their words. | The JSON export is `#if DEBUG` in a shipping build (0066). Nothing to offer. |
+
+### The recommended flow
+
+```mermaid
+flowchart TD
+    A["Tap Remove Mirror<br/>(bottom of the mirror)"] --> B{"Any reaches?"}
+    B -- no --> C["Dialog: one verb<br/>'Remove Mirror' + Cancel"]
+    B -- yes --> D["Dialog: two verbs<br/>'Remove Mirror'<br/>'Remove and Delete History' (red)<br/>+ Cancel<br/>message names the counts"]
+    C --> E{"Automation ever fired?"}
+    D --> E
+    E -- yes --> F["message adds one Shortcuts sentence"]
+    E -- no --> G["no Shortcuts sentence"]
+    F --> H["Confirm"]
+    G --> H
+    H --> I["isTracked = false<br/>pruneResidue<br/>(+ purge reaches if the delete verb)<br/>save → dismiss"]
+    I --> J["Home: row gone, counts drop it<br/>Digest: excluded<br/>Intent: fires, guard returns, nothing recorded"]
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Tracked: add from the catalog, set up the automation
+    Tracked --> Paused: zzz (0067)
+    Paused --> Tracked: Resume
+    Tracked --> Removed: Remove Mirror
+    Removed --> Tracked: add the mirror again
+    note right of Removed
+        The TOMBSTONE state. The Target row and its
+        UUID survive on purpose, so an orphaned
+        Shortcuts automation still resolves and is
+        silently ignored rather than breaking.
+        KEPT: the row, the UUID, trackedSince, and
+        (unless the delete verb) every Reach.
+        CLEARED: cooldown stamp, working marker, pause.
+        STOPS: interception, reach logging, the home
+        row, the picker, and the weekly digest.
+    end note
+    note left of Tracked
+        Re-adding restores the history and needs
+        no re-setup: the automation still points
+        at the same UUID.
+    end note
+```
+
+```mermaid
+sequenceDiagram
+    participant S as Shortcuts (user's automation)
+    participant I as ReflectBeforeOpeningIntent
+    participant Q as TargetAppQuery
+    participant T as Target (tombstone)
+    S->>I: fires on app open, App field = UUID
+    I->>Q: entities(for: [UUID])
+    Q->>T: resolves from all(), NOT tracked()
+    T-->>I: entity (still exists — this is why we keep the row)
+    I->>I: guard isTracked == true → false
+    I-->>S: return. No foreground, no reflection,<br/>no Reach, no recordFired.
+```
+
+## Recommendation
+
+**Phase 1 — the semantics and the single removal**
+
+1. **Guard**: untracked target → `ReflectBeforeOpeningIntent.perform()` returns
+   immediately, before `recordFired` and before `InterceptionGate.decide`.
+   Nothing shown, nothing recorded.
+2. **Digest**: `RealWeekDigest` filters to tracked targets, by 0066's own stated
+   principle. A removed app leaves future reviews and the AI writer.
+3. **Tombstone rule**: written into `Target`'s doc comment — removal never
+   deletes the row, and why (the automation must keep resolving).
+4. **The control**: `DestructiveAction` at the bottom of the mirror scroll,
+   below "Write a Reflection", `Tokens.Space.xl` above it. Title **"Remove
+   Mirror"** (the product says mirror, not track).
+5. **The dialog**: adaptive per §C. Two verbs when there is history, one when
+   there isn't; the Shortcuts sentence only when an automation has fired.
+6. **Copy** (no em dashes; Title Case on the verbs):
+   - Title: `Remove the \(name) mirror?`
+   - Base: `\(name) stops asking before it opens, and it leaves your home
+     screen.`
+   - With history: `Your \(n) reflections are kept. Add the mirror back anytime
+     to see them.`
+   - With an automation: `The automation in Shortcuts will stop doing anything.
+     You can delete it there when you like.`
+   - Verbs: `Remove Mirror` · `Remove and Delete History` (destructive) ·
+     `Cancel`
+7. **Audit** `AppSetupView`'s existing removal row against the new copy, or
+   extract a shared phrase source the way `PausePhrase` centralises pause.
+
+**Phase 2 — the declutter case (Ananta's actual need)**
+
+An Edit affordance on the home's "Your mirrors" card putting rows into a remove
+mode, so twelve apps is twelve taps and one confirm, not sixty. Bulk removal
+keeps history unconditionally: a bulk purge is not a thing anyone should be able
+to do by accident.
+
+**Phase 3 — the read-only door (0016's archive)**
+
+Catalog rows for an untracked target that still has reaches open a read-only
+mirror instead of re-tracking; the mirror hides pause and the write button in
+that mode. Makes "your reflections are kept" literally true.
+
+**Rejected**: a Settings preference for the data policy (B3), a checkbox sheet
+(B2), and deleting the `Target` row for any reason.
+
+## Example Code
+
+### 1. The guard — `Intents/ReflectBeforeOpeningIntent.swift`
+
+```swift
+// 0072 — a removed mirror does not intercept, and does not count. A PRE-gate
+// check, not a new InterceptionGate case: `.silent(_)` hands off to SilentOpen,
+// which mints a reach for the paused case, and a removed app must record
+// nothing at all.
+//
+// `TargetAppQuery.entities(for:)` resolves from `all()`, not `tracked()`, on
+// purpose — the row is a TOMBSTONE and the automation pinned to its UUID must
+// keep resolving, so that re-adding the mirror needs no re-setup and so that a
+// nil target still means "never configured" rather than "removed". That is why
+// the filter has to happen here. macOS has always behaved this way:
+// MacActivationObserver matches through TargetStore.tracked(bundleId:).
+guard TargetStore.shared.target(id: target.id)?.isTracked == true else {
+    return .result()
+}
+```
+
+### 2. The dialog — `Mirror/MirrorView.swift`
+
+```swift
+/// What removing this app would cost, computed before anything is pruned:
+/// `hasFired` is one of the keys `Target.pruneResidue` clears.
+private struct RemovalStakes {
+    let reaches: Int
+    let reflections: Int
+    let hasAutomation: Bool
+    var hasHistory: Bool { reaches > 0 }
+}
+
+private var stakes: RemovalStakes {
+    RemovalStakes(reaches: reaches.count,
+                  reflections: allReaches.filter { !($0.reflection ?? "").isEmpty }.count,
+                  hasAutomation: AutomationVerification.hasFired(targetId: target.id))
+}
+
+/// Ceremony scales with what is at stake (0072): an app that was added and
+/// never used is a checkbox, not a decision, so it gets one verb and no
+/// paragraph about data it doesn't have.
+private var removalMessage: String {
+    var parts = ["\(target.displayName) stops asking before it opens, and it leaves your home screen."]
+    if stakes.reflections > 0 {
+        let n = stakes.reflections
+        parts.append("Your \(n) reflection\(n == 1 ? "" : "s") \(n == 1 ? "is" : "are") kept. "
+                   + "Add the mirror back anytime to see them.")
+    } else if stakes.hasHistory {
+        parts.append("Its history is kept. Add the mirror back anytime to see it.")
+    }
+    if stakes.hasAutomation {
+        parts.append("The automation in Shortcuts will stop doing anything. "
+                   + "You can delete it there when you like.")
+    }
+    return parts.joined(separator: " ")
+}
+```
+
+```swift
+.confirmationDialog("Remove the \(target.displayName) mirror?",
+                    isPresented: $confirmingRemoval, titleVisibility: .visible) {
+    Button("Remove Mirror") { remove(deletingHistory: false) }
+    if stakes.hasHistory {
+        Button("Remove and Delete History", role: .destructive) {
+            remove(deletingHistory: true)
+        }
+    }
+    Button("Cancel", role: .cancel) { }
+} message: {
+    Text(removalMessage)
+}
+```
+
+### 3. The act
+
+```swift
+/// Soft removal, always (0016's B2). The row and its UUID survive even when the
+/// history does not: the row is the tombstone that keeps a stale Shortcuts
+/// automation resolvable and therefore silent, and `Target.id` is a permanent
+/// public identifier that must never be recycled or orphaned (0065).
+///
+/// `deletingHistory` purges the reaches themselves, not just their text. The
+/// JournalsListView precedent (clear the words, keep the reach) exists because a
+/// tracked app's reach still counts for something; a removed app's does not.
+///
+/// Dismiss AFTER the save: `mirrorDestination` falls back to a manual fetch, so
+/// this screen survives the row leaving the home's tracked-only @Query and
+/// nothing pops on its own.
+private func remove(deletingHistory: Bool) {
+    if deletingHistory {
+        for reach in allReaches { ctx.delete(reach) }
+    }
+    target.isTracked = false
+    Target.pruneResidue(for: target.id)
+    ctx.saveRecordingFailure()
+    dismiss()
+}
+```
+
+### 4. The digest filter — `Review/RealWeekDigest.swift`
+
+```swift
+// 0072 — and a removed app's, for the reason directly above: after a removal
+// there is no door to its mirror and none to its journal, so its words are
+// words the user can neither see nor remove. Same rule, same wire.
+let all = fetched.filter { $0.webTarget == nil && $0.target?.isTracked == true }
+```
+
+### 5. The component — `DesignSystem/ActionStack.swift`
+
+```swift
+/// The destructive ghost (0072). `SecondaryAction`'s geometry in the system's
+/// destructive red rather than a palette token: `Tokens` is a closed paper/ink
+/// system with no red in it, and a one-caller red token would drift from
+/// whatever the system dialogs beside it draw. Title Case, like `PrimaryAction`
+/// and unlike `SecondaryAction`: this names an act, it is not a sentence you
+/// say to yourself.
+struct DestructiveAction: View {
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            Text(title)
+                .font(.amBody)
+                .foregroundStyle(Color.red)
+                .frame(maxWidth: .infinity)
+                .frame(height: Tokens.secondaryHeight)
+        }
+        .buttonStyle(.plain)
+    }
+}
+```
+
+## Risks And Open Questions
+
+- **Stored weekly reviews keep the words. This is the real gap.**
+  `ReviewStore` writes whole `WeeklyDigest`s to JSON in Application Support,
+  including `reachLog` and `quotableAnswers` — verbatim text — and app display
+  names. Purging reaches does not touch them, so "Remove and Delete History"
+  would be an overclaim unless we either (a) narrow the verb's copy to "deletes
+  this app's reaches and reflections" and say nothing about past reviews, (b)
+  rewrite stored digests to strip the app, or (c) delete stored weeks that
+  mention it. (b) is real work; (c) destroys weeks the user may value for other
+  apps. **Recommend (a) for phase 1 and Ananta's call on whether (b) is worth a
+  phase.** Note the reviews are on-device and behind the same app lock.
+- **Should the digest change be retroactive?** Filtering to tracked targets
+  changes the *current* week's numbers for a mid-week removal, so Sunday's
+  review will differ from what the app would have said on Saturday. That is
+  correct behaviour for "stop watching this app," but it is a change to a
+  running week's record and worth stating out loud.
+- **Should the dialog offer pause instead?** 0067's attrition argument says the
+  right valve is usually a pause. A third button in a decision moment reads as
+  nagging. Recommend not in phase 1; revisit if removals are commonly followed
+  by re-adds.
+- **Two destructive-looking verbs.** "Remove Mirror" and "Remove and Delete
+  History" sit next to each other; only the second is red and only it is
+  irreversible. Needs a device check that the safe one reads as safe.
+- **The red.** No red exists in the palette, and the house note is that softness
+  is a foreign material — flat fills, hard edges. System red is the platform
+  convention but is not our colour. Design call: system red on the ghost
+  (recommended, zero new tokens) versus an ink-only ghost that leaves red to the
+  dialog.
+- **`sortOrder` gaps.** Removal leaves a hole; re-adding uses `targets.count`,
+  which can collide with an existing row. Cosmetic, predates this doc, easier to
+  hit once removal is one tap.
+- **Testing reach.** `MirrorView` has no snapshot golden (the mirror needs
+  SwiftData; only components and `HomeScroll` are snapshot-tested) and there is
+  no UI-test target. Coverage is unit-level: the intent's untracked branch, the
+  digest filter, the purge. Placement and copy are verified on device.
+- **Never delete the row.** Worth repeating as a standing rule, because the
+  `.cascade` relationship makes `ctx.delete(target)` look like the obvious
+  implementation of "delete history" and it is the one thing that breaks the
+  automation contract.
+
+## Implementation Checklist
+
+**Phase 1 — semantics**
+
+- [ ] Add the untracked pre-check to
+      [`ReflectBeforeOpeningIntent.perform()`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift:71),
+      before `recordFired` and before `InterceptionGate.decide`.
+- [ ] Note the pre-check in `InterceptionGate`'s doc comment so its "one
+      decision" claim stays findable and true.
+- [ ] Filter [`RealWeekDigest`](../../AttentionMirror/Review/RealWeekDigest.swift:41)
+      to `target?.isTracked == true`, extending the comment already there.
+- [ ] Write the tombstone rule into
+      [`Target`](../../AttentionMirror/Model/Target.swift)'s doc comment:
+      removal never deletes the row, and why.
+
+**Phase 1 — the control**
+
+- [ ] Add `DestructiveAction` to
+      [`ActionStack.swift`](../../AttentionMirror/DesignSystem/ActionStack.swift).
+- [ ] Add `@Environment(\.dismiss)`, `confirmingRemoval`, `RemovalStakes` and
+      `removalMessage` to [`MirrorView`](../../AttentionMirror/Mirror/MirrorView.swift).
+- [ ] Place the control at the bottom of `content`, below the `PrimaryAction`,
+      `Tokens.Space.xl` above it.
+- [ ] Add the adaptive `confirmationDialog` (one verb with no history, two with).
+- [ ] Add `remove(deletingHistory:)`: purge if asked, flag, prune, save, dismiss.
+- [ ] Audit `AppSetupView`'s removal footer against the new copy; agree or
+      extract a shared phrase source.
+
+**Phase 1 — tests**
+
+- [ ] An untracked target's intent fire records no `Reach` and does not set
+      `AutomationVerification.hasFired`.
+- [ ] `RealWeekDigest` excludes a removed app's reaches.
+- [ ] Removal keeps the `Target` row and its id; `remove(deletingHistory: true)`
+      deletes its reaches and still keeps the row.
+- [ ] Removal clears the app's pause, cooldown stamp and verified marker
+      (extends `PauseTests.testPruneResidueClearsAnAppPause`).
+- [ ] Component golden for `DestructiveAction` (light, dark, XXL), run on the
+      iOS 26 simulator from the main checkout.
+
+**Phase 2 / 3 (separate branches)**
+
+- [ ] Edit mode on the home's "Your mirrors" card; bulk removal keeps history.
+- [ ] Read-only mirror for a removed app with history, reached from the catalog.
+
+## Validation Checklist
+
+- [ ] Remove an app that has never been used: one verb, no paragraph about data,
+      row gone. This is the declutter case and it should feel like unchecking a
+      box.
+- [ ] Remove an app with reflections: the message names the count, both verbs
+      appear, only the delete verb is red.
+- [ ] Cancel changes nothing.
+- [ ] **Open a removed app on device with its automation still installed: no
+      reflection appears and no reach is logged.** The one that proves the
+      feature is not lying.
+- [ ] Re-add the mirror without touching Shortcuts: it intercepts again with no
+      re-setup, and the history is back.
+- [ ] Remove with delete: the reaches are gone, the app can still be re-added,
+      and re-adding shows an empty mirror rather than a broken one.
+- [ ] Remove mid-week, then trigger a review: the app is absent from the digest.
+- [ ] Pause an app, remove it, re-add it: it is not silently paused.
+- [ ] macOS: no regression; the Mac observer already ignored removed apps.
+- [ ] Dark mode and Dynamic Type XXL: the control reads as destructive, no
+      truncation; the dialog's two verbs stay distinguishable.
+- [ ] VoiceOver announces the destructive role on the delete verb and not on the
+      plain one.
+- [ ] App lock on: the mirror's lock screen still gates the whole page,
+      including the removal control.
+- [ ] Full suite green from the main checkout (worktrees fall back to ship
+      signing and fail the keychain tests).
+
+## References
+
+**In this repository**
+
+- [`Mirror/MirrorView.swift`](../../AttentionMirror/Mirror/MirrorView.swift) — the screen; primary action at 387, toolbar at 406.
+- [`Model/Target.swift`](../../AttentionMirror/Model/Target.swift) — `isTracked` (26), `pruneResidue` (47), the `.cascade` relationship (38).
+- [`Targets/TrackedAppsView.swift`](../../AttentionMirror/Targets/TrackedAppsView.swift) — today's removal call site (136), re-track-on-tap (281).
+- [`Help/AppSetupView.swift`](../../AttentionMirror/Help/AppSetupView.swift) — the only removal button today, and its footer copy.
+- [`Core/InterceptionGate.swift`](../../AttentionMirror/Core/InterceptionGate.swift) · [`Intents/ReflectBeforeOpeningIntent.swift`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift) · [`Intents/TargetAppEntity.swift`](../../AttentionMirror/Intents/TargetAppEntity.swift) — the interception path and the do-not-rename warning.
+- [`Review/RealWeekDigest.swift`](../../AttentionMirror/Review/RealWeekDigest.swift) — the target filter and the principle in its comment.
+- [`Review/WeeklyDigest.swift`](../../AttentionMirror/Review/WeeklyDigest.swift) · [`Wrapped/ReviewStore.swift`](../../AttentionMirror/Wrapped/ReviewStore.swift) — where verbatim words persist.
+- [`Core/AutomationVerification.swift`](../../AttentionMirror/Core/AutomationVerification.swift) · [`Core/ShortcutsApp.swift`](../../AttentionMirror/Core/ShortcutsApp.swift)
+- [`DesignSystem/ActionStack.swift`](../../AttentionMirror/DesignSystem/ActionStack.swift) · [`DesignSystem/Tokens.swift`](../../AttentionMirror/DesignSystem/Tokens.swift)
+- [`Targets/TargetsListView.swift`](../../AttentionMirror/Targets/TargetsListView.swift) — the tracked-only home query and `mirrorDestination`'s fallback.
+
+**Prior explorations**
+
+- [0016 — Configurable Tracked Apps And Statistics](0016_[_]_CONFIGURABLE_TRACKED_APPS_AND_STATISTICS.md) — where soft untrack was chosen, and where the archived-mirror door was specified and never built.
+- [0031 — Per-App Automations And Unique Links](0031_[x]_PER_APP_AUTOMATIONS_AND_UNIQUE_LINKS.md) — the automation is the user's object.
+- [0059](0059_[_]_CATALOG_ONLY_APP_TRACKING.md) · [0061](0061_[x]_RAISING_THE_CATALOG_CEILING.md) — why the catalog lost its swipe and its archived section.
+- [0066 — Launch Scope Simplification](0066_[x]_LAUNCH_SCOPE_SIMPLIFICATION.md) — the mirror as the only door to the journal; the words-nobody-can-remove principle.
+- [0067 — Per-App Pause](0067_[_]_PER_APP_PAUSE.md) — the attrition argument, `PausePhrase`, and what pause is.
+- [0065 — iCloud Sync](0065_[_]_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md) — UUIDs are forever; never orphan a row an automation pins.
+- [0060 — One Surface, A Design System And Dark Mode](0060_[_]_ONE_SURFACE_A_DESIGN_SYSTEM_AND_DARK_MODE.md) — the token rules a destructive colour answers to.
+
+**External**
+
+- [Use Your Loaf — SwiftUI confirmation dialogs](https://useyourloaf.com/blog/swiftui-confirmation-dialogs/)
+- [Apple HIG — Alerts](https://codershigh.github.io/guidelines/ios/human-interface-guidelines/ui-views/alerts/index.html)
+- [One Sec — How do I prevent myself from deleting Automations?](https://tutorials.one-sec.app/en/articles/4018306)
+- [Apple — Shortcuts user guide: automations](https://support.apple.com/en-au/guide/shortcuts/apd602971e63/ios)
