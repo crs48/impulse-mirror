@@ -124,21 +124,38 @@ struct OnboardingCarousel: View {
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
 
-            PageDots(count: OnboardingPage.allCases.count, current: current.rawValue)
-                .padding(.bottom, Tokens.Space.m)
-
-            // The flow's only capsule, and only on the last page. The slot is
-            // always occupied rather than conditional, so the dots do not jump
-            // up the screen as you arrive at page four.
-            ActionStack {
-                PrimaryAction("Create Your First Mirror", action: onStart)
-                    .opacity(isLastPage ? 1 : 0)
-                    .allowsHitTesting(isLastPage)
-                    .accessibilityHidden(!isLastPage)
-                    .motion(Motion.transition, value: isLastPage)
-            }
+            bottomBar
         }
         .onAppear { page = page ?? OnboardingPage.mirror.id }
+    }
+
+    /// Dots, and the capsule that only page four has.
+    ///
+    /// One fixed-height zone with the two laid out inside it, rather than a
+    /// stack that grows when the capsule arrives. The height cannot change:
+    /// the page above it would resize and take the headline with it, and that
+    /// headline landing on the same line on every page is most of what makes
+    /// the four read as one screen.
+    ///
+    /// So the dots move instead. On pages one to three they sit near the
+    /// bottom edge, where the mockups put them; on page four they lift to make
+    /// room. Without that they floated 110pt up with nothing beneath them for
+    /// three quarters of the flow.
+    private var bottomBar: some View {
+        ZStack(alignment: .bottom) {
+            if isLastPage {
+                ActionStack {
+                    PrimaryAction("Create Your First Mirror", action: onStart)
+                }
+                .transition(.opacity)
+            }
+            PageDots(count: OnboardingPage.allCases.count, current: current.rawValue)
+                .padding(.bottom, isLastPage
+                         ? OnboardingLayout.capsuleZone + OnboardingLayout.dotsToCapsule
+                         : OnboardingLayout.dotsToCapsule)
+        }
+        .frame(height: OnboardingLayout.bottomZone, alignment: .bottom)
+        .motion(Motion.transition, value: isLastPage)
     }
 
     // MARK: - Accessibility fallback
@@ -251,12 +268,32 @@ enum OnboardingLayout {
     /// read as belonging to a different app.
     static let topInset: CGFloat = Tokens.Space.xl
 
-    // The three bands above the headline. Derived from the mockups: art centre
-    // at 0.49 of the page, headline top at 0.77. Whatever is left over lands
-    // below the headline, which is where slack is least visible.
-    static let artTopBand: CGFloat    = 0.28
-    static let artBand: CGFloat       = 0.42
-    static let artToHeadline: CGFloat = 0.07
+    // The three bands above the headline, as fractions of the page.
+    //
+    // `artBand` is sized to just hold the tallest drawing at 1:1 rather than
+    // being generously oversized — the art is **bottom-aligned** in it, so
+    // spare band height is empty space above the drawing and nothing else.
+    //
+    // The headline used to end with 105pt of page beneath it. Shifting the
+    // bands down closes that to about 75, which is bottom margin rather than a
+    // gap; going much further only moves the emptiness to the top, since the
+    // page is 690pt tall and holds roughly 380pt of drawing and words.
+    static let artTopBand: CGFloat    = 0.325
+    static let artBand: CGFloat       = 0.40
+    static let artToHeadline: CGFloat = 0.085
+
+    /// The bottom chrome's height, fixed whether or not the capsule is showing.
+    ///
+    /// **Fixed is the whole point.** The capsule appears only on the last page,
+    /// and letting the bar grow when it does would move the page area — so the
+    /// headline, which lands on the same line on all four pages, would jump
+    /// 60pt on the last one. Reserving the height keeps the headline still and
+    /// lets the dots move instead, which is what the mockups do: low on pages
+    /// one to three, lifted above the capsule on four.
+    static let dotsHeight: CGFloat      = 7
+    static let dotsToCapsule: CGFloat   = 24
+    static let capsuleZone: CGFloat     = Tokens.primaryHeight + 10
+    static var bottomZone: CGFloat { dotsHeight + dotsToCapsule + capsuleZone }
 
     /// The box every illustration is scaled against: the widest design size by
     /// the tallest.
@@ -317,8 +354,20 @@ struct ScaledArt<Content: View>: View {
                                                   bandHeight: geo.size.height)
             content()
                 .frame(width: designSize.width, height: designSize.height)
-                .scaleEffect(scale)
-                .frame(width: geo.size.width, height: geo.size.height)
+                // Anchored and aligned to the **bottom**, so every drawing
+                // ends on the same line and its distance to the headline is
+                // constant. Centred, only the drawings' middles agreed: their
+                // bottoms swung 30pt across the four pages, so the gap to the
+                // words changed as you swiped while the words themselves held
+                // still. The gap is what the eye tracks.
+                //
+                // `anchor: .bottom` matters as much as the alignment does —
+                // scaling about the centre would lift the visual bottom off
+                // the frame's bottom by more on a tall drawing than a short
+                // one, putting a smaller version of the same drift back.
+                .scaleEffect(scale, anchor: .bottom)
+                .frame(width: geo.size.width, height: geo.size.height,
+                       alignment: .bottom)
         }
     }
 }

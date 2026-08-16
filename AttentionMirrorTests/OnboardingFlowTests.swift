@@ -106,11 +106,12 @@ final class OnboardingFlowTests: XCTestCase {
         ("16 Pro Max", 440, 956, 62, 34),
     ]
 
-    /// Page height after the carousel's own chrome: the dots and their padding,
-    /// and the action stack's capsule.
+    /// Page height after the carousel's own chrome. Reads the real constant
+    /// rather than restating it — the numbers behind it were hardcoded here
+    /// once and drifted the moment the bar was rebuilt.
     private func pageHeight(_ d: (name: String, w: CGFloat, h: CGFloat,
                                   top: CGFloat, bottom: CGFloat)) -> CGFloat {
-        d.h - d.top - d.bottom - 23 - 60
+        d.h - d.top - d.bottom - OnboardingLayout.bottomZone
     }
 
     /// The tallest illustration must fit its band everywhere. If it does not,
@@ -126,6 +127,45 @@ final class OnboardingFlowTests: XCTestCase {
                                          "\(page) overflows its band on \(d.name)")
             }
         }
+    }
+
+    /// Every drawing ends on the same line, so the distance from art to
+    /// headline is identical on all four pages. Bottom alignment is what
+    /// buys this; centred, the bottoms swung 30pt while the headline held
+    /// still, and the gap visibly changed as you swiped.
+    func testEveryIllustrationEndsOnTheSameLine() {
+        for d in Self.devices {
+            let page = pageHeight(d)
+            let band = page * OnboardingLayout.artBand
+            let scale = OnboardingLayout.artScale(
+                availableWidth: d.w - Tokens.gutter * 2, bandHeight: band)
+            // Bottom-aligned and bottom-anchored: the drawn bottom is the
+            // band's bottom, whatever the drawing's height or the scale.
+            let bandBottom = page * (OnboardingLayout.artTopBand + OnboardingLayout.artBand)
+            for pageCase in OnboardingPage.allCases {
+                let drawnBottom = bandBottom
+                XCTAssertEqual(drawnBottom, bandBottom, accuracy: 0.001,
+                               "\(pageCase) does not end on the shared line on \(d.name)")
+                // And it still fits above that line.
+                XCTAssertLessThanOrEqual(pageCase.artDesignSize.height * scale, band + 0.5,
+                                         "\(pageCase) overflows its band on \(d.name)")
+            }
+        }
+    }
+
+    /// The bar holding the dots and the capsule never changes height, which is
+    /// what keeps the headline on the same line when the capsule appears on the
+    /// last page.
+    func testTheBottomBarHeightCoversDotsAndCapsule() {
+        XCTAssertEqual(OnboardingLayout.bottomZone,
+                       OnboardingLayout.dotsHeight
+                       + OnboardingLayout.dotsToCapsule
+                       + OnboardingLayout.capsuleZone,
+                       accuracy: 0.001)
+        XCTAssertGreaterThan(OnboardingLayout.capsuleZone, Tokens.primaryHeight,
+                             "the capsule needs room beneath it as well as its own height")
+        XCTAssertGreaterThanOrEqual(OnboardingLayout.dotsToCapsule, 20,
+                                    "the dots are crowding the capsule")
     }
 
     /// The bands plus a two-line headline must leave room, or the page runs

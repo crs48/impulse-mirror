@@ -21,12 +21,19 @@ struct PageDots: View {
     private static let diameter: CGFloat = 7
     private static let spacing: CGFloat = 7
 
+    /// The current page's dot is drawn as a stadium rather than a circle.
+    /// Colour alone carries at a glance but not at a distance, and a widened
+    /// mark is the convention readers already know from every other carousel.
+    private static let currentWidth: CGFloat = 18
+
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(0..<max(count, 0), id: \.self) { index in
-                Circle()
-                    .fill(index == current ? Tokens.chartPrimary : Tokens.chartMuted)
-                    .frame(width: Self.diameter, height: Self.diameter)
+                let isCurrent = index == current
+                Capsule()
+                    .fill(isCurrent ? Tokens.chartPrimary : Tokens.chartMuted)
+                    .frame(width: isCurrent ? Self.currentWidth : Self.diameter,
+                           height: Self.diameter)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: current)
