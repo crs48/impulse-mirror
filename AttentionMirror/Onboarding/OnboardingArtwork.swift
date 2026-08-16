@@ -76,7 +76,12 @@ struct AppTileGrid: View {
 /// app keeps its full colour underneath. It must never read as the app dimming
 /// or being switched off.
 struct MirrorOnAppArt: View {
-    var isAnimating = false
+    /// No default, deliberately. This was `= false`, and when the opening
+    /// page briefly had no animation the call site was changed to
+    /// `MirrorOnAppArt()`; re-adding the animation here left that call site
+    /// untouched, so the page silently rendered its still frame and the sheen
+    /// never ran. A required argument turns that into a compile error.
+    let isAnimating: Bool
 
     var body: some View {
         AmbientTimeline(isAnimating: isAnimating) { t in
@@ -136,6 +141,9 @@ private struct MirrorPane: View {
 /// into. The words are the product's actual voice: unedited, unflattering, and
 /// in the first person. Design box 281 × 279.
 struct ReflectArt: View {
+    /// Required, not defaulted — see `MirrorOnAppArt.isAnimating`.
+    let isAnimating: Bool
+
     /// Fixed rather than generated: the drawing must be identical on every
     /// launch and in every golden.
     ///
@@ -228,8 +236,6 @@ struct ReflectArt: View {
         return 0
         #endif
     }
-
-    var isAnimating = false
 
     var body: some View {
         AmbientTimeline(isAnimating: isAnimating) { t in
@@ -399,7 +405,8 @@ struct PatternsArt: View {
 /// rest off. They share one 6.6s cycle 2.2s apart, so there is exactly one
 /// burst every 2.2 seconds and never two at once.
 struct OnYourTermsArt: View {
-    var isAnimating = false
+    /// Required, not defaulted — see `MirrorOnAppArt.isAnimating`.
+    let isAnimating: Bool
 
     static let disc: CGFloat = 232
     static let pillHeight: CGFloat = 38

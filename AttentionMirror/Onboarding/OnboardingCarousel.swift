@@ -215,8 +215,7 @@ struct OnboardingPageView: View {
     @ViewBuilder
     private var art: some View {
         switch page {
-        // Static since the mirror mark came off it (2026-08-14).
-        case .mirror:   MirrorOnAppArt()
+        case .mirror:   MirrorOnAppArt(isAnimating: isAnimating)
         case .reflect:  ReflectArt(isAnimating: isAnimating)
         // Fully static, by design: this page is the one carrying a sentence to
         // read, and something moving beside it would compete for the reading.
