@@ -21,19 +21,17 @@ struct PageDots: View {
     private static let diameter: CGFloat = 7
     private static let spacing: CGFloat = 7
 
-    /// The current page's dot is drawn as a stadium rather than a circle.
-    /// Colour alone carries at a glance but not at a distance, and a widened
-    /// mark is the convention readers already know from every other carousel.
-    private static let currentWidth: CGFloat = 18
-
+    /// Colour alone marks the current page. The dot was briefly widened into a
+    /// stadium, the convention most carousels use, and it was wrong here
+    /// (Ananta, 2026-08-16): it made the indicator a feature of the screen when
+    /// it should be the quietest thing on it. Ink against ink at 30% is enough
+    /// to find without asking to be looked at.
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(0..<max(count, 0), id: \.self) { index in
-                let isCurrent = index == current
-                Capsule()
-                    .fill(isCurrent ? Tokens.chartPrimary : Tokens.chartMuted)
-                    .frame(width: isCurrent ? Self.currentWidth : Self.diameter,
-                           height: Self.diameter)
+                Circle()
+                    .fill(index == current ? Tokens.chartPrimary : Tokens.chartMuted)
+                    .frame(width: Self.diameter, height: Self.diameter)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: current)

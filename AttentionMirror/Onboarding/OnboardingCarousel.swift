@@ -147,7 +147,15 @@ struct OnboardingCarousel: View {
                 ActionStack {
                     PrimaryAction("Create Your First Mirror", action: onStart)
                 }
-                .transition(.opacity)
+                // It rises into place rather than fading up. This is the one
+                // moment the flow asks for something, after three pages that
+                // asked for nothing, and a cross-fade was too slight to read
+                // as an arrival (Ananta, 2026-08-16). Asymmetric on purpose:
+                // arriving is the event, leaving is not, so swiping back just
+                // fades it out.
+                .transition(.asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                    removal: .opacity))
             }
             PageDots(count: OnboardingPage.allCases.count, current: current.rawValue)
                 .padding(.bottom, isLastPage
@@ -155,7 +163,10 @@ struct OnboardingCarousel: View {
                          : OnboardingLayout.dotsToCapsule)
         }
         .frame(height: OnboardingLayout.bottomZone, alignment: .bottom)
-        .motion(Motion.transition, value: isLastPage)
+        // `response`, not `transition`: this is the app answering the swipe
+        // that landed you here, and the snappier curve is what makes the
+        // capsule's arrival feel like a result rather than a dissolve.
+        .motion(Motion.response, value: isLastPage)
     }
 
     // MARK: - Accessibility fallback
@@ -274,11 +285,17 @@ enum OnboardingLayout {
     // being generously oversized — the art is **bottom-aligned** in it, so
     // spare band height is empty space above the drawing and nothing else.
     //
-    // The headline used to end with 105pt of page beneath it. Shifting the
-    // bands down closes that to about 75, which is bottom margin rather than a
-    // gap; going much further only moves the emptiness to the top, since the
-    // page is 690pt tall and holds roughly 380pt of drawing and words.
-    static let artTopBand: CGFloat    = 0.325
+    // `artTopBand` is where the slack goes, and it went the wrong way once.
+    // Pushing the bands down to close the gap under the headline left ~290pt
+    // empty above the drawing — 40% of the screen before anything begins
+    // (Ananta, 2026-08-16). The page holds roughly 380pt of drawing and words
+    // in 690, so ~310pt has to sit somewhere; it belongs at the bottom, under
+    // the words, where a margin reads as a margin. Up top it reads as a screen
+    // that has not finished loading.
+    //
+    // At 0.18 the art centres land around 40% of the screen and the headline
+    // around 60% — the proportion most hero onboarding uses.
+    static let artTopBand: CGFloat    = 0.18
     static let artBand: CGFloat       = 0.40
     static let artToHeadline: CGFloat = 0.085
 
