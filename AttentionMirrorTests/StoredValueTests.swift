@@ -21,7 +21,6 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
         XCTAssertEqual(Surface.manual.rawValue, "manual")
-        XCTAssertEqual(Surface.onboardingDemo.rawValue, "onboardingDemo")
         XCTAssertEqual(Surface.preview.rawValue, "preview")
         XCTAssertEqual(Surface.demoSeed.rawValue, "demoSeed")
         XCTAssertEqual(Set(Surface.allCases.map(\.rawValue)).count,
@@ -35,7 +34,7 @@ final class StoredValueTests: XCTestCase {
     /// surface that still counts, not vanish from the mirror.
     func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
-                        "macAppOpen", "manual", "onboardingDemo", "preview", "demoSeed"]
+                        "macAppOpen", "manual", "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 
         let counted = MirrorStats.reaches(reaches).map(\.surface)

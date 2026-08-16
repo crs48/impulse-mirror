@@ -342,8 +342,9 @@ extension ResearchPayload {
     ///     field to travel in.
     ///  4. **Manual/journaling sessions** — never reaches, per the
     ///     `MirrorStats.reaches` counting rule (0054).
-    ///  5. **Demo surfaces** (`onboardingDemo`, `preview`, `demoSeed`) — DEBUG
-    ///     seed data must never ship as research, consent or not (0054 review).
+    ///  5. **Demo surfaces** (`preview`, `demoSeed`) — DEBUG seed data must
+    ///     never ship as research, consent or not (0054 review). A third,
+    ///     `onboardingDemo`, left with the flow that wrote it (0072).
     ///
     /// (The per-target `isSensitive` exclusion left with the flag itself — 0054
     /// went flat. Names were never at risk: unregistered apps collapse to
@@ -356,8 +357,7 @@ extension ResearchPayload {
                       appVersion: String = Bundle.main
                         .infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         -> ResearchPayload? {
-        let demo: Set<String> = [Surface.onboardingDemo.rawValue,
-                                 Surface.preview.rawValue,
+        let demo: Set<String> = [Surface.preview.rawValue,
                                  Surface.demoSeed.rawValue]
         let eligible = MirrorStats.reaches(reaches).filter { r in   // (4)
             r.webTarget == nil && r.target != nil       // (1)

@@ -278,28 +278,25 @@ struct TrackedAppsView: View {
 
     /// Tap: track the app if needed, then route into its setup card — tracking must
     /// lead into setup, not just flip a checkmark (0031).
+    ///
+    /// The creation itself, and the `firstTargetAdded` event that goes with it,
+    /// live in `MirrorCreation` since 0072 gave onboarding its own picker. Two
+    /// screens creating targets is how one emitter of that event silently stops
+    /// firing — which this codebase has already done once.
     private func open(_ row: Row) {
-        // 0059 — the onboarding funnel's key step. This lived in the deleted custom-app
-        // form, which meant it only ever fired for the rare user whose *first* app was
-        // a custom one. Read before the insert, and sent only once the save succeeds:
-        // a conversion we report but did not persist is worse than one we miss. The
-        // event carries no app name — see AnalyticsEvent.
-        let isFirst = targets.isEmpty
-        let target: Target
+        // A row that already has a target re-tracks **that** one, whatever
+        // made it. Keying this on "the name is not in the catalog" was wrong:
+        // rows are grandfathered by scheme, so a pre-0059 custom app called
+        // "Reddit" with its own scheme has a catalog name, fell through to
+        // `track`, and — since `track` dedupes by scheme — got a second
+        // "Reddit" inserted beside it while the user's own stayed untracked.
         if let t = row.target {
-            if !t.isTracked { t.isTracked = true }
-            target = t
-        } else {
-            // First time tracking a known app: create its target.
-            target = Target(displayName: row.name,
-                            urlScheme: row.scheme,
-                            sfSymbol: row.symbol,
-                            sortOrder: targets.count)
-            ctx.insert(target)
+            MirrorCreation.retrack(t, in: ctx)
+            setupTarget = t
+            return
         }
-        ctx.saveRecordingFailure()
-        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
-        setupTarget = target
+        guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
+        setupTarget = MirrorCreation.track(entry, in: ctx)
     }
 
     /// Soft untrack — keeps the row + history, drops the app from the picker (and from
