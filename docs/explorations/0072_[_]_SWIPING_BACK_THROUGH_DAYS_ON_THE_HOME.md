@@ -448,6 +448,62 @@ as *the top dot is different*, which is the whole message. Draw it as the
 plus knocked out of the dot in `Tokens.surface`, so it is the ground showing
 through rather than a second colour.
 
+### G. The mirror's dot plot
+
+`MirrorView` draws the same component for the same day
+([`MirrorView.swift:238`](../../AttentionMirror/Mirror/MirrorView.swift#L238)),
+so it is not a separate decision so much as a set of consequences.
+
+**What it inherits automatically**, because `DotPlot` is one component:
+
+- The fixed column height and the constant dot size. The mirror's plot stops
+  hugging its tallest column, exactly as the home's does.
+- The plus in the top dot of an over-cap column. A single-app hour rarely
+  passes 8, so this will fire less often here, but it fires by the same rule.
+- The `when:` parameter on `summary`. The mirror passes `"today"` and reads
+  identically to before.
+
+**What it does not inherit: the day axis.** Three reasons, in order of weight:
+
+1. **The pop gesture.** The mirror is a pushed screen. A full-width paging
+   `ScrollView` near the top of it competes with the interactive back swipe in
+   a way the home, as the `NavigationStack` root, never does. That alone is
+   enough to not simply copy the strip here.
+2. **The mirror already has a day axis, and it is better.** Fourteen bars sit
+   directly under the plot, covering exactly the span the home can swipe. A
+   chart that already shows every day in the range wants **selection**, not
+   paging: tap a bar, the plot above redraws for that day. Random access,
+   no new gesture, and the caption underneath can name the day.
+3. **It would fuse two idioms 0060 worried about.** That document flagged
+   "two chart idioms on adjacent screens" as an open incoherence. Making the
+   bars select the plot's day turns them into one instrument rather than two
+   charts stacked, which is a better answer than making the mirror behave like
+   the home.
+
+So: **geometry now, selection later, and deliberately not paging.** The
+selection design is its own exploration; the reusable pieces this document
+builds (`DayPhrase`, `MirrorStats.onDay`, `DaySnapshot`) are what it would be
+written on top of, and the mirror's own headline
+([`MirrorView.swift:422`](../../AttentionMirror/Mirror/MirrorView.swift#L422))
+would move to `DayPhrase` at that point.
+
+**One deliberate divergence to record**, so nobody tidies it away: the home
+renders its plot on an empty day (every page must be the same height), while
+the mirror keeps hiding it when the app has no reaches today. The constraint
+comes from paging, not from the component, and the mirror is not paging.
+
+```mermaid
+flowchart TB
+    DP["DotPlot (shared)"]
+    DP --> G1["fixed height"]
+    DP --> G2["constant dot size"]
+    DP --> G3["plus on over-cap column"]
+    DP --> G4["summary(when:)"]
+    G1 --> H["Home: pages by day,<br/>renders when empty"]
+    G1 --> M["Mirror: today only,<br/>hidden when empty"]
+    M -.->|"later, its own doc"| S["bars select the day"]
+```
+
 ## Recommendation
 
 Build **A1 + B(ScrollView paging) + C(H5) + D + E + F(O4)**, in four commits:
@@ -799,10 +855,10 @@ if !isToday {
   `selectedDay` and nothing else, so it can land later without touching this
   work. Where it is reached from (the date line? a toolbar item? the mirror?)
   is open.
-- **Does the mirror screen get the same axis?** `MirrorView` has its own
-  "today" dot plot with the same problem, and the same `DayPhrase` and
-  `DaySnapshot` would serve it. Deliberately out of scope here; worth doing
-  next if the home lands well.
+- **The mirror's plot** takes the geometry changes and nothing else (section
+  G). Whether its fourteen bars should select the plot's day is the obvious
+  next question and is deliberately not answered here; it needs its own
+  document, and the pieces this one builds are what it would sit on.
 - **Is a day the right unit at all?** The weekly review already owns the week.
   This document assumes days, because that is what was asked and what the dot
   plot draws, but a week-level pager is the obvious neighbouring idea and the
@@ -858,6 +914,8 @@ if !isToday {
 - [ ] Reflection-dismissed and `path.count` handlers invalidate today's
       snapshot without moving `selectedDay`
 - [ ] Verify the Mac target builds and that trackpad swipe pages the strip
+- [ ] `MirrorView`: confirm its plot picks up the new geometry, keeps passing
+      `"today"` to the summary, and keeps hiding on an empty day (section G)
 
 **5 — Tests and goldens**
 
@@ -883,6 +941,8 @@ if !isToday {
       end on today
 - [ ] An hour with more than 8 reaches shows the plus in its top dot, in both
       light and dark, and a column of exactly 8 does not
+- [ ] The mirror's plot is the same height as the home's for the same day, and
+      the back swipe out of a mirror still works normally
 - [ ] Per-app row counts change with the day and roll rather than pop
 - [ ] The pager stops 14 days back, or at the first ever reach if that is more
       recent, and does not page into
