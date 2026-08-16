@@ -71,26 +71,25 @@ struct AppTileGrid: View {
 /// The grid, and a mirror being set down on one of the apps. Design box
 /// 211.5 square — the grid's own size, since the pane sits flush inside a tile.
 ///
-/// The page teaches one idea in one gesture: an ordinary home screen, then a
-/// pane of glass lowered onto the app you chose, then light across it to say
-/// it is glass. Everything about the pane is *additive* — it has no fill, so
-/// the app keeps its full colour underneath. It must never read as the app
-/// dimming or being switched off.
+/// A home screen with a mirror on one of the apps, and light crossing it now
+/// and then. Everything about the pane is *additive* — it has no fill, so the
+/// app keeps its full colour underneath. It must never read as the app dimming
+/// or being switched off.
 struct MirrorOnAppArt: View {
     var isAnimating = false
 
     var body: some View {
         AmbientTimeline(isAnimating: isAnimating) { t in
-            let frame = OnboardingMotion.mirrorOn(t)
             AppTileGrid()
                 // Centred, and the mirrored tile is the middle one, so the
-                // pane lands flush on it without any positioning arithmetic.
+                // pane sits flush on it without any positioning arithmetic.
                 .overlay(alignment: .center) {
-                    MirrorPane(size: AppTileGrid.defaultTile, frame: frame)
+                    MirrorPane(size: AppTileGrid.defaultTile,
+                               sheen: OnboardingMotion.mirrorSheen(t))
                 }
         }
         .accessibilityElement()
-        .accessibilityLabel("A grid of apps, with a mirror set down over one of them")
+        .accessibilityLabel("A grid of apps, with a mirror over one of them")
     }
 }
 
@@ -102,7 +101,8 @@ struct MirrorOnAppArt: View {
 /// pastels at night, so an ink that inverted to bone would vanish on them.
 private struct MirrorPane: View {
     let size: CGFloat
-    let frame: OnboardingMotion.MirrorOnFrame
+    /// Where the light is, or `nil` when none is crossing.
+    let sheen: CGFloat?
 
     /// The tile's own corner, so the pane is flush rather than nearly flush.
     private var corner: CGFloat { size * 0.28 }
@@ -111,7 +111,7 @@ private struct MirrorPane: View {
         Color.clear
             .frame(width: size, height: size)
             .overlay {
-                if let sheen = frame.sheen {
+                if let sheen {
                     Rectangle()
                         .fill(OnboardingArt.sheen)
                         .frame(width: size * 0.4, height: size * 1.4)
@@ -127,8 +127,6 @@ private struct MirrorPane: View {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .strokeBorder(Tokens.onChip, lineWidth: 2)
             )
-            .scaleEffect(frame.scale)
-            .opacity(frame.opacity)
     }
 }
 

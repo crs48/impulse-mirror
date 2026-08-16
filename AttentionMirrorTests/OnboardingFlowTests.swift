@@ -296,76 +296,42 @@ final class OnboardingFlowTests: XCTestCase {
                        "the ripple ends its cycle already faded out")
     }
 
-    // MARK: - The mirror lands, then shines
+    // MARK: - The sheen on the mirror pane
 
-    /// **The fixed rule.** Land, then shine — a sweep across a pane still in
-    /// flight reads as a rendering artefact rather than as light on glass.
-    /// Checked across the whole first cycle rather than at the boundary, so it
-    /// also catches a sheen period that drifts back over a later landing.
-    func testTheSheenNeverSweepsBeforeThePaneHasSeated() {
-        for step in 0...2000 {
-            let t = Double(step) / 100          // 0 to 20s
-            let f = OnboardingMotion.mirrorOn(t)
-            if f.sheen != nil {
-                XCTAssertEqual(f.opacity, 1, accuracy: 0.001,
-                               "sheen at \(t)s with the pane not fully arrived")
-                XCTAssertEqual(f.scale, 1, accuracy: 0.001,
-                               "sheen at \(t)s with the pane still settling")
-            }
-        }
-    }
-
-    /// The grid has to be ordinary first. Without the "before", nothing is
-    /// seen to arrive.
-    func testTheGridIsOrdinaryBeforeTheMirrorLands() {
-        XCTAssertEqual(OnboardingMotion.mirrorOn(0).opacity, 0)
-        XCTAssertEqual(OnboardingMotion.mirrorOn(OnboardingMotion.mirrorRest - 0.01).opacity, 0,
-                       accuracy: 0.001, "the pane shows before the grid has been read")
-        XCTAssertGreaterThan(OnboardingMotion.mirrorRest, 0.4,
-                             "the rest is too short to register as a before")
-    }
-
-    /// Down onto the tile, not out of it: it starts larger and settles to
-    /// flush, which is what makes it read as glass being lowered.
-    func testThePaneSettlesDownOntoTheTile() {
-        let landing = OnboardingMotion.mirrorRest + OnboardingMotion.mirrorLand
-        XCTAssertGreaterThan(OnboardingMotion.mirrorOn(OnboardingMotion.mirrorRest + 0.01).scale,
-                             1.1, "it should arrive oversized")
-        XCTAssertEqual(OnboardingMotion.mirrorOn(landing + 0.1).scale, 1, accuracy: 0.001,
-                       "and end flush with the tile")
-        // A touch under 1 on the way in — the settle that stops it snapping.
-        let samples = stride(from: OnboardingMotion.mirrorRest, through: landing, by: 0.005)
-            .map { OnboardingMotion.mirrorOn($0).scale }
-        XCTAssertLessThan(samples.min() ?? 1, 1, "no settle; the pane snaps into place")
-        XCTAssertGreaterThan(samples.min() ?? 0, 0.95, "the settle is a bounce, not a wobble")
-    }
-
-    /// Once landed it stays landed. The reference loops the whole thing, and
-    /// on a page someone may sit on, a mirror that keeps vanishing reads as a
-    /// glitch.
-    func testThePaneStaysOnceItHasLanded() {
-        for t in stride(from: 2.0, through: 30.0, by: 0.25) {
-            XCTAssertEqual(OnboardingMotion.mirrorOn(t).opacity, 1, accuracy: 0.001,
-                           "the pane went away again at \(t)s")
-        }
-    }
-
-    /// The sheen returns, but rarely: it is a reminder, not a shimmer.
+    /// The sheen returns, but rarely: it is a reminder that the pane is glass,
+    /// not a shimmer. If it is running most of the time it has become a loop.
     func testTheSheenRepeatsAndIsMostlyAbsent() {
-        let window = stride(from: 0.0, through: 20.0, by: 0.02)
-        let sweeping = window.filter { OnboardingMotion.mirrorOn($0).sheen != nil }
+        let window = Array(stride(from: 0.0, through: 20.0, by: 0.02))
+        let sweeping = window.filter { OnboardingMotion.mirrorSheen($0) != nil }
         XCTAssertFalse(sweeping.isEmpty, "the sheen never runs")
-        let share = Double(sweeping.count) / Double(Array(window).count)
-        XCTAssertLessThan(share, 0.35, "the sheen is on so often it reads as a loop")
+        XCTAssertLessThan(Double(sweeping.count) / Double(window.count), 0.35,
+                          "the sheen is on so often it reads as a loop")
     }
 
-    /// Still is the seated pane, not the absent one: a tile having a mirror on
-    /// it is the fact the page teaches, and it has to survive Reduce Motion.
-    func testTheStillFrameShowsTheMirrorInPlace() {
-        let rest = OnboardingMotion.mirrorOn(nil)
-        XCTAssertEqual(rest.opacity, 1)
-        XCTAssertEqual(rest.scale, 1)
-        XCTAssertNil(rest.sheen, "nothing should be mid-sweep when still")
+    /// It crosses the pane in one direction and leaves; it does not slide back.
+    func testTheSheenCrossesInOneSweep() {
+        let sweep = stride(from: 0.0, to: OnboardingMotion.sheenSweep, by: 0.02)
+            .compactMap { OnboardingMotion.mirrorSheen(OnboardingMotion.sheenFirst + $0) }
+        XCTAssertGreaterThan(sweep.count, 10)
+        for (a, b) in zip(sweep, sweep.dropFirst()) {
+            XCTAssertLessThanOrEqual(a, b, "the sheen reverses mid-sweep")
+        }
+        XCTAssertLessThan(sweep.first ?? 1, 0.05, "it should enter from the edge")
+        XCTAssertGreaterThan(sweep.last ?? 0, 0.95, "and leave by the far one")
+    }
+
+    /// The page does not arrive already shining.
+    func testNoSheenOnArrival() {
+        XCTAssertNil(OnboardingMotion.mirrorSheen(0))
+        XCTAssertGreaterThan(OnboardingMotion.sheenFirst, 0.5,
+                             "the first sweep is too early to be noticed as one")
+    }
+
+    /// Still is no sweep — but the pane itself is not animated at all, so a
+    /// still page still shows the mirror. That is the fact this page teaches,
+    /// and it has to survive Reduce Motion.
+    func testNothingSweepsWhenStill() {
+        XCTAssertNil(OnboardingMotion.mirrorSheen(nil))
     }
 
     // MARK: - A habit bursts the instant it touches the circle

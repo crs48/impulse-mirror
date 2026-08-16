@@ -200,77 +200,33 @@ enum OnboardingMotion {
         CGFloat(stops(p, [(0, 1), (0.5, 1), (0.77, 0), (1, 0)]))
     }
 
-    // MARK: The mirror landing on a tile
+    // MARK: The sheen on the mirror pane
     //
-    // One idea, in order: the grid is ordinary, a pane of glass is set down on
-    // the chosen app, and then light sweeps across it to prove it is glass.
-    // The app underneath keeps its colour throughout — this is something added
-    // on top, never the app dimming or being disabled.
+    // The pane is simply there, on the chosen app, and light sweeps across it
+    // now and then to say it is glass. There was a landing beat too — the pane
+    // arriving oversized and settling flush — and it is gone (Ananta,
+    // 2026-08-14): one gesture says it, and the sheen is the one that says
+    // "mirror" rather than "something appeared".
 
-    /// Ordinary grid before anything happens. The "before" is the point: you
-    /// cannot see something being added unless you saw it absent.
-    static let mirrorRest: Double = 0.7
-    /// How long the pane takes to settle.
-    static let mirrorLand: Double = 0.7
-    /// When the first sheen begins — a beat after the pane has seated, never
-    /// during. See `mirrorOn`.
-    static let sheenFirst: Double = 1.7
+    /// A beat before the first sweep, so the page is not already shining the
+    /// instant it arrives.
+    static let sheenFirst: Double = 0.8
     /// One sweep, edge to edge.
     static let sheenSweep: Double = 1.2
     /// And how often it comes back.
     static let sheenPeriod: Double = 4.5
 
-    struct MirrorOnFrame {
-        var opacity: Double
-        var scale: CGFloat
-        /// The sheen's position across the pane, 0 to 1. `nil` when no sweep
-        /// is running, which is most of the time.
-        var sheen: CGFloat?
-    }
-
-    /// The pane's frame at `elapsed` seconds after the page came on screen.
+    /// Where the sheen sits across the pane, 0 to 1 — or `nil` when no sweep
+    /// is running, which is most of the time and all of the time when still.
     ///
-    /// Plays **once** and stays, rather than looping the whole thing. The
-    /// reference is a 5s loop that fades the pane out and lands it again, and
-    /// that is right for a mockup you watch on repeat; on a page someone may
-    /// sit on, a mirror that keeps vanishing reads as a glitch. The landing is
-    /// the story and it happens on arrival; the sheen is the reminder and it
-    /// comes back every few seconds.
-    ///
-    /// Still — Reduce Motion, or an off-screen page — is the **seated** pane
-    /// with no sweep. Not the pane absent: the tile having a mirror on it is
-    /// the fact the page is teaching, and that has to survive the motion being
-    /// switched off.
-    static func mirrorOn(_ elapsed: Double?) -> MirrorOnFrame {
-        guard let elapsed else { return MirrorOnFrame(opacity: 1, scale: 1, sheen: nil) }
-
-        let opacity: Double
-        let scale: CGFloat
-        if elapsed < mirrorRest {
-            opacity = 0
-            scale = 1.3
-        } else if elapsed < mirrorRest + mirrorLand {
-            let q = easeOut((elapsed - mirrorRest) / mirrorLand)
-            // Fades in faster than it settles, so it is glass arriving rather
-            // than a shape growing solid.
-            opacity = min(q * 1.6, 1)
-            // Past 100% and back: the small undershoot is what makes it read
-            // as set down rather than snapped to.
-            scale = CGFloat(stops(q, [(0, 1.30), (0.85, 0.985), (1, 1.0)]))
-        } else {
-            opacity = 1
-            scale = 1
-        }
-
-        // Strictly after the landing: `sheenFirst` is past `mirrorRest +
-        // mirrorLand`, and `OnboardingFlowTests` holds it there. A sweep over
-        // a pane still in flight would read as a rendering artefact.
-        var sheen: CGFloat?
-        if elapsed >= sheenFirst {
-            let local = (elapsed - sheenFirst).truncatingRemainder(dividingBy: sheenPeriod)
-            if local < sheenSweep { sheen = CGFloat(smoothstep(local / sheenSweep)) }
-        }
-        return MirrorOnFrame(opacity: opacity, scale: scale, sheen: sheen)
+    /// The pane itself has no state here: it is always seated, at full
+    /// opacity. That is also the right Reduce Motion rendering, since a tile
+    /// having a mirror on it is the fact this page teaches.
+    static func mirrorSheen(_ elapsed: Double?) -> CGFloat? {
+        guard let elapsed, elapsed >= sheenFirst else { return nil }
+        let local = (elapsed - sheenFirst).truncatingRemainder(dividingBy: sheenPeriod)
+        guard local < sheenSweep else { return nil }
+        return CGFloat(smoothstep(local / sheenSweep))
     }
 
     /// The six directions a pill scatters in, evenly around the clock.
@@ -291,10 +247,13 @@ enum OnboardingMotion {
 /// The closure is handed `nil` when still, and each curve in
 /// `OnboardingMotion` defines its own resting frame for that case.
 /// The clock is **seconds since this page started animating**, not wall time.
-/// Looping curves cannot tell the difference — a phase shift is nothing to
-/// them — but a once-through beat like `mirrorOn` can only exist if zero means
-/// "the moment you arrived". It also means the burst on the closing page is
-/// seen from its start rather than joined mid-cycle.
+///
+/// Most of these curves loop and cannot tell the difference — a phase shift is
+/// nothing to them — but anything measured from arrival can only work if zero
+/// means the moment you arrived. Two things are: the mirror's sheen waits a
+/// beat before its first sweep rather than greeting you mid-shine, and the
+/// closing page's burst is seen from its start rather than joined part-way
+/// through a habit already in flight.
 struct AmbientTimeline<Content: View>: View {
     let isAnimating: Bool
     @ViewBuilder var content: (Double?) -> Content
