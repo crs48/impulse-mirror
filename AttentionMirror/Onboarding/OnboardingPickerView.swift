@@ -35,15 +35,9 @@ struct OnboardingPickerView: View {
         // title (Ananta, 2026-08-13).
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Create Your First Mirror")
-                    .font(.amHeadline)
-                    .foregroundStyle(Tokens.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Pick one app to start. You can add more anytime.")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Tokens.Space.s)
+                OnboardingScreenHeader(
+                    title: "Create Your First Mirror",
+                    subtitle: "Pick one app to start. You can add more anytime.")
 
                 Card {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
@@ -60,7 +54,7 @@ struct OnboardingPickerView: View {
                         }
                     }
                 }
-                .padding(.top, Tokens.Space.l)
+                .padding(.top, OnboardingScreenHeader.toContent)
                 .motion(Motion.response, value: selected)
             }
             .padding(.horizontal, Tokens.gutter)

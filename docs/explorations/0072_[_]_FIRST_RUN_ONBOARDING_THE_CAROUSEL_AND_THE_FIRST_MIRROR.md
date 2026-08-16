@@ -1,27 +1,35 @@
 # First-Run Onboarding: The Carousel And The First Mirror
 
-> **Status: phases 1-3, 5 and 6 implemented (2026-08-12); phase 4 deferred by
-> ruling 3, so the filename box stays `[_]`.**
+> **Status: all six phases implemented (2026-08-16). Ready to merge, pending
+> the device pass.**
 >
 > **What shipped:** the whole deletion pass (both `Onboarding/` files,
 > `Surface.onboardingDemo` and its four branches in `QuickReflectionView`, the
-> export and corpus filters, three stale defaults keys), the three-signal gate
-> with its branch override and `-previewOnboarding`, `OnboardingProgress` and
-> `OnboardingPresenter`, the root swap, the four-page carousel with dots, Skip
-> and the accessibility fallback, the shared `PageDots` adopted by the wrapped
-> review, `Motion.swift` brought over byte-identical from 0069's branch, and the
-> developer-panel replay. 375 tests, 0 failures; the Mac target compiles.
+> export and corpus filters, three stale defaults keys); the **four**-signal
+> gate — the in-progress signal below was not in the plan — with its override
+> and `-previewOnboarding`; `OnboardingProgress`, `OnboardingPresenter`, and the
+> root swap; the four-page carousel with dots, the accessibility fallback, and
+> four hand-drawn illustrations that follow the appearance; the shared
+> `PageDots` adopted by the wrapped review; `Motion.swift` brought over
+> byte-identical from 0069's branch; the developer-panel replay; and phase 4's
+> picker and `ShortcutSetupGuide`, which ruling 3 deferred and which landed
+> after all once the mockups arrived. **477 tests, 0 failures; both schemes
+> build.**
 >
-> **What did not, and why:** phase 4, the guided Shortcuts walk — deferred by
-> ruling 3 before a line was written, not abandoned partway. Page 4's steps 2
-> and 3 ship as `PLACEHOLDER (0072)` in the source and the three icons are
-> unassigned, both by design (see "Page 4's three steps").
+> **What did not:** the live test ("now open Reddit", polling
+> `AutomationVerification.hasFired`). Opening Shortcuts ends the flow for now —
+> it is not in the mockups and it is a screen worth designing rather than
+> improvising. The filename box stays `[_]` for it.
 >
-> **Two things are owed at merge**, and they are one commit: flip
-> `OnboardingGate.forceEveryLaunch` to `false`, and delete the `XCTSkipIf` in
-> `OnboardingGateTests.testForceEveryLaunchIsOffBeforeMerge`. The sixteen
-> unchecked validation items are the ones that need a device or an eye; the five
-> checked ones were provable from the suite.
+> **The merge debt is paid.** `forceEveryLaunch` is `false` and its test is
+> `testForceEveryLaunchIsOff`, unskipped: leave the switch on and the suite
+> fails. Two more skips went with it — `rewindIfForced` takes an injectable
+> `forced:` now, because both its tests were gated on the ambient override and
+> so exactly one of them ever ran.
+>
+> **Read the sections in this order if you are picking this up cold**: the
+> gating policy, then "Built, and what changed on the way" — the plan below is
+> the plan, and the art and the copy moved a long way from it.
 
 > **Status:** Exploration → build spec. A new first-run flow: four swipeable
 > value screens with page dots, then the guided walk that ends with the user's
@@ -85,8 +93,10 @@ product that has moved on. It goes.
 persists a `completed` bool that nothing reads, because nothing presents the
 flow. The requirement now has four clauses that do not reduce to one flag:
 
-- On this branch it must run **every launch**, so the flow can be iterated on
-  without wiping the app between runs.
+- While the flow is being built it must run **every launch**, so it can be
+  iterated on without wiping the app between runs. (This became
+  `forceEveryLaunch`, which shipped `false` — it is a switch to flick locally,
+  not a mode. See the gating section.)
 - Shipping, it must run on the **first run only**.
 - It must **never** run for someone who already has Mirrors.
 - It must **always** be reachable from the developer panel.
@@ -532,6 +542,12 @@ exists to delete.
 
 ## Example Code
 
+> **These are the sketches, not the source.** They are kept as written so the
+> reasoning that produced them stays legible, and every one of them has moved
+> since. Read the files for what shipped; the differences that matter are
+> listed in "Built, and what changed on the way". The largest: the gate has a
+> **fourth** signal, and `forceEveryLaunch` is `false`.
+
 ### `OnboardingGate.swift` — the whole decision, in one place
 
 ```swift
@@ -780,7 +796,7 @@ differ by two substitutions: the ink, `#1d1d1f` → `#f4f1ea`, exactly the pair
 still reads as the same yellow the first two pages carry. On a redraw:
 
 ```sh
-sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#e8cb7c/g' \
+sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#edd79a/g' \
     pattern-graph.svg > pattern-graph-dark.svg
 ```
 
@@ -878,31 +894,55 @@ that has to come off a PNG.
 - [x] Extract `PageDots` into `DesignSystem/` and adopt it in `WrappedReviewView`
 - [x] Add `OnboardingCarousel` using `ScrollView` + `.scrollTargetBehavior(.paging)`
       + `.scrollPosition(id:)`
-- [x] Pages 1 and 2 on a shared single-line layout: `.amDisplay`,
-      `Tokens.textPrimary`, centered, identical treatment
-- [x] Page 3's three-line composition with the wordmark line
-- [x] Page 4: "How it works", a step-row component taking a symbol name, step 1
-      final and steps 2-3 placeholder, `PrimaryAction("Create Your First Mirror")`
-- [x] Quiet Skip in the carousel header, `SecondaryAction` voice
-- [x] CTA and Skip as two distinct call sites, both setting `completed` and
-      landing on home (they diverge when the walk lands)
+- [x] ~~Pages 1 and 2 on a shared single-line layout: `.amDisplay`~~ — **all
+      four pages share one layout**, and it is art-above-headline at
+      `.amHeadline`. The single-line `.amDisplay` treatment died with the
+      original copy; see "Built, and what changed on the way"
+- [x] ~~Page 3's three-line composition with the wordmark line~~ — cut with
+      that copy. No page carries the wordmark
+- [x] ~~Page 4: "How it works", a step-row component, steps 2-3
+      placeholder~~ — cut. Page 4 is "Your apps. On your terms." with the
+      closing illustration; the `PrimaryAction("Create Your First Mirror")` is
+      the one part that survived, and it now leads into phase 4's picker rather
+      than to home
+- [x] ~~Quiet Skip in the carousel header~~ — **removed on purpose** (Ananta,
+      2026-08-13). The app does nothing until a Mirror exists and its
+      automation is built, so Skip delivered someone to an empty home screen.
+      The escape that earns its place is "Set up later", one step further in
+- [x] One CTA, into the picker
 - [x] Accessibility-size fallback (plain scrolling page, CTA reachable)
 - [x] Dots hidden from VoiceOver; page-by-page announcement verified
 
-**Phase 4 — the guided walk ▸ deferred, not this branch**
+**Phase 4 — the guided walk ▸ deferred by ruling 3, then built anyway**
 
-- [ ] Replace steps 2 and 3 of page 4 with final copy, and assign the three icons
-- [ ] Extract `ShortcutSetupGuide(target:onDone:)` from `AppSetupView`
-- [ ] Build out the guided content: numbered steps, the automation's exact
-      ingredients named, the Automations-tab deep link
-- [ ] Render it from `AppSetupView` (keeping untrack and "Set up later") and
-      from the onboarding setup step (its own chrome)
-- [ ] Add the live-test step, polling `AutomationVerification.hasFired`
+Ruling 3 deferred this before a line was written. It came back when the mockups
+arrived with a picker screen and a Shortcuts screen in them, so the deferral
+held for about a day. Everything here landed except the live test.
+
+- [x] ~~Replace steps 2 and 3 of page 4 with final copy~~ — moot, that page is
+      gone
+- [x] Extract `ShortcutSetupGuide` from `AppSetupView`, with a `Chrome` enum:
+      the two hosts differ (bare full-screen step vs. a sheet that already has
+      a navigation bar), and drawn identically the sheet got two stacked titles
+- [x] Build out the guided content: three steps naming the automation's exact
+      ingredients, and the Automations-tab deep link
+- [x] Render it from `AppSetupView` (keeping untrack and "Set up later") and
+      from the onboarding setup step
+- [ ] Add the live-test step, polling `AutomationVerification.hasFired` — the
+      one deferral that stuck, and the reason the filename box is still `[_]`
 - [ ] Present the live-test reflection **from the onboarding host**, so it
-      stacks above the flow
-- [ ] Embed `TrackedAppsView` for the pick step
-- [ ] Add the persisted `Step` machine the walk needs (`String`-backed) plus
-      `setupTargetId`, and route the CTA into it instead of to home
+      stacks above the flow. The root is already built for this: the reflection
+      cover lives outside the onboarding/home branch precisely so a real
+      intercept can appear above the flow
+- [x] ~~Embed `TrackedAppsView` for the pick step~~ — **`OnboardingPickerView`
+      instead**, a five-app shortlist read out of `SchemeRegistry`. The
+      220-app catalog with its search field and A-Z rail is the screen for
+      *managing* mirrors and the wrong one for a first choice
+- [x] Add the persisted `String`-backed `Step` machine plus `setupTargetId`,
+      and route the CTA into it
+- [x] Extract `MirrorCreation` — two screens creating targets meant two
+      emitters of `firstTargetAdded`, which is exactly how the deleted 0011
+      flow lost half its funnel
 
 **Phase 5 — developer panel and motion**
 
@@ -916,44 +956,204 @@ that has to come off a PNG.
 
 - [x] Run `scripts/gen.sh` after adding files
 - [x] Confirm the Mac scheme builds (it compiles all of `AttentionMirror/`)
-- [x] No `.borderedProminent`, no bare `.font(.system(…))`, no colour literals
-      in `Onboarding/`
-- [ ] **Flip `forceEveryLaunch` to `false` and un-skip its test before merge**
+- [x] No `.borderedProminent`, no bare `.font(.system(…))` outside the pinned
+      art fonts. **Colour literals: `OnboardingArt` is now the third file
+      allowed to name one**, after `Tokens` and `WrappedPalette` — these are
+      illustration colours ("a pretend app tile"), and folding them into the
+      semantic palette would invite a real screen to reach for one.
+      `Tokens.swift`'s own rule comment says so
+- [x] **`forceEveryLaunch` is `false`, and its test is unskipped**
+
+## Built, And What Changed On The Way
+
+The plan above is the plan. Mockups arrived on 2026-08-13 and the screens moved
+a long way from it; this is the record of where, and why, so none of it has to
+be re-argued from the source.
+
+### The copy
+
+Four headlines, two lines each, breaking on the phrase rather than where the
+line ran out, all ending in a full stop:
+
+| | |
+|---|---|
+| 1 | Put a mirror / in front of any app. |
+| 2 | Reflect for a moment / each time you open it. |
+| 3 | Find your patterns. / Even the sneaky ones ;) |
+| 4 | Your apps. / On your terms. |
+
+The original copy ("Your apps unlock a lot of magic", "Embrace the magic. Cut
+the crap.", a wordmark line, a "How it works" page) is gone entirely. Two of
+the four already carried a full stop and two did not, which is the sort of
+thing nobody names but everybody notices.
+
+They are set in **`.amHeadline`**, the intercept prompt's voice. An `.amTitle`
+was briefly added between `amDisplay` and `amHeadline` for them and then
+deleted: bold at that size read as shouting beside the rest of the app, on the
+screen that introduces a product whose whole manner is quiet. The type scale is
+back to three sizes.
+
+### One yellow through three drawings
+
+The chosen app's tile is yellow, its reflections are yellow capsules on the next
+page, and its patterns are gold on the third. That thread is the palette's only
+real idea, and most of the colour work was keeping it legible at night:
+
+- **The gold lifts in the dark and stops short of the tiles.** By day it is a
+  saturated 47% lightness; at night 47% is a muddy smear on an 8% ground while
+  everything it echoes is pale. It sits at 77%, not at the tiles' 86%, because
+  the field dots it is scattered among are bone — and if the caught dots
+  converge with the field, the drawing loses its subject. Butter scores 0.15
+  against bone where the test demands 0.25; the shipped value scores 0.33.
+- **The insight pill is a surface, not a quote.** It was briefly filled with
+  the capsules' butter to make it literally the same object as a reflection. It
+  tied the pages together and it was too loud: a solid butter block under the
+  drawing takes the page, and the pill is a caption. It went back to a dark
+  plate — but a *neutral* one, because at 27% saturation the old amber-tinted
+  fill bled into the gold outline antialiasing over it and the whole outline
+  read orange. The outline is 2.5pt now, matching the lens arc's own
+  `stroke-width`, since a hairline reads dimmer than the solid dots beside it
+  whatever colour it is set to.
+
+The general lesson, twice: **when a mark looks like the wrong colour, suspect
+its weight and its ground before its hex.** A third yellow on a page built
+around having one is the failure mode this branch kept walking toward.
+
+### What makes a mirror look like a mirror
+
+Page 1's pane and page 4's disc are the same claim at two sizes, and they ended
+up making it differently:
+
+- The **pane** has no fill — the rim and the sheen are the whole thing, so the
+  app underneath stays fully visible. It must never read as the app dimming.
+- The **disc** has a fill, and it wears only the light. It briefly had the
+  pane's rim too; that came off at night first (a bone hairline was the
+  brightest thing on the page, pulling the eye to the edge instead of what is
+  inside it) and then everywhere. A ring is a drawn edge; what reads as glass
+  is light crossing a surface, and having both meant the edge got looked at.
+
+The sheen is one drawing shared by both, with two **profiles**. The pane's is
+`.solid`: a flat band with blurred sides, the sheen that was designed and
+approved, not to be quietly improved. The disc's is `.feathered` — clear to
+peak to clear — because a blurred solid still has a *body*, and at 232pt the eye
+tracks a body as an object passing over the drawing rather than as a surface
+being glossy. Everything scales with the span, including the blur; the feathered
+profile blurs far less, because a gradient that already falls to zero does not
+need its edges hidden and stacking the two made the light disappear entirely.
+
+### Timing against the other animation
+
+The closing page bursts a habit pill every 1.8s, and the sheen had to stop
+competing with that. Both ends are now derived from the burst curves rather
+than measured with a stopwatch:
+
+- `firstBurst` = lead-in + cycle × (contact − entry phase). Every burst after it
+  is one `burstSpacing` later.
+- The quiet gap is narrower than it looks, because a burst is not over when the
+  pill pops: the *next* pill starts fading in 0.17s later. The sweep is centred
+  on what is left of it.
+- The period is **seven burst intervals**, deliberately a whole multiple, so
+  every sweep lands in the same place forever. An earlier version avoided a
+  multiple to prevent lockstep — right while the sheen competed with the
+  bursts, wrong once it is placed between them.
+
+And the puff moved to the point of contact. It used to throw from the pill's
+centre, which for the widest habit is 50pt back from the rim, so the pill broke
+against the mirror and the particles appeared somewhere out in the middle of the
+capsule.
+
+### Layout, and the two things that kept breaking
+
+Everything vertical is a **fraction of the page height**, because the mockups
+are one screen size and the app runs on several. Fixed points read correctly at
+402×874 and awkwardly at 375×812, which is the whole reason `OnboardingLayout`
+has numbers in it.
+
+Two failures worth not repeating:
+
+1. **Scaling each drawing to fill its band independently inverted the sizes.**
+   The short drawings ballooned — page one's tiles came out a third bigger than
+   page four's, which are meant to be smaller. All four scale against one shared
+   `artReference`, capped at 1:1.
+2. **Hand-written design sizes drift out of step with the drawings and crop
+   them.** Three of the four are now asked for rather than restated:
+   `AppTileGrid.defaultSpan`, `PatternsArt.designSize`, `OnYourTermsArt.designSize`.
+   The one exception is the patterns page's *width*, which is the pill's, and
+   the pill is as wide as its sentence renders in SF Rounded — measurable only
+   at runtime, so it stays a constant with a test around it.
+
+The recurring root cause across the whole branch was **one value written down
+twice**: a stale burst-delay array, a VoiceOver label typed out by hand, a near
+miss on the gold, and two tests that validated a copy nothing drew from. Most of
+the fixes were deleting the second copy.
 
 ## Validation Checklist
+
+Checked = proven by the suite. Unchecked = needs a device or an eye, which is
+the device pass this branch is waiting on. The visual items were largely
+validated by iteration on hardware (2026-08-13 to 08-16) but are left open:
+that was iteration, not a checklist run.
+
+**The gate**
 
 - [ ] Fresh install, no Mirrors, flag unset → onboarding presents on the first
       frame, with no flash of the home empty state
 - [ ] Complete the flow → relaunch → home, no onboarding
-- [ ] Skip from page 1 → relaunch → home, no onboarding
 - [x] Clear `firstRun.completed` only, with Mirrors present → home, no
       onboarding (the data signal wins)
 - [x] Clear everything, with Mirrors present → home, no onboarding
+- [x] Mid-flow, with the Mirror already created → onboarding **resumes** rather
+      than being swallowed by its own Target (signal 2, the one that was not in
+      the plan)
+- [x] Someone who finished without creating a Mirror is not onboarded again
 - [ ] Settings › Developer › Replay Onboarding → the flow re-enters
       immediately, without a relaunch, and Settings dismisses behind it
 - [ ] `-previewOnboarding` presents the flow with `forceEveryLaunch = false`
-- [x] With `forceEveryLaunch = true`, every launch presents regardless of state
+- [x] `forceEveryLaunch` is `false`, its test is unskipped, and turning it on
+      fails the suite
+- [x] The rewind fires only under an override, so a real user returning from
+      Shortcuts keeps their place
+
+**The carousel**
+
 - [ ] Swipe forward and back across all four pages; dots track; only page 4
-      shows the capsule
-- [ ] Page 4 CTA → home, with `completed` set
+      shows the capsule, and it rises rather than fades
 - [ ] Kill the app mid-carousel, relaunch → resumes at page 1 of the carousel
+- [x] Every drawing fits its band at every device size from the mini up, with
+      the shared scale capped at 1:1
+- [x] Every quote fits its box **including its swing**, and the reflect drawing
+      does not overlap itself
+- [ ] Dark mode: all four pages on the night palette
+- [ ] Dynamic Type at XXL → no clipping; at an accessibility size the fallback
+      replaces the carousel and exposes the CTA
+- [ ] VoiceOver: each page announces its copy as one sentence (not broken at
+      the authored line break); the dots are silent; the CTA is labelled
+- [ ] Reduce Motion on → every ambient loop stops, and the pane, the mic and
+      the disc all render their resting frames rather than blank
+- [ ] Nothing in the flow reads as celebratory (0069's own validation item)
+
+**The motion**
+
+- [x] The pane's sheen repeats and is absent most of the time
+- [x] The disc's sheen sweeps through the quiet between two bursts, and its
+      period is a whole number of burst intervals so it stays there
+- [x] Each habit is tangent to the circle at the instant it bursts, checked by
+      walking the capsule's outline rather than re-running the code's own
+      formula
+- [x] The puff happens at the point of contact, not at the pill's centre
+- [x] The gold stays in the tiles' hue family and clear of the field dots, in
+      **both** appearances
+
+**The rest**
+
 - [ ] An upgraded device (pre-0072 build installed first) has no `onboarding.*`
       keys left after one launch
-- [ ] Dark mode: all four pages on the night palette, no colour literals
-- [ ] Dynamic Type at XXL and at an accessibility size → no clipping; the
-      accessibility fallback exposes the CTA
-- [ ] VoiceOver: each page announces its copy; dots are silent; Skip and the
-      CTA are reachable and labelled
-- [ ] Reduce Motion on → no page-transition animation beyond the system's own
-      scroll
-- [ ] Nothing in the flow reads as celebratory (0069's own validation item,
-      applied here)
 - [x] macOS build: onboarding never presents, and the target still compiles
-- [ ] `onboardingCompleted` fires once on each exit (CTA and Skip alike), never
-      twice; `firstTargetAdded` has exactly one emitter,
-      `TrackedAppsView.open`, now that `PickAppStep` is gone
+- [ ] `onboardingCompleted` fires once on the one exit, never twice
+- [x] `firstTargetAdded` has exactly one emitter, `MirrorCreation.track`, and
+      re-tracking an untracked app reuses its row rather than inserting a
+      second one beside it
 - [x] Full suite green, including `StoredValueTests` and `MigrationTests`
-- [ ] `forceEveryLaunch` is `false` on the merge commit, and its test runs
 
 ## References
 

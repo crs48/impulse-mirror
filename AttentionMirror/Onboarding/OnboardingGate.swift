@@ -40,13 +40,19 @@ import SwiftData
 @MainActor
 enum OnboardingGate {
 
-    /// TEMPORARY, THIS BRANCH ONLY: present onboarding on every launch, so the
-    /// flow can be iterated on without wiping the app between runs.
+    /// Present onboarding on every launch. **Off, and it ships off** — it
+    /// exists so the flow could be iterated on without wiping the app between
+    /// runs, and `OnboardingGateTests.testForceEveryLaunchIsOffBeforeMerge`
+    /// now fails rather than skips if it is ever turned back on and left on.
     ///
-    /// **FLIP THIS TO `false` BEFORE MERGE.** `OnboardingGateTests` asserts it,
-    /// and that assertion is skipped on this branch and only on this branch —
-    /// un-skip it in the same commit that flips this line.
-    static let forceEveryLaunch = true
+    /// Turn it on locally while working on the carousel; put it back before you
+    /// commit. On means every user is re-onboarded on every cold start forever,
+    /// which is why the test guards it rather than trusting the comment.
+    ///
+    /// For a one-off replay there is no need to touch this at all: Settings →
+    /// Developer → Replay Onboarding restarts the flow immediately, in a build
+    /// that behaves like a real one the rest of the time.
+    static let forceEveryLaunch = false
 
     /// The DEBUG launch argument, for headless runs and snapshot tests. Unlike
     /// the constant above, this one survives the merge: `-previewOnboarding`
@@ -101,8 +107,15 @@ enum OnboardingGate {
     /// on:** the resume-after-Shortcuts path cannot be exercised by cold
     /// launch, because every cold launch rewinds. Test that with the override
     /// off, or from Settings → Developer → Replay Onboarding.
-    static func rewindIfForced() {
-        guard isForced else { return }
+    ///
+    /// `forced` is injectable for the reason it is on `shouldPresent`, and the
+    /// reason is sharper here: both of this function's tests used to be skipped
+    /// unless the ambient override happened to match what they were checking,
+    /// so exactly one of the two ever ran, and *neither* ran once the switch
+    /// went off. A behaviour whose tests disappear when a constant changes is
+    /// not tested.
+    static func rewindIfForced(forced: Bool? = nil) {
+        guard forced ?? isForced else { return }
         OnboardingProgress.shared.restart()
     }
 

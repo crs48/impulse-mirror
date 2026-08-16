@@ -20,41 +20,81 @@ struct OnboardingHost: View {
     @Environment(\.modelContext) private var ctx
     @State private var progress = OnboardingProgress.shared
 
+    /// Steps come in from the trailing edge and leave by the leading one — the
+    /// carousel's own gesture, continued (Ananta, 2026-08-16: the cut to the
+    /// picker "feels like a random screen is thrown at you").
+    ///
+    /// A cross-fade was the obvious alternative and is the wrong one here. The
+    /// four pages before this move sideways under the user's thumb, so the flow
+    /// has already told them which way forward is; dissolving at the one moment
+    /// they press a button says the opposite, and the button reads as leaving
+    /// the flow rather than advancing it.
+    ///
+    /// **Driven by `withAnimation` at the mutation, never by `.animation` on
+    /// this container.** `Motion`'s own documentation says to attach at the
+    /// leaf: an implicit animation on a whole screen propagates through the
+    /// entire subtree, and the subtree here contains four illustrations running
+    /// their own per-frame timelines. An explicit transaction animates the
+    /// replacement and nothing inside it.
+    private static let step = AnyTransition.asymmetric(
+        insertion: .move(edge: .trailing),
+        removal: .move(edge: .leading))
+
     var body: some View {
-        // No `.motion` here. It was attached to `content`, which is an entire
-        // screen — a paging carousel or a card of rows — and `Motion`'s own
-        // documentation says to attach at the leaf that animates, never a
-        // container, since an implicit animation propagates through the whole
-        // subtree. Steps replace each other outright; there is nothing here a
-        // cross-fade of two full screens improves.
-        content
+        // A ZStack, so the outgoing step is still in the tree while it leaves.
+        // Returned bare, `content` swaps outright and a transition on its
+        // branches has nothing to play against.
+        ZStack {
+            content
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         switch progress.step {
         case .carousel:
-            OnboardingCarousel { progress.advance(to: .pickApp) }
+            OnboardingCarousel { advance(to: .pickApp) }
+                .transition(Self.step)
         case .pickApp:
             OnboardingPickerView { target in
-                progress.setupTargetId = target.id
-                progress.advance(to: .setup)
+                advance(to: .setup) { progress.setupTargetId = target.id }
             }
+            .transition(Self.step)
         case .setup:
             if let target = setupTarget {
                 // No untrack row here: onboarding is where the Mirror is being
                 // made, and offering to remove it in the same breath is the
                 // add-a-mirror sheet's job, not this one's.
                 ShortcutSetupGuide(target: target, onDone: finish)
+                    .transition(Self.step)
             } else {
                 // The Mirror went missing between steps — a store reset, or a
                 // relaunch after the row was deleted elsewhere. Sending them
                 // back to the picker is the only honest recovery; a dead-end
                 // screen here would be unrecoverable without deleting the app.
+                //
+                // No transition: this is a recovery, and it appears on the
+                // frame the step is *restored* on rather than on one the user
+                // caused. Sliding in would stage a move nobody made.
                 OnboardingPickerView { target in
-                    progress.setupTargetId = target.id
+                    withAnimation(Motion.transition) {
+                        progress.setupTargetId = target.id
+                    }
                 }
             }
+        }
+    }
+
+    /// Advance, in one transaction, so the step's transition plays.
+    ///
+    /// `also` runs inside it because the setup step needs its target set on the
+    /// same frame it becomes current: written before the call it is a separate
+    /// transaction, and the guide renders once against the old id.
+    private func advance(to next: OnboardingProgress.Step,
+                         also: (() -> Void)? = nil) {
+        withAnimation(Motion.transition) {
+            also?()
+            progress.advance(to: next)
         }
     }
 

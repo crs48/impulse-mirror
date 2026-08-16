@@ -9,9 +9,17 @@ import SwiftData
 /// 0011 onboarding sent it alongside the catalog, which is how one of them
 /// silently stops firing and the funnel quietly halves.
 ///
-/// The event's rules live here with it: read *before* the insert, sent only
-/// once the save has succeeded — a conversion we report but did not persist is
-/// worse than one we miss — and carrying no app name, per `AnalyticsEvent`.
+/// The event's rules live here with it: "is this the first?" is read *before*
+/// the insert, the send comes after the save rather than before it, and it
+/// carries no app name, per `AnalyticsEvent`.
+///
+/// Note what "after the save" does and does not buy. `saveRecordingFailure`
+/// logs a failure and returns, so a save that threw still reports the
+/// conversion — the ordering keeps the event from racing the write, not from
+/// outliving it. Making it strictly conditional would mean a save that reports
+/// its own outcome, which is a change to `FailureLog`'s contract and not one
+/// to make for an analytics count; the failure it would catch is already
+/// recorded as `dataSaveThrew` next to it.
 @MainActor
 enum MirrorCreation {
 

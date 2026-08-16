@@ -22,13 +22,19 @@ import SwiftUI
 /// the closing page is a callback to the opening one, at a different size and
 /// inside the mirror.
 struct AppTileGrid: View {
-    /// 55.5 and 22.5 are the mockup's own measures; three tiles and two gaps
-    /// make the 211.5 the opening page's design box is built on. Exposed so
-    /// the mirror pane can be sized to a tile exactly.
+    /// 55.5 and 22.5 are the mockup's own measures. Exposed so the mirror pane
+    /// can be sized to a tile exactly.
     static let defaultTile: CGFloat = 55.5
+    static let defaultGap: CGFloat = 22.5
+
+    /// Three tiles and two gaps — the opening page's whole design box.
+    /// `OnboardingPage.artDesignSize` reads this rather than restating 211.5,
+    /// because a design size that disagrees with its drawing crops it, and this
+    /// file has already lost a drawing that way twice.
+    static var defaultSpan: CGFloat { defaultTile * 3 + defaultGap * 2 }
 
     var tile: CGFloat = defaultTile
-    var gap: CGFloat = 22.5
+    var gap: CGFloat = defaultGap
 
     private var corner: CGFloat { tile * 0.28 }
 
@@ -117,14 +123,13 @@ private struct MirrorPane: View {
             .frame(width: size, height: size)
             .overlay {
                 if let sheen {
-                    Rectangle()
-                        .fill(OnboardingArt.sheen)
-                        .frame(width: size * 0.4, height: size * 1.4)
-                        .blur(radius: 3)
-                        .rotationEffect(.degrees(14))
-                        // Travels from fully clear of one edge to fully clear
-                        // of the other, so no sweep starts or ends on screen.
-                        .offset(x: (sheen - 0.5) * size * 1.8)
+                    // Every number here is the one the approved sheen had.
+                    // 0.054 × 55.5 is its 3pt blur, and 1.4 + 0.4 is its 1.8
+                    // travel, so pulling the drawing out into `MirrorSheen`
+                    // left this page's render untouched. Keep it that way.
+                    MirrorSheen(span: size, position: sheen,
+                                tint: OnboardingArt.sheen,
+                                widthRatio: 0.4, profile: .solid)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
@@ -132,6 +137,97 @@ private struct MirrorPane: View {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .strokeBorder(Tokens.onChip, lineWidth: 2)
             )
+    }
+}
+
+/// The light crossing a mirror. Drawn once, worn by both of them: the pane on
+/// the opening page and the disc on the closing one (Ananta, 2026-08-16, who
+/// asked for the second — the disc was reading as a plate rather than as
+/// glass). The caller clips it to its own shape and supplies the position.
+///
+/// **Everything scales with the span**, including the blur. Written as a fixed
+/// 3pt — which is what the tile-sized pane shipped with — the same sheen on the
+/// 232pt disc is a hard white bar, and a hard white bar is not light. The
+/// ratios below are that pane's proportions, kept: 0.054 × 55.5 is the 3 it had.
+///
+/// ## The two profiles, and why they are not the same
+///
+/// The geometry is shared — travel, tilt, and the blur ratio are one piece of
+/// arithmetic — but the band's *falloff* is per-mirror, and deliberately so.
+///
+/// The pane is `.solid`: a flat band with blurred sides. That is the sheen that
+/// was designed and approved on the opening page, and it is not to be quietly
+/// improved (Ananta, 2026-08-16). It works there because a blurred solid has a
+/// body, and on a 55pt pane a body is exactly one small bright glance.
+///
+/// The disc is `.feathered`, because a body is what went wrong at 232pt: a
+/// plateau at full strength reads as *an animation*, a shape passing over the
+/// drawing, rather than as a surface being glossy. Clear to peak to clear, with
+/// the peak reached at one point and nowhere else, is a highlight instead of a
+/// thing that moved across.
+///
+/// That gradient is the one in the app that earns its keep. The register
+/// everywhere else is flat fills and hard edges, and softness normally reads as
+/// weakness — but this is a drawing *of* a reflection, and a reflection the
+/// size of the disc cannot have an edge.
+private struct MirrorSheen: View {
+    /// How the band falls away at its sides.
+    enum Profile { case solid, feathered }
+
+    /// The width of the mirror this is crossing.
+    let span: CGFloat
+    /// 0 to 1, where the light has got to.
+    let position: CGFloat
+    /// How strong the light is, which depends entirely on what it is crossing:
+    /// `OnboardingArt.sheen` over the pane's pastel tiles, `discGlint` over the
+    /// disc's fill. Required rather than defaulted, for the reason on
+    /// `MirrorOnAppArt.isAnimating` — a default here would silently give the
+    /// next mirror the wrong one.
+    let tint: Color
+    /// How much of the span the band covers. The pane keeps the narrow 0.4 it
+    /// has always had; the disc takes a much broader one, because breadth is
+    /// most of what separates a glossy surface from a searchlight. A wide, weak
+    /// band is felt; a narrow, bright one is watched.
+    let widthRatio: CGFloat
+    let profile: Profile
+
+    /// The blur exists to hide the `.solid` band's two hard sides. A feathered
+    /// band has no sides to hide, so the same radius is softening something
+    /// that is already soft — and stacking the two is most of why the disc's
+    /// light went from aggressive to invisible with nothing in between
+    /// (Ananta, 2026-08-16). It keeps a little, to smooth the corners the tilt
+    /// puts on the band's ends.
+    private var blur: CGFloat {
+        span * (profile == .solid ? 0.054 : 0.02)
+    }
+
+    private var style: AnyShapeStyle {
+        switch profile {
+        case .solid:
+            return AnyShapeStyle(tint)
+        case .feathered:
+            return AnyShapeStyle(LinearGradient(
+                stops: [
+                    .init(color: tint.opacity(0), location: 0),
+                    .init(color: tint, location: 0.5),
+                    .init(color: tint.opacity(0), location: 1),
+                ],
+                startPoint: .leading, endPoint: .trailing
+            ))
+        }
+    }
+
+    var body: some View {
+        Rectangle()
+            .fill(style)
+            .frame(width: span * widthRatio, height: span * 1.4)
+            .blur(radius: blur)
+            .rotationEffect(.degrees(14))
+            // Travels from fully clear of one edge to fully clear of the
+            // other, so no sweep starts or ends on screen. The band is wider
+            // than it was, so the travel has to grow with it or the light
+            // would still be on screen at the ends of its own sweep.
+            .offset(x: (position - 0.5) * span * (1.4 + widthRatio))
     }
 }
 
@@ -373,7 +469,7 @@ struct PatternsArt: View {
     // the first two pages carry (see `OnboardingArt.gold`). On a redraw, drop
     // in the new SVG and regenerate the dark one:
     //
-    //     sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#e8cb7c/g' \\
+    //     sed -e 's/#1d1d1f/#f4f1ea/g' -e 's/#c9a227/#edd79a/g' \\
     //         pattern-graph.svg > pattern-graph-dark.svg
 
     /// The SVG's viewBox is `viewBox="14 62 276 144"`, in points — the drawing
@@ -388,9 +484,24 @@ struct PatternsArt: View {
     static let insight = "you check the chat 10\u{00D7} more since muting it"
     /// Padding either side of the sentence, inside the pill.
     static let pillInset: CGFloat = 18
+    static let pillHeight: CGFloat = 38
+    private static let stackSpacing: CGFloat = 16
+
+    /// The page's design box, height derived from the three things stacked in
+    /// it rather than written down beside them.
+    ///
+    /// The **width** cannot be: it is the pill's, and the pill is as wide as
+    /// `insight` renders in SF Rounded, which only UIKit can measure and only
+    /// at runtime. So it stays a measured constant, guarded by
+    /// `testTheInsightPillFitsThePatternsPageBox` — which is the arrangement
+    /// this number has always had, now with the two derivable dimensions
+    /// actually derived.
+    static var designSize: CGSize {
+        CGSize(width: 327, height: graph.height + stackSpacing + pillHeight)
+    }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Self.stackSpacing) {
             Image(decorative: "PatternGraph")
                 .resizable()
                 .scaledToFit()
@@ -402,9 +513,22 @@ struct PatternsArt: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, Self.pillInset)
-                .frame(height: 38)
+                .frame(height: Self.pillHeight)
                 .background(Capsule().fill(OnboardingArt.insightFill))
-                .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 1.5))
+                // 2.5, which is the lens arc's `stroke-width` in the SVG right
+                // above it — the two are the same gold drawn the same way, and
+                // now at the same weight (Ananta, 2026-08-16: the outline did
+                // not look like the drawing).
+                //
+                // It was 1.5, and thinness is half of why. A hairline
+                // antialiases into what is behind it from both sides, leaving a
+                // core barely half a point wide at full strength, while the
+                // caught dots are solid discs. The other half was the fill it
+                // blended with; see `OnboardingArt.insightFill`. Both halves
+                // are about weight and ground, so anything that ever "fixes"
+                // this by picking a lighter gold has misdiagnosed it, and will
+                // put a third yellow on a page built around having one.
+                .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 2.5))
         }
         .accessibilityElement()
         .accessibilityLabel("A lens over a scatter of reaches, finding: you check the chat "
@@ -419,14 +543,39 @@ struct PatternsArt: View {
 ///
 /// Three pills drift in from outside, and each bursts the instant it touches
 /// the circle: the mirror as something that holds your apps and keeps the
-/// rest off. They share one 6.6s cycle 2.2s apart, so there is exactly one
-/// burst every 2.2 seconds and never two at once.
+/// rest off. They share one cycle, evenly spaced around it, so there is
+/// exactly one burst per third of a cycle and never two at once — 1.8s apart
+/// at the current 5.4s cycle. The numbers live on `OnboardingMotion`; this
+/// paragraph said 6.6 and 2.2 for two days after the cycle was quickened,
+/// which is why it now says neither.
+///
+/// The disc carries the opening page's light. A bare sand circle was reading
+/// as a plate the apps sit on, and this page's whole claim is that it is the
+/// mirror doing the holding (Ananta, 2026-08-16).
+///
+/// It briefly wore the pane's rim as well, and lost it — first at night, then
+/// everywhere. A ring is a drawn edge; what actually reads as glass is light
+/// crossing a surface, and having both meant the edge got looked at instead.
+///
+/// Same drawing as the pane, its own clock: see `OnboardingMotion.discSheen`.
+/// The pane's 3.8s rhythm on a page that is already bursting a pill every 1.8s
+/// was too much, and the light is the part that can afford to be rare — it now
+/// sweeps once every seven bursts, through the gap between two of them.
 struct OnYourTermsArt: View {
     /// Required, not defaulted — see `MirrorOnAppArt.isAnimating`.
     let isAnimating: Bool
 
     static let disc: CGFloat = 232
     static let pillHeight: CGFloat = 38
+    /// Padding either side of a habit's words, inside its capsule.
+    ///
+    /// Named because **three** things have to agree on it: the drawing, the
+    /// pinned widths in `habits`, and the test that proves those widths are
+    /// what the font actually produces. That test measured the text and added
+    /// its own `28` — so changing this padding left the widths wrong and the
+    /// test green, and every contact point on this page is arithmetic on those
+    /// widths.
+    static let pillInset: CGFloat = 14
 
     /// The grid held inside the mirror — the mockup's own measures.
     ///
@@ -526,6 +675,35 @@ struct OnYourTermsArt: View {
         return CGSize(width: u.dx * d, height: u.dy * d)
     }
 
+    /// **Where it actually touched** — the point on the circle, not the pill's
+    /// middle. Relative to the disc centre, like `contactOffset`.
+    ///
+    /// The particles burst from here now (Ananta, 2026-08-16). They used to
+    /// throw from the pill's centre, which for "dopamine addiction" is 50pt
+    /// back from the rim: the pill broke against the mirror and the puff
+    /// happened somewhere out in the middle of the capsule, so the two did not
+    /// look like the same event.
+    ///
+    /// `contactDistance` already places the spine at `radius + b`, so the
+    /// nearest spine point is exactly `b` outside the circle. Walk in from
+    /// there along its own ray and you are on the rim.
+    static func burstOffset(_ habit: Habit, radius: CGFloat = disc / 2) -> CGSize {
+        let c = contactOffset(habit)
+        let axis = unit(habit.tilt)
+        let half = habit.width / 2 - pillHeight / 2
+
+        // The point on the spine nearest the disc centre: project the centre
+        // onto the spine's line, then clamp to the segment. Clamping is what
+        // makes this an end cap when the pill arrives at an angle, and the
+        // middle of a long edge when it comes in broadside.
+        let t = min(max(-(c.width * axis.dx + c.height * axis.dy), -half), half)
+        let p = CGPoint(x: c.width + t * axis.dx, y: c.height + t * axis.dy)
+
+        let length = sqrt(p.x * p.x + p.y * p.y)
+        guard length > 0 else { return c }
+        return CGSize(width: p.x / length * radius, height: p.y / length * radius)
+    }
+
     /// The design box: the disc plus whatever room the pills need around it,
     /// derived rather than written down. Hand-maintained, it drifts out of step
     /// with the content — twice already on this screen — and the drawing
@@ -554,6 +732,23 @@ struct OnYourTermsArt: View {
                     .fill(OnboardingArt.mirrorDisc)
                     .frame(width: Self.disc, height: Self.disc)
                     .overlay(AppTileGrid(tile: Self.innerTile, gap: Self.innerGap))
+                    // Above the grid, not below it. On paper the disc is
+                    // near-white already, so white light on the sand alone is
+                    // almost nothing — what makes the sweep read by day is the
+                    // pastel tiles it crosses, exactly as on the opening page.
+                    .overlay {
+                        if let sheen = OnboardingMotion.discSheen(t) {
+                            MirrorSheen(span: Self.disc, position: sheen,
+                                        tint: OnboardingArt.discGlint,
+                                        widthRatio: 0.7, profile: .feathered)
+                        }
+                    }
+                    .clipShape(Circle())
+                    // No rim, in either appearance. It was added to say
+                    // "mirror" and the sheen turned out to say it better: a
+                    // ring is a drawn edge, and the thing that reads as glass
+                    // is light moving over a surface. Dropped at night first,
+                    // then by day too (Ananta, 2026-08-16).
                     .position(Self.discCentre)
 
                 ForEach(Array(Self.habits.enumerated()), id: \.offset) { index, habit in
@@ -571,32 +766,53 @@ struct OnYourTermsArt: View {
     private func habitView(_ habit: Habit, index: Int, t: Double?) -> some View {
         let frame = OnboardingMotion.habitFrame(t, index: index, of: Self.habits.count)
         let contact = Self.contactOffset(habit)
+        let burst = Self.burstOffset(habit)
         let u = Self.unit(habit.angle)
 
         ZStack {
             Text(habit.text)
                 .font(OnboardingArt.pillFont)
-                .foregroundStyle(Tokens.textSecondary)
+                // `textPrimary`, as the insight pill on page 3 has: the two are
+                // the same object at the same size, and they now read the same
+                // way. It was `textSecondary` — ink600 at 60% — which was
+                // pitched against a softer screen, and once the disc gained a
+                // rim it was the faintest thing left on the page (Ananta,
+                // 2026-08-16).
+                //
+                // The pills do not lose anything by being legible. What makes
+                // them read as *leaving* is `ghostFill` — flat and grey where
+                // page 2's quotes are butter — and the fact that they burst.
+                // That was never the job of the text.
+                .foregroundStyle(Tokens.textPrimary)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Self.pillInset)
                 .frame(height: Self.pillHeight)
                 .background(Capsule().fill(OnboardingArt.ghostFill))
                 .rotationEffect(.degrees(habit.tilt))
                 .scaleEffect(frame.pillScale)
                 .opacity(frame.pillOpacity)
 
-            // Six particles, alternating gold and sand, thrown outward from
-            // where the pill was. They only exist for the ~0.4s after contact.
-            ForEach(Array(OnboardingMotion.particleDirections.enumerated()), id: \.offset) { i, d in
-                Circle()
-                    .fill(i.isMultiple(of: 2) ? OnboardingArt.gold : Tokens.chip)
-                    .frame(width: 6, height: 6)
-                    .scaleEffect(frame.particleScale)
-                    .opacity(frame.particleOpacity)
-                    .offset(x: d.width * frame.particleTravel,
-                            y: d.height * frame.particleTravel)
+            // Six particles, alternating gold and sand, thrown outward from the
+            // point where the pill met the circle. They only exist for the
+            // ~0.4s after contact.
+            //
+            // Shifted off the pill's centre and onto the rim: this ZStack is
+            // positioned at the capsule's centre, so the particles carry the
+            // difference between that and `burstOffset`.
+            ZStack {
+                ForEach(Array(OnboardingMotion.particleDirections.enumerated()), id: \.offset) { i, d in
+                    Circle()
+                        .fill(i.isMultiple(of: 2) ? OnboardingArt.gold : Tokens.chip)
+                        .frame(width: 6, height: 6)
+                        .scaleEffect(frame.particleScale)
+                        .opacity(frame.particleOpacity)
+                        .offset(x: d.width * frame.particleTravel,
+                                y: d.height * frame.particleTravel)
+                }
             }
+            .offset(x: burst.width - contact.width,
+                    y: burst.height - contact.height)
         }
         // The wrapper carries the drift; the pill and its particles move
         // inside it. Splitting the two is what lets the burst happen at the

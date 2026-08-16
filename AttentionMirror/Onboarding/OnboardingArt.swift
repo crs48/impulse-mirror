@@ -121,24 +121,47 @@ enum OnboardingArt {
     ///
     /// By day the tiles' 86% lightness would vanish on paper, so the mark is
     /// a saturated 47%. At night that same 47% is a muddy smear on an 8%
-    /// ground while everything it echoes is pale — so the night value lifts to
-    /// 70%, between the tiles and the bone the field dots are drawn in. It has
-    /// to stay clear of that bone (94%, and barely saturated): if the caught
-    /// dots and the field dots converge, the drawing stops having a subject.
+    /// ground while everything it echoes is pale — so the night value lifts
+    /// toward the tiles, and stops short of them at 77%.
+    ///
+    /// Short of them, not at them, because of what else is on that page: the
+    /// field dots are drawn in bone (94%, barely saturated), and if the caught
+    /// dots converge with the field the drawing stops having a subject. Butter
+    /// itself scores 0.15 against bone, well under the 0.25 the test demands;
+    /// this scores 0.33. That gap is the whole design of the night value, and
+    /// it is why the answer to "make it warmer" is a few points rather than a
+    /// match. It was 70% and read as a separate, harder yellow beside the
+    /// butter on the pages before it (Ananta, 2026-08-16).
     ///
     /// Worth knowing this is a **new hue** in a palette that had none. 0069
     /// removed the app's stray system-blue accent on the grounds that a
     /// designed screen should not stand beside a stock one. This does not
     /// reopen that: it is an illustration colour, scoped to two drawings, and
     /// no control anywhere is allowed to tint itself with it.
-    static let gold = Color(light: 0xC9A227, dark: 0xE8CB7C)
+    static let gold = Color(light: 0xC9A227, dark: 0xEDD79A)
 
     // MARK: Surfaces
 
-    /// The insight pill on the patterns page. Pale yellow by day; by night a
-    /// warm amber-tinted dark, so it separates from the ground the way a card
+    /// The insight pill on the patterns page. Pale yellow by day; by night the
+    /// plain raised-card tone, so it separates from the ground the way a card
     /// does. Its text is `Tokens.textPrimary` and inverts with everything else.
-    static let insightFill = Color(light: 0xFDF6E3, dark: 0x2A2418)
+    ///
+    /// The night value was `0x2A2418`, an amber-tinted dark, and the tint was
+    /// leaking: at 27% saturation it is a brown plate, and the gold outline
+    /// antialiases into it from both sides, so the line's edge pixels blend
+    /// brown and the whole outline reads orange beside the caught dots it is
+    /// supposed to match (Ananta, 2026-08-16). `0x211F1C` is `Tokens`' own
+    /// `night800` — deliberately the same value, not a coincidence: at night
+    /// this is simply a card, and the warmth on this page belongs to the gold.
+    /// A fill that competes for it makes the one mark that matters look wrong.
+    ///
+    /// This was briefly filled with the quote capsules' butter, to tie the
+    /// pages together by making it the same object as a quote. It tied them and
+    /// it was too loud (Ananta, 2026-08-16): a solid butter block under the
+    /// drawing takes the page, and the pill is a caption, not the subject. The
+    /// tie belongs in the gold instead, where it is a shift in tone rather than
+    /// a slab — see `gold`. Keep this one a surface.
+    static let insightFill = Color(light: 0xFDF6E3, dark: 0x211F1C)
 
     /// The big disc the grid sits inside on the closing page — the mirror
     /// itself. A paler sand than the chip by day; by night the raised tone,
@@ -158,11 +181,46 @@ enum OnboardingArt {
     // over 4pt. Zero at night either way — 0060's rule that shadows in the
     // dark read as grime.
 
-    /// The light that sweeps across the mirror pane once it has landed. White
-    /// in both appearances: the tiles it crosses keep their pastels at night,
-    /// so a sheen that inverted would be a dark smear on a light tile.
+    /// The light that sweeps across the **opening page's pane**, and only that
+    /// one. White in both appearances: the tiles it crosses keep their pastels
+    /// at night, so a sheen that inverted would be a dark smear on a light
+    /// tile.
+    ///
+    /// 0.7, flat across a solid band — the sheen as designed. It was briefly
+    /// 0.85, to compensate for a gradient falloff that page should never have
+    /// had. The closing page's disc wears the same *drawing* and none of these
+    /// numbers: its colour is `discGlint`, its band is feathered, and its clock
+    /// is `OnboardingMotion.discSheen`. They are two mirrors, not one value
+    /// shared.
     static let sheen = Color(light: 0xFFFFFF, dark: 0xFFFFFF,
                              lightOpacity: 0.7, darkOpacity: 0.7)
+
+    /// The same light on the closing page's disc, at a fraction of the pane's
+    /// strength in both appearances. Peaks, like `sheen`, not flat values.
+    ///
+    /// At night the pane's number was aggressive (Ananta, 2026-08-16), and the
+    /// reason is what is underneath. The pane has no fill — it crosses pastel
+    /// tiles, and those keep their pastels in both appearances, so 85% white
+    /// lands on a mid-tone either way. The disc is a **fill**, and it darkens:
+    /// by day that white on near-white sand is barely a change, by night it is
+    /// a bar on a near-black plate. Same number, opposite results.
+    ///
+    /// By day the fault was the opposite one — not brightness but *legibility
+    /// as an event*. The disc is near-white, so nothing happened on the sand;
+    /// what the eye caught was the pastel tiles inside it brightening, which
+    /// reads as the drawing animating rather than the surface being glossy.
+    /// The answer is the same in both: a wide band nobody can track. Wide
+    /// enough and slow enough, a sweep stops being something you watch and
+    /// becomes something you assume about the material.
+    ///
+    /// **Width and speed carry that, not faintness.** These were 0.28 and 0.20
+    /// and the light had disappeared (Ananta, 2026-08-16) — a peak that low,
+    /// spread over 70% of the span and then blurred again on top, is nothing
+    /// anywhere. Gloss you cannot see is not subtle, it is absent. The peak
+    /// pays for the spreading; `MirrorSheen.blur` stopped charging twice for
+    /// it.
+    static let discGlint = Color(light: 0xFFFFFF, dark: 0xFFFFFF,
+                                 lightOpacity: 0.55, darkOpacity: 0.34)
 
     /// The arcs a voice leaves behind the mic disc.
     ///

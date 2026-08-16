@@ -48,18 +48,21 @@ final class OnboardingGateTests: XCTestCase {
 
     // MARK: - The branch switch
 
-    /// THE MERGE GUARD. `forceEveryLaunch` presents onboarding on every launch
-    /// so the flow can be iterated on without wiping the app; shipping it would
+    /// THE GUARD. `forceEveryLaunch` presents onboarding on every launch so the
+    /// flow can be iterated on without wiping the app; shipping it on would
     /// re-onboard every user on every cold start, forever.
     ///
-    /// It is skipped on the 0072 branch and ONLY there. Un-skip it in the same
-    /// commit that flips the constant — that pairing is the whole point, and a
-    /// deleted test would not come back at all.
-    func testForceEveryLaunchIsOffBeforeMerge() throws {
-        try XCTSkipIf(OnboardingGate.forceEveryLaunch,
-                      "0072 branch: forceEveryLaunch is deliberately on. Flip it "
-                      + "to false and delete this skip in the same commit.")
-        XCTAssertFalse(OnboardingGate.forceEveryLaunch)
+    /// This was skipped while 0072 was in flight, which is the only condition
+    /// under which a test may assert something the branch it lives on
+    /// contradicts. The skip is gone with the branch switch, so leaving the
+    /// constant on now fails here — and the failure message says what to do,
+    /// because whoever trips it will be mid-iteration and not expecting it.
+    func testForceEveryLaunchIsOff() {
+        XCTAssertFalse(OnboardingGate.forceEveryLaunch,
+                       "forceEveryLaunch is on. Fine while you are working on the "
+                       + "carousel; put it back to false before committing. To "
+                       + "replay onboarding once, use Settings → Developer → "
+                       + "Replay Onboarding instead.")
     }
 
     // MARK: - The data signal outranks the flag
@@ -145,29 +148,27 @@ final class OnboardingGateTests: XCTestCase {
     /// rewind it meant "resume at whichever screen was last reached", which
     /// pinned a device to the Shortcuts page and hid every screen before it —
     /// exactly the report this test exists for.
-    func testTheOverrideRewindsToTheCarousel() throws {
-        try XCTSkipUnless(OnboardingGate.isForced,
-                          "only meaningful while a debug override is on")
+    func testTheOverrideRewindsToTheCarousel() {
         let progress = OnboardingProgress.shared
         progress.advance(to: .setup)
         progress.setupTargetId = UUID()
         defer { progress.restart() }
 
-        OnboardingGate.rewindIfForced()
+        OnboardingGate.rewindIfForced(forced: true)
 
         XCTAssertEqual(progress.step, .carousel)
         XCTAssertNil(progress.setupTargetId)
     }
 
     /// And it must stay a no-op once the override is gone, or a real user is
-    /// thrown back to page one every time they return from Shortcuts.
-    func testTheRewindDoesNothingWithoutAnOverride() throws {
-        try XCTSkipIf(OnboardingGate.isForced, "the override is on for this branch")
+    /// thrown back to page one every time they return from Shortcuts — which
+    /// is now the shipping path, so this is the half that matters.
+    func testTheRewindDoesNothingWithoutAnOverride() {
         let progress = OnboardingProgress.shared
         progress.advance(to: .setup)
         defer { progress.restart() }
 
-        OnboardingGate.rewindIfForced()
+        OnboardingGate.rewindIfForced(forced: false)
 
         XCTAssertEqual(progress.step, .setup, "a real run must keep its place")
     }

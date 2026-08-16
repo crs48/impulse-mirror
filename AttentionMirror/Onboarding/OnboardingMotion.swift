@@ -230,20 +230,28 @@ enum OnboardingMotion {
                           particleScale: burst.scale, particleOpacity: burst.opacity)
     }
 
+    /// The moment a pill has finished fading in and is simply there. Named
+    /// because the sheen's timing reads it (see `quietMoment`) — the 0.47 it
+    /// starts from is still a literal, since nothing outside these stops cares
+    /// when the fade *begins*.
+    static let pillSeated: Double = 0.52
+    /// The moment the last particle has gone. Named for the same reason.
+    static let burstEnd: Double = 0.84
+
     /// The pill: hidden, fades in, holds, then puffs up and vanishes.
     static func zap(_ p: Double) -> (scale: CGFloat, opacity: Double) {
-        let opacity = stops(p, [(0, 0), (0.47, 0), (0.52, 1), (0.76, 1),
+        let opacity = stops(p, [(0, 0), (0.47, 0), (pillSeated, 1), (0.76, 1),
                                 (contact, 1), (contact + 0.013, 0), (1, 0)])
-        let scale = stops(p, [(0, 0.92), (0.47, 0.92), (0.52, 1), (0.76, 1),
+        let scale = stops(p, [(0, 0.92), (0.47, 0.92), (pillSeated, 1), (0.76, 1),
                               (contact, 1.1), (contact + 0.013, 1.18), (1, 1.18)])
         return (CGFloat(scale), opacity)
     }
 
     /// One burst particle. `travel` is the fraction of its `(dx, dy)` covered.
     static func poof(_ p: Double) -> (travel: CGFloat, scale: CGFloat, opacity: Double) {
-        let travel = stops(p, [(0, 0), (contact, 0), (0.79, 0.5), (0.84, 1), (1, 1)])
-        let scale = stops(p, [(0, 0.4), (contact, 0.4), (0.79, 1), (0.84, 0.5), (1, 0.5)])
-        let opacity = stops(p, [(0, 0), (contact, 0), (0.79, 1), (0.84, 0), (1, 0)])
+        let travel = stops(p, [(0, 0), (contact, 0), (0.79, 0.5), (burstEnd, 1), (1, 1)])
+        let scale = stops(p, [(0, 0.4), (contact, 0.4), (0.79, 1), (burstEnd, 0.5), (1, 0.5)])
+        let opacity = stops(p, [(0, 0), (contact, 0), (0.79, 1), (burstEnd, 0), (1, 0)])
         return (CGFloat(travel), CGFloat(scale), opacity)
     }
 
@@ -281,10 +289,98 @@ enum OnboardingMotion {
     /// opacity. That is also the right Reduce Motion rendering, since a tile
     /// having a mirror on it is the fact this page teaches.
     static func mirrorSheen(_ elapsed: Double?) -> CGFloat? {
-        guard let elapsed, elapsed >= sheenFirst else { return nil }
-        let local = (elapsed - sheenFirst).truncatingRemainder(dividingBy: sheenPeriod)
-        guard local < sheenSweep else { return nil }
-        return CGFloat(smoothstep(local / sheenSweep))
+        sheen(elapsed, first: sheenFirst, period: sheenPeriod, sweep: sheenSweep)
+    }
+
+    // MARK: The same sheen, on the closing page's disc
+    //
+    // The disc wears the pane's rim and light so it reads as glass rather than
+    // as a plate the apps sit on. It cannot wear the pane's *timing*: this page
+    // already bursts a pill every 1.8s, and a sweep every 3.8s on top of that
+    // was too busy (Ananta, 2026-08-16).
+
+    /// How many habits share the burst cycle, which is what sets the rhythm the
+    /// sheen has to fit inside. It is the drawing's own `habits.count`, pinned
+    /// here because `OnboardingMotion` cannot see the art;
+    /// `OnboardingFlowTests` holds the two equal.
+    static let habitCount = 3
+
+    /// One burst every this often, once the page is up to speed.
+    static var burstSpacing: Double { burstCycle / Double(habitCount) }
+
+    /// When the first pill bursts, in seconds since the page arrived.
+    ///
+    /// Derived, not measured off a stopwatch: a habit's turn begins after the
+    /// lead-in, its cycle is entered part-way at `burstEntryPhase`, and it
+    /// bursts at `contact`. Every burst after this one is a `burstSpacing`
+    /// later, evenly, forever.
+    static var firstBurst: Double {
+        burstLeadIn + burstCycle * (contact - burstEntryPhase)
+    }
+
+    /// The still point between two bursts, which is where the sheen goes
+    /// (Ananta, 2026-08-16: "in the blank space between the pill cycles").
+    ///
+    /// The gap is narrower than it looks, because a burst is not over when the
+    /// pill pops. Two things have to finish: that pill's particles, and the
+    /// *next* pill fading in — which starts almost immediately, since a habit
+    /// appears as its predecessor breaks. The later of the two ends the noise;
+    /// the next burst begins it again; the middle of what is left is here.
+    ///
+    /// All of it derived from the burst curves, so re-timing the bursts moves
+    /// the sheen with them. Hand-copied, this is precisely the number that goes
+    /// stale silently — the drawing would keep shining, just no longer in the
+    /// gap, and nothing would fail.
+    static var quietMoment: Double {
+        let particlesGone = firstBurst + burstCycle * (burstEnd - contact)
+        let nextPillSeated = burstLeadIn + burstSpacing
+            + burstCycle * (pillSeated - burstEntryPhase)
+        let quietStart = max(particlesGone, nextPillSeated)
+        return (quietStart + firstBurst + burstSpacing) / 2
+    }
+
+    /// So the sweep is centred on that still point rather than merely starting
+    /// near it.
+    static var discSheenFirst: Double { quietMoment - discSheenSweep / 2 }
+
+    /// Longer than the pane's 1.2, because the disc is four times as wide: the
+    /// same duration over four times the distance is a flash, and a flash is
+    /// the busiest thing a drawing can do. Slowness also keeps the broad, weak
+    /// band felt rather than watched — anything crossing quickly is an event
+    /// however faint it is.
+    ///
+    /// It was 2.4, which cannot fit: the quiet between bursts is about 1.36s
+    /// wide. At 1.6 the tails overhang it by a tenth of a second either side,
+    /// and the tails of a feathered band are nearly transparent — everything
+    /// anyone sees lands in the gap.
+    static let discSheenSweep: Double = 1.6
+
+    /// Rare, and locked to the burst rhythm. **Seven burst intervals**, so
+    /// every sweep falls in the same place in the cycle that the first one
+    /// did — which is the whole point of aiming at `quietMoment`. A period
+    /// that was not a multiple would drift through the bursts and land on one
+    /// eventually.
+    ///
+    /// This inverts the earlier reasoning here, which avoided a multiple so the
+    /// two would never lock into step. That was right when the sheen was
+    /// competing with the bursts; once it is *placed* between them, lockstep is
+    /// the mechanism rather than the hazard.
+    static var discSheenPeriod: Double { burstSpacing * 7 }
+
+    /// Where the light sits across the closing page's disc.
+    static func discSheen(_ elapsed: Double?) -> CGFloat? {
+        sheen(elapsed, first: discSheenFirst, period: discSheenPeriod,
+              sweep: discSheenSweep)
+    }
+
+    /// One sweep every `period`, `sweep` long, starting `first` after arrival.
+    /// Shared so the two mirrors differ only in their numbers.
+    private static func sheen(_ elapsed: Double?, first: Double,
+                              period: Double, sweep: Double) -> CGFloat? {
+        guard let elapsed, elapsed >= first else { return nil }
+        let local = (elapsed - first).truncatingRemainder(dividingBy: period)
+        guard local < sweep else { return nil }
+        return CGFloat(smoothstep(local / sweep))
     }
 
     /// The six directions a pill scatters in, evenly around the clock.

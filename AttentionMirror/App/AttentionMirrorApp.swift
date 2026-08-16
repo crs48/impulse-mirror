@@ -83,9 +83,19 @@ struct AttentionMirrorApp: App {
         ZStack {
             #if os(iOS)
             if showOnboarding {
-                OnboardingHost { showOnboarding = false }
+                // A cross-fade out, where the steps *inside* the flow slide.
+                // The difference is deliberate: sliding says "one more step of
+                // this", and the home screen is not one — it is the app the
+                // flow was preparing. The first frame is unaffected either way,
+                // since `showOnboarding` starts at its resolved value and an
+                // initial render animates nothing.
+                OnboardingHost {
+                    withAnimation(Motion.transition) { showOnboarding = false }
+                }
+                .transition(.opacity)
             } else {
                 TargetsListView()
+                    .transition(.opacity)
             }
             #else
             // macOS never onboards (0072): interception there is the
@@ -333,7 +343,7 @@ struct AttentionMirrorApp: App {
                 // own channel; a counter rather than a flag, so a second replay
                 // still registers.
                 .onChange(of: onboardingPresenter.replayRequests) { _, _ in
-                    showOnboarding = true
+                    withAnimation(Motion.transition) { showOnboarding = true }
                 }
                 #endif
                 #if DEBUG

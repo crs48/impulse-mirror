@@ -485,6 +485,74 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertNil(OnboardingMotion.mirrorSheen(nil))
     }
 
+    // MARK: - The disc's sheen, placed between the bursts
+
+    /// `OnboardingMotion` times the sheen against the burst rhythm, and cannot
+    /// see how many habits there are. If the drawing ever gains a fourth, the
+    /// spacing changes and the sheen quietly stops landing in the gap — with
+    /// nothing else failing, because the light still sweeps and the pills still
+    /// burst. This is the tripwire.
+    func testTheMotionKnowsHowManyHabitsThereAre() {
+        XCTAssertEqual(OnboardingMotion.habitCount, OnYourTermsArt.habits.count)
+    }
+
+    /// Every burst instant, from the first one out to a couple of sheen cycles.
+    private var burstTimes: [Double] {
+        stride(from: OnboardingMotion.firstBurst, through: 40.0,
+               by: OnboardingMotion.burstSpacing).map { $0 }
+    }
+
+    /// The derivation, checked against the curves themselves rather than
+    /// trusted: at `firstBurst`, habit 0 really is at the instant of contact.
+    func testTheFirstBurstIsWhereTheArithmeticSaysItIs() {
+        let f = OnboardingMotion.habitFrame(OnboardingMotion.firstBurst, index: 0, of: 3)
+        XCTAssertEqual(f.pillOpacity, 1, accuracy: 0.01,
+                       "the pill should still be whole on the frame it touches")
+        XCTAssertEqual(f.drift, 0, accuracy: 0.01, "and it should have arrived")
+        let after = OnboardingMotion.habitFrame(OnboardingMotion.firstBurst + 0.1,
+                                                index: 0, of: 3)
+        XCTAssertGreaterThan(after.particleOpacity, 0.5, "and be bursting a blink later")
+    }
+
+    /// The ask (Ananta, 2026-08-16): the sheen goes in the blank space between
+    /// the pill cycles. It cannot avoid the bursts entirely — the sweep is
+    /// longer than the gap — so what is asserted is that the part anyone sees,
+    /// the middle of the band, is clear of them.
+    func testTheDiscSheenSweepsThroughTheQuiet() {
+        let first = OnboardingMotion.discSheenFirst
+        let sweep = OnboardingMotion.discSheenSweep
+        for cycle in 0..<3 {
+            let start = first + Double(cycle) * OnboardingMotion.discSheenPeriod
+            // The central 60%, where a feathered band is actually bright.
+            let visible = (start + sweep * 0.2)...(start + sweep * 0.8)
+            for burst in burstTimes where visible.contains(burst) {
+                XCTFail("a burst at \(burst)s lands inside sweep \(cycle)'s bright "
+                        + "middle \(visible) — the sheen is back on top of the pills")
+            }
+        }
+    }
+
+    /// And it stays there. The period is a whole number of burst intervals for
+    /// exactly this reason; anything else drifts through the rhythm and lands
+    /// on a burst sooner or later, which is what the loop above would only
+    /// catch by luck.
+    func testTheDiscSheenIsLockedToTheBurstRhythm() {
+        let ratio = OnboardingMotion.discSheenPeriod / OnboardingMotion.burstSpacing
+        XCTAssertEqual(ratio, ratio.rounded(), accuracy: 0.0001,
+                       "the sheen period must be a whole number of burst intervals")
+    }
+
+    /// The sweep has to fit the gap it is aimed at, or centring it is cosmetic.
+    /// A tenth of a second of overhang at each end is the tolerance: those are
+    /// the band's transparent tails.
+    func testTheSweepIsNoLongerThanTheQuietItSitsIn() {
+        let gap = OnboardingMotion.burstSpacing
+            - OnboardingMotion.burstCycle * (OnboardingMotion.burstEnd
+                                             - OnboardingMotion.contact)
+        XCTAssertLessThan(OnboardingMotion.discSheenSweep, gap + 0.25,
+                          "the sweep is wider than the quiet between two bursts")
+    }
+
     // MARK: - A habit bursts the instant it touches the circle
 
     /// The requirement, stated geometrically: at the moment of contact the
@@ -513,6 +581,50 @@ final class OnboardingFlowTests: XCTestCase {
             }
             XCTAssertEqual(nearest, radius, accuracy: 0.5,
                            "\(habit.text) is \(nearest - radius)pt from tangent")
+        }
+    }
+
+    /// And the puff happens *there* — on the rim, at the point that touched —
+    /// rather than at the pill's centre, which for the widest habit is 50pt
+    /// back and made the break and the puff look like two events (Ananta,
+    /// 2026-08-16).
+    ///
+    /// Same method as the tangency test, and for the same reason: walk the
+    /// outline, find the genuinely closest point, and check the code landed on
+    /// it. Re-deriving it with the code's own projection would prove nothing.
+    func testTheBurstHappensWhereThePillTouched() {
+        let radius = OnYourTermsArt.disc / 2
+        for habit in OnYourTermsArt.habits {
+            let centre = OnYourTermsArt.contactOffset(habit)
+            let a = habit.width / 2 - OnYourTermsArt.pillHeight / 2
+            let b = OnYourTermsArt.pillHeight / 2
+            let axis = OnYourTermsArt.unit(habit.tilt)
+
+            var closest = CGPoint.zero
+            var best = CGFloat.greatestFiniteMagnitude
+            for step in -400...400 {
+                let s = a * CGFloat(step) / 400
+                let spine = CGPoint(x: centre.width + axis.dx * s,
+                                    y: centre.height + axis.dy * s)
+                let d = hypot(spine.x, spine.y)
+                guard d < best else { continue }
+                best = d
+                // In from the spine by the cap radius, along its own ray: the
+                // point of the capsule's surface nearest the disc centre.
+                closest = CGPoint(x: spine.x * (d - b) / d, y: spine.y * (d - b) / d)
+            }
+
+            let burst = OnYourTermsArt.burstOffset(habit)
+            XCTAssertEqual(hypot(burst.width, burst.height), radius, accuracy: 0.01,
+                           "\(habit.text) bursts off the circle entirely")
+            XCTAssertEqual(burst.width, closest.x, accuracy: 0.6, habit.text)
+            XCTAssertEqual(burst.height, closest.y, accuracy: 0.6, habit.text)
+
+            // Worth having, because it is the whole point: the burst is not at
+            // the pill's middle. If these ever coincide the fix has been undone.
+            XCTAssertGreaterThan(hypot(burst.width - centre.width,
+                                       burst.height - centre.height), 10,
+                                 "\(habit.text) bursts at its own centre again")
         }
     }
 
@@ -574,11 +686,17 @@ final class OnboardingFlowTests: XCTestCase {
     /// The pinned widths are what the tangency arithmetic runs on, so they
     /// have to be what the font actually produces. Edit a habit's words and
     /// this is what tells you the geometry moved with them.
+    ///
+    /// The padding is **asked for**, not restated. This added its own `28`
+    /// while the drawing padded by `14` a side, so the one edit this test
+    /// cannot afford to miss — a change to the padding — left the pinned
+    /// widths wrong and this assertion green.
     func testThePinnedHabitWidthsMatchTheFont() {
         let font = roundedFont(12, .semibold)
         for habit in OnYourTermsArt.habits {
             let measured = (habit.text as NSString)
-                .size(withAttributes: [.font: font]).width + 28
+                .size(withAttributes: [.font: font]).width
+                + OnYourTermsArt.pillInset * 2
             XCTAssertEqual(habit.width, measured, accuracy: 1.0,
                            "\(habit.text) is pinned at \(habit.width) but measures \(measured)")
         }

@@ -43,18 +43,22 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     /// artwork, which lays itself out against exactly these numbers.
     var artDesignSize: CGSize {
         switch self {
-        // The grid alone: 3 tiles of 55.5 and 2 gaps of 22.5. It was 213 × 214
-        // when the mirror mark overhung it.
-        case .mirror:   CGSize(width: 211.5, height: 211.5)
+        // The grid alone, square, and asked for rather than restated — it was
+        // 213 × 214 when the mirror mark overhung it, and a design size that
+        // disagrees with its drawing crops the drawing.
+        case .mirror:   CGSize(width: AppTileGrid.defaultSpan,
+                               height: AppTileGrid.defaultSpan)
         // Wide enough for the longest quote *plus its swing*: 310 of capsule
         // at an 18pt offset needs 346, and the tilt wants a little more. The
         // mockup's 281 was never enough — SF Rounded is wider than the type it
         // was drawn in, and the quote truncated on device.
         // Height: 3 capsules (36) + the closing gaps (28, 22, 16) + disc (90).
         case .reflect:  CGSize(width: 352, height: 264)
-        // The graph SVG at 1.15 (317 × 166) + 16 + the pill (38). The width is
-        // the pill's, which is still the widest thing on the page.
-        case .patterns: CGSize(width: 327, height: 220)
+        // The graph SVG plus the gap plus the pill, added up by the drawing
+        // itself. The width is the pill's, which is still the widest thing on
+        // the page and is the one dimension that cannot be derived — see
+        // `PatternsArt.designSize`.
+        case .patterns: PatternsArt.designSize
         // Derived: the disc plus whatever room the three habit pills need to
         // sit tangent to it. Hand-written, this drifted out of step with the
         // drawing twice and cropped it.
@@ -179,9 +183,14 @@ struct OnboardingCarousel: View {
 
     /// At accessibility type sizes the pinned art and its two-line headlines
     /// would fight the user's setting, so the same content reads as one plain
-    /// scrolling page — the move `WrappedReviewView` already makes. The
-    /// illustrations come along as their accessibility labels rather than as
-    /// drawings, and the capsule is always reachable.
+    /// scrolling page — the move `WrappedReviewView` already makes.
+    ///
+    /// **The illustrations are dropped, not described.** Their labels exist for
+    /// VoiceOver, where they narrate a drawing someone cannot see; rendered as
+    /// body text beside the headline they caption, they would read as four
+    /// paragraphs of stage direction. The headlines carry the whole argument on
+    /// their own — that is what makes them headlines — and the capsule stays
+    /// reachable without swiping to the end.
     private var accessibleList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.xl) {

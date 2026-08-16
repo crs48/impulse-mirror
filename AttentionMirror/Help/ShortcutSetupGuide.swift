@@ -46,6 +46,15 @@ struct ShortcutSetupGuide: View {
     /// the user has to find this exact string in a long list.
     private static let actionName = "Reflect Before Opening"
 
+    /// Title Case, per the app's rule on `PrimaryAction`: short prepositions
+    /// stay lowercase, so "with" does and "It" does not. This read "Connect it
+    /// with Apple Shortcuts" until 2026-08-16 — sentence case, on a screen
+    /// whose title is a navigation title in everything but implementation, and
+    /// sitting one swipe after "Create Your First Mirror".
+    private static let title = "Connect It with Apple Shortcuts"
+    private static let subtitle =
+        "A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set."
+
     private var steps: [(title: String, detail: String)] {
         [
             ("Create an automation",
@@ -60,24 +69,25 @@ struct ShortcutSetupGuide: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Standalone draws its own header, in the shared component the
+                // picker uses, so the two steps of the flow keep one rhythm.
+                // Under a bar the title is the bar's, so only the line is
+                // drawn — the sheet got two stacked titles when it was not.
                 if chrome == .standalone {
-                    Text("Connect it with Apple Shortcuts")
-                        .font(.amHeadline)
-                        .foregroundStyle(Tokens.textPrimary)
+                    OnboardingScreenHeader(title: Self.title, subtitle: Self.subtitle)
+                } else {
+                    Text(Self.subtitle)
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set.")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, chrome == .standalone ? Tokens.Space.s : 0)
 
                 VStack(alignment: .leading, spacing: Tokens.Space.l) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                         stepRow(number: index + 1, title: step.title, detail: step.detail)
                     }
                 }
-                .padding(.top, Tokens.Space.xl)
+                .padding(.top, OnboardingScreenHeader.toContent)
 
                 if let onUntrack {
                     Button(role: .destructive) { onUntrack() } label: {

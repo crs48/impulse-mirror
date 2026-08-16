@@ -10,19 +10,19 @@
   <circle cx="115" cy="190" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="123" cy="173" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="115" cy="156" r="4" fill="#f4f1ea" opacity="0.9"></circle>
-  <circle cx="123" cy="139" r="4" fill="#e8cb7c"></circle>
-  <circle cx="115" cy="122" r="4" fill="#e8cb7c"></circle>
+  <circle cx="123" cy="139" r="4" fill="#edd79a"></circle>
+  <circle cx="115" cy="122" r="4" fill="#edd79a"></circle>
   <circle cx="137" cy="186" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="145" cy="169" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="137" cy="152" r="4" fill="#f4f1ea" opacity="0.9"></circle>
-  <circle cx="145" cy="135" r="4" fill="#e8cb7c"></circle>
-  <circle cx="137" cy="118" r="4" fill="#e8cb7c"></circle>
-  <circle cx="145" cy="101" r="4" fill="#e8cb7c"></circle>
+  <circle cx="145" cy="135" r="4" fill="#edd79a"></circle>
+  <circle cx="137" cy="118" r="4" fill="#edd79a"></circle>
+  <circle cx="145" cy="101" r="4" fill="#edd79a"></circle>
   <circle cx="159" cy="194" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="167" cy="177" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="159" cy="160" r="4" fill="#f4f1ea" opacity="0.9"></circle>
-  <circle cx="167" cy="143" r="4" fill="#e8cb7c"></circle>
-  <circle cx="159" cy="126" r="4" fill="#e8cb7c"></circle>
+  <circle cx="167" cy="143" r="4" fill="#edd79a"></circle>
+  <circle cx="159" cy="126" r="4" fill="#edd79a"></circle>
   <circle cx="181" cy="190" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="189" cy="173" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="203" cy="186" r="4" fill="#f4f1ea" opacity="0.9"></circle>
@@ -32,5 +32,5 @@
   <circle cx="255" cy="173" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="247" cy="156" r="4" fill="#f4f1ea" opacity="0.9"></circle>
   <circle cx="269" cy="186" r="4" fill="#f4f1ea" opacity="0.9"></circle>
-  <path d="M161.0 77.4 A 40 40 0 1 1 115.3 81.4" stroke="#e8cb7c" stroke-width="2.5" stroke-linecap="round"></path>
+  <path d="M161.0 77.4 A 40 40 0 1 1 115.3 81.4" stroke="#edd79a" stroke-width="2.5" stroke-linecap="round"></path>
 </svg>

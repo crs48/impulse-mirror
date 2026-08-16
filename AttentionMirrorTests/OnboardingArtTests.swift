@@ -139,7 +139,8 @@ final class OnboardingArtTests: XCTestCase {
     /// So: render the asset and look for the token's own colour in it. Change
     /// one without the other — the likely edit, since the token is what a
     /// developer finds first — and slide three shows a pill outlined in one
-    /// gold beside a lens drawn in another.
+    /// gold beside a lens drawn in another. This has already paid for itself:
+    /// warming the night gold (2026-08-16) is exactly that edit.
     func testTheGraphAssetUsesTheSameGoldAsTheToken() throws {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
