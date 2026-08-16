@@ -173,6 +173,27 @@ enum OnboardingMotion {
         var particleOpacity: Double
     }
 
+    /// How long the habits hold off after the page arrives.
+    ///
+    /// The capsule rises and the dots lift over about a fifth of a second, and
+    /// a habit used to burst 0.57s in — three things moving at once on the
+    /// page that is also asking you to tap something (Ananta, 2026-08-16). The
+    /// circle now sits alone for a beat before anything comes at it, which is
+    /// the better order anyway: the mirror is established, *then* it is tested.
+    static let burstLeadIn: Double = 0.8
+
+    /// Where a habit's first cycle picks up. Its own cycle spends the first
+    /// 47% hidden — fine in the steady state, where the three are staggered so
+    /// something is always happening, but at the start that is 2.5s of empty
+    /// circle on top of the lead-in. Entering at 40% means a habit appears
+    /// about a third of a second after its turn begins.
+    static let burstEntryPhase: Double = 0.40
+
+    /// Nothing drawn: before a habit's first turn comes round.
+    private static let absentHabit = HabitFrame(drift: 1, pillScale: 0.92, pillOpacity: 0,
+                                                particleTravel: 0, particleScale: 0.4,
+                                                particleOpacity: 0)
+
     /// One pill's frame, or its resting state when the page is still.
     ///
     /// The resting state is **not** a phase, and that is worth stating because
@@ -182,12 +203,18 @@ enum OnboardingMotion {
     /// 52% and 76% the pill is whole but still out in flight, and by the time
     /// it has landed it is already puffing. Still is assembled from the ends
     /// of different curves instead: landed, whole, nothing bursting.
-    static func habitFrame(_ elapsed: Double?, delay: Double) -> HabitFrame {
+    static func habitFrame(_ elapsed: Double?, index: Int, of count: Int) -> HabitFrame {
         guard let elapsed else {
             return HabitFrame(drift: 0, pillScale: 1, pillOpacity: 1,
                               particleTravel: 0, particleScale: 0.4, particleOpacity: 0)
         }
-        let p = phase(elapsed, duration: burstCycle, delay: delay)
+        // Each habit waits for the lead-in and then for its own turn, rather
+        // than all three sharing one clock offset by their delay. Same steady
+        // state — a burst every third of a cycle — but the opening is
+        // sequenced instead of arriving mid-stride.
+        let local = elapsed - (burstLeadIn + burstDelay(index, of: count))
+        guard local >= 0 else { return absentHabit }
+        let p = phase(local + burstEntryPhase * burstCycle, duration: burstCycle)
         let pill = zap(p)
         let burst = poof(p)
         return HabitFrame(drift: drift(p),

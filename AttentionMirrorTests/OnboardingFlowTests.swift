@@ -304,6 +304,39 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
+    /// The page arrives one thing at a time. The capsule rises and the dots
+    /// lift over about 0.2s; nothing may burst on top of that, and a habit
+    /// used to at 0.57s.
+    func testNothingBurstsWhileTheCapsuleIsStillArriving() {
+        let count = OnYourTermsArt.habits.count
+        let settled = 0.4        // comfortably past Motion.response's 0.22
+        for index in 0..<count {
+            for step in 0...Int(settled * 100) {
+                let f = OnboardingMotion.habitFrame(Double(step) / 100,
+                                                    index: index, of: count)
+                XCTAssertEqual(f.pillOpacity, 0, accuracy: 0.001,
+                               "habit \(index) is on screen while the capsule arrives")
+                XCTAssertEqual(f.particleOpacity, 0, accuracy: 0.001,
+                               "habit \(index) is bursting while the capsule arrives")
+            }
+        }
+    }
+
+    /// But not so held back that the circle sits there doing nothing. The
+    /// first habit should be visible within a couple of seconds of landing.
+    func testTheFirstHabitArrivesPromptlyAfterThat() {
+        let count = OnYourTermsArt.habits.count
+        let firstVisible = stride(from: 0.0, through: 4.0, by: 0.02).first { t in
+            (0..<count).contains { OnboardingMotion.habitFrame(t, index: $0, of: count)
+                    .pillOpacity > 0.5 }
+        }
+        let t = try? XCTUnwrap(firstVisible)
+        XCTAssertNotNil(t, "no habit appears in the first four seconds")
+        XCTAssertLessThan(t ?? 99, 2.0, "the circle sits empty too long")
+        XCTAssertGreaterThan(t ?? 0, OnboardingMotion.burstLeadIn,
+                             "a habit beat the lead-in")
+    }
+
     /// Evenly spaced, and — the part that matters — measured through the same
     /// call the drawing makes.
     ///
@@ -332,8 +365,7 @@ final class OnboardingFlowTests: XCTestCase {
     func testTheStillFrameShowsEveryHabit() {
         let count = OnYourTermsArt.habits.count
         for index in 0..<count {
-            let delay = OnboardingMotion.burstDelay(index, of: count)
-            let rest = OnboardingMotion.habitFrame(nil, delay: delay)
+            let rest = OnboardingMotion.habitFrame(nil, index: index, of: count)
             XCTAssertEqual(rest.pillOpacity, 1, accuracy: 0.001)
             XCTAssertEqual(rest.pillScale, 1, accuracy: 0.001)
             XCTAssertEqual(rest.drift, 0, accuracy: 0.001,
@@ -565,13 +597,13 @@ final class OnboardingFlowTests: XCTestCase {
     /// the phrase rather than where the mockup's line ran out.
     func testHeadlinesBreakExactlyAsDrawn() {
         XCTAssertEqual(OnboardingPage.mirror.headline,
-                       "Put a mirror\nin front of any app")
+                       "Put a mirror\nin front of any app.")
         XCTAssertEqual(OnboardingPage.reflect.headline,
-                       "Reflect for a moment\neach time you open it")
+                       "Reflect for a moment\neach time you open it.")
         XCTAssertEqual(OnboardingPage.patterns.headline,
                        "Find your patterns.\nEven the sneaky ones ;)")
         XCTAssertEqual(OnboardingPage.terms.headline,
-                       "Your apps,\non your terms.")
+                       "Your apps.\nOn your terms.")
     }
 
     /// Two lines each, never three: the layout reserves room for two, and a

@@ -557,8 +557,7 @@ struct OnYourTermsArt: View {
 
     @ViewBuilder
     private func habitView(_ habit: Habit, index: Int, t: Double?) -> some View {
-        let frame = OnboardingMotion.habitFrame(
-            t, delay: OnboardingMotion.burstDelay(index, of: Self.habits.count))
+        let frame = OnboardingMotion.habitFrame(t, index: index, of: Self.habits.count)
         let contact = Self.contactOffset(habit)
         let u = Self.unit(habit.angle)
 

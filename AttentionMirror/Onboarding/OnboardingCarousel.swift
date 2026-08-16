@@ -18,10 +18,16 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // (Ananta, 2026-08-13): "Put a mirror" is the thing you do, "in front
         // of any app" is where. The mockup broke after "in front of", which
         // left "any app" hanging as a two-word orphan.
-        case .mirror:   "Put a mirror\nin front of any app"
-        case .reflect:  "Reflect for a moment\neach time you open it"
+        // All four end in a full stop (Ananta, 2026-08-16). Two of them
+        // already carried one and two did not, which is the sort of thing
+        // nobody names but everybody notices. They are statements, so they
+        // punctuate like statements.
+        case .mirror:   "Put a mirror\nin front of any app."
+        case .reflect:  "Reflect for a moment\neach time you open it."
         case .patterns: "Find your patterns.\nEven the sneaky ones ;)"
-        case .terms:    "Your apps,\non your terms."
+        // Two sentences rather than a comma splice: the second half is the
+        // claim, and a full stop lets it land as one.
+        case .terms:    "Your apps.\nOn your terms."
         }
     }
 
