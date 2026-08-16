@@ -432,6 +432,56 @@ Three of these are interesting rather than merely absent:
   interstitial and Apple's CDN had no cached copy, so "no" here means "not
   observable from here", not "does not exist".
 
+### The internet sweep of Tier D (2026-08-16)
+
+A second pass over the eighteen, this time through vendor SDK docs, official
+platform docs and the community scheme lists, looking for anything the AASA
+probe structurally cannot see — above all custom schemes, which is what the
+wishlist wanted in the first place. Two real leads, one confirmation, and
+fifteen closed doors:
+
+- **KakaoTalk — retry with different schemes.** Kakao's own iOS SDK docs
+  require partner apps to whitelist `kakaolink`, `kakaokompassauth` and
+  `kakaoplus` in `LSApplicationQueriesSchemes` — meaning **KakaoTalk itself
+  registers those three schemes**. The wishlist's failed guess was
+  `kakaotalk://`; nobody has tried `kakaolink://`, `kakaoplus://` or
+  `kakaokompassauth://` on device. One of them opening the app (even into a
+  share sheet) would be enough. Candidates for the next device pass.
+- **Minecraft — retry with a command path.** Microsoft **officially documents**
+  a `minecraft://` deep-link handler set for Bedrock —
+  `minecraft://openServersTab`, `minecraft://openStore`,
+  `minecraft://?addExternalServer=…` — in the creator reference. The docs
+  confirm registration on Android and Windows and are silent on iOS, and the
+  handlers "fail silently when given unknown arguments", which could explain a
+  bare `minecraft://` doing nothing on the 2026-08-05 audit while
+  `minecraft://openServersTab` works. Candidate for the next device pass.
+- **Pocket — withdrawal confirmed with dates.** Mozilla shut Pocket down on
+  July 8, 2025; saved data was deleted November 12, 2025. The line is not
+  merely unpromotable, the product no longer exists. Delete it.
+- **Fastmail — closed, structurally.** Fastmail's iOS integration is the
+  default-mail-app mechanism (iOS 14+): `mailto:` opens whatever the user made
+  default, which is only Fastmail if they chose it. No custom scheme is
+  documented anywhere, and a `mailto:` entry would open *some* mail app, not
+  the one the user asked to mirror. Wrong tool for a targeted Open button.
+- **Genshin Impact, Call of Duty Mobile, 8 Ball Pool, Gardenscapes, Dice
+  Dreams, Solitaire Grand Harvest, Words with Friends** — nothing public. No
+  vendor doc, no community list entry, consistent with the attribution-SDK
+  pattern. The IPA route (Apple Configurator, read `CFBundleURLSchemes`)
+  remains the only escalation, per the wishlist preamble.
+- **BetMGM, Fanatics, Underdog, Stake, The Hill, Coffee Meets Bagel, Shein** —
+  nothing beyond what the AASA probe already established. BetMGM's affiliate
+  program advertises a "deep-link library", but those are tracker URLs on the
+  web domain, not schemes; and its AASA remains malformed. One incidental
+  find: Coffee Meets Bagel's US listing moved to a **new** App Store id and
+  bundle (`io.cmbus.app`, id 6502307144) — the old `com.coffeemeetsbagel.*`
+  era ids in older community lists are dead, so any future probe should use
+  the new bundle id, as this audit did.
+
+The community scheme lists themselves (Tanaschita's repo, the phynet gist, the
+always-updated shortcuts lists) contain **none** of the eighteen — worth
+knowing because it means re-searching them later is unlikely to pay; the next
+new information will come from a vendor SDK doc or an IPA, not a list.
+
 ## Options And Tradeoffs
 
 ### How to represent a universal-link entry
@@ -743,6 +793,10 @@ def root_claimed(include, exclude):
       separately in the weekly runbook.
 - [ ] Second batch: promote Tier B after its device pass, iterating on Gemini,
       Fortnite, FT and ASOS.
+- [ ] Bundle the two Tier D scheme retries into the same device pass:
+      `kakaolink://` / `kakaoplus://` / `kakaokompassauth://` for KakaoTalk,
+      and `minecraft://openServersTab` for Minecraft. Record the outcome on
+      their wishlist lines either way.
 
 ## Validation Checklist
 
@@ -799,3 +853,14 @@ def root_claimed(include, exclude):
   — the CDN is what devices read, and when it refreshes.
 - [Are Your Android & iOS Deep Links Ready for 2025?](https://proandroiddev.com/are-your-android-ios-deep-links-ready-for-2025-e822c1b650c8)
   — deferred deep linking and why games route through attribution SDKs.
+- [Kakao Developers: Kakao Talk Share for iOS](https://developers.kakao.com/docs/latest/en/kakaotalk-share/ios-link)
+  — the `kakaolink` / `kakaokompassauth` / `kakaoplus` schemes KakaoTalk
+  registers, from the vendor's own SDK setup instructions.
+- [Microsoft Learn: Minecraft Bedrock deep link handlers](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/deep-links)
+  — the official `minecraft://` command set (`openServersTab`, `openStore`,
+  `addExternalServer`), with the silent-failure caveat.
+- [Mozilla shuts down Pocket](https://www.pcworld.com/article/2793228/mozilla-is-discontinuing-pocket-and-fakespot.html)
+  — shutdown July 8, 2025; data deleted November 12, 2025.
+- [Tanaschita: known iOS URL schemes and universal links](https://github.com/Tanaschita/ios-known-url-schemes-and-universal-links)
+  and the [phynet iOS-URL-Schemes list](https://github.com/phynet/iOS-URL-Schemes)
+  — the community lists, checked and containing none of Tier D.
