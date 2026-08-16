@@ -932,22 +932,30 @@ if !isToday {
 
 ## Validation Checklist
 
+The four checked items are proven by the suite: the copy branches by unit
+test, the rail and the overflow dot by the goldens in both appearances. The
+rest are device checks, which is where this app's verification has always
+lived. One known failure stands outside this work: `BackgroundReviewTaskTests.
+testAWakeWithNoKeyProvisionsBeforeItGenerates` fails in a worktree, where
+signing falls back to the ship identity and the keychain is not the app's;
+it passes in the main checkout.
+
 - [ ] Swiping right from today shows yesterday's dot plot, and the plot matches
       the day's real reaches (cross-check one day against that app's mirror bars)
-- [ ] The headline names the day: "today", "yesterday", "on Saturday", "on 15
+- [x] The headline names the day: "today", "yesterday", "on Saturday", "on 15
       August", in that order as you keep swiping
 - [ ] Nothing below the strip moves vertically at any point during a swipe,
       including between a 40-reach day and a zero-reach day
 - [ ] The greeting cross-fades to the day rail on the first swipe back and
       back again on the return to today, with no layout shift either way
-- [ ] The rail's filled tick tracks the day on screen and sits at the right
+- [x] The rail's filled tick tracks the day on screen and sits at the right
       end on today
-- [ ] An hour with more than 8 reaches shows the plus in its top dot, in both
+- [x] An hour with more than 8 reaches shows the plus in its top dot, in both
       light and dark, and a column of exactly 8 does not
 - [ ] The mirror's plot is the same height as the home's for the same day, and
       the back swipe out of a mirror still works normally
 - [ ] Per-app row counts change with the day and roll rather than pop
-- [ ] The pager stops 14 days back, or at the first ever reach if that is more
+- [x] The pager stops 14 days back, or at the first ever reach if that is more
       recent, and does not page into
       empty prehistory
 - [ ] The "Today" button appears only off today and returns in one tap
