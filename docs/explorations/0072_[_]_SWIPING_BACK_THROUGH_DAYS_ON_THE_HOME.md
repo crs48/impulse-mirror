@@ -868,14 +868,14 @@ if !isToday {
 
 **1 — Data and copy (no visible change)**
 
-- [ ] Add `MirrorStats.onDay(_:_:calendar:)` with a half-open day range
-- [ ] Unit-test `onDay` across a midnight boundary and a DST day
-- [ ] Add `DayPhrase` (`when`, `headline`) beside `PausePhrase`
-- [ ] Unit-test `DayPhrase`: today / yesterday / in-week / older / cross-year /
+- [x] Add `MirrorStats.onDay(_:_:calendar:)` with a half-open day range
+- [x] Unit-test `onDay` across a midnight boundary and a DST day
+- [x] Add `DayPhrase` (`when`, `headline`) beside `PausePhrase`
+- [x] Unit-test `DayPhrase`: today / yesterday / in-week / older / cross-year /
       zero-count today / zero-count past / "once" singular
 - [ ] Add `DaySnapshot` and the `[Date: DaySnapshot]` cache to
       `TargetsListView`, replacing `todayReaches`
-- [ ] Derive the day range: 14 days back from today, floored at the day of the
+- [x] Derive the day range: 14 days back from today, floored at the day of the
       earliest `Reach` (`min(at)`, `fetchLimit = 1`, sorted ascending)
 - [ ] Keep every fetch a manual `FetchDescriptor` (no `@Query` for `Reach`)
 
