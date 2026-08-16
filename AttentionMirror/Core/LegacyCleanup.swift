@@ -19,7 +19,16 @@ enum LegacyCleanup {
                     // 0059 — `SelfOpen`'s one-shot window, armed only by the deleted
                     // custom-app form's "Test return". `mark()` stamped the shared
                     // any-key and nothing else, so this is the whole namespace.
-                    "selfOpen.lastAny"] {
+                    "selfOpen.lastAny",
+                    // 0072 — the pre-rebuild onboarding's state. Deliberately NOT
+                    // carried across into `firstRun.completed`: unlike 0055's keys
+                    // these record no work worth preserving, and the flow they
+                    // belonged to was switched off in c1d640a and has been
+                    // unreachable ever since. `onboarding.step` in particular names
+                    // a five-case vocabulary that no longer exists.
+                    "onboarding.completed",
+                    "onboarding.step",
+                    "onboarding.setupTargetId"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
 

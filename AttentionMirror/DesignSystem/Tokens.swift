@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// Every token is a light/dark pair (0060 phase 5). Views name semantics, so
 /// the whole night palette lives in this file and nothing outside it knows
-/// which appearance is showing. No view outside this file and WrappedPalette
-/// may name a colour literal.
+/// which appearance is showing. No view outside this file, WrappedPalette, and
+/// OnboardingArt may name a colour literal.
 ///
 /// The night palette's principles (from design, 2026-07-31): every dark value
 /// keeps the warm cast, never a pure black, white, or grey, and shadows
@@ -159,8 +159,16 @@ extension View {
 /// design pins them on purpose (the hero mic glyph, the wrapped cards).
 extension Font {
     /// The greeting and other screen-opening display text.
+    ///
+    /// 0072 briefly added an `amTitle` between this and `amHeadline`, at
+    /// `.title` bold, for the onboarding headlines. It is gone: bold at that
+    /// size read heavy against the rest of the app, and onboarding now speaks
+    /// in the same voice as the intercept — `amHeadline`. The scale stays at
+    /// three sizes.
     static let amDisplay  = Font.system(.largeTitle, design: .rounded).weight(.bold)
-    /// Screen headlines: the intercept prompt, the mirror's opening sentence.
+    /// Screen headlines: the intercept prompt, the mirror's opening sentence,
+    /// and every onboarding title (0072 — Ananta: the slides should sound like
+    /// the intercept, not shout over it).
     static let amHeadline = Font.system(.title2, design: .rounded).weight(.semibold)
     /// Prose and the reflection editor.
     static let amBody     = Font.system(.body, design: .rounded)

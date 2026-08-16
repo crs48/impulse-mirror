@@ -935,10 +935,8 @@ if !isToday {
 The four checked items are proven by the suite: the copy branches by unit
 test, the rail and the overflow dot by the goldens in both appearances. The
 rest are device checks, which is where this app's verification has always
-lived. One known failure stands outside this work: `BackgroundReviewTaskTests.
-testAWakeWithNoKeyProvisionsBeforeItGenerates` fails in a worktree, where
-signing falls back to the ship identity and the keychain is not the app's;
-it passes in the main checkout.
+lived. The full suite is green in the worktree after merging `main` (499
+tests, 6 skipped), including the re-recorded goldens.
 
 - [ ] Swiping right from today shows yesterday's dot plot, and the plot matches
       the day's real reaches (cross-check one day against that app's mirror bars)
@@ -968,8 +966,7 @@ it passes in the main checkout.
 - [ ] Accessibility text size: the stepper fallback appears and steps days
 - [ ] Mac: two-finger trackpad swipe pages the strip; the layout does not
       breathe
-- [ ] Full suite green in the main checkout (worktrees fall back to ship
-      signing and fail the keychain tests)
+- [x] Full suite green (499 tests in the worktree, after merging `main`)
 - [ ] Device test before merge
 
 ## References
