@@ -143,8 +143,44 @@ flowchart TD
 app's display name, a `reachLog`, and `quotableAnswers` — verbatim user text —
 and `ReviewStore` writes whole digests to JSON that survives everything. So
 purging `Reach` rows removes the app from *future* reviews and from the app's
-own screens, and leaves already-generated weeks holding the words. That is the
-one genuinely open question in this design.
+own screens, and leaves already-generated weeks holding the words.
+
+### What a delete verb can honestly claim (audited Aug 2026)
+
+The weekly review is the only reporting surface, and it is a **derived, cached
+artifact**. Every place a reflection's contents can outlive its `Reach` row:
+
+| Sink | Holds the words? | Reachable by a purge? |
+|---|---|---|
+| `Reach` rows (SwiftData) | yes — the source | **yes**, this is what the verb deletes |
+| [`ReviewStore`](../../AttentionMirror/Wrapped/ReviewStore.swift) JSON — `Application Support/WeeklyReviews/<week>.json`, one file per week, **no expiry** | yes — `reachLog` rows are `day \| time \| app \| words`, plus `quotableAnswers`, plus the generated prose, which may itself quote a reflection inline | **no, not today.** Nothing walks these files on a data delete |
+| The AI writer over the network ([`DigestDocument.render`](../../AttentionMirror/Review/DigestDocument.swift:25) ships the reach-log table, words column and all, capped at 250 rows) | yes | **no, and never.** Once a week is written, that text has left the device |
+| [`ResearchPayload`](../../AttentionMirror/Core/ResearchPayload.swift) (parked at the sender) | **no** — built from typed rows on purpose "so no rendered string can reach it"; cells are `app × category × hour × reaches` | n/a |
+| [`UsageAnalytics`](../../AttentionMirror/Core/UsageAnalytics.swift) / TelemetryDeck | **no** — `AnalyticsEvent` is a closed enum with no dimensions, deliberately: "no place to put a reflection or an app name into" | n/a |
+| [`FailureLog`](../../AttentionMirror/Core/FailureLog.swift) / `CrashReporter` | **no** — closed `FailureCode` vocabulary, `detail` capped and documented as never content, `AppCode` a separate typed field | n/a |
+| [`ReviewOutbox`](../../AttentionMirror/Wrapped/ReviewOutbox.swift) | **no** — scheduling metadata; `lastErrorCode` is a closed vocabulary | n/a |
+| Share cards | user-initiated, and already gated by its own confirm ("once it leaves the app, it is out of the mirror") | n/a, the user chose |
+
+So the clean sinks are clean, by deliberate design in four separate files. The
+exposure is exactly two: **stored weekly reviews on disk, and whatever already
+went to the model.**
+
+Three things follow.
+
+1. **"Delete all data for this app" is not a claim we can make.** The verb has
+   to name its scope, or do more work.
+2. **Stripping an app out of a stored digest is a trap.** Removing its `AppWeek`
+   and its `reachLog`/`quotableAnswers` entries is mechanical, but the *rendered
+   review copy* is model-written prose that may quote a reflection inside a
+   headline or a card. There is no reliable way to strip a quote from generated
+   prose, so a partial strip leaves the single most sensitive fragment behind
+   while reporting success. Either delete the whole week's file or do not
+   pretend.
+3. **The digest filter is the real lever, and it is prevention, not cure.**
+   Excluding removed apps from `RealWeekDigest` (phase 1) means a removed app
+   stops entering new reviews and stops going to the model at all. The exposure
+   becomes bounded and shrinking instead of growing — which is worth doing
+   whether or not the delete verb ever ships.
 
 ### The design system has no destructive vocabulary
 
@@ -265,6 +301,20 @@ the design system, so `role: .destructive` there styles nothing.
 | E2 · 0016's archived section: catalog rows with history open a read-only mirror | Delivers what "keeps your history" implies. Reuses screens that work. | Changes 0061's uniform catalog-row behaviour; needs a read-only mode on `MirrorView`. Its own phase. |
 | E3 · Offer an export on the way out | The user leaves with their words. | The JSON export is `#if DEBUG` in a shipping build (0066). Nothing to offer. |
 
+### F. What the delete verb is allowed to promise
+
+| Option | For | Against |
+|---|---|---|
+| **F1 · Name the scope: "Deletes this app's reaches and reflections. Weekly reviews already written still mention it."** ✅ | Honest, ships now, needs no new machinery. Pairs with the digest filter so the set of reviews that mention the app is frozen the moment you remove it. | Slightly deflating to read. Leaves a real residue on disk. |
+| F2 · Also delete every stored week that mentions the app | The only *complete* on-device erase. | Destroys weeks that cover other apps too. For a one-app user that is the entire review history. |
+| F3 · Strip the app out of each stored digest | Sounds surgical. | The rendered prose can quote a reflection inline and cannot be reliably stripped. Reports success while leaving the worst fragment. **Do not.** |
+| F4 · Split the verbs: "Delete Reflections" here, "Delete Weekly Reviews" globally in Settings → Privacy | Two clean promises instead of one muddy one. Each names exactly what it destroys. | Two places to look. The global one is a bigger hammer than most people want. |
+
+Recommended: **F1 now, F4 as the follow-on.** F2 stays available as the honest
+"erase everything" for someone who really means it, but as a global act, never
+as a side effect of removing one app. Under every option, **what already went to
+the model is gone from our control** and the copy must not imply otherwise.
+
 ### The recommended flow
 
 ```mermaid
@@ -345,8 +395,13 @@ sequenceDiagram
      to see them.`
    - With an automation: `The automation in Shortcuts will stop doing anything.
      You can delete it there when you like.`
-   - Verbs: `Remove Mirror` · `Remove and Delete History` (destructive) ·
+   - Verbs: `Remove Mirror` · `Remove and Delete Reflections` (destructive) ·
      `Cancel`
+   - The delete verb's scope, appended to the message when it is offered:
+     `This deletes this app's reaches and reflections from your phone. Weekly
+     reviews already written still mention it.` Named **Reflections**, not
+     **History**, because "history" is what the user thinks the reviews are made
+     of and we cannot reach those (§F).
 7. **Audit** `AppSetupView`'s existing removal row against the new copy, or
    extract a shared phrase source the way `PausePhrase` centralises pause.
 
@@ -508,16 +563,18 @@ struct DestructiveAction: View {
 
 ## Risks And Open Questions
 
-- **Stored weekly reviews keep the words. This is the real gap.**
-  `ReviewStore` writes whole `WeeklyDigest`s to JSON in Application Support,
-  including `reachLog` and `quotableAnswers` — verbatim text — and app display
-  names. Purging reaches does not touch them, so "Remove and Delete History"
-  would be an overclaim unless we either (a) narrow the verb's copy to "deletes
-  this app's reaches and reflections" and say nothing about past reviews, (b)
-  rewrite stored digests to strip the app, or (c) delete stored weeks that
-  mention it. (b) is real work; (c) destroys weeks the user may value for other
-  apps. **Recommend (a) for phase 1 and Ananta's call on whether (b) is worth a
-  phase.** Note the reviews are on-device and behind the same app lock.
+- **The delete verb cannot promise a complete erase, and the copy must not
+  imply one.** See §F and the sink audit: stored weekly reviews hold verbatim
+  words on disk forever, and whatever already went to the model is beyond
+  recall. Naming the verb `Remove and Delete Reflections` and scoping the
+  sentence is the phase-1 answer. **Ananta's call on whether F4's global
+  "Delete Weekly Reviews" is worth a phase.**
+- **The words that already went to the model are a standing issue, not one this
+  feature creates.** `DigestDocument` ships the reach log with its words column
+  to OpenRouter every week a desk key is cached, and there is no consent gate on
+  that path. This feature makes it visible — a user who taps "delete" has a
+  reasonable expectation we have not met — but the fix belongs to that
+  conversation with Chris, not to this doc.
 - **Should the digest change be retroactive?** Filtering to tracked targets
   changes the *current* week's numbers for a mid-week removal, so Sunday's
   review will differ from what the app would have said on Saturday. That is
@@ -570,7 +627,9 @@ struct DestructiveAction: View {
       `removalMessage` to [`MirrorView`](../../AttentionMirror/Mirror/MirrorView.swift).
 - [ ] Place the control at the bottom of `content`, below the `PrimaryAction`,
       `Tokens.Space.xl` above it.
-- [ ] Add the adaptive `confirmationDialog` (one verb with no history, two with).
+- [ ] Add the adaptive `confirmationDialog` (one verb with no history, two with),
+      with the delete verb named `Remove and Delete Reflections` and its scope
+      sentence (§F1).
 - [ ] Add `remove(deletingHistory:)`: purge if asked, flag, prune, save, dismiss.
 - [ ] Audit `AppSetupView`'s removal footer against the new copy; agree or
       extract a shared phrase source.
@@ -607,6 +666,9 @@ struct DestructiveAction: View {
       re-setup, and the history is back.
 - [ ] Remove with delete: the reaches are gone, the app can still be re-added,
       and re-adding shows an empty mirror rather than a broken one.
+- [ ] Remove with delete on an app that appears in a stored weekly review: open
+      that review afterwards. It still mentions the app, and the dialog's copy
+      said so. Anything else is the copy lying.
 - [ ] Remove mid-week, then trigger a review: the app is absent from the digest.
 - [ ] Pause an app, remove it, re-add it: it is not silently paused.
 - [ ] macOS: no regression; the Mac observer already ignored removed apps.
