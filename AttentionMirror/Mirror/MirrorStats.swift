@@ -48,6 +48,18 @@ enum MirrorStats {
         return reaches.filter { $0.at >= dayStart }
     }
 
+    /// The reaches that fall on `day`'s calendar date (0073, the home's day
+    /// axis). `today(_:)` is this with `day = now` and no upper bound; a past
+    /// day needs the half-open range, because "everything after midnight" is
+    /// the whole future.
+    @MainActor
+    static func onDay(_ reaches: [Reach], _ day: Date,
+                      calendar: Calendar = .current) -> [Reach] {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        return reaches.filter { $0.at >= start && $0.at < end }
+    }
+
     /// Per-app counts keyed by target id (0060, the home rows' "14 today").
     /// Web reaches carry no `target` and fall out — the home card lists apps.
     @MainActor

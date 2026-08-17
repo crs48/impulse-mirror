@@ -94,6 +94,21 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// 0073 — a column past the cap. It draws eight dots and says nothing:
+    /// the marker this case was written for (a plus in the top dot) came off
+    /// on device. The golden stays, because "an hour of 19 draws exactly the
+    /// same column as an hour of 8" is the behaviour, and a marker creeping
+    /// back in would change it.
+    func testDotPlotOverflowColumn() throws {
+        var hourly = Array(repeating: 0, count: 24)
+        hourly[9] = 2; hourly[11] = 8; hourly[12] = 4; hourly[14] = 19
+        hourly[16] = 3; hourly[18] = 1; hourly[23] = 9
+        return try snapshot("dot-plot-overflow", width: 390) {
+            DotPlot(hourly: hourly)
+                .padding(Tokens.gutter)
+        }
+    }
+
     /// Both chip states side by side (0071). The pair is the point: the
     /// selected one is a sand fill with its outline *gone*, because an outline
     /// around a filled capsule reads as a second edge on one object.
@@ -144,23 +159,73 @@ final class ComponentSnapshotTests: XCTestCase {
         return hourly
     }
 
+    /// The fourteen swipeable days ending on the pinned Tuesday (0073).
+    private static var homeDays: [Date] {
+        DayWindow.days(earliest: .distantPast, now: pinnedDate)
+    }
+
+    /// A home built for one day of that window. Everything the pager would ask
+    /// the store for is a fixture here, so the goldens pin the arrangement and
+    /// nothing else.
+    private static func home(day: Date? = nil,
+                             greeting: String = "Good evening.",
+                             headline: String,
+                             hourly: [Int]? = nil,
+                             pausedUntil: Date? = nil,
+                             review: StoredReview? = nil,
+                             rows: [HomeScroll.Row]? = nil) -> HomeScroll {
+        let shown = day ?? homeDays.last!
+        return HomeScroll(pausedUntil: pausedUntil,
+                          date: pinnedDate,
+                          greeting: greeting,
+                          days: homeDays,
+                          selectedDay: .constant(shown),
+                          page: { _ in
+                              DayPage(headline: headline,
+                                      hourly: hourly ?? homeHistogram)
+                          },
+                          pagesDays: false,
+                          review: review,
+                          rows: rows ?? homeRows)
+    }
+
     func testHomeNormal() throws {
         try snapshot("home-normal", width: 390, height: 700) {
-            HomeScroll(date: Self.pinnedDate,
-                       greeting: "Good evening.",
-                       headline: "You reached for your apps 23 times today",
-                       hourly: Self.homeHistogram,
-                       rows: Self.homeRows).content
+            Self.home(headline: "You reached for your apps 23 times today").content
         }
     }
 
+    /// 0073 — the plot renders on a day with nothing in it rather than
+    /// vanishing. Every page has to be the same height, and an empty field is
+    /// the honest way to say the day was quiet.
     func testHomeQuietDay() throws {
         try snapshot("home-quiet", width: 390, height: 700) {
-            HomeScroll(date: Self.pinnedDate,
-                       greeting: "Good morning.",
-                       headline: "You haven't reached for your apps today",
-                       hourly: nil,
-                       rows: Self.homeRows).content
+            Self.home(greeting: "Good morning.",
+                      headline: "You haven't reached for your apps today",
+                      hourly: Array(repeating: 0, count: 24)).content
+        }
+    }
+
+    /// 0073 — a past day: the date line goes, the display line names the day
+    /// where the greeting stands on today, and the rows lose the word "today".
+    func testHomeYesterday() throws {
+        try snapshot("home-yesterday", width: 390, height: 700) {
+            // No day in the sentence: "Yesterday." above it already said which.
+            Self.home(day: Self.homeDays[Self.homeDays.count - 2],
+                      headline: "You reached for your apps 106 times",
+                      hourly: Self.busyHistogram,
+                      rows: Self.pastDayRows).content
+        }
+    }
+
+    /// 0073 — the emptiest page there is: a past day with nothing on it, which
+    /// must still be exactly as tall as a busy one.
+    func testHomePastEmptyDay() throws {
+        try snapshot("home-past-empty", width: 390, height: 700) {
+            Self.home(day: Self.homeDays[Self.homeDays.count - 6],
+                      headline: "You didn't reach for your apps",
+                      hourly: Array(repeating: 0, count: 24),
+                      rows: Self.emptyDayRows).content
         }
     }
 
@@ -175,12 +240,8 @@ final class ComponentSnapshotTests: XCTestCase {
                                   review: .empty,
                                   viewedAt: nil)
         return try snapshot("home-review", width: 390, height: 700) {
-            HomeScroll(date: Self.pinnedDate,
-                       greeting: "Good evening.",
-                       headline: "You reached for your apps 23 times today",
-                       hourly: Self.homeHistogram,
-                       review: stored,
-                       rows: Self.homeRows).content
+            Self.home(headline: "You reached for your apps 23 times today",
+                      review: stored).content
         }
     }
 
@@ -188,12 +249,8 @@ final class ComponentSnapshotTests: XCTestCase {
         // `.distantFuture` hits PausePhrase's "until you unpause" branch, the
         // only wording that is independent of the wall clock.
         try snapshot("home-paused", width: 390, height: 700) {
-            HomeScroll(pausedUntil: .distantFuture,
-                       date: Self.pinnedDate,
-                       greeting: "Good evening.",
-                       headline: "You reached for your apps 23 times today",
-                       hourly: Self.homeHistogram,
-                       rows: Self.homeRows).content
+            Self.home(headline: "You reached for your apps 23 times today",
+                      pausedUntil: .distantFuture).content
         }
     }
 
@@ -202,11 +259,27 @@ final class ComponentSnapshotTests: XCTestCase {
     /// moved to the pause sheet and the banner.
     func testHomeWithOneAppPaused() throws {
         try snapshot("home-app-paused", width: 390, height: 700) {
-            HomeScroll(date: Self.pinnedDate,
-                       greeting: "Good evening.",
-                       headline: "You reached for your apps 23 times today",
-                       hourly: Self.homeHistogram,
-                       rows: Self.pausedAppRows).content
+            Self.home(headline: "You reached for your apps 23 times today",
+                      rows: Self.pausedAppRows).content
+        }
+    }
+
+    /// 0073 — the same paused app, one day back. "Paused" is a statement about
+    /// now, so on a past page the row shows that day's count instead: otherwise
+    /// one row answers a different question than the two beside it, and the
+    /// day's number for that app is unreachable from the home. The golden is
+    /// the record of that call, which was a judgment rather than a fix.
+    func testHomePastDayWithAnAppPaused() throws {
+        try snapshot("home-past-app-paused", width: 390, height: 700) {
+            Self.home(day: Self.homeDays[Self.homeDays.count - 2],
+                      headline: "You reached for your apps 106 times",
+                      hourly: Self.busyHistogram,
+                      rows: Self.pastDayRows.map { row in
+                          guard row.name == "Instagram" else { return row }
+                          var paused = row
+                          paused.pausedUntil = .distantFuture
+                          return paused
+                      }).content
         }
     }
 
@@ -215,13 +288,32 @@ final class ComponentSnapshotTests: XCTestCase {
     /// "Resume reflections" never silently promises this app back.
     func testHomePausedGloballyAndPerApp() throws {
         try snapshot("home-paused-both", width: 390, height: 700) {
-            HomeScroll(pausedUntil: .distantFuture,
-                       date: Self.pinnedDate,
-                       greeting: "Good evening.",
-                       headline: "You reached for your apps 23 times today",
-                       hourly: Self.homeHistogram,
-                       rows: Self.pausedAppRows).content
+            Self.home(headline: "You reached for your apps 23 times today",
+                      pausedUntil: .distantFuture,
+                      rows: Self.pausedAppRows).content
         }
+    }
+
+    /// A busy day, with one hour past the cap so the overflow dot is in the
+    /// golden (0073).
+    private static var busyHistogram: [Int] {
+        var hourly = Array(repeating: 0, count: 24)
+        hourly[7] = 3; hourly[9] = 2; hourly[10] = 4; hourly[11] = 11
+        hourly[12] = 3; hourly[13] = 5; hourly[14] = 9; hourly[15] = 4
+        hourly[16] = 2; hourly[17] = 6; hourly[18] = 3; hourly[19] = 2
+        hourly[22] = 4
+        return hourly
+    }
+
+    /// The same rows on a past day: counts without the word "today" (0073).
+    private static var pastDayRows: [HomeScroll.Row] {
+        [.init(id: homeRows[0].id, name: "Reddit", count: "61"),
+         .init(id: homeRows[1].id, name: "Instagram", count: "28"),
+         .init(id: homeRows[2].id, name: "Slack", count: "17")]
+    }
+
+    private static var emptyDayRows: [HomeScroll.Row] {
+        homeRows.map { .init(id: $0.id, name: $0.name, count: "0") }
     }
 
     /// `homeRows` with Instagram paused indefinitely — `.distantFuture` keeps the

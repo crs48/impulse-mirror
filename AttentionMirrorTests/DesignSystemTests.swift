@@ -41,6 +41,28 @@ final class DesignSystemTests: XCTestCase {
                       DotPlot.summary(hourly))
     }
 
+    /// 0073 — the plot is drawn for whichever day the home is showing, so its
+    /// one utterance has to name that day rather than assuming today.
+    func testDotPlotSummaryNamesTheDayItWasGiven() {
+        var hourly = Array(repeating: 0, count: 24)
+        hourly[14] = 3
+        XCTAssertTrue(DotPlot.summary(hourly, when: "yesterday")
+                          .hasPrefix("Reached 3 times yesterday, most between "),
+                      DotPlot.summary(hourly, when: "yesterday"))
+        XCTAssertEqual(DotPlot.summary(Array(repeating: 0, count: 24), when: "on Saturday"),
+                       "No reaches on Saturday.")
+    }
+
+    /// 0073 — an hour past the cap draws eight dots and no marker, so the
+    /// summary is the ONLY place the real number survives. It must be the real
+    /// number.
+    func testDotPlotSummaryReportsAnOverCapHourInFull()  {
+        var hourly = Array(repeating: 0, count: 24)
+        hourly[14] = 19
+        let summary = DotPlot.summary(hourly)
+        XCTAssertTrue(summary.hasPrefix("Reached 19 times today"), summary)
+    }
+
     // MARK: - The logo mark resolves
 
     #if canImport(UIKit)
