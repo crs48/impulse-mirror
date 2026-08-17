@@ -62,6 +62,13 @@ struct DayStrip: View {
             LazyHStack(spacing: 0) {
                 ForEach(days, id: \.self) { day in
                     dayPage(day)
+                        // The gutter belongs to the page, NOT to the scroll
+                        // view. `contentMargins` here instead would inset the
+                        // content while `containerRelativeFrame` kept sizing
+                        // pages to the full container: pages 32pt wider than
+                        // the step `.paging` takes, so every swipe drifts and
+                        // the strip settles between two days.
+                        .padding(.horizontal, Tokens.gutter)
                         .containerRelativeFrame(.horizontal)
                 }
             }
@@ -71,11 +78,9 @@ struct DayStrip: View {
         .scrollPosition(id: selected)
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.trailing)
-        // The scroll runs edge to edge so the swipe has the whole width to
-        // start in; the gutter comes back as a content margin, so the page
-        // still lines up with everything below it.
+        // Escapes the home's gutter so the swipe has the whole width to start
+        // in; each page puts that gutter back inside itself, above.
         .padding(.horizontal, -Tokens.gutter)
-        .contentMargins(.horizontal, Tokens.gutter, for: .scrollContent)
         // VoiceOver cannot perform a paging swipe, so the days it cannot
         // reach by gesture are reachable as named actions instead.
         .accessibilityElement(children: .contain)
