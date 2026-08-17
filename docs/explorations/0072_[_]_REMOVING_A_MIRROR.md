@@ -57,18 +57,29 @@ instead would make every fire hit `target == nil` and foreground the
 what CLAUDE.md's "never delete a row whose id an automation might hold" is
 warning about.
 
-**The choice.** Two verbs, not a checkbox and not a setting:
+**One verb (decided Aug 2026).** `Remove Mirror`: stops asking, stops counting,
+leaves the dashboard, keeps the words. Nothing is destroyed, so nothing has to
+be promised. **A delete-history verb is explicitly deferred** until reporting is
+finished — the sink audit below found two places a reflection outlives its
+`Reach` row that a purge cannot reach, and a "delete" button that quietly means
+"most of it" is worse than no button. The audit stays in this doc as the input
+to that later decision.
 
-- **Remove Mirror** — stops asking, leaves the dashboard, keeps the words.
-- **Remove and Delete History** — the same, and purges this app's reaches and
-  reflections.
+**The ceremony scales with what is at stake.** With nothing destructive left in
+the dialog, most removals are a single confirm and no paragraph — that is
+Ananta's declutter case, and it should feel like unchecking a box. The only
+adaptive part is the message: it names the reflection count when there is one to
+mention, and adds the Shortcuts sentence only for users who actually have a
+working automation (`AutomationVerification.hasFired` tells us).
 
-**The ceremony scales with what is at stake.** An app with no history gets a
-single button and no data question at all — that is Ananta's declutter case, and
-it should feel like unchecking a box. An app with 40 reflections gets both verbs
-and a message that names the number. We can compute both signals already, and
-`AutomationVerification.hasFired` tells us whether a Shortcuts automation even
-exists, so the Shortcuts sentence appears only for users who have one.
+**The leftover automation is genuinely fine.** Setup builds it with "Ask Before
+Running" off (0031), so a fire is silent: it runs in the background, resolves the
+tombstone, hits the tracking guard, and returns. No banner, no screen, no reach.
+Leaving it even has an upside — re-adding the mirror then needs no re-setup at
+all. The one case where it bites is a store that no longer exists (a reinstall,
+or the `AppDatabase` quarantine path): with the tombstone gone, the automation
+resolves to nothing and every app-open hits the incomplete-setup screen. That is
+worth one optional sentence, not a chore list.
 
 **The declutter case needs a second surface.** A per-mirror button is five taps
 times twelve apps. Phase 2 is an Edit mode on the home's "Your mirrors" card.
@@ -250,9 +261,11 @@ the design system, so `role: .destructive` there styles nothing.
 6. **0066's own principle answers the digest question**: after removal, kept
    words are words the user can neither see nor remove, so they must stop going
    to the writer. Filter the digest on tracked targets.
-7. **Stored reviews are the leak.** JSON on disk holds verbatim quotes and app
-   names forever. Purging reaches does not touch them. This is the one thing a
-   "delete my data" verb cannot honestly claim without more work.
+7. **Stored reviews are the leak, and they are why there is no delete verb.**
+   JSON on disk holds verbatim quotes and app names forever, and the model
+   writer has already sent the same text off-device. Purging reaches reaches
+   neither. Keeping everything is therefore the *simpler* design as well as the
+   honest one: nothing destroyed, nothing to promise.
 8. **Ananta's own use case is not solved by the mirror button.** Twelve apps is
    sixty taps. Bulk removal is a real phase, not a nice-to-have.
 
@@ -268,21 +281,28 @@ the design system, so `role: .destructive` there styles nothing.
 
 ### B. What removal does to the data
 
+**Decided: B4.** Removal always keeps. The reasoning is in §F — a delete verb
+cannot honestly promise what its name implies until the reporting artifacts are
+settled, and the right time to design it is once reporting is finished, not as a
+rider on a dashboard-tidying feature.
+
 | Option | For | Against |
 |---|---|---|
-| **B1 · Two verbs in the dialog: keep or purge** ✅ | Each outcome is one tap and names its consequence. Matches the archive/delete convention. No global preference to misremember. | Two destructive-looking buttons need careful wording so the safe one reads as safe. |
+| **B4 · Always keep; deletion is a separate, later decision** ✅ | Nothing is destroyed, so nothing has to be promised. One verb, one outcome, no wording tightrope. Leaves the design space open instead of spending it now. | The privacy case ("delete what I wrote about Hinge") has no answer yet. Named as a known gap, not an oversight. |
+| B1 · Two verbs in the dialog: keep or purge | Each outcome is one tap and names its consequence. | The purge verb's honest scope is narrower than its name (§F), and two destructive-looking buttons need wording care. **Deferred, not rejected** — revisit after reporting. |
 | B2 · Checkbox in a custom removal sheet | Both options visible at once; room for an explainer. | `confirmationDialog` can't do it, so it's a bespoke sheet for a rare act. A checkbox is a decision people skip; the default silently becomes the policy. |
 | B3 · A Settings preference ("when I remove an app, also delete its history") | Set once, applies forever. | The moment you use it you have forgotten what you set. A destructive default configured months earlier is how people lose things. |
-| B4 · Always keep; deletion is a separate screen | Simplest dialog. | The privacy case ("delete what I wrote about Hinge") is real and would have no answer at all. |
 
 ### C. How much ceremony
 
-| App state | Dialog |
+One verb throughout; only the message adapts.
+
+| App state | Message |
 |---|---|
-| **No reaches** (added and never used — the declutter case) | One button, `Remove Mirror`. No message about data, because there is none. |
-| **Reaches, no reflections** | `Remove Mirror` + `Remove and Delete History`, message names the reach count. |
-| **Reflections** | Same two verbs; message names the reflection count, because that is what people mind losing. |
-| **Plus: an automation has fired** | One extra sentence about Shortcuts. Omitted entirely for users who never got one working. |
+| **No reaches** (added and never used — the declutter case) | The base sentence alone. Nothing about data, because there is none. |
+| **Reaches, no reflections** | Adds "Its history is kept. Add the mirror back anytime to see it." |
+| **Reflections** | Names the count, because that is what people mind losing. |
+| **Plus: an automation has fired** | One extra sentence about Shortcuts. Omitted entirely for the many users who never got one working. |
 
 ### D. Where removal is reachable
 
@@ -301,7 +321,10 @@ the design system, so `role: .destructive` there styles nothing.
 | E2 · 0016's archived section: catalog rows with history open a read-only mirror | Delivers what "keeps your history" implies. Reuses screens that work. | Changes 0061's uniform catalog-row behaviour; needs a read-only mode on `MirrorView`. Its own phase. |
 | E3 · Offer an export on the way out | The user leaves with their words. | The JSON export is `#if DEBUG` in a shipping build (0066). Nothing to offer. |
 
-### F. What the delete verb is allowed to promise
+### F. What a delete verb could promise, when we build one
+
+**Not phase 1** (Ananta, Aug 2026): the delete verb waits until reporting is
+finished. This section is the input to that decision, not a plan for now.
 
 | Option | For | Against |
 |---|---|---|
@@ -310,26 +333,30 @@ the design system, so `role: .destructive` there styles nothing.
 | F3 · Strip the app out of each stored digest | Sounds surgical. | The rendered prose can quote a reflection inline and cannot be reliably stripped. Reports success while leaving the worst fragment. **Do not.** |
 | F4 · Split the verbs: "Delete Reflections" here, "Delete Weekly Reviews" globally in Settings → Privacy | Two clean promises instead of one muddy one. Each names exactly what it destroys. | Two places to look. The global one is a bigger hammer than most people want. |
 
-Recommended: **F1 now, F4 as the follow-on.** F2 stays available as the honest
-"erase everything" for someone who really means it, but as a global act, never
-as a side effect of removing one app. Under every option, **what already went to
-the model is gone from our control** and the copy must not imply otherwise.
+When the time comes: **F1 for the per-app verb, F4 for the real erase.** F2
+stays available as the honest "erase everything" for someone who means it, but
+as a global act, never as a side effect of removing one app. F3 is a trap under
+any timeline. And under every option, **what already went to the model is gone
+from our control** — which is the strongest argument for settling the reporting
+pipeline first and designing the delete verb against a pipeline that has already
+decided what it keeps.
 
 ### The recommended flow
 
 ```mermaid
 flowchart TD
-    A["Tap Remove Mirror<br/>(bottom of the mirror)"] --> B{"Any reaches?"}
-    B -- no --> C["Dialog: one verb<br/>'Remove Mirror' + Cancel"]
-    B -- yes --> D["Dialog: two verbs<br/>'Remove Mirror'<br/>'Remove and Delete History' (red)<br/>+ Cancel<br/>message names the counts"]
-    C --> E{"Automation ever fired?"}
-    D --> E
-    E -- yes --> F["message adds one Shortcuts sentence"]
-    E -- no --> G["no Shortcuts sentence"]
-    F --> H["Confirm"]
-    G --> H
-    H --> I["isTracked = false<br/>pruneResidue<br/>(+ purge reaches if the delete verb)<br/>save → dismiss"]
-    I --> J["Home: row gone, counts drop it<br/>Digest: excluded<br/>Intent: fires, guard returns, nothing recorded"]
+    A["Tap Remove Mirror<br/>(bottom of the mirror)"] --> B["Dialog: 'Remove Mirror' + Cancel"]
+    B --> C{"Any reflections?"}
+    C -- yes --> D["message names the count,<br/>and says they are kept"]
+    C -- no --> E["base sentence only"]
+    D --> F{"Automation ever fired?"}
+    E --> F
+    F -- yes --> G["message adds one Shortcuts sentence"]
+    F -- no --> H["no Shortcuts sentence"]
+    G --> I["Confirm"]
+    H --> I
+    I --> J["isTracked = false<br/>pruneResidue<br/>save → dismiss"]
+    J --> K["Home: row gone, counts drop it<br/>Digest: excluded from future weeks<br/>Intent: fires, guard returns, nothing recorded<br/>Store: every Reach untouched"]
 ```
 
 ```mermaid
@@ -345,7 +372,7 @@ stateDiagram-v2
         Shortcuts automation still resolves and is
         silently ignored rather than breaking.
         KEPT: the row, the UUID, trackedSince, and
-        (unless the delete verb) every Reach.
+        every Reach. Nothing is destroyed.
         CLEARED: cooldown stamp, working marker, pause.
         STOPS: interception, reach logging, the home
         row, the picker, and the weekly digest.
@@ -385,23 +412,20 @@ sequenceDiagram
 4. **The control**: `DestructiveAction` at the bottom of the mirror scroll,
    below "Write a Reflection", `Tokens.Space.xl` above it. Title **"Remove
    Mirror"** (the product says mirror, not track).
-5. **The dialog**: adaptive per §C. Two verbs when there is history, one when
-   there isn't; the Shortcuts sentence only when an automation has fired.
-6. **Copy** (no em dashes; Title Case on the verbs):
+5. **The dialog**: one verb plus Cancel. The message adapts per §C; nothing is
+   destroyed, so nothing needs a second button.
+6. **Copy** (no em dashes; Title Case on the verb):
    - Title: `Remove the \(name) mirror?`
    - Base: `\(name) stops asking before it opens, and it leaves your home
      screen.`
-   - With history: `Your \(n) reflections are kept. Add the mirror back anytime
-     to see them.`
-   - With an automation: `The automation in Shortcuts will stop doing anything.
-     You can delete it there when you like.`
-   - Verbs: `Remove Mirror` · `Remove and Delete Reflections` (destructive) ·
-     `Cancel`
-   - The delete verb's scope, appended to the message when it is offered:
-     `This deletes this app's reaches and reflections from your phone. Weekly
-     reviews already written still mention it.` Named **Reflections**, not
-     **History**, because "history" is what the user thinks the reviews are made
-     of and we cannot reach those (§F).
+   - With reflections: `Your \(n) reflections are kept. Add the mirror back
+     anytime to see them.`
+   - With reaches but no reflections: `Its history is kept. Add the mirror back
+     anytime to see it.`
+   - With a working automation: `You can delete this app's automation in
+     Shortcuts too. It is harmless either way, and leaving it means adding the
+     mirror back needs no setup.`
+   - Verb: `Remove Mirror` · `Cancel`
 7. **Audit** `AppSetupView`'s existing removal row against the new copy, or
    extract a shared phrase source the way `PausePhrase` centralises pause.
 
@@ -461,20 +485,26 @@ private var stakes: RemovalStakes {
 }
 
 /// Ceremony scales with what is at stake (0072): an app that was added and
-/// never used is a checkbox, not a decision, so it gets one verb and no
-/// paragraph about data it doesn't have.
+/// never used is a checkbox, not a decision, so it gets no paragraph about data
+/// it doesn't have. The Shortcuts sentence is omitted entirely for the many
+/// users who never got an automation working — telling them to tidy up
+/// something they never made is pure confusion.
 private var removalMessage: String {
     var parts = ["\(target.displayName) stops asking before it opens, and it leaves your home screen."]
     if stakes.reflections > 0 {
         let n = stakes.reflections
-        parts.append("Your \(n) reflection\(n == 1 ? "" : "s") \(n == 1 ? "is" : "are") kept. "
-                   + "Add the mirror back anytime to see them.")
+        parts.append(n == 1 ? "Your reflection is kept. Add the mirror back anytime to see it."
+                            : "Your \(n) reflections are kept. Add the mirror back anytime to see them.")
     } else if stakes.hasHistory {
         parts.append("Its history is kept. Add the mirror back anytime to see it.")
     }
     if stakes.hasAutomation {
-        parts.append("The automation in Shortcuts will stop doing anything. "
-                   + "You can delete it there when you like.")
+        // Optional housekeeping, not a chore. Setup builds the automation with
+        // Ask Before Running off (0031), so a leftover fire is silent: it
+        // resolves the tombstone, hits the guard, and returns. And leaving it
+        // is what makes re-adding free.
+        parts.append("You can delete this app's automation in Shortcuts too. "
+                   + "It is harmless either way, and leaving it means adding the mirror back needs no setup.")
     }
     return parts.joined(separator: " ")
 }
@@ -483,12 +513,7 @@ private var removalMessage: String {
 ```swift
 .confirmationDialog("Remove the \(target.displayName) mirror?",
                     isPresented: $confirmingRemoval, titleVisibility: .visible) {
-    Button("Remove Mirror") { remove(deletingHistory: false) }
-    if stakes.hasHistory {
-        Button("Remove and Delete History", role: .destructive) {
-            remove(deletingHistory: true)
-        }
-    }
+    Button("Remove Mirror", role: .destructive) { remove() }
     Button("Cancel", role: .cancel) { }
 } message: {
     Text(removalMessage)
@@ -498,22 +523,21 @@ private var removalMessage: String {
 ### 3. The act
 
 ```swift
-/// Soft removal, always (0016's B2). The row and its UUID survive even when the
-/// history does not: the row is the tombstone that keeps a stale Shortcuts
+/// Soft removal, always (0016's B2). Nothing here destroys anything: the row,
+/// its UUID and every Reach survive, which is why the dialog can be one verb
+/// with no promise to keep. A delete-history verb is deferred until the
+/// reporting pipeline settles what it caches (0072 §F) — do not add one here
+/// without reading that section, because the honest scope of "delete" is
+/// narrower than the word.
+///
+/// The row is the TOMBSTONE: keeping it is what leaves a stale Shortcuts
 /// automation resolvable and therefore silent, and `Target.id` is a permanent
 /// public identifier that must never be recycled or orphaned (0065).
-///
-/// `deletingHistory` purges the reaches themselves, not just their text. The
-/// JournalsListView precedent (clear the words, keep the reach) exists because a
-/// tracked app's reach still counts for something; a removed app's does not.
 ///
 /// Dismiss AFTER the save: `mirrorDestination` falls back to a manual fetch, so
 /// this screen survives the row leaving the home's tracked-only @Query and
 /// nothing pops on its own.
-private func remove(deletingHistory: Bool) {
-    if deletingHistory {
-        for reach in allReaches { ctx.delete(reach) }
-    }
+private func remove() {
     target.isTracked = false
     Target.pruneResidue(for: target.id)
     ctx.saveRecordingFailure()
@@ -563,12 +587,23 @@ struct DestructiveAction: View {
 
 ## Risks And Open Questions
 
-- **The delete verb cannot promise a complete erase, and the copy must not
-  imply one.** See §F and the sink audit: stored weekly reviews hold verbatim
-  words on disk forever, and whatever already went to the model is beyond
-  recall. Naming the verb `Remove and Delete Reflections` and scoping the
-  sentence is the phase-1 answer. **Ananta's call on whether F4's global
-  "Delete Weekly Reviews" is worth a phase.**
+- **The privacy case has no answer yet, and that is a deliberate gap.** Someone
+  who wants their words about a specific app gone still has only the per-entry
+  swipe in `JournalsListView`, reachable only from a tracked app's mirror — so
+  the order is now "delete the entries, then remove the mirror," which nothing
+  tells them. Acceptable while the delete verb is deferred; it is the first
+  thing to fix when reporting is settled (§F).
+- **A leftover automation is inert until the store is not there.** Normal life
+  is fine: setup builds it with Ask Before Running off (0031), so a fire is a
+  silent background run that resolves the tombstone and returns. But a reinstall
+  — or `AppDatabase`'s quarantine path for a store the migration cannot open —
+  takes the tombstone with it, and then every orphaned automation resolves to
+  `target == nil` and foregrounds the **incomplete-setup screen** on every app
+  open. That is pre-existing for reinstalls, but each removal that leaves an
+  automation behind adds to the population. Worth a follow-on: the
+  incomplete-setup screen cannot currently tell "you never set the App field"
+  from "the app this pointed at is gone," and the second deserves different
+  words.
 - **The words that already went to the model are a standing issue, not one this
   feature creates.** `DigestDocument` ships the reach log with its words column
   to OpenRouter every week a desk key is cached, and there is no consent gate on
@@ -584,9 +619,10 @@ struct DestructiveAction: View {
   right valve is usually a pause. A third button in a decision moment reads as
   nagging. Recommend not in phase 1; revisit if removals are commonly followed
   by re-adds.
-- **Two destructive-looking verbs.** "Remove Mirror" and "Remove and Delete
-  History" sit next to each other; only the second is red and only it is
-  irreversible. Needs a device check that the safe one reads as safe.
+- **One verb, but it is still styled destructive.** `Remove Mirror` carries
+  `role: .destructive` for the red, while being fully reversible. That is the
+  right signal (it stops the interception you set up) but it slightly overstates
+  the stakes. Alternative: plain styling and let the act speak. Device check.
 - **The red.** No red exists in the palette, and the house note is that softness
   is a foreign material — flat fills, hard edges. System red is the platform
   convention but is not our colour. Design call: system red on the ghost
@@ -627,10 +663,9 @@ struct DestructiveAction: View {
       `removalMessage` to [`MirrorView`](../../AttentionMirror/Mirror/MirrorView.swift).
 - [ ] Place the control at the bottom of `content`, below the `PrimaryAction`,
       `Tokens.Space.xl` above it.
-- [ ] Add the adaptive `confirmationDialog` (one verb with no history, two with),
-      with the delete verb named `Remove and Delete Reflections` and its scope
-      sentence (§F1).
-- [ ] Add `remove(deletingHistory:)`: purge if asked, flag, prune, save, dismiss.
+- [ ] Add the `confirmationDialog`: one verb plus Cancel, with the adaptive
+      message (§C). No delete verb (§B, §F).
+- [ ] Add `remove()`: flag, prune, save, dismiss.
 - [ ] Audit `AppSetupView`'s removal footer against the new copy; agree or
       extract a shared phrase source.
 
@@ -639,8 +674,7 @@ struct DestructiveAction: View {
 - [ ] An untracked target's intent fire records no `Reach` and does not set
       `AutomationVerification.hasFired`.
 - [ ] `RealWeekDigest` excludes a removed app's reaches.
-- [ ] Removal keeps the `Target` row and its id; `remove(deletingHistory: true)`
-      deletes its reaches and still keeps the row.
+- [ ] Removal keeps the `Target` row, its id, and every `Reach`.
 - [ ] Removal clears the app's pause, cooldown stamp and verified marker
       (extends `PauseTests.testPruneResidueClearsAnAppPause`).
 - [ ] Component golden for `DestructiveAction` (light, dark, XXL), run on the
@@ -653,22 +687,21 @@ struct DestructiveAction: View {
 
 ## Validation Checklist
 
-- [ ] Remove an app that has never been used: one verb, no paragraph about data,
-      row gone. This is the declutter case and it should feel like unchecking a
-      box.
-- [ ] Remove an app with reflections: the message names the count, both verbs
-      appear, only the delete verb is red.
+- [ ] Remove an app that has never been used: no paragraph about data, no
+      Shortcuts sentence, row gone. This is the declutter case and it should
+      feel like unchecking a box.
+- [ ] Remove an app with reflections: the message names the count and says they
+      are kept.
+- [ ] Remove an app whose automation has never fired: no Shortcuts sentence.
 - [ ] Cancel changes nothing.
 - [ ] **Open a removed app on device with its automation still installed: no
       reflection appears and no reach is logged.** The one that proves the
       feature is not lying.
 - [ ] Re-add the mirror without touching Shortcuts: it intercepts again with no
       re-setup, and the history is back.
-- [ ] Remove with delete: the reaches are gone, the app can still be re-added,
-      and re-adding shows an empty mirror rather than a broken one.
-- [ ] Remove with delete on an app that appears in a stored weekly review: open
-      that review afterwards. It still mentions the app, and the dialog's copy
-      said so. Anything else is the copy lying.
+- [ ] Leave the automation in place after removing: open the app several times.
+      Nothing appears, nothing is logged, and no Shortcuts banner shows (Ask
+      Before Running is off). The leftover is genuinely invisible.
 - [ ] Remove mid-week, then trigger a review: the app is absent from the digest.
 - [ ] Pause an app, remove it, re-add it: it is not silently paused.
 - [ ] macOS: no regression; the Mac observer already ignored removed apps.
