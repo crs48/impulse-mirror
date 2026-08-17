@@ -70,6 +70,10 @@ struct TargetsListView: View {
     /// `selectedDay` so a rollover can tell "they are standing on today" from
     /// "they swiped to this date", which are the same `Date` for one midnight.
     @State private var todayAtLastRefresh: Date?
+    /// Did the user actually leave? `.background`, the same test `AppLock` uses
+    /// for relocking — not `.inactive`, which a notification-shade peek or the
+    /// app switcher also produces without anybody going anywhere.
+    @State private var leftTheApp = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -170,9 +174,23 @@ struct TargetsListView: View {
             // 0045 — the client runs the clock (0038): the first foreground after
             // Sunday 6pm generates the closed week's review.
             .onChange(of: scenePhase) { _, phase in
+                #if os(macOS)
+                if phase != .active { leftTheApp = true }
+                #else
+                if phase == .background { leftTheApp = true }
+                #endif
                 if phase == .active {
                     pause.refresh(appIds: targets.map(\.id))
-                    refreshDays()
+                    // 0073 — coming back from outside the app lands on today.
+                    // The day axis is session state: it survives navigation
+                    // inside the app, not re-entry into it. A home still parked
+                    // on August 10 the next morning would show three reaches
+                    // where there had been forty, which does not read as "you
+                    // are looking at the past" so much as "these numbers are
+                    // wrong".
+                    let returning = leftTheApp
+                    leftTheApp = false
+                    refreshDays(resetToToday: returning)
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
@@ -231,8 +249,11 @@ struct TargetsListView: View {
         // view's scenePhase handler), and closing with ✕ moves neither the
         // stack nor the scene phase — so without this the headline and the row
         // counts sit one reach short until something else happens to refresh.
+        // A reflection means they just reached for something, which is a fact
+        // about today, so the home they come back to is today's (0073) — not
+        // whatever past page happened to be open behind the cover.
         .onChange(of: reflectionRouter.pending == nil) { _, dismissed in
-            if dismissed { refreshDays() }
+            if dismissed { refreshDays(resetToToday: true) }
         }
         // The tracked set is applied when the window is fetched, not when the
         // rows are drawn (it used to be the other way round), so a change to it
@@ -264,7 +285,11 @@ struct TargetsListView: View {
     ///
     /// Web reaches carry no `target` and fall out here: they live in their
     /// sites' mirrors, and the home speaks about "your apps".
-    private func refreshDays() {
+    /// - Parameter resetToToday: true when the user is *arriving* rather than
+    ///   moving around inside the app. Popping back from a mirror keeps the day
+    ///   they were reading (they went in from that page to see more of it);
+    ///   returning from the background, or from a reflection, does not.
+    private func refreshDays(resetToToday: Bool = false) {
         let cal = Calendar.current
         earliestReach = firstReachDay()
         let window = DayWindow.days(earliest: earliestReach)
@@ -291,7 +316,9 @@ struct TargetsListView: View {
         // selection`) rather than a condition written inline here — the first
         // attempt at it lived in this method, was wrong at midnight, and no
         // test could see it.
-        selectedDay = DayWindow.selection(current: selectedDay,
+        // A reset arrives as "nothing is selected", which the rule already
+        // answers with today — no second code path to keep in step with it.
+        selectedDay = DayWindow.selection(current: resetToToday ? nil : selectedDay,
                                           previousToday: todayAtLastRefresh,
                                           window: window)
         todayAtLastRefresh = window.last

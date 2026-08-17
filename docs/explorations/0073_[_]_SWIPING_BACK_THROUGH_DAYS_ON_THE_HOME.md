@@ -564,10 +564,12 @@ memory before it is asked for.
 
 | Event | Behaviour |
 |---|---|
-| App foregrounds | Invalidate the cache entry for today; if the calendar day rolled over while backgrounded and the user was on "today", move `selectedDay` to the new today |
-| A reflection is dismissed (a reach was just logged) | Invalidate today's entry only. **Do not** move `selectedDay`: a user reading last Tuesday must not be yanked forward |
-| Return from a pushed mirror (`path.count` changes) | Same as above |
-| Pause armed / resumed | Nothing. Not day-scoped |
+| App foregrounds from the **background** | Re-aggregate, and **reset to today**. The day axis is session state: it survives navigation inside the app, not re-entry into it. A home still parked on a past day the next morning shows three reaches where there were forty, which reads as "these numbers are wrong" rather than "you are looking at the past". `.background` is the test, matching `AppLock.shouldRelock`, so a notification-shade peek or the app switcher does not count as leaving |
+| Calendar day rolls over | Move to the new today **only if** the user was standing on the old one (`DayWindow.selection`, with the previous today passed in). Someone reading last Tuesday at 00:01 stays on last Tuesday |
+| A reflection is dismissed | Re-aggregate and **reset to today**: a reflection means they just reached for something, which is a fact about today |
+| Return from a pushed mirror (`path.count`) | Re-aggregate, **keep the day**. They went into that row from that page to see more of it; resetting would read as the app forgetting mid-thought |
+| The tracked set changes | Re-aggregate, keep the day. The filter is applied at fetch time, so untracking would otherwise leave the app's reaches in the headline total after its row had gone |
+| Pause armed / resumed | Nothing. Not day-scoped. (Its *row detail* is: "Paused" belongs to today's page, and past pages show the count) |
 | Accessibility type size ≥ accessibility1 | Render the stepper fallback instead of the pager |
 
 ### Example Code
@@ -943,8 +945,10 @@ tests, 6 skipped), including the re-recorded goldens.
 - [ ] The "Today" button appears only off today and returns in one tap
 - [ ] Midnight rollover: leave the app open on today past midnight, foreground
       it, and confirm the screen is the new today rather than a stale one
-- [ ] Log a reach while parked on a past day and confirm the view does not jump
-      forward, and that returning to today shows the new reach
+- [ ] Log a reach while parked on a past day: the home comes back to today
+      (0073, revised) with the new reach counted
+- [ ] Background the app on a past day and return: it opens on today. Swipe
+      into a mirror from a past day and come back: it stays on that day
 - [ ] VoiceOver: the day block announces the day, and "Previous day" / "Next
       day" actions work without the paging gesture
 - [ ] Accessibility text size: the stepper fallback appears and steps days
