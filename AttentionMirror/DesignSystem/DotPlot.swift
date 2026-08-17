@@ -29,8 +29,7 @@ struct DotPlot: View {
     /// Columns cap their rendered dots so one runaway hour cannot blow the
     /// layout, and the cap now also sets the plot's height. It stays at 8
     /// (0073): raising it buys a rarer truncation at the cost of taller empty
-    /// space on every ordinary day, and never removes the need to say when a
-    /// column ran past it.
+    /// space on every ordinary day.
     var maxDots = 8
 
     /// Breathing room between each gutter and the windowed columns, applied
@@ -89,30 +88,19 @@ struct DotPlot: View {
     /// One column of dots, bottom-aligned on the baseline. Gutter columns
     /// render muted: present, countable, but visibly off the clock.
     ///
-    /// A column that ran past the cap says so (0073): the top dot carries a
-    /// plus knocked out in the ground colour, so the mark is the same shape,
-    /// the same size and on the same grid as every other dot, and only the top
-    /// one is different. It means "more than eight", **not** "eight plus n" —
-    /// the exact count lives in `summary` for VoiceOver, and the day's total
-    /// lives in the sentence above the plot. The dots are the shape of the
-    /// day; the arithmetic is the sentence's job.
-    ///
-    /// Before this the truncation was silent, which was invisible only because
-    /// a tall column simply made the plot taller. With a fixed height it would
-    /// have been a lie the eye could not catch.
+    /// A column past `maxDots` is **silently** truncated: eight dots and no
+    /// mark. 0073 tried marking it (a plus knocked out of the top dot) and
+    /// Ananta took it back off on device — one foreign glyph in a field of
+    /// identical dots costs the plot more than the truncation does. So the
+    /// dots are the shape of the day and nothing else; the true peak survives
+    /// in `summary` for VoiceOver, and the day's total in the sentence above
+    /// the plot. Do not re-add a marker here without asking.
     private func dotColumn(_ count: Int, muted: Bool) -> some View {
         VStack(spacing: dotGap) {
-            ForEach(0..<min(count, maxDots), id: \.self) { index in
+            ForEach(0..<min(count, maxDots), id: \.self) { _ in
                 Circle()
                     .fill(muted ? Tokens.chartMuted : Tokens.chartPrimary)
                     .frame(width: dot, height: dot)
-                    .overlay {
-                        if index == 0 && count > maxDots {
-                            Image(systemName: "plus")
-                                .font(.system(size: dot * 0.62, weight: .black))
-                                .foregroundStyle(Tokens.surface)
-                        }
-                    }
             }
         }
         .frame(maxWidth: .infinity, alignment: .bottom)

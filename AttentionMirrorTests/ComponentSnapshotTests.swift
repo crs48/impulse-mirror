@@ -94,10 +94,11 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0073 — a column past the cap. The plot draws eight dots either way, so
-    /// the plus in the top one is the only thing that says the hour ran over;
-    /// the golden is how we know it survives a palette change (the plus is
-    /// knocked out in the ground colour, which inverts at night).
+    /// 0073 — a column past the cap. It draws eight dots and says nothing:
+    /// the marker this case was written for (a plus in the top dot) came off
+    /// on device. The golden stays, because "an hour of 19 draws exactly the
+    /// same column as an hour of 8" is the behaviour, and a marker creeping
+    /// back in would change it.
     func testDotPlotOverflowColumn() throws {
         var hourly = Array(repeating: 0, count: 24)
         hourly[9] = 2; hourly[11] = 8; hourly[12] = 4; hourly[14] = 19
@@ -205,12 +206,13 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// 0073 — a past day: the greeting gives its line to the day rail, the
-    /// date line drops to tertiary ink, and the rows lose the word "today".
+    /// 0073 — a past day: the date line goes, the display line names the day
+    /// where the greeting stands on today, and the rows lose the word "today".
     func testHomeYesterday() throws {
         try snapshot("home-yesterday", width: 390, height: 700) {
+            // No day in the sentence: "Yesterday." above it already said which.
             Self.home(day: Self.homeDays[Self.homeDays.count - 2],
-                      headline: "You reached for your apps 106 times yesterday",
+                      headline: "You reached for your apps 106 times",
                       hourly: Self.busyHistogram,
                       rows: Self.pastDayRows).content
         }
@@ -221,7 +223,7 @@ final class ComponentSnapshotTests: XCTestCase {
     func testHomePastEmptyDay() throws {
         try snapshot("home-past-empty", width: 390, height: 700) {
             Self.home(day: Self.homeDays[Self.homeDays.count - 6],
-                      headline: "You didn't reach for your apps on Thursday",
+                      headline: "You didn't reach for your apps",
                       hourly: Array(repeating: 0, count: 24),
                       rows: Self.emptyDayRows).content
         }

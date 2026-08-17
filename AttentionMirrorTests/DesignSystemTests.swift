@@ -53,8 +53,9 @@ final class DesignSystemTests: XCTestCase {
                        "No reaches on Saturday.")
     }
 
-    /// 0073 — an hour past the cap draws eight dots and a plus, so the summary
-    /// is the only place the real number survives. It must be the real number.
+    /// 0073 — an hour past the cap draws eight dots and no marker, so the
+    /// summary is the ONLY place the real number survives. It must be the real
+    /// number.
     func testDotPlotSummaryReportsAnOverCapHourInFull()  {
         var hourly = Array(repeating: 0, count: 24)
         hourly[14] = 19

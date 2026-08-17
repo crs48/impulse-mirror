@@ -141,13 +141,41 @@ final class DayAxisTests: XCTestCase {
 
     // MARK: - DayPhrase.headline
 
-    func testHeadlineReadsAsASentenceOnEveryDay() {
+    /// Only today wears its day: on any other page the display line above has
+    /// already said which day it is, in the loudest type on the screen.
+    func testHeadlineOnlyNamesTheDayOnToday() {
         let now = date(2026, 8, 16)
         XCTAssertEqual(DayPhrase.headline(count: 23, day: now, now: now, calendar: cal),
                        "You reached for your apps 23 times today")
         XCTAssertEqual(DayPhrase.headline(count: 106, day: date(2026, 8, 15),
                                           now: now, calendar: cal),
-                       "You reached for your apps 106 times yesterday")
+                       "You reached for your apps 106 times")
+        XCTAssertEqual(DayPhrase.headline(count: 41, day: date(2026, 8, 12),
+                                          now: now, calendar: cal),
+                       "You reached for your apps 41 times")
+    }
+
+    // MARK: - DayPhrase.display
+
+    /// The line that stands where the greeting stands, so it has to be in the
+    /// greeting's voice: a capitalized statement ending in a period.
+    func testDisplayNamesTheDayInTheGreetingsVoice() {
+        let now = date(2026, 8, 16)
+        XCTAssertEqual(DayPhrase.display(date(2026, 8, 15), now: now, calendar: cal),
+                       "Yesterday.")
+        XCTAssertEqual(DayPhrase.display(date(2026, 8, 12), now: now, calendar: cal),
+                       "Wednesday.")
+        XCTAssertEqual(DayPhrase.display(now, now: now, calendar: cal), "Today.")
+    }
+
+    /// Past the weekday window it spells the date, because two Sundays back
+    /// "Sunday." names the wrong day.
+    func testDisplaySpellsTheDateBeyondAWeek() {
+        let now = date(2026, 8, 16)
+        let line = DayPhrase.display(date(2026, 8, 9), now: now, calendar: cal)
+        XCTAssertFalse(line.contains("Sunday"), line)
+        XCTAssertTrue(line.contains("9"), line)
+        XCTAssertTrue(line.hasSuffix("."), line)
     }
 
     /// "1 times" is the failure this branch exists to prevent.
@@ -165,7 +193,7 @@ final class DayAxisTests: XCTestCase {
                        "You haven't reached for your apps today")
         XCTAssertEqual(DayPhrase.headline(count: 0, day: date(2026, 8, 15),
                                           now: now, calendar: cal),
-                       "You didn't reach for your apps yesterday")
+                       "You didn't reach for your apps")
     }
 
     /// House rule: no em dashes in user-facing copy.
@@ -177,6 +205,8 @@ final class DayAxisTests: XCTestCase {
                 let line = DayPhrase.headline(count: count, day: day, now: now, calendar: cal)
                 XCTAssertFalse(line.contains("\u{2014}"), line)
             }
+            XCTAssertFalse(DayPhrase.display(day, now: now, calendar: cal)
+                               .contains("\u{2014}"))
         }
     }
 

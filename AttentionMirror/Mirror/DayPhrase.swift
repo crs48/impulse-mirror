@@ -34,19 +34,56 @@ enum DayPhrase {
         }
     }
 
-    /// The home's opening sentence for a day. Past days take the past tense:
-    /// "you haven't reached today" is a claim that can still be falsified by
-    /// this evening, and about last Tuesday it would simply be wrong.
+    /// The display line on a past day, standing where today's greeting stands
+    /// (0073, revised on device): "Yesterday." · "Saturday." · "August 9."
+    ///
+    /// The period is not decoration. It puts this line in the same voice as
+    /// "Good evening.", which is the line it replaces, and the two have to look
+    /// like the same kind of statement or the header changes register as you
+    /// swipe.
+    ///
+    /// Because this names the day in the loudest type on the screen, the
+    /// sentence below it drops the day. Saying "Saturday." and "…86 times on
+    /// Saturday" one line apart is the redundancy that killed the first cut.
+    static func display(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let start = calendar.startOfDay(for: day)
+        let today = calendar.startOfDay(for: now)
+        let back = calendar.dateComponents([.day], from: start, to: today).day ?? 0
+        switch back {
+        case 0:
+            return "Today."
+        case 1:
+            return "Yesterday."
+        case 2...6:
+            return "\(start.formatted(.dateTime.weekday(.wide)))."
+        default:
+            let sameYear = calendar.component(.year, from: start)
+                        == calendar.component(.year, from: today)
+            return sameYear
+                ? "\(start.formatted(.dateTime.month(.wide).day()))."
+                : "\(start.formatted(.dateTime.month(.wide).day().year()))."
+        }
+    }
+
+    /// The home's opening sentence for a day.
+    ///
+    /// Only today wears its day: there the display line above is a greeting,
+    /// so the sentence is the only thing that can say when. On any other day
+    /// `display` has already named it in 34pt bold, and the sentence is just
+    /// the count.
+    ///
+    /// Past days take the past tense: "you haven't reached today" is a claim
+    /// this evening can still falsify, and about last Tuesday it is wrong.
     static func headline(count: Int, day: Date,
                          now: Date = .now, calendar: Calendar = .current) -> String {
-        let phrase = when(day, now: now, calendar: calendar)
+        let today = isToday(day, now: now, calendar: calendar)
         guard count > 0 else {
-            return phrase == "today"
-                ? "You haven't reached for your apps today"
-                : "You didn't reach for your apps \(phrase)"
+            return today ? "You haven't reached for your apps today"
+                         : "You didn't reach for your apps"
         }
         let times = count == 1 ? "once" : "\(count) times"
-        return "You reached for your apps \(times) \(phrase)"
+        return today ? "You reached for your apps \(times) today"
+                     : "You reached for your apps \(times)"
     }
 
     /// A tracked app's count in the home's rows. Only today wears the word:

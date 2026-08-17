@@ -124,26 +124,36 @@ struct DayStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The header slot (0073, option H5). The date line is constant; the
-    /// second line is the greeting on today and the day rail on any other day.
-    /// Both are the same height, reserved whichever is showing, so the
-    /// sentence below never walks up the screen mid-swipe.
+    /// The header slot (0073, revised on device). Two lines' worth of height,
+    /// always reserved, so the sentence below never walks up the screen
+    /// mid-swipe. What fills them changes:
+    ///
+    /// - **today** — the date line, then "Good evening.", which is the header
+    ///   this screen has always had.
+    /// - **any other day** — the day's own name in that same display type,
+    ///   and no date line above it, because the name IS the date.
+    ///
+    /// The first cut put a fourteen-tick rail on the second line instead and
+    /// kept the date line. Ananta took it off on device: a row of small dots
+    /// under a date read as furniture, and the screen's loudest line stopped
+    /// saying anything. The day name says the one thing the page is about.
     private func slot(day: Date, isToday: Bool) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text(day, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.amLabel)
-                .foregroundStyle(isToday ? Tokens.textSecondary : Tokens.textTertiary)
-            ZStack(alignment: .bottomLeading) {
+            ZStack(alignment: .topLeading) {
                 if isToday {
-                    Text(greeting)
-                        .font(.amDisplay)
-                        .foregroundStyle(Tokens.textPrimary)
-                } else {
-                    DayRail(days: days, selected: day)
+                    Text(day, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.amLabel)
+                        .foregroundStyle(Tokens.textSecondary)
                 }
             }
-            .frame(height: Tokens.slotSecondLineHeight, alignment: .bottomLeading)
+            .frame(height: Tokens.slotDateLineHeight, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(isToday ? greeting : DayPhrase.display(day, now: now, calendar: calendar))
+                .font(.amDisplay)
+                .foregroundStyle(Tokens.textPrimary)
+                .frame(height: Tokens.slotSecondLineHeight, alignment: .bottomLeading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, Tokens.Space.m)
     }
@@ -157,33 +167,5 @@ struct DayStrip: View {
         let next = index + delta
         guard days.indices.contains(next) else { return }
         withAnimation(.easeInOut(duration: 0.18)) { selected.wrappedValue = days[next] }
-    }
-}
-
-/// Where you are in the fourteen days you can swipe, and how much is left in
-/// each direction (0073). It fills the line the greeting leaves behind, which
-/// is the only reason the header can lose the greeting without leaving a hole.
-///
-/// **A position indicator, not a control.** At roughly 25pt of pitch these are
-/// drawable but not honestly tappable, and the screen already has a gesture for
-/// moving between days. Giving a tick a 25 × 44 hit area later is additive and
-/// changes nothing here; that is also where the day picker will hang.
-struct DayRail: View {
-    let days: [Date]
-    let selected: Date
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(days, id: \.self) { day in
-                let isSelected = day == selected
-                Circle()
-                    .fill(isSelected ? Tokens.chartPrimary : Tokens.chartMuted)
-                    .frame(width: isSelected ? 6 : 5, height: isSelected ? 6 : 5)
-            }
-        }
-        .frame(height: 6)
-        // The date line above says which day this is, in words. A row of dots
-        // repeating it is noise in a screen reader.
-        .accessibilityHidden(true)
     }
 }
