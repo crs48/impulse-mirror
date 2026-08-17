@@ -23,6 +23,18 @@ final class Target {
     /// Soft on/off for the tracked set (0016). Untracking hides the app from the
     /// picker + active stats but KEEPS the row and its reaches, so history is never
     /// lost and tracking can be turned back on. Defaulted so existing stores migrate.
+    ///
+    /// **Removal never deletes the row (0072).** `isTracked == false` makes this
+    /// a *tombstone*, and the tombstone is load-bearing: a Shortcuts automation
+    /// the user built during setup pins this UUID forever, and it goes on firing
+    /// after a removal because we cannot delete it for them. Because the row is
+    /// still here, `TargetAppQuery.entities(for:)` still resolves it, the
+    /// interception seams see `isTracked == false` and return having shown and
+    /// recorded nothing, and the automation is simply inert. Delete the row
+    /// instead and every one of those fires resolves to `nil`, which the intent
+    /// reads as "the App field was never set" and answers with the
+    /// incomplete-setup screen — on every single app open. So: no delete path
+    /// here, whatever a future "delete my history" feature does to the reaches.
     var isTracked: Bool = true
     var sortOrder: Int = 0
     /// When tracking started (restored 0054: "we need to know when we started

@@ -38,7 +38,15 @@ enum RealWeekDigest {
         // for whoever un-parks web: this restores future weeks only. A week that
         // the parked build already settled as silent is terminal — see
         // `WeeklyReviewCoordinator`'s `outbox.settle` — and will not regenerate.
-        let all = fetched.filter { $0.webTarget == nil && $0.target != nil }
+        //
+        // 0072 — and a *removed* app's reaches, for the reason directly above.
+        // After a removal the home hides the row and the mirror is the only door
+        // to the journal, so its words are words the user can neither see nor
+        // remove: the same test, applied to the same principle. This is
+        // prevention rather than cure — a week already written keeps whatever it
+        // captured — but it freezes the exposure at the moment of removal
+        // instead of letting it grow.
+        let all = fetched.filter { $0.webTarget == nil && $0.target?.isTracked == true }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)

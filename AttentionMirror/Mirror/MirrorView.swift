@@ -9,8 +9,13 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
+
+    /// 0072 — the removal confirm. A mirror is the screen you land on when you
+    /// care about one app; it is also where you get to say you are done with it.
+    @State private var confirmingRemoval = false
 
     // 0064 — this app's own pause, shown and undone here. The row's long-press
     // menu is quick but hidden; a mirror that has stopped asking has to say so
@@ -150,6 +155,72 @@ struct MirrorView: View {
             .filter { !($0.reflection ?? "").isEmpty }
             .sorted { $0.at > $1.at }
             .prefix(3))
+    }
+
+    // MARK: removal (0072)
+
+    /// What removing this app would cost, read BEFORE anything is pruned:
+    /// `hasAutomation` comes from one of the very keys `Target.pruneResidue`
+    /// clears, so asking afterwards always answers no.
+    private struct RemovalStakes {
+        let reaches: Int
+        let reflections: Int
+        let hasAutomation: Bool
+        var hasHistory: Bool { reaches > 0 }
+    }
+
+    private var removalStakes: RemovalStakes {
+        RemovalStakes(reaches: reachesAllTime,
+                      reflections: allReaches.filter { !($0.reflection ?? "").isEmpty }.count,
+                      hasAutomation: AutomationVerification.hasFired(targetId: target.id))
+    }
+
+    /// The confirm's body. Ceremony scales with what is at stake (0072): an app
+    /// that was added and never used gets one sentence, because it has no data
+    /// to reassure anyone about and no automation to tidy. Nothing here is
+    /// destroyed, so there is no promise to keep and no second verb.
+    private var removalMessage: String {
+        let stakes = removalStakes
+        var parts = ["\(target.displayName) stops asking before it opens, and it leaves your home screen."]
+        if stakes.reflections > 0 {
+            parts.append(stakes.reflections == 1
+                ? "Your reflection is kept. Add the mirror back anytime to see it."
+                : "Your \(stakes.reflections) reflections are kept. Add the mirror back anytime to see them.")
+        } else if stakes.hasHistory {
+            parts.append("Its history is kept. Add the mirror back anytime to see it.")
+        }
+        if stakes.hasAutomation {
+            // Optional housekeeping, not a chore, and only for the users who
+            // actually got one working: setup builds the automation with Ask
+            // Before Running off (0031), so a leftover fire is a silent
+            // background run that resolves the tombstone, sees the app is no
+            // longer tracked, and returns. Leaving it is what makes adding the
+            // mirror back free.
+            parts.append("You can delete this app's automation in Shortcuts too. "
+                       + "It is harmless either way, and leaving it means adding the mirror back needs no setup.")
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// Soft removal, always (0016's B2). Nothing here destroys anything: the
+    /// row, its UUID and every reach survive, which is why the confirm can be a
+    /// single verb with no promise attached to it.
+    ///
+    /// A "delete my history" verb is deliberately absent (0072 §F). Do not add
+    /// one here without reading that section: reflections outlive their reach in
+    /// two places a purge cannot reach — the weekly-review JSON on disk, which
+    /// carries the words verbatim and never expires, and the model writer, which
+    /// has already sent them off-device. Until reporting settles what it keeps,
+    /// "delete" would mean less than it says.
+    ///
+    /// Dismiss AFTER the save. `mirrorDestination` falls back to a manual fetch,
+    /// so this screen survives the row leaving the home's tracked-only `@Query`
+    /// and nothing pops on its own.
+    private func remove() {
+        target.isTracked = false
+        Target.pruneResidue(for: target.id)
+        ctx.saveRecordingFailure()
+        dismiss()
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -389,6 +460,16 @@ struct MirrorView: View {
                                                   surface: Surface.manual.rawValue)
                 }
                 .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
+
+                // 0072 — the way out, at the end of the report rather than in
+                // the toolbar: removing a mirror should cost a scroll past
+                // everything the mirror has to say. Below the primary, never
+                // above it. The ActionStack rule (secondaries above the
+                // primary, so the capsule lands on identical pixels) is about
+                // action screens; this is a report with one capsule in it.
+                DestructiveAction("Remove Mirror") { confirmingRemoval = true }
+                    .padding(.top, Tokens.Space.xl)
+                    .accessibilityHint("Stops asking before \(target.displayName) opens")
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
@@ -402,6 +483,15 @@ struct MirrorView: View {
         // entries, not every app's; the mirror is the only door to the journal.
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
+        }
+        // 0072 — one verb plus Cancel. The message carries everything that
+        // varies; see `removalMessage`.
+        .confirmationDialog("Remove the \(target.displayName) mirror?",
+                            isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button("Remove Mirror", role: .destructive) { remove() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text(removalMessage)
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,

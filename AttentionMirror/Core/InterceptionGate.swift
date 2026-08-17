@@ -31,6 +31,17 @@ import Foundation
 /// A `.silent` decision hands off to `SilentOpen.record`, which mints a reach for
 /// the paused case and nothing for the cooldown echo (0054). A self-open, like
 /// "test this scheme", is swallowed entirely.
+///
+/// **One rule lives outside this file (0072).** A fire for a *removed* app never
+/// reaches here: each seam checks `Target.isTracked` first and returns having
+/// shown and recorded nothing. It is not a fourth case because every case here
+/// is about a target the user still tracks — `.silent(_)` exists to keep
+/// counting while the screen stays quiet, and a removed app must not be counted
+/// at all. It is not folded into `decide` because this gate is deliberately pure
+/// over UserDefaults and synchronous on all three seams' actors, and the tracked
+/// flag lives in the store. See `ReflectBeforeOpeningIntent.perform()`,
+/// `DeepLinkRouter.handle`, and `MacActivationObserver` (which has always
+/// matched through `TargetStore.tracked(bundleId:)` and so never had the hole).
 enum InterceptionGate {
     /// Why a firing is passing through silently — a transient classification of *this
     /// firing*, not a stored field (0045).

@@ -644,41 +644,59 @@ struct DestructiveAction: View {
 
 **Phase 1 — semantics**
 
-- [ ] Add the untracked pre-check to
-      [`ReflectBeforeOpeningIntent.perform()`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift:71),
+- [x] Add the untracked pre-check to
+      [`ReflectBeforeOpeningIntent.perform()`](../../AttentionMirror/Intents/ReflectBeforeOpeningIntent.swift),
       before `recordFired` and before `InterceptionGate.decide`.
-- [ ] Note the pre-check in `InterceptionGate`'s doc comment so its "one
+- [x] **Same check on `DeepLinkRouter`** (found during the build, not in the
+      original plan): its guard tested existence, and the row now survives
+      removal on purpose, so existence stopped being the question. A hand-built
+      automation or a stale `attentionmirror://reflect?target=` link would
+      otherwise still open a reflection for a removed app.
+- [x] Note the pre-check in `InterceptionGate`'s doc comment so its "one
       decision" claim stays findable and true.
-- [ ] Filter [`RealWeekDigest`](../../AttentionMirror/Review/RealWeekDigest.swift:41)
+- [x] Filter [`RealWeekDigest`](../../AttentionMirror/Review/RealWeekDigest.swift)
       to `target?.isTracked == true`, extending the comment already there.
-- [ ] Write the tombstone rule into
+- [x] Write the tombstone rule into
       [`Target`](../../AttentionMirror/Model/Target.swift)'s doc comment:
       removal never deletes the row, and why.
 
 **Phase 1 — the control**
 
-- [ ] Add `DestructiveAction` to
+- [x] Add `DestructiveAction` to
       [`ActionStack.swift`](../../AttentionMirror/DesignSystem/ActionStack.swift).
-- [ ] Add `@Environment(\.dismiss)`, `confirmingRemoval`, `RemovalStakes` and
+- [x] Add `@Environment(\.dismiss)`, `confirmingRemoval`, `RemovalStakes` and
       `removalMessage` to [`MirrorView`](../../AttentionMirror/Mirror/MirrorView.swift).
-- [ ] Place the control at the bottom of `content`, below the `PrimaryAction`,
+- [x] Place the control at the bottom of `content`, below the `PrimaryAction`,
       `Tokens.Space.xl` above it.
-- [ ] Add the `confirmationDialog`: one verb plus Cancel, with the adaptive
+- [x] Add the `confirmationDialog`: one verb plus Cancel, with the adaptive
       message (§C). No delete verb (§B, §F).
-- [ ] Add `remove()`: flag, prune, save, dismiss.
-- [ ] Audit `AppSetupView`'s removal footer against the new copy; agree or
-      extract a shared phrase source.
+- [x] Add `remove()`: flag, prune, save, dismiss.
+- [x] Audit `AppSetupView`'s removal footer against the new copy. Rewritten to
+      the mirror's wording rather than extracting a phrase source: two callers
+      with one sentence between them does not yet earn a `PausePhrase`
+      equivalent, and the doc comment now points each at the other.
 
 **Phase 1 — tests**
 
-- [ ] An untracked target's intent fire records no `Reach` and does not set
-      `AutomationVerification.hasFired`.
-- [ ] `RealWeekDigest` excludes a removed app's reaches.
-- [ ] Removal keeps the `Target` row, its id, and every `Reach`.
-- [ ] Removal clears the app's pause, cooldown stamp and verified marker
-      (extends `PauseTests.testPruneResidueClearsAnAppPause`).
-- [ ] Component golden for `DestructiveAction` (light, dark, XXL), run on the
-      iOS 26 simulator from the main checkout.
+All in [`RemovalTests.swift`](../../AttentionMirrorTests/RemovalTests.swift),
+green as of this commit.
+
+- [x] `RealWeekDigest` excludes a removed app's reaches, its log rows and its
+      quotable answers.
+- [x] Removal keeps the `Target` row, its id, and every `Reach`.
+- [x] Re-adding restores the history against the same UUID.
+- [x] Removal clears the app's pause, cooldown stamp and verified marker.
+- [x] A removed app is invisible to every seam's lookup, so no reach can be
+      attributed to it.
+- [~] **An untracked target's intent fire records nothing — not unit-tested, by
+      necessity.** `ReflectBeforeOpeningIntent` and `DeepLinkRouter` both read
+      `TargetStore.shared`, which is wired to the real `AppDatabase` and takes
+      no injected context, and the intent additionally foregrounds. Each check
+      is one line against the flag `RemovalTests` does pin. The behaviour is on
+      the on-device list below, where it is the headline item.
+- [ ] Component golden for `DestructiveAction` (light, dark, XXL) — deferred to
+      the cleanup pass with the rest of the goldens; needs the iOS 26 sim and
+      the main checkout.
 
 **Phase 2 / 3 (separate branches)**
 

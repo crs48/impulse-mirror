@@ -57,6 +57,34 @@ struct PrimaryAction: View {
     }
 }
 
+/// The destructive ghost (0072). `SecondaryAction`'s geometry in the system's
+/// destructive red rather than a palette token: `Tokens` is a closed paper/ink
+/// system with no red in it, and a one-caller red token would drift from the
+/// system dialogs this button opens.
+///
+/// Title Case, like `PrimaryAction` and unlike `SecondaryAction`: this names an
+/// act, it is not a sentence the user says to themselves.
+struct DestructiveAction: View {
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            Text(title)
+                .font(.amBody)
+                .foregroundStyle(Color.red)
+                .frame(maxWidth: .infinity)
+                .frame(height: Tokens.secondaryHeight)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// The muted ghost. `height` exists for the one case where a ghost occupies
 /// the primary slot (the intercept's "Skip & Open", which morphs into the
 /// primary in place) and must keep that slot's geometry.

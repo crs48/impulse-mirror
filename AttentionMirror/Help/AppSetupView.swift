@@ -28,10 +28,16 @@ struct AppSetupView: View {
                 if let onUntrack {
                     Section {
                         Button(role: .destructive) { onUntrack() } label: {
-                            Label("Remove \(target.displayName) mirror", systemImage: "minus.circle")
+                            Label("Remove \(target.displayName) Mirror", systemImage: "minus.circle")
                         }
                     } footer: {
-                        Text("Keeps your history. The app just stops appearing in your mirrors and in reflections; add it again anytime.")
+                        // 0072 — kept in step with the mirror's own removal
+                        // confirm, which is the other door to this act. Two
+                        // surfaces for one act is fine; two accounts of what it
+                        // does is not. "Stops asking" is now literally true on
+                        // every seam, where before this only meant the app left
+                        // the Shortcuts App-field picker.
+                        Text("\(target.displayName) stops asking before it opens, and it leaves your home screen. Your history is kept. Add the mirror back anytime to see it.")
                     }
                 }
             }
