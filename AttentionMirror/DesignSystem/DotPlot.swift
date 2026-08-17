@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Today's reaches as a dot column per hour (0060 mockup). One dot is one
+/// A day's reaches as a dot column per hour (0060 mockup). One dot is one
 /// reach, so the count is literally countable; no y-axis needed. Feed it the
 /// 24-bucket histogram from `MirrorStats.byHour`.
 ///
@@ -10,35 +10,50 @@ import SwiftUI
 /// baseline (decision 2026-08-04) — night activity is visible as night
 /// activity instead of folding into the 9 AM stack and reading as morning.
 /// The plot still never under-counts the day; the accessibility summary
-/// reports the true total and peak.
+/// reports the true total and peak. Those gutters sit on the **same even
+/// pitch** as every other column (2026-08-17): they used to be set apart by
+/// 10pt of extra air, which made a regularly sampled day look irregular, and
+/// the muted tone says "outside the window" on its own.
+///
+/// **The height is fixed** (0073). It used to grow with the tallest column,
+/// which was fine while there was only ever one day on screen; the home now
+/// pages between days, and a plot that resized per day would make the whole
+/// screen below it breathe as the finger moves. For the same reason `dot`
+/// must never vary per day: two pages drawn at different scales cannot be
+/// compared, which is the only reason to swipe between them.
 struct DotPlot: View {
     let hourly: [Int]          // 24 buckets, hour 0...23
+    /// How the accessibility summary names this day ("today", "yesterday",
+    /// "on Saturday"). From `DayPhrase.when`, so the plot cannot claim to be
+    /// today on a page showing last Tuesday.
+    var when: String = "today"
     var range: ClosedRange<Int> = 9...19
     var dot: CGFloat = 7
     /// Columns cap their rendered dots so one runaway hour cannot blow the
-    /// layout; the summary still carries the real numbers.
+    /// layout, and the cap now also sets the plot's height. It stays at 8
+    /// (0073): raising it buys a rarer truncation at the cost of taller empty
+    /// space on every ordinary day.
     var maxDots = 8
-
-    /// Breathing room between each gutter and the windowed columns, applied
-    /// identically to the dot row and the label row so they stay aligned.
-    /// The baseline runs under it, so the day reads as continuous.
-    private let gutterGap: CGFloat = 10
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 0) {
+                // Every column is one equal share of the width, gutters
+                // included (Ananta, 2026-08-17). The gutters used to carry
+                // 10pt of extra air to set them apart from the window; the
+                // muted tone already says that, and the gap made an evenly
+                // sampled day look unevenly sampled.
                 dotColumn(countBefore, muted: true)
-                    .padding(.trailing, gutterGap)
                 ForEach(Array(range), id: \.self) { hour in
                     dotColumn(count(at: hour), muted: false)
                 }
                 dotColumn(countAfter, muted: true)
-                    .padding(.leading, gutterGap)
             }
-            // A floor under the dot area: a quiet day is still a plot, not a
-            // stray dot pressed against its own baseline. Four dots' worth of
-            // air, whether or not any column uses it.
-            .frame(minHeight: dot * 4 + 5 * 3, alignment: .bottom)
+            // The field, not a floor (0073): every day gets the full height a
+            // capped column would use, whether or not anything reaches it. The
+            // empty air IS the scale, and it is what lets one day be swiped
+            // against another without the page resizing.
+            .frame(height: columnHeight, alignment: .bottom)
             // The full-width rule: the day's line, running under the gutters
             // too, so the window is visibly a stretch of a longer day.
             Rectangle()
@@ -49,12 +64,10 @@ struct DotPlot: View {
             // beyond the ticks say "outside the window" without a legend.
             HStack(alignment: .top, spacing: 0) {
                 labelCell("")
-                    .padding(.trailing, gutterGap)
                 ForEach(Array(range), id: \.self) { hour in
                     labelCell(labeled(hour) ? Self.hourLabel(hour) : "")
                 }
                 labelCell("")
-                    .padding(.leading, gutterGap)
             }
             .font(.amCaption)
             .foregroundStyle(Tokens.textTertiary)
@@ -63,10 +76,26 @@ struct DotPlot: View {
         .accessibilityLabel(summary)
     }
 
+    /// The full height of a capped column, dots and their gaps. The whole plot
+    /// is this tall on every day.
+    private var columnHeight: CGFloat {
+        CGFloat(maxDots) * dot + CGFloat(maxDots - 1) * dotGap
+    }
+
+    private let dotGap: CGFloat = 5
+
     /// One column of dots, bottom-aligned on the baseline. Gutter columns
     /// render muted: present, countable, but visibly off the clock.
+    ///
+    /// A column past `maxDots` is **silently** truncated: eight dots and no
+    /// mark. 0073 tried marking it (a plus knocked out of the top dot) and
+    /// Ananta took it back off on device — one foreign glyph in a field of
+    /// identical dots costs the plot more than the truncation does. So the
+    /// dots are the shape of the day and nothing else; the true peak survives
+    /// in `summary` for VoiceOver, and the day's total in the sentence above
+    /// the plot. Do not re-add a marker here without asking.
     private func dotColumn(_ count: Int, muted: Bool) -> some View {
-        VStack(spacing: 5) {
+        VStack(spacing: dotGap) {
             ForEach(0..<min(count, maxDots), id: \.self) { _ in
                 Circle()
                     .fill(muted ? Tokens.chartMuted : Tokens.chartPrimary)
@@ -110,19 +139,23 @@ struct DotPlot: View {
         return hourly[(range.upperBound + 1)...23].reduce(0, +)
     }
 
-    private var summary: String { Self.summary(hourly) }
+    private var summary: String { Self.summary(hourly, when: when) }
 
     /// A sentence, not 23 dots, for VoiceOver. Static so the accessibility
     /// contract is unit-testable without rendering.
-    static func summary(_ hourly: [Int]) -> String {
+    ///
+    /// This is also the **only** place the true count of an over-cap hour is
+    /// reachable: the peak here is the real number, not the eight dots drawn
+    /// for it.
+    static func summary(_ hourly: [Int], when: String = "today") -> String {
         let total = hourly.reduce(0, +)
         guard total > 0,
               let peak = hourly.indices.max(by: { hourly[$0] < hourly[$1] }),
               hourly[peak] > 0 else {
-            return "No reaches today."
+            return "No reaches \(when)."
         }
         let times = total == 1 ? "once" : "\(total) times"
-        return "Reached \(times) today, most between \(hourLabel(peak)) and \(hourLabel((peak + 1) % 24))."
+        return "Reached \(times) \(when), most between \(hourLabel(peak)) and \(hourLabel((peak + 1) % 24))."
     }
 
     /// Locale-aware hour label ("9 AM" or "09", per the user's clock).

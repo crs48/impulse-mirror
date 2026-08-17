@@ -13,7 +13,7 @@ struct MirrorView: View {
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
-    /// 0072 — the removal confirm. A mirror is the screen you land on when you
+    /// 0074 — the removal confirm. A mirror is the screen you land on when you
     /// care about one app; it is also where you get to say you are done with it.
     @State private var confirmingRemoval = false
 
@@ -157,7 +157,7 @@ struct MirrorView: View {
             .prefix(3))
     }
 
-    // MARK: removal (0072)
+    // MARK: removal (0074)
 
     /// What removing this app would cost, read BEFORE anything is pruned:
     /// `hasAutomation` comes from one of the very keys `Target.pruneResidue`
@@ -175,7 +175,7 @@ struct MirrorView: View {
                       hasAutomation: AutomationVerification.hasFired(targetId: target.id))
     }
 
-    /// The confirm's body. Ceremony scales with what is at stake (0072): an app
+    /// The confirm's body. Ceremony scales with what is at stake (0074): an app
     /// that was added and never used gets one sentence, because it has no data
     /// to reassure anyone about and no automation to tidy. Nothing here is
     /// destroyed, so there is no promise to keep and no second verb.
@@ -206,7 +206,7 @@ struct MirrorView: View {
     /// row, its UUID and every reach survive, which is why the confirm can be a
     /// single verb with no promise attached to it.
     ///
-    /// A "delete my history" verb is deliberately absent (0072 §F). Do not add
+    /// A "delete my history" verb is deliberately absent (0074 §F). Do not add
     /// one here without reading that section: reflections outlive their reach in
     /// two places a purge cannot reach — the weekly-review JSON on disk, which
     /// carries the words verbatim and never expires, and the model writer, which
@@ -461,7 +461,7 @@ struct MirrorView: View {
                 }
                 .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
 
-                // 0072 — the way out, at the end of the report rather than in
+                // 0074 — the way out, at the end of the report rather than in
                 // the toolbar: removing a mirror should cost a scroll past
                 // everything the mirror has to say. Below the primary, never
                 // above it. The ActionStack rule (secondaries above the
@@ -484,7 +484,7 @@ struct MirrorView: View {
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
         }
-        // 0072 — one verb plus Cancel. The message carries everything that
+        // 0074 — one verb plus Cancel. The message carries everything that
         // varies; see `removalMessage`.
         .confirmationDialog("Remove the \(target.displayName) mirror?",
                             isPresented: $confirmingRemoval, titleVisibility: .visible) {

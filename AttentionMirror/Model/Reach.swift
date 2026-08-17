@@ -81,7 +81,10 @@ enum Surface: String, CaseIterable {
     /// journaling, not a reach for the app — never counted (0054). The
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
-    case onboardingDemo     // the onboarding walkthrough's fake intercept
+    // 0072 — `onboardingDemo` lived here until the first-run rebuild. It was
+    // the old walkthrough's fake intercept, and `QuickReflectionView.isDemo`
+    // short-circuited all three of that screen's writes, so no stored row ever
+    // carried it. A true purge, not a rename of live data.
     case preview            // DEBUG launch-argument preview
     case demoSeed           // DEBUG seeded screenshot data
 }

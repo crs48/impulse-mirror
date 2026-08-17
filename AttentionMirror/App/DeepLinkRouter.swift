@@ -20,7 +20,7 @@ enum DeepLinkRouter {
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return }
 
-        // 0072 — tracked, not merely extant. A removed mirror does not
+        // 0074 — tracked, not merely extant. A removed mirror does not
         // intercept on any seam, and this one is reachable by a hand-built
         // automation or a stale link, so it needs the same check the App Intent
         // makes. The row itself survives removal on purpose (see `Target`), so

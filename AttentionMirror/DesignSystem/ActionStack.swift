@@ -57,7 +57,7 @@ struct PrimaryAction: View {
     }
 }
 
-/// The destructive ghost (0072). `SecondaryAction`'s geometry in the system's
+/// The destructive ghost (0074). `SecondaryAction`'s geometry in the system's
 /// destructive red rather than a palette token: `Tokens` is a closed paper/ink
 /// system with no red in it, and a one-caller red token would drift from the
 /// system dialogs this button opens.

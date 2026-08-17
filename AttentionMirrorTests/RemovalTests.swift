@@ -2,7 +2,7 @@ import XCTest
 import SwiftData
 @testable import AttentionMirror
 
-/// Removing a mirror (0072): what survives, what stops, and what a removed app
+/// Removing a mirror (0074): what survives, what stops, and what a removed app
 /// is allowed to keep feeding.
 ///
 /// The two seams that had the hole — `ReflectBeforeOpeningIntent.perform()` and
@@ -36,7 +36,7 @@ final class RemovalTests: XCTestCase {
 
     // MARK: What survives
 
-    /// The tombstone contract (0072). Removal keeps the row so a Shortcuts
+    /// The tombstone contract (0074). Removal keeps the row so a Shortcuts
     /// automation pinned to this UUID still resolves — deleting it instead
     /// would answer every fire with the incomplete-setup screen — and keeps
     /// every reach so re-adding restores the history.
@@ -60,7 +60,7 @@ final class RemovalTests: XCTestCase {
         XCTAssertEqual(targets.first?.id, id, "the UUID is a permanent public identifier")
         XCTAssertFalse(targets.first?.isTracked ?? true)
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Reach>()).count, 5,
-                       "nothing is destroyed: there is no delete verb (0072 §F)")
+                       "nothing is destroyed: there is no delete verb (0074 §F)")
     }
 
     /// Re-adding is the whole reason removal is soft: the words come back, and
@@ -111,7 +111,7 @@ final class RemovalTests: XCTestCase {
 
     // MARK: What stops flowing
 
-    /// The digest filter (0072). After a removal there is no door to the app's
+    /// The digest filter (0074). After a removal there is no door to the app's
     /// mirror and none to its journal, so its reflections are words the user can
     /// neither see nor remove — 0066's test, applied to the same principle. They
     /// must stop reaching the writer, which is also the network boundary.

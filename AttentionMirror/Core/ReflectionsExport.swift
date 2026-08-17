@@ -51,11 +51,11 @@ enum ReflectionsExport {
             sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
 
         let rows: [Reflection] = reaches.compactMap { r in
-            // Never export the demo surfaces — neither onboarding's fake intercept,
-            // DEBUG seed data, nor preview runs read as genuine entries (0054;
-            // aligned with the corpus's demo exclusion in pass 2).
-            if r.surfaceKind == .onboardingDemo || r.surfaceKind == .demoSeed
-                || r.surfaceKind == .preview { return nil }
+            // Never export the demo surfaces — neither DEBUG seed data nor
+            // preview runs read as genuine entries (0054; aligned with the
+            // corpus's demo exclusion in pass 2). 0072 removed a third,
+            // `onboardingDemo`, with the flow that was its only writer.
+            if r.surfaceKind == .demoSeed || r.surfaceKind == .preview { return nil }
 
             let words = (r.reflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return Reflection(
@@ -95,7 +95,7 @@ enum ReflectionsExport {
         case .safariExt:                    return "website"
         case .macAppOpen:                   return "app open"
         case .preview:                      return "preview"
-        case .onboardingDemo, .demoSeed:    return "demo"   // filtered out above; belt and braces
+        case .demoSeed:                     return "demo"   // filtered out above; belt and braces
         }
     }
 }

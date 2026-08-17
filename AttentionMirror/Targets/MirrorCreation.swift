@@ -1,0 +1,70 @@
+import Foundation
+import SwiftData
+
+/// Creating a Mirror for a catalog app — the one place it happens (0072).
+///
+/// Extracted from `TrackedAppsView.open` when onboarding gained its own picker
+/// screen. Two screens creating targets meant two emitters of
+/// `firstTargetAdded`, and this app has already been through that: the deleted
+/// 0011 onboarding sent it alongside the catalog, which is how one of them
+/// silently stops firing and the funnel quietly halves.
+///
+/// The event's rules live here with it: "is this the first?" is read *before*
+/// the insert, the send comes after the save rather than before it, and it
+/// carries no app name, per `AnalyticsEvent`.
+///
+/// Note what "after the save" does and does not buy. `saveRecordingFailure`
+/// logs a failure and returns, so a save that threw still reports the
+/// conversion — the ordering keeps the event from racing the write, not from
+/// outliving it. Making it strictly conditional would mean a save that reports
+/// its own outcome, which is a change to `FailureLog`'s contract and not one
+/// to make for an analytics count; the failure it would catch is already
+/// recorded as `dataSaveThrew` next to it.
+@MainActor
+enum MirrorCreation {
+
+    /// Track `entry`, creating its `Target` if this is the first time, and
+    /// return it. Re-tracking an app the user previously untracked reuses the
+    /// existing row: untracking is soft (0016), so its history and — more
+    /// importantly — its UUID survive, and Shortcuts automations pin that UUID
+    /// forever (0065).
+    @discardableResult
+    static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext) -> Target {
+        let scheme = SchemeRegistry.normalize(entry.scheme)
+        let existing = allTargets(in: ctx)
+        let isFirst = existing.isEmpty
+
+        let target: Target
+        if let found = existing.first(where: { $0.urlScheme == scheme }) {
+            if !found.isTracked { found.isTracked = true }
+            target = found
+        } else {
+            target = Target(displayName: entry.name, urlScheme: scheme,
+                            sfSymbol: entry.symbol, sortOrder: existing.count)
+            ctx.insert(target)
+        }
+        ctx.saveRecordingFailure()
+        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
+        return target
+    }
+
+    /// Re-track a `Target` that already exists, whatever created it.
+    ///
+    /// Separate from `track` because a row the user can already see must be
+    /// matched by **identity**, not by looking its name up in the catalog. A
+    /// pre-0059 custom app may share a display name with a catalog one while
+    /// having a different scheme, and `track` dedupes by scheme — so routing
+    /// that row through it inserted a second Target beside the user's own and
+    /// left theirs untracked.
+    ///
+    /// Sends no event: this is not a first Mirror by definition, since the
+    /// store already held this row.
+    static func retrack(_ target: Target, in ctx: ModelContext) {
+        if !target.isTracked { target.isTracked = true }
+        ctx.saveRecordingFailure()
+    }
+
+    private static func allTargets(in ctx: ModelContext) -> [Target] {
+        (try? ctx.fetch(FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
+    }
+}

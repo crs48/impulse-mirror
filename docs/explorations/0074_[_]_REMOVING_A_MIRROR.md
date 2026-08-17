@@ -450,7 +450,7 @@ that mode. Makes "your reflections are kept" literally true.
 ### 1. The guard — `Intents/ReflectBeforeOpeningIntent.swift`
 
 ```swift
-// 0072 — a removed mirror does not intercept, and does not count. A PRE-gate
+// 0074 — a removed mirror does not intercept, and does not count. A PRE-gate
 // check, not a new InterceptionGate case: `.silent(_)` hands off to SilentOpen,
 // which mints a reach for the paused case, and a removed app must record
 // nothing at all.
@@ -484,7 +484,7 @@ private var stakes: RemovalStakes {
                   hasAutomation: AutomationVerification.hasFired(targetId: target.id))
 }
 
-/// Ceremony scales with what is at stake (0072): an app that was added and
+/// Ceremony scales with what is at stake (0074): an app that was added and
 /// never used is a checkbox, not a decision, so it gets no paragraph about data
 /// it doesn't have. The Shortcuts sentence is omitted entirely for the many
 /// users who never got an automation working — telling them to tidy up
@@ -526,7 +526,7 @@ private var removalMessage: String {
 /// Soft removal, always (0016's B2). Nothing here destroys anything: the row,
 /// its UUID and every Reach survive, which is why the dialog can be one verb
 /// with no promise to keep. A delete-history verb is deferred until the
-/// reporting pipeline settles what it caches (0072 §F) — do not add one here
+/// reporting pipeline settles what it caches (0074 §F) — do not add one here
 /// without reading that section, because the honest scope of "delete" is
 /// narrower than the word.
 ///
@@ -548,7 +548,7 @@ private func remove() {
 ### 4. The digest filter — `Review/RealWeekDigest.swift`
 
 ```swift
-// 0072 — and a removed app's, for the reason directly above: after a removal
+// 0074 — and a removed app's, for the reason directly above: after a removal
 // there is no door to its mirror and none to its journal, so its words are
 // words the user can neither see nor remove. Same rule, same wire.
 let all = fetched.filter { $0.webTarget == nil && $0.target?.isTracked == true }
@@ -557,7 +557,7 @@ let all = fetched.filter { $0.webTarget == nil && $0.target?.isTracked == true }
 ### 5. The component — `DesignSystem/ActionStack.swift`
 
 ```swift
-/// The destructive ghost (0072). `SecondaryAction`'s geometry in the system's
+/// The destructive ghost (0074). `SecondaryAction`'s geometry in the system's
 /// destructive red rather than a palette token: `Tokens` is a closed paper/ink
 /// system with no red in it, and a one-caller red token would drift from
 /// whatever the system dialogs beside it draw. Title Case, like `PrimaryAction`

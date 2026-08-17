@@ -24,7 +24,7 @@ final class Target {
     /// picker + active stats but KEEPS the row and its reaches, so history is never
     /// lost and tracking can be turned back on. Defaulted so existing stores migrate.
     ///
-    /// **Removal never deletes the row (0072).** `isTracked == false` makes this
+    /// **Removal never deletes the row (0074).** `isTracked == false` makes this
     /// a *tombstone*, and the tombstone is load-bearing: a Shortcuts automation
     /// the user built during setup pins this UUID forever, and it goes on firing
     /// after a removal because we cannot delete it for them. Because the row is

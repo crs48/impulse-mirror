@@ -39,7 +39,7 @@ enum RealWeekDigest {
         // the parked build already settled as silent is terminal — see
         // `WeeklyReviewCoordinator`'s `outbox.settle` — and will not regenerate.
         //
-        // 0072 — and a *removed* app's reaches, for the reason directly above.
+        // 0074 — and a *removed* app's reaches, for the reason directly above.
         // After a removal the home hides the row and the mirror is the only door
         // to the journal, so its words are words the user can neither see nor
         // remove: the same test, applied to the same principle. This is

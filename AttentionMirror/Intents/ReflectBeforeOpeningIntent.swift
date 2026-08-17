@@ -81,7 +81,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
-        // 0072 — a removed mirror does not intercept, and does not count. The
+        // 0074 — a removed mirror does not intercept, and does not count. The
         // automation the user built during setup goes on firing after they
         // remove the app, because deleting it is not something an app can do
         // for them; this is what makes that firing inert.

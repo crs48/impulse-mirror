@@ -50,11 +50,30 @@ struct TargetsListView: View {
     @State private var entitlement = EntitlementState.shared
     @State private var showPaywall = false
 
-    /// Today's counted reaches, fetched manually (0060). NOT an `@Query`:
-    /// the pushed MirrorView queries `Reach`, and a same-model `@Query` in
-    /// parent and pushed child hangs the app — so the home reads the store
-    /// by hand and refreshes on foreground and on navigation changes.
-    @State private var todayReaches: [Reach] = []
+    /// The swipeable window's counted reaches, aggregated per day and fetched
+    /// manually (0060, widened to fourteen days by 0073). NOT an `@Query`: the
+    /// pushed MirrorView queries `Reach`, and a same-model `@Query` in parent
+    /// and pushed child hangs the app — so the home reads the store by hand
+    /// and refreshes on foreground and on navigation changes.
+    ///
+    /// One fetch for the whole window rather than one per page: fourteen days
+    /// of one user's reaches is a few hundred rows, and the alternative (fetch
+    /// on demand from the pager's page builder) would mean mutating state from
+    /// inside `body`, which SwiftUI does not forgive.
+    @State private var daySnapshots: [Date: DaySnapshot] = [:]
+    /// The day of the first reach ever recorded, so the pager stops where the
+    /// history does instead of offering empty days the app never saw.
+    @State private var earliestReach: Date?
+    /// The day on screen. `nil` until the first refresh seeds it with today.
+    @State private var selectedDay: Date?
+    /// Which day was "today" when the window was last built. Compared against
+    /// `selectedDay` so a rollover can tell "they are standing on today" from
+    /// "they swiped to this date", which are the same `Date` for one midnight.
+    @State private var todayAtLastRefresh: Date?
+    /// Did the user actually leave? `.background`, the same test `AppLock` uses
+    /// for relocking — not `.inactive`, which a notification-shade peek or the
+    /// app switcher also produces without anybody going anywhere.
+    @State private var leftTheApp = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -99,6 +118,19 @@ struct TargetsListView: View {
                     Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
                         .accessibilityLabel("Pause Attention Mirror")
                 }
+                // 0073 — the way back from a swipe. Thirteen days back should
+                // not cost thirteen swipes forward. Absent on today, which is
+                // where the user is almost always, so the bar stays two
+                // controls wide in the ordinary case.
+                if !targets.isEmpty && !isToday {
+                    ToolbarItem(placement: .compatTopBarTrailing) {
+                        Button("Today") {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                selectedDay = Calendar.current.startOfDay(for: Date())
+                            }
+                        }
+                    }
+                }
             }
             .sheet(isPresented: $showingAdd) {
                 // Same screen as Settings → "Apps you track": toggle known apps or
@@ -142,9 +174,23 @@ struct TargetsListView: View {
             // 0045 — the client runs the clock (0038): the first foreground after
             // Sunday 6pm generates the closed week's review.
             .onChange(of: scenePhase) { _, phase in
+                #if os(macOS)
+                if phase != .active { leftTheApp = true }
+                #else
+                if phase == .background { leftTheApp = true }
+                #endif
                 if phase == .active {
                     pause.refresh(appIds: targets.map(\.id))
-                    refreshToday()
+                    // 0073 — coming back from outside the app lands on today.
+                    // The day axis is session state: it survives navigation
+                    // inside the app, not re-entry into it. A home still parked
+                    // on August 10 the next morning would show three reaches
+                    // where there had been forty, which does not read as "you
+                    // are looking at the past" so much as "these numbers are
+                    // wrong".
+                    let returning = leftTheApp
+                    leftTheApp = false
+                    refreshDays(resetToToday: returning)
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     Task {
@@ -167,7 +213,7 @@ struct TargetsListView: View {
                 }
             }
             .task {
-                refreshToday()
+                refreshDays()
                 // 0064 — seed the per-app pauses from the store: onChange(of:)
                 // doesn't fire for the phase the app launches in, so without
                 // this a pause armed in an earlier launch shows no mark until
@@ -197,53 +243,108 @@ struct TargetsListView: View {
         // Popping back from a mirror after a manual reflection changes the
         // day's numbers: re-read on every stack transition (cheap — one day of
         // one fetch).
-        .onChange(of: path.count) { _, _ in refreshToday() }
+        .onChange(of: path.count) { _, _ in refreshDays() }
         // A dismissed reflection leaves a reach behind it. Foregrounding can
         // run before the intercept logs (the cover's .task fires after this
         // view's scenePhase handler), and closing with ✕ moves neither the
         // stack nor the scene phase — so without this the headline and the row
         // counts sit one reach short until something else happens to refresh.
+        // A reflection means they just reached for something, which is a fact
+        // about today, so the home they come back to is today's (0073) — not
+        // whatever past page happened to be open behind the cover.
         .onChange(of: reflectionRouter.pending == nil) { _, dismissed in
-            if dismissed { refreshToday() }
+            if dismissed { refreshDays(resetToToday: true) }
         }
+        // The tracked set is applied when the window is fetched, not when the
+        // rows are drawn (it used to be the other way round), so a change to it
+        // has to re-aggregate. Untracking is the case that shows: the row goes
+        // away with the @Query, but its reaches stay in the cached totals, so
+        // the headline keeps counting an app that is no longer on the screen.
+        // Re-tracking an app that still has history from an earlier stretch is
+        // the same bug in reverse.
+        .onChange(of: targets.map(\.id)) { _, _ in refreshDays() }
     }
 
     private func pausedBanner(until: Date) -> some View {
         PausedBanner(until: until) { pause.resume() }
     }
 
-    // MARK: Today's numbers (0060)
+    // MARK: The day window (0060, widened by 0073)
 
-    /// One fetch, filtered through the counting rule; everything on the home
-    /// screen derives from this array.
-    private func refreshToday() {
-        let dayStart = Calendar.current.startOfDay(for: Date())
-        let d = FetchDescriptor<Reach>(predicate: #Predicate { $0.at >= dayStart })
-        todayReaches = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
-    }
+    /// The days the strip can page between: fourteen back from today, floored
+    /// at the first reach ever recorded.
+    private var days: [Date] { DayWindow.days(earliest: earliestReach) }
 
-    /// Reaches for the apps on this screen. Web reaches live in their sites'
-    /// mirrors; the home headline speaks about "your apps".
-    private var appReaches: [Reach] {
+    /// The day on screen, which is today until the user swipes.
+    private var day: Date { selectedDay ?? Calendar.current.startOfDay(for: Date()) }
+
+    private var isToday: Bool { DayPhrase.isToday(day) }
+
+    /// One fetch over the whole window, filtered through the counting rule and
+    /// aggregated per day; everything on the home screen derives from it.
+    ///
+    /// Web reaches carry no `target` and fall out here: they live in their
+    /// sites' mirrors, and the home speaks about "your apps".
+    /// - Parameter resetToToday: true when the user is *arriving* rather than
+    ///   moving around inside the app. Popping back from a mirror keeps the day
+    ///   they were reading (they went in from that page to see more of it);
+    ///   returning from the background, or from a reflection, does not.
+    private func refreshDays(resetToToday: Bool = false) {
+        let cal = Calendar.current
+        earliestReach = firstReachDay()
+        let window = DayWindow.days(earliest: earliestReach)
+        guard let start = window.first,
+              let end = cal.date(byAdding: .day, value: 1, to: window.last ?? start)
+        else { return }
+
+        let d = FetchDescriptor<Reach>(predicate: #Predicate { $0.at >= start && $0.at < end })
+        let counted = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
         let tracked = Set(targets.map(\.id))
-        return todayReaches.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+        let mine = counted.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+
+        // Sliced by the same tested function the day axis is specified in
+        // (`MirrorStats.onDay`), rather than a second grouping written inline
+        // that could drift from it. Fourteen passes over a few hundred rows.
+        daySnapshots = window.reduce(into: [:]) { out, day in
+            let reaches = MirrorStats.onDay(mine, day, calendar: cal)
+            out[day] = DaySnapshot(day: day,
+                                   hourly: MirrorStats.byHour(reaches),
+                                   countsByTarget: MirrorStats.countByTarget(reaches))
+        }
+
+        // Seeding, and the midnight rollover, in one tested rule (`DayWindow.
+        // selection`) rather than a condition written inline here — the first
+        // attempt at it lived in this method, was wrong at midnight, and no
+        // test could see it.
+        // A reset arrives as "nothing is selected", which the rule already
+        // answers with today — no second code path to keep in step with it.
+        selectedDay = DayWindow.selection(current: resetToToday ? nil : selectedDay,
+                                          previousToday: todayAtLastRefresh,
+                                          window: window)
+        todayAtLastRefresh = window.last
     }
 
-    private var countsByTarget: [UUID: Int] { MirrorStats.countByTarget(appReaches) }
+    /// The day of the oldest reach in the store, or nil when there are none.
+    private func firstReachDay() -> Date? {
+        var d = FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at, order: .forward)])
+        d.fetchLimit = 1
+        return (try? ctx.fetch(d))?.first.map { Calendar.current.startOfDay(for: $0.at) }
+    }
 
+    private func snapshot(for day: Date) -> DaySnapshot {
+        daySnapshots[Calendar.current.startOfDay(for: day)] ?? .empty(day)
+    }
+
+    private var countsByTarget: [UUID: Int] { snapshot(for: day).countsByTarget }
+
+    /// Time of day, not the day on screen — which is exactly why the strip
+    /// shows it on today alone.
     private var greeting: String {
         switch Calendar.current.component(.hour, from: Date()) {
         case 5..<12: return "Good morning."
         case 12..<17: return "Good afternoon."
         default: return "Good evening."
         }
-    }
-
-    private var todayHeadline: String {
-        let n = appReaches.count
-        guard n > 0 else { return "You haven't reached for your apps today" }
-        let times = n == 1 ? "once" : "\(n) times"
-        return "You reached for your apps \(times) today"
     }
 
     // MARK: The home scroll (0060 mockup)
@@ -253,8 +354,20 @@ struct TargetsListView: View {
             pausedUntil: pause.until,
             onResume: { pause.resume() },
             greeting: greeting,
-            headline: todayHeadline,
-            hourly: appReaches.isEmpty ? nil : MirrorStats.byHour(appReaches),
+            days: days,
+            // Nil writes are dropped. `scrollPosition(id:)` sets its binding to
+            // nil whenever the scroll is not settled on a page, and `day` reads
+            // through to today when it is nil — so a half-finished drag from a
+            // past day would flip the row counts to today's numbers and blink
+            // the "Today" button out of the toolbar. The last settled day stays
+            // the day of record until another one settles.
+            selectedDay: Binding(get: { selectedDay },
+                                 set: { if let new = $0 { selectedDay = new } }),
+            page: { day in
+                let snap = snapshot(for: day)
+                return DayPage(headline: DayPhrase.headline(count: snap.total, day: day),
+                               hourly: snap.hourly)
+            },
             review: reviewStore.latest,
             onReview: { wrappedRouter.present($0) },
             // Only once we have actually looked (`isSubscribed` is nil until the
@@ -269,9 +382,11 @@ struct TargetsListView: View {
                                       pausedUntil: pause.pausedUntil(app: $0.id)) })
     }
 
+    /// "14 today" on today, bare "14" on any other day (0073): the day is
+    /// named directly above this card, and a row that restated it on every
+    /// line would say it four times over.
     private func countLabel(for target: Target) -> String {
-        let n = countsByTarget[target.id] ?? 0
-        return "\(n) today"
+        DayPhrase.rowDetail(count: countsByTarget[target.id] ?? 0, day: day)
     }
 
     @ViewBuilder
@@ -324,9 +439,16 @@ struct HomeScroll: View {
     /// Injectable so the snapshot goldens don't change with the calendar.
     var date: Date = .now
     let greeting: String
-    let headline: String
-    /// nil hides the plot (a day with no reaches has no "when" to show).
-    var hourly: [Int]?
+    /// 0073 — the swipeable days, oldest first and today last. Empty means
+    /// "just `date`'s day", which is what a store with nothing in it gets.
+    var days: [Date] = []
+    var selectedDay: Binding<Date?> = .constant(nil)
+    /// One day's sentence and shape, asked for lazily: the pager only builds
+    /// the page it is showing and its neighbours.
+    var page: (Date) -> DayPage = { _ in .blank }
+    /// Passed to `DayStrip.scrolls`; see the note there. Only the snapshot
+    /// tests ever turn it off.
+    var pagesDays = true
     var review: StoredReview?
     var onReview: (StoredReview) -> Void = { _ in }
     /// 0061 — show the invitation in the review's place. True only when nobody
@@ -356,22 +478,16 @@ struct HomeScroll: View {
                         .padding(.top, Tokens.Space.s)
                 }
 
-                Text(date, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.amLabel)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .padding(.top, Tokens.Space.m)
-                Text(greeting)
-                    .font(.amDisplay)
-                    .foregroundStyle(Tokens.textPrimary)
-                    .padding(.top, Tokens.Space.xs)
-
-                StatHeadline(headline)
-                    .padding(.top, Tokens.Space.l)
-
-                if let hourly {
-                    DotPlot(hourly: hourly)
-                        .padding(.top, Tokens.Space.l)
-                }
+                // 0073 — the day axis. The date line, the greeting, the
+                // sentence and the plot all live inside it now, because all
+                // four are about one day and this is the thing that changes
+                // which day that is. Everything below stays put.
+                DayStrip(days: days.isEmpty ? [Calendar.current.startOfDay(for: date)] : days,
+                         selected: selectedDay,
+                         now: date,
+                         greeting: greeting,
+                         page: page,
+                         scrolls: pagesDays)
 
                 // 0067 — the global pause moved off this header and into the
                 // toolbar (Ananta). It is a rare, screen-wide action, and a
@@ -390,10 +506,12 @@ struct HomeScroll: View {
                             // still-counting promise lives in the pause sheet
                             // and the banner, both a tap away; the count itself
                             // is on the mirror this row opens.
-                            AppRow(name: row.name,
-                                   detail: row.pausedUntil == nil
-                                       ? row.count
-                                       : PausePhrase.pausedRowDetail)
+                            AppRow(name: row.name, detail: detail(for: row))
+                                // 0073 — the rows sit outside the day strip
+                                // but their counts still belong to the day it
+                                // is showing, so they roll rather than pop as
+                                // the strip moves.
+                                .contentTransition(.numericText())
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }
@@ -403,6 +521,12 @@ struct HomeScroll: View {
                     }
                 }
                 .padding(.top, 12)
+                // Gives the counts a transaction to roll in. Without it the
+                // `.contentTransition` above only fires for the toolbar's
+                // "Today" and the VoiceOver actions, which do their own
+                // `withAnimation` — a swipe writes the day through a scroll
+                // binding, outside any animation, and the numbers would pop.
+                .animation(.easeInOut(duration: 0.18), value: selectedDay.wrappedValue)
 
                 // 0045 — the latest wrapped review, when one exists. It sits
                 // below the mirrors (2026-08-04): the week is a thing to go
@@ -431,6 +555,28 @@ struct HomeScroll: View {
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
+    }
+
+    /// What a row says on its trailing edge.
+    ///
+    /// "Paused" is a statement about **now**, so it belongs to today's page and
+    /// nowhere else (0073). On a past page it would answer a different question
+    /// than the rows beside it, and it would hide the one number that page
+    /// exists to show: swipe to last Tuesday with an app paused and its Tuesday
+    /// count would be unreachable from the home.
+    private func detail(for row: Row) -> String {
+        guard row.pausedUntil != nil, showsToday else { return row.count }
+        // A paused row says one word and nothing else (Ananta, 0067): the count
+        // and the zzz alongside "Paused" made the busiest state the noisiest.
+        // The still-counting promise lives in the pause sheet and the banner.
+        return PausePhrase.pausedRowDetail
+    }
+
+    /// Is the strip showing today? Nil means nothing has settled yet, which is
+    /// only true before the first refresh, and today is what that shows.
+    private var showsToday: Bool {
+        guard let day = selectedDay.wrappedValue else { return true }
+        return Calendar.current.isDate(day, inSameDayAs: date)
     }
 
     /// The row's long-press menu (0064): pause this one mirror, or resume it.

@@ -32,7 +32,7 @@ import Foundation
 /// the paused case and nothing for the cooldown echo (0054). A self-open, like
 /// "test this scheme", is swallowed entirely.
 ///
-/// **One rule lives outside this file (0072).** A fire for a *removed* app never
+/// **One rule lives outside this file (0074).** A fire for a *removed* app never
 /// reaches here: each seam checks `Target.isTracked` first and returns having
 /// shown and recorded nothing. It is not a fourth case because every case here
 /// is about a target the user still tracks — `.silent(_)` exists to keep
