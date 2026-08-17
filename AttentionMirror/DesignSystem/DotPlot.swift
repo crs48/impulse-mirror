@@ -10,7 +10,10 @@ import SwiftUI
 /// baseline (decision 2026-08-04) — night activity is visible as night
 /// activity instead of folding into the 9 AM stack and reading as morning.
 /// The plot still never under-counts the day; the accessibility summary
-/// reports the true total and peak.
+/// reports the true total and peak. Those gutters sit on the **same even
+/// pitch** as every other column (2026-08-17): they used to be set apart by
+/// 10pt of extra air, which made a regularly sampled day look irregular, and
+/// the muted tone says "outside the window" on its own.
 ///
 /// **The height is fixed** (0073). It used to grow with the tallest column,
 /// which was fine while there was only ever one day on screen; the home now
@@ -32,21 +35,19 @@ struct DotPlot: View {
     /// space on every ordinary day.
     var maxDots = 8
 
-    /// Breathing room between each gutter and the windowed columns, applied
-    /// identically to the dot row and the label row so they stay aligned.
-    /// The baseline runs under it, so the day reads as continuous.
-    private let gutterGap: CGFloat = 10
-
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 0) {
+                // Every column is one equal share of the width, gutters
+                // included (Ananta, 2026-08-17). The gutters used to carry
+                // 10pt of extra air to set them apart from the window; the
+                // muted tone already says that, and the gap made an evenly
+                // sampled day look unevenly sampled.
                 dotColumn(countBefore, muted: true)
-                    .padding(.trailing, gutterGap)
                 ForEach(Array(range), id: \.self) { hour in
                     dotColumn(count(at: hour), muted: false)
                 }
                 dotColumn(countAfter, muted: true)
-                    .padding(.leading, gutterGap)
             }
             // The field, not a floor (0073): every day gets the full height a
             // capped column would use, whether or not anything reaches it. The
@@ -63,12 +64,10 @@ struct DotPlot: View {
             // beyond the ticks say "outside the window" without a legend.
             HStack(alignment: .top, spacing: 0) {
                 labelCell("")
-                    .padding(.trailing, gutterGap)
                 ForEach(Array(range), id: \.self) { hour in
                     labelCell(labeled(hour) ? Self.hourLabel(hour) : "")
                 }
                 labelCell("")
-                    .padding(.leading, gutterGap)
             }
             .font(.amCaption)
             .foregroundStyle(Tokens.textTertiary)
