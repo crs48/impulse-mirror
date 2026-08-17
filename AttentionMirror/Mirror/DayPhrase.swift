@@ -8,34 +8,41 @@ import Foundation
 /// `MirrorStats`, so every branch is testable without waiting for Tuesday.
 enum DayPhrase {
 
-    /// "today" · "yesterday" · "on Saturday" · "on 15 August".
+    /// "today" · "yesterday" · "on August 15".
     ///
-    /// The weekday form is deliberately capped at six days back: past that,
-    /// "on Saturday" is ambiguous between two Saturdays and the date is the
-    /// only honest answer. Formatting goes through `Date.FormatStyle`, so the
-    /// day and month order follows the user's locale rather than ours.
+    /// **Two relative days, then dates** (Ananta, 2026-08-17). There is no
+    /// weekday form: "on Saturday" is only unambiguous inside a week, so it
+    /// would be a third rule that expires after six days, and the date it
+    /// expires into is just as readable two days back as it is twelve.
+    /// Formatting goes through `Date.FormatStyle`, so day and month order
+    /// follows the user's locale rather than ours.
     static func when(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let start = calendar.startOfDay(for: day)
-        let today = calendar.startOfDay(for: now)
-        let back = calendar.dateComponents([.day], from: start, to: today).day ?? 0
-        switch back {
-        case 0:
-            return "today"
-        case 1:
-            return "yesterday"
-        case 2...6:
-            return "on \(start.formatted(.dateTime.weekday(.wide)))"
-        default:
-            let sameYear = calendar.component(.year, from: start)
-                        == calendar.component(.year, from: today)
-            return sameYear
-                ? "on \(start.formatted(.dateTime.month(.wide).day()))"
-                : "on \(start.formatted(.dateTime.month(.wide).day().year()))"
+        switch daysBack(day, now: now, calendar: calendar) {
+        case 0:  return "today"
+        case 1:  return "yesterday"
+        default: return "on \(dayName(day, now: now, calendar: calendar))"
         }
     }
 
+    /// The bare date, carrying the year only when it is not the current one.
+    /// The one place either sentence formats a day, so the display line and the
+    /// VoiceOver summary cannot drift apart.
+    private static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {
+        let start = calendar.startOfDay(for: day)
+        let sameYear = calendar.component(.year, from: start)
+                    == calendar.component(.year, from: calendar.startOfDay(for: now))
+        return sameYear ? start.formatted(.dateTime.month(.wide).day())
+                        : start.formatted(.dateTime.month(.wide).day().year())
+    }
+
+    private static func daysBack(_ day: Date, now: Date, calendar: Calendar) -> Int {
+        calendar.dateComponents([.day],
+                                from: calendar.startOfDay(for: day),
+                                to: calendar.startOfDay(for: now)).day ?? 0
+    }
+
     /// The display line on a past day, standing where today's greeting stands
-    /// (0073, revised on device): "Yesterday." · "Saturday." · "August 9."
+    /// (0073, revised on device): "Yesterday." then straight to "August 15."
     ///
     /// The period is not decoration. It puts this line in the same voice as
     /// "Good evening.", which is the line it replaces, and the two have to look
@@ -43,25 +50,13 @@ enum DayPhrase {
     /// swipe.
     ///
     /// Because this names the day in the loudest type on the screen, the
-    /// sentence below it drops the day. Saying "Saturday." and "…86 times on
-    /// Saturday" one line apart is the redundancy that killed the first cut.
+    /// sentence below it drops the day. Saying "Yesterday." and "…106 times
+    /// yesterday" one line apart is the redundancy that killed the first cut.
     static func display(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let start = calendar.startOfDay(for: day)
-        let today = calendar.startOfDay(for: now)
-        let back = calendar.dateComponents([.day], from: start, to: today).day ?? 0
-        switch back {
-        case 0:
-            return "Today."
-        case 1:
-            return "Yesterday."
-        case 2...6:
-            return "\(start.formatted(.dateTime.weekday(.wide)))."
-        default:
-            let sameYear = calendar.component(.year, from: start)
-                        == calendar.component(.year, from: today)
-            return sameYear
-                ? "\(start.formatted(.dateTime.month(.wide).day()))."
-                : "\(start.formatted(.dateTime.month(.wide).day().year()))."
+        switch daysBack(day, now: now, calendar: calendar) {
+        case 0:  return "Today."
+        case 1:  return "Yesterday."
+        default: return "\(dayName(day, now: now, calendar: calendar))."
         }
     }
 

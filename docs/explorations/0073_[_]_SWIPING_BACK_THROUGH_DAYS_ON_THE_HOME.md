@@ -399,8 +399,8 @@ the day picker rather than in the header.
 |---|---|---|
 | Today | "You reached for your apps 106 times today" | Unchanged |
 | Yesterday | "You reached for your apps 106 times yesterday" | Relative reads better than "on Sunday" for D-1 |
-| Within 7 days | "You reached for your apps 106 times on Saturday" | Weekday alone is unambiguous inside a week |
-| Older | "You reached for your apps 106 times on 15 August" | Locale-formatted; add the year outside the current year |
+| Within 7 days | "August 15." in the display line | Same as older: two relative days, then dates |
+| Older | "August 15." in the display line | **No weekday form** (Ananta, 2026-08-17): "on Saturday" is only unambiguous inside a week, so it is a third rule that expires after six days, and the date reads just as well two days back as twelve |
 | Zero, today | "You haven't reached for your apps today" | Unchanged |
 | Zero, past | "You didn't reach for your apps on Saturday" | Past tense, so the sentence is not a claim about the future |
 
@@ -921,10 +921,13 @@ tests, 6 skipped), including the re-recorded goldens.
 
 - [ ] Swiping right from today shows yesterday's dot plot, and the plot matches
       the day's real reaches (cross-check one day against that app's mirror bars)
-- [x] The display line reads "Yesterday.", then the weekday, then the date past
-      a week; the sentence below names the day on today only
-- [ ] Nothing below the strip moves vertically at any point during a swipe,
-      including between a 40-reach day and a zero-reach day
+- [x] The display line reads "Yesterday.", then dates from two days back; the
+      sentence below names the day on today only
+- [x] Nothing below the strip moves vertically between pages: the display line,
+      the sentence and the plot baseline sit on the same pixel rows in
+      `home-normal`, `home-yesterday`, `home-quiet` and `home-past-empty`
+      (the sentence reserves two lines, or three at the big type sizes, for
+      the same reason the header slot reserves its own)
 - [ ] The greeting cross-fades to the day's name on the first swipe back and
       back again on the return to today, with no layout shift either way
 - [x] The display line names the day on screen and gives way to the greeting

@@ -113,6 +113,14 @@ struct DayStrip: View {
         VStack(alignment: .leading, spacing: 0) {
             slot(day: day, isToday: isToday)
             StatHeadline(content.headline)
+                // The sentence has to reserve its height like the slot above
+                // does. "You reached for your apps 23 times today" wraps to
+                // two lines and "You didn't reach for your apps" to one, so
+                // without this the plot and the whole card below it jump 25pt
+                // as you swipe between a busy day and a quiet one. Three lines
+                // at the big non-accessibility sizes, where two would truncate
+                // the sentence rather than wrap it.
+                .lineLimit(typeSize >= .xxLarge ? 3 : 2, reservesSpace: true)
                 .padding(.top, Tokens.Space.l)
                 // Rolls the count rather than fading it, so the number is
                 // visibly the thing that changed between two days.

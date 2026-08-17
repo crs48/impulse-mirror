@@ -114,22 +114,29 @@ final class DayAxisTests: XCTestCase {
         XCTAssertEqual(DayPhrase.when(date(2026, 8, 15, 23), now: now, calendar: cal), "yesterday")
     }
 
-    /// Inside the week the weekday alone is unambiguous, so it is what a person
-    /// would say.
-    func testWhenUsesTheWeekdayInsideAWeek() {
+    /// Two relative days, then dates. No weekday form at any distance: it
+    /// would be a third rule that expires after six days.
+    func testWhenGoesStraightToTheDateAfterYesterday() {
         let now = date(2026, 8, 16)                       // a Sunday
-        XCTAssertEqual(DayPhrase.when(date(2026, 8, 14), now: now, calendar: cal), "on Friday")
-        XCTAssertEqual(DayPhrase.when(date(2026, 8, 10), now: now, calendar: cal), "on Monday")
+        for (day, digits) in [(date(2026, 8, 14), "14"), (date(2026, 8, 9), "9")] {
+            let phrase = DayPhrase.when(day, now: now, calendar: cal)
+            XCTAssertTrue(phrase.hasPrefix("on "), phrase)
+            XCTAssertTrue(phrase.contains(digits), phrase)
+            XCTAssertTrue(phrase.contains("August"), phrase)
+        }
     }
 
-    /// Seven days back the weekday would name two different days, so the date
-    /// takes over.
-    func testWhenSwitchesToTheDateAtSevenDays() {
+    /// Two days back is a date, not "on Friday".
+    func testWhenNeverNamesAWeekday() {
         let now = date(2026, 8, 16)
-        let phrase = DayPhrase.when(date(2026, 8, 9), now: now, calendar: cal)
-        XCTAssertFalse(phrase.contains("Sunday"), phrase)
-        XCTAssertTrue(phrase.contains("9"), phrase)
-        XCTAssertTrue(phrase.hasPrefix("on "), phrase)
+        for back in 2...13 {
+            let day = cal.date(byAdding: .day, value: -back, to: now)!
+            let phrase = DayPhrase.when(day, now: now, calendar: cal)
+            for weekday in ["Monday", "Tuesday", "Wednesday", "Thursday",
+                            "Friday", "Saturday", "Sunday"] {
+                XCTAssertFalse(phrase.contains(weekday), phrase)
+            }
+        }
     }
 
     /// Past the weekday window, a day in a previous year has to say which one.
@@ -161,21 +168,26 @@ final class DayAxisTests: XCTestCase {
     /// greeting's voice: a capitalized statement ending in a period.
     func testDisplayNamesTheDayInTheGreetingsVoice() {
         let now = date(2026, 8, 16)
+        XCTAssertEqual(DayPhrase.display(now, now: now, calendar: cal), "Today.")
         XCTAssertEqual(DayPhrase.display(date(2026, 8, 15), now: now, calendar: cal),
                        "Yesterday.")
-        XCTAssertEqual(DayPhrase.display(date(2026, 8, 12), now: now, calendar: cal),
-                       "Wednesday.")
-        XCTAssertEqual(DayPhrase.display(now, now: now, calendar: cal), "Today.")
     }
 
-    /// Past the weekday window it spells the date, because two Sundays back
-    /// "Sunday." names the wrong day.
-    func testDisplaySpellsTheDateBeyondAWeek() {
+    /// Everything before yesterday is a date, from two days back onward.
+    func testDisplayIsADateFromTwoDaysBack() {
         let now = date(2026, 8, 16)
-        let line = DayPhrase.display(date(2026, 8, 9), now: now, calendar: cal)
-        XCTAssertFalse(line.contains("Sunday"), line)
-        XCTAssertTrue(line.contains("9"), line)
-        XCTAssertTrue(line.hasSuffix("."), line)
+        for back in 2...13 {
+            let day = cal.date(byAdding: .day, value: -back, to: now)!
+            let line = DayPhrase.display(day, now: now, calendar: cal)
+            XCTAssertTrue(line.contains("August"), line)
+            XCTAssertTrue(line.hasSuffix("."), line)
+        }
+    }
+
+    func testDisplayCarriesTheYearOnceItIsNotThisOne() {
+        let now = date(2026, 1, 10)
+        XCTAssertTrue(DayPhrase.display(date(2025, 12, 28), now: now, calendar: cal)
+                          .contains("2025"))
     }
 
     /// "1 times" is the failure this branch exists to prevent.
