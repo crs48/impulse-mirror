@@ -264,6 +264,25 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// 0073 — the same paused app, one day back. "Paused" is a statement about
+    /// now, so on a past page the row shows that day's count instead: otherwise
+    /// one row answers a different question than the two beside it, and the
+    /// day's number for that app is unreachable from the home. The golden is
+    /// the record of that call, which was a judgment rather than a fix.
+    func testHomePastDayWithAnAppPaused() throws {
+        try snapshot("home-past-app-paused", width: 390, height: 700) {
+            Self.home(day: Self.homeDays[Self.homeDays.count - 2],
+                      headline: "You reached for your apps 106 times",
+                      hourly: Self.busyHistogram,
+                      rows: Self.pastDayRows.map { row in
+                          guard row.name == "Instagram" else { return row }
+                          var paused = row
+                          paused.pausedUntil = .distantFuture
+                          return paused
+                      }).content
+        }
+    }
+
     /// The composition that has to stay legible (0064): the global banner AND a
     /// per-app label at once. The row keeps its own state under the banner, so
     /// "Resume reflections" never silently promises this app back.

@@ -905,9 +905,10 @@ if !isToday {
 
 **5 — Tests and goldens**
 
-- [x] New snapshot cases: `home-yesterday` (rail visible), `home-past-empty`,
-      `home-past-with-review` (the review row must stay put on a past page),
-      `dot-plot-overflow` (a column over the cap, both appearances)
+- [x] New snapshot cases: `home-yesterday`, `home-past-empty`,
+      `home-past-app-paused` (a paused app shows its count on a past page),
+      `dot-plot-overflow` (a column over the cap draws the same eight dots as
+      a column of exactly eight)
 - [x] Re-record the six existing home goldens (the quiet-day one changes for
       certain; the plot height changes the rest) on the iOS 26 simulator
 - [x] A test that a `manual`-surface reach on a past day is still excluded
