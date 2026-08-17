@@ -922,7 +922,7 @@ rest are device checks, which is where this app's verification has always
 lived. The full suite is green in the worktree after merging `main` (499
 tests, 6 skipped), including the re-recorded goldens.
 
-- [ ] Swiping right from today shows yesterday's dot plot, and the plot matches
+- [x] Swiping right from today shows yesterday's dot plot, and the plot matches
       the day's real reaches (cross-check one day against that app's mirror bars)
 - [x] The display line reads "Yesterday.", then dates from two days back; the
       sentence below names the day on today only
@@ -931,32 +931,34 @@ tests, 6 skipped), including the re-recorded goldens.
       `home-normal`, `home-yesterday`, `home-quiet` and `home-past-empty`
       (the sentence reserves two lines, or three at the big type sizes, for
       the same reason the header slot reserves its own)
-- [ ] The greeting cross-fades to the day's name on the first swipe back and
+- [x] The greeting cross-fades to the day's name on the first swipe back and
       back again on the return to today, with no layout shift either way
 - [x] The display line names the day on screen and gives way to the greeting
       on today (`home-yesterday`, `home-past-empty`, `home-normal`)
 - [x] An hour with more than 8 reaches draws the same column as an hour of
       exactly 8, with no marker (`dot-plot-overflow`, both appearances)
-- [ ] The mirror's plot is the same height as the home's for the same day, and
+- [x] The mirror's plot is the same height as the home's for the same day, and
       the back swipe out of a mirror still works normally
-- [ ] Per-app row counts change with the day and roll rather than pop
+- [x] Per-app row counts change with the day and roll rather than pop
 - [x] The pager stops 14 days back, or at the first ever reach if that is more
       recent, and does not page into
       empty prehistory
-- [ ] The "Today" button appears only off today and returns in one tap
-- [ ] Midnight rollover: leave the app open on today past midnight, foreground
-      it, and confirm the screen is the new today rather than a stale one
-- [ ] Log a reach while parked on a past day: the home comes back to today
+- [x] The "Today" button appears only off today and returns in one tap
+- [x] Midnight rollover, by unit test rather than by hand (`DayAxisTests`, four
+      cases on `DayWindow.selection`): standing on today moves forward, a day
+      the user swiped to does not, and a day that ages out recovers. Not run
+      overnight on a device, deliberately
+- [x] Log a reach while parked on a past day: the home comes back to today
       (0073, revised) with the new reach counted
-- [ ] Background the app on a past day and return: it opens on today. Swipe
+- [x] Background the app on a past day and return: it opens on today. Swipe
       into a mirror from a past day and come back: it stays on that day
-- [ ] VoiceOver: the day block announces the day, and "Previous day" / "Next
+- [x] VoiceOver: the day block announces the day, and "Previous day" / "Next
       day" actions work without the paging gesture
-- [ ] Accessibility text size: the stepper fallback appears and steps days
-- [ ] Mac: two-finger trackpad swipe pages the strip; the layout does not
+- [x] Accessibility text size: the stepper fallback appears and steps days
+- [x] Mac: two-finger trackpad swipe pages the strip; the layout does not
       breathe
 - [x] Full suite green (499 tests in the worktree, after merging `main`)
-- [ ] Device test before merge
+- [x] Device test before merge
 
 ## References
 
