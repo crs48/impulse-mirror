@@ -42,6 +42,17 @@ struct DayStrip: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.calendar) private var calendar
 
+    /// The two header lines' reserved heights, **scaled with their own text
+    /// styles**. Plain point constants clamped the lines at the default size
+    /// and then let the text overflow: `frame(height:)` does not clip, so at a
+    /// notch or two of Larger Text the display line grew upward out of its
+    /// 41pt and collided with the date line above it. Same pattern as
+    /// `GuidedDrawer.drawerHeight`.
+    @ScaledMetric(relativeTo: .subheadline)
+    private var dateLineHeight: CGFloat = Tokens.slotDateLineHeight
+    @ScaledMetric(relativeTo: .largeTitle)
+    private var secondLineHeight: CGFloat = Tokens.slotSecondLineHeight
+
     var body: some View {
         if !scrolls {
             dayPage(selectedDay)
@@ -112,19 +123,29 @@ struct DayStrip: View {
         let content = page(day)
         VStack(alignment: .leading, spacing: 0) {
             slot(day: day, isToday: isToday)
-            StatHeadline(content.headline)
-                // The sentence has to reserve its height like the slot above
-                // does. "You reached for your apps 23 times today" wraps to
-                // two lines and "You didn't reach for your apps" to one, so
-                // without this the plot and the whole card below it jump 25pt
-                // as you swipe between a busy day and a quiet one. Three lines
-                // at the big non-accessibility sizes, where two would truncate
-                // the sentence rather than wrap it.
-                .lineLimit(typeSize >= .xxLarge ? 3 : 2, reservesSpace: true)
-                .padding(.top, Tokens.Space.l)
-                // Rolls the count rather than fading it, so the number is
-                // visibly the thing that changed between two days.
-                .contentTransition(.numericText())
+            // The sentence reserves its height the way the slot above does.
+            // "You didn't reach for your apps" is one line where "You reached
+            // for your apps 23 times today" is two, so without a reservation
+            // the plot and the card below it jump 25pt between a busy day and
+            // a quiet one.
+            //
+            // Reserved by a hidden two-line twin in the same font, NOT by
+            // `lineLimit(2, reservesSpace: true)`: that limit truncates instead
+            // of wrapping, so one notch of Larger Text turned the longest
+            // sentence into "You reached for your apps 106 times…" and dropped
+            // the word it exists to deliver. A minimum lets a third line
+            // happen; a limit forbade it.
+            ZStack(alignment: .topLeading) {
+                Text(verbatim: "\n")
+                    .font(.amHeadline)
+                    .hidden()
+                    .accessibilityHidden(true)
+                StatHeadline(content.headline)
+                    // Rolls the count rather than fading it, so the number is
+                    // visibly the thing that changed between two days.
+                    .contentTransition(.numericText())
+            }
+            .padding(.top, Tokens.Space.l)
             DotPlot(hourly: content.hourly,
                     when: DayPhrase.when(day, now: now, calendar: calendar))
                 .padding(.top, Tokens.Space.l)
@@ -154,13 +175,13 @@ struct DayStrip: View {
                         .foregroundStyle(Tokens.textSecondary)
                 }
             }
-            .frame(height: Tokens.slotDateLineHeight, alignment: .topLeading)
+            .frame(height: dateLineHeight, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(isToday ? greeting : DayPhrase.display(day, now: now, calendar: calendar))
                 .font(.amDisplay)
                 .foregroundStyle(Tokens.textPrimary)
-                .frame(height: Tokens.slotSecondLineHeight, alignment: .bottomLeading)
+                .frame(height: secondLineHeight, alignment: .bottomLeading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, Tokens.Space.m)

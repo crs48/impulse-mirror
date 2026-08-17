@@ -106,6 +106,50 @@ final class DayAxisTests: XCTestCase {
         XCTAssertEqual(days.count, 14)
     }
 
+    // MARK: - DayWindow.selection (seeding and the midnight rollover)
+
+    func testSelectionSeedsWithToday() {
+        let window = DayWindow.days(earliest: date(2026, 8, 1), now: date(2026, 8, 16), calendar: cal)
+        XCTAssertEqual(DayWindow.selection(current: nil, previousToday: nil, window: window),
+                       window.last)
+    }
+
+    /// The bug this rule exists for: at midnight the day the user was standing
+    /// on is still inside the window, so "is it still in the window?" leaves
+    /// them on what is now yesterday. Standing on today has to move forward.
+    func testSelectionFollowsMidnightWhenStandingOnToday() {
+        let yesterday = cal.startOfDay(for: date(2026, 8, 16))
+        let window = DayWindow.days(earliest: date(2026, 8, 1),
+                                   now: date(2026, 8, 17), calendar: cal)
+        XCTAssertTrue(window.contains(yesterday), "the old today is still in the new window")
+        XCTAssertEqual(DayWindow.selection(current: yesterday,
+                                           previousToday: yesterday,
+                                           window: window),
+                       cal.startOfDay(for: date(2026, 8, 17)))
+    }
+
+    /// Someone reading last Tuesday at 00:01 stays on last Tuesday.
+    func testSelectionLeavesADeliberateDayAloneAcrossMidnight() {
+        let tuesday = cal.startOfDay(for: date(2026, 8, 11))
+        let window = DayWindow.days(earliest: date(2026, 8, 1),
+                                   now: date(2026, 8, 17), calendar: cal)
+        XCTAssertEqual(DayWindow.selection(current: tuesday,
+                                           previousToday: cal.startOfDay(for: date(2026, 8, 16)),
+                                           window: window),
+                       tuesday)
+    }
+
+    /// A day that has aged out of the fourteen comes forward to today rather
+    /// than leaving the pager pointed at a page that no longer exists.
+    func testSelectionRecoversWhenTheDayFallsOffTheBack() {
+        let window = DayWindow.days(earliest: date(2026, 1, 1),
+                                   now: date(2026, 8, 17), calendar: cal)
+        XCTAssertEqual(DayWindow.selection(current: cal.startOfDay(for: date(2026, 7, 1)),
+                                           previousToday: cal.startOfDay(for: date(2026, 8, 16)),
+                                           window: window),
+                       window.last)
+    }
+
     // MARK: - DayPhrase.when
 
     func testWhenNamesTheNearDaysRelatively() {

@@ -31,6 +31,27 @@ enum DayWindow {
     /// How far back the gesture goes.
     static let span = 14
 
+    /// Which day should be on screen after the window is rebuilt.
+    ///
+    /// The subtle case is midnight, and it is why `previousToday` has to be
+    /// passed in. A user standing on today and a user who swiped to that same
+    /// date are indistinguishable by the date alone, and after midnight the day
+    /// they were on is still inside the window (it is yesterday now), so
+    /// "is it still in the window?" never fires and both would be left on a
+    /// past page. Only the first should move forward.
+    ///
+    /// - Parameters:
+    ///   - current: the day on screen, nil before anything has been selected.
+    ///   - previousToday: what "today" was when the window was last built.
+    ///   - window: the new window, oldest first.
+    static func selection(current: Date?, previousToday: Date?, window: [Date]) -> Date? {
+        guard let today = window.last else { return nil }
+        guard let current else { return today }              // nothing chosen yet
+        if current == previousToday { return today }         // was standing on today
+        if !window.contains(current) { return today }        // fell off the back
+        return current                                      // deliberately elsewhere
+    }
+
     /// The swipeable days, **oldest first, today last** (the pager's natural
     /// left-to-right order, so the trailing anchor lands on today).
     ///
