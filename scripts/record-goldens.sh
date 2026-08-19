@@ -19,11 +19,11 @@ udid=${SIMULATOR_UDID:-$(xcrun simctl list devices available --json |
 echo "record-goldens: simulator $udid"
 
 TEST_RUNNER_RECORD_GOLDENS=1 xcodebuild \
-	-project AttentionMirror.xcodeproj \
-	-scheme AttentionMirror \
+	-project ImpulseMirror.xcodeproj \
+	-scheme ImpulseMirror \
 	-destination "id=$udid" \
 	CODE_SIGNING_ALLOWED=NO \
-	-only-testing:AttentionMirrorTests/DocumentGoldenTests \
+	-only-testing:ImpulseMirrorTests/DocumentGoldenTests \
 	test
 
 echo ""

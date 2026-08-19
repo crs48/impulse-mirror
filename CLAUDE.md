@@ -1,5 +1,20 @@
 # CLAUDE.md
 
+## The name (0074) — read before grepping for the old one
+
+The app is **Impulse Mirror** (`com.impulsemirror.app`, App Group
+`group.com.impulsemirror`, scheme `impulsemirror://`, site
+`impulsemirror.com`). It was **Attention Mirror** (`app.attentionmirror.app`)
+until August 2026. Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
+prompts `review-prompt-v1…v10.txt`, and commit history say the old name
+because that was its name when they were written — do not "fix" them. The
+only live places the old string may legitimately appear: Ananta's
+per-developer ids in `Signing.local.xcconfig.example` (`com.attentionmirror.app`,
+`group.com.attentionmirror.app` — registered under her team, not ours to
+rename) and the Railway-generated desk/corpus hostnames
+(`attention-mirror-*.up.railway.app`), which are service names that survive
+a service rename and move only when custom domains are attached (0074).
+
 ## Data model: Reach only (0045, slimmed by 0054) — read before touching reach or reflection data
 
 The `Attempt` + `JournalEntry` models are gone (July 2026, doc 0045), and so is
@@ -55,14 +70,14 @@ in a shipping build. They are NOT dead code, and the no-remnants policy does
 NOT apply to them. Do not delete them in a tidy-up pass.
 
 - **Web / Safari interception, on BOTH platforms.** `project.yml` no longer
-  embeds `AttentionMirrorShare`, `AttentionMirrorWebExt`, or the Mac's
-  `AttentionMirrorWebExtMac` (the edges are commented out, not removed), the
+  embeds `ImpulseMirrorShare`, `ImpulseMirrorWebExt`, or the Mac's
+  `ImpulseMirrorWebExtMac` (the edges are commented out, not removed), the
   Sites and Safari-setup rows are gone from Settings, and `DeepLinkRouter` no
   longer handles `?webTarget=`. The Mac edge is not optional: that target
-  compiles all of `AttentionMirror/`, so it inherits the router and Settings
+  compiles all of `ImpulseMirror/`, so it inherits the router and Settings
   changes, and embedding its extension anyway shipped an interstitial whose
   Reflect button opened the app and did nothing. Everything else stays:
-  `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
+  `ImpulseMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
   particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every
   version before it) — removing it needs a new `VersionedSchema` plus a
@@ -74,8 +89,8 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
   the edges and the extension hands off deep links the app silently drops;
   `WebContractTests` will not catch that, because it pins the JS side only.
-  0068 added a **sixth** edit to that list: the `AttentionMirrorShare/**` and
-  `AttentionMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
+  0068 added a **sixth** edit to that list: the `ImpulseMirrorShare/**` and
+  `ImpulseMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
   the edges are commented out nothing compiles either target and a commit to
   one spun a twelve-minute macOS job that could not observe it.
 - **The research corpus.** Parked at the **sender**:
@@ -96,11 +111,11 @@ Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
 Journal section is gone from Settings, and `JournalsListView` takes an optional
 `Target` — a mirror shows only its own entries and is the only door.
 
-Build coverage caveat (0066): CI builds only the `AttentionMirror` and
-`AttentionMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
+Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
+`ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
 since 0068 (`test` and `build-mac`). So no CI job compiles the Release
 configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
-compiles `AttentionMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
+compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
 
@@ -189,11 +204,12 @@ asserts the structural ones on every run:
   the deployed CloudKit schema; a field that ever reaches production
   unencrypted can never be flipped afterwards.
 - **The container ID, when it is finally created, is
-  `iCloud.app.attentionmirror`** — decided in 0065 so `scripts/gen.sh` and
+  `iCloud.com.impulsemirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
+  renamed with the app in 0074) so `scripts/gen.sh` and
   the entitlement templates have one source of truth. Do not create it, and
   do not add the entitlement, before the sync milestone: an unused
   entitlement is App Review bait (see the HealthKit note in
-  `AttentionMirror.entitlements.template`), and a CloudKit production schema
+  `ImpulseMirror.entitlements.template`), and a CloudKit production schema
   is append-only forever.
 - **Post-sync, the migration ceiling drops**: only lightweight stages remain
   possible, and CloudKit's deployed schema allows no deletes, renames, or

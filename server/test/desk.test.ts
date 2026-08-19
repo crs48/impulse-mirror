@@ -27,9 +27,9 @@ const env: Env = {
   DATABASE_URL: "postgres://x/y",
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
   APPLE_ENVIRONMENT: "Sandbox",
-  BUNDLE_ID: "app.attentionmirror.app",
-  PRODUCT_IDS: ["app.attentionmirror.app.pro.monthly",
-                "app.attentionmirror.app.pro.yearly"],
+  BUNDLE_ID: "com.impulsemirror.app",
+  PRODUCT_IDS: ["com.impulsemirror.app.pro.monthly",
+                "com.impulsemirror.app.pro.yearly"],
   REVIEW_MODEL: "google/gemini-3.1-flash-lite",
   REVIEW_MODEL_FALLBACKS: ["google/gemini-3.1-flash"],
   PROMPT_VERSION: "v5",
@@ -140,7 +140,7 @@ function makeFakes(
     // Never called by the desk logic — it is the boot-time management-key check
     // — but present so `satisfies` keeps meaning something.
     probe: vi.fn(async () => ({ ok: true, status: 200 })),
-    workspaces: vi.fn(async () => [{ id: "ws-1", name: "attention-mirror" }]),
+    workspaces: vi.fn(async () => [{ id: "ws-1", name: "impulse-mirror" }]),
   } satisfies Deps["openrouter"];
 
   return { ledger, openrouter, audits, deleted, rows, receipts, receiptDates };
@@ -246,7 +246,7 @@ describe("issueKey", () => {
     const yearly = txn({ productId: env.PRODUCT_IDS[1] });
     const res = await issueKey(deps(f, async () => yearly), "jws");
     expect(res.ok).toBe(true);
-    expect(f.rows.get("otx-1")?.productId).toBe("app.attentionmirror.app.pro.yearly");
+    expect(f.rows.get("otx-1")?.productId).toBe("com.impulsemirror.app.pro.yearly");
     expect(f.audits).toContainEqual({ kind: "issued", id: "otx-1" });
   });
 

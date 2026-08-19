@@ -36,7 +36,7 @@ code, and that policy is exactly what protects a credential sitting in
 rail refuses to run and says why. The build has the strict policy the bench has
 always had, and it is what you use the moment real money is involved.
 
-Either way the page reads `AttentionMirror/Review/Prompts/*.txt` and
+Either way the page reads `ImpulseMirror/Review/Prompts/*.txt` and
 `Fixtures/*.json` **off disk, live**, through `server/plugin.ts`. Editing a
 prompt in your editor and hitting reload is the whole iteration loop, and no
 prompt text is ever duplicated into `lab/`.
@@ -93,7 +93,7 @@ digest re-derived from its own reach log, and the `zdr`/`data_collection` pair
 on the outgoing body. A fifth lives in `test/schemas.test.ts`: the decoded-review
 golden, so a change to what the app *accepts back* fails here too.
 
-The goldens are written by `AttentionMirrorTests/DocumentGoldenTests`:
+The goldens are written by `ImpulseMirrorTests/DocumentGoldenTests`:
 
 ```bash
 scripts/record-goldens.sh
@@ -134,7 +134,7 @@ Three ways in:
   the preceding week counted as the prior; or a fixture JSON pasted straight in.
 
 **Download fixture JSON** writes the week in exactly the fixture shape. Drop it
-in `AttentionMirror/Review/Fixtures/`, list it in `DigestFixtures.families`, and
+in `ImpulseMirror/Review/Fixtures/`, list it in `DigestFixtures.families`, and
 `ReviewTests.testFixturesAreInternallyConsistent` will check it like any other.
 (Two more follow: `testAllFixturesLoad` asserts the count, and `lab/goldens/`
 needs a re-record — conformance reads the fixtures directory, so a fixture with

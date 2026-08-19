@@ -96,7 +96,7 @@ function CardFace({
       ) : null}
 
       <div className="mt-auto text-[9px] uppercase tracking-[0.1em] opacity-60">
-        Attention Mirror · {digest.weekEnding}
+        Impulse Mirror · {digest.weekEnding}
       </div>
     </div>
   );

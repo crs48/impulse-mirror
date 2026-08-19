@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Template (0036). scripts/gen.sh renders ImpulseMirrorMac.entitlements from
+     this, substituting __APP_GROUP_ID__ with the developer's APP_GROUP_ID. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Mac App Store requires the sandbox; the whole 0034 design (NSWorkspace
+	     observation + non-activating panel) was chosen to work inside it. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- 0033/0034 — shared rules/visits store with the Safari web extension. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>__APP_GROUP_ID__</string>
+	</array>
+	<!-- 0034 Phase 3 — the localhost WebSocket bridge the Chromium extension
+	     pairs with (127.0.0.1 only; token-gated). -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- Audio journaling (0012) on the Mac. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

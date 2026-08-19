@@ -10,7 +10,7 @@ legal advice — review with a professional before relying on it._
 
 ## The basics
 
-Attention Mirror is provided **as is**, without warranty of any kind. By using
+Impulse Mirror is provided **as is**, without warranty of any kind. By using
 it, you agree to these terms. If you don't agree, please don't use the app.
 
 ## What you can expect
@@ -21,10 +21,10 @@ block apps or guarantee any change in your behavior.
 
 ## The subscription
 
-Most of Attention Mirror is free: tracking, reflecting, your mirrors, and your
+Most of Impulse Mirror is free: tracking, reflecting, your mirrors, and your
 journal run entirely on your device and always will. The one paid feature is
 the **weekly review** — a short piece of writing about your week, produced by
-an AI model that costs money to run. That is what **Attention Mirror Pro**
+an AI model that costs money to run. That is what **Impulse Mirror Pro**
 pays for.
 
 - **What it is.** An optional auto-renewable subscription, offered monthly
@@ -87,6 +87,6 @@ before they take effect.
 
 ## Contact
 
-Email [hello@attentionmirror.app](mailto:hello@attentionmirror.app), or open
+Email [hello@impulsemirror.com](mailto:hello@impulsemirror.com), or open
 an issue at
-[github.com/crs48/attention-mirror](https://github.com/crs48/attention-mirror).
+[github.com/crs48/impulse-mirror](https://github.com/crs48/impulse-mirror).

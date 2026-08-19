@@ -159,8 +159,8 @@ harness_start_desk() {
 		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
 		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
 		APPLE_ENVIRONMENT="$apple_env" \
-		BUNDLE_ID=app.attentionmirror.app \
-		PRODUCT_ID=app.attentionmirror.app.pro.monthly \
+		BUNDLE_ID=com.impulsemirror.app \
+		PRODUCT_ID=com.impulsemirror.app.pro.monthly \
 		REVIEW_MODEL=fake/model \
 		INTERNAL_TOKEN=verify-internal \
 		npx tsx src/index.ts >>"$LOGS/desk.log" 2>&1) &
@@ -195,24 +195,24 @@ harness_start_desk() {
 #
 # Prints the first input newer than the generated project, or nothing.
 harness_project_staleness() {
-	local proj="AttentionMirror.xcodeproj/project.pbxproj" input
-	[ -f "$proj" ] || { echo "AttentionMirror.xcodeproj"; return 0; }
+	local proj="ImpulseMirror.xcodeproj/project.pbxproj" input
+	[ -f "$proj" ] || { echo "ImpulseMirror.xcodeproj"; return 0; }
 	for input in project.yml Signing.xcconfig Signing.local.xcconfig; do
 		if [ -f "$input" ] && [ "$input" -nt "$proj" ]; then echo "$input"; return 0; fi
 	done
-	find AttentionMirror AttentionMirrorTests AttentionMirrorMac \
+	find ImpulseMirror ImpulseMirrorTests ImpulseMirrorMac \
 		-type d -newer "$proj" 2>/dev/null | head -1
 }
 
 harness_ensure_project() {
-	if [ -d AttentionMirror.xcodeproj ]; then
+	if [ -d ImpulseMirror.xcodeproj ]; then
 		local stale
 		stale="$(harness_project_staleness)"
 		[ -z "$stale" ] && return 0
 		echo "▸ the generated project is older than $stale — regenerating"
 	fi
 	command -v xcodegen >/dev/null \
-		|| fail "AttentionMirror.xcodeproj is missing or stale and xcodegen is not installed — brew install xcodegen"
+		|| fail "ImpulseMirror.xcodeproj is missing or stale and xcodegen is not installed — brew install xcodegen"
 	echo "▸ generating the Xcode project (scripts/gen.sh)"
 	./scripts/gen.sh >"$LOGS/gen.log" 2>&1 \
 		|| fail "project generation failed — see $LOGS/gen.log"
