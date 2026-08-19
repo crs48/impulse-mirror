@@ -608,30 +608,30 @@ host that does not exist — replace with the custom domains).
 
 ### The branch
 
-- [ ] `git mv` the five directories, the test plan, `AttentionMirrorApp.swift`, the two entitlement templates, the four root image/icon files.
-- [ ] `project.yml`: `name`, `bundleIdPrefix`, target names, paths, display names ×5, usage strings ×5, URL types ×2, BG task ids, `storeKitConfiguration`, `testPlans`, comments that name targets.
-- [ ] `Signing.xcconfig`: `BUNDLE_ID_BASE`, `APP_GROUP_ID`, comments. `Signing.local.xcconfig.example` and README: comments only — Ananta's values stay.
-- [ ] `.gitignore`, `scripts/gen.sh` comments/paths, `.githooks/pre-commit` regex + scheme, `AttentionMirror.xctestplan` contents.
-- [ ] CI: `app-ci.yml`, `clean-build.yml`, `review-canary.yml`, `weekly-review-e2e.yml` path filters, `-scheme`, `-project`, `-only-testing:` names; `deploy-site.yml` comment.
-- [ ] Swift literals: `AppGroup.swift`, `Log.swift`, `BackgroundReviewTask.swift`, `KeychainItem.swift`, `Entitlement.swift`, `MacExtensionMessenger.swift`, `Legal.swift`, `SettingsView.swift` mailto, `OpenRouterClient.swift` `X-Title`/referer, `ProvisionedKey.swift` + `ResearchContribution.swift` hosts → custom domains, `ReflectionsExport.swift` + `BugReport.swift` filenames.
-- [ ] `AttentionMirrorMac/Info.plist` (committed): URL name, display name.
-- [ ] 36 × `@testable import ImpulseMirror`; `FailureLogTests.swift:173`, `WebContractTests.swift:53` expectations.
-- [ ] UI copy: `QuickReflectionView`, `SettingsView` ×2, `SubscriptionSettings`, `PaywallView`, `ReflectBeforeOpeningIntent` summaries, `SafariSetupView`, `BugReport`, `InterceptionPause`, `TargetsListView`, `TrackedSitesView`, `PauseOptionsSheet`, `MacApp`, `ReflectionPanel`, `MacAppPicker`, `MirrorMark` comment, `PrivacyInfo.xcprivacy` comment.
-- [ ] Web extension: `manifest.json` name/default_title, `content.js` scheme + button + overlay element name, `background.js`, `popup.js`; `scripts/webext-build/build.mjs` zip name.
-- [ ] Prompt: add `review-prompt-v11.txt` (v10 with the name swapped), `ReviewPrompt.current = 11`, add `review-prompt-v10.txt` to both `EXCLUDED_SOURCE_FILE_NAMES` lists in `project.yml`, re-record `lab/goldens/request-body.json`; `lab/src/App.tsx:53` and `Rail.tsx:210` prompt paths → `ImpulseMirror/Review/Prompts/`.
-- [ ] StoreKit: `Products.storekit` product ids + display names ("Impulse Mirror Pro"), `Testing/README.md`.
-- [ ] Server: `.env.example`, `README.md`, `src/index.ts` alert prefix, `package.json` name, `test/{apple-certs,desk,env}.test.ts` ids. Scripts: `lib/harness.sh`, `verify-paid-loop.sh`, `upload-dsyms.sh` `SENTRY_ORG` default (decide Sentry first), `check-schemes.py` docstring.
-- [ ] Lab: `package.json` name, `openrouter.ts` referer/title, `WrappedDeck.tsx`, `README.md`.
-- [ ] Site: `CNAME` → `impulsemirror.com`, `astro.config.mjs` site, `package.json`, `Hero`/`HowItWorks`/`BuiltInTheOpen`/`Faq`/`Base`/`Legal`, `privacy.md`, `terms.md` (name + email).
-- [ ] Docs: `README.md` (drop "Working title"), `CLAUDE.md` (iCloud container line, parked-feature target names, a note that docs ≤ 0073 say Attention Mirror), `LAUNCH_READINESS_RUNBOOK.md` (ids, URLs, Step 2/3/4), `WEEKLY_REVIEW_RUNBOOK.md` (BG task ids, subsystem), `REVIEW_LAB.md`, `RESEARCH_METHODOLOGY.md`, `Testing/README.md`, `server/README.md`, `.github/ISSUE_TEMPLATE/config.yml` links.
-- [ ] Revert the sweep's three false positives (Ananta's ids; `SchemaHistory.swift` era comments; Railway hostnames → custom domains).
-- [ ] `scripts/gen.sh`; build `ImpulseMirror` and `ImpulseMirrorMac`; run the unit tests and `ComponentSnapshotTests`.
+- [x] `git mv` the five directories, the test plan, `AttentionMirrorApp.swift`, the two entitlement templates, the four root image/icon files.
+- [x] `project.yml`: `name`, `bundleIdPrefix`, target names, paths, display names ×5, usage strings ×5, URL types ×2, BG task ids, `storeKitConfiguration`, `testPlans`, comments that name targets.
+- [x] `Signing.xcconfig`: `BUNDLE_ID_BASE`, `APP_GROUP_ID`, comments. `Signing.local.xcconfig.example` and README: comments only — Ananta's values stay.
+- [x] `.gitignore`, `scripts/gen.sh` comments/paths, `.githooks/pre-commit` regex + scheme, `AttentionMirror.xctestplan` contents.
+- [x] CI: `app-ci.yml`, `clean-build.yml`, `review-canary.yml`, `weekly-review-e2e.yml` path filters, `-scheme`, `-project`, `-only-testing:` names; `deploy-site.yml` comment.
+- [x] Swift literals: `AppGroup.swift`, `Log.swift`, `BackgroundReviewTask.swift`, `KeychainItem.swift`, `Entitlement.swift`, `MacExtensionMessenger.swift`, `Legal.swift`, `SettingsView.swift` mailto, `OpenRouterClient.swift` `X-Title`/referer, `ReflectionsExport.swift` + `BugReport.swift` filenames. (`ProvisionedKey.swift` + `ResearchContribution.swift` keep the Railway-generated hosts until the custom domains exist — see cutover day; switching them first would point every Debug build and the review canary at a host that does not resolve.)
+- [x] `AttentionMirrorMac/Info.plist` (committed): URL name, display name.
+- [x] 36 × `@testable import ImpulseMirror`; `FailureLogTests.swift:173`, `WebContractTests.swift:53` expectations.
+- [x] UI copy: `QuickReflectionView`, `SettingsView` ×2, `SubscriptionSettings`, `PaywallView`, `ReflectBeforeOpeningIntent` summaries, `SafariSetupView`, `BugReport`, `InterceptionPause`, `TargetsListView`, `TrackedSitesView`, `PauseOptionsSheet`, `MacApp`, `ReflectionPanel`, `MacAppPicker`, `MirrorMark` comment, `PrivacyInfo.xcprivacy` comment.
+- [x] Web extension: `manifest.json` name/default_title, `content.js` scheme + button + overlay element name, `background.js`, `popup.js`; `scripts/webext-build/build.mjs` zip name.
+- [x] Prompt: add `review-prompt-v11.txt` (v10 with the name swapped), `ReviewPrompt.current = 11`, add `review-prompt-v10.txt` to both `EXCLUDED_SOURCE_FILE_NAMES` lists in `project.yml`, re-record `lab/goldens/request-body.json`; `lab/src/App.tsx:53` and `Rail.tsx:210` prompt paths → `ImpulseMirror/Review/Prompts/`.
+- [x] StoreKit: `Products.storekit` product ids + display names ("Impulse Mirror Pro"), `Testing/README.md`.
+- [x] Server: `.env.example`, `README.md`, `src/index.ts` alert prefix, `package.json` name, `test/{apple-certs,desk,env}.test.ts` ids. Scripts: `lib/harness.sh`, `verify-paid-loop.sh`, `upload-dsyms.sh` `SENTRY_ORG` default (decide Sentry first), `check-schemes.py` docstring.
+- [x] Lab: `package.json` name, `openrouter.ts` referer/title, `WrappedDeck.tsx`, `README.md`.
+- [x] Site: `CNAME` → `impulsemirror.com`, `astro.config.mjs` site, `package.json`, `Hero`/`HowItWorks`/`BuiltInTheOpen`/`Faq`/`Base`/`Legal`, `privacy.md`, `terms.md` (name + email).
+- [x] Docs: `README.md` (drop "Working title"), `CLAUDE.md` (iCloud container line, parked-feature target names, a note that docs ≤ 0073 say Attention Mirror), `LAUNCH_READINESS_RUNBOOK.md` (ids, URLs, Step 2/3/4), `WEEKLY_REVIEW_RUNBOOK.md` (BG task ids, subsystem), `REVIEW_LAB.md`, `RESEARCH_METHODOLOGY.md`, `Testing/README.md`, `server/README.md`, `.github/ISSUE_TEMPLATE/config.yml` links.
+- [x] Revert the sweep's false positives (Ananta's ids; Railway hostnames back to `attention-mirror-*.up.railway.app`; the Sentry org slug default in `upload-dsyms.sh`, an external id that moves only when the org is renamed). `SchemaHistory.swift` turned out to carry no name at all.
+- [x] `scripts/gen.sh`; build `ImpulseMirror` and `ImpulseMirrorMac`; run the unit tests and `ComponentSnapshotTests`.
 - [ ] Update memory `chris-signing-identity` (prefix `com.impulsemirror`).
 
 ### Cutover day (accounts, write)
 
 - [ ] DNS: `impulsemirror.com` apex A/AAAA → GitHub Pages, `www` CNAME; `desk`, `corpus` CNAMEs → Railway.
-- [ ] Railway: attach `desk.impulsemirror.com` and `corpus.impulsemirror.com`; set `BUNDLE_ID=com.impulsemirror.app`, `PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly`, `APP_APPLE_ID=<new>`; redeploy; boot log clean. Rename project/services cosmetically.
+- [ ] Railway: attach `desk.impulsemirror.com` and `corpus.impulsemirror.com`, then point `ProvisionedKey.swift` / `ResearchContribution.swift` (and the runbook's Step 4 webhook URL) at them in a follow-up commit; set `BUNDLE_ID=com.impulsemirror.app`, `PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly`, `APP_APPLE_ID=<new>`; redeploy; boot log clean. Rename project/services cosmetically.
 - [ ] Merge the PR. Rename GitHub repo → `impulse-mirror`; Settings → Pages → custom domain `impulsemirror.com`, Enforce HTTPS; repo Variable `PUBLIC_PLAUSIBLE_DOMAIN=impulsemirror.com`; Plausible site added.
 - [ ] Registrar: forward `attentionmirror.app` → `https://impulsemirror.com` (keep the registration).
 - [ ] Sentry/TelemetryDeck/OpenRouter: rename or re-create per the decision; update `Signing.local.xcconfig` DSN if the project changed.
@@ -641,16 +641,16 @@ host that does not exist — replace with the custom domains).
 
 ## Validation Checklist
 
-- [ ] `git grep -n -i 'attention.\?mirror' -- . ':!docs/explorations' ':!*/Prompts/review-prompt-v[1-9].txt' ':!*/Prompts/review-prompt-v10.txt' ':!lab/goldens'` returns only Ananta's two ids, `SchemaHistory.swift` era comments, and `NAME_IDEAS.md`.
-- [ ] `scripts/gen.sh` prints `BUNDLE_ID_BASE = com.impulsemirror.app` / `APP_GROUP_ID = group.com.impulsemirror`; rendered entitlements contain the new group; both schemes build Debug; `xcodebuild test` green including `WebContractTests`, `FailureLogTests`, `ComponentSnapshotTests` (no re-record needed — if any PNG diffs, find out why before re-recording).
-- [ ] `scripts/verify-paid-loop.sh` green with the new bundle/product ids; `server` vitest green.
+- [x] `git grep -n -i 'attention.\?mirror' -- . ':!docs/explorations' ':!*/Prompts/review-prompt-v[1-9].txt' ':!*/Prompts/review-prompt-v10.txt' ':!lab/goldens'` returns only Ananta's two ids, the Railway hostnames, the Sentry org slug, the local Postgres DB name `attention_mirror`, `NAME_IDEAS.md`, and the passages in `CLAUDE.md`/README/runbook/ReviewPrompt that *describe* the old name.
+- [x] `scripts/gen.sh` prints `BUNDLE_ID_BASE = com.impulsemirror.app` / `APP_GROUP_ID = group.com.impulsemirror`; rendered entitlements contain the new group; both schemes build Debug; `xcodebuild test` green including `WebContractTests`, `FailureLogTests`, `ComponentSnapshotTests` (no re-record needed — if any PNG diffs, find out why before re-recording).
+- [x] `scripts/verify-paid-loop.sh` green with the new bundle/product ids; `server` vitest green.
 - [ ] On device: `log stream --predicate 'subsystem BEGINSWITH "com.impulsemirror"'` shows the app; Settings → Developer shows the build stamp; the weekly BG task schedules without `notPermitted` (`WEEKLY_REVIEW_RUNBOOK.md` lldb recipe with the new id).
 - [ ] Shortcuts automation editor shows "Reflect in Impulse Mirror before opening …"; an intercept fires end to end on iPhone and Mac.
 - [ ] Settings → Subscription paywall loads both products from the local `.storekit`; `SubscriptionSettings` reads "Impulse Mirror Pro — …".
 - [ ] `https://impulsemirror.com`, `/terms`, `/privacy` serve over HTTPS with the new name and email; `https://attentionmirror.app` 301s; `mailto:hello@impulsemirror.com` lands somewhere.
 - [ ] `curl https://desk.impulsemirror.com/healthz` and `corpus.…/healthz` 200; desk boot log shows the new `BUNDLE_ID`; a Debug-build pilot-key mint succeeds against the custom domain.
 - [ ] CI: `app-ci.yml` test + build-mac jobs green on the self-hosted runner under the renamed repo; `clean-build.yml` dispatched once by hand and green; `deploy-site.yml` published to the new domain.
-- [ ] Lab e2e `prompts and fixtures come from the repo, live` passes reading v11; golden `request-body.json` diff is the one sentence.
+- [x] Lab e2e `prompts and fixtures come from the repo, live` passes reading v11; golden `request-body.json` diff is the one sentence.
 - [ ] TestFlight processes the first `com.impulsemirror.app` build without ITMS errors; ASC record shows the new bundle ID; old record deleted.
 
 ## References

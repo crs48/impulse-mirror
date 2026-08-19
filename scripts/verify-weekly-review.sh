@@ -60,7 +60,7 @@ harness_ensure_project
 harness_start_simulator
 
 echo "▸ building the app"
-xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
 	CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build >"$LOGS/build.log" 2>&1 \
 	|| fail "the app did not build — see $LOGS/build.log"
@@ -69,7 +69,7 @@ xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
 # run_app below.
 harness_await_simulator
 
-APP="$(find "$DERIVED/Build/Products" -name "AttentionMirror.app" -maxdepth 3 | head -1)"
+APP="$(find "$DERIVED/Build/Products" -name "ImpulseMirror.app" -maxdepth 3 | head -1)"
 [ -n "$APP" ] || fail "no built .app found"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 

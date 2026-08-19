@@ -2,7 +2,7 @@
 
 A URL scheme is a claim about someone else's app, and it decays without telling
 us: the app ships an update, renames its scheme, and every "Open <app>" tap in
-Attention Mirror silently does nothing. `openURL` reports the failure and
+Impulse Mirror silently does nothing. `openURL` reports the failure and
 `FailureCode.targetOpenFailed` records it, but that only surfaces drift *after*
 a user has hit it. This is how you find it first.
 
@@ -61,7 +61,7 @@ import re
 import sys
 from pathlib import Path
 
-REGISTRY = Path(__file__).resolve().parent.parent / "AttentionMirror/Core/SchemeRegistry.swift"
+REGISTRY = Path(__file__).resolve().parent.parent / "ImpulseMirror/Core/SchemeRegistry.swift"
 
 ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '

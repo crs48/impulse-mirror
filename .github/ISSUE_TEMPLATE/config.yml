@@ -5,11 +5,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: Feature idea or design question
-    url: https://github.com/crs48/attention-mirror/tree/main/docs/explorations
+    url: https://github.com/crs48/impulse-mirror/tree/main/docs/explorations
     about: >-
       Ideas live as numbered exploration docs, not issues. Read a few to see the
       shape, then open a discussion or a PR adding one.
   - name: Privacy question
-    url: https://github.com/crs48/attention-mirror/blob/main/site/src/pages/privacy.md
+    url: https://github.com/crs48/impulse-mirror/blob/main/site/src/pages/privacy.md
     about: >-
       What the app sends, what it never sends, and how to turn each stream off.

@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 // app links here from the paywall and Settings (`Legal.swift`), so this value
 // and that file are the two places the domain lives.
 export default defineConfig({
-  site: 'https://attentionmirror.app',
+  site: 'https://impulsemirror.com',
   integrations: [react()],
   vite: { plugins: [tailwindcss()] },
 });

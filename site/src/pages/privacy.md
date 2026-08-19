@@ -9,7 +9,7 @@ _Last updated: August 11, 2026. This is a plain-language summary, not legal advi
 
 ## What you write, and where it goes
 
-Attention Mirror stores everything you log — the apps you reflect on, the reasons
+Impulse Mirror stores everything you log — the apps you reflect on, the reasons
 you give in your own words, and your journal entries — **only on
 your device**. There is no account. **We never receive what you reflect on**: not
 your typed or spoken reasons, not your journal transcripts. Your reflections stay
@@ -154,7 +154,7 @@ channel of your own choosing.
 
 ## Permissions
 
-Attention Mirror uses Apple's Shortcuts and App Intents to show a reflection when
+Impulse Mirror uses Apple's Shortcuts and App Intents to show a reflection when
 you open an app, and can deep-link you back to that app. It does not read your
 messages, contacts, location, or browsing history.
 
@@ -174,6 +174,6 @@ be clearly disclosed — and, where it touches anything sensitive, **opt-in**.
 
 ## Contact
 
-Email [hello@attentionmirror.app](mailto:hello@attentionmirror.app), or open
+Email [hello@impulsemirror.com](mailto:hello@impulsemirror.com), or open
 an issue at
-[github.com/crs48/attention-mirror](https://github.com/crs48/attention-mirror).
+[github.com/crs48/impulse-mirror](https://github.com/crs48/impulse-mirror).

@@ -136,7 +136,7 @@ function StudioBody({ dataset, onClose }: { dataset: Dataset; onClose: () => voi
           downloadText(`${slug(draft.name || draft.weekEnding)}.json`,
             JSON.stringify(digest, null, 2));
           setStatus(
-            "downloaded in fixture shape. Drop it in AttentionMirror/Review/Fixtures/, "
+            "downloaded in fixture shape. Drop it in ImpulseMirror/Review/Fixtures/, "
             + "list it in DigestFixtures.families, and re-record the goldens.");
         }}>Download fixture JSON</Button>
         <Button variant="ghost" onClick={() => {

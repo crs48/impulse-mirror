@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     # Privacy-preserving telemetry (0015). OPTIONAL one-time setup: repo
     # Settings → Secrets and variables → Actions → Variables, add
-    #   PUBLIC_PLAUSIBLE_DOMAIN  (e.g. attentionmirror.app)
+    #   PUBLIC_PLAUSIBLE_DOMAIN  (e.g. impulsemirror.com)
     #   PUBLIC_SENTRY_DSN        (an EU-region de.sentry.io DSN)
     # If unset, both are empty and the site builds with no analytics/error
     # tracking — completely clean. Neither is secret (a DSN ships in client JS;

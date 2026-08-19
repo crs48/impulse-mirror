@@ -34,10 +34,10 @@ test("the built page loads under its own CSP", async ({ page }) => {
 
 test("prompts and fixtures come from the repo, live", async ({ page }) => {
   await boot(page);
-  // v10 is the app's current prompt; the page read it off disk, not a copy.
-  await expect(page.getByLabel("Prompt version")).toHaveValue("v10");
+  // v11 is the app's current prompt; the page read it off disk, not a copy.
+  await expect(page.getByLabel("Prompt version")).toHaveValue("v11");
   await expect(page.getByLabel("System prompt"))
-    .toContainText("You write the weekly review for Attention Mirror");
+    .toContainText("You write the weekly review for Impulse Mirror");
   await expect(page.getByRole("button", { name: "freeform-week" })).toBeVisible();
 });
 

@@ -3,7 +3,7 @@ import { Accordion } from "@base-ui-components/react/accordion";
 const items = [
   {
     q: "Does it block my apps?",
-    a: "No. Attention Mirror never blocks and never adds a timer. It asks why you're opening an app, then lets you continue immediately — or back out, if you'd rather.",
+    a: "No. Impulse Mirror never blocks and never adds a timer. It asks why you're opening an app, then lets you continue immediately — or back out, if you'd rather.",
   },
   {
     q: "Where does my data go?",
@@ -15,7 +15,7 @@ const items = [
   },
   {
     q: "How does it pop up before I open an app?",
-    a: "You create a one-time Shortcuts automation (\"when Instagram opens, run Attention Mirror\"). The app walks you through it during onboarding. Apple has no way to do this automatically — but it only takes about a minute per app.",
+    a: "You create a one-time Shortcuts automation (\"when Instagram opens, run Impulse Mirror\"). The app walks you through it during onboarding. Apple has no way to do this automatically — but it only takes about a minute per app.",
   },
   {
     q: "Is it trying to make me use my phone less?",

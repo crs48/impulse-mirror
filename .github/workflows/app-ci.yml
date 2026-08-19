@@ -21,7 +21,7 @@ name: App CI
 # not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
 # would run a 20-minute macOS job on every docs commit.
 #
-# `AttentionMirrorShare/**` and `AttentionMirrorWebExt/**` are deliberately NOT
+# `ImpulseMirrorShare/**` and `ImpulseMirrorWebExt/**` are deliberately NOT
 # here (0068). Web interception is parked (0066): project.yml embeds neither
 # target, so nothing in this workflow — or any other — compiles them, and a
 # commit to either used to spin a twelve-minute macOS job that could not
@@ -31,20 +31,20 @@ on:
   push:
     branches: [main]
     paths:
-      - "AttentionMirror/**"
-      - "AttentionMirrorMac/**"
+      - "ImpulseMirror/**"
+      - "ImpulseMirrorMac/**"
       - "HarnessWidget/**"
-      - "AttentionMirrorTests/**"
+      - "ImpulseMirrorTests/**"
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
   pull_request:
     paths:
-      - "AttentionMirror/**"
-      - "AttentionMirrorMac/**"
+      - "ImpulseMirror/**"
+      - "ImpulseMirrorMac/**"
       - "HarnessWidget/**"
-      - "AttentionMirrorTests/**"
+      - "ImpulseMirrorTests/**"
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
@@ -65,7 +65,7 @@ jobs:
   # lab/test/boundary.test.ts is what keeps it that way.
   #
   # It has to live in THIS workflow rather than its own: the thing being checked
-  # is that lab/ and AttentionMirror/Review/ still agree, and a change to either
+  # is that lab/ and ImpulseMirror/Review/ still agree, and a change to either
   # side alone is exactly when they stop agreeing. `lab/**` is in the path
   # filters above for the same reason — a lab-only push does spin the macOS job
   # too, which is a real cost knowingly accepted, because the goldens are the
@@ -145,7 +145,7 @@ jobs:
         run: ./scripts/gen.sh
 
       - name: Resolve packages
-        run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
+        run: xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror -resolvePackageDependencies
 
       - name: Pick a simulator
         id: sim
@@ -176,13 +176,13 @@ jobs:
       - name: Test (iOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
               echo "::error::iOS tests failed"; exit 1;
             }
 
-  # The Mac app shares ~all of AttentionMirror/ but compiles under a different
+  # The Mac app shares ~all of ImpulseMirror/ but compiles under a different
   # module name and platform, which has broken things the iOS build could not
   # see (0034) — and did again in 0066's review, where the Mac target's copy of
   # DeepLinkRouter was the thing that shipped broken. Build only; the test
@@ -213,7 +213,7 @@ jobs:
       - name: Build (macOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirrorMac \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify || {
               echo "::error::macOS build failed"; exit 1;
