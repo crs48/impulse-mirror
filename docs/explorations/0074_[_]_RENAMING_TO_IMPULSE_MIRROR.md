@@ -626,7 +626,7 @@ host that does not exist — replace with the custom domains).
 - [x] Docs: `README.md` (drop "Working title"), `CLAUDE.md` (iCloud container line, parked-feature target names, a note that docs ≤ 0073 say Attention Mirror), `LAUNCH_READINESS_RUNBOOK.md` (ids, URLs, Step 2/3/4), `WEEKLY_REVIEW_RUNBOOK.md` (BG task ids, subsystem), `REVIEW_LAB.md`, `RESEARCH_METHODOLOGY.md`, `Testing/README.md`, `server/README.md`, `.github/ISSUE_TEMPLATE/config.yml` links.
 - [x] Revert the sweep's false positives (Ananta's ids; Railway hostnames back to `attention-mirror-*.up.railway.app`; the Sentry org slug default in `upload-dsyms.sh`, an external id that moves only when the org is renamed). `SchemaHistory.swift` turned out to carry no name at all.
 - [x] `scripts/gen.sh`; build `ImpulseMirror` and `ImpulseMirrorMac`; run the unit tests and `ComponentSnapshotTests`.
-- [ ] Update memory `chris-signing-identity` (prefix `com.impulsemirror`).
+- [x] Update memory `chris-signing-identity` (prefix `com.impulsemirror`).
 
 ### Cutover day (accounts, write)
 
