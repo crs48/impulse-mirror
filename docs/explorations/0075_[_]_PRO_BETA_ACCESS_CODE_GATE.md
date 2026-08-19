@@ -564,7 +564,7 @@ PRO_BETA_CODE_HASH = 3f2a…e9
 - [ ] `ImpulseMirrorTests/ProBetaTests.swift`: correct code opens; wrong code does not and counts; blank hash never opens; backoff after five; entitlement makes `isActive` true while `isUnlocked` is false; `-proBetaLocked` flips the DEBUG default; Release default is locked (compile-time assert via `#if !DEBUG` test or a documented manual check).
 - [ ] `StoredValueTests`: pin `"proBeta.unlocked"` and `"ProBetaCodeHash"` as literals.
 - [ ] `WakeSourceTests` / `PipelineRobustnessTests`: a locked device's wake does not call the desk and records no failed week; an unlocked one behaves exactly as before.
-- [ ] `CLAUDE.md`: a short "Pro beta gate (0074)" paragraph — what is hidden, that entitlement overrides the lock, that DEBUG is unlocked, and the per-device-latch note under the sync rules.
+- [ ] `CLAUDE.md`: a short "Pro beta gate (0075)" paragraph — what is hidden, that entitlement overrides the lock, that DEBUG is unlocked, and the per-device-latch note under the sync rules.
 - [ ] `docs/LAUNCH_READINESS_RUNBOOK.md`: Notes-for-Review paragraph with the code; an offer-code step for the first production purchase; a "first production week" verification that reads the Developer section's build stamp and the desk's ledger.
 - [ ] Release notes to current testers: the app ships locked; here is the code.
 
