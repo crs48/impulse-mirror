@@ -7,13 +7,6 @@ import SwiftUI
 /// the only door to its own entries.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var ctx
-
-    // Drives the export share sheet, which lives in the Developer section
-    // (0066): users get no bulk export and privacy.md no longer promises one.
-    #if DEBUG
-    @State private var exportItem: ExportItem?
-    #endif
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
@@ -21,17 +14,6 @@ struct SettingsView: View {
     // One disarm prompt at a time (0054 review, pass 2 residuals): rapid
     // flipping otherwise queues a Face ID prompt per flip.
     @State private var disarmInFlight = false
-
-    #if DEBUG
-    // Read back what the "Stamp Git Branch (Debug)" build phase wrote. A build
-    // made outside a checkout (or with the phase missing) reads "unstamped".
-    private static var gitStamp: String {
-        let info = Bundle.main.infoDictionary
-        guard let branch = info?["GitBranch"] as? String else { return "unstamped" }
-        let hash = info?["GitHash"] as? String ?? "?"
-        return "\(branch) @ \(hash)"
-    }
-    #endif
 
     var body: some View {
         NavigationStack {
@@ -73,9 +55,10 @@ struct SettingsView: View {
                 // and that is the only way in.
 
                 // 0069 — plan, price, renewal date, and the verbs: manage,
-                // switch, restore, refund. The paywall's doc comment finally
-                // stops lying about Settings being a door.
-                SubscriptionSettingsSection()
+                // switch, restore, refund. 0075 put it behind the Pro beta
+                // gate: locked devices see a code-entry row here instead, and
+                // entitled ones always see the subscription, code or no code.
+                ProBetaSection()
 
                 // 0052 — the consent screen. Named to match privacy.md, which
                 // now points users here by name. 0054 — the flat app lock:
@@ -147,57 +130,11 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
-                #if DEBUG
-                Section("Developer") {
-                    // First in the group (2026-08-07): which code this install is
-                    // running is what this section gets asked most, and it is the
-                    // one row that is read rather than tapped. Branch + commit,
-                    // stamped into Info.plist by the "Stamp Git Branch" build phase.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Build")
-                        Text(Self.gitStamp)
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    // 0040 — the review quality lab: fixture digests through N
-                    // models, rated blind against the template floor.
-                    NavigationLink("Review Lab") { ModelLabView() }
-                    // 0053 — the end-to-end pilot run: desk key → real digest →
-                    // OpenRouter → the deck, with the writer name surfaced.
-                    NavigationLink("Pilot Desk") { PilotDeskView() }
-                    #if os(iOS)
-                    // 0072 — replay first-run onboarding on demand. The gate is
-                    // read once at launch, so this clears the flag AND asks the
-                    // root to re-present; the flag alone would only take effect
-                    // on the next cold start. Dismissing Settings first is not
-                    // cosmetic: the root swaps underneath this sheet, and
-                    // leaving it up would hide the flow it just started.
-                    Button("Replay Onboarding") {
-                        OnboardingProgress.shared.restart()
-                        dismiss()
-                        OnboardingPresenter.shared.present()
-                    }
-                    #endif
-                    // 0066 — a debugging tool, not a user feature: users get no
-                    // bulk export and privacy.md no longer offers one. It sits
-                    // here rather than under Privacy so the section it lives in
-                    // is the thing that gates it, and last in the group (2026-08-07)
-                    // because it is the only row that leaves the app. The flat app
-                    // lock still covers it (0054): the JSON holds every reflection
-                    // in full.
-                    Button {
-                        Task {
-                            if AppLock.shared.isActive,
-                               !(await BiometricLock.authenticate(reason: "Export your reflections")) {
-                                return
-                            }
-                            if let url = ReflectionsExport.write(ctx: ctx) { exportItem = ExportItem(url: url) }
-                        }
-                    } label: {
-                        Label("Export your reflections", systemImage: "square.and.arrow.up")
-                    }
-                }
-                #endif
+                // 0075 — the Developer section, Release-visible for the first
+                // time, keyed on the beta latch alone (paying does not hand
+                // anyone the developer tools). The DEBUG-only screens stay
+                // DEBUG-only inside it.
+                ProBetaDeveloperSection()
             }
             .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
             .navigationTitle("Settings")
@@ -205,22 +142,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            #if DEBUG
-            .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
-                ShareLink(item: item.url) {
-                    Label("Share impulse-mirror-export.json", systemImage: "doc.text")
-                }
-                .padding()
-                .compatDetents([.medium])
-            }
-            #endif
         }
     }
 }
-
-#if DEBUG
-private struct ExportItem: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-#endif

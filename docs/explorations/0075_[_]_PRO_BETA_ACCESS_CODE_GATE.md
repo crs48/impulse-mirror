@@ -552,18 +552,18 @@ PRO_BETA_CODE_HASH = 3f2a…e9
 
 ## Implementation Checklist
 
-- [ ] `ImpulseMirror/Core/ProBeta.swift`: latch, `hash`, `unlock(code:against:now:)`, `lock()`, try counter with 60 s backoff, DEBUG default + `-proBetaLocked`, `isActive` ORs entitlement.
-- [ ] `Signing.xcconfig`: `PRO_BETA_CODE_HASH =` (blank, committed); `project.yml`: `ProBetaCodeHash: $(PRO_BETA_CODE_HASH)` in both the iOS and Mac Info.plist blocks; a comment with the `shasum` one-liner.
+- [x] `ImpulseMirror/Core/ProBeta.swift`: latch, `hash`, `unlock(code:against:now:)`, `lock()`, try counter with 60 s backoff, DEBUG default + `-proBetaLocked`, `isActive` ORs entitlement.
+- [x] `Signing.xcconfig`: `PRO_BETA_CODE_HASH =` (blank, committed); `project.yml`: `ProBetaCodeHash: $(PRO_BETA_CODE_HASH)` in both the iOS and Mac Info.plist blocks; a comment with the `shasum` one-liner.
 - [ ] `Signing.local.xcconfig` on the dev Mac: real hash. Note in `docs/LAUNCH_READINESS_RUNBOOK.md` Appendix A.
-- [ ] `ImpulseMirror/Review/WeeklyReviewWake.swift`: the shared wake sequence with the early return; replace the three copies in `TargetsListView.swift:198-212`, `:220-236`, and `BackgroundReviewTask.run`.
-- [ ] `TargetsListView.swift:376`: `showInvite: ProBeta.shared.isActive && entitlement.isSubscribed == false`.
-- [ ] `DiagnosticsView.swift:44`: wrap the "Last weekly review" section in `if ProBeta.shared.isActive`.
-- [ ] `ImpulseMirror/Settings/ProBetaSection.swift`: locked → code entry with footer copy; active → `SubscriptionSettingsSection` + Developer section (stamp, write-now, replay, export, DEBUG-only Review Lab / Pilot Desk, Lock).
-- [ ] `SettingsView.swift`: swap `:78` and the `#if DEBUG Developer` block for `ProBetaSection()`; move `gitStamp` and the export plumbing into the new file or a `BuildStampRow`/`ExportReflectionsRow`.
-- [ ] Widen the "Stamp Git Branch" build phase to Release, or accept "unstamped" — decide and record.
-- [ ] `ImpulseMirrorTests/ProBetaTests.swift`: correct code opens; wrong code does not and counts; blank hash never opens; backoff after five; entitlement makes `isActive` true while `isUnlocked` is false; `-proBetaLocked` flips the DEBUG default; Release default is locked (compile-time assert via `#if !DEBUG` test or a documented manual check).
-- [ ] `StoredValueTests`: pin `"proBeta.unlocked"` and `"ProBetaCodeHash"` as literals.
-- [ ] `WakeSourceTests` / `PipelineRobustnessTests`: a locked device's wake does not call the desk and records no failed week; an unlocked one behaves exactly as before.
+- [x] `ImpulseMirror/Review/WeeklyReviewWake.swift`: the shared wake sequence with the early return; replace the three copies in `TargetsListView.swift:198-212`, `:220-236`, and `BackgroundReviewTask.run`.
+- [x] `TargetsListView.swift:376`: `showInvite: ProBeta.shared.isActive && entitlement.isSubscribed == false`.
+- [x] `DiagnosticsView.swift:44`: wrap the "Last weekly review" section in `if ProBeta.shared.isActive`.
+- [x] `ImpulseMirror/Settings/ProBetaSection.swift`: locked → code entry with footer copy; active → `SubscriptionSettingsSection` + Developer section (stamp, write-now, replay, export, DEBUG-only Review Lab / Pilot Desk, Lock).
+- [x] `SettingsView.swift`: swap `:78` and the `#if DEBUG Developer` block for `ProBetaSection()`; move `gitStamp` and the export plumbing into the new file or a `BuildStampRow`/`ExportReflectionsRow`.
+- [x] Widen the "Stamp Git Branch" build phase to Release, or accept "unstamped" — decide and record.
+- [x] `ImpulseMirrorTests/ProBetaTests.swift`: correct code opens; wrong code does not and counts; blank hash never opens; backoff after five; entitlement makes `isActive` true while `isUnlocked` is false; `-proBetaLocked` flips the DEBUG default; Release default is locked (compile-time assert via `#if !DEBUG` test or a documented manual check).
+- [x] `StoredValueTests`: pin `"proBeta.unlocked"` and `"ProBetaCodeHash"` as literals.
+- [x] `WakeSourceTests` / `PipelineRobustnessTests`: a locked device's wake does not call the desk and records no failed week; an unlocked one behaves exactly as before.
 - [ ] `CLAUDE.md`: a short "Pro beta gate (0075)" paragraph — what is hidden, that entitlement overrides the lock, that DEBUG is unlocked, and the per-device-latch note under the sync rules.
 - [ ] `docs/LAUNCH_READINESS_RUNBOOK.md`: Notes-for-Review paragraph with the code; an offer-code step for the first production purchase; a "first production week" verification that reads the Developer section's build stamp and the desk's ledger.
 - [ ] Release notes to current testers: the app ships locked; here is the code.

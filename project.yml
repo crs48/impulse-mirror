@@ -125,14 +125,15 @@ targets:
       - script: "\"$PROJECT_DIR/scripts/upload-dsyms.sh\""
         name: Upload dSYMs to Sentry
         basedOnDependencyAnalysis: false
-      # Stamp Debug builds with the git branch + commit they were built from, so
-      # a device install is attributable (shown in Settings > Developer > Build).
-      # Debug-only: Release carries no stamp and no extra Info.plist keys.
+      # Stamp builds with the git branch + commit they were built from, so a
+      # device install is attributable (shown in Settings > Developer > Build).
+      # Release too since 0075: the Pro beta gate makes the Developer section
+      # reachable in production, and its Build row is how the first production
+      # week gets verified. A branch name and a short hash are the whole stamp.
       # The inputFiles entry is load-bearing: without it the build system may
       # schedule Info.plist processing AFTER this phase, silently clobbering
       # the stamp (observed, not hypothetical).
       - script: |
-          [ "$CONFIGURATION" = "Debug" ] || exit 0
           PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
           BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
           [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
@@ -141,7 +142,7 @@ targets:
           /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
-        name: Stamp Git Branch (Debug)
+        name: Stamp Git Branch
         basedOnDependencyAnalysis: false
         inputFiles:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
@@ -221,6 +222,10 @@ targets:
         SentryDSN: $(SENTRY_DSN)
         TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
         CorpusBaseURL: $(CORPUS_BASE_URL)
+        # 0075 — the Pro beta access-code hash (ProBeta.shippedHash). Empty in
+        # the committed defaults, which means NO code opens the build; the real
+        # value lives in Signing.local.xcconfig (see Signing.xcconfig).
+        ProBetaCodeHash: $(PRO_BETA_CODE_HASH)
         # Wire versions to the build settings so TestFlight build bumps are one
         # edit (CURRENT_PROJECT_VERSION) instead of two hardcoded plists — which
         # must also stay in lockstep with the widget's (ITMS-90473 otherwise).
@@ -387,7 +392,6 @@ targets:
       # Same stamp as the iOS target (the Mac app compiles the same SettingsView,
       # which reads it back); see that entry for why inputFiles is load-bearing.
       - script: |
-          [ "$CONFIGURATION" = "Debug" ] || exit 0
           PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
           BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
           [ "$BRANCH" = "HEAD" ] && BRANCH="detached"
@@ -396,7 +400,7 @@ targets:
           /usr/libexec/PlistBuddy -c "Delete :GitHash" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :GitBranch string $BRANCH" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :GitHash string $HASH" "$PLIST"
-        name: Stamp Git Branch (Debug)
+        name: Stamp Git Branch
         basedOnDependencyAnalysis: false
         inputFiles:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
@@ -418,6 +422,7 @@ targets:
         SentryDSN: $(SENTRY_DSN)
         TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
         CorpusBaseURL: $(CORPUS_BASE_URL)
+        ProBetaCodeHash: $(PRO_BETA_CODE_HASH)   # 0075 — see the iOS target
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

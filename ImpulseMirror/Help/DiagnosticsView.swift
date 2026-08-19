@@ -41,22 +41,27 @@ struct DiagnosticsView: View {
 
             // 0051 — the answer to "where's my weekly review?", in words, before
             // any of the technical rows. This is the question users actually ask.
-            Section {
-                Text(WeeklyReviewStatus.describe())
-                    .font(.footnote)
-                // 0056 — with no template floor, a failed week is genuinely
-                // absent, so the user needs a way to act once the outage is
-                // over. Re-opens the week and clears its backoff; the next wake
-                // does the work.
-                if let week = WeeklyReviewStatus.failedWeek() {
-                    Button(retried ? "Will try again shortly" : "Try again") {
-                        WeeklyReviewCoordinator.retry(week)
-                        retried = true
+            // 0075 — but only where the feature exists: on a locked device the
+            // non-subscriber copy would be the app's one mention of a
+            // subscription it refuses to show, so the section goes with it.
+            if ProBeta.shared.isActive {
+                Section {
+                    Text(WeeklyReviewStatus.describe())
+                        .font(.footnote)
+                    // 0056 — with no template floor, a failed week is genuinely
+                    // absent, so the user needs a way to act once the outage is
+                    // over. Re-opens the week and clears its backoff; the next
+                    // wake does the work.
+                    if let week = WeeklyReviewStatus.failedWeek() {
+                        Button(retried ? "Will try again shortly" : "Try again") {
+                            WeeklyReviewCoordinator.retry(week)
+                            retried = true
+                        }
+                        .disabled(retried)
                     }
-                    .disabled(retried)
+                } header: {
+                    Text("Last weekly review")
                 }
-            } header: {
-                Text("Last weekly review")
             }
 
             // 0056 — the receipts. Every wake attempt and what came of it, which

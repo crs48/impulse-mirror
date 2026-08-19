@@ -94,6 +94,15 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(TelemetryScope.product.rawValue, "telemetry.product")
         XCTAssertEqual(TelemetryScope.research.rawValue, "telemetry.research")
     }
+
+    /// The Pro beta gate's two ends of two channels (0075). Rename the
+    /// UserDefaults key and every unlocked device silently relocks; rename the
+    /// Info.plist key and `project.yml`'s `ProBetaCodeHash:` line feeds a key
+    /// nobody reads — a permanently locked build that looks configured.
+    func testProBetaKeysAreExactlyThese() {
+        XCTAssertEqual(ProBeta.storageKey, "proBeta.unlocked")
+        XCTAssertEqual(ProBeta.infoPlistKey, "ProBetaCodeHash")
+    }
 }
 
 /// The upgrade sweep (0055). Both of these keys record work already done, so
