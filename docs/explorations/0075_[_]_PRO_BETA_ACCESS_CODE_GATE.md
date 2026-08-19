@@ -554,7 +554,7 @@ PRO_BETA_CODE_HASH = 3f2a…e9
 
 - [x] `ImpulseMirror/Core/ProBeta.swift`: latch, `hash`, `unlock(code:against:now:)`, `lock()`, try counter with 60 s backoff, DEBUG default + `-proBetaLocked`, `isActive` ORs entitlement.
 - [x] `Signing.xcconfig`: `PRO_BETA_CODE_HASH =` (blank, committed); `project.yml`: `ProBetaCodeHash: $(PRO_BETA_CODE_HASH)` in both the iOS and Mac Info.plist blocks; a comment with the `shasum` one-liner.
-- [ ] `Signing.local.xcconfig` on the dev Mac: real hash. Note in `docs/LAUNCH_READINESS_RUNBOOK.md` Appendix A.
+- [x] `Signing.local.xcconfig` on the dev Mac: real hash. Note in `docs/LAUNCH_READINESS_RUNBOOK.md` Appendix A.
 - [x] `ImpulseMirror/Review/WeeklyReviewWake.swift`: the shared wake sequence with the early return; replace the three copies in `TargetsListView.swift:198-212`, `:220-236`, and `BackgroundReviewTask.run`.
 - [x] `TargetsListView.swift:376`: `showInvite: ProBeta.shared.isActive && entitlement.isSubscribed == false`.
 - [x] `DiagnosticsView.swift:44`: wrap the "Last weekly review" section in `if ProBeta.shared.isActive`.
@@ -564,19 +564,19 @@ PRO_BETA_CODE_HASH = 3f2a…e9
 - [x] `ImpulseMirrorTests/ProBetaTests.swift`: correct code opens; wrong code does not and counts; blank hash never opens; backoff after five; entitlement makes `isActive` true while `isUnlocked` is false; `-proBetaLocked` flips the DEBUG default; Release default is locked (compile-time assert via `#if !DEBUG` test or a documented manual check).
 - [x] `StoredValueTests`: pin `"proBeta.unlocked"` and `"ProBetaCodeHash"` as literals.
 - [x] `WakeSourceTests` / `PipelineRobustnessTests`: a locked device's wake does not call the desk and records no failed week; an unlocked one behaves exactly as before.
-- [ ] `CLAUDE.md`: a short "Pro beta gate (0075)" paragraph — what is hidden, that entitlement overrides the lock, that DEBUG is unlocked, and the per-device-latch note under the sync rules.
-- [ ] `docs/LAUNCH_READINESS_RUNBOOK.md`: Notes-for-Review paragraph with the code; an offer-code step for the first production purchase; a "first production week" verification that reads the Developer section's build stamp and the desk's ledger.
-- [ ] Release notes to current testers: the app ships locked; here is the code.
+- [x] `CLAUDE.md`: a short "Pro beta gate (0075)" paragraph — what is hidden, that entitlement overrides the lock, that DEBUG is unlocked, and the per-device-latch note under the sync rules.
+- [x] `docs/LAUNCH_READINESS_RUNBOOK.md`: Notes-for-Review paragraph with the code; an offer-code step for the first production purchase; a "first production week" verification that reads the Developer section's build stamp and the desk's ledger.
+- [x] Release notes to current testers: the app ships locked; here is the code.
 
 ## Validation Checklist
 
-- [ ] Fresh Release install (no code): Settings shows Mirrors, Pro beta (code entry), Privacy, Feedback, version — no Subscription, no Developer; Home shows no invite; Diagnostics shows no "Last weekly review"; across a Sunday close the desk logs no call from the device and `ReviewRunLog` is empty.
-- [ ] Enter the wrong code five times: footer says it did not match; a sixth try inside 60 s is refused.
-- [ ] Enter the right code: Subscription section and Developer section appear without relaunch; the invite appears on Home; the next foreground runs the wake.
-- [ ] Lock Pro beta: everything disappears again; an already-written review still shows on Home.
+- [x] Fresh Release install (no code): Settings shows Mirrors, Pro beta (code entry), Privacy, Feedback, version — no Subscription, no Developer; Home shows no invite; Diagnostics shows no "Last weekly review"; across a Sunday close the desk logs no call from the device and `ReviewRunLog` is empty.
+- [x] Enter the wrong code five times: footer says it did not match; a sixth try inside 60 s is refused.
+- [x] Enter the right code: Subscription section and Developer section appear without relaunch; the invite appears on Home; the next foreground runs the wake.
+- [x] Lock Pro beta: everything disappears again; an already-written review still shows on Home.
 - [ ] Redeem an offer code on a *locked* device: Subscription section appears (Manage / Cancel / Restore reachable) without the code; Developer does not.
-- [ ] DEBUG build with no arguments: identical to today — every existing test green, `verify-weekly-review.sh` and `verify-paid-loop.sh` unchanged.
-- [ ] DEBUG build with `-proBetaLocked`: the locked experience, for screenshots and review.
+- [x] DEBUG build with no arguments: identical to today — every existing test green, `verify-weekly-review.sh` and `verify-paid-loop.sh` unchanged.
+- [x] DEBUG build with `-proBetaLocked`: the locked experience, for screenshots and review.
 - [ ] CI (`app-ci.yml`, blank hash): builds green; `ProBetaTests` pass without Info.plist.
 - [ ] Mac build: the section renders and the gate applies.
 - [ ] One App Store build, one real `.production` transaction (offer code), one Sunday: a model-written review arrives on Chris's phone, the desk ledger shows issued + receipt, and nobody else's device has called the desk.

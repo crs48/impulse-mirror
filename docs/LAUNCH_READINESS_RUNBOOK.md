@@ -847,6 +847,95 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 ---
 ---
 
+# PASS 3 — THE PRO BETA (0075): test payments IN production, quietly
+
+The app ships with payments and the weekly review **present but not
+offered** — hidden behind the Pro beta access code (`ProBeta`,
+`docs/explorations/0075`). This pass is how the first *production* week gets
+proven before the gate opens for everyone.
+
+## Step 14 — The code, and where it lives
+
+1. Pick a short access code. Hash it and put it in `Signing.local.xcconfig`:
+
+   ```
+   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
+   PRO_BETA_CODE_HASH = <that output>
+   ```
+
+   The committed `Signing.xcconfig` stays blank — blank means **no code opens
+   the build**, which is what CI and clean clones should ship.
+2. Regenerate (`./scripts/gen.sh`) before archiving. The archive's Info.plist
+   must carry `ProBetaCodeHash`, or the shipped app is permanently locked.
+
+## Step 15 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
+
+Paste into App Store Connect → version → **Notes for Review**, with the real
+code:
+
+> Weekly Review (an AI-written summary) and its auto-renewable subscription
+> are in a closed beta behind an access code while we verify the purchase
+> flow end to end. To review them: Settings → Pro beta → enter code
+> `<CODE>`. The Subscription section, the paywall (Home → the weekly review
+> card), and the developer diagnostics then appear. The subscription products
+> are live and purchasable in sandbox. All other app functionality is fully
+> available without the code.
+
+Undisclosed dormant features are a 2.3.1 rejection (or a later removal); a
+disclosed gate with working credentials is the sanctioned shape. Do not put
+the code anywhere public — the review notes and TestFlight tester notes only.
+
+## Step 16 — The first production purchase, without paying list price
+
+ASC → your app → Monetization → **Offer Codes** → one-time-use codes, free
+for 1 month, on the monthly product. Redeem on the phone via
+App Store → account → Redeem, or:
+`https://apps.apple.com/redeem?ctx=offercodes&id=<APP_APPLE_ID>&code=<OFFER_CODE>`
+
+An offer-code redemption is a real `.production` transaction: the desk's
+signed-environment check passes, a real key mints, and — note — the
+Subscription section appears **without the beta code** (entitlement overrides
+the lock, deliberately, per 3.1.1).
+
+## Step 17 — The first production week, verified
+
+- [ ] App Store build installed (not TestFlight — Step 13's gap means a
+      TestFlight *purchase* still cannot mint against production)
+- [ ] Settings → Pro beta → code accepted; Developer section shows the Build
+      row with the release tag's branch @ hash (the stamp runs in Release
+      since 0075)
+- [ ] Offer code redeemed → Subscription section shows the plan
+- [ ] "Write this week now" (or wait for Sunday) → a model-written review,
+      `Written by` a model id, not `template`
+- [ ] Desk ledger: one `entitlements` row (issued) and one receipt for that
+      week; `pilotRenewalsToday` unaffected
+- [ ] A second, code-less install (a friend's phone): no Subscription
+      section, no invite, no "Last weekly review", and — check the desk
+      logs — **no requests from that device at all across a Sunday**
+
+## Step 18 — Telling the testers
+
+TestFlight "What to Test" copy, when a beta build goes out:
+
+> This build ships with weekly reviews and subscriptions hidden — the app
+> starts locked for everyone, including you. To join the Pro beta: Settings →
+> Pro beta → enter the code from this note: `<CODE>`. Purchases in TestFlight
+> use sandbox money (you will not be charged). Note: TestFlight purchases
+> can't reach the production review server yet (known gap), so buy on
+> TestFlight only to test the *flow*, not the Sunday review.
+
+## ✅ PASS 3 DONE WHEN
+
+- [ ] `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig`, archive carries it
+- [ ] Notes for Review carry the code
+- [ ] One offer-code production purchase → key → model-written week → receipt
+- [ ] One code-less device verified silent
+- [ ] Decision recorded for the open-the-gate release: remove the gate reads,
+      or keep the section as a plain "Developer" unlock
+
+---
+---
+
 # Appendix A — Every blank you'll fill in, and where its value comes from
 
 | Blank | Suggested / actual value | Where it comes from |
@@ -864,6 +953,7 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 | OpenRouter mgmt key (staging) | `impulse-mirror-desk-staging` | second account, Step 9a |
 | `INTERNAL_TOKEN` | output of `openssl rand -hex 32` | you mint it; different per environment |
 | `PILOT_TOKEN` | ≥16 chars, `openssl rand -hex 16` | matches GitHub secret `AM_PILOT_TOKEN` |
+| `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; lives ONLY in `Signing.local.xcconfig` (committed default is blank = locked) |
 | ASC API Issuer ID | a UUID | ASC → Users and Access → Integrations → In-App Purchase |
 | ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `impulse-mirror-server-api` |
 | Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | Step 8 |
