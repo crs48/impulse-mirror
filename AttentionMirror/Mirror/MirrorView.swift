@@ -13,9 +13,12 @@ struct MirrorView: View {
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
-    /// 0074 — the removal confirm. A mirror is the screen you land on when you
+    /// 0074 — the removal drawer. A mirror is the screen you land on when you
     /// care about one app; it is also where you get to say you are done with it.
     @State private var confirmingRemoval = false
+    /// Set by the drawer's confirm, acted on once the drawer has gone. Removing
+    /// while it is still up races its dismissal against this screen's own pop.
+    @State private var pendingRemoval = false
 
     // 0064 — this app's own pause, shown and undone here. The row's long-press
     // menu is quick but hidden; a mirror that has stopped asking has to say so
@@ -166,24 +169,6 @@ struct MirrorView: View {
     /// and talked about Shortcuts; both went, and so did it.
     private var hasHistory: Bool { reachesAllTime > 0 }
 
-    /// The confirm's body, as a bulleted list (Ananta, on reading the first
-    /// draft): removal changes four things at once, and a paragraph made the
-    /// reader assemble them. Bullets say them.
-    ///
-    /// The earlier draft also spent two sentences on the leftover Shortcuts
-    /// automation. That is housekeeping, not a decision input, and the
-    /// automation is inert either way (see `remove()`), so it is gone from here.
-    private var removalMessage: String {
-        var lines = ["\u{2022} \(target.displayName) will be removed from your dashboard",
-                     "\u{2022} No more reflections or tracking going forward"]
-        // Only for an app that has something to keep. Reassuring someone about
-        // history they never made reads as a warning about nothing.
-        if hasHistory {
-            lines.append("\u{2022} Your history will not be deleted")
-        }
-        lines.append("\u{2022} You can turn it back on at any time")
-        return lines.joined(separator: "\n")
-    }
 
     /// Soft removal, always (0016's B2). Nothing here destroys anything: the
     /// row, its UUID and every reach survive, which is why the confirm can be a
@@ -467,14 +452,19 @@ struct MirrorView: View {
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
         }
-        // 0074 — one verb plus Cancel. The message carries everything that
-        // varies; see `removalMessage`.
-        .confirmationDialog("Remove the \(target.displayName) mirror?",
-                            isPresented: $confirmingRemoval, titleVisibility: .visible) {
-            Button("Remove Mirror", role: .destructive) { remove() }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text(removalMessage)
+        // 0074 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
+        // renders as a popover anchored to the button, too narrow for a list
+        // and with no visible cancel. Same container as the pause drawer this
+        // screen already opens.
+        .sheet(isPresented: $confirmingRemoval) {
+            if pendingRemoval {
+                pendingRemoval = false
+                remove()
+            }
+        } content: {
+            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
+                pendingRemoval = true
+            }
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,

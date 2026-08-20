@@ -110,27 +110,3 @@ struct PauseOptionsSheet: View {
     /// (0060 — was the system's grouped-gray pairing).
     private var cardFill: Color { Tokens.surfaceRaised }
 }
-
-private extension View {
-    /// WhatsApp-style sheet chrome: grouped-gray backdrop, no drag handle.
-    /// macOS sheets have neither concept, so it's a no-op there.
-    func drawerChrome() -> some View {
-        #if os(iOS)
-        return self
-            .presentationBackground(Tokens.surface)   // 0060: paper, not grouped gray
-            .presentationDragIndicator(.hidden)
-        #else
-        return self
-        #endif
-    }
-
-    /// macOS sheets size to their content's ideal size, and a ScrollView has
-    /// none — give the Mac a sensible fixed frame; a no-op on iOS.
-    func macSheetFrame() -> some View {
-        #if os(macOS)
-        return frame(width: 420, height: 540)
-        #else
-        return self
-        #endif
-    }
-}
