@@ -159,47 +159,30 @@ struct MirrorView: View {
 
     // MARK: removal (0074)
 
-    /// What removing this app would cost, read BEFORE anything is pruned:
-    /// `hasAutomation` comes from one of the very keys `Target.pruneResidue`
-    /// clears, so asking afterwards always answers no.
-    private struct RemovalStakes {
-        let reaches: Int
-        let reflections: Int
-        let hasAutomation: Bool
-        var hasHistory: Bool { reaches > 0 }
-    }
+    /// Does this app have anything worth reassuring anyone about? The confirm
+    /// drops its "history is kept" line when the answer is no.
+    ///
+    /// Was a four-field `RemovalStakes` while the copy named a reflection count
+    /// and talked about Shortcuts; both went, and so did it.
+    private var hasHistory: Bool { reachesAllTime > 0 }
 
-    private var removalStakes: RemovalStakes {
-        RemovalStakes(reaches: reachesAllTime,
-                      reflections: allReaches.filter { !($0.reflection ?? "").isEmpty }.count,
-                      hasAutomation: AutomationVerification.hasFired(targetId: target.id))
-    }
-
-    /// The confirm's body. Ceremony scales with what is at stake (0074): an app
-    /// that was added and never used gets one sentence, because it has no data
-    /// to reassure anyone about and no automation to tidy. Nothing here is
-    /// destroyed, so there is no promise to keep and no second verb.
+    /// The confirm's body, as a bulleted list (Ananta, on reading the first
+    /// draft): removal changes four things at once, and a paragraph made the
+    /// reader assemble them. Bullets say them.
+    ///
+    /// The earlier draft also spent two sentences on the leftover Shortcuts
+    /// automation. That is housekeeping, not a decision input, and the
+    /// automation is inert either way (see `remove()`), so it is gone from here.
     private var removalMessage: String {
-        let stakes = removalStakes
-        var parts = ["\(target.displayName) stops asking before it opens, and it leaves your home screen."]
-        if stakes.reflections > 0 {
-            parts.append(stakes.reflections == 1
-                ? "Your reflection is kept. Add the mirror back anytime to see it."
-                : "Your \(stakes.reflections) reflections are kept. Add the mirror back anytime to see them.")
-        } else if stakes.hasHistory {
-            parts.append("Its history is kept. Add the mirror back anytime to see it.")
+        var lines = ["\u{2022} \(target.displayName) will be removed from your dashboard",
+                     "\u{2022} No more reflections or tracking going forward"]
+        // Only for an app that has something to keep. Reassuring someone about
+        // history they never made reads as a warning about nothing.
+        if hasHistory {
+            lines.append("\u{2022} Your history will not be deleted")
         }
-        if stakes.hasAutomation {
-            // Optional housekeeping, not a chore, and only for the users who
-            // actually got one working: setup builds the automation with Ask
-            // Before Running off (0031), so a leftover fire is a silent
-            // background run that resolves the tombstone, sees the app is no
-            // longer tracked, and returns. Leaving it is what makes adding the
-            // mirror back free.
-            parts.append("You can delete this app's automation in Shortcuts too. "
-                       + "It is harmless either way, and leaving it means adding the mirror back needs no setup.")
-        }
-        return parts.joined(separator: " ")
+        lines.append("\u{2022} You can turn it back on at any time")
+        return lines.joined(separator: "\n")
     }
 
     /// Soft removal, always (0016's B2). Nothing here destroys anything: the
