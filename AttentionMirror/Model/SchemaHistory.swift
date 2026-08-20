@@ -476,19 +476,38 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     /// - **Untracked target with no reaches** → nothing. We genuinely never
     ///   observed anything, and an empty window says that precisely.
     ///
-    /// Failure is swallowed deliberately: a store that cannot be read here has
-    /// already migrated its rows, and throwing would turn a degraded statistic
-    /// into a launch that cannot open the database at all.
+    /// **This function must never throw, and is written not to.** A throw here
+    /// propagates out of `ModelContainer(_:migrationPlan:configurations:)`, and
+    /// `AppDatabase`'s catch treats that as a store it cannot open: it
+    /// quarantines the file aside as `*.broken` and creates an empty one. The
+    /// rows survive on disk, but the user opens the app to no mirrors and no
+    /// reflections, which is indistinguishable from having lost everything.
+    ///
+    /// The trade is not close. Every row this backfills is a *statistic* —
+    /// worst case some coverage is unknown and a trend caption stays silent.
+    /// Rethrowing would risk the user's whole history to protect the accuracy
+    /// of a bar chart. So the failure is recorded and swallowed, and the
+    /// signature is non-throwing so that a future edit cannot reintroduce the
+    /// hazard by adding a `try`.
     @Sendable
-    private static func backfillObservationWindows(_ ctx: ModelContext) throws {
-        let targets = try ctx.fetch(FetchDescriptor<Target>())
-        for target in targets {
-            if target.isTracked {
-                ctx.insert(TrackingPeriod(start: target.trackedSince, target: target))
-            } else if let last = target.reaches.map(\.at).max() {
-                ctx.insert(TrackingPeriod(start: target.trackedSince, end: last, target: target))
+    private static func backfillObservationWindows(_ ctx: ModelContext) {
+        do {
+            let targets = try ctx.fetch(FetchDescriptor<Target>())
+            for target in targets {
+                if target.isTracked {
+                    ctx.insert(TrackingPeriod(start: target.trackedSince, target: target))
+                } else if let last = target.reaches.map(\.at).max() {
+                    ctx.insert(TrackingPeriod(start: target.trackedSince, end: last, target: target))
+                }
+            }
+            try ctx.save()
+        } catch {
+            // Hopped rather than awaited: `FailureLog` is main-actor isolated
+            // and this runs inside container creation, which is already on
+            // main. Blocking on it there is how a migration deadlocks.
+            Task { @MainActor in
+                FailureLog.shared.record(.dataSaveThrew, detail: "0075 window backfill")
             }
         }
-        try ctx.save()
     }
 }

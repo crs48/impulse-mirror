@@ -170,6 +170,13 @@ final class MigrationTests: XCTestCase {
                        "the automation-facing identity survives, so Shortcuts keep working")
         XCTAssertEqual(targets.first?.trackedSince, Self.v1TrackedSince,
                        "V1's createdAt value maps onto trackedSince (originalName)")
+        // 0075 — the window backfill is the last stage of the chain, so the
+        // OLDEST stores have to come out of it observed too. A V1 store that
+        // migrated all the way here with no periods would render every one of
+        // its days as "nobody was looking".
+        XCTAssertEqual(targets.first?.periods.count, 1,
+                       "a V1 store gains its observation window at the end of the chain")
+        XCTAssertEqual(targets.first?.firstObserved, Self.v1TrackedSince)
         XCTAssertEqual(targets.first?.isPro, true,
                        "the entitlement seam survives the migration too")
 
