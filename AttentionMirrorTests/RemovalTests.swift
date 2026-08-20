@@ -19,7 +19,7 @@ import SwiftData
 final class RemovalTests: XCTestCase {
 
     private func makeContext() -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, WebTarget.self])
+        let schema = Schema(versionedSchema: SchemaV4.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)

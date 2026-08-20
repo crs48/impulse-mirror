@@ -87,7 +87,7 @@ final class MigrationTests: XCTestCase {
     /// Open `url` under the live schema, through the plan — the thing every
     /// migration test is ultimately asserting works.
     private func openLive(at url: URL) throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = Schema(versionedSchema: SchemaV4.self)
         let container = try ModelContainer(
             for: schema,
             migrationPlan: MirrorMigrationPlan.self,
@@ -299,8 +299,93 @@ final class MigrationTests: XCTestCase {
     /// discovered at sync-enablement time, long after the offending change
     /// landed. Failing here instead makes the cost visible in the PR that
     /// causes it.
+
+    // MARK: - V3 → V4 (0075): observation windows are reconstructed
+
+    /// The first migration that BACKFILLS. A V4 store with no periods would
+    /// read as "never observed" for every app the user has, which contradicts
+    /// their own reaches — a reach is proof somebody was watching.
+    ///
+    /// All three backfill cases in one store, because the rule is a single
+    /// `if`/`else if` and the interesting part is which branch each row lands
+    /// in:
+    ///   - tracked            → one OPEN window from `trackedSince`
+    ///   - untracked, reaches → one CLOSED window ending at the last reach
+    ///   - untracked, none    → no window at all
+    func testV3StoreGainsReconstructedObservationWindows() throws {
+        let url = try makeStoreURL()
+        let trackedSince = Date(timeIntervalSince1970: 1_720_000_000)
+        let lastReach = Date(timeIntervalSince1970: 1_721_003_600)
+        var liveId: UUID!
+        var removedId: UUID!
+        var neverUsedId: UUID!
+
+        try autoreleasepool {
+            let v3Schema = Schema(versionedSchema: SchemaV3.self)
+            let v3 = try ModelContainer(
+                for: v3Schema,
+                configurations: [ModelConfiguration(schema: v3Schema, url: url)])
+            let ctx = ModelContext(v3)
+
+            let live = SchemaV3.Target(displayName: "Instagram", urlScheme: "instagram://")
+            live.trackedSince = trackedSince
+            liveId = live.id
+            ctx.insert(live)
+
+            let removed = SchemaV3.Target(displayName: "Reddit", urlScheme: "reddit://",
+                                          isTracked: false)
+            removed.trackedSince = trackedSince
+            removedId = removed.id
+            ctx.insert(removed)
+
+            // Insert before wiring, every time — see the seeding rule above.
+            let early = SchemaV3.Reach(at: Date(timeIntervalSince1970: 1_721_000_000),
+                                       surface: "appIntent", intercepted: true)
+            ctx.insert(early)
+            early.target = removed
+            let late = SchemaV3.Reach(at: lastReach, surface: "appIntent", intercepted: true)
+            ctx.insert(late)
+            late.target = removed
+
+            let neverUsed = SchemaV3.Target(displayName: "Slack", urlScheme: "slack://",
+                                            isTracked: false)
+            neverUsed.trackedSince = trackedSince
+            neverUsedId = neverUsed.id
+            ctx.insert(neverUsed)
+
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+        let targets = try ctx.fetch(FetchDescriptor<Target>())
+        XCTAssertEqual(targets.count, 3, "no row is lost to the backfill")
+
+        let live = try XCTUnwrap(targets.first { $0.id == liveId })
+        XCTAssertEqual(live.periods.count, 1)
+        XCTAssertEqual(live.periods.first?.start, trackedSince)
+        XCTAssertNil(live.periods.first?.end, "a tracked app is still being watched")
+        XCTAssertTrue(live.observed(at: Date()))
+
+        let removed = try XCTUnwrap(targets.first { $0.id == removedId })
+        XCTAssertEqual(removed.periods.count, 1)
+        XCTAssertEqual(removed.periods.first?.start, trackedSince)
+        XCTAssertEqual(removed.periods.first?.end, lastReach,
+                       "the last reach is the last instant we can prove anyone was watching")
+        XCTAssertFalse(removed.observed(at: Date()), "and nothing since")
+
+        let neverUsed = try XCTUnwrap(targets.first { $0.id == neverUsedId })
+        XCTAssertTrue(neverUsed.periods.isEmpty,
+                      "an app removed without ever being reached for was never observed")
+
+        // The invariant that justifies keeping both fields (0075).
+        for target in targets where !target.periods.isEmpty {
+            XCTAssertEqual(target.trackedSince, target.firstObserved,
+                           "trackedSince stays equal to the earliest period start")
+        }
+    }
+
     func testLiveSchemaMeetsCloudKitRequirements() throws {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = Schema(versionedSchema: SchemaV4.self)
 
         for entity in schema.entities {
             XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
@@ -338,10 +423,10 @@ final class MigrationTests: XCTestCase {
     /// and encryption cannot be added to a field after its schema reaches
     /// CloudKit production. Pinned here so it cannot be quietly dropped.
     func testReflectionTextIsMarkedForCloudEncryption() throws {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = Schema(versionedSchema: SchemaV4.self)
         let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
         let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),
-                      "Reach.reflection must stay cloud-encrypted — see SchemaV3")
+                      "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V4")
     }
 }

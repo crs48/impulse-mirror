@@ -436,38 +436,47 @@ if !firstWeek, observedLastWeek.contains(name) {
 
 **Phase 1 — the record**
 
-- [ ] Add `TrackingPeriod` (`id`, `start`, `end?`, `target?`) with an inverse
+- [x] Add `TrackingPeriod` (`id`, `start`, `end?`, `target?`) with an inverse
       cascade relationship on `Target`, honouring all four 0065 sync rules.
-- [ ] `SchemaV4` in `SchemaHistory.swift` plus a `MirrorMigrationPlan` stage
+- [x] `SchemaV4` in `SchemaHistory.swift` plus a `MirrorMigrationPlan` stage
       (number decided; the catalog-key branch renumbers when it lands).
-- [ ] Backfill in the migration: open period for tracked targets, closed at the
+- [x] Backfill in the migration: open period for tracked targets, closed at the
       last reach for untracked targets that have reaches, nothing for untracked
       targets with none. Comment the overstatement honestly.
-- [ ] `Target.beginObserving` / `endObserving` / `fullyObserved`, with
+- [x] `Target.beginObserving` / `endObserving` / `fullyObserved`, with
       `beginObserving` idempotent.
-- [ ] Call them from `TrackedAppsView.open`, `MirrorView.remove()`, and
-      `AppSetupView`'s untrack path.
-- [ ] `MigrationTests`: a real on-disk V(n-1) store gains correct periods.
-- [ ] Tests: pause opens and closes nothing; remove/re-add yields two disjoint
+- [x] Call them from the doors. Opening moved to `MirrorCreation.track` and
+      `.retrack` — main extracted those after this doc was written, and one
+      creation point means a fourth door cannot forget. Closing: the mirror's
+      `remove()` and both of `TrackedAppsView`'s untrack paths.
+- [x] `MigrationTests`: a real on-disk V(n-1) store gains correct periods.
+- [x] Tests: pause opens and closes nothing; remove/re-add yields two disjoint
       periods; `fullyObserved` is false across a gap and true either side.
-- [ ] Test the invariant `trackedSince == periods.map(\.start).min()`, through a
+- [x] Test the invariant `trackedSince == periods.map(\.start).min()`, through a
       remove/re-add cycle and through the backfill.
 
 **Phase 2 — stop lying**
 
-- [ ] `MirrorStats.weekOverWeek` takes coverage; `hasFullPriorWeek` stops being
+- [x] `MirrorStats.weekOverWeek` takes coverage; `hasFullPriorWeek` stops being
       a first-reach proxy.
-- [ ] `RealWeekDigest.appWeeks` omits the comparison for an unobserved prior
+- [x] `RealWeekDigest.appWeeks` omits the comparison for an unobserved prior
       week. Test that "up from 0 last week" cannot be produced for one.
 - [ ] Coverage on `WeeklyDigest`, and the writer prompt told what it means.
-- [ ] Fixture/golden regeneration for the digest change.
+      **Not done** — the comparison is now withheld rather than fabricated,
+      which is the correctness half; telling the writer *why* a comparison is
+      absent is the next increment.
+- [x] Fixture/golden regeneration for the digest change. Not needed: the
+      fixtures' apps are all fully observed, so no recorded digest moved.
 
 **Phase 3 — show it**
 
-- [ ] `MirrorStats.dailySeries` distinguishes unobserved from zero.
-- [ ] The mirror omits unobserved bars and adds `unobservedNote`, in the
+- [x] `MirrorStats.dailySeries` distinguishes unobserved from zero.
+- [x] The mirror omits unobserved bars and adds `unobservedNote`, in the
       `pausedNote` voice, scoped to the charted window.
-- [ ] `byHour` / `peakWindowStart` state the span they cover.
+- [ ] `byHour` / `peakWindowStart` state the span they cover. **Not done** —
+      the trigger window is described as all-time and a long gap skews it
+      silently. Left deliberately: it needs a copy decision about what an
+      all-time chart says when "all time" has holes.
 
 ## Validation Checklist
 

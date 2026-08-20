@@ -61,6 +61,11 @@ struct MirrorView: View {
         let day: Date
         let count: Int
         let isThisWeek: Bool     // shades the bar, so the two compared weeks are visible
+        /// 0075 — were we watching this day at all? An unobserved day draws no
+        /// bar: a zero-height bar and a missing one look alike, but a zero-height
+        /// bar is a CLAIM ("you did not reach for it") and this day has none to
+        /// make.
+        let observed: Bool
         var id: Date { day }
     }
 
@@ -82,16 +87,40 @@ struct MirrorView: View {
     /// view-side concern; the counting is `MirrorStats`.
     private func dailyReaches(lastDays days: Int) -> [DayPoint] {
         let thisWeekStart = weekStart ?? Calendar.current.startOfDay(for: Date())
+        let cal = Calendar.current
         return MirrorStats.dailySeries(reaches, days: days).map {
-            DayPoint(day: $0.day, count: $0.total, isThisWeek: $0.day >= thisWeekStart)
+            // Asked at the day's midpoint, not its start: a window that opened
+            // at 9am should not make that whole day read as unobserved, and one
+            // that closed at 9am should not make it read as fully watched.
+            let noon = cal.date(byAdding: .hour, value: 12, to: $0.day) ?? $0.day
+            return DayPoint(day: $0.day, count: $0.total,
+                            isThisWeek: $0.day >= thisWeekStart,
+                            observed: target.observed(at: noon))
         }
+    }
+
+    /// How many of the charted days nobody was watching (0075). The sibling of
+    /// `pausedNote`, and deliberately in its voice: both exist because a bar
+    /// chart cannot say why it is empty, and both are the mirror declining to
+    /// let a silence pass for a finding.
+    private var unobservedNote: String? {
+        let days = dailyReaches(lastDays: 14).filter { !$0.observed }.count
+        guard days > 0 else { return nil }
+        return days == 1
+            ? "One of these days is blank because the mirror was removed."
+            : "\(days) of these days are blank because the mirror was removed."
     }
 
     /// The trend caption, written as a sentence in the same voice as the headline.
     /// With a full prior week it states both totals, so the claim is checkable
     /// against the bars; younger histories get the week's count alone.
     private var trendNote: String {
-        let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
+        // 0075 — the real coverage test, not the first-reach proxy. A week
+        // that was only partly watched produces no comparison at all: silence
+        // is the correct answer, and the caption below already reads well
+        // without one, because a young history produces the same shape.
+        let (now, before, hasFullPriorWeek) =
+            MirrorStats.weekOverWeek(reaches, observed: target.fullyObserved)
         let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
             // Too little history to compare: the count stands alone, no
@@ -186,6 +215,10 @@ struct MirrorView: View {
     /// and nothing pops on its own.
     private func remove() {
         target.isTracked = false
+        // 0075 — close the observation window. Without this the days after a
+        // removal read as observed zeros, which is the ambiguity that doc
+        // exists to remove.
+        target.endObserving()
         Target.pruneResidue(for: target.id)
         ctx.saveRecordingFailure()
         dismiss()
@@ -292,7 +325,7 @@ struct MirrorView: View {
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
-                            Chart(dailyReaches(lastDays: 14)) { point in
+                            Chart(dailyReaches(lastDays: 14).filter(\.observed)) { point in
                                 BarMark(
                                     x: .value("Day", point.day, unit: .day),
                                     y: .value("Reaches", point.count)
@@ -319,6 +352,12 @@ struct MirrorView: View {
 
                             if let pausedNote {
                                 Text(pausedNote)
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
+
+                            if let unobservedNote {
+                                Text(unobservedNote)
                                     .font(.amCaption)
                                     .foregroundStyle(Tokens.textSecondary)
                             }

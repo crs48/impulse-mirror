@@ -10,9 +10,10 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = Schema(versionedSchema: SchemaV4.self)
         // No `cloudKitDatabase:` yet, deliberately (0065). The schema is
-        // CloudKit-legal as of V3 so that enabling sync is this one argument
+        // CloudKit-legal as of V3 (and still is at V4) so that enabling sync is
+        // this one argument
         // plus entitlements — but the container is not created, the
         // entitlement is not requested, and no schema is deployed, because a
         // CloudKit production schema is append-only forever and this model

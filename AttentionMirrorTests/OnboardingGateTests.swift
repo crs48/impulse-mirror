@@ -41,7 +41,7 @@ final class OnboardingGateTests: XCTestCase {
     /// controls rather than whatever the host app's store happens to hold.
     private func makeContext() throws -> ModelContext {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: Schema(versionedSchema: SchemaV3.self),
+        let container = try ModelContainer(for: Schema(versionedSchema: SchemaV4.self),
                                            configurations: config)
         return ModelContext(container)
     }

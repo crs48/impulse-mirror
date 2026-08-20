@@ -59,7 +59,20 @@ enum RealWeekDigest {
         let prior = reaches.filter { $0.at >= priorStart && $0.at < weekStart }
         guard !thisWeek.isEmpty else { return nil }
 
-        let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty)
+        // 0075 — which apps we were actually watching for the whole prior
+        // window. Without this the comparison below invents a baseline; see
+        // `appWeeks`.
+        let priorWindow = DateInterval(start: priorStart, end: weekStart)
+        // Deduped by target id, not by putting `Target` in a Set: a SwiftData
+        // model is not Hashable, and grouping by display name first would merge
+        // two apps that happen to share one.
+        var byId: [UUID: Target] = [:]
+        for reach in thisWeek { if let t = reach.target { byId[t.id] = t } }
+        let observedLastWeek = Set(byId.values
+            .filter { $0.fullyObserved(priorWindow) }
+            .map(\.displayName))
+        let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty,
+                            observedLastWeek: observedLastWeek)
         let ordered = thisWeek.sorted { $0.at < $1.at }
         return WeeklyDigest(weekEnding: dayString(now),
                             firstWeek: prior.isEmpty,
@@ -122,14 +135,22 @@ enum RealWeekDigest {
         }
     }
 
+    /// `observedLastWeek` names the apps that were tracked for the WHOLE prior
+    /// window (0075). An app outside it gets no comparison at all.
+    ///
+    /// Before this, the baseline was `priorCounts[name] ?? 0`, so an app the
+    /// user was not tracking last week was described to the writer as
+    /// **"up from 0 last week"** — a trend invented out of an absence, which
+    /// then reached the user as prose in their review. 0 was never measured.
     private static func appWeeks(thisWeek: [Reach], prior: [Reach],
-                                 firstWeek: Bool) -> [WeeklyDigest.AppWeek] {
+                                 firstWeek: Bool,
+                                 observedLastWeek: Set<String>) -> [WeeklyDigest.AppWeek] {
         let groups = Dictionary(grouping: thisWeek, by: appName)
         let priorCounts = Dictionary(grouping: prior, by: appName).mapValues(\.count)
         return groups.map { name, rows -> WeeklyDigest.AppWeek in
             let reachCount = rows.count
             var comparison: String?
-            if !firstWeek {
+            if !firstWeek, observedLastWeek.contains(name) {
                 let before = priorCounts[name] ?? 0
                 comparison = reachCount > before ? "\(reachCount) reaches, up from \(before) last week"
                            : reachCount < before ? "\(reachCount) reaches, down from \(before) last week"

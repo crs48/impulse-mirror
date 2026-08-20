@@ -151,7 +151,7 @@ final class BackgroundReviewTaskTests: XCTestCase {
     }
 
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema([Target.self, Reach.self, WebTarget.self])
+        let schema = Schema(versionedSchema: SchemaV4.self)
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

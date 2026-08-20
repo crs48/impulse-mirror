@@ -50,6 +50,12 @@ final class Target {
     @Relationship(deleteRule: .cascade, inverse: \Reach.target)
     var reaches: [Reach] = []
 
+    /// When we were watching this app (0075). Opened on track and re-track,
+    /// closed on removal, untouched by pause. Without these a zero is
+    /// ambiguous — see `TrackingPeriod`.
+    @Relationship(deleteRule: .cascade, inverse: \TrackingPeriod.target)
+    var periods: [TrackingPeriod] = []
+
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }
 
@@ -79,4 +85,49 @@ final class Target {
         self.trackedSince = Date()
         self.bundleIdentifier = bundleIdentifier
     }
+
+    // MARK: Observation windows (0075)
+
+    /// The window we are inside right now, if any.
+    var openPeriod: TrackingPeriod? { periods.first { $0.end == nil } }
+
+    /// Idempotent. Re-tracking an app that is somehow already open must not
+    /// stack two windows, or every coverage test double-counts the overlap.
+    func beginObserving(at now: Date = Date(), in ctx: ModelContext) {
+        guard openPeriod == nil else { return }
+        ctx.insert(TrackingPeriod(start: now, target: self))
+    }
+
+    /// Closes the open window, if there is one. Safe to call twice.
+    func endObserving(at now: Date = Date()) {
+        openPeriod?.end = now
+    }
+
+    /// Was this app under observation for the WHOLE of `interval`?
+    ///
+    /// The question `MirrorStats.weekOverWeek` has always wanted to ask, and
+    /// has been approximating with "is the earliest reach old enough" — which
+    /// answers a different question and gets it wrong in both directions.
+    ///
+    /// A store migrated from V3 always has at least one period, so the
+    /// permissive fallback that used to be tempting here is not needed: no
+    /// periods genuinely means never observed.
+    func fullyObserved(_ interval: DateInterval) -> Bool {
+        periods.contains { p in
+            p.start <= interval.start && (p.end.map { $0 >= interval.end } ?? true)
+        }
+    }
+
+    /// Were we watching at this instant? Used per-day by the mirror's bars.
+    func observed(at date: Date) -> Bool {
+        periods.contains { $0.covers(date) }
+    }
+
+    /// The first moment we ever watched this app. Equal to `trackedSince` by
+    /// construction — the invariant `MigrationTests` and `ObservationTests`
+    /// both pin — and kept as a separate stored field because it answers a
+    /// different question: how long this person has been paying attention to
+    /// this app, which survives every removal, versus when we were actually
+    /// watching.
+    var firstObserved: Date? { periods.map(\.start).min() }
 }
