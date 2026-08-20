@@ -587,6 +587,17 @@ struct DestructiveAction: View {
 
 ## Risks And Open Questions
 
+- **Removal creates blind windows, and nothing records them (0075).** A removed
+  app stops recording reaches, so the days inside a removal gap hold zeros that
+  mean "nobody was looking" — indistinguishable from a day you genuinely did not
+  reach for it. The visible symptom arrives on re-add: the mirror's 14-day bars
+  draw zeros across the gap, and `weekOverWeek` compares a half-observed week to
+  a full one. Two related fabrications already exist upstream of this feature —
+  `MirrorStats.weekOverWeek` fakes coverage from the first reach, and
+  `RealWeekDigest.appWeeks` tells the writer an untracked app is "up from 0 last
+  week". Removal did not cause them; making removal one tap makes them common.
+  Specced as [0075](0075_[_]_OBSERVATION_WINDOWS_WHEN_WERE_WE_WATCHING.md), which
+  needs a schema change and so is deliberately not a rider on this branch.
 - **The privacy case has no answer yet, and that is a deliberate gap.** Someone
   who wants their words about a specific app gone still has only the per-entry
   swipe in `JournalsListView`, reachable only from a tracked app's mirror — so
