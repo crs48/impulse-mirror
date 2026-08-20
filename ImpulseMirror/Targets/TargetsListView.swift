@@ -193,22 +193,10 @@ struct TargetsListView: View {
                     refreshDays(resetToToday: returning)
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
+                    // 0075 — the shared sequence, gate included: a locked
+                    // device runs none of it (and calls no server).
                     Task {
-                        // 0053 — the resolver, not a default: the model writer
-                        // when a usable desk key is cached, and nothing
-                        // otherwise. 0056 — renew first (a no-op outside the
-                        // window), and a week nobody can write is recorded as
-                        // failed rather than quietly written by something else.
-                        try? await ReviewWriterResolver.ensureProvisioned()
-                        await WeeklyReviewCoordinator.generateIfDue(
-                            ctx: ctx, writer: ReviewWriterResolver.current(),
-                            source: .foreground)
-                        // 0063 — report what settled. The foreground is the
-                        // floor for generation and it is the floor for the
-                        // receipt too: if iOS never grants a background wake,
-                        // this is still how the desk hears.
-                        await ReviewReceiptOutbox.flushOwed()
-                        BackgroundReviewTask.arm()
+                        await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
                     }
                 }
             }
@@ -220,17 +208,14 @@ struct TargetsListView: View {
                 // the next foreground.
                 pause.refresh(appIds: targets.map(\.id))
                 // 0061 — ask StoreKit once per launch, so the home knows whether
-                // to stand the invitation where a review would be.
+                // to stand the invitation where a review would be. 0075 — it is
+                // also deliberately BEFORE the wake: `ProBeta.isActive` reads
+                // this cache, and an entitled-but-never-coded device must count
+                // as active by the time the gate is asked.
                 await entitlement.refresh()
-                // 0053 — provision before resolving. `current()` reads a cached
-                // key, so without this the first foreground after a close always
-                // resolves to no writer and settles the week as failed.
-                try? await ReviewWriterResolver.ensureProvisioned()
-                await WeeklyReviewCoordinator.generateIfDue(
-                    ctx: ctx, writer: ReviewWriterResolver.current(),
-                    source: .foreground)
-                await ReviewReceiptOutbox.flushOwed()
-                BackgroundReviewTask.arm()
+                // 0075 — the shared sequence (provision → generate → receipt →
+                // arm), behind the gate: a locked device runs none of it.
+                await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
             }
         }
         // The reflection asked to land on an app's mirror: push it once the reflection
@@ -373,7 +358,9 @@ struct TargetsListView: View {
             // Only once we have actually looked (`isSubscribed` is nil until the
             // first refresh), so the ask does not flash at a subscriber on every
             // cold launch before StoreKit has answered.
-            showInvite: entitlement.isSubscribed == false,
+            // 0075 — no invitation on a locked device: the beta gate hides the
+            // ask entirely; entitlement still hides it from subscribers.
+            showInvite: ProBeta.shared.isActive && entitlement.isSubscribed == false,
             onInvite: { showPaywall = true },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },

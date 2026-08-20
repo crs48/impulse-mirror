@@ -63,6 +63,39 @@ Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
 journaling, never a reach. (The old rule "manual counts if it opened" died
 with opens.)
 
+## The Pro beta gate (0075) — payments and the weekly review ship locked
+
+`ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
+Subscription section (a code-entry row stands in its place in Settings), no
+home invitation, no "Last weekly review" in Diagnostics, and — the part that
+is not cosmetic — **its wake sources never run the review pipeline**, so it
+makes no desk call and records no failed week. Every wake goes through
+`WeeklyReviewWake.run`, which is the ONLY place the sequence
+(provision → generate → receipt → arm) exists; do not add a fourth copy.
+
+Things that will bite if forgotten:
+
+- **The unlock is an access code hashed into Info.plist**
+  (`PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` → `ProBetaCodeHash`).
+  The committed default is BLANK, and blank means *no code opens the build* —
+  CI and clean clones ship locked. The salt lives in `ProBeta.salt`; the
+  shasum one-liner is documented in `Signing.xcconfig`.
+- **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
+  or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
+  Developer section keys on `isUnlocked` alone — paying does not hand anyone
+  the developer tools. Review Lab and Pilot Desk stay `#if DEBUG` inside it.
+- **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
+  state. The **unit-test host launches `-proBetaLocked`** (in
+  `ImpulseMirror.xctestplan`) and that is load-bearing: an unlocked host runs
+  the launch wake mid-suite and `ProvisionedKey.inFlightGrant` coalesces a
+  test's stubbed provisioning onto the host's production call.
+- `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
+  rules considered: entitlement already opens the product surfaces on every
+  device, and "this device was shown the developer rows" is device state).
+- App Review must be told: the code goes in Notes for Review
+  (`docs/LAUNCH_READINESS_RUNBOOK.md`), because guideline 2.3.1 forbids
+  *undisclosed* dormant features — the disclosure is what makes this legal.
+
 ## Parked for launch (0066) — read before "cleaning up" either of these
 
 Two whole features are **parked**: built, tested, and deliberately unreachable

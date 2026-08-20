@@ -65,3 +65,9 @@ APP_GROUP_ID = group.com.attentionmirror.app
 // Corpus ingest origin, for testing the weekly research tally against a local
 // server instead of production. Must be an origin only, no path.
 // CORPUS_BASE_URL = http://localhost:3001
+
+// 0075 — the Pro beta access-code hash. Without it the build is LOCKED: no
+// code opens the Pro beta section (which is the right default for a fork and
+// for CI). Generate from your chosen code with:
+//   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
+// PRO_BETA_CODE_HASH = <64 hex chars>

@@ -11,7 +11,11 @@
     }
   ],
   "defaultOptions" : {
-
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "-proBetaLocked"
+      }
+    ]
   },
   "testTargets" : [
     {
