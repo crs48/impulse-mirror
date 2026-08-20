@@ -116,10 +116,12 @@ coverage:
 them. CLAUDE.md's discipline is absolute: every model change needs a new
 `VersionedSchema` plus a stage, or existing stores crash instead of migrating.
 
-**Sequencing note:** a `SchemaV4` already exists on the catalog-key re-key
-branch (`claude/icloud-shortcut-links-0de581`, device test pending). Whichever
-lands second takes the next number. This is a coordination question, not a
-technical one, but getting it wrong means two `SchemaV4`s in one repo.
+**Sequencing, decided (Ananta, Aug 2026): this is `SchemaV4`.** A `SchemaV4`
+also exists on the catalog-key re-key branch
+(`claude/icloud-shortcut-links-0de581`, device test pending); that one gets
+renumbered when it lands. Recorded here because the losing branch will not
+discover the collision on its own — nothing in Swift or the tests catches two
+`VersionedSchema`s claiming one version until a store tries to migrate.
 
 The sync-readiness rules from 0065 constrain the model itself: no
 `@Attribute(.unique)`, every attribute optional or defaulted, every relationship
@@ -206,7 +208,7 @@ all four naturally.
 
 | Option | For | Against |
 |---|---|---|
-| **D1 · Withhold the comparison when either window is not fully observed** ✅ | `weekOverWeek` already has this exact escape hatch (`hasFullPriorWeek`) and the caption already handles its absence gracefully. Replaces a fake coverage test with a real one. | A user who removes and re-adds loses trend copy for a fortnight. Correct, but it will feel like a regression to someone who does not know why. |
+| **D1 · Withhold the comparison when either window is not fully observed** ✅ **decided** | `weekOverWeek` already has this exact escape hatch (`hasFullPriorWeek`) and the caption already handles its absence gracefully. Replaces a fake coverage test with a real one. | A user who removes and re-adds loses trend copy for a fortnight. Accepted (Ananta): silence is the correct answer, and the caption already reads well without a comparison because a young history produces the same shape. |
 | D2 · Compare anyway, annotate the coverage | Keeps the number. | "Up 40%, but we only watched four of those days" is a sentence nobody can act on. |
 | D3 · Normalise to a per-observed-day rate | Statistically the most defensible. | Rates are a new unit for a product that has stayed in whole countable reaches everywhere. Big voice change for a rare case. |
 
@@ -420,10 +422,15 @@ if !firstWeek, observedLastWeek.contains(name) {
   with no notion of coverage, so a revived corpus would aggregate unobserved
   zeros across users. Not this doc's problem to fix, but it is this doc's
   problem to have flagged.
-- **Is `trackedSince` now redundant?** The first period's `start` says the same
-  thing. Keeping both risks drift; removing it is another schema change and it
-  is the field Ananta explicitly asked for in 0054. Recommend keeping it and
-  documenting it as derived-but-frozen.
+- **`trackedSince` and period starts mean different things — keep both**
+  (Ananta, Aug 2026). `trackedSince` is the **first-ever** start and never moves
+  again; each period carries **its own** start, and a re-added app's newest
+  period starts later. So `trackedSince == periods.map(\.start).min()`, which
+  makes it derivable but not redundant: it answers "how long has this person
+  been paying attention to this app", which survives every removal, while
+  periods answer "when were we actually watching". Two questions, two fields.
+  The invariant is worth a test, because a backfill that gets it wrong is
+  invisible until someone reads a "tracked since" label that moved.
 
 ## Implementation Checklist
 
@@ -431,8 +438,8 @@ if !firstWeek, observedLastWeek.contains(name) {
 
 - [ ] Add `TrackingPeriod` (`id`, `start`, `end?`, `target?`) with an inverse
       cascade relationship on `Target`, honouring all four 0065 sync rules.
-- [ ] New `VersionedSchema` in `SchemaHistory.swift` plus a `MirrorMigrationPlan`
-      stage. Settle the V4/V5 number against the catalog-key branch first.
+- [ ] `SchemaV4` in `SchemaHistory.swift` plus a `MirrorMigrationPlan` stage
+      (number decided; the catalog-key branch renumbers when it lands).
 - [ ] Backfill in the migration: open period for tracked targets, closed at the
       last reach for untracked targets that have reaches, nothing for untracked
       targets with none. Comment the overstatement honestly.
@@ -443,6 +450,8 @@ if !firstWeek, observedLastWeek.contains(name) {
 - [ ] `MigrationTests`: a real on-disk V(n-1) store gains correct periods.
 - [ ] Tests: pause opens and closes nothing; remove/re-add yields two disjoint
       periods; `fullyObserved` is false across a gap and true either side.
+- [ ] Test the invariant `trackedSince == periods.map(\.start).min()`, through a
+      remove/re-add cycle and through the backfill.
 
 **Phase 2 — stop lying**
 
