@@ -159,9 +159,14 @@ struct ShortcutSetupGuide: View {
                 // with the Mirror created and the automation pending.
                 SecondaryAction("Set up later", action: onDone)
                 PrimaryAction("Open Shortcuts") {
-                    // The Automations tab: the safe, stable path. A
-                    // create-automation deep link exists but is undocumented.
-                    if let url = ShortcutsApp.automationsTab { openURL(url) }
+                    // The bare scheme, not the Automations deep link: the
+                    // deep link navigates on every tap, so returning to a
+                    // half-built automation lost the user's place. The bare
+                    // scheme foregrounds Shortcuts as it was, and step 1
+                    // says where the Automation tab is. Under device test
+                    // (0078); `automationsTab` is the fallback if this
+                    // misbehaves.
+                    if let url = ShortcutsApp.app { openURL(url) }
                     onDone()
                 }
             }
