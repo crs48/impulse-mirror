@@ -474,22 +474,22 @@ from the CVS guide, avoided by construction).
 
 ## Implementation Checklist
 
-- [ ] Rewrite `ShortcutSetupGuide.swift` body behind the unchanged API
+- [x] Rewrite `ShortcutSetupGuide.swift` body behind the unchanged API
       (title per-target, subtitle with semibold "about a minute", diagram,
       section label, accordion card, untrack row, `ActionStack`).
-- [ ] Add `ConnectDiagram` (private, same file): tiles, captions, dot
+- [x] Add `ConnectDiagram` (private, same file): tiles, captions, dot
       groups, combined accessibility element, dots hidden.
-- [ ] Add `OnboardingMotion.connectDot(_:index:of:)` and amend the two
+- [x] Add `OnboardingMotion.connectDot(_:index:of:)` and amend the two
       policy comments (`Motion.swift` ruled-out list,
       `OnboardingMotion.swift` confinement line) to name the connect guide.
-- [ ] Add `AccordionStepRow` with `expandedStep: Int?` single-open behavior,
+- [x] Add `AccordionStepRow` with `expandedStep: Int?` single-open behavior,
       `Motion.content` animation, button-level a11y label/value/hint.
-- [ ] Thread `@Environment(\.accessibilityReduceMotion)` into
+- [x] Thread `@Environment(\.accessibilityReduceMotion)` into
       `AmbientTimeline(isAnimating:)`.
-- [ ] Placeholder detail strings for the six steps; wire for markdown.
+- [x] Placeholder detail strings for the six steps; wire for markdown.
 - [ ] Verify both hosts render correctly (standalone and under-bar chrome;
       untrack row only in the sheet; no stacked titles).
-- [ ] Unit test the dot curve in `OnboardingFlowTests`: pulse peaks strictly
+- [x] Unit test the dot curve in `OnboardingFlowTests`: pulse peaks strictly
       left to right within a cycle; resting frame at `nil`.
 - [ ] Golden tests in `ComponentSnapshotTests`: `connect-guide` (collapsed)
       and `connect-guide-expanded` (one row open), width 390 with a height,

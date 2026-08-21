@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// "Connect it with Apple Shortcuts" (0072) — the guided walk, and the one
-/// place it is written.
+/// "Connect \(app) via Apple Shortcuts" (0076, replacing 0072's three-step
+/// prose) — the guided walk, and the one place it is written.
 ///
 /// This is the step every app in this category hits and most users fail at:
 /// iOS offers no API to create a personal automation and no deep link to the
 /// new-automation screen, so the automation has to be built by hand and all we
-/// can do is name its ingredients exactly and open the right tab. The three
-/// steps below name them: the trigger, the action, and what it looks like when
-/// it worked.
+/// can do is name its ingredients exactly and open the right tab. The screen
+/// now does that in two layers: a diagram of the mechanics (what the
+/// automation *is*), and six collapsed steps of how to build it, each
+/// expanding to the detail for that step. Collapsed, the whole thing reads in
+/// five seconds; the detail is opt-in.
 ///
 /// Shared by onboarding and by `AppSetupView`'s add-a-mirror sheet, per 0031's
 /// rule that there is exactly one per-app setup surface "so they can't drift".
@@ -40,29 +42,49 @@ struct ShortcutSetupGuide: View {
 
     @Environment(\.openURL) private var openURL
 
+    /// The one open accordion row, if any. One at a time: the open row is the
+    /// current step, and a fully-expanded card is the wall of text this
+    /// design exists to kill. Per-presentation UI state, never persisted.
+    @State private var expandedStep: Int?
+
     private var app: String { target.displayName }
 
-    /// The action's name as it appears in Shortcuts. Quoted in step 2 because
+    /// The action's name as it appears in Shortcuts. Quoted in step 5 because
     /// the user has to find this exact string in a long list.
     private static let actionName = "Reflect Before Opening"
 
     /// Title Case, per the app's rule on `PrimaryAction`: short prepositions
-    /// stay lowercase, so "with" does and "It" does not. This read "Connect it
-    /// with Apple Shortcuts" until 2026-08-16 — sentence case, on a screen
-    /// whose title is a navigation title in everything but implementation, and
-    /// sitting one swipe after "Create Your First Mirror".
-    private static let title = "Connect It with Apple Shortcuts"
-    private static let subtitle =
-        "A minute in Apple\u{2019}s Shortcuts app, once, and you\u{2019}re set."
+    /// stay lowercase, so "via" does.
+    private var title: String { "Connect \(app) via Apple Shortcuts" }
 
+    private var subtitle: Text {
+        Text("Impulse Mirror uses Apple Shortcuts to fire when you reach for \(app). Setup will take ")
+        + Text("about a minute").fontWeight(.semibold)
+        + Text(".")
+    }
+
+    // Detail copy below is placeholder (0076): the step titles are final per
+    // mockup 38a, the details are stand-ins until Ananta supplies the real
+    // content. Step 6 must keep the "same app, both places" teaching whatever
+    // else changes — it is the single highest-failure detail (0031).
     private var steps: [(title: String, detail: String)] {
         [
-            ("Create an automation",
-             "In Shortcuts: Automation, then New. When \(app) opens, run immediately."),
-            ("Add the action",
-             "Choose \u{201C}\(Self.actionName)\u{201D} and set it to \(app). Same app, both places."),
-            ("Done",
-             "\(app) now opens with your pause in front of it."),
+            ("Create an automation in the Automation tab",
+             "Open Apple\u{2019}s Shortcuts app and choose the Automation tab "
+             + "at the bottom. Tap New Automation."),
+            ("Select \u{201C}App\u{201D} as the trigger",
+             "Scroll the list of triggers and choose App."),
+            ("Configure the automation",
+             "Tap Choose and pick \(app). Select Is Opened and Run "
+             + "Immediately, then tap Next."),
+            ("Tap \u{201C}Create New Shortcut\u{201D}",
+             "Choose Create New Shortcut so you can add the mirror\u{2019}s "
+             + "action to it."),
+            ("Find \u{201C}\(Self.actionName)\u{201D}",
+             "Search the actions for \(Self.actionName) and tap it."),
+            ("Set the app one more time",
+             "In the action, set App to \(app). Same app, both places, or "
+             + "the mirror cannot fire."),
         ]
     }
 
@@ -74,20 +96,32 @@ struct ShortcutSetupGuide: View {
                 // Under a bar the title is the bar's, so only the line is
                 // drawn — the sheet got two stacked titles when it was not.
                 if chrome == .standalone {
-                    OnboardingScreenHeader(title: Self.title, subtitle: Self.subtitle)
+                    OnboardingScreenHeader(title: title, subtitle: subtitle)
                 } else {
-                    Text(Self.subtitle)
+                    subtitle
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                VStack(alignment: .leading, spacing: Tokens.Space.l) {
+                ConnectDiagram(app: app)
+                    .padding(.top, OnboardingScreenHeader.toContent)
+
+                SectionLabel("How to connect")
+                    .padding(.top, Tokens.Space.xl)
+
+                Card {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        stepRow(number: index + 1, title: step.title, detail: step.detail)
+                        if index > 0 {
+                            CardDivider(inset: Self.dividerInset)
+                        }
+                        AccordionStepRow(number: index + 1,
+                                         title: step.title,
+                                         detail: step.detail,
+                                         expandedStep: $expandedStep)
                     }
                 }
-                .padding(.top, OnboardingScreenHeader.toContent)
+                .padding(.top, Tokens.Space.m)
 
                 if let onUntrack {
                     Button(role: .destructive) { onUntrack() } label: {
@@ -128,27 +162,175 @@ struct ShortcutSetupGuide: View {
         }
     }
 
-    private func stepRow(number: Int, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: Tokens.Space.m) {
-            Text("\(number)")
-                .font(.amLabel)
+    /// The divider starts where the step titles do: past the row's leading
+    /// gutter, the 30pt number circle, and the gap after it.
+    private static let dividerInset = Tokens.gutter + 30 + Tokens.Space.m
+}
+
+/// The mechanics diagram (0076): what the automation does, drawn before the
+/// steps say how to build it. You reach for the app, the mirror asks why, the
+/// app opens. The tiles are still; the dots carry the only motion — one pulse
+/// traveling left to right, tracing the reach through the mirror. The pulse
+/// is `OnboardingMotion.connectDot`, the sanctioned exception named there.
+private struct ConnectDiagram: View {
+    let app: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The row height every tile and dot group centers in; also the halo's
+    /// diameter, which is what sets it.
+    private static let rowHeight: CGFloat = 88
+    private static let tileSide: CGFloat = 64
+
+    var body: some View {
+        AmbientTimeline(isAnimating: !reduceMotion) { t in
+            HStack(alignment: .top, spacing: Tokens.Space.s) {
+                column(caption: "you reach for \(app)") {
+                    squareTile("bubble.left")
+                }
+                dots(gap: 0, clock: t)
+                column(caption: "your mirror asks why") {
+                    mirrorTile
+                }
+                dots(gap: 1, clock: t)
+                column(caption: "\(app) opens") {
+                    squareTile("arrow.up.right")
+                }
+            }
+        }
+        // One utterance: the diagram is a sentence drawn as a picture, and
+        // three tiles plus captions read as six stops saying less.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("You reach for \(app). Your mirror asks why. \(app) opens.")
+    }
+
+    private func column(caption: String,
+                        @ViewBuilder tile: () -> some View) -> some View {
+        VStack(spacing: Tokens.Space.m) {
+            tile()
+                .frame(height: Self.rowHeight)
+            Text(caption)
+                .font(.amCaption)
+                .foregroundStyle(Tokens.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func squareTile(_ symbol: String) -> some View {
+        RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
+            .fill(Tokens.chip)
+            .frame(width: Self.tileSide, height: Self.tileSide)
+            .overlay(
+                Image(systemName: symbol)
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(Tokens.onChip)
+            )
+    }
+
+    /// The middle tile is the mirror, and the emphasized one: a circle where
+    /// its neighbours are squares, larger, with a halo. The halo is a flat
+    /// concentric fill, not a glow — softness is a foreign material here.
+    private var mirrorTile: some View {
+        ZStack {
+            Circle()
+                .fill(Tokens.chip)
+                .opacity(0.45)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
+            Circle()
+                .fill(Tokens.chip)
+                .frame(width: 66, height: 66)
+            Image(systemName: "iphone")
+                .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(Tokens.onChip)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Tokens.chip))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.amBody.weight(.semibold))
-                    .foregroundStyle(Tokens.textPrimary)
-                Text(detail)
+        }
+    }
+
+    /// Three dots of a six-dot wave: indices 0-2 in the first gap, 3-5 in the
+    /// second, so the pulse crosses both gaps as one motion. At rest the dots
+    /// are plain sand — the mockup's static frame; the pulse darkens each in
+    /// turn with an ink overlay, which adapts where a fixed gold would not.
+    private func dots(gap: Int, clock: Double?) -> some View {
+        HStack(spacing: Tokens.Space.s) {
+            ForEach(0..<3, id: \.self) { i in
+                let pulse = OnboardingMotion.connectDot(clock,
+                                                        index: gap * 3 + i,
+                                                        of: 6)
+                Circle()
+                    .fill(Tokens.chip)
+                    .overlay(
+                        Circle()
+                            .fill(Tokens.textPrimary)
+                            .opacity(0.55 * pulse)
+                    )
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .frame(height: Self.rowHeight)
+    }
+}
+
+/// One collapsible step (0076). A custom row rather than `DisclosureGroup`:
+/// the native control fights non-default styling (bounce on expand, chevron
+/// ownership) and its accessibility label swallows the expanded content. Here
+/// the label sits on the header button, so the detail stays independently
+/// readable.
+private struct AccordionStepRow: View {
+    let number: Int
+    let title: String
+    let detail: String
+    @Binding var expandedStep: Int?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isExpanded: Bool { expandedStep == number }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : Motion.content) {
+                    expandedStep = isExpanded ? nil : number
+                }
+            } label: {
+                HStack(alignment: .center, spacing: Tokens.Space.m) {
+                    Text("\(number)")
+                        .font(.amLabel)
+                        .foregroundStyle(Tokens.onChip)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Tokens.chip))
+                    Text(title)
+                        .font(.amBody.weight(.semibold))
+                        .foregroundStyle(Tokens.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.amCaption.weight(.semibold))
+                        .foregroundStyle(Tokens.textTertiary)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Step \(number). \(title)")
+            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+            .accessibilityHint(isExpanded ? "Collapses the details."
+                                          : "Expands the details.")
+
+            if isExpanded {
+                // Markdown-capable on purpose: the real content may want
+                // emphasis, and 0014's screenshot ambition would slot here.
+                Text(.init(detail))
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Tokens.Space.xs)
+                    .padding(.leading, 30 + Tokens.Space.m)
+                    .padding(.trailing, Tokens.Space.m)
             }
-            Spacer(minLength: 0)
         }
-        // One utterance per step: VoiceOver reading "1" as its own element,
-        // then a title, then a detail, turns three steps into nine stops.
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(number). \(title). \(detail)")
+        .padding(.vertical, Tokens.Space.m)
+        .padding(.horizontal, Tokens.gutter)
     }
 }

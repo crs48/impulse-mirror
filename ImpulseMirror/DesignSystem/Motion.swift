@@ -15,7 +15,9 @@ import SwiftUI
 /// animated splash screens, streak celebrations, confetti. Not austerity — the
 /// app this wants to feel like is polished, not eager, and restraint is what
 /// reads as confidence. See also 0005: no copy *or animation* reads as
-/// judgmental.
+/// judgmental. The looping exception lives in `OnboardingMotion`, which names
+/// its own sanctioned callers: onboarding's illustrations, and (0076) the
+/// connect guide's diagram dots.
 enum Motion {
     /// Press states and focus. Below the threshold where it reads as animation.
     static let instant    = Animation.smooth(duration: 0.12)

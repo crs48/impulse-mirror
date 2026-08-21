@@ -12,6 +12,13 @@ import SwiftUI
 /// `Onboarding/` may call into this file, and no control anywhere animates
 /// itself this way. 0069's list should gain a line saying so.
 ///
+/// 0076 widened the exception by exactly one named caller:
+/// `ShortcutSetupGuide`'s connect diagram (`Help/`, because the screen is
+/// shared with the add-a-mirror sheet) drives its dots from `connectDot`
+/// through `AmbientTimeline`. It is the screen onboarding ends on, teaching
+/// the same lesson the illustrations do. Anything else that wants in gets
+/// its own doc, not a quiet call site.
+///
 /// **Why functions of time rather than SwiftUI animations.** The spec is CSS
 /// keyframes with per-element delays that desync deliberately — three bubbles
 /// bobbing at 3.4/4.1/3.7s, three pills bursting 2.2s apart inside one 6.6s
@@ -133,6 +140,28 @@ enum OnboardingMotion {
     // drawing read as noise however gently they breathed, and the fault was
     // the dots rather than the curve. Nothing else twinkles, so the curve went
     // with them rather than waiting around for a caller.
+
+    // MARK: The connect diagram (0076)
+
+    /// The traveling pulse in the connect diagram's dots: one wave crossing
+    /// all `count` dots left to right, so the reach reads as moving through
+    /// the mirror and out the far side. This is the answer to the twinkle
+    /// post-mortem above: these dots have a relationship to the drawing — the
+    /// wave *is* the reach — and a direction, which breathing never had.
+    ///
+    /// Returns the pulse alone, 0...1; the call site maps it onto colour.
+    /// Still: 0, so the resting dots are the mockup's own static frame.
+    static func connectDot(_ elapsed: Double?, index: Int, of count: Int) -> Double {
+        guard let elapsed, count > 0 else { return 0 }
+        let period = 2.4
+        // Two extra slots of lag: the wave clears the last dot and leaves a
+        // beat of quiet before the next pass, so each crossing reads as an
+        // event rather than a churn.
+        let lag = period / Double(count + 2)
+        let p = phase(elapsed, duration: period, delay: -Double(index) * lag)
+        return stops(p, [(at: 0.0, value: 0), (at: 0.10, value: 1),
+                         (at: 0.28, value: 0), (at: 1.0, value: 0)])
+    }
 
     // MARK: The slide-four burst
     //

@@ -411,6 +411,49 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
+    /// The connect diagram's wave (0076) travels left to right — each dot
+    /// peaks strictly after the one before it within a cycle — because a
+    /// pulse with no direction is the twinkle 0072 cut.
+    func testTheConnectWaveTravelsLeftToRight() {
+        let period = 2.4
+        let peaks = (0..<6).map { index -> Double in
+            var bestT = 0.0, best = -1.0
+            for step in 0...2400 {
+                let t = Double(step) / 2400 * period
+                let v = OnboardingMotion.connectDot(t, index: index, of: 6)
+                if v > best { best = v; bestT = t }
+            }
+            XCTAssertEqual(best, 1, accuracy: 0.01,
+                           "dot \(index) never reaches full strength")
+            return bestT
+        }
+        for (a, b) in zip(peaks, peaks.dropFirst()) {
+            XCTAssertGreaterThan(b, a, "the wave should move right, dot by dot")
+        }
+        // The whole crossing fits inside one cycle: no dot's peak wraps past
+        // the seam, or two dots would appear lit at once on opposite ends.
+        XCTAssertLessThan(peaks[5] - peaks[0], period)
+    }
+
+    /// Still, the connect dots are plain — the mockup's own static frame —
+    /// and mid-cycle there is a real stretch of quiet between crossings.
+    func testTheConnectWaveRestsPlainAndFallsSilent() {
+        for index in 0..<6 {
+            XCTAssertEqual(OnboardingMotion.connectDot(nil, index: index, of: 6), 0,
+                           "a still dot carries no pulse")
+        }
+        let period = 2.4
+        let allQuiet = (0...480).map { Double($0) / 480 * period }
+            .filter { t in
+                (0..<6).allSatisfy {
+                    OnboardingMotion.connectDot(t, index: $0, of: 6) == 0
+                }
+            }
+        XCTAssertGreaterThan(Double(allQuiet.count) / 481, 0.05,
+                             "each crossing should start from silence, not "
+                             + "crossfade into the last")
+    }
+
     /// It starts at the disc's own edge, at full strength, so there is a crisp
     /// line to see before it expands.
     func testTheRippleStartsCrispOnTheEdge() {
