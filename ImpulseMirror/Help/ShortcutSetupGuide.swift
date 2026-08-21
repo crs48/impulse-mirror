@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Connect \(app) via Apple Shortcuts" (0076, replacing 0072's three-step
+/// "Connect \(app) via Apple Shortcuts" (0078, replacing 0072's three-step
 /// prose) — the guided walk, and the one place it is written.
 ///
 /// This is the step every app in this category hits and most users fail at:
@@ -63,7 +63,7 @@ struct ShortcutSetupGuide: View {
         + Text(".")
     }
 
-    // Detail copy below is placeholder (0076): the step titles are final per
+    // Detail copy below is placeholder (0078): the step titles are final per
     // mockup 38a, the details are stand-ins until Ananta supplies the real
     // content. Step 6 must keep the "same app, both places" teaching whatever
     // else changes — it is the single highest-failure detail (0031).
@@ -173,7 +173,7 @@ struct ShortcutSetupGuide: View {
     private static let dividerInset = Tokens.gutter + 30 + Tokens.Space.m
 }
 
-/// The mechanics diagram (0076): what the automation does, drawn before the
+/// The mechanics diagram (0078): what the automation does, drawn before the
 /// steps say how to build it. You reach for the app, the mirror asks why, the
 /// app opens. The tiles are still; the dots carry the only motion — one pulse
 /// traveling left to right, tracing the reach through the mirror. The pulse
@@ -277,7 +277,7 @@ private struct ConnectDiagram: View {
     }
 }
 
-/// One collapsible step (0076). A custom row rather than `DisclosureGroup`:
+/// One collapsible step (0078). A custom row rather than `DisclosureGroup`:
 /// the native control fights non-default styling (bounce on expand, chevron
 /// ownership) and its accessibility label swallows the expanded content. Here
 /// the label sits on the header button, so the detail stays independently

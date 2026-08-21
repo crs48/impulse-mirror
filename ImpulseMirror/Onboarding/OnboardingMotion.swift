@@ -12,7 +12,7 @@ import SwiftUI
 /// `Onboarding/` may call into this file, and no control anywhere animates
 /// itself this way. 0069's list should gain a line saying so.
 ///
-/// 0076 widened the exception by exactly one named caller:
+/// 0078 widened the exception by exactly one named caller:
 /// `ShortcutSetupGuide`'s connect diagram (`Help/`, because the screen is
 /// shared with the add-a-mirror sheet) drives its dots from `connectDot`
 /// through `AmbientTimeline`. It is the screen onboarding ends on, teaching
@@ -141,7 +141,7 @@ enum OnboardingMotion {
     // the dots rather than the curve. Nothing else twinkles, so the curve went
     // with them rather than waiting around for a caller.
 
-    // MARK: The connect diagram (0076)
+    // MARK: The connect diagram (0078)
 
     /// The traveling pulse in the connect diagram's dots: one wave crossing
     /// all `count` dots left to right, so the reach reads as moving through

@@ -411,7 +411,7 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
-    /// The connect diagram's wave (0076) travels left to right — each dot
+    /// The connect diagram's wave (0078) travels left to right — each dot
     /// peaks strictly after the one before it within a cycle — because a
     /// pulse with no direction is the twinkle 0072 cut.
     func testTheConnectWaveTravelsLeftToRight() {
