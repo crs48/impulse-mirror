@@ -315,7 +315,12 @@ subtitle exactly as today):
    5. Find "Reflect Before Opening"
    6. Set the app one more time
 5. Untrack row (sheet only), unchanged.
-6. `ActionStack`: "Set up later" / "Open Shortcuts", behavior unchanged.
+6. `ActionStack`: "Set up later" / "Open Shortcuts". (Revised on device,
+   2026-08-21: "Open Shortcuts" opens the bare `shortcuts://` scheme, which
+   preserves the user's place in Shortcuts where the Automations deep link
+   reset it, and it no longer calls `onDone` — finishing on the way out is
+   how the instructions vanished mid-build. The secondary is the only exit,
+   reading "Set up later" before the hop and "Done" after.)
 
 The dot curve joins `OnboardingMotion` as `connectDot(_:index:of:)`; the
 clock is `AmbientTimeline(isAnimating: !reduceMotion)`. Both policy
@@ -500,7 +505,9 @@ from the CVS guide, avoided by construction).
 ## Validation Checklist
 
 - [ ] Onboarding: carousel → picker → connect screen shows the new layout;
-      "Open Shortcuts" lands on the Automations tab; both buttons finish
+      "Open Shortcuts" foregrounds Shortcuts without resetting its place
+      and returns to a still-standing guide; the secondary ("Set up later"
+      / "Done") is what finishes
       onboarding into `TargetsListView`.
 - [ ] Add-a-mirror sheet: same body under the navigation title, Close works,
       untrack row present and functional, no doubled title or spacing.

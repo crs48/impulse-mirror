@@ -34,7 +34,10 @@ struct ShortcutSetupGuide: View {
     }
 
     let target: Target
-    /// Called after Shortcuts is opened, and by "Set up later".
+    /// Called by the secondary action only ("Set up later", or "Done" once
+    /// Shortcuts has been opened). "Open Shortcuts" deliberately does NOT
+    /// call it: the user comes back mid-build, and a guide that finished
+    /// itself on the way out greeted them with the instructions gone.
     var onDone: () -> Void
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
@@ -46,6 +49,12 @@ struct ShortcutSetupGuide: View {
     /// current step, and a fully-expanded card is the wall of text this
     /// design exists to kill. Per-presentation UI state, never persisted.
     @State private var expandedStep: Int?
+
+    /// Whether "Open Shortcuts" has been tapped this presentation. Once it
+    /// has, "Set up later" is a lie — they are setting up right now — so the
+    /// secondary reads "Done" instead. Not persisted: a fresh arrival at the
+    /// screen starts the offer over.
+    @State private var openedShortcuts = false
 
     private var app: String { target.displayName }
 
@@ -156,18 +165,22 @@ struct ShortcutSetupGuide: View {
                 // The escape hatch, and the only one in the flow (0072): this
                 // is the step a person may genuinely be unable to finish right
                 // now, and stranding them here is worse than letting them out
-                // with the Mirror created and the automation pending.
-                SecondaryAction("Set up later", action: onDone)
+                // with the Mirror created and the automation pending. After
+                // Shortcuts has been opened it reads "Done", and it is also
+                // how the screen ends: the primary no longer finishes, so the
+                // guide survives the round trips a real build takes.
+                SecondaryAction(openedShortcuts ? "Done" : "Set up later",
+                                action: onDone)
                 PrimaryAction("Open Shortcuts") {
                     // The bare scheme, not the Automations deep link: the
                     // deep link navigates on every tap, so returning to a
                     // half-built automation lost the user's place. The bare
                     // scheme foregrounds Shortcuts as it was, and step 1
-                    // says where the Automation tab is. Under device test
-                    // (0078); `automationsTab` is the fallback if this
-                    // misbehaves.
+                    // says where the Automation tab is. And no onDone():
+                    // finishing on the way out is how the instructions
+                    // vanished before the user was done reading them.
                     if let url = ShortcutsApp.app { openURL(url) }
-                    onDone()
+                    openedShortcuts = true
                 }
             }
         }
