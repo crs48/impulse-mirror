@@ -125,12 +125,18 @@ struct ShortcutSetupGuide: View {
 
                 if let onUntrack {
                     Button(role: .destructive) { onUntrack() } label: {
-                        Label("Remove \(app) mirror", systemImage: "minus.circle")
+                        Label("Remove \(app) Mirror", systemImage: "minus.circle")
                             .font(.amBody)
                     }
                     .padding(.top, Tokens.Space.xl)
-                    Text("Keeps your history. The app just stops appearing in your mirrors "
-                         + "and in reflections; add it again anytime.")
+                    // 0076 — kept in step with the mirror's own removal confirm,
+                    // which is the other door to this act. Two surfaces for one
+                    // act is fine; two accounts of what it does is not. "Stops
+                    // asking" is now literally true on every seam, where before
+                    // this it only meant the app left the Shortcuts App-field
+                    // picker.
+                    Text("\(app) stops asking before it opens, and it leaves your home screen. "
+                         + "Your history is kept. Add the mirror back anytime to see it.")
                         .font(.amCaption)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

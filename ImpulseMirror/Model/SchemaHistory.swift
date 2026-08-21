@@ -307,11 +307,125 @@ enum SchemaV2: VersionedSchema {
 /// re-think as aggressive as 0054's purge is a pre-sync-only luxury.
 enum SchemaV3: VersionedSchema {
     static let versionIdentifier = Schema.Version(3, 0, 0)
-    // Unqualified on purpose: these resolve to the top-level live models (no
-    // nested siblings exist in this enum), and module-qualifying would break
-    // the Mac target, which compiles these sources under its own module name.
     static var models: [any PersistentModel.Type] {
         [Target.self, Reach.self, WebTarget.self]
+    }
+
+    // Frozen by 0077, exactly as V2 was frozen by 0065. These were the live
+    // models until `TrackingPeriod` arrived; a `Target` here has no `periods`,
+    // which is the whole difference between this version and V4.
+
+    @Model
+    final class Target {
+        var id: UUID = UUID()
+        var displayName: String = ""
+        var urlScheme: String = ""
+        var sfSymbol: String = "app.dashed"
+        var isPro: Bool = false
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var bundleIdentifier: String?
+        @Relationship(deleteRule: .cascade, inverse: \Reach.target)
+        var reaches: [Reach] = []
+
+        init(displayName: String, urlScheme: String, sfSymbol: String = "app.dashed",
+             isPro: Bool = false, isTracked: Bool = true, sortOrder: Int = 0,
+             bundleIdentifier: String? = nil) {
+            self.id = UUID()
+            self.displayName = displayName
+            self.urlScheme = urlScheme
+            self.sfSymbol = sfSymbol
+            self.isPro = isPro
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+            self.trackedSince = Date()
+            self.bundleIdentifier = bundleIdentifier
+        }
+    }
+
+    @Model
+    final class Reach {
+        var id: UUID = UUID()
+        var target: Target?
+        var webTarget: WebTarget?
+        var at: Date = Date()
+        var surface: String = "appIntent"
+        var intercepted: Bool = true
+        @Attribute(.allowsCloudEncryption) var reflection: String?
+        var inputMethod: String?
+
+        init(target: Target? = nil, webTarget: WebTarget? = nil, at: Date = Date(),
+             surface: String = "appIntent", intercepted: Bool = true,
+             reflection: String? = nil, inputMethod: String? = nil) {
+            self.id = UUID()
+            self.target = target
+            self.webTarget = webTarget
+            self.at = at
+            self.surface = surface
+            self.intercepted = intercepted
+            self.reflection = reflection
+            self.inputMethod = inputMethod
+        }
+    }
+
+    @Model
+    final class WebTarget {
+        var id: UUID = UUID()
+        var host: String = ""
+        var displayName: String = ""
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var matchScope: String = "domain"
+        var path: String = ""
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Relationship(deleteRule: .cascade, inverse: \Reach.webTarget)
+        var reaches: [Reach] = []
+
+        init(host: String, displayName: String, matchScope: String = "domain",
+             path: String = "", isTracked: Bool = true, sortOrder: Int = 0) {
+            self.id = UUID()
+            self.host = host
+            self.displayName = displayName
+            self.trackedSince = Date()
+            self.matchScope = matchScope
+            self.path = path
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+        }
+    }
+}
+
+// MARK: - V4 — observation windows (current, 0077)
+
+/// The live models. `AppDatabase` builds its container from this version.
+///
+/// One addition: `TrackingPeriod`, and the `Target.periods` relationship that
+/// owns it. Nothing else moves — no attribute is renamed, retyped or dropped.
+///
+/// **Why the store had to grow for this.** Until now the only temporal fact
+/// about tracking was `Target.trackedSince`, a single date that survives
+/// untrack and re-track. So a zero on the mirror's bars meant either "you did
+/// not reach for it" or "the mirror was removed that week", with nothing in
+/// the store able to tell them apart, and every trend built on top inherited
+/// the ambiguity. Periods record when we were actually watching.
+///
+/// **The version number was a coordination call** (Ananta, Aug 2026): a
+/// `SchemaV4` also exists on the catalog-key re-key branch, and that one gets
+/// renumbered when it lands. Nothing in Swift or the tests catches two
+/// `VersionedSchema`s claiming one version — it surfaces when a real store
+/// tries to migrate, which is the worst place to find out.
+///
+/// Sync rules (0065) hold: no `.unique`, every attribute optional or
+/// defaulted, the relationship optional with a declared inverse, cascade
+/// rather than `.deny`.
+enum SchemaV4: VersionedSchema {
+    static let versionIdentifier = Schema.Version(4, 0, 0)
+    // Unqualified on purpose: these resolve to the top-level live models, and
+    // module-qualifying would break the Mac target, which compiles these
+    // sources under its own module name.
+    static var models: [any PersistentModel.Type] {
+        [Target.self, Reach.self, WebTarget.self, TrackingPeriod.self]
     }
 }
 
@@ -319,7 +433,7 @@ enum SchemaV3: VersionedSchema {
 
 enum MirrorMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self]
     }
     static var stages: [MigrationStage] {
         [
@@ -332,6 +446,68 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // that already exists, and an encryption flag that means nothing
             // until a CloudKit container is attached. No data moves.
             .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+            // 0077 — the first stage that has to BACKFILL. A new entity alone
+            // would be lightweight, but an existing store carries targets whose
+            // observation history has to be reconstructed, and a store that
+            // migrates to V4 with no periods reads as "never observed" for
+            // every app the user has — which would make their existing reaches
+            // impossible, since a reach is itself proof that we were watching.
+            .custom(fromVersion: SchemaV3.self, toVersion: SchemaV4.self,
+                    willMigrate: nil, didMigrate: backfillObservationWindows),
         ]
+    }
+
+    /// Reconstruct observation windows for a store that predates them (0077).
+    ///
+    /// Reaches are their own evidence: any instant with a reach was, by
+    /// construction, observed. That is what makes this a reconstruction rather
+    /// than a guess, and it decides each of the three cases:
+    ///
+    /// - **Tracked target** → one OPEN period from `trackedSince`. This is the
+    ///   one place the backfill can overstate: `trackedSince` survives
+    ///   untrack/re-track, so if this user removed and re-added an app before
+    ///   V4 existed, the gap is not in the store to be found and the period
+    ///   claims coverage across it. There is no honest alternative for history
+    ///   we never kept, and it is stated here rather than left for a future
+    ///   reader to trust.
+    /// - **Untracked target with reaches** → one CLOSED period, ending at the
+    ///   last reach: the final instant we can *prove* anyone was watching.
+    ///   Understates rather than overstates, which is the right direction.
+    /// - **Untracked target with no reaches** → nothing. We genuinely never
+    ///   observed anything, and an empty window says that precisely.
+    ///
+    /// **This function must never throw, and is written not to.** A throw here
+    /// propagates out of `ModelContainer(_:migrationPlan:configurations:)`, and
+    /// `AppDatabase`'s catch treats that as a store it cannot open: it
+    /// quarantines the file aside as `*.broken` and creates an empty one. The
+    /// rows survive on disk, but the user opens the app to no mirrors and no
+    /// reflections, which is indistinguishable from having lost everything.
+    ///
+    /// The trade is not close. Every row this backfills is a *statistic* —
+    /// worst case some coverage is unknown and a trend caption stays silent.
+    /// Rethrowing would risk the user's whole history to protect the accuracy
+    /// of a bar chart. So the failure is recorded and swallowed, and the
+    /// signature is non-throwing so that a future edit cannot reintroduce the
+    /// hazard by adding a `try`.
+    @Sendable
+    private static func backfillObservationWindows(_ ctx: ModelContext) {
+        do {
+            let targets = try ctx.fetch(FetchDescriptor<Target>())
+            for target in targets {
+                if target.isTracked {
+                    ctx.insert(TrackingPeriod(start: target.trackedSince, target: target))
+                } else if let last = target.reaches.map(\.at).max() {
+                    ctx.insert(TrackingPeriod(start: target.trackedSince, end: last, target: target))
+                }
+            }
+            try ctx.save()
+        } catch {
+            // Hopped rather than awaited: `FailureLog` is main-actor isolated
+            // and this runs inside container creation, which is already on
+            // main. Blocking on it there is how a migration deadlocks.
+            Task { @MainActor in
+                FailureLog.shared.record(.dataSaveThrew, detail: "0077 window backfill")
+            }
+        }
     }
 }

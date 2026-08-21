@@ -93,10 +93,24 @@ enum MirrorStats {
     // MARK: - Trend
 
     /// This week (last 7 days, today included) against the 7 days before it.
-    /// `hasFullPriorWeek` guards against comparing to days that hadn't happened yet.
+    ///
+    /// `hasFullPriorWeek` answers "is the comparison worth making", and until
+    /// 0077 it answered a different question badly: it asked whether the
+    /// EARLIEST REACH was older than the window, using first-reach as a stand-in
+    /// for when we started watching. That is wrong in both directions — an app
+    /// tracked for months that simply went quiet reported `false` and silently
+    /// dropped its comparison, while an app removed halfway through the prior
+    /// week reported `true` and compared a half-watched week to a whole one.
+    ///
+    /// Now the caller passes what it actually knows. `observed` is asked
+    /// whether each window was covered end to end; a caller with no observation
+    /// record (tests, fixtures) can pass nil and keep the old reach-based
+    /// approximation, which is documented as an approximation rather than
+    /// mistaken for the real thing.
     @MainActor
     static func weekOverWeek(_ reaches: [Reach], now: Date = Date(),
-                             calendar: Calendar = .current)
+                             calendar: Calendar = .current,
+                             observed: ((DateInterval) -> Bool)? = nil)
     -> (thisWeek: Int, previous: Int, hasFullPriorWeek: Bool) {
         let today = calendar.startOfDay(for: now)
         guard let weekStart = calendar.date(byAdding: .day, value: -6, to: today),
@@ -104,7 +118,15 @@ enum MirrorStats {
         else { return (0, 0, false) }
         let thisWeek = reaches.filter { $0.at >= weekStart }.count
         let previous = reaches.filter { $0.at >= priorWeekStart && $0.at < weekStart }.count
-        let full = (reaches.map(\.at).min()).map { $0 <= priorWeekStart } ?? false
+        let full: Bool
+        if let observed {
+            // BOTH windows have to be whole. A fully observed prior week is
+            // useless as a baseline if this week is the one with the hole in it.
+            full = observed(DateInterval(start: priorWeekStart, end: weekStart))
+                && observed(DateInterval(start: weekStart, end: now))
+        } else {
+            full = (reaches.map(\.at).min()).map { $0 <= priorWeekStart } ?? false
+        }
         return (thisWeek, previous, full)
     }
 }
