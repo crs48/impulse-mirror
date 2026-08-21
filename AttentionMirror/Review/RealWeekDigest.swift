@@ -39,14 +39,22 @@ enum RealWeekDigest {
         // the parked build already settled as silent is terminal — see
         // `WeeklyReviewCoordinator`'s `outbox.settle` — and will not regenerate.
         //
-        // 0074 — and a *removed* app's reaches, for the reason directly above.
-        // After a removal the home hides the row and the mirror is the only door
-        // to the journal, so its words are words the user can neither see nor
-        // remove: the same test, applied to the same principle. This is
-        // prevention rather than cure — a week already written keeps whatever it
-        // captured — but it freezes the exposure at the moment of removal
-        // instead of letting it grow.
-        let all = fetched.filter { $0.webTarget == nil && $0.target?.isTracked == true }
+        // 0074/0075 — and a reach nobody was watching when it happened, which
+        // after 0075 can only mean a reach that predates its app's first window.
+        //
+        // Deliberately NOT `isTracked`, which is where this started and was
+        // wrong: filtering on the flag dropped a removed app's whole week
+        // including the days it WAS being watched, so removing one app on
+        // Saturday could pull the week's total under the evidence floor and
+        // silence the review for every other app too. What happened while we
+        // were watching happened, and the week is a record of it.
+        //
+        // The words are handled separately, below: 0066's rule is about text
+        // the user can neither see nor remove, and that is a question about
+        // reflections rather than about counts.
+        let all = fetched.filter { r in
+            r.webTarget == nil && (r.target.map { $0.mayHaveBeenObserved(at: r.at) } ?? false)
+        }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)
         let reaches = MirrorStats.reaches(all)
@@ -63,14 +71,20 @@ enum RealWeekDigest {
         // window. Without this the comparison below invents a baseline; see
         // `appWeeks`.
         let priorWindow = DateInterval(start: priorStart, end: weekStart)
-        // Deduped by target id, not by putting `Target` in a Set: a SwiftData
-        // model is not Hashable, and grouping by display name first would merge
-        // two apps that happen to share one.
+        // `appWeeks` groups by display name, and two targets CAN share one — a
+        // pre-0059 grandfathered app beside its catalog namesake, which
+        // `TrackedAppsView` documents and handles. So a name qualifies only if
+        // EVERY target behind it was watched for the whole prior window;
+        // otherwise the merged group's baseline is part-measured, which is the
+        // invented comparison this exists to prevent. (Deduped by id on the way
+        // in: a SwiftData model is not Hashable.)
         var byId: [UUID: Target] = [:]
         for reach in thisWeek { if let t = reach.target { byId[t.id] = t } }
-        let observedLastWeek = Set(byId.values
-            .filter { $0.fullyObserved(priorWindow) }
-            .map(\.displayName))
+        var byName: [String: [Target]] = [:]
+        for target in byId.values { byName[target.displayName, default: []].append(target) }
+        let observedLastWeek = Set(byName
+            .filter { _, targets in targets.allSatisfy { $0.fullyObserved(priorWindow) } }
+            .keys)
         let apps = appWeeks(thisWeek: thisWeek, prior: prior, firstWeek: prior.isEmpty,
                             observedLastWeek: observedLastWeek)
         let ordered = thisWeek.sorted { $0.at < $1.at }
@@ -99,7 +113,19 @@ enum RealWeekDigest {
     private static func logRow(_ r: Reach) -> String {
         let day = format(r.at, "EEE")
         let time = format(r.at, "h:mma").lowercased()
-        return "\(day) | \(time) | \(appName(r)) | \(rowWords(r.reflection ?? "no reason given"))"
+        return "\(day) | \(time) | \(appName(r)) | \(rowWords(sendableWords(r) ?? "no reason given"))"
+    }
+
+    /// The reflection, or nil if it must not leave the device (0074).
+    ///
+    /// A removed app's mirror is gone from the home and its journal has no
+    /// other door, so its words are words the user can neither see nor remove —
+    /// 0066's test, and they stop going to the writer. The reach itself still
+    /// counts: what happened while we were watching happened, and dropping the
+    /// row as well is what silenced whole weeks.
+    private static func sendableWords(_ r: Reach) -> String? {
+        guard r.target?.isTracked ?? false else { return nil }
+        return r.reflection
     }
 
     /// A reflection flattened to one table cell. A row is one line in a
@@ -129,7 +155,7 @@ enum RealWeekDigest {
     /// applies, so the two lists mean the same thing about the same week.
     private static func quotable(_ ordered: [Reach]) -> [String] {
         ordered.compactMap { r in
-            guard r.inputKind != .buttons, let text = r.reflection else { return nil }
+            guard r.inputKind != .buttons, let text = sendableWords(r) else { return nil }
             let words = rowWords(text)
             return words.isEmpty ? nil : words
         }

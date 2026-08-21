@@ -212,4 +212,122 @@ final class ObservationWindowTests: XCTestCase {
         let instagram = try XCTUnwrap(digest.apps.first { $0.app == "Instagram" })
         XCTAssertNotNil(instagram.comparison, "a fully observed app still compares")
     }
+
+    // MARK: - Regressions from the 0075 review
+
+    /// A brand-new mirror is not a removed one. Before the fix every one of the
+    /// charted days read unobserved — today included, because the window opened
+    /// after the day's midpoint — so the chart drew NO bars and captioned itself
+    /// "14 of these days are blank because the mirror was removed", contradicting
+    /// the headline that counted the very reach it was hiding.
+    func testANewlyAddedMirrorHasNoRemovalGapAndDoesNotHideTodaysBar() {
+        let ctx = makeContext()
+        let target = Target(displayName: "TikTok", urlScheme: "tiktok", sortOrder: 0)
+        ctx.insert(target)
+        target.beginObserving(in: ctx)   // starts now, mid-afternoon in real life
+
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+
+        XCTAssertTrue(target.observed(on: today),
+                      "the day tracking began must keep its bar: it holds reaches")
+        for offset in 1..<14 {
+            let day = cal.date(byAdding: .day, value: -offset, to: today)!
+            XCTAssertFalse(target.observed(on: day), "we were not watching yet")
+            XCTAssertTrue(target.isBeforeTracking(day),
+                          "and that is 'not yet', never 'removed'")
+        }
+    }
+
+    /// The distinction the caption depends on: a gap is after tracking began.
+    func testARemovalGapIsDistinguishedFromTheTimeBeforeTracking() {
+        let ctx = makeContext()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        target.beginObserving(at: day(-10), in: ctx)
+        target.endObserving(at: day(-6))
+        target.beginObserving(at: day(-2), in: ctx)
+
+        XCTAssertTrue(target.isBeforeTracking(day(-12)), "predates the first window")
+        XCTAssertFalse(target.isBeforeTracking(day(-4)), "a real gap")
+        XCTAssertFalse(target.observed(on: day(-4)))
+    }
+
+    /// A target with no windows says nothing rather than claiming a removal.
+    func testATargetWithNoWindowsClaimsNoRemoval() {
+        let ctx = makeContext()
+        let target = Target(displayName: "Slack", urlScheme: "slack", sortOrder: 0)
+        ctx.insert(target)
+        XCTAssertTrue(target.isBeforeTracking(Date()))
+    }
+
+    /// Removing one app mid-week must not erase the days it WAS watched, and so
+    /// must not drag the week under the evidence floor and silence the review
+    /// for every other app.
+    func testRemovingOneAppMidWeekDoesNotSilenceTheWholeReview() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let kept = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
+        let removed = Target(displayName: "TikTok", urlScheme: "tiktok", sortOrder: 1)
+        ctx.insert(kept)
+        ctx.insert(removed)
+        kept.beginObserving(at: day(-60, from: now), in: ctx)
+        removed.beginObserving(at: day(-60, from: now), in: ctx)
+
+        // Six and five: eleven together clears the floor of ten, neither alone.
+        for i in 1...6 {
+            ctx.insert(Reach(target: kept, at: day(-i, from: now),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        for i in 1...5 {
+            ctx.insert(Reach(target: removed, at: day(-i, from: now),
+                             surface: Surface.appIntent.rawValue, intercepted: true,
+                             reflection: "scrolling again"))
+        }
+        try ctx.save()
+
+        // Removed today, after every one of those reaches happened.
+        removed.isTracked = false
+        removed.endObserving(at: now)
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        XCTAssertEqual(digest.totalReaches, 11,
+                       "what happened while we were watching still happened")
+        XCTAssertTrue(digest.meetsEvidenceFloor,
+                      "one removal must not silence the week for the other apps")
+        XCTAssertFalse((digest.reachLog ?? []).contains { $0.contains("scrolling again") },
+                       "but a removed app's words stop going to the writer")
+        XCTAssertFalse(digest.quotable.contains { $0.contains("scrolling again") },
+                       "nor as a quotable answer")
+    }
+
+    /// Two targets can share a display name (a grandfathered app beside its
+    /// catalog namesake). `appWeeks` groups by name, so the merged group must
+    /// only get a comparison when EVERY target behind it was watched.
+    func testANameSharedWithAPartlyObservedTargetGetsNoComparison() throws {
+        let ctx = makeContext()
+        let now = Date()
+        let old = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        let grandfathered = Target(displayName: "Reddit", urlScheme: "reddit-custom", sortOrder: 1)
+        ctx.insert(old)
+        ctx.insert(grandfathered)
+        old.beginObserving(at: day(-90, from: now), in: ctx)
+        grandfathered.beginObserving(at: day(-3, from: now), in: ctx)   // added Wednesday
+
+        for i in 1...13 {
+            ctx.insert(Reach(target: old, at: day(-i, from: now).addingTimeInterval(-3600),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        for i in 1...2 {
+            ctx.insert(Reach(target: grandfathered, at: day(-i, from: now).addingTimeInterval(-1800),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        try ctx.save()
+
+        let digest = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
+        let reddit = try XCTUnwrap(digest.apps.first { $0.app == "Reddit" })
+        XCTAssertNil(reddit.comparison,
+                     "half of this group was not watched last week, so its baseline is part-measured")
+    }
 }

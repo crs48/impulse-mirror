@@ -66,6 +66,11 @@ struct MirrorView: View {
         /// bar is a CLAIM ("you did not reach for it") and this day has none to
         /// make.
         let observed: Bool
+        /// Unobserved because tracking had not started yet, rather than because
+        /// the mirror was removed. Both hide the bar; only the second is worth
+        /// a sentence, and calling the first a removal is a lie the caption used
+        /// to tell every new mirror for its first fortnight.
+        let beforeTracking: Bool
         var id: Date { day }
     }
 
@@ -87,15 +92,14 @@ struct MirrorView: View {
     /// view-side concern; the counting is `MirrorStats`.
     private func dailyReaches(lastDays days: Int) -> [DayPoint] {
         let thisWeekStart = weekStart ?? Calendar.current.startOfDay(for: Date())
-        let cal = Calendar.current
         return MirrorStats.dailySeries(reaches, days: days).map {
-            // Asked at the day's midpoint, not its start: a window that opened
-            // at 9am should not make that whole day read as unobserved, and one
-            // that closed at 9am should not make it read as fully watched.
-            let noon = cal.date(byAdding: .hour, value: 12, to: $0.day) ?? $0.day
-            return DayPoint(day: $0.day, count: $0.total,
-                            isThisWeek: $0.day >= thisWeekStart,
-                            observed: target.observed(at: noon))
+            // Overlap over the whole day, not a probe at one instant — see
+            // `Target.observed(on:)`. A day that holds a reach can never come
+            // back false, so the chart can never contradict the headline.
+            DayPoint(day: $0.day, count: $0.total,
+                     isThisWeek: $0.day >= thisWeekStart,
+                     observed: target.observed(on: $0.day),
+                     beforeTracking: target.isBeforeTracking($0.day))
         }
     }
 
@@ -103,8 +107,14 @@ struct MirrorView: View {
     /// `pausedNote`, and deliberately in its voice: both exist because a bar
     /// chart cannot say why it is empty, and both are the mirror declining to
     /// let a silence pass for a finding.
+    /// Counts ONLY days inside a removal gap. Days before tracking began are
+    /// blank too, and they are not this sentence's business: a mirror added
+    /// last Tuesday has not been removed from anything, and saying so to every
+    /// new app for its first fortnight was the bug this guards.
     private var unobservedNote: String? {
-        let days = dailyReaches(lastDays: 14).filter { !$0.observed }.count
+        let days = dailyReaches(lastDays: 14)
+            .filter { !$0.observed && !$0.beforeTracking }
+            .count
         guard days > 0 else { return nil }
         return days == 1
             ? "One of these days is blank because the mirror was removed."
@@ -196,7 +206,13 @@ struct MirrorView: View {
     ///
     /// Was a four-field `RemovalStakes` while the copy named a reflection count
     /// and talked about Shortcuts; both went, and so did it.
-    private var hasHistory: Bool { reachesAllTime > 0 }
+    ///
+    /// Every reach, not `reachesAllTime`: that one applies the counting rule,
+    /// which drops `manual`-surface reaches because journaling is not reaching
+    /// (0054). Correct for statistics, wrong here — an app whose only content
+    /// is reflections written from this very screen would be told it had no
+    /// history to keep, about the words the user cares most about.
+    private var hasHistory: Bool { !allReaches.isEmpty }
 
 
     /// Soft removal, always (0016's B2). Nothing here destroys anything: the

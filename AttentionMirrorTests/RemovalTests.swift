@@ -13,7 +13,7 @@ import SwiftData
 /// behaviour they produce is on the doc's on-device validation list ("open a
 /// removed app with its automation still installed"). What is tested here is
 /// everything reachable without a device: the store-level contract removal
-/// promises, and the digest filter that keeps a removed app's words off the
+/// promises, and what the weekly review may still say about a removed app.
 /// wire.
 @MainActor
 final class RemovalTests: XCTestCase {
@@ -111,20 +111,22 @@ final class RemovalTests: XCTestCase {
 
     // MARK: What stops flowing
 
-    /// The digest filter (0074). After a removal there is no door to the app's
-    /// mirror and none to its journal, so its reflections are words the user can
-    /// neither see nor remove — 0066's test, applied to the same principle. They
-    /// must stop reaching the writer, which is also the network boundary.
-    func testARemovedAppLeavesTheWeeklyDigest() throws {
+    /// What removal does to the weekly review, after the 0075 review corrected
+    /// it. The app's reaches STAY — they happened while we were watching, and
+    /// dropping them retroactively could pull the week under the evidence floor
+    /// and silence the review for every other app. Its words stop going to the
+    /// writer, which is the actual 0066 rule: text the user can neither see nor
+    /// remove.
+    func testARemovedAppKeepsItsCountsAndLosesItsWords() throws {
         let ctx = makeContext()
         let now = Date()
         let kept = Target(displayName: "Instagram", urlScheme: "instagram", sortOrder: 0)
         let removed = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 1)
         ctx.insert(kept)
         ctx.insert(removed)
+        kept.beginObserving(at: Date(timeIntervalSince1970: 1_700_000_000), in: ctx)
+        removed.beginObserving(at: Date(timeIntervalSince1970: 1_700_000_000), in: ctx)
 
-        // Both apps clear the evidence floor on their own, so a digest built
-        // after the removal can only be missing Reddit deliberately.
         for i in 0..<12 {
             let at = now.addingTimeInterval(-Double(i + 1) * 3_600)
             ctx.insert(Reach(target: kept, at: at, surface: Surface.appIntent.rawValue,
@@ -135,17 +137,20 @@ final class RemovalTests: XCTestCase {
         try ctx.save()
 
         let before = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
-        XCTAssertTrue(before.apps.contains { $0.app == "Reddit" }, "precondition")
+        XCTAssertTrue(before.reachLog?.contains { $0.contains("avoiding the email") } ?? false,
+                      "precondition: the words are in the log while it is tracked")
 
-        remove(removed, in: ctx)
+        removed.isTracked = false
+        removed.endObserving(at: now)
+        try ctx.save()
 
         let after = try XCTUnwrap(try RealWeekDigest.build(ctx: ctx, now: now))
-        XCTAssertFalse(after.apps.contains { $0.app == "Reddit" },
-                       "a removed app is not named in a week generated after its removal")
-        XCTAssertTrue(after.apps.contains { $0.app == "Instagram" },
-                      "the apps still tracked are untouched")
+        XCTAssertTrue(after.apps.contains { $0.app == "Reddit" },
+                      "the reaches happened while we were watching, so they still count")
+        XCTAssertEqual(after.totalReaches, before.totalReaches,
+                       "and the week's total does not move under the evidence floor")
         XCTAssertFalse((after.reachLog ?? []).contains { $0.contains("avoiding the email") },
-                       "and its words do not ride along in the log")
+                       "but its words stop reaching the writer")
         XCTAssertFalse(after.quotable.contains { $0.contains("avoiding the email") },
                        "nor as a quotable answer")
     }

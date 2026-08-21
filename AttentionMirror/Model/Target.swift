@@ -118,9 +118,54 @@ final class Target {
         }
     }
 
-    /// Were we watching at this instant? Used per-day by the mirror's bars.
+    /// Were we watching at this instant?
     func observed(at date: Date) -> Bool {
         periods.contains { $0.covers(date) }
+    }
+
+    /// Were we watching at ANY point during this calendar day? What the
+    /// mirror's bars ask.
+    ///
+    /// Overlap, not a probe at some chosen instant. Probing the day's midpoint
+    /// made the day a window OPENED in read as unobserved whenever tracking
+    /// began after midday — which hid the bar for a day that had reaches in it,
+    /// so the chart came up empty while the headline above it counted those
+    /// very reaches. The invariant worth protecting is that a day containing a
+    /// reach can never be hidden, and only overlap gives that for free: a reach
+    /// exists inside a window, so its day necessarily intersects one.
+    func observed(on day: Date, calendar: Calendar = .current) -> Bool {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return true }
+        return periods.contains { p in
+            p.start < end && (p.end.map { $0 > start } ?? true)
+        }
+    }
+
+    /// Could this reach have been recorded while we were watching?
+    ///
+    /// **Permissive on purpose.** A target with NO windows answers `true`, not
+    /// `false`. Every production path that creates a target opens one
+    /// (`MirrorCreation`) and the V4 migration backfills the rest, so an empty
+    /// set means a target built some way we did not anticipate — a fixture, a
+    /// future code path, a store repaired by hand. Answering `false` there
+    /// would quietly erase that app from every weekly review it should appear
+    /// in, and a missing record is not evidence that nobody was watching. The
+    /// strict form is `observed(at:)`; use it only where a false negative costs
+    /// nothing.
+    func mayHaveBeenObserved(at date: Date) -> Bool {
+        periods.isEmpty || observed(at: date)
+    }
+
+    /// Is this day earlier than the first moment we ever watched?
+    ///
+    /// Not the same absence as a removal gap, and the difference is the whole
+    /// point: "we had not met yet" is not "you took the mirror away". Nil
+    /// `firstObserved` (a target with no windows at all) counts as before,
+    /// so such a target stays quiet rather than claiming a removal that never
+    /// happened.
+    func isBeforeTracking(_ day: Date, calendar: Calendar = .current) -> Bool {
+        guard let first = firstObserved else { return true }
+        return calendar.startOfDay(for: day) < calendar.startOfDay(for: first)
     }
 
     /// The first moment we ever watched this app. Equal to `trackedSince` by
