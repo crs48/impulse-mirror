@@ -24,8 +24,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "AttentionMirror/Review/**"
-      - "AttentionMirror/Wrapped/**"
+      - "ImpulseMirror/Review/**"
+      - "ImpulseMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
       - "scripts/verify-paid-loop.sh"
@@ -37,8 +37,8 @@ on:
     # trigger the run, or the label would only take effect on the next push.
     types: [opened, synchronize, reopened, labeled]
     paths:
-      - "AttentionMirror/Review/**"
-      - "AttentionMirror/Wrapped/**"
+      - "ImpulseMirror/Review/**"
+      - "ImpulseMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
       - "scripts/verify-paid-loop.sh"
@@ -128,7 +128,7 @@ jobs:
   # than one; they also cannot share a Postgres or a port.
   #
   # Covers every link from a verified subscription proof onward. The purchase
-  # itself is AttentionMirrorTests/PaidLoopTests, which needs a local StoreKit
+  # itself is ImpulseMirrorTests/PaidLoopTests, which needs a local StoreKit
   # store and therefore Xcode — see the script's header.
   paid-loop:
     # Self-hosted and label-gated like the e2e job above, for the same reasons

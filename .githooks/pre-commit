@@ -54,21 +54,21 @@ if touches '^lab/'; then
 	pnpm -C lab test || fail "lab tests failed"
 fi
 
-if touches '^AttentionMirror/\|^AttentionMirrorMac/\|^AttentionMirrorTests/\|^HarnessWidget/\|^project\.yml$\|^Signing\.xcconfig$'; then
+if touches '^ImpulseMirror/\|^ImpulseMirrorMac/\|^ImpulseMirrorTests/\|^HarnessWidget/\|^project\.yml$\|^Signing\.xcconfig$'; then
 	echo "pre-commit: app code staged — running the iOS test suite (warm ~2-3 min)"
-	[ -d AttentionMirror.xcodeproj ] || ./scripts/gen.sh || fail "gen.sh failed"
+	[ -d ImpulseMirror.xcodeproj ] || ./scripts/gen.sh || fail "gen.sh failed"
 	udid=$(xcrun simctl list devices available --json \
 		| python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))") \
 		|| fail "no available iPhone simulator"
 	log=$(mktemp -t am-precommit)
 	if command -v xcbeautify >/dev/null 2>&1; then
 		set -o pipefail 2>/dev/null || true
-		xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+		xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
 			-destination "id=$udid" \
 			CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test \
 			2>"$log" | xcbeautify --quiet || { tail -40 "$log" >&2; fail "iOS tests failed"; }
 	else
-		xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+		xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
 			-destination "id=$udid" \
 			CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test \
 			>"$log" 2>&1 || { tail -60 "$log" >&2; fail "iOS tests failed"; }

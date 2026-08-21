@@ -76,6 +76,33 @@ Pass 1.
 ---
 ---
 
+# PASS 0 — THE RENAME (0074)
+
+The app became **Impulse Mirror** (`com.impulsemirror.app`) in August 2026,
+after the first (rejected) upload went out as Attention Mirror
+(`app.attentionmirror.app`). Before Step 2 below means anything, the Apple
+side has to be on the new identity — and the desk has to agree with it.
+
+- [ ] App Store Connect → Apps → the existing "Attention Mirror" record: is
+      a build attached? If **no**, edit its bundle ID to `com.impulsemirror.app`
+      and its name to Impulse Mirror. If **yes**, create a new "Impulse Mirror"
+      record on `com.impulsemirror.app` and delete the old one after the first
+      new upload. Either way, the **Apple ID number in Step 2 is the new
+      record's**.
+- [ ] developer.apple.com → Identifiers: `com.impulsemirror.app`, `.Share`,
+      `.WebExtension` registered; App Group `group.com.impulsemirror`.
+- [ ] Railway (production desk) → Variables: `BUNDLE_ID=com.impulsemirror.app`,
+      `PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly`.
+      The desk refuses receipts that name any other bundle id, so this and the
+      first new TestFlight build land together.
+- [ ] (Optional, recommended) custom domains `desk.impulsemirror.com` and
+      `corpus.impulsemirror.com` on the two Railway services; then point
+      `ProvisionedKey.swift` / `ResearchContribution.swift` at them and the
+      webhook URL in Step 4 at the desk domain.
+
+---
+---
+
 # PASS 1 — PRODUCTION
 
 The goal: the desk at
@@ -112,7 +139,7 @@ railway logs --environment production | grep -i "management key"
    OpenRouter account that holds the production balance).
 2. Click **Create Key**. Name it so future-you knows what it is:
 
-   > Suggested name: **`attention-mirror-desk-production`**
+   > Suggested name: **`impulse-mirror-desk-production`**
 
 3. Copy the key (starts with `sk-or-`). You will not see it again.
 
@@ -158,7 +185,7 @@ takes real money. ([server/README.md:50](../server/README.md) — found by
 ### Where to find it
 
 1. Go to **https://appstoreconnect.apple.com** → **Apps** → click
-   **Attention Mirror**.
+   **Impulse Mirror**.
 2. Left sidebar → **App Information** (under "General").
 3. In the **General Information** box there is a field literally labelled
    **Apple ID**. It is a plain number, roughly 10 digits, like
@@ -187,10 +214,10 @@ Redeploy. Check the boot log is clean (no constructor error).
 desk refuses any receipt that names a different one. App, desk, and ASC
 must all agree. The monthly id the code already expects (from
 [`.env.example:18`](../server/.env.example) and
-[`Products.storekit`](../AttentionMirror/Testing/Products.storekit)):
+[`Products.storekit`](../ImpulseMirror/Testing/Products.storekit)):
 
 ```
-app.attentionmirror.app.pro.monthly
+com.impulsemirror.app.pro.monthly
 ```
 
 ### 3a. Decide the prices (researched 2026-08-10)
@@ -240,9 +267,9 @@ its receipts:
 
 | Place | Today | Becomes |
 |---|---|---|
-| [`Entitlement.swift:28`](../AttentionMirror/Review/Entitlement.swift:28) | `static let productId = "…pro.monthly"` (checked at `:39`) | a `productIds: Set<String>` containing both |
+| [`Entitlement.swift:28`](../ImpulseMirror/Review/Entitlement.swift:28) | `static let productId = "…pro.monthly"` (checked at `:39`) | a `productIds: Set<String>` containing both |
 | [`desk.ts:60`](../server/src/desk.ts:60) and [`:363`](../server/src/desk.ts:363) | `txn.productId === env.PRODUCT_ID` | membership in `PRODUCT_IDS` (comma-separated env var) |
-| [`Products.storekit`](../AttentionMirror/Testing/Products.storekit) | one product | both products, same group |
+| [`Products.storekit`](../ImpulseMirror/Testing/Products.storekit) | one product | both products, same group |
 
 Land that first (or launch monthly-only and add yearly in an update —
 subscriptions can be added to a live app without a new binary only if the
@@ -250,7 +277,7 @@ app already fetches them, which is what the code change above does).
 
 ### 3c. The clicks
 
-1. App Store Connect → **Apps** → Attention Mirror → left sidebar →
+1. App Store Connect → **Apps** → Impulse Mirror → left sidebar →
    **Monetization** → **Subscriptions**.
 2. Apple requires every subscription to live in a **Subscription Group** —
    and the group is what lets a user *switch* between monthly and yearly,
@@ -258,14 +285,14 @@ app already fetches them, which is what the code change above does).
    Subscription Groups.
 
    > **Reference Name** (internal only, users never see it):
-   > **`Attention Mirror Pro`**
+   > **`Impulse Mirror Pro`**
 
 3. Inside the group, click **Create** for each subscription:
 
    | Field | Monthly | Yearly |
    |---|---|---|
    | Reference Name (internal) | **`Pro Monthly`** | **`Pro Yearly`** |
-   | Product ID (permanent, never reusable) | **`app.attentionmirror.app.pro.monthly`** | **`app.attentionmirror.app.pro.yearly`** |
+   | Product ID (permanent, never reusable) | **`com.impulsemirror.app.pro.monthly`** | **`com.impulsemirror.app.pro.yearly`** |
    | Subscription Duration | 1 month | 1 year |
    | Price (from 3a) | $1.99 | $14.99 |
 
@@ -274,7 +301,7 @@ app already fetches them, which is what the code change above does).
    either way is a "crossgrade" that takes effect at the next renewal.
 
 4. Each asks for a localized **Display Name** (users DO see this — suggest
-   **"Attention Mirror Pro"**) and a description. Editable later.
+   **"Impulse Mirror Pro"**) and a description. Editable later.
 5. Products must eventually ride an app version submission to go live for
    real customers — but they work in **sandbox immediately**, which is all
    Pass 2 needs.
@@ -284,7 +311,7 @@ app already fetches them, which is what the code change above does).
 Railway → production → Variables → after 3b lands, set:
 
 ```
-PRODUCT_IDS=app.attentionmirror.app.pro.monthly,app.attentionmirror.app.pro.yearly
+PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly
 ```
 
 (or leave the single `PRODUCT_ID` if launching monthly-only).
@@ -308,7 +335,7 @@ daily prune's 7-day grace period, against a key that lives 10 days anyway —
 
 ### The clicks
 
-1. App Store Connect → Apps → Attention Mirror → **App Information** (same
+1. App Store Connect → Apps → Impulse Mirror → **App Information** (same
    page as Step 2).
 2. Scroll to the section **App Store Server Notifications**.
 3. There are **two URL slots** — this is Apple's built-in support for
@@ -340,7 +367,7 @@ safe to fire at production.
    **In-App Purchase** (left side).
 2. Click **＋** to generate a key.
 
-   > Suggested name: **`attention-mirror-server-api`**
+   > Suggested name: **`impulse-mirror-server-api`**
 
 3. Collect **three things**:
    - the **Issuer ID** (shown at the top of the page, a UUID)
@@ -363,7 +390,7 @@ const client   = new AppStoreServerAPIClient(
   key,
   process.env.KEY_ID,
   process.env.ISSUER_ID,
-  "app.attentionmirror.app",
+  "com.impulsemirror.app",
   Environment.PRODUCTION,
 );
 
@@ -425,7 +452,7 @@ Two facts that now collide:
    ([env.ts:92](../server/src/env.ts:92)) — correct, because the
    payment-free `/v1/pilot-key` route next to a real paywall is a revenue
    hole.
-2. The weekly canary ([LiveDeskCanaryTests.swift:39](../AttentionMirrorTests/LiveDeskCanaryTests.swift:39))
+2. The weekly canary ([LiveDeskCanaryTests.swift:39](../ImpulseMirrorTests/LiveDeskCanaryTests.swift:39))
    mints **through that pilot route**, which 404s when pilot mode is off.
    And separately, the canary has been **silently skipping since 0056** (its
    env var never reached the test process — fixed in 0061, never yet
@@ -450,7 +477,7 @@ While it's still `true`, get the canary honestly green once:
    |---|---|
    | `AM_CANARY_PILOT_ID` | the pilot identity the canary mints as (a UUID) |
    | `AM_PILOT_TOKEN` | the pilot route's shared secret (matches Railway's `PILOT_TOKEN`, ≥16 chars) |
-   | `AM_CANARY_PING_URL` | a dead-man's-switch ping URL — make a free check at **https://healthchecks.io**, suggested name **`attention-mirror-canary`**, period 1 week |
+   | `AM_CANARY_PING_URL` | a dead-man's-switch ping URL — make a free check at **https://healthchecks.io**, suggested name **`impulse-mirror-canary`**, period 1 week |
 
 2. GitHub → **Actions** → **Weekly Review Canary** → **Run workflow**.
 3. Read the run: it must **pass and report zero skipped tests** (the
@@ -576,7 +603,7 @@ Make a **separate** OpenRouter account (different email — the plus-address
 trick works here too), put a **small** balance on it ($5), auto top-up
 **off**, and create a management key:
 
-> Suggested name: **`attention-mirror-desk-staging`**
+> Suggested name: **`impulse-mirror-desk-staging`**
 
 The low balance is deliberate: it's the blast-radius cap for everything
 testers can ever do.
@@ -609,10 +636,10 @@ testers can ever do.
    OPENROUTER_MANAGEMENT_KEY=sk-or-...        # from 9a — the STAGING account
    APPLE_ENVIRONMENT=Sandbox                  # ← the whole point of this desk
    APP_APPLE_ID=<same number as Step 2>       # not required for Sandbox, harmless to set
-   BUNDLE_ID=app.attentionmirror.app
-   PRODUCT_ID=app.attentionmirror.app.pro.monthly
+   BUNDLE_ID=com.impulsemirror.app
+   PRODUCT_ID=com.impulsemirror.app.pro.monthly
    # after Step 3b's multi-product change, this becomes instead:
-   # PRODUCT_IDS=app.attentionmirror.app.pro.monthly,app.attentionmirror.app.pro.yearly
+   # PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly
    REVIEW_MODEL=z-ai/glm-5.2
    PROMPT_VERSION=v5
    WEEKLY_LIMIT_USD=0.05
@@ -624,7 +651,7 @@ testers can ever do.
 5. **Settings → Networking → Generate Domain.** Railway assigns something
    like:
 
-   > `attention-mirror-staging.up.railway.app`
+   > `impulse-mirror-staging.up.railway.app`
 
    Write it down — Steps 10 and 11 and the app both need it.
 
@@ -691,7 +718,7 @@ StoreKit, real sandbox receipt, real staging desk, real AI generation.
 ### 11a. Point a Debug build at staging
 
 The app hard-codes the production desk and, in Release, ignores every
-override on purpose ([ProvisionedKey.swift:39](../AttentionMirror/Review/ProvisionedKey.swift:39)).
+override on purpose ([ProvisionedKey.swift:39](../ImpulseMirror/Review/ProvisionedKey.swift:39)).
 Debug accepts a launch argument:
 
 1. Xcode → scheme selector → **Edit Scheme…** → **Run** → **Arguments** →
@@ -820,27 +847,117 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 ---
 ---
 
+# PASS 3 — THE PRO BETA (0075): test payments IN production, quietly
+
+The app ships with payments and the weekly review **present but not
+offered** — hidden behind the Pro beta access code (`ProBeta`,
+`docs/explorations/0075`). This pass is how the first *production* week gets
+proven before the gate opens for everyone.
+
+## Step 14 — The code, and where it lives
+
+1. Pick a short access code. Hash it and put it in `Signing.local.xcconfig`:
+
+   ```
+   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
+   PRO_BETA_CODE_HASH = <that output>
+   ```
+
+   The committed `Signing.xcconfig` stays blank — blank means **no code opens
+   the build**, which is what CI and clean clones should ship.
+2. Regenerate (`./scripts/gen.sh`) before archiving. The archive's Info.plist
+   must carry `ProBetaCodeHash`, or the shipped app is permanently locked.
+
+## Step 15 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
+
+Paste into App Store Connect → version → **Notes for Review**, with the real
+code:
+
+> Weekly Review (an AI-written summary) and its auto-renewable subscription
+> are in a closed beta behind an access code while we verify the purchase
+> flow end to end. To review them: Settings → Pro beta → enter code
+> `<CODE>`. The Subscription section, the paywall (Home → the weekly review
+> card), and the developer diagnostics then appear. The subscription products
+> are live and purchasable in sandbox. All other app functionality is fully
+> available without the code.
+
+Undisclosed dormant features are a 2.3.1 rejection (or a later removal); a
+disclosed gate with working credentials is the sanctioned shape. Do not put
+the code anywhere public — the review notes and TestFlight tester notes only.
+
+## Step 16 — The first production purchase, without paying list price
+
+ASC → your app → Monetization → **Offer Codes** → one-time-use codes, free
+for 1 month, on the monthly product. Redeem on the phone via
+App Store → account → Redeem, or:
+`https://apps.apple.com/redeem?ctx=offercodes&id=<APP_APPLE_ID>&code=<OFFER_CODE>`
+
+An offer-code redemption is a real `.production` transaction: the desk's
+signed-environment check passes, a real key mints, and — note — the
+Subscription section appears **without the beta code** (entitlement overrides
+the lock, deliberately, per 3.1.1).
+
+## Step 17 — The first production week, verified
+
+- [ ] App Store build installed (not TestFlight — Step 13's gap means a
+      TestFlight *purchase* still cannot mint against production)
+- [ ] Settings → Pro beta → code accepted; Developer section shows the Build
+      row with the release tag's branch @ hash (the stamp runs in Release
+      since 0075)
+- [ ] Offer code redeemed → Subscription section shows the plan
+- [ ] "Write this week now" (or wait for Sunday) → a model-written review,
+      `Written by` a model id, not `template`
+- [ ] Desk ledger: one `entitlements` row (issued) and one receipt for that
+      week; `pilotRenewalsToday` unaffected
+- [ ] A second, code-less install (a friend's phone): no Subscription
+      section, no invite, no "Last weekly review", and — check the desk
+      logs — **no requests from that device at all across a Sunday**
+
+## Step 18 — Telling the testers
+
+TestFlight "What to Test" copy, when a beta build goes out:
+
+> This build ships with weekly reviews and subscriptions hidden — the app
+> starts locked for everyone, including you. To join the Pro beta: Settings →
+> Pro beta → enter the code from this note: `<CODE>`. Purchases in TestFlight
+> use sandbox money (you will not be charged). Note: TestFlight purchases
+> can't reach the production review server yet (known gap), so buy on
+> TestFlight only to test the *flow*, not the Sunday review.
+
+## ✅ PASS 3 DONE WHEN
+
+- [ ] `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig`, archive carries it
+- [ ] Notes for Review carry the code
+- [ ] One offer-code production purchase → key → model-written week → receipt
+- [ ] One code-less device verified silent
+- [ ] Decision recorded for the open-the-gate release: remove the gate reads,
+      or keep the section as a plain "Developer" unlock
+
+---
+---
+
 # Appendix A — Every blank you'll fill in, and where its value comes from
 
 | Blank | Suggested / actual value | Where it comes from |
 |---|---|---|
 | Production desk URL | `https://attention-mirror-production.up.railway.app` | already deployed |
-| Staging desk URL | `attention-mirror-staging.up.railway.app` (or whatever Railway assigns) | Step 9b, Generate Domain |
+| Staging desk URL | `impulse-mirror-staging.up.railway.app` (or whatever Railway assigns) | Step 9b, Generate Domain |
 | `APP_APPLE_ID` | ~10-digit number | ASC → App Information → "Apple ID" |
-| `BUNDLE_ID` | `app.attentionmirror.app` | fixed, in `.env.example` |
-| `PRODUCT_ID` (monthly) | `app.attentionmirror.app.pro.monthly` | you create it in Step 3; must match `.env.example` + `Products.storekit` |
-| Product ID (yearly) | `app.attentionmirror.app.pro.yearly` | Step 3c; needs Step 3b's code change first |
+| `BUNDLE_ID` | `com.impulsemirror.app` | fixed, in `.env.example` |
+| `PRODUCT_ID` (monthly) | `com.impulsemirror.app.pro.monthly` | you create it in Step 3; must match `.env.example` + `Products.storekit` |
+| Product ID (yearly) | `com.impulsemirror.app.pro.yearly` | Step 3c; needs Step 3b's code change first |
 | Prices | $1.99/mo · $14.99/yr (decided 2026-08-10) | Step 3a's margin + competitor tables |
-| Subscription group name | `Attention Mirror Pro` | your choice, internal; ONE group holds both products |
+| Subscription group name | `Impulse Mirror Pro` | your choice, internal; ONE group holds both products |
 | Subscription reference names | `Pro Monthly` / `Pro Yearly` | your choice, internal |
-| OpenRouter mgmt key (prod) | `attention-mirror-desk-production` | openrouter.ai → Settings → Management Keys |
-| OpenRouter mgmt key (staging) | `attention-mirror-desk-staging` | second account, Step 9a |
+| OpenRouter mgmt key (prod) | `impulse-mirror-desk-production` | openrouter.ai → Settings → Management Keys |
+| OpenRouter mgmt key (staging) | `impulse-mirror-desk-staging` | second account, Step 9a |
 | `INTERNAL_TOKEN` | output of `openssl rand -hex 32` | you mint it; different per environment |
 | `PILOT_TOKEN` | ≥16 chars, `openssl rand -hex 16` | matches GitHub secret `AM_PILOT_TOKEN` |
+| `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; lives ONLY in `Signing.local.xcconfig` (committed default is blank = locked) |
 | ASC API Issuer ID | a UUID | ASC → Users and Access → Integrations → In-App Purchase |
-| ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `attention-mirror-server-api` |
+| ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `impulse-mirror-server-api` |
 | Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | Step 8 |
-| Dead-man's switch | healthchecks.io check `attention-mirror-canary` | Step 6 |
+| Dead-man's switch | healthchecks.io check `impulse-mirror-canary` | Step 6 |
 | Local harness ports | Postgres `55434`, desk `4544`, fake AI `4545` | `scripts/lib/harness.sh` (`PGPORT`/`DESK_PORT`/`FAKE_PORT`) |
 | Xcode paid-loop test env | `AM_PAID_LOOP=1`, `AM_DESK_BASE_URL=http://localhost:4544`, `AM_OPENROUTER_BASE_URL=http://localhost:4545/api/v1` | scheme → Test → Arguments → Environment Variables |
 
@@ -848,20 +965,20 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 
 ```
 appstoreconnect.apple.com
-├── Apps → Attention Mirror
+├── Apps → Impulse Mirror
 │   ├── App Information
 │   │   ├── "Apple ID" (the number)                → Step 2
 │   │   └── App Store Server Notifications
 │   │       ├── Production Server URL             → Step 4
 │   │       └── Sandbox Server URL                → Step 10
 │   └── Monetization → Subscriptions
-│       └── group "Attention Mirror Pro"          → Step 3
+│       └── group "Impulse Mirror Pro"          → Step 3
 │           ├── "Pro Monthly"  $1.99
 │           └── "Pro Yearly"   $14.99  (same level → crossgrade)
 └── Users and Access
     ├── Sandbox → Testers                         → Step 8
     └── Integrations → In-App Purchase
-        └── key "attention-mirror-server-api"     → Step 5a
+        └── key "impulse-mirror-server-api"     → Step 5a
 ```
 
 # Appendix C — Stale docs to fix as you go
@@ -869,7 +986,7 @@ appstoreconnect.apple.com
 - **[docs/WEEKLY_REVIEW_RUNBOOK.md:10](WEEKLY_REVIEW_RUNBOOK.md)** claims
   `ReviewSchedule.active` is `.twiceDaily`; the code has been back on
   `.weekly` since 0061
-  ([ReviewSchedule.swift:50](../AttentionMirror/Wrapped/ReviewSchedule.swift:50)).
+  ([ReviewSchedule.swift:50](../ImpulseMirror/Wrapped/ReviewSchedule.swift:50)).
 - **[server/README.md:329](../server/README.md)** — the 2026-07-28
   management-key warning; update it in Step 1e.
 - **CI never compiles Release** — every `#if DEBUG` gate from 0066 is

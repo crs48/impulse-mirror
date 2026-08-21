@@ -75,7 +75,7 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('.spm-pins') }}
 
       - name: Resolve packages
-        run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
+        run: xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror -resolvePackageDependencies
 
       - name: Pick a simulator
         id: sim
@@ -91,7 +91,7 @@ jobs:
       - name: Test (iOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
               echo "::error::iOS tests failed on a clean machine"; exit 1;
@@ -103,7 +103,7 @@ jobs:
       - name: Build (macOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirrorMac \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify || {
               echo "::error::macOS build failed on a clean machine"; exit 1;

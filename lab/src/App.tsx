@@ -50,7 +50,7 @@ async function loadPrompts(): Promise<Record<string, string>> {
   let misses = 0;
   for (let n = 1; n <= 40 && misses < 3; n++) {
     const text = await readFromRepo(
-      `AttentionMirror/Review/Prompts/review-prompt-v${n}.txt`);
+      `ImpulseMirror/Review/Prompts/review-prompt-v${n}.txt`);
     if (text === null) { misses += 1; continue; }
     prompts[`v${n}`] = text;
     misses = 0;
@@ -60,7 +60,7 @@ async function loadPrompts(): Promise<Record<string, string>> {
 
 async function loadFixtures(): Promise<Dataset[]> {
   const loaded = await Promise.all(FIXTURE_NAMES.map(async (name) => {
-    const text = await readFromRepo(`AttentionMirror/Review/Fixtures/${name}.json`);
+    const text = await readFromRepo(`ImpulseMirror/Review/Fixtures/${name}.json`);
     if (text === null) return null;
     const parsed = WeeklyDigestSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return null;

@@ -9,8 +9,8 @@
 //
 // Three jobs, all inherited from 0057's serve.mjs:
 //
-//   GET  /AttentionMirror/...  read repo files (prompts, fixtures)
-//   PUT  /AttentionMirror/Review/Prompts/review-prompt-vN.txt   save a draft
+//   GET  /ImpulseMirror/...  read repo files (prompts, fixtures)
+//   PUT  /ImpulseMirror/Review/Prompts/review-prompt-vN.txt   save a draft
 //   PUT  /lab/datasets/<name>.json                              save a dataset
 //   *    /__fake/v1/...        the offline OpenRouter stand-in
 //
@@ -29,12 +29,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The only paths a browser may write to, as full-match patterns. */
 const WRITABLE = [
-  /^AttentionMirror\/Review\/Prompts\/review-prompt-v\d{1,3}\.txt$/,
+  /^ImpulseMirror\/Review\/Prompts\/review-prompt-v\d{1,3}\.txt$/,
   /^lab\/datasets\/[A-Za-z0-9._-]{1,64}\.json$/,
 ];
 
 /** The only directories it may read. Everything else is Vite's business. */
-const READABLE = [/^AttentionMirror\/Review\/(Prompts|Fixtures)\//];
+const READABLE = [/^ImpulseMirror\/Review\/(Prompts|Fixtures)\//];
 
 const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",

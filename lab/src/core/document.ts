@@ -5,7 +5,7 @@
 // the card manifest and the closed archetype list.
 //
 // THIS FILE IS UNDER GOLDEN CONTROL. Every byte it emits is compared against
-// lab/goldens/*.md, which AttentionMirrorTests/DocumentGoldenTests.swift writes
+// lab/goldens/*.md, which ImpulseMirrorTests/DocumentGoldenTests.swift writes
 // from the Swift original. Do not "improve" the formatting here: change
 // DigestDocument.swift, re-record with scripts/record-goldens.sh, then follow.
 

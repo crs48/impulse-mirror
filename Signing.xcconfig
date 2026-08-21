@@ -1,6 +1,6 @@
 // Signing.xcconfig — committed SHIP defaults (Chris's identity).
 //
-// Attention Mirror is built by two people with independent *individual* Apple
+// Impulse Mirror is built by two people with independent *individual* Apple
 // Developer accounts, so team / bundle IDs / App Group can never be shared —
 // each is globally unique and team-scoped. These committed values are the
 // release identity; a clean clone builds and ships as-is with no local file.
@@ -15,10 +15,10 @@ DEVELOPMENT_TEAM = K35FK5NBZB
 // The app's FULL bundle id, not a prefix — nothing is appended to it.
 // Extensions hang off it (`.Share`, `.WebExtension`), which is also what Apple
 // requires of an appex id.
-BUNDLE_ID_BASE = app.attentionmirror.app
+BUNDLE_ID_BASE = com.impulsemirror.app
 // Chris's App Group. `group.com.attentionmirror.app` is Ananta's (registered
 // under her team, globally unique) — do not use it here.
-APP_GROUP_ID = group.app.attentionmirror
+APP_GROUP_ID = group.com.impulsemirror
 
 // 0052 — telemetry credentials. Deliberately EMPTY here: an empty value makes
 // CrashReporter and UsageAnalytics no-op, so a clean clone, a fork, and CI all
@@ -32,6 +32,14 @@ APP_GROUP_ID = group.app.attentionmirror
 // broad filename.
 SENTRY_DSN =
 TELEMETRYDECK_APP_ID =
+
+// 0075 — the Pro beta access code, as a hash (the code itself never ships or
+// commits). Deliberately EMPTY here: ProBeta treats a blank hash as "no code
+// opens this build", so CI, a fork, and a clean clone all build a LOCKED app.
+// Set it in Signing.local.xcconfig; generate the value from the code with:
+//   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
+// (the prefix is ProBeta.salt — the two must match or no code will ever open).
+PRO_BETA_CODE_HASH =
 // Empty falls back to the production corpus host in ResearchContribution; set it
 // to a localhost origin to exercise the ingest route against a local server.
 CORPUS_BASE_URL =
