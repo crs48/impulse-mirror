@@ -72,28 +72,27 @@ struct ShortcutSetupGuide: View {
         + Text(".")
     }
 
-    // Detail copy below is placeholder (0078): the step titles are final per
-    // mockup 38a, the details are stand-ins until Ananta supplies the real
-    // content. Step 6 must keep the "same app, both places" teaching whatever
-    // else changes — it is the single highest-failure detail (0031).
-    private var steps: [(title: String, detail: String)] {
+    // Real content (Ananta's mocks, 2026-08-21): a one-line instruction and,
+    // in the expanded row, a `ShortcutStepArt` drawing of the screen it
+    // refers to. Step 4's picture says it all, so it carries no line. Step 6
+    // keeps the "same app" teaching — the single highest-failure detail
+    // (0031) — as the *why* behind setting it twice.
+    private var steps: [(title: String, detail: String?)] {
         [
-            ("Create an automation in the Automation tab",
-             "Open Apple\u{2019}s Shortcuts app and choose the Automation tab "
-             + "at the bottom. Tap New Automation."),
+            ("Create a new automation",
+             "Open the Shortcuts app, go to Automation, tap +."),
             ("Select \u{201C}App\u{201D} as the trigger",
-             "Scroll the list of triggers and choose App."),
+             "Scroll down a bit, or search \u{201C}app.\u{201D}"),
             ("Configure the automation",
-             "Tap Choose and pick \(app). Select Is Opened and Run "
-             + "Immediately, then tap Next."),
-            ("Tap \u{201C}Create New Shortcut\u{201D}",
-             "Choose Create New Shortcut so you can add the mirror\u{2019}s "
-             + "action to it."),
+             "Set the app to \(app). Select \u{201C}Run Immediately\u{201D} "
+             + "to skip the pop-up."),
+            ("Tap \u{201C}Create New Shortcut\u{201D}", nil),
             ("Find \u{201C}\(Self.actionName)\u{201D}",
-             "Search the actions for \(Self.actionName) and tap it."),
+             "Search, then tap the result with our icon."),
             ("Set the app one more time",
-             "In the action, set App to \(app). Same app, both places, or "
-             + "the mirror cannot fire."),
+             "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
+             + "so set \(app) here too. That\u{2019}s how your mirror knows "
+             + "where to redirect. When you\u{2019}re done, tap \u{2713} to save."),
         ]
     }
 
@@ -127,6 +126,7 @@ struct ShortcutSetupGuide: View {
                         AccordionStepRow(number: index + 1,
                                          title: step.title,
                                          detail: step.detail,
+                                         app: app,
                                          expandedStep: $expandedStep)
                     }
                 }
@@ -303,7 +303,9 @@ private struct ConnectDiagram: View {
 private struct AccordionStepRow: View {
     let number: Int
     let title: String
-    let detail: String
+    /// The one-line instruction; nil when the picture says it all (step 4).
+    let detail: String?
+    let app: String
     @Binding var expandedStep: Int?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -343,15 +345,20 @@ private struct AccordionStepRow: View {
                                           : "Expands the details.")
 
             if isExpanded {
-                // Markdown-capable on purpose: the real content may want
-                // emphasis, and 0014's screenshot ambition would slot here.
-                Text(.init(detail))
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Tokens.Space.xs)
-                    .padding(.leading, 30 + Tokens.Space.m)
-                    .padding(.trailing, Tokens.Space.m)
+                if let detail {
+                    Text(.init(detail))
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Tokens.Space.xs)
+                        .padding(.leading, 30 + Tokens.Space.m)
+                        .padding(.trailing, Tokens.Space.m)
+                }
+                // The drawing spans the row, not the text indent: it is the
+                // widest thing in the card and 46pt of dead margin made every
+                // picture cramped for no reading-order gain.
+                ShortcutStepArt(step: number, app: app)
+                    .padding(.top, Tokens.Space.s)
             }
         }
         .padding(.vertical, Tokens.Space.m)

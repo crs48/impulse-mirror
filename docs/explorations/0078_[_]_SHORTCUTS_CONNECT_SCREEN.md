@@ -500,7 +500,7 @@ from the CVS guide, avoided by construction).
       and `connect-guide-expanded` (one row open), width 390 with a height,
       in-memory `Target` per `OnboardingFlowTests.swift:36-82`, static
       clock; record on the iOS 26 simulator from the main checkout.
-- [ ] Fill in the accordion content when Ananta supplies it (separate pass).
+- [x] Fill in the accordion content when Ananta supplies it (separate pass).
 
 ## Validation Checklist
 
