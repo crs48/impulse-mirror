@@ -81,6 +81,27 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
+        // 0076 — a removed mirror does not intercept, and does not count. The
+        // automation the user built during setup goes on firing after they
+        // remove the app, because deleting it is not something an app can do
+        // for them; this is what makes that firing inert.
+        //
+        // A PRE-gate check, not a fourth `InterceptionGate.Reason`: `.silent(_)`
+        // hands off to `SilentOpen`, which mints a reach for the paused case on
+        // purpose, and a removed app must record nothing at all. Nor can it live
+        // in the gate itself, which is deliberately pure over UserDefaults and
+        // synchronous on every seam's actor; reading the store needs this hop.
+        //
+        // Note this is the tombstone paying off: `TargetAppQuery.entities(for:)`
+        // resolves from `all()`, not `tracked()`, precisely so the row is still
+        // here to be found and read as "removed" — a nil target means "the App
+        // field was never set", which is a different screen (above).
+        let targetId = target.id
+        let stillTracked = await MainActor.run {
+            TargetStore.shared.target(id: targetId)?.isTracked ?? false
+        }
+        guard stillTracked else { return .result() }
+
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
         // clean during a share, and a cooldown-window fire stays in the background so

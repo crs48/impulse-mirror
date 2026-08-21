@@ -131,8 +131,22 @@ struct ImpulseMirrorApp: App {
                         let ctx = AppDatabase.shared.context
                         for (i, name) in ["Instagram", "YouTube"].enumerated() {
                             if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
-                                ctx.insert(Target(displayName: e.name, urlScheme: e.scheme,
-                                                  sfSymbol: e.symbol, sortOrder: i))
+                                let t = Target(displayName: e.name, urlScheme: e.scheme,
+                                               sfSymbol: e.symbol, sortOrder: i)
+                                ctx.insert(t)
+                                // 0077 — open a backdated observation window.
+                                // This is the one target-creating path outside
+                                // `MirrorCreation`, and without a window every
+                                // seeded day reads as unobserved: the preview
+                                // mirror draws no bars at all and captions
+                                // itself "blank because the mirror was
+                                // removed". Backdated well past anything
+                                // `DemoSeed` writes, so the seeded history
+                                // falls inside it.
+                                t.beginObserving(
+                                    at: Calendar.current.date(byAdding: .day, value: -90,
+                                                              to: Date()) ?? Date(),
+                                    in: ctx)
                             }
                         }
                         try? ctx.save()

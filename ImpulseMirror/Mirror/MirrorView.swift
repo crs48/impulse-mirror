@@ -9,8 +9,16 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
+
+    /// 0076 — the removal drawer. A mirror is the screen you land on when you
+    /// care about one app; it is also where you get to say you are done with it.
+    @State private var confirmingRemoval = false
+    /// Set by the drawer's confirm, acted on once the drawer has gone. Removing
+    /// while it is still up races its dismissal against this screen's own pop.
+    @State private var pendingRemoval = false
 
     // 0064 — this app's own pause, shown and undone here. The row's long-press
     // menu is quick but hidden; a mirror that has stopped asking has to say so
@@ -53,6 +61,16 @@ struct MirrorView: View {
         let day: Date
         let count: Int
         let isThisWeek: Bool     // shades the bar, so the two compared weeks are visible
+        /// 0077 — were we watching this day at all? An unobserved day draws no
+        /// bar: a zero-height bar and a missing one look alike, but a zero-height
+        /// bar is a CLAIM ("you did not reach for it") and this day has none to
+        /// make.
+        let observed: Bool
+        /// Unobserved because tracking had not started yet, rather than because
+        /// the mirror was removed. Both hide the bar; only the second is worth
+        /// a sentence, and calling the first a removal is a lie the caption used
+        /// to tell every new mirror for its first fortnight.
+        let beforeTracking: Bool
         var id: Date { day }
     }
 
@@ -75,15 +93,44 @@ struct MirrorView: View {
     private func dailyReaches(lastDays days: Int) -> [DayPoint] {
         let thisWeekStart = weekStart ?? Calendar.current.startOfDay(for: Date())
         return MirrorStats.dailySeries(reaches, days: days).map {
-            DayPoint(day: $0.day, count: $0.total, isThisWeek: $0.day >= thisWeekStart)
+            // Overlap over the whole day, not a probe at one instant — see
+            // `Target.observed(on:)`. A day that holds a reach can never come
+            // back false, so the chart can never contradict the headline.
+            DayPoint(day: $0.day, count: $0.total,
+                     isThisWeek: $0.day >= thisWeekStart,
+                     observed: target.observed(on: $0.day),
+                     beforeTracking: target.isBeforeTracking($0.day))
         }
+    }
+
+    /// How many of the charted days nobody was watching (0077). The sibling of
+    /// `pausedNote`, and deliberately in its voice: both exist because a bar
+    /// chart cannot say why it is empty, and both are the mirror declining to
+    /// let a silence pass for a finding.
+    /// Counts ONLY days inside a removal gap. Days before tracking began are
+    /// blank too, and they are not this sentence's business: a mirror added
+    /// last Tuesday has not been removed from anything, and saying so to every
+    /// new app for its first fortnight was the bug this guards.
+    private var unobservedNote: String? {
+        let days = dailyReaches(lastDays: 14)
+            .filter { !$0.observed && !$0.beforeTracking }
+            .count
+        guard days > 0 else { return nil }
+        return days == 1
+            ? "One of these days is blank because the mirror was removed."
+            : "\(days) of these days are blank because the mirror was removed."
     }
 
     /// The trend caption, written as a sentence in the same voice as the headline.
     /// With a full prior week it states both totals, so the claim is checkable
     /// against the bars; younger histories get the week's count alone.
     private var trendNote: String {
-        let (now, before, hasFullPriorWeek) = MirrorStats.weekOverWeek(reaches)
+        // 0077 — the real coverage test, not the first-reach proxy. A week
+        // that was only partly watched produces no comparison at all: silence
+        // is the correct answer, and the caption below already reads well
+        // without one, because a young history produces the same shape.
+        let (now, before, hasFullPriorWeek) =
+            MirrorStats.weekOverWeek(reaches, observed: target.fullyObserved)
         let app = target.displayName
         guard hasFullPriorWeek, before > 0 else {
             // Too little history to compare: the count stands alone, no
@@ -150,6 +197,47 @@ struct MirrorView: View {
             .filter { !($0.reflection ?? "").isEmpty }
             .sorted { $0.at > $1.at }
             .prefix(3))
+    }
+
+    // MARK: removal (0076)
+
+    /// Does this app have anything worth reassuring anyone about? The confirm
+    /// drops its "history is kept" line when the answer is no.
+    ///
+    /// Was a four-field `RemovalStakes` while the copy named a reflection count
+    /// and talked about Shortcuts; both went, and so did it.
+    ///
+    /// Every reach, not `reachesAllTime`: that one applies the counting rule,
+    /// which drops `manual`-surface reaches because journaling is not reaching
+    /// (0054). Correct for statistics, wrong here — an app whose only content
+    /// is reflections written from this very screen would be told it had no
+    /// history to keep, about the words the user cares most about.
+    private var hasHistory: Bool { !allReaches.isEmpty }
+
+
+    /// Soft removal, always (0016's B2). Nothing here destroys anything: the
+    /// row, its UUID and every reach survive, which is why the confirm can be a
+    /// single verb with no promise attached to it.
+    ///
+    /// A "delete my history" verb is deliberately absent (0076 §F). Do not add
+    /// one here without reading that section: reflections outlive their reach in
+    /// two places a purge cannot reach — the weekly-review JSON on disk, which
+    /// carries the words verbatim and never expires, and the model writer, which
+    /// has already sent them off-device. Until reporting settles what it keeps,
+    /// "delete" would mean less than it says.
+    ///
+    /// Dismiss AFTER the save. `mirrorDestination` falls back to a manual fetch,
+    /// so this screen survives the row leaving the home's tracked-only `@Query`
+    /// and nothing pops on its own.
+    private func remove() {
+        target.isTracked = false
+        // 0077 — close the observation window. Without this the days after a
+        // removal read as observed zeros, which is the ambiguity that doc
+        // exists to remove.
+        target.endObserving()
+        Target.pruneResidue(for: target.id)
+        ctx.saveRecordingFailure()
+        dismiss()
     }
 
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
@@ -253,7 +341,7 @@ struct MirrorView: View {
                             // caption's claim ("this week vs the week before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
-                            Chart(dailyReaches(lastDays: 14)) { point in
+                            Chart(dailyReaches(lastDays: 14).filter(\.observed)) { point in
                                 BarMark(
                                     x: .value("Day", point.day, unit: .day),
                                     y: .value("Reaches", point.count)
@@ -280,6 +368,12 @@ struct MirrorView: View {
 
                             if let pausedNote {
                                 Text(pausedNote)
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
+
+                            if let unobservedNote {
+                                Text(unobservedNote)
                                     .font(.amCaption)
                                     .foregroundStyle(Tokens.textSecondary)
                             }
@@ -389,6 +483,16 @@ struct MirrorView: View {
                                                   surface: Surface.manual.rawValue)
                 }
                 .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
+
+                // 0076 — the way out, at the end of the report rather than in
+                // the toolbar: removing a mirror should cost a scroll past
+                // everything the mirror has to say. Below the primary, never
+                // above it. The ActionStack rule (secondaries above the
+                // primary, so the capsule lands on identical pixels) is about
+                // action screens; this is a report with one capsule in it.
+                DestructiveAction("Remove Mirror") { confirmingRemoval = true }
+                    .padding(.top, Tokens.Space.xl)
+                    .accessibilityHint("Stops asking before \(target.displayName) opens")
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
@@ -402,6 +506,20 @@ struct MirrorView: View {
         // entries, not every app's; the mirror is the only door to the journal.
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
+        }
+        // 0076 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
+        // renders as a popover anchored to the button, too narrow for a list
+        // and with no visible cancel. Same container as the pause drawer this
+        // screen already opens.
+        .sheet(isPresented: $confirmingRemoval) {
+            if pendingRemoval {
+                pendingRemoval = false
+                remove()
+            }
+        } content: {
+            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
+                pendingRemoval = true
+            }
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,

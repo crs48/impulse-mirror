@@ -43,6 +43,11 @@ enum MirrorCreation {
                             sfSymbol: entry.symbol, sortOrder: existing.count)
             ctx.insert(target)
         }
+        // 0077 — an observation window opens wherever tracking turns on. Both
+        // branches, because a re-tracked app starts a NEW window: the gap since
+        // its last one is the fact worth keeping. Idempotent, so an app that is
+        // somehow already open does not stack a second.
+        target.beginObserving(in: ctx)
         ctx.saveRecordingFailure()
         if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
         return target
@@ -61,6 +66,9 @@ enum MirrorCreation {
     /// store already held this row.
     static func retrack(_ target: Target, in ctx: ModelContext) {
         if !target.isTracked { target.isTracked = true }
+        // 0077 — see `track`. A re-tracked app opens a fresh window rather than
+        // extending its last one, so the removal gap survives in the record.
+        target.beginObserving(in: ctx)
         ctx.saveRecordingFailure()
     }
 
