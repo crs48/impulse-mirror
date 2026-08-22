@@ -174,6 +174,4 @@ be clearly disclosed — and, where it touches anything sensitive, **opt-in**.
 
 ## Contact
 
-Email [hello@impulsemirror.com](mailto:hello@impulsemirror.com), or open
-an issue at
-[github.com/crs48/impulse-mirror](https://github.com/crs48/impulse-mirror).
+Email [hello@impulsemirror.com](mailto:hello@impulsemirror.com).
