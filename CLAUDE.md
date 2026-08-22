@@ -76,10 +76,14 @@ makes no desk call and records no failed week. Every wake goes through
 Things that will bite if forgotten:
 
 - **The unlock is an access code hashed into Info.plist**
-  (`PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` → `ProBetaCodeHash`).
-  The committed default is BLANK, and blank means *no code opens the build* —
-  CI and clean clones ship locked. The salt lives in `ProBeta.salt`; the
-  shasum one-liner is documented in `Signing.xcconfig`.
+  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). Since 2026-08-22 the code is
+  committed in PLAIN TEXT in `Signing.xcconfig`, beside its hash — a
+  deliberate decision (private repo, developer convenience, only the hash
+  ships), so do not "fix" it by scrubbing the code. Every build therefore
+  accepts the committed code. A blank hash still means *no code opens the
+  build*, and a stale `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins
+  over the committed one. The salt lives in `ProBeta.salt`; the shasum
+  one-liner is documented in `Signing.xcconfig`.
 - **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
   or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
   Developer section keys on `isUnlocked` alone — paying does not hand anyone
