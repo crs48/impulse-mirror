@@ -1,44 +1,48 @@
 import Foundation
 
-/// The "Report it" path (0051), restored.
+/// The "Report it" path (0051), restored — and re-pointed at support email
+/// (August 2026): the repo is private and staying that way, so the old
+/// prefilled-GitHub-issue URL 404'd for anyone who wasn't a collaborator.
 ///
-/// Deleted in `6066e76`'s scope trim along with the troubleshooter, which left
-/// `CrashDiagnostics.reportLine()` as dead code with zero callers and made the
-/// published privacy policy describe a button no user could find. This is that
-/// button.
+/// (History: deleted in `6066e76`'s scope trim along with the troubleshooter,
+/// which left `CrashDiagnostics.reportLine()` as dead code with zero callers
+/// and made the published privacy policy describe a button no user could find.
+/// This is that button.)
 ///
-/// **Nothing is transmitted by the app.** We compose a URL; the user reads the
-/// fully-rendered issue in their own browser, on their own account, and presses
-/// submit themselves. That is what makes "the app sends nothing on its own"
-/// literally true even with the operational stream in place — and it is why the
-/// prefilled body must never contain anything they would not want public.
+/// **Nothing is transmitted by the app.** We compose a `mailto:` URL; the user
+/// reads the fully-rendered draft in their own mail client, on their own
+/// account, and presses send themselves. That is what makes "the app sends
+/// nothing on its own" literally true even with the operational stream in
+/// place — and the prefilled body still must never contain anything they would
+/// not want us to see: it is drawn from closed vocabularies and version
+/// strings only.
 enum BugReport {
-    static let repo = "crs48/impulse-mirror"
+    static let supportAddress = "support@impulsemirror.com"
 
-    /// A prefilled GitHub issue. `nil` only if URL construction fails.
+    /// A prefilled support email. `nil` only if URL construction fails.
     ///
     /// The automatic section carries the app version, the OS, and — only with
     /// `.operational` consent — the MetricKit crash summary and recent failure
-    /// codes. All of it is visible to the user before they submit, and all of it
+    /// codes. All of it is visible to the user before they send, and all of it
     /// is drawn from closed vocabularies or version strings. The apps they track,
     /// their reasons, and their journal never appear.
     @MainActor
-    static func issueURL(consent: TelemetryConsent = .shared,
-                         diagnostics: CrashDiagnostics = .shared,
-                         ledger: FailureLog = .shared) -> URL? {
+    static func mailURL(consent: TelemetryConsent = .shared,
+                        diagnostics: CrashDiagnostics = .shared,
+                        ledger: FailureLog = .shared) -> URL? {
         var body = """
-        **What happened?**
+        What happened?
 
 
-        **What did you expect to happen?**
+        What did you expect to happen?
 
 
-        **Steps to reproduce**
+        Steps to reproduce
         1.
         2.
 
-        ---
-        _Filled in automatically. Edit or delete any of it before you send._
+        ----
+        Filled in automatically. Edit or delete any of it before you send.
 
         - App version: \(version())
         - System: \(systemLine())
@@ -51,17 +55,16 @@ enum BugReport {
             let failures = ledger.reportLines()
             if !failures.isEmpty {
                 body += "\n- Recent failure codes:\n"
-                    + failures.map { "  - `\($0)`" }.joined(separator: "\n")
+                    + failures.map { "  - \($0)" }.joined(separator: "\n")
             }
         } else {
             body += "\n- (Diagnostics are turned off, so no crash or failure"
                 + " information is attached.)"
         }
 
-        var components = URLComponents(string: "https://github.com/\(repo)/issues/new")
+        var components = URLComponents(string: "mailto:\(supportAddress)")
         components?.queryItems = [
-            URLQueryItem(name: "template", value: "bug_report.yml"),
-            URLQueryItem(name: "labels", value: "bug,from-app"),
+            URLQueryItem(name: "subject", value: "Impulse Mirror problem report"),
             URLQueryItem(name: "body", value: body),
         ]
         return components?.url
@@ -88,8 +91,8 @@ enum BugReport {
 }
 
 /// The ledger as a shareable text file — the companion egress path (0051), for
-/// when a user would rather send diagnostics through their own channel than open
-/// a GitHub issue. Same content as the report's automatic section, nothing more.
+/// when a user would rather send diagnostics through their own channel than
+/// email support. Same content as the report's automatic section, nothing more.
 enum LedgerExport {
     /// Remove the written file once its share sheet closes (0054 review).
     static func cleanup() {
