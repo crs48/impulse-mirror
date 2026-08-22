@@ -9,10 +9,12 @@ import Observation
 /// shows no Subscription section, no home invitation, and never wakes the
 /// review pipeline — so it neither calls the desk nor accrues failed weeks.
 /// A `Pro beta` row in Settings is the only trace, and it asks for an access
-/// code. The code itself never ships; the binary carries `SHA256(salt+code)`
-/// in Info.plist via the `Signing.local.xcconfig` channel (0052's), and the
-/// committed default is BLANK — a blank hash opens for no code at all, so CI
-/// and a stranger's clone build a locked app.
+/// code. The code itself never ships in the binary: it lives in plain text in
+/// the (private) repo — next to `PRO_BETA_CODE_HASH` in `Signing.xcconfig` —
+/// and only `SHA256(salt+code)` reaches Info.plist. Every build from the repo
+/// therefore accepts the committed code (decided 2026-08-22; the pre-launch
+/// blank default that shipped CI and clean clones locked-for-everyone is
+/// gone, though a blank hash still means "no code opens this build").
 ///
 /// Two deliberate reads, two audiences:
 /// - `isActive` — what the product surfaces and the wake sources check. It is

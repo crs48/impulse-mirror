@@ -856,15 +856,20 @@ proven before the gate opens for everyone.
 
 ## Step 14 — The code, and where it lives
 
-1. Pick a short access code. Hash it and put it in `Signing.local.xcconfig`:
+1. The access code is committed in plain text in `Signing.xcconfig`, right
+   next to its hash (`PRO_BETA_CODE_HASH`) — decided 2026-08-22: the repo is
+   private, the code is a developer convenience, and only the hash reaches
+   the built product. To rotate it, replace the code in that comment and
+   regenerate the hash:
 
    ```
    printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
    PRO_BETA_CODE_HASH = <that output>
    ```
 
-   The committed `Signing.xcconfig` stays blank — blank means **no code opens
-   the build**, which is what CI and clean clones should ship.
+   Make sure no stale `PRO_BETA_CODE_HASH` lingers in your
+   `Signing.local.xcconfig` — the local file wins, and a stale hash silently
+   ships a build the committed code will not open.
 2. Regenerate (`./scripts/gen.sh`) before archiving. The archive's Info.plist
    must carry `ProBetaCodeHash`, or the shipped app is permanently locked.
 
@@ -882,8 +887,10 @@ code:
 > available without the code.
 
 Undisclosed dormant features are a 2.3.1 rejection (or a later removal); a
-disclosed gate with working credentials is the sanctioned shape. Do not put
-the code anywhere public — the review notes and TestFlight tester notes only.
+disclosed gate with working credentials is the sanctioned shape. The code
+(`<CODE>` above, and in Step 18) is the one committed in `Signing.xcconfig`.
+Do not put it anywhere PUBLIC — the private repo, the review notes, and the
+TestFlight tester notes only.
 
 ## Step 16 — The first production purchase, without paying list price
 
@@ -926,7 +933,8 @@ TestFlight "What to Test" copy, when a beta build goes out:
 
 ## ✅ PASS 3 DONE WHEN
 
-- [ ] `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig`, archive carries it
+- [ ] `PRO_BETA_CODE_HASH` committed in `Signing.xcconfig` (no stale local
+      override), archive carries it
 - [ ] Notes for Review carry the code
 - [ ] One offer-code production purchase → key → model-written week → receipt
 - [ ] One code-less device verified silent
@@ -953,7 +961,7 @@ TestFlight "What to Test" copy, when a beta build goes out:
 | OpenRouter mgmt key (staging) | `impulse-mirror-desk-staging` | second account, Step 9a |
 | `INTERNAL_TOKEN` | output of `openssl rand -hex 32` | you mint it; different per environment |
 | `PILOT_TOKEN` | ≥16 chars, `openssl rand -hex 16` | matches GitHub secret `AM_PILOT_TOKEN` |
-| `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; lives ONLY in `Signing.local.xcconfig` (committed default is blank = locked) |
+| `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; committed in `Signing.xcconfig` beside the plain-text code (since 2026-08-22); beware a stale local override |
 | ASC API Issuer ID | a UUID | ASC → Users and Access → Integrations → In-App Purchase |
 | ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `impulse-mirror-server-api` |
 | Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | Step 8 |

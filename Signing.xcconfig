@@ -33,13 +33,22 @@ APP_GROUP_ID = group.com.impulsemirror
 SENTRY_DSN =
 TELEMETRYDECK_APP_ID =
 
-// 0075 — the Pro beta access code, as a hash (the code itself never ships or
-// commits). Deliberately EMPTY here: ProBeta treats a blank hash as "no code
-// opens this build", so CI, a fork, and a clean clone all build a LOCKED app.
-// Set it in Signing.local.xcconfig; generate the value from the code with:
+// 0075 — the Pro beta access code. Committed in plain text since 2026-08-22
+// (decision: the repo is private and the code is a developer convenience, not a
+// secret — the worst it yields is a paywall). What must NEVER carry the plain
+// code is the built product, and it doesn't: only the hash below reaches the
+// bundle (Info.plist `ProBetaCodeHash` via project.yml), and an xcconfig is
+// build input, never bundled. Every build from this repo accepts this code —
+// including CI's and a clean clone's, which used to ship locked-for-everyone
+// under the old blank default (a blank hash still means "no code opens this
+// build" if you ever want that back).
+//
+//   The code: glass-toko-57
+//
+// Rotate by replacing the code above and regenerating the hash with:
 //   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
 // (the prefix is ProBeta.salt — the two must match or no code will ever open).
-PRO_BETA_CODE_HASH =
+PRO_BETA_CODE_HASH = d0e99c49a850982481d3e3d97769d9508bb372aa3e45163e32c97445be569be7
 // Empty falls back to the production corpus host in ResearchContribution; set it
 // to a localhost origin to exercise the ingest route against a local server.
 CORPUS_BASE_URL =
