@@ -188,7 +188,7 @@ final class FailureLogTests: XCTestCase {
 
         FailureLog.shared.clear()
         FailureLog.shared.record(.reviewWriterThrew, detail: "upstream_503")
-        let url = try XCTUnwrap(BugReport.issueURL(consent: consent))
+        let url = try XCTUnwrap(BugReport.mailURL(consent: consent))
         let body = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "body" }?.value)
 
@@ -206,10 +206,13 @@ final class FailureLogTests: XCTestCase {
 
         FailureLog.shared.clear()
         FailureLog.shared.record(.reviewWriterThrew, detail: "upstream_503")
-        let url = try XCTUnwrap(BugReport.issueURL(consent: consent))
+        let url = try XCTUnwrap(BugReport.mailURL(consent: consent))
         let body = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "body" }?.value)
 
+        // The report is an email to support now (the repo is private, so the
+        // old prefilled-issue URL 404'd for users).
+        XCTAssertEqual(url.scheme, "mailto")
         XCTAssertTrue(body.contains("review.writer_threw"))
         // Coarse system line only — no point release, no device model.
         XCTAssertFalse(body.contains(ProcessInfo.processInfo.operatingSystemVersionString))

@@ -136,9 +136,9 @@ Both stay **on your device** and help the app tell you what went wrong, in
 ## Reporting a problem
 
 That screen has a **Report a problem** button. Tapping it opens a **prefilled
-GitHub issue in your browser** — the app sends nothing. You read the whole thing
-and press submit yourself, on your own GitHub account, and you can edit or delete
-any of it first.
+email to support@impulsemirror.com in your own mail app** — the app sends
+nothing. You read the whole thing and press send yourself, from your own email
+account, and you can edit or delete any of it first.
 
 When diagnostics are on, the prefilled part contains your app version, your
 operating system's major version (not the exact release), the MetricKit crash
@@ -146,11 +146,10 @@ summary, and recent failure codes. When they're off, it contains none of that an
 says so. It never contains the apps you track, your reasons, or anything you wrote
 or spoke.
 
-**Anything you type into that form is visible to us, and would become public if the
-repository is ever opened up.** The form says so above the box — please don't paste
-anything there you'd rather keep private. There is also a **Share diagnostics file**
-option on the same screen if you'd rather send the same information through a
-channel of your own choosing.
+**Sending the report shows us your email address**, and we see anything you add to
+the message — but only us: reports go to our support inbox and are never public.
+There is also a **Share diagnostics file** option on the same screen if you'd
+rather send the same information through a channel of your own choosing.
 
 ## Permissions
 
