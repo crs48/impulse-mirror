@@ -46,10 +46,11 @@ if [ -z "${SENTRY_AUTH_TOKEN:-}" ] && [ ! -f "$HOME/.sentryclirc" ]; then
 	exit 0
 fi
 
-# The Sentry org slug predates the rename to Impulse Mirror (0074) and is an
-# external identifier: it changes only when the org is renamed in Sentry, and
-# then this default and any ~/.sentryclirc move together.
-SENTRY_ORG="${SENTRY_ORG:-attention-mirror}"
+# The Sentry org slug is an external identifier: it changes only when the org
+# is renamed in Sentry, and then this default and any ~/.sentryclirc move
+# together. Renamed to match the app (Aug 2026); it was `attention-mirror`
+# from before the 0074 rename.
+SENTRY_ORG="${SENTRY_ORG:-impulse-mirror}"
 SENTRY_PROJECT="${SENTRY_PROJECT:-apple-ios}"
 export SENTRY_ORG SENTRY_PROJECT
 
