@@ -1,0 +1,11 @@
+---
+// The phone-outline mark used in the nav, footer, badges, and phone mockups.
+interface Props { width?: number; color?: string; strokeWidth?: number }
+const { width = 13, color = "#1d1d1f", strokeWidth = 1.4 } = Astro.props;
+const height = Math.round((width * 17) / 11);
+---
+
+<svg width={width} height={height} viewBox="0 0 11 17" fill="none" aria-hidden="true" style="flex:none">
+  <rect x="0.8" y="0.8" width="9.4" height="15.4" rx="2.6" stroke={color} stroke-width={strokeWidth}></rect>
+  <path d="M3.8 13.6h3.4" stroke={color} stroke-width={strokeWidth - 0.2} stroke-linecap="round"></path>
+</svg>
