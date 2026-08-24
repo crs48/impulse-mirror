@@ -133,23 +133,8 @@ struct ShortcutSetupGuide: View {
                 .padding(.top, Tokens.Space.m)
 
                 if let onUntrack {
-                    Button(role: .destructive) { onUntrack() } label: {
-                        Label("Remove \(app) Mirror", systemImage: "minus.circle")
-                            .font(.amBody)
-                    }
-                    .padding(.top, Tokens.Space.xl)
-                    // 0076 — kept in step with the mirror's own removal confirm,
-                    // which is the other door to this act. Two surfaces for one
-                    // act is fine; two accounts of what it does is not. "Stops
-                    // asking" is now literally true on every seam, where before
-                    // this it only meant the app left the Shortcuts App-field
-                    // picker.
-                    Text("\(app) stops asking before it opens, and it leaves your home screen. "
-                         + "Your history is kept. Add the mirror back anytime to see it.")
-                        .font(.amCaption)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Tokens.Space.xs)
+                    UntrackRow(app: app, action: onUntrack)
+                        .padding(.top, Tokens.Space.xl)
                 }
             }
             .padding(.horizontal, Tokens.gutter)
@@ -161,34 +146,73 @@ struct ShortcutSetupGuide: View {
         }
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            ActionStack {
-                // The escape hatch, and the only one in the flow (0072): this
-                // is the step a person may genuinely be unable to finish right
-                // now, and stranding them here is worse than letting them out
-                // with the Mirror created and the automation pending. After
-                // Shortcuts has been opened it reads "Done", and it is also
-                // how the screen ends: the primary no longer finishes, so the
-                // guide survives the round trips a real build takes.
-                SecondaryAction(openedShortcuts ? "Done" : "Set up later",
-                                action: onDone)
-                PrimaryAction("Open Shortcuts") {
-                    // The bare scheme, not the Automations deep link: the
-                    // deep link navigates on every tap, so returning to a
-                    // half-built automation lost the user's place. The bare
-                    // scheme foregrounds Shortcuts as it was, and step 1
-                    // says where the Automation tab is. And no onDone():
-                    // finishing on the way out is how the instructions
-                    // vanished before the user was done reading them.
-                    if let url = ShortcutsApp.app { openURL(url) }
-                    openedShortcuts = true
-                }
+            // Opaque, unlike the other ActionStack insets: the accordion made
+            // this the first screen long enough to scroll beneath its buttons,
+            // and content showing through them read as overlap (device
+            // feedback, 2026-08-24).
+            actionFooter
+        }
+    }
+
+    private var actionFooter: some View {
+        ActionStack {
+            // The escape hatch, and the only one in the flow (0072): this
+            // is the step a person may genuinely be unable to finish right
+            // now, and stranding them here is worse than letting them out
+            // with the Mirror created and the automation pending. After
+            // Shortcuts has been opened it reads "Done", and it is also
+            // how the screen ends: the primary no longer finishes, so the
+            // guide survives the round trips a real build takes.
+            SecondaryAction(openedShortcuts ? "Done" : "Set up later",
+                            action: onDone)
+            PrimaryAction("Open Shortcuts") {
+                // The bare scheme, not the Automations deep link: the
+                // deep link navigates on every tap, so returning to a
+                // half-built automation lost the user's place. The bare
+                // scheme foregrounds Shortcuts as it was, and step 1
+                // says where the Automation tab is. And no onDone():
+                // finishing on the way out is how the instructions
+                // vanished before the user was done reading them.
+                if let url = ShortcutsApp.app { openURL(url) }
+                openedShortcuts = true
             }
         }
+        .padding(.top, Tokens.Space.s)
+        .background(Tokens.surface.ignoresSafeArea())
     }
 
     /// The divider starts where the step titles do: past the row's leading
     /// gutter, the 30pt number circle, and the gap after it.
     private static let dividerInset = Tokens.gutter + 30 + Tokens.Space.m
+}
+
+/// The visible untrack affordance and its one caption. Shared by the setup
+/// guide and the working mirror's manage sheet, so there is one account of
+/// what removal does.
+///
+/// 0076 — the caption is kept in step with the mirror's own removal confirm,
+/// which is the other door to this act. Two surfaces for one act is fine; two
+/// accounts of what it does is not. "Stops asking" is literally true on every
+/// seam, where before this it only meant the app left the Shortcuts App-field
+/// picker.
+struct UntrackRow: View {
+    let app: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Button(role: .destructive, action: action) {
+                Label("Remove \(app) Mirror", systemImage: "minus.circle")
+                    .font(.amBody)
+            }
+            .buttonStyle(.pressable)
+            Text("\(app) stops asking before it opens, and it leaves your home screen. "
+                 + "Your history is kept. Add the mirror back anytime to see it.")
+                .font(.amCaption)
+                .foregroundStyle(Tokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 }
 
 /// The mechanics diagram (0078): what the automation does, drawn before the

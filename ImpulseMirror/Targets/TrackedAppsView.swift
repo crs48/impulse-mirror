@@ -31,6 +31,7 @@ struct TrackedAppsView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
+    @State private var manageTarget: Target?
 
     @State private var query = ""
 
@@ -129,15 +130,18 @@ struct TrackedAppsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .sheet(item: $setupTarget) { target in
+            // A full-screen cover, not a sheet (0078 device feedback,
+            // 2026-08-24): the accordion is a screen the user flips open and
+            // returns to while building the automation, and doing that inside
+            // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
+            // inside a drawer. Full screen is also what onboarding shows, so
+            // the one setup surface now *presents* the same everywhere too.
+            .compatFullScreenCover(item: $setupTarget) { target in
                 NavigationStack {
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
                                  onUntrack: {
-                                     target.isTracked = false
-                                     target.endObserving()
-                                     Target.pruneResidue(for: target.id)
-                                     ctx.saveRecordingFailure()
+                                     untrackFromSetup(target)
                                      setupTarget = nil
                                  })
                         .navigationTitle("Set Up \(target.displayName)")
@@ -146,6 +150,24 @@ struct TrackedAppsView: View {
                             ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
                         }
                 }
+            }
+            // A working mirror gets the short manage sheet instead: one fact,
+            // one act, no instructions. Medium detent — it is a glance, and
+            // the catalog staying visible behind it says "nothing left to do".
+            .sheet(item: $manageTarget) { target in
+                NavigationStack {
+                    MirrorManageView(target: target,
+                                     onUntrack: {
+                                         untrackFromSetup(target)
+                                         manageTarget = nil
+                                     })
+                        .navigationTitle(target.displayName)
+                        .inlineNavigationTitle()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { manageTarget = nil } }
+                        }
+                }
+                .compatDetents([.medium])
             }
         }
     }
@@ -293,11 +315,28 @@ struct TrackedAppsView: View {
         // "Reddit" inserted beside it while the user's own stayed untracked.
         if let t = row.target {
             MirrorCreation.retrack(t, in: ctx)
-            setupTarget = t
+            // Decided at tap time, not render time: a mirror whose automation
+            // has fired opens the manage sheet, everything else the setup
+            // cover (0078 device feedback — reopening the instructions on a
+            // working mirror read as "something is unfinished").
+            if AutomationVerification.hasFired(targetId: t.id) {
+                manageTarget = t
+            } else {
+                setupTarget = t
+            }
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
         setupTarget = MirrorCreation.track(entry, in: ctx)
+    }
+
+    /// The one account of what untracking from either setup surface does —
+    /// the cover and the manage sheet must not drift apart here.
+    private func untrackFromSetup(_ target: Target) {
+        target.isTracked = false
+        target.endObserving()
+        Target.pruneResidue(for: target.id)
+        ctx.saveRecordingFailure()
     }
 
     /// Soft untrack — keeps the row + history, drops the app from the picker (and from

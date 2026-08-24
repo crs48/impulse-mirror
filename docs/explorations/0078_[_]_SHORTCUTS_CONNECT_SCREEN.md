@@ -522,6 +522,88 @@ from the CVS guide, avoided by construction).
 - [ ] Goldens pass light and dark; existing goldens unaffected.
 - [ ] Device test by Ananta before anything merges (house rule).
 
+## Device Feedback Round One (2026-08-24)
+
+Four findings from Ananta's on-device pass. Three are resolved in code; the
+fourth is specced below and awaits a go.
+
+1. **Tapping a working mirror reopened the instructions.** Resolved: the
+   catalog decides at tap time on `AutomationVerification.hasFired`. A fired
+   mirror opens `MirrorManageView` (new, in `Help/AppSetupView.swift`) — a
+   medium-detent sheet with the connected confirmation and the shared
+   `UntrackRow` — while everything else opens setup. The third state the
+   feedback floated (existing-but-never-fired vs brand new) is deliberately
+   NOT split yet: both need the same instructions, and the only difference
+   worth making is a copy acknowledgment ("doesn't look connected yet"),
+   which can ride along with the test step below.
+2. **Footer overlapped content.** Resolved: the guide's `ActionStack` inset
+   is now opaque (`Tokens.surface`) with a small top step — the accordion
+   made this the first screen long enough to scroll beneath its buttons.
+3. **A test step.** Specced below, not built.
+4. **The sheet felt unheld while flipping accordion rows.** Resolved: setup
+   now presents as a full-screen cover (`compatFullScreenCover` — the Mac
+   falls back to a sheet), so the one setup surface presents the same way
+   onboarding does. The manage sheet stays a sheet: it is a glance, and the
+   catalog staying visible behind it says "nothing left to do".
+
+### The test step, specced
+
+**Goal.** Close the loop 0072 deferred: prove the automation works before
+the user leaves the connect screen, using the machinery that already exists
+(`AutomationVerification.hasFired`, stamped inside
+`ReflectBeforeOpeningIntent.perform`).
+
+**Mechanic.** A "Test Your Mirror" affordance on the connect screen (below
+the how-to card; shown once the user has opened Shortcuts at least once, or
+always — TBD). Tapping it deep-links into the target app via its
+`urlScheme`. The automation fires, the mirror appears over the target — the
+user *sees it work*, which no in-app checkmark can match. When they return
+(the guide survives the round trip since the `onDone` fix), the screen
+notices `hasFired` and swaps to a connected state: the seal, and the
+secondary reading "Done".
+
+**The one subtle bit.** The intercept's own "Continue to \(app)" stamps
+`RetriggerGuard` before deep-linking, precisely so the echo re-fire is
+swallowed. The test must do the **opposite** — deep-link without stamping —
+because the re-fire is the point. This is why the test cannot simply reuse
+`QuickReflectionView.openTarget()`; what it should reuse is the launcher
+underneath it (`launch(_:completion:)`, which routes `https` entries through
+`.universalLinksOnly` — Grok has no scheme). That means extracting the
+launcher into a shared helper, with the failed-open path surfacing inline on
+the connect screen ("\(app) didn't open. Is it installed?") rather than
+silently doing nothing — the exact failure 0061 fixed on the intercept.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Setup : never fired
+    Setup --> Shortcuts : Open Shortcuts (bare scheme)
+    Shortcuts --> Setup : return, guide standing
+    Setup --> TargetApp : Test Your Mirror (no RetriggerGuard stamp)
+    TargetApp --> Mirror : automation fires, hasFired recorded
+    Mirror --> Setup : return
+    Setup --> Connected : hasFired now true (checked on scenePhase active)
+    Connected --> [*] : Done
+```
+
+**Open questions before building:**
+
+- **The test creates a real `Reach`.** The user reaches (deliberately) for
+  the app, the mirror asks why, and whatever they do lands in the log and
+  the counts. Is one self-inflicted reach acceptable noise, or does the
+  test need a marker? A marker touches the data model (a surface case or a
+  flag), which is a schema conversation (0065 rules). Recommendation:
+  accept the noise — it is a real firing of the real pipeline, and a test
+  that exercises a special path proves the special path.
+- **Where the user lands after reflecting.** The intercept's exits go to
+  the target app or the mirror, not back to the connect screen. For the
+  add-a-mirror cover that is probably fine (the cover is still standing
+  underneath); for onboarding, finishing the test lands the user in the
+  target app — and onboarding completes on their next return via "Done".
+  Verify that walk feels right on device before shipping it.
+- **Whether the manage state and the test share the connected copy** — the
+  seal + "\(app) is connected" should probably be one component once both
+  exist.
+
 ## References
 
 - Mockup 38a "Connect · FINAL" (this doc's prompt); shipped predecessor

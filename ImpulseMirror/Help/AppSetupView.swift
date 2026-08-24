@@ -19,10 +19,55 @@ struct AppSetupView: View {
     var onUntrack: (() -> Void)? = nil
 
     var body: some View {
-        // This host is a sheet inside a NavigationStack whose bar already says
+        // This host sits inside a NavigationStack whose bar already says
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
         ShortcutSetupGuide(target: target, onDone: onDone, onUntrack: onUntrack,
                            chrome: .underNavigationBar)
+    }
+}
+
+/// The working mirror's sheet (0078 device feedback, 2026-08-24). Tapping an
+/// already-connected app in the catalog used to reopen the six-step guide,
+/// which read as "something here is unfinished". A mirror whose automation
+/// has fired needs no instructions: this shows the one fact (it works) and
+/// the one act left (remove). `TrackedAppsView` decides between this and the
+/// setup cover at tap time, on `AutomationVerification.hasFired`.
+struct MirrorManageView: View {
+    let target: Target
+    /// Renders the shared `UntrackRow`; nil hides it (no current host does).
+    var onUntrack: (() -> Void)?
+
+    private var app: String { target.displayName }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Tokens.Space.s) {
+                // The catalog row's "Working" seal, made a sentence. Same
+                // system green as there: Tokens is a closed paper/ink system,
+                // and this is the OS's own "verified" vocabulary.
+                Image(systemName: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+                Text("\(app) is connected")
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+            }
+            .accessibilityElement(children: .combine)
+            Text("Your mirror asks why each time you reach for \(app). "
+                 + "Nothing here needs setting up.")
+                .font(.amBody)
+                .foregroundStyle(Tokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Tokens.Space.xs)
+            if let onUntrack {
+                UntrackRow(app: app, action: onUntrack)
+                    .padding(.top, Tokens.Space.xl)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Tokens.gutter)
+        .padding(.top, Tokens.Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tokens.surface.ignoresSafeArea())
     }
 }
