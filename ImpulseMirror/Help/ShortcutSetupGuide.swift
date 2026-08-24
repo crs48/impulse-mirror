@@ -194,7 +194,6 @@ struct ShortcutSetupGuide: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Tokens.surface.ignoresSafeArea())
-        .softBottomScrollEdge()
         .safeAreaInset(edge: .bottom) {
             // The accordion made this the first screen long enough to scroll
             // beneath its buttons, so the footer carries its own ground: a
@@ -371,20 +370,21 @@ struct ShortcutSetupGuide: View {
         }
         .padding(.top, Tokens.Space.l)
         .background {
-            // Below 26 only: the hand-built fade (exactly the top-padding
-            // strip, solid from the first button down). On 26 the system's
-            // soft scroll-edge effect IS the ground — the same progressive
-            // blur the mirror's header wears, which is the look Ananta
-            // actually wanted here (2026-08-24).
-            if #unavailable(iOS 26, macOS 26) {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [Tokens.surface.opacity(0), Tokens.surface],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: Tokens.Space.l)
-                    Tokens.surface
-                }
+            // The blur-gradient fade Ananta asked for (2026-08-24), built by
+            // hand: a material masked by a vertical gradient, so the ground
+            // is genuinely blurred content fading in — the header's look.
+            // The system's bottom scroll-edge effect was tried first and
+            // does not reach a custom safeAreaInset footer on device; this
+            // does, on every OS the app runs on.
+            Rectangle()
+                .fill(.thinMaterial)
+                .mask(
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black, location: 0.35),
+                    ], startPoint: .top, endPoint: .bottom)
+                )
                 .ignoresSafeArea()
-            }
         }
     }
 
@@ -498,38 +498,39 @@ private struct ConnectDiagram: View {
     /// its neighbours are squares, larger, with a halo. The halo is a flat
     /// concentric fill, not a glow — softness is a foreign material here.
     ///
-    /// The mirror, drawn the way the app draws mirrors (Ananta, 2026-08-24):
-    /// the onboarding pane's idiom — a rimmed rounded square of glass, the
-    /// pane's own 0.28 corner ratio, wearing the sheen — with `MirrorMark`
-    /// inside. The first cut used a plain circle and an SF phone, vocabulary
-    /// from nowhere; this is the third wearer of the pane's language, sized
-    /// a step above its neighbours because it is what the screen is about.
+    /// The mirror as the round mic disc (Ananta, 2026-08-24, third pass —
+    /// after a generic phone and then a rimmed pane both missed): "your
+    /// mirror asks why" is a voice-first ask, and the hold-to-speak disc
+    /// with its mic is the exact control the user meets when the mirror
+    /// first fires. Mockup 38a's halo, no outline, and the sheen still
+    /// crosses on the wave's arrival.
     private var mirrorTile: some View {
         TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
-            let corner = Self.mirrorSide * 0.28
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(Tokens.chip)
-                .frame(width: Self.mirrorSide, height: Self.mirrorSide)
-                .overlay(MirrorMark(height: 34).foregroundStyle(Tokens.onChip))
-                .overlay {
-                    // Over the mark: the light is on the glass in front.
-                    if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
-                        MirrorSheen(span: Self.mirrorSide, position: sheen,
-                                    tint: OnboardingArt.discGlint,
-                                    widthRatio: 0.7, profile: .feathered)
+            ZStack {
+                Circle()
+                    .fill(Tokens.chip)
+                    .opacity(0.45)
+                    .frame(width: Self.rowHeight, height: Self.rowHeight)
+                Circle()
+                    .fill(Tokens.chip)
+                    .frame(width: 66, height: 66)
+                    .overlay(
+                        Image(systemName: "mic")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Tokens.onChip)
+                    )
+                    .overlay {
+                        // Over the glyph: the light is on the glass in front.
+                        if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
+                            MirrorSheen(span: 66, position: sheen,
+                                        tint: OnboardingArt.discGlint,
+                                        widthRatio: 0.7, profile: .feathered)
+                        }
                     }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(Tokens.onChip, lineWidth: 2)
-                )
+                    .clipShape(Circle())
+            }
         }
-        .frame(height: Self.rowHeight)
     }
-
-    /// A step above the 64pt side tiles; the halo circle went with the phone.
-    private static let mirrorSide: CGFloat = 76
 
     /// Three dots of a six-dot story: indices 0-2 carry the wave into the
     /// mirror, 3-5 carry it out after the mirror's moment. At rest the dots
