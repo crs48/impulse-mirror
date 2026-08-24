@@ -410,7 +410,14 @@ private struct AccordionStepRow: View {
             .accessibilityHint(isExpanded ? "Collapses the details."
                                           : "Expands the details.")
 
-            if isExpanded {
+            // Always present, revealed by an animated, clipped height — not
+            // `if isExpanded` insertion. Inserted content cross-fades while
+            // both rows' frames move, so switching drawers briefly showed the
+            // closing row's art half-transparent over the divider and the
+            // opening one fading in beneath it: the churn Ananta could feel
+            // but not name (2026-08-24). A clipped drawer conceals and
+            // reveals fully-opaque content, so the only motion is the edge.
+            VStack(alignment: .leading, spacing: 0) {
                 if let detail {
                     Text(.init(detail))
                         .font(.amBody)
@@ -426,6 +433,9 @@ private struct AccordionStepRow: View {
                 ShortcutStepArt(step: number, app: app)
                     .padding(.top, Tokens.Space.s)
             }
+            .frame(height: isExpanded ? nil : 0, alignment: .top)
+            .clipped()
+            .accessibilityHidden(!isExpanded)
         }
         .padding(.vertical, Tokens.Space.m)
         .padding(.horizontal, Tokens.gutter)
