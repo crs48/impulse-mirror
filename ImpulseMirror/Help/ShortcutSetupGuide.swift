@@ -113,7 +113,8 @@ struct ShortcutSetupGuide: View {
              + "each time it runs."),
             ("Tap \u{201C}Create New Shortcut\u{201D}", nil),
             ("Find \u{201C}\(Self.actionName)\u{201D}",
-             "Search, then tap the result with our icon."),
+             "Search for \u{201C}\(Self.actionName).\u{201D} "
+             + "Tap the result with our icon."),
             ("Set the app one more time",
              "Apple doesn\u{2019}t tell us which app started the shortcut, "
              + "so choose \(app) here too. That\u{2019}s how your mirror knows "
