@@ -139,6 +139,12 @@ struct ShortcutSetupGuide: View {
                     }
                 }
                 .padding(.top, Tokens.Space.m)
+                // One attachment for all six rows, on the card: attached per
+                // row, six observers of the same value would tick at once.
+                // `toggled` — a drawer opening or closing is a state flip,
+                // and the light impact is the quietest beat in the vocabulary
+                // (Ananta, 2026-08-24: "minor").
+                .sensoryFeedback(Motion.Feedback.toggled, trigger: expandedStep)
 
                 if let onUntrack {
                     UntrackRow(app: app, action: onUntrack)
