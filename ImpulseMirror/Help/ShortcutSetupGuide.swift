@@ -423,21 +423,22 @@ private struct AccordionStepRow: View {
             // opening one fading in beneath it: the churn Ananta could feel
             // but not name (2026-08-24). A clipped drawer conceals and
             // reveals fully-opaque content, so the only motion is the edge.
+            // One full-width block below the header, description and drawing
+            // sharing a left edge (Ananta, 2026-08-24): the description
+            // hanging at the title's indent while the drawing spanned the row
+            // gave the open step a ragged left edge and a cramped two-line
+            // wrap — the eye re-anchored twice on the way from title to
+            // picture. Read the step, read the description, see the image.
             VStack(alignment: .leading, spacing: 0) {
                 if let detail {
                     Text(.init(detail))
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Tokens.Space.xs)
-                        .padding(.leading, 30 + Tokens.Space.m)
-                        .padding(.trailing, Tokens.Space.m)
+                        .padding(.top, Tokens.Space.s)
                 }
-                // The drawing spans the row, not the text indent: it is the
-                // widest thing in the card and 46pt of dead margin made every
-                // picture cramped for no reading-order gain.
                 ShortcutStepArt(step: number, app: app)
-                    .padding(.top, Tokens.Space.s)
+                    .padding(.top, Tokens.Space.m)
                     // A beat before the divider: the drawing ending flush
                     // against the next row's hairline was part of what read
                     // as cramped (Ananta, 2026-08-24).
