@@ -126,7 +126,11 @@ private struct SetupIncompleteView: View {
                 .padding(.top, Tokens.Space.s)
                 .background(Tokens.surface.ignoresSafeArea())
             }
-            .navigationTitle("Finish Setting Up")
+            // A problem statement, not an invitation (Ananta, 2026-08-24):
+            // the user did not ask for this screen, and a cheery title over
+            // an interruption hides the one fact it exists to deliver —
+            // something is misconfigured.
+            .navigationTitle("Setup Incomplete")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { onClose() } }
