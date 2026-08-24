@@ -364,6 +364,20 @@ struct ImpulseMirrorApp: App {
                         surface: pending.surface
                     )
                 }
+                // Completion by deed, mid-session (Ananta, 2026-08-24): the
+                // reflection that just ran IS the setup succeeding, and
+                // `showOnboarding` was resolved once at launch — so without
+                // this, "See your mirror" dropped the cover onto the
+                // onboarding guide still standing beneath it. When the cover
+                // comes down and the setup target has fired, onboarding is
+                // over and the app is the thing to land on.
+                .onChange(of: router.pending) { _, pending in
+                    guard pending == nil, showOnboarding else { return }
+                    OnboardingGate.completeIfSetupFinished()
+                    if OnboardingProgress.shared.completed {
+                        withAnimation(Motion.transition) { showOnboarding = false }
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         // 0033 — fold the extensions' App Group droppings into

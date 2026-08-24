@@ -238,6 +238,16 @@ struct TargetsListView: View {
             path.append(id)
             mirrorRouter.clear()
         }
+        // And once on arrival: a "See your mirror" tapped while onboarding
+        // still owned the root sets the id BEFORE this view exists, and
+        // `onChange` never fires for a value that was already there
+        // (Ananta, 2026-08-24 — the tap landed on the guide instead).
+        .onAppear {
+            if let id = mirrorRouter.pendingTargetId {
+                path.append(id)
+                mirrorRouter.clear()
+            }
+        }
         // Popping back from a mirror after a manual reflection changes the
         // day's numbers: re-read on every stack transition (cheap — one day of
         // one fetch).
