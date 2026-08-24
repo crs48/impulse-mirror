@@ -518,21 +518,24 @@ private struct ConnectDiagram: View {
     /// first fires. Mockup 38a's halo, no outline, and the sheen still
     /// crosses on the wave's arrival.
     private var mirrorTile: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
-            ZStack {
-                Circle()
-                    .fill(Tokens.chip)
-                    .opacity(0.45)
-                    .frame(width: Self.rowHeight, height: Self.rowHeight)
-                Circle()
-                    .fill(Tokens.chip)
-                    .frame(width: 66, height: 66)
-                    .overlay(
-                        Image(systemName: "mic")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Tokens.onChip)
-                    )
-                    .overlay {
+        ZStack {
+            Circle()
+                .fill(Tokens.chip)
+                .opacity(0.45)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
+            Circle()
+                .fill(Tokens.chip)
+                .frame(width: 66, height: 66)
+                .overlay(
+                    Image(systemName: "mic")
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(Tokens.onChip)
+                )
+                .overlay {
+                    // Only the sheen consumes the clock, so only the sheen
+                    // lives inside the timeline — the disc and glyph are
+                    // built once, same discipline as the dots.
+                    TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
                         // Over the glyph: the light is on the glass in front.
                         if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
                             MirrorSheen(span: 66, position: sheen,
@@ -540,8 +543,8 @@ private struct ConnectDiagram: View {
                                         widthRatio: 0.7, profile: .feathered)
                         }
                     }
-                    .clipShape(Circle())
-            }
+                }
+                .clipShape(Circle())
         }
     }
 
