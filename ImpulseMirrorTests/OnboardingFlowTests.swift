@@ -433,18 +433,16 @@ final class OnboardingFlowTests: XCTestCase {
         }
         XCTAssertLessThan(peaks[5] - peaks[0], period)
 
-        // The mirror's moment sits BETWEEN the waves: its peak lands after
-        // the first wave's last dot and before the second wave's first, or
-        // the pause the whole choreography is about never reads as one.
-        var momentT = 0.0, momentPeak = -1.0
-        for step in 0...2400 {
-            let t = Double(step) / 2400 * period
-            let m = OnboardingMotion.connectMoment(t).spark
-            if m > momentPeak { momentPeak = m; momentT = t }
-        }
-        XCTAssertGreaterThan(momentPeak, 0.9, "the moment never arrives")
-        XCTAssertGreaterThan(momentT, peaks[2], "the moment jumps the first wave")
-        XCTAssertLessThan(momentT, peaks[3], "the moment lags the second wave")
+        // The mirror's sheen sits BETWEEN the waves: light starts crossing
+        // after the first wave's last dot and finishes before the second
+        // wave's first, or the pause the choreography is about never reads.
+        let crossing = (0...2400).map { Double($0) / 2400 * period }
+            .filter { OnboardingMotion.connectSheen($0) != nil }
+        XCTAssertFalse(crossing.isEmpty, "the sheen never arrives")
+        XCTAssertGreaterThan(crossing.first ?? 0, peaks[2],
+                             "the sheen jumps the first wave")
+        XCTAssertLessThan(crossing.last ?? .infinity, peaks[3],
+                          "the sheen lags into the second wave")
     }
 
     /// Still, the connect diagram is plain — the mockup's own static frame —
@@ -454,16 +452,15 @@ final class OnboardingFlowTests: XCTestCase {
             XCTAssertEqual(OnboardingMotion.connectDot(nil, index: index, of: 6), 0,
                            "a still dot carries no pulse")
         }
-        let still = OnboardingMotion.connectMoment(nil)
-        XCTAssertEqual(still.halo, 1, "a still halo sits at rest")
-        XCTAssertEqual(still.spark, 0, "still sparks are no sparks")
+        XCTAssertNil(OnboardingMotion.connectSheen(nil),
+                     "glass at rest does not shine")
 
         let period = OnboardingMotion.connectCycle
         let allQuiet = (0...840).map { Double($0) / 840 * period }
             .filter { t in
                 (0..<6).allSatisfy {
                     OnboardingMotion.connectDot(t, index: $0, of: 6) == 0
-                } && OnboardingMotion.connectMoment(t).spark == 0
+                } && OnboardingMotion.connectSheen(t) == nil
             }
         XCTAssertGreaterThan(Double(allQuiet.count) / 841, 0.05,
                              "each cycle should end in real silence, not "

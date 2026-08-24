@@ -177,16 +177,18 @@ enum OnboardingMotion {
         return max(0, 1 - distance / connectPulseWidth)
     }
 
-    /// The mirror's moment between the two waves: a modest halo swell and the
-    /// sparks' shared opacity, both riding one up-and-back bump. Still:
-    /// resting halo, no sparks — the mockup's frame again.
-    static func connectMoment(_ elapsed: Double?) -> (halo: CGFloat, spark: Double) {
-        guard let elapsed else { return (1, 0) }
+    /// The mirror's moment between the two waves is a sheen: light crosses
+    /// the disc once — the gesture that already says "mirror" on the
+    /// onboarding pane and disc, chosen over sparks and a halo swell
+    /// (Ananta, 2026-08-24). Position 0...1 while crossing, nil otherwise —
+    /// and nil always when still, because glass at rest does not shine.
+    static func connectSheen(_ elapsed: Double?) -> CGFloat? {
+        guard let elapsed else { return nil }
         let s = phase(elapsed, duration: connectCycle) * connectCycle
-        guard s > 0.9, s < connectSecondWaveStart + 0.05 else { return (1, 0) }
-        let t = (s - 0.9) / (connectSecondWaveStart + 0.05 - 0.9)
-        let bump = smoothstep(t < 0.5 ? t * 2 : (1 - t) * 2)
-        return (1 + 0.07 * CGFloat(bump), bump)
+        let start = 0.95
+        let sweep = 1.0
+        guard s >= start, s < start + sweep else { return nil }
+        return CGFloat(smoothstep((s - start) / sweep))
     }
 
     // MARK: The slide-four burst

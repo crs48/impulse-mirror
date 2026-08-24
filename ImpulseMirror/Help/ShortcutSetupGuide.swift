@@ -494,41 +494,37 @@ private struct ConnectDiagram: View {
     /// its neighbours are squares, larger, with a halo. The halo is a flat
     /// concentric fill, not a glow — softness is a foreign material here.
     ///
-    /// The whimsy (Ananta, 2026-08-24): when the wave arrives, the mirror
-    /// takes a beat — the halo swells a few points and two small ink
-    /// diamonds pop at its rim — before the wave continues. Unlike 0072's
-    /// cut twinkle, these sparks have a cause the eye just watched arrive.
+    /// The whimsy (Ananta, 2026-08-24, second pass): when the wave arrives,
+    /// the mirror catches the light — one sheen crosses the disc, over the
+    /// glyph, before the wave continues. The same `MirrorSheen` the
+    /// onboarding pane and disc wear, in the disc's feathered profile and
+    /// glint tint, so the app has exactly one way of saying "this is glass".
     private var mirrorTile: some View {
         TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
-            let moment = OnboardingMotion.connectMoment(clock(tl.date))
             ZStack {
                 Circle()
                     .fill(Tokens.chip)
                     .opacity(0.45)
                     .frame(width: Self.rowHeight, height: Self.rowHeight)
-                    .scaleEffect(moment.halo)
                 Circle()
                     .fill(Tokens.chip)
                     .frame(width: 66, height: 66)
-                Image(systemName: "iphone")
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(Tokens.onChip)
-                spark(size: 7)
-                    .offset(x: 30, y: -28)
-                    .opacity(0.55 * moment.spark)
-                spark(size: 5)
-                    .offset(x: -32, y: 20)
-                    .opacity(0.4 * moment.spark)
+                    .overlay(
+                        Image(systemName: "iphone")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Tokens.onChip)
+                    )
+                    .overlay {
+                        // Over the glyph: the light is on the glass in front.
+                        if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
+                            MirrorSheen(span: 66, position: sheen,
+                                        tint: OnboardingArt.discGlint,
+                                        widthRatio: 0.7, profile: .feathered)
+                        }
+                    }
+                    .clipShape(Circle())
             }
         }
-    }
-
-    /// A flat ink diamond — a rotated square, no glow.
-    private func spark(size: CGFloat) -> some View {
-        Rectangle()
-            .fill(Tokens.textPrimary)
-            .frame(width: size, height: size)
-            .rotationEffect(.degrees(45))
     }
 
     /// Three dots of a six-dot story: indices 0-2 carry the wave into the
