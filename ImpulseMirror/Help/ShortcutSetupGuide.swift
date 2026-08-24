@@ -437,6 +437,12 @@ private struct AccordionStepRow: View {
                     // as cramped (Ananta, 2026-08-24).
                     .padding(.bottom, Tokens.Space.s)
             }
+            // fixedSize first: without it the animating frame PROPOSES its
+            // in-between heights to the content, and the drawing re-lays-out
+            // every frame — its parts visibly moving relative to each other
+            // (Ananta, 2026-08-24). Fixed, the content holds its ideal size
+            // and the clip edge reveals one rigid image.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(height: isExpanded ? nil : 0, alignment: .top)
             .clipped()
             .accessibilityHidden(!isExpanded)
