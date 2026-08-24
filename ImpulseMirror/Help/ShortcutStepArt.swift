@@ -428,30 +428,36 @@ private struct CreateNewShortcutArt: View {
     /// tile's cream as fill so it visibly passes over the back one, and the
     /// badge knocks out its own ring the same way.
     private var createGlyph: some View {
-        ZStack(alignment: .topTrailing) {
-            ZStack {
-                diamond(filled: false)
-                    .offset(y: -4.5)
-                diamond(filled: true)
-                    .offset(y: 4.5)
-            }
-            .frame(width: 22, height: 30)
+        // All three children share one centred ZStack with hand offsets:
+        // `rotationEffect` never widens the layout frame, so aligning the
+        // badge to the frame's corner floated it in space — on-device it
+        // read as a stray superscript plus (Ananta, 2026-08-24). The upper
+        // diamond is the filled, front one, as in the logo; the badge rides
+        // its right shoulder with a drawn ring, since a cream circle on the
+        // cream tile is no circle at all.
+        ZStack {
+            diamond(filled: false)
+                .offset(y: 5)
+            diamond(filled: true)
+                .offset(y: -5)
             Circle()
                 .fill(Art.highlightFill)
-                .frame(width: 11, height: 11)
+                .overlay(Circle().strokeBorder(Art.iconGrey, lineWidth: 1.5))
                 .overlay(Image(systemName: "plus")
                     .font(.system(size: 6, weight: .heavy))
                     .foregroundStyle(Art.iconGrey))
-                .offset(x: 3, y: -2)
+                .frame(width: 11, height: 11)
+                .offset(x: 8, y: -11)
         }
+        .frame(width: 32, height: 34)
     }
 
     private func diamond(filled: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
+        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
             .fill(filled ? Art.highlightFill : .clear)
-            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .overlay(RoundedRectangle(cornerRadius: 4.5, style: .continuous)
                 .strokeBorder(Art.iconGrey, lineWidth: 2))
-            .frame(width: 13, height: 13)
+            .frame(width: 15, height: 15)
             .rotationEffect(.degrees(45))
     }
 }
