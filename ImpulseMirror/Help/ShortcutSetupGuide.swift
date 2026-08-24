@@ -99,21 +99,26 @@ struct ShortcutSetupGuide: View {
     // (0031) — as the *why* behind setting it twice.
     private var steps: [(title: String, detail: String?)] {
         [
+            // The link is the same Automations-tab URL the footer button
+            // opens (`ShortcutsApp.automationsTab`), inline where the app is
+            // first named (Ananta, 2026-08-24).
             ("Create a new automation",
-             "Open the Shortcuts app, go to Automation, tap +."),
+             "Open the [Shortcuts app](shortcuts://automations), go to "
+             + "Automation, tap +."),
             ("Select \u{201C}App\u{201D} as the trigger",
              "Scroll down a bit, or search \u{201C}app.\u{201D}"),
             ("Configure the automation",
-             "Set the app to \(app). Select \u{201C}Run Immediately\u{201D} "
-             + "to skip the pop-up."),
+             "Set the app to \(app).\n"
+             + "Select \u{201C}Run Immediately\u{201D} to skip the pop-up "
+             + "each time it runs."),
             ("Tap \u{201C}Create New Shortcut\u{201D}", nil),
             ("Find \u{201C}\(Self.actionName)\u{201D}",
              "Search, then tap the result with our icon."),
             ("Set the app one more time",
              "Apple doesn\u{2019}t tell us which app started the shortcut, "
              + "so choose \(app) here too. That\u{2019}s how your mirror knows "
-             + "which app to send you on to. When you\u{2019}re done, tap "
-             + "\u{2713} to save."),
+             + "which app to send you on to.\n"
+             + "When you\u{2019}re done, tap \u{2713} to save."),
         ]
     }
 
@@ -328,9 +333,16 @@ struct ShortcutSetupGuide: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// The shared voice of every drawer's copy line.
+    /// The shared voice of every drawer's copy line. Parsed with
+    /// whitespace-preserving markdown, NOT `Text(.init(_:))`: the default
+    /// parser folds a lone `\n` into a space, and steps 3 and 6 carry
+    /// deliberate small line breaks. Links (step 1's Shortcuts app) parse
+    /// either way.
     private func drawerText(_ s: String) -> some View {
-        Text(.init(s))
+        Text((try? AttributedString(
+            markdown: s,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(s))
             .font(.amBody)
             .foregroundStyle(Tokens.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
