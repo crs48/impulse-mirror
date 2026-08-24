@@ -45,13 +45,13 @@ struct ShortcutStepArt: View {
 
 /// Sampled from the Shortcuts app (and the mocks drawn over it).
 private enum Art {
-    static let panel           = Color(light: 0xEBEBF0, dark: 0xEBEBF0)
+    static let panel           = Color(light: 0xF0EFF5, dark: 0xF0EFF5)
     static let card            = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
     static let ink             = Color(light: 0x1D1D1F, dark: 0x1D1D1F)
     static let grey            = Color(light: 0x8E8E93, dark: 0x8E8E93)
     static let blue            = Color(light: 0x007AFF, dark: 0x007AFF)
     static let orange          = Color(light: 0xFF9500, dark: 0xFF9500)
-    static let indigo          = Color(light: 0x5856D6, dark: 0x5856D6)
+    static let indigo          = Color(light: 0x5E5CE6, dark: 0x5E5CE6)
     static let iconGrey        = Color(light: 0x6D6D72, dark: 0x6D6D72)
     static let highlightFill   = Color(light: 0xFAF3D7, dark: 0xFAF3D7)
     static let highlightStroke = Color(light: 0xD9A82A, dark: 0xD9A82A)
@@ -79,7 +79,7 @@ private struct Panel<Content: View>: View {
 
 private extension View {
     /// The tap-here marking: cream fill, gold ring. The one verb.
-    func artHighlight(cornerRadius: CGFloat = 12) -> some View {
+    func artHighlight(cornerRadius: CGFloat = 16) -> some View {
         background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(Art.highlightFill))
         .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -87,7 +87,7 @@ private extension View {
     }
 
     /// An ordinary, not-the-point row or card.
-    func artCard(cornerRadius: CGFloat = 12) -> some View {
+    func artCard(cornerRadius: CGFloat = 16) -> some View {
         background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(Art.card))
     }
@@ -150,7 +150,7 @@ private struct CreateAutomationArt: View {
             HStack {
                 Spacer()
                 HStack(spacing: 26) {
-                    tab("rectangle.stack", "Library", selected: false)
+                    tab("rectangle.stack.fill", "Library", selected: false)
                     tab(nil, "Automation", selected: true)
                     tab("square.grid.2x2.fill", "Gallery", selected: false)
                 }
@@ -177,6 +177,10 @@ private struct CreateAutomationArt: View {
                 .font(Art.caption.weight(selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Art.blue : Art.ink)
         }
+        .padding(.horizontal, selected ? 14 : 0)
+        .padding(.vertical, selected ? 5 : 0)
+        // The frosted pill the real tab bar draws behind the selected item.
+        .background(selected ? Capsule().fill(Art.panel) : nil)
     }
 }
 
@@ -217,6 +221,9 @@ private struct AppTriggerArt: View {
                     .font(Art.row)
                     .foregroundStyle(Art.grey)
                 Spacer()
+                Image(systemName: "mic.fill")
+                    .font(Art.row)
+                    .foregroundStyle(Art.grey)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
@@ -241,6 +248,9 @@ private struct AppTriggerArt: View {
                 .font(Art.row)
                 .foregroundStyle(Art.ink)
             Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Art.grey.opacity(0.6))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
@@ -275,7 +285,7 @@ private struct ConfigureArt: View {
                 HStack {
                     Text("Run After Confirmation")
                         .font(Art.row)
-                        .foregroundStyle(Art.grey)
+                        .foregroundStyle(Art.ink)
                     Spacer()
                 }
                 .padding(12)
@@ -297,7 +307,7 @@ private struct ConfigureArt: View {
 
     private func option(_ symbol: String, _ label: String, checked: Bool) -> some View {
         VStack(spacing: 8) {
-            IconTile(symbol: symbol, side: 40)
+            IconTile(symbol: symbol, side: 48)
             Text(label)
                 .font(Art.rowBold)
                 .foregroundStyle(Art.ink)
@@ -317,13 +327,16 @@ private struct CreateNewShortcutArt: View {
             Text("When \u{201C}\(app)\u{201D} is opened")
                 .font(Art.title)
                 .foregroundStyle(Art.ink)
-            HStack(spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: "lightbulb")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Art.blue)
                 Text("Get Started")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Art.ink)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Art.blue)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Art.grey.opacity(0.6))
             }
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "plus.square.on.square")
@@ -363,14 +376,17 @@ private struct FindActionArt: View {
                     .fill(Art.blue)
                     .frame(width: 2, height: 18)
                 Spacer()
+                Image(systemName: "xmark.circle.fill")
+                    .font(Art.row)
+                    .foregroundStyle(Art.grey)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .background(Capsule().fill(Art.card))
             HStack(spacing: 8) {
-                chip("Scripting")
-                chip("Controls")
-                chip("Device")
+                chip("curlybraces", "Scripting")
+                chip("switch.2", "Controls")
+                chip("iphone", "Device")
             }
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -385,19 +401,26 @@ private struct FindActionArt: View {
                     .foregroundStyle(Art.grey))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
+                Image(systemName: "info.circle")
+                    .font(Art.row)
+                    .foregroundStyle(Art.grey)
             }
             .padding(12)
             .artHighlight()
         }
     }
 
-    private func chip(_ label: String) -> some View {
-        Text(label)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Art.blue)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(Art.card))
+    private func chip(_ symbol: String, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+            Text(label)
+                .font(.system(size: 14, weight: .semibold))
+        }
+        .foregroundStyle(Art.blue)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(Art.card))
     }
 }
 
