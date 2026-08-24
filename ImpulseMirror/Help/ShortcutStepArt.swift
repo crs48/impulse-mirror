@@ -171,7 +171,13 @@ private struct CreateAutomationArt: View {
                     .foregroundStyle(Art.ink)
                     .frame(height: 22)
             } else {
-                CheckCircle(side: 22)
+                // The real tab glyph, not the hand-built CheckCircle: the
+                // symbol's check sits heavier in its circle than ours did.
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 20))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, Art.blue)
+                    .frame(height: 22)
             }
             Text(label)
                 .font(Art.caption.weight(selected ? .semibold : .regular))
@@ -281,7 +287,9 @@ private struct ConfigureArt: View {
             }
             .padding(.vertical, 14)
             .artCard()
-            VStack(spacing: 8) {
+            // One connected card, as in the real UI — the ring around the
+            // bottom row is the separation, so no hairline.
+            VStack(spacing: 0) {
                 HStack {
                     Text("Run After Confirmation")
                         .font(Art.row)
@@ -289,7 +297,6 @@ private struct ConfigureArt: View {
                     Spacer()
                 }
                 .padding(12)
-                .artCard()
                 HStack {
                     Text("Run Immediately")
                         .font(.system(size: 15, weight: .bold))
@@ -302,6 +309,7 @@ private struct ConfigureArt: View {
                 .padding(12)
                 .artHighlight()
             }
+            .artCard()
         }
     }
 
@@ -339,9 +347,17 @@ private struct CreateNewShortcutArt: View {
                     .foregroundStyle(Art.grey.opacity(0.6))
             }
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "plus.square.on.square")
+                // Two overlapping squares with a plus badge, composed: no
+                // single SF Symbol draws the real tile's glyph.
+                Image(systemName: "square.on.square")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Art.iconGrey)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Art.iconGrey)
+                            .offset(x: 5, y: -4)
+                    }
                 Text("Create New\nShortcut")
                     .font(Art.rowBold)
                     .foregroundStyle(Art.iconGrey)
@@ -369,12 +385,14 @@ private struct FindActionArt: View {
                 Image(systemName: "magnifyingglass")
                     .font(Art.row)
                     .foregroundStyle(Art.grey)
-                Text("Reflec")
-                    .font(Art.row)
-                    .foregroundStyle(Art.ink)
-                Rectangle()
-                    .fill(Art.blue)
-                    .frame(width: 2, height: 18)
+                HStack(spacing: 1) {
+                    Text("Reflec")
+                        .font(Art.row)
+                        .foregroundStyle(Art.ink)
+                    Rectangle()
+                        .fill(Art.blue)
+                        .frame(width: 2, height: 18)
+                }
                 Spacer()
                 Image(systemName: "xmark.circle.fill")
                     .font(Art.row)
@@ -384,9 +402,9 @@ private struct FindActionArt: View {
             .padding(.vertical, 11)
             .background(Capsule().fill(Art.card))
             HStack(spacing: 8) {
-                chip("curlybraces", "Scripting")
-                chip("switch.2", "Controls")
-                chip("iphone", "Device")
+                chip("Scripting")
+                chip("Controls")
+                chip("Device")
             }
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -410,17 +428,18 @@ private struct FindActionArt: View {
         }
     }
 
-    private func chip(_ symbol: String, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
-            Text(label)
-                .font(.system(size: 14, weight: .semibold))
-        }
-        .foregroundStyle(Art.blue)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 7)
-        .background(Capsule().fill(Art.card))
+    // Text-only: the real chips carry category glyphs, but they are custom
+    // Shortcuts artwork with no SF Symbol twins, and wrong guesses at this
+    // scale read worse than none (Ananta, 2026-08-24). Dropping them also
+    // keeps all three chips on one line.
+    private func chip(_ label: String) -> some View {
+        Text(label)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Art.blue)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Art.card))
+            .fixedSize()
     }
 }
 
