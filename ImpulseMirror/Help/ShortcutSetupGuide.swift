@@ -498,38 +498,38 @@ private struct ConnectDiagram: View {
     /// its neighbours are squares, larger, with a halo. The halo is a flat
     /// concentric fill, not a glow — softness is a foreign material here.
     ///
-    /// The whimsy (Ananta, 2026-08-24, second pass): when the wave arrives,
-    /// the mirror catches the light — one sheen crosses the disc, over the
-    /// glyph, before the wave continues. The same `MirrorSheen` the
-    /// onboarding pane and disc wear, in the disc's feathered profile and
-    /// glint tint, so the app has exactly one way of saying "this is glass".
+    /// The mirror, drawn the way the app draws mirrors (Ananta, 2026-08-24):
+    /// the onboarding pane's idiom — a rimmed rounded square of glass, the
+    /// pane's own 0.28 corner ratio, wearing the sheen — with `MirrorMark`
+    /// inside. The first cut used a plain circle and an SF phone, vocabulary
+    /// from nowhere; this is the third wearer of the pane's language, sized
+    /// a step above its neighbours because it is what the screen is about.
     private var mirrorTile: some View {
         TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
-            ZStack {
-                Circle()
-                    .fill(Tokens.chip)
-                    .opacity(0.45)
-                    .frame(width: Self.rowHeight, height: Self.rowHeight)
-                Circle()
-                    .fill(Tokens.chip)
-                    .frame(width: 66, height: 66)
-                    .overlay(
-                        Image(systemName: "iphone")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Tokens.onChip)
-                    )
-                    .overlay {
-                        // Over the glyph: the light is on the glass in front.
-                        if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
-                            MirrorSheen(span: 66, position: sheen,
-                                        tint: OnboardingArt.discGlint,
-                                        widthRatio: 0.7, profile: .feathered)
-                        }
+            let corner = Self.mirrorSide * 0.28
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .fill(Tokens.chip)
+                .frame(width: Self.mirrorSide, height: Self.mirrorSide)
+                .overlay(MirrorMark(height: 34).foregroundStyle(Tokens.onChip))
+                .overlay {
+                    // Over the mark: the light is on the glass in front.
+                    if let sheen = OnboardingMotion.connectSheen(clock(tl.date)) {
+                        MirrorSheen(span: Self.mirrorSide, position: sheen,
+                                    tint: OnboardingArt.discGlint,
+                                    widthRatio: 0.7, profile: .feathered)
                     }
-                    .clipShape(Circle())
-            }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(Tokens.onChip, lineWidth: 2)
+                )
         }
+        .frame(height: Self.rowHeight)
     }
+
+    /// A step above the 64pt side tiles; the halo circle went with the phone.
+    private static let mirrorSide: CGFloat = 76
 
     /// Three dots of a six-dot story: indices 0-2 carry the wave into the
     /// mirror, 3-5 carry it out after the mirror's moment. At rest the dots
