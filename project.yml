@@ -222,9 +222,10 @@ targets:
         SentryDSN: $(SENTRY_DSN)
         TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
         CorpusBaseURL: $(CORPUS_BASE_URL)
-        # 0075 — the Pro beta access-code hash (ProBeta.shippedHash). Empty in
-        # the committed defaults, which means NO code opens the build; the real
-        # value lives in Signing.local.xcconfig (see Signing.xcconfig).
+        # 0075 — the Pro beta access-code hash (ProBeta.shippedHash). The code
+        # itself is committed in plain text in Signing.xcconfig beside the
+        # hash (since 2026-08-22); only this hash reaches the bundle. Empty
+        # would mean NO code opens the build.
         ProBetaCodeHash: $(PRO_BETA_CODE_HASH)
         # Wire versions to the build settings so TestFlight build bumps are one
         # edit (CURRENT_PROJECT_VERSION) instead of two hardcoded plists — which

@@ -113,8 +113,8 @@ struct SettingsView: View {
 
                 // A plain mailto (Ananta, 2026-08-07). Deliberately not the
                 // "Report a problem" flow in Diagnostics & Data: that one
-                // prefills a public GitHub issue for bugs. This is a private
-                // line for anything else, and it sends only what the user
+                // prefills a diagnostics email to support@ for bugs. This is
+                // a line for anything else, and it sends only what the user
                 // types. `Link` rather than a Button so a device with no mail
                 // client simply does nothing instead of appearing broken.
                 Section {

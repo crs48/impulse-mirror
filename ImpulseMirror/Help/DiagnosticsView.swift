@@ -180,7 +180,7 @@ struct DiagnosticsView: View {
             // "Report it" button the privacy policy has been describing.
             Section {
                 Button {
-                    if let url = BugReport.issueURL() { openURL(url) }
+                    if let url = BugReport.mailURL() { openURL(url) }
                 } label: {
                     Label("Report a problem", systemImage: "exclamationmark.bubble")
                 }
@@ -199,7 +199,7 @@ struct DiagnosticsView: View {
             } header: {
                 Text("Getting help")
             } footer: {
-                Text("\u{201C}Report a problem\u{201D} opens a prefilled GitHub issue in your browser — you read it and send it yourself. What you type there is visible to us, and would become public if the repository is ever opened up. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
+                Text("\u{201C}Report a problem\u{201D} opens a prefilled email to \(BugReport.supportAddress) in your mail app — you read it and send it yourself, from your own address. It goes to us and no one else. Nothing is sent automatically, and neither option ever includes what you wrote in the app.")
             }
         }
         .utilityGround()   // 0060 phase 4: the ground only; Form/List structure stays
