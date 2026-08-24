@@ -44,6 +44,7 @@ struct ShortcutSetupGuide: View {
     var chrome: Chrome = .standalone
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The one open accordion row, if any. One at a time: the open row is the
     /// current step, and a fully-expanded card is the wall of text this
@@ -97,6 +98,12 @@ struct ShortcutSetupGuide: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            guide(proxy)
+        }
+    }
+
+    private func guide(_ proxy: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // Standalone draws its own header, in the shared component the
@@ -128,6 +135,7 @@ struct ShortcutSetupGuide: View {
                                          detail: step.detail,
                                          app: app,
                                          expandedStep: $expandedStep)
+                            .id(Self.stepId(index + 1))
                     }
                 }
                 .padding(.top, Tokens.Space.m)
@@ -146,13 +154,29 @@ struct ShortcutSetupGuide: View {
         }
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            // Opaque, unlike the other ActionStack insets: the accordion made
-            // this the first screen long enough to scroll beneath its buttons,
-            // and content showing through them read as overlap (device
-            // feedback, 2026-08-24).
+            // The accordion made this the first screen long enough to scroll
+            // beneath its buttons, so the footer carries its own ground: a
+            // short fade into solid surface (Ananta, 2026-08-24 — a fade, not
+            // the hard edge the first fix drew).
             actionFooter
         }
+        // Opening a row brings it to the top of the viewport (Ananta,
+        // 2026-08-24): a tall drawing opened low on the screen was otherwise
+        // mostly below the fold, and the user scrolled after every tap. In
+        // the same animation as the expansion, so the two read as one motion;
+        // under Reduce Motion the jump still happens, unanimated, because
+        // landing on the content is the point and losing it is worse than a
+        // cut. Closing a row scrolls nothing — taking the scroll position
+        // away on a collapse is the instability this screen was cured of.
+        .onChange(of: expandedStep) { _, step in
+            guard let step else { return }
+            withAnimation(reduceMotion ? nil : Motion.content) {
+                proxy.scrollTo(Self.stepId(step), anchor: .top)
+            }
+        }
     }
+
+    private static func stepId(_ number: Int) -> String { "step-\(number)" }
 
     private var actionFooter: some View {
         ActionStack {
@@ -163,8 +187,14 @@ struct ShortcutSetupGuide: View {
             // Shortcuts has been opened it reads "Done", and it is also
             // how the screen ends: the primary no longer finishes, so the
             // guide survives the round trips a real build takes.
-            SecondaryAction(openedShortcuts ? "Done" : "Set up later",
-                            action: onDone)
+            //
+            // Onboarding only: under a navigation bar the host's Close is
+            // this same exit, and two ways out of one screen read as a
+            // question (Ananta, 2026-08-24).
+            if chrome == .standalone {
+                SecondaryAction(openedShortcuts ? "Done" : "Set up later",
+                                action: onDone)
+            }
             PrimaryAction("Open Shortcuts") {
                 // The bare scheme, not the Automations deep link: the
                 // deep link navigates on every tap, so returning to a
@@ -177,8 +207,17 @@ struct ShortcutSetupGuide: View {
                 openedShortcuts = true
             }
         }
-        .padding(.top, Tokens.Space.s)
-        .background(Tokens.surface.ignoresSafeArea())
+        .padding(.top, Tokens.Space.l)
+        .background(
+            // Transparent at the lip, solid behind the buttons. The fade zone
+            // lives in the extra top padding above the stack, so no text ever
+            // sits on a half-faded ground.
+            LinearGradient(stops: [
+                .init(color: Tokens.surface.opacity(0), location: 0),
+                .init(color: Tokens.surface, location: 0.3),
+            ], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+        )
     }
 
     /// The divider starts where the step titles do: past the row's leading
