@@ -262,7 +262,12 @@ private struct AppTriggerArt: View {
                 .foregroundStyle(Art.grey)
                 .frame(maxWidth: .infinity)
             HStack(spacing: 12) {
-                IconTile(symbol: "arrow.up.right")
+                // Sized to sit level with the bare glyphs above, in the
+                // shared 30pt icon column: a full-column tile next to 17pt
+                // glyphs read as huge, which the real list's is not (Ananta,
+                // 2026-08-24).
+                IconTile(symbol: "arrow.up.right", side: 24)
+                    .frame(width: 30)
                 // Same size and weight as the rows above (Ananta,
                 // 2026-08-24): the emphasis is the ring's job, and a bolder
                 // row inside it was saying the same thing twice. The tile
