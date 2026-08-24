@@ -86,7 +86,7 @@ struct ShortcutSetupGuide: View {
     private var title: String { "Connect \(app) via Apple Shortcuts" }
 
     private var subtitle: Text {
-        Text("Impulse Mirror uses Apple Shortcuts to fire when you reach for \(app). Setup will take ")
+        Text("Impulse Mirror uses Apple Shortcuts to appear when you reach for \(app). Setup will take ")
         + Text("about a minute").fontWeight(.semibold)
         + Text(".")
     }
@@ -109,9 +109,10 @@ struct ShortcutSetupGuide: View {
             ("Find \u{201C}\(Self.actionName)\u{201D}",
              "Search, then tap the result with our icon."),
             ("Set the app one more time",
-             "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
-             + "so set \(app) here too. That\u{2019}s how your mirror knows "
-             + "where to redirect. When you\u{2019}re done, tap \u{2713} to save."),
+             "Apple doesn\u{2019}t tell us which app started the shortcut, "
+             + "so choose \(app) here too. That\u{2019}s how your mirror knows "
+             + "which app to send you on to. When you\u{2019}re done, tap "
+             + "\u{2713} to save."),
         ]
     }
 
@@ -244,7 +245,7 @@ struct ShortcutSetupGuide: View {
     @ViewBuilder
     private var testDrawer: some View {
         drawerText("Tap below. \(app) should open with your mirror in front "
-                   + "of it. Answer it or skip, that reach is real.")
+                   + "of it. Answer it or skip it, this counts as a real reach.")
         if let testResult {
             testVerdict(testResult)
                 .padding(.top, Tokens.Space.m)
@@ -288,12 +289,13 @@ struct ShortcutSetupGuide: View {
             .padding(.bottom, Tokens.Space.s)
             .accessibilityElement(children: .combine)
         case .wrongApp(let other):
-            verdictText("Your mirror fired for \(other), not \(app). In the "
-                        + "action, set App to \(app). Same app, both places.")
+            verdictText("Your mirror showed up for \(other), not \(app). In "
+                        + "Shortcuts, open the automation and set App to "
+                        + "\(app). Same app, both places.")
         case .didNotFire:
-            verdictText("We didn\u{2019}t see your mirror fire. Check that the "
-                        + "automation\u{2019}s app is \(app), in the trigger and in "
-                        + "the action, and that it runs immediately.")
+            verdictText("Your mirror didn\u{2019}t show up. In Shortcuts, check "
+                        + "that the automation uses \(app) in both places, and "
+                        + "that it\u{2019}s set to Run Immediately.")
         case .openFailed:
             verdictText("\(app) didn\u{2019}t open. Is it installed on this device?")
         }
