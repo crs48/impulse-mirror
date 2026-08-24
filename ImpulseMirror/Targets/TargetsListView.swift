@@ -524,7 +524,7 @@ struct HomeScroll: View {
                             // is on the mirror this row opens.
                             AppRow(name: row.name,
                                    detail: detail(for: row),
-                                   detailSymbol: showsSetupGlyph(row) ? "circle.dashed" : nil,
+                                   detailSymbol: showsSetupGlyph(row) ? "exclamationmark.circle" : nil,
                                    detailSymbolLabel: "Needs setting up")
                                 // 0073 — the rows sit outside the day strip
                                 // but their counts still belong to the day it

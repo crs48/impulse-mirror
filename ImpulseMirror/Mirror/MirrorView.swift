@@ -247,7 +247,7 @@ struct MirrorView: View {
         Card {
             Button { showingSetupGuide = true } label: {
                 HStack(spacing: Tokens.Space.m) {
-                    Image(systemName: "circle.dashed")
+                    Image(systemName: "exclamationmark.circle")
                         .font(.title3)
                         .foregroundStyle(Tokens.textSecondary)
                     VStack(alignment: .leading, spacing: 2) {
