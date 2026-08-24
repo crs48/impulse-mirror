@@ -32,6 +32,11 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
     @State private var manageTarget: Target?
+    /// Whether the setup cover offers the remove row: true only for a mirror
+    /// that already existed before the tap. A mirror being *created* has
+    /// nothing to remove yet, and the row read as an exit from a task barely
+    /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
+    @State private var setupShowsUntrack = false
 
     @State private var query = ""
 
@@ -140,10 +145,10 @@ struct TrackedAppsView: View {
                 NavigationStack {
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
-                                 onUntrack: {
+                                 onUntrack: setupShowsUntrack ? {
                                      untrackFromSetup(target)
                                      setupTarget = nil
-                                 })
+                                 } : nil)
                         .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
@@ -314,6 +319,9 @@ struct TrackedAppsView: View {
         // `track`, and — since `track` dedupes by scheme — got a second
         // "Reddit" inserted beside it while the user's own stayed untracked.
         if let t = row.target {
+            // Read before retrack flips it: an untracked row being revived is
+            // a mirror being created, not one being managed.
+            let existed = t.isTracked
             MirrorCreation.retrack(t, in: ctx)
             // Decided at tap time, not render time: a mirror whose automation
             // has fired opens the manage sheet, everything else the setup
@@ -322,11 +330,13 @@ struct TrackedAppsView: View {
             if AutomationVerification.hasFired(targetId: t.id) {
                 manageTarget = t
             } else {
+                setupShowsUntrack = existed
                 setupTarget = t
             }
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
+        setupShowsUntrack = false
         setupTarget = MirrorCreation.track(entry, in: ctx)
     }
 
