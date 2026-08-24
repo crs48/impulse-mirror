@@ -116,7 +116,7 @@ struct ShortcutSetupGuide: View {
              "Search for \u{201C}\(Self.actionName).\u{201D} "
              + "Tap the result with our icon."),
             ("Set the app one more time",
-             "Apple doesn\u{2019}t tell us which app started the shortcut, "
+             "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
              + "so choose \(app) here too. That\u{2019}s how your mirror knows "
              + "which app to send you on to.\n"
              + "When you\u{2019}re done, tap \u{2713} to save."),
