@@ -209,13 +209,16 @@ struct ShortcutSetupGuide: View {
         }
         .padding(.top, Tokens.Space.l)
         .background(
-            // Transparent at the lip, solid behind the buttons. The fade zone
-            // lives in the extra top padding above the stack, so no text ever
-            // sits on a half-faded ground.
-            LinearGradient(stops: [
-                .init(color: Tokens.surface.opacity(0), location: 0),
-                .init(color: Tokens.surface, location: 0.3),
-            ], startPoint: .top, endPoint: .bottom)
+            // The fade is exactly the top-padding strip, in points, and the
+            // ground is solid from the first button down — a fractional
+            // gradient put the ghost's upper half on half-faded ground
+            // (Ananta, 2026-08-24).
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Tokens.surface.opacity(0), Tokens.surface],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: Tokens.Space.l)
+                Tokens.surface
+            }
             .ignoresSafeArea()
         )
     }
