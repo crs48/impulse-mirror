@@ -432,12 +432,20 @@ private struct AccordionStepRow: View {
                 // picture cramped for no reading-order gain.
                 ShortcutStepArt(step: number, app: app)
                     .padding(.top, Tokens.Space.s)
+                    // A beat before the divider: the drawing ending flush
+                    // against the next row's hairline was part of what read
+                    // as cramped (Ananta, 2026-08-24).
+                    .padding(.bottom, Tokens.Space.s)
             }
             .frame(height: isExpanded ? nil : 0, alignment: .top)
             .clipped()
             .accessibilityHidden(!isExpanded)
         }
-        .padding(.vertical, Tokens.Space.m)
+        // m + xs, not m: six rows at 16pt read as a table rather than six
+        // tappable steps, and the extra step per row is where most of the
+        // card's new air comes from (Ananta, 2026-08-24 — "a little
+        // cramped").
+        .padding(.vertical, Tokens.Space.m + Tokens.Space.xs)
         .padding(.horizontal, Tokens.gutter)
     }
 }
