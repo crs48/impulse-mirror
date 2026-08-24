@@ -522,15 +522,15 @@ struct HomeScroll: View {
                             // still-counting promise lives in the pause sheet
                             // and the banner, both a tap away; the count itself
                             // is on the mirror this row opens.
+                            // 0073's count roll lives INSIDE AppRow now, on
+                            // the detail text alone: `.numericText()` on the
+                            // whole row glyph-rolled the app names too the
+                            // moment any load-time animation ran (Ananta,
+                            // 2026-08-24 — "like a poltergeist").
                             AppRow(name: row.name,
                                    detail: detail(for: row),
                                    detailSymbol: showsSetupGlyph(row) ? "exclamationmark.circle" : nil,
                                    detailSymbolLabel: "Needs setting up")
-                                // 0073 — the rows sit outside the day strip
-                                // but their counts still belong to the day it
-                                // is showing, so they roll rather than pop as
-                                // the strip moves.
-                                .contentTransition(.numericText())
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }

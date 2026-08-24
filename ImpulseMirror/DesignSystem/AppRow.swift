@@ -52,6 +52,11 @@ struct AppRow: View {
                 Text(detail)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
+                    // 0073 — the home's day counts roll rather than pop as
+                    // the strip moves. On this Text ONLY: on the whole row
+                    // it glyph-rolled the app name too. Inert on rows whose
+                    // detail never changes (the picker).
+                    .contentTransition(.numericText())
             }
             switch accessory {
             case .chevron:
