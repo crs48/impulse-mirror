@@ -336,6 +336,17 @@ struct ImpulseMirrorApp: App {
                     }
                     #endif
                 }
+                // The arrival shield (0078): while an outside-caused
+                // reflection is pending, plain paper covers the app's own UI
+                // so the cover's slide reveals quiet surface, not a flash of
+                // whatever screen stood beneath. Inserted with the same state
+                // change that presents, and unanimated by default, so it is
+                // up before the first visible frame.
+                .overlay {
+                    if router.shieldsArrival {
+                        Tokens.surface.ignoresSafeArea()
+                    }
+                }
                 .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
                         kind: pending.kind,

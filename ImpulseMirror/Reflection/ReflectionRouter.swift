@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 
 /// Drives presentation of the reflection screen from outside the view tree —
 /// the App Intents (0001/0031) and the deep-link router call the begin methods,
@@ -14,19 +13,22 @@ final class ReflectionRouter {
     var pending: PendingReflection?
 
     /// Per-app: the action knew its app.
+    ///
+    /// Always an ordinary, animated presentation. A first fix for the
+    /// arrival flash (below) disabled the presentation animation here, and
+    /// the cover stopped appearing at all: the intent's escalation sets
+    /// `pending` while the scene is still activating, and an un-animated
+    /// presentation from a view not yet in the window hierarchy is refused
+    /// where an animated one is queued and survives. The flash is handled by
+    /// `shieldsArrival` instead.
     func begin(targetId: UUID, startedAt: Date = Date(), surface: String = Surface.appIntent.rawValue) {
-        present(PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface),
-                // The one surface where the user tapped a button INSIDE the
-                // app and watches the cover answer it. Every other arrival
-                // foregrounds the app from outside, where the slide leaks.
-                animated: surface == Surface.manual.rawValue)
+        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
     /// to fix it (no reflection).
     func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
-        present(PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface),
-                animated: false)
+        pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
     }
 
     /// Web target (0033): the user tapped "Reflect in Impulse Mirror" on the
@@ -34,26 +36,21 @@ final class ReflectionRouter {
     /// "continue" can hand them back to Safari exactly where they left.
     func beginWeb(targetId: UUID, returnURL: URL? = nil,
                   startedAt: Date = Date(), surface: String = Surface.safariExt.rawValue) {
-        present(PendingReflection(kind: .web(targetId, returnURL: returnURL),
-                                  startedAt: startedAt, surface: surface),
-                animated: false)
+        pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
+                                    startedAt: startedAt, surface: surface)
     }
 
-    /// An arrival caused from OUTSIDE the app — the intent's escalation, a
-    /// deep link, the Safari hand-off — presents with no animation (0078,
-    /// Ananta): the app is being foregrounded BY the event, and the slide-up
-    /// played over live UI, leaking a flash of whatever stood beneath. During
-    /// a connect test that was the very report the reach had just created.
-    /// Foregrounding lands already wearing the mirror; only a reflection the
-    /// user starts by hand keeps its slide, because that one answers a tap.
-    private func present(_ reflection: PendingReflection, animated: Bool) {
-        guard !animated else {
-            pending = reflection
-            return
-        }
-        var t = Transaction()
-        t.disablesAnimations = true
-        withTransaction(t) { pending = reflection }
+    /// Whether the root should hold plain paper over its content while this
+    /// reflection presents (0078, Ananta): an arrival caused from OUTSIDE the
+    /// app — the intent's escalation, a deep link, the Safari hand-off — used
+    /// to slide up over live UI, flashing whatever stood beneath (during a
+    /// connect test, the very report the reach had just created). The shield
+    /// appears with the state change, instantly, so the slide reveals quiet
+    /// surface instead. A reflection the user starts by hand keeps its view
+    /// of the screen that launched it: that slide answers a tap.
+    var shieldsArrival: Bool {
+        guard let pending else { return false }
+        return pending.surface != Surface.manual.rawValue
     }
 
     func clear() { pending = nil }
