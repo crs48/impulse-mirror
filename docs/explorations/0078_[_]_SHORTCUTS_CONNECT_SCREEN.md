@@ -585,6 +585,28 @@ stateDiagram-v2
     Connected --> [*] : Done
 ```
 
+**Refined with Ananta, 2026-08-24 — the failure-mode matrix.** The test is
+step 7 in the accordion: detail copy plus an inline button that deep-links
+into \(app) WITHOUT stamping `RetriggerGuard`, then lets the ordinary
+interception run and the user continue into the app. Four outcomes, rendered
+in the row when the user returns (checked on `scenePhase` active):
+
+| What happened | Observable | Row says |
+|---|---|---|
+| Automation fired for \(app) | `hasFired(target)` flips | Working — and the screen's own connected flip |
+| Fired for the WRONG app (action's App field = B) | a firing since test start for a different id — needs a timestamped `AutomationVerification.lastFiring` | "Fired for B instead. Set App to \(app). Same app, both places." |
+| Nothing fired (no automation, wrong trigger app, or Run After Confirmation) | no firing since test start | Generic guidance: automation exists, app is \(app) in both places, Run Immediately |
+| Deep link failed (not installed, dead scheme) | launcher completion false, immediately | "\(app) didn't open. Is it installed?" |
+
+Two cases resolve themselves and need nothing: "Ask Each Time" (iOS shows
+its own picker at fire time and routes correctly), and an EMPTY App field —
+which is deliberately valid (`parameterSummary`'s `hasNoValue` branch keeps
+it nil precisely so it does not default to Ask Each Time) and already
+foregrounds the dedicated incomplete-setup screen from `perform()`'s
+nil-target branch, a better diagnosis at fire time than anything the
+connect screen could say on return. Optionally the nil branch could record
+its firing so the return copy matches; skipped for now.
+
 **Open questions before building:**
 
 - **The test creates a real `Reach`.** The user reaches (deliberately) for
