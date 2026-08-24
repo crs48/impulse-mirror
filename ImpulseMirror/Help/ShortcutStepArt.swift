@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The connect guide's step illustrations (0078): each accordion step shows a
 /// simplified, dynamic picture of the Shortcuts screen the user is about to
@@ -108,6 +111,50 @@ private struct IconTile: View {
     }
 }
 
+/// The app's real icon, read from the bundle at runtime — so the drawing
+/// shows whatever icon actually ships (0074's swaps happened twice in one
+/// week) with no edit here. The lookup walks `CFBundleIcons` because the
+/// compiled primary icon's asset name is build-generated, not "AppIcon".
+/// Fallback — lookup failure, or the Mac target, which compiles this file
+/// but never shows it: the grey tile and the mark, the pre-icon drawing.
+private struct AppIconThumb: View {
+    var side: CGFloat = 34
+
+    var body: some View {
+        Group {
+            #if canImport(UIKit)
+            if let icon = Self.bundledIcon {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                fallback
+            }
+            #else
+            fallback
+            #endif
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
+    }
+
+    private var fallback: some View {
+        RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
+            .fill(Art.iconGrey)
+            .overlay(MirrorMark(height: side * 0.53).foregroundStyle(.white))
+    }
+
+    #if canImport(UIKit)
+    private static let bundledIcon: UIImage? = {
+        guard let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
+              let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
+              let files = primary["CFBundleIconFiles"] as? [String],
+              let name = files.last else { return nil }
+        return UIImage(named: name)
+    }()
+    #endif
+}
+
 /// Shortcuts' blue checked circle, and its unchecked twin.
 private struct CheckCircle: View {
     var checked = true
@@ -149,12 +196,15 @@ private struct CreateAutomationArt: View {
                 .foregroundStyle(Art.ink)
             HStack {
                 Spacer()
-                HStack(spacing: 26) {
+                // Spacing sized for the narrowest phone: three labels at 13pt
+                // plus the selected pill must fit a mini's panel, and 26pt
+                // gaps wrapped "Automation" there.
+                HStack(spacing: 18) {
                     tab("rectangle.stack.fill", "Library", selected: false)
                     tab(nil, "Automation", selected: true)
                     tab("square.grid.2x2.fill", "Gallery", selected: false)
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(Capsule().fill(Art.card))
                 Spacer()
@@ -182,8 +232,9 @@ private struct CreateAutomationArt: View {
             Text(label)
                 .font(Art.caption.weight(selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Art.blue : Art.ink)
+                .fixedSize()
         }
-        .padding(.horizontal, selected ? 14 : 0)
+        .padding(.horizontal, selected ? 10 : 0)
         .padding(.vertical, selected ? 5 : 0)
         // The frosted pill the real tab bar draws behind the selected item.
         .background(selected ? Capsule().fill(Art.panel) : nil)
@@ -212,8 +263,13 @@ private struct AppTriggerArt: View {
                 .frame(maxWidth: .infinity)
             HStack(spacing: 12) {
                 IconTile(symbol: "arrow.up.right")
+                // Same size and weight as the rows above (Ananta,
+                // 2026-08-24): the emphasis is the ring's job, and a bolder
+                // row inside it was saying the same thing twice. The tile
+                // icon IS faithful — the real App row has it while the
+                // named triggers get bare glyphs.
                 Text("App")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(Art.row)
                     .foregroundStyle(Art.ink)
                 Spacer()
             }
@@ -407,10 +463,7 @@ private struct FindActionArt: View {
                 chip("Device")
             }
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Art.iconGrey)
-                    .frame(width: 34, height: 34)
-                    .overlay(MirrorMark(height: 18).foregroundStyle(.white))
+                AppIconThumb(side: 34)
                 (Text("Reflec")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Art.ink)
