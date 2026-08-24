@@ -57,6 +57,10 @@ struct ShortcutSetupGuide: View {
     /// screen starts the offer over.
     @State private var openedShortcuts = false
 
+    /// Scrolled far enough into the steps that the escape hatch yields its
+    /// row to content (Ananta, 2026-08-24). Driven by the scroll offset.
+    @State private var scrolledIntoSteps = false
+
     /// Step 7 (0078): when the test launch left the app, and what came of it.
     /// `testStartedAt` non-nil means a verdict is owed the next time the app
     /// is active; both are per-presentation, like the accordion itself.
@@ -198,6 +202,20 @@ struct ShortcutSetupGuide: View {
             .padding(.top, chrome == .standalone ? OnboardingLayout.topInset : Tokens.Space.m)
             .padding(.bottom, Tokens.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(key: GuideScrollOffsetKey.self,
+                                           value: geo.frame(in: .named("guideScroll")).minY)
+                }
+            )
+        }
+        .coordinateSpace(name: "guideScroll")
+        .onPreferenceChange(GuideScrollOffsetKey.self) { minY in
+            let scrolled = minY < -72
+            guard scrolled != scrolledIntoSteps else { return }
+            withAnimation(reduceMotion ? nil : Motion.response) {
+                scrolledIntoSteps = scrolled
+            }
         }
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
@@ -364,8 +382,11 @@ struct ShortcutSetupGuide: View {
             //
             // Onboarding only: under a navigation bar the host's Close is
             // this same exit, and two ways out of one screen read as a
-            // question (Ananta, 2026-08-24).
-            if chrome == .standalone {
+            // question (Ananta, 2026-08-24). And only near the top: once
+            // the user has scrolled into the steps they are setting up, not
+            // leaving, and the ghost's row is better spent on content —
+            // scrolling back up brings the exit back.
+            if chrome == .standalone && !scrolledIntoSteps {
                 SecondaryAction(openedShortcuts ? "Done" : "Set up later",
                                 action: onDone)
             }
@@ -386,16 +407,20 @@ struct ShortcutSetupGuide: View {
             // The blur-gradient fade Ananta asked for (2026-08-24), built by
             // hand: a material masked by a vertical gradient, so the ground
             // is genuinely blurred content fading in — the header's look.
-            // The system's bottom scroll-edge effect was tried first and
-            // does not reach a custom safeAreaInset footer on device; this
-            // does, on every OS the app runs on.
+            // The fade lives in the top-padding strip, IN POINTS: a
+            // fractional mask put the taller standalone footer's ghost
+            // button in the transparent zone, raw text over text (device
+            // screenshot, 2026-08-24). Regular material, not thin — thin
+            // barely frosted the pale card beneath.
             Rectangle()
-                .fill(.thinMaterial)
+                .fill(.regularMaterial)
                 .mask(
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black, location: 0.35),
-                    ], startPoint: .top, endPoint: .bottom)
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: Tokens.Space.l)
+                        Rectangle().fill(Color.black)
+                    }
                 )
                 .ignoresSafeArea()
         }
@@ -432,6 +457,14 @@ struct UntrackRow: View {
                 .foregroundStyle(Tokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// The guide content's offset in its scroll view; negative once scrolled.
+private struct GuideScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 
