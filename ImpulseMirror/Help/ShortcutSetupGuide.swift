@@ -245,7 +245,7 @@ struct ShortcutSetupGuide: View {
     @ViewBuilder
     private var testDrawer: some View {
         drawerText("Tap below. \(app) should open with your mirror in front "
-                   + "of it. Answer it or skip it, this counts as a real reach.")
+                   + "of it.")
         if let testResult {
             testVerdict(testResult)
                 .padding(.top, Tokens.Space.m)
@@ -293,9 +293,12 @@ struct ShortcutSetupGuide: View {
                         + "Shortcuts, open the automation and set App to "
                         + "\(app). Same app, both places.")
         case .didNotFire:
-            verdictText("Your mirror didn\u{2019}t show up. In Shortcuts, check "
-                        + "that the automation uses \(app) in both places, and "
-                        + "that it\u{2019}s set to Run Immediately.")
+            // Deliberately short: the checklist for "configured correctly" IS
+            // the six steps sitting directly above this row, each with its
+            // picture. A compressed restatement here would be a second, worse
+            // copy of them.
+            verdictText("Your mirror didn\u{2019}t run. Double check that your "
+                        + "automation is configured correctly.")
         case .openFailed:
             verdictText("\(app) didn\u{2019}t open. Is it installed on this device?")
         }
