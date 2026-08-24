@@ -251,7 +251,12 @@ struct MirrorView: View {
                         .font(.title3)
                         .foregroundStyle(Tokens.textSecondary)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("We haven\u{2019}t seen this mirror run yet.")
+                        // "Since it was added", not "since you re-added it":
+                        // the same banner also covers a mirror that was never
+                        // connected but holds journal entries, where "re-added"
+                        // would puzzle. For the re-add case "added" reads as
+                        // the re-add, which is the truth that matters here.
+                        Text("We haven\u{2019}t seen this mirror run since it was added.")
                             .font(.amBody.weight(.semibold))
                             .foregroundStyle(Tokens.textPrimary)
                         Text("Check the connection, or set it up again.")
