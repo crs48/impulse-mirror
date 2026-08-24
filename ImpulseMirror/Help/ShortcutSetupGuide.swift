@@ -57,6 +57,24 @@ struct ShortcutSetupGuide: View {
     /// screen starts the offer over.
     @State private var openedShortcuts = false
 
+    /// Step 7 (0078): when the test launch left the app, and what came of it.
+    /// `testStartedAt` non-nil means a verdict is owed the next time the app
+    /// is active; both are per-presentation, like the accordion itself.
+    @State private var testStartedAt: Date?
+    @State private var testResult: TestVerdict?
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// The test's four endings. The two self-resolving misconfigurations are
+    /// deliberately absent: "Ask Each Time" gets iOS's own picker at fire
+    /// time, and an empty App field foregrounds the incomplete-setup screen
+    /// from the intent's nil-target branch.
+    private enum TestVerdict: Equatable {
+        case working
+        case wrongApp(String)
+        case didNotFire
+        case openFailed
+    }
+
     private var app: String { target.displayName }
 
     /// The action's name as it appears in Shortcuts. Quoted in step 5 because
@@ -132,11 +150,26 @@ struct ShortcutSetupGuide: View {
                         }
                         AccordionStepRow(number: index + 1,
                                          title: step.title,
-                                         detail: step.detail,
-                                         app: app,
-                                         expandedStep: $expandedStep)
-                            .id(Self.stepId(index + 1))
+                                         expandedStep: $expandedStep) {
+                            if let detail = step.detail {
+                                drawerText(detail)
+                            }
+                            ShortcutStepArt(step: index + 1, app: app)
+                                .padding(.top, Tokens.Space.m)
+                                .padding(.bottom, Tokens.Space.s)
+                        }
+                        .id(Self.stepId(index + 1))
                     }
+                    // Step 7 (0078): the test. Not in `steps` because its
+                    // drawer is a live thing — a launch button and a verdict —
+                    // rather than copy and a drawing.
+                    CardDivider(inset: Self.dividerInset)
+                    AccordionStepRow(number: 7,
+                                     title: "Test your mirror",
+                                     expandedStep: $expandedStep) {
+                        testDrawer
+                    }
+                    .id(Self.stepId(7))
                 }
                 .padding(.top, Tokens.Space.m)
                 // One attachment for all six rows, on the card: attached per
@@ -180,6 +213,106 @@ struct ShortcutSetupGuide: View {
                 proxy.scrollTo(Self.stepId(step), anchor: .top)
             }
         }
+        // The test's verdict (0078). Delivered when this app comes forward
+        // again after a test launch — which happens twice on success: once
+        // when the intercept escalates over the target (the fire is recorded
+        // BEFORE escalation, so `working` lands even then), and again when
+        // the user comes back for good.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let started = testStartedAt else { return }
+            testStartedAt = nil
+            if AutomationVerification.hasFired(targetId: target.id) {
+                testResult = .working
+            } else if let last = AutomationVerification.lastFiring,
+                      last.at >= started, last.targetId != target.id {
+                // The action's App field points at another app: the firing is
+                // real, just aimed wrong — the one misconfiguration we can
+                // name precisely.
+                let name = TargetStore.shared.target(id: last.targetId)?.displayName
+                    ?? "another app"
+                testResult = .wrongApp(name)
+            } else {
+                testResult = .didNotFire
+            }
+        }
+    }
+
+    /// Step 7's drawer: the invitation, the verdict when there is one, and
+    /// the launch button. The button launches WITHOUT stamping
+    /// `RetriggerGuard` — the intercept's own Continue stamps precisely so
+    /// the automation's echo is swallowed, and here the echo is the test.
+    @ViewBuilder
+    private var testDrawer: some View {
+        drawerText("Tap below. \(app) should open with your mirror in front "
+                   + "of it. Answer it or skip, that reach is real.")
+        if let testResult {
+            testVerdict(testResult)
+                .padding(.top, Tokens.Space.m)
+        }
+        if testResult != .working {
+            Button {
+                testResult = nil
+                testStartedAt = Date()
+                TargetLauncher.open(target) { opened in
+                    if !opened {
+                        testResult = .openFailed
+                        testStartedAt = nil
+                    }
+                }
+            } label: {
+                Text(testResult == nil ? "Open \(app)" : "Try Again")
+                    .font(.amAction)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .padding(.horizontal, Tokens.Space.l)
+                    .frame(height: Tokens.secondaryHeight)
+                    .background(Capsule().strokeBorder(Tokens.outline,
+                                                       lineWidth: Tokens.outlineWidth))
+            }
+            .buttonStyle(.pressable)
+            .padding(.top, Tokens.Space.m)
+            .padding(.bottom, Tokens.Space.s)
+        }
+    }
+
+    @ViewBuilder
+    private func testVerdict(_ verdict: TestVerdict) -> some View {
+        switch verdict {
+        case .working:
+            HStack(spacing: Tokens.Space.s) {
+                Image(systemName: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+                Text("Working. \(app) is connected.")
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+            }
+            .padding(.bottom, Tokens.Space.s)
+            .accessibilityElement(children: .combine)
+        case .wrongApp(let other):
+            verdictText("Your mirror fired for \(other), not \(app). In the "
+                        + "action, set App to \(app). Same app, both places.")
+        case .didNotFire:
+            verdictText("We didn\u{2019}t see your mirror fire. Check that the "
+                        + "automation\u{2019}s app is \(app), in the trigger and in "
+                        + "the action, and that it runs immediately.")
+        case .openFailed:
+            verdictText("\(app) didn\u{2019}t open. Is it installed on this device?")
+        }
+    }
+
+    private func verdictText(_ s: String) -> some View {
+        Text(s)
+            .font(.amBody)
+            .foregroundStyle(Tokens.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The shared voice of every drawer's copy line.
+    private func drawerText(_ s: String) -> some View {
+        Text(.init(s))
+            .font(.amBody)
+            .foregroundStyle(Tokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, Tokens.Space.s)
     }
 
     private static func stepId(_ number: Int) -> String { "step-\(number)" }
@@ -372,13 +505,14 @@ private struct ConnectDiagram: View {
 /// ownership) and its accessibility label swallows the expanded content. Here
 /// the label sits on the header button, so the detail stays independently
 /// readable.
-private struct AccordionStepRow: View {
+private struct AccordionStepRow<Drawer: View>: View {
     let number: Int
     let title: String
-    /// The one-line instruction; nil when the picture says it all (step 4).
-    let detail: String?
-    let app: String
     @Binding var expandedStep: Int?
+    /// What the row reveals: copy and a drawing for the six build steps, the
+    /// live test for step 7. The row owns the header, the reveal mechanics,
+    /// and the accessibility shape; the drawer owns only its content.
+    @ViewBuilder var drawer: () -> Drawer
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -423,26 +557,13 @@ private struct AccordionStepRow: View {
             // opening one fading in beneath it: the churn Ananta could feel
             // but not name (2026-08-24). A clipped drawer conceals and
             // reveals fully-opaque content, so the only motion is the edge.
-            // One full-width block below the header, description and drawing
-            // sharing a left edge (Ananta, 2026-08-24): the description
-            // hanging at the title's indent while the drawing spanned the row
-            // gave the open step a ragged left edge and a cramped two-line
-            // wrap — the eye re-anchored twice on the way from title to
-            // picture. Read the step, read the description, see the image.
+            // One full-width block below the header, everything sharing a
+            // left edge (Ananta, 2026-08-24): content hanging at the title's
+            // indent while the drawing spanned the row gave the open step a
+            // ragged left edge — the eye re-anchored twice on the way from
+            // title to picture.
             VStack(alignment: .leading, spacing: 0) {
-                if let detail {
-                    Text(.init(detail))
-                        .font(.amBody)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Tokens.Space.s)
-                }
-                ShortcutStepArt(step: number, app: app)
-                    .padding(.top, Tokens.Space.m)
-                    // A beat before the divider: the drawing ending flush
-                    // against the next row's hairline was part of what read
-                    // as cramped (Ananta, 2026-08-24).
-                    .padding(.bottom, Tokens.Space.s)
+                drawer()
             }
             // fixedSize first: without it the animating frame PROPOSES its
             // in-between heights to the content, and the drawing re-lays-out
