@@ -194,6 +194,7 @@ struct ShortcutSetupGuide: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Tokens.surface.ignoresSafeArea())
+        .softBottomScrollEdge()
         .safeAreaInset(edge: .bottom) {
             // The accordion made this the first screen long enough to scroll
             // beneath its buttons, so the footer carries its own ground: a
@@ -369,19 +370,22 @@ struct ShortcutSetupGuide: View {
             }
         }
         .padding(.top, Tokens.Space.l)
-        .background(
-            // The fade is exactly the top-padding strip, in points, and the
-            // ground is solid from the first button down — a fractional
-            // gradient put the ghost's upper half on half-faded ground
-            // (Ananta, 2026-08-24).
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Tokens.surface.opacity(0), Tokens.surface],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: Tokens.Space.l)
-                Tokens.surface
+        .background {
+            // Below 26 only: the hand-built fade (exactly the top-padding
+            // strip, solid from the first button down). On 26 the system's
+            // soft scroll-edge effect IS the ground — the same progressive
+            // blur the mirror's header wears, which is the look Ananta
+            // actually wanted here (2026-08-24).
+            if #unavailable(iOS 26, macOS 26) {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [Tokens.surface.opacity(0), Tokens.surface],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: Tokens.Space.l)
+                    Tokens.surface
+                }
+                .ignoresSafeArea()
             }
-            .ignoresSafeArea()
-        )
+        }
     }
 
     /// The divider starts where the step titles do: past the row's leading

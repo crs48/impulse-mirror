@@ -41,6 +41,19 @@ extension View {
         #endif
     }
 
+    /// The soft Liquid Glass scroll-edge effect on the bottom edge (OS 26) —
+    /// the progressive blur the navigation bar wears at the top, for screens
+    /// whose content scrolls beneath a `safeAreaInset` footer. Nothing below
+    /// 26: callers keep their own fallback ground there.
+    @ViewBuilder
+    func softBottomScrollEdge() -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            self
+        }
+    }
+
     /// `presentationDetents` — macOS sheets ignore detents; sizing comes from content.
     func compatDetents(_ detents: Set<PresentationDetent>) -> some View {
         #if os(iOS)
