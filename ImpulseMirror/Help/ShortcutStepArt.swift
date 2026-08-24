@@ -484,7 +484,7 @@ private struct FindActionArt: View {
                 chip("Device")
             }
             HStack(spacing: 12) {
-                AppIconThumb(side: 34)
+                AppIconThumb(side: 26)
                 (Text("Reflec")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Art.ink)
@@ -493,9 +493,6 @@ private struct FindActionArt: View {
                     .foregroundStyle(Art.grey))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Image(systemName: "info.circle")
-                    .font(Art.row)
-                    .foregroundStyle(Art.grey)
             }
             .padding(12)
             .artHighlight()
