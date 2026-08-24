@@ -14,8 +14,10 @@ import SwiftUI
 ///
 /// 0078 widened the exception by exactly one named caller:
 /// `ShortcutSetupGuide`'s connect diagram (`Help/`, because the screen is
-/// shared with the add-a-mirror sheet) drives its dots from `connectDot`
-/// through `AmbientTimeline`. It is the screen onboarding ends on, teaching
+/// shared with the add-a-mirror sheet) drives its dots and the mirror's
+/// moment from `connectDot`/`connectMoment` — through its own scoped
+/// `TimelineView`s, so only the animating leaves rebuild per frame, not the
+/// whole drawing. It is the screen onboarding ends on, teaching
 /// the same lesson the illustrations do. Anything else that wants in gets
 /// its own doc, not a quiet call site.
 ///
@@ -143,24 +145,48 @@ enum OnboardingMotion {
 
     // MARK: The connect diagram (0078)
 
-    /// The traveling pulse in the connect diagram's dots: one wave crossing
-    /// all `count` dots left to right, so the reach reads as moving through
-    /// the mirror and out the far side. This is the answer to the twinkle
-    /// post-mortem above: these dots have a relationship to the drawing — the
-    /// wave *is* the reach — and a direction, which breathing never had.
-    ///
-    /// Returns the pulse alone, 0...1; the call site maps it onto colour.
-    /// Still: 0, so the resting dots are the mockup's own static frame.
+    /// One cycle of the connect story (whimsy pass, Ananta 2026-08-24): the
+    /// reach travels the first gap, the mirror takes its moment — halo swell,
+    /// two sparks — and only then does the wave continue out the far side,
+    /// then quiet. The pause is the drawing's meaning: the mirror is where
+    /// the reach stops to be asked about.
+    static let connectCycle = 4.2
+
+    // The cycle's beats, in seconds. The first wave's dot pulses centre on
+    // 0.15/0.45/0.75; the mirror holds 0.9-2.05; the second wave centres on
+    // 2.15/2.45/2.75; the rest is quiet.
+    private static let connectDotSpacing = 0.3
+    private static let connectSecondWaveStart = 2.0
+    private static let connectPulseWidth = 0.35
+
+    /// A dot's pulse, 0...1; the call site maps it onto colour. Dots 0..<n/2
+    /// belong to the first gap, the rest to the second, and the second wave
+    /// starts only after the mirror's moment. Still: 0 — the resting dots
+    /// are the mockup's own static frame.
     static func connectDot(_ elapsed: Double?, index: Int, of count: Int) -> Double {
         guard let elapsed, count > 0 else { return 0 }
-        let period = 2.4
-        // Two extra slots of lag: the wave clears the last dot and leaves a
-        // beat of quiet before the next pass, so each crossing reads as an
-        // event rather than a churn.
-        let lag = period / Double(count + 2)
-        let p = phase(elapsed, duration: period, delay: -Double(index) * lag)
-        return stops(p, [(at: 0.0, value: 0), (at: 0.10, value: 1),
-                         (at: 0.28, value: 0), (at: 1.0, value: 0)])
+        let s = phase(elapsed, duration: connectCycle) * connectCycle
+        let half = count / 2
+        let center = index < half
+            ? 0.15 + connectDotSpacing * Double(index)
+            : connectSecondWaveStart + 0.15 + connectDotSpacing * Double(index - half)
+        // Wrap-aware distance, so a pulse near the cycle seam rises and falls
+        // smoothly instead of popping in mid-flank.
+        let raw = abs(s - center)
+        let distance = min(raw, connectCycle - raw)
+        return max(0, 1 - distance / connectPulseWidth)
+    }
+
+    /// The mirror's moment between the two waves: a modest halo swell and the
+    /// sparks' shared opacity, both riding one up-and-back bump. Still:
+    /// resting halo, no sparks — the mockup's frame again.
+    static func connectMoment(_ elapsed: Double?) -> (halo: CGFloat, spark: Double) {
+        guard let elapsed else { return (1, 0) }
+        let s = phase(elapsed, duration: connectCycle) * connectCycle
+        guard s > 0.9, s < connectSecondWaveStart + 0.05 else { return (1, 0) }
+        let t = (s - 0.9) / (connectSecondWaveStart + 0.05 - 0.9)
+        let bump = smoothstep(t < 0.5 ? t * 2 : (1 - t) * 2)
+        return (1 + 0.07 * CGFloat(bump), bump)
     }
 
     // MARK: The slide-four burst

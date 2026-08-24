@@ -32,6 +32,11 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
     @State private var manageTarget: Target?
+    // 0078 review — the arrival problem: an intent-driven reflection presents
+    // at the ROOT, and a root cover cannot present while this view's own
+    // cover or sheet occupies the chain (the step-7 test creates exactly that
+    // state). When a reflection begins, this view stands down.
+    @State private var reflectionRouter = ReflectionRouter.shared
     /// Whether the setup cover offers the remove row: true only for a mirror
     /// that already existed before the tap. A mirror being *created* has
     /// nothing to remove yet, and the row read as an exit from a task barely
@@ -141,6 +146,12 @@ struct TrackedAppsView: View {
             // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
             // inside a drawer. Full screen is also what onboarding shows, so
             // the one setup surface now *presents* the same everywhere too.
+            .onChange(of: reflectionRouter.pending) { _, pending in
+                if pending != nil {
+                    setupTarget = nil
+                    manageTarget = nil
+                }
+            }
             .compatFullScreenCover(item: $setupTarget) { target in
                 NavigationStack {
                     AppSetupView(target: target,
@@ -327,7 +338,7 @@ struct TrackedAppsView: View {
             // has fired opens the manage sheet, everything else the setup
             // cover (0078 device feedback — reopening the instructions on a
             // working mirror read as "something is unfinished").
-            if AutomationVerification.hasFired(targetId: t.id) {
+            if !AutomationVerification.setupPending(targetId: t.id) {
                 manageTarget = t
             } else {
                 setupShowsUntrack = existed

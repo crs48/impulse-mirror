@@ -54,6 +54,7 @@ struct ImpulseMirrorApp: App {
         // is what makes "present onboarding every launch" mean *the whole
         // flow* rather than "resume at whichever screen was reached last".
         OnboardingGate.rewindIfForced()
+        OnboardingGate.completeIfSetupFinished()
         _showOnboarding = State(initialValue:
             OnboardingGate.shouldPresent(ctx: AppDatabase.shared.context))
         #endif
@@ -345,6 +346,15 @@ struct ImpulseMirrorApp: App {
                 .overlay {
                     if router.shieldsArrival {
                         Tokens.surface.ignoresSafeArea()
+                            // Failsafe (review, 2026-08-24): the shield keys
+                            // on pending, not on the cover actually
+                            // presenting. If the presentation is ever refused
+                            // the cover's own dismissal can never clear it —
+                            // so a tap on bare shield (only reachable when no
+                            // cover stands over it) clears the pending
+                            // reflection instead of bricking the app.
+                            .contentShape(Rectangle())
+                            .onTapGesture { router.clear() }
                     }
                 }
                 .fullScreenCover(item: $router.pending) { pending in

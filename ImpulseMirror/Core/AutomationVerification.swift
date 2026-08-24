@@ -34,13 +34,33 @@ enum AutomationVerification {
         firedTargetIds().contains(targetId)
     }
 
+    /// Whether this target still needs the Shortcuts walk. One platform-aware
+    /// answer, owned here, so the three surfaces that ask (the home row, the
+    /// mirror's setup state, the catalog's manage-vs-setup fork) cannot each
+    /// invent their own. iOS only in substance: the Mac intercepts through
+    /// its activation observer and builds no automation, so nothing there
+    /// ever records a firing — keying Mac UI on `hasFired` showed "Set up"
+    /// over months of real counts (review, 2026-08-24).
+    static func setupPending(targetId: UUID) -> Bool {
+        #if os(iOS)
+        return !hasFired(targetId: targetId)
+        #else
+        return false
+        #endif
+    }
+
     /// Housekeeping for an untracked target (0054): untracking removes the app's
     /// generated action, so a re-track legitimately starts back at "Test" — and
-    /// the id doesn't sit in UserDefaults forever.
+    /// the id doesn't sit in UserDefaults forever. That promise covers
+    /// `lastFiring` too (review, 2026-08-24): a forgotten target's UUID must
+    /// not linger there either.
     static func forget(targetId: UUID) {
         var ids = Set(firedTargetIds())
         ids.remove(targetId)
         UserDefaults.standard.set(ids.map(\.uuidString), forKey: key)
+        if let last = lastFiring, last.targetId == targetId {
+            UserDefaults.standard.removeObject(forKey: lastKey)
+        }
     }
 
     private static func firedTargetIds() -> [UUID] {

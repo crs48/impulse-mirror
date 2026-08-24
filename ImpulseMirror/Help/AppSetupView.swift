@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// The one per-app setup surface (0031), reused by onboarding **and** the
 /// add-a-mirror flow so they can't drift.
@@ -18,12 +19,66 @@ struct AppSetupView: View {
     var onDone: () -> Void
     var onUntrack: (() -> Void)? = nil
 
+    // 0078 review — removal is a confirmed act everywhere (0076's one
+    // container): the guide's remove row opens the same drawer the mirror
+    // screen uses, instead of untracking on a single tap.
+    @State private var confirmingRemoval = false
+    @State private var pendingRemoval = false
+
     var body: some View {
         // This host sits inside a NavigationStack whose bar already says
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
-        ShortcutSetupGuide(target: target, onDone: onDone, onUntrack: onUntrack,
+        ShortcutSetupGuide(target: target, onDone: onDone,
+                           onUntrack: onUntrack == nil ? nil : { confirmingRemoval = true },
                            chrome: .underNavigationBar)
+            .removalConfirm(app: target.displayName, targetId: target.id,
+                            isPresented: $confirmingRemoval,
+                            pending: $pendingRemoval) { onUntrack?() }
+    }
+}
+
+/// The shared confirm-drawer wiring (0076's `RemoveMirrorSheet`, hosted the
+/// same way `MirrorView` hosts it), so every removal surface asks first.
+private struct RemovalConfirm: ViewModifier {
+    let app: String
+    let targetId: UUID
+    @Binding var isPresented: Bool
+    @Binding var pending: Bool
+    let perform: () -> Void
+
+    @Environment(\.modelContext) private var ctx
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            if pending {
+                pending = false
+                perform()
+            }
+        } content: {
+            RemoveMirrorSheet(app: app, hasHistory: hasHistory) {
+                pending = true
+            }
+        }
+    }
+
+    /// Same rule as `MirrorView.hasHistory`: every reach, so an app whose
+    /// only content is journal reflections still hears "history is kept".
+    private var hasHistory: Bool {
+        let id = targetId
+        var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.target?.id == id })
+        d.fetchLimit = 1
+        return ((try? ctx.fetchCount(d)) ?? 0) > 0
+    }
+}
+
+extension View {
+    func removalConfirm(app: String, targetId: UUID,
+                        isPresented: Binding<Bool>, pending: Binding<Bool>,
+                        perform: @escaping () -> Void) -> some View {
+        modifier(RemovalConfirm(app: app, targetId: targetId,
+                                isPresented: isPresented, pending: pending,
+                                perform: perform))
     }
 }
 
@@ -37,6 +92,9 @@ struct MirrorManageView: View {
     let target: Target
     /// Renders the shared `UntrackRow`; nil hides it (no current host does).
     var onUntrack: (() -> Void)?
+
+    @State private var confirmingRemoval = false
+    @State private var pendingRemoval = false
 
     private var app: String { target.displayName }
 
@@ -59,8 +117,29 @@ struct MirrorManageView: View {
                 .foregroundStyle(Tokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Tokens.Space.xs)
-            if let onUntrack {
-                UntrackRow(app: app, action: onUntrack)
+            // The road back (0078 review): `hasFired` cannot see an
+            // automation deleted in Shortcuts, so "connected" can be stale —
+            // this sheet must never be a dead end away from the guide and
+            // its test.
+            NavigationLink {
+                ShortcutSetupGuide(target: target, onDone: {}, onUntrack: nil,
+                                   chrome: .underNavigationBar)
+                    .navigationTitle("Set Up \(app)")
+                    .inlineNavigationTitle()
+            } label: {
+                HStack(spacing: Tokens.Space.s) {
+                    Text("View setup instructions")
+                        .font(.amBody)
+                    Image(systemName: "chevron.right")
+                        .font(.amCaption.weight(.semibold))
+                        .foregroundStyle(Tokens.textTertiary)
+                }
+                .foregroundStyle(Tokens.textSecondary)
+            }
+            .buttonStyle(.pressable)
+            .padding(.top, Tokens.Space.m)
+            if onUntrack != nil {
+                UntrackRow(app: app, action: { confirmingRemoval = true })
                     .padding(.top, Tokens.Space.xl)
             }
             Spacer(minLength: 0)
@@ -69,5 +148,8 @@ struct MirrorManageView: View {
         .padding(.top, Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.surface.ignoresSafeArea())
+        .removalConfirm(app: app, targetId: target.id,
+                        isPresented: $confirmingRemoval,
+                        pending: $pendingRemoval) { onUntrack?() }
     }
 }

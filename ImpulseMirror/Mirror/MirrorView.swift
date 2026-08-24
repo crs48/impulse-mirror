@@ -28,6 +28,8 @@ struct MirrorView: View {
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
+    /// The reconnect banner's push into the connect guide (0078 review).
+    @State private var showingSetupGuide = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the
     /// home banner speaks for that scope, and a mirror claiming to be paused
@@ -240,6 +242,34 @@ struct MirrorView: View {
         dismiss()
     }
 
+    /// The re-added mirror's door back to the connect guide and its test.
+    private var reconnectBanner: some View {
+        Card {
+            Button { showingSetupGuide = true } label: {
+                HStack(spacing: Tokens.Space.m) {
+                    Image(systemName: "circle.dashed")
+                        .font(.title3)
+                        .foregroundStyle(Tokens.textSecondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("We haven\u{2019}t seen this mirror run yet.")
+                            .font(.amBody.weight(.semibold))
+                            .foregroundStyle(Tokens.textPrimary)
+                        Text("Check the connection, or set it up again.")
+                            .font(.amCaption)
+                            .foregroundStyle(Tokens.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.amCaption.weight(.semibold))
+                        .foregroundStyle(Tokens.textTertiary)
+                }
+                .padding(Tokens.Space.m)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
     private func hourLabel(_ hour: Int) -> String {
         let cal = Calendar.current
@@ -258,7 +288,7 @@ struct MirrorView: View {
     /// fired-but-quiet mirror gets the ordinary empty report, which is then
     /// telling the truth.
     private var needsSetup: Bool {
-        allReaches.isEmpty && !AutomationVerification.hasFired(targetId: target.id)
+        allReaches.isEmpty && AutomationVerification.setupPending(targetId: target.id)
     }
 
     var body: some View {
@@ -349,6 +379,16 @@ struct MirrorView: View {
                 if let pausedUntil {
                     PausedBanner(until: pausedUntil,
                                  app: target.displayName) { pause.resume(app: target.id) }
+                        .padding(.top, Tokens.Space.s)
+                }
+
+                // History exists but no firing has been seen since this
+                // mirror was (re)added — Ananta's re-add edge (2026-08-24):
+                // the report is real, the connection is unproven, and before
+                // this the only road back to the guide was remove-and-re-add.
+                // One quiet door; the report stays the screen.
+                if AutomationVerification.setupPending(targetId: target.id) {
+                    reconnectBanner
                         .padding(.top, Tokens.Space.s)
                 }
 
@@ -543,6 +583,14 @@ struct MirrorView: View {
         // entries, not every app's; the mirror is the only door to the journal.
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
+        }
+        .navigationDestination(isPresented: $showingSetupGuide) {
+            ShortcutSetupGuide(target: target,
+                               onDone: { showingSetupGuide = false },
+                               onUntrack: nil,
+                               chrome: .underNavigationBar)
+                .navigationTitle("Set Up \(target.displayName)")
+                .inlineNavigationTitle()
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,

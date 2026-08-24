@@ -20,6 +20,13 @@ struct AppRow: View {
 
     let name: String
     var detail: String?
+    /// A glyph in the detail slot (0078): the home marks a mirror that still
+    /// needs its Shortcuts walk with a dashed circle rather than the words
+    /// "Set up" repeated down the card. Rendered instead of `detail` when
+    /// both are given; carries its own VoiceOver label since a glyph says
+    /// nothing on its own.
+    var detailSymbol: String?
+    var detailSymbolLabel: String?
     var accessory: Accessory = .chevron
 
     var body: some View {
@@ -36,7 +43,12 @@ struct AppRow: View {
                 .font(.amBody)
                 .foregroundStyle(Tokens.textPrimary)
             Spacer(minLength: Tokens.Space.s)
-            if let detail {
+            if let detailSymbol {
+                Image(systemName: detailSymbol)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .accessibilityLabel(detailSymbolLabel ?? "")
+            } else if let detail {
                 Text(detail)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)

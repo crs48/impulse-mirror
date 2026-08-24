@@ -411,11 +411,12 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
-    /// The connect diagram's wave (0078) travels left to right — each dot
-    /// peaks strictly after the one before it within a cycle — because a
-    /// pulse with no direction is the twinkle 0072 cut.
-    func testTheConnectWaveTravelsLeftToRight() {
-        let period = 2.4
+    /// The connect story (0078, whimsy pass) plays in order: the first wave
+    /// travels left to right, the mirror takes its moment, and only then
+    /// does the second wave carry on — because a pulse with no direction is
+    /// the twinkle 0072 cut, and a moment with no cause would be too.
+    func testTheConnectStoryPlaysInOrder() {
+        let period = OnboardingMotion.connectCycle
         let peaks = (0..<6).map { index -> Double in
             var bestT = 0.0, best = -1.0
             for step in 0...2400 {
@@ -430,28 +431,43 @@ final class OnboardingFlowTests: XCTestCase {
         for (a, b) in zip(peaks, peaks.dropFirst()) {
             XCTAssertGreaterThan(b, a, "the wave should move right, dot by dot")
         }
-        // The whole crossing fits inside one cycle: no dot's peak wraps past
-        // the seam, or two dots would appear lit at once on opposite ends.
         XCTAssertLessThan(peaks[5] - peaks[0], period)
+
+        // The mirror's moment sits BETWEEN the waves: its peak lands after
+        // the first wave's last dot and before the second wave's first, or
+        // the pause the whole choreography is about never reads as one.
+        var momentT = 0.0, momentPeak = -1.0
+        for step in 0...2400 {
+            let t = Double(step) / 2400 * period
+            let m = OnboardingMotion.connectMoment(t).spark
+            if m > momentPeak { momentPeak = m; momentT = t }
+        }
+        XCTAssertGreaterThan(momentPeak, 0.9, "the moment never arrives")
+        XCTAssertGreaterThan(momentT, peaks[2], "the moment jumps the first wave")
+        XCTAssertLessThan(momentT, peaks[3], "the moment lags the second wave")
     }
 
-    /// Still, the connect dots are plain — the mockup's own static frame —
-    /// and mid-cycle there is a real stretch of quiet between crossings.
-    func testTheConnectWaveRestsPlainAndFallsSilent() {
+    /// Still, the connect diagram is plain — the mockup's own static frame —
+    /// and mid-cycle there is a real stretch with nothing moving at all.
+    func testTheConnectStoryRestsPlainAndFallsSilent() {
         for index in 0..<6 {
             XCTAssertEqual(OnboardingMotion.connectDot(nil, index: index, of: 6), 0,
                            "a still dot carries no pulse")
         }
-        let period = 2.4
-        let allQuiet = (0...480).map { Double($0) / 480 * period }
+        let still = OnboardingMotion.connectMoment(nil)
+        XCTAssertEqual(still.halo, 1, "a still halo sits at rest")
+        XCTAssertEqual(still.spark, 0, "still sparks are no sparks")
+
+        let period = OnboardingMotion.connectCycle
+        let allQuiet = (0...840).map { Double($0) / 840 * period }
             .filter { t in
                 (0..<6).allSatisfy {
                     OnboardingMotion.connectDot(t, index: $0, of: 6) == 0
-                }
+                } && OnboardingMotion.connectMoment(t).spark == 0
             }
-        XCTAssertGreaterThan(Double(allQuiet.count) / 481, 0.05,
-                             "each crossing should start from silence, not "
-                             + "crossfade into the last")
+        XCTAssertGreaterThan(Double(allQuiet.count) / 841, 0.05,
+                             "each cycle should end in real silence, not "
+                             + "crossfade into the next")
     }
 
     /// It starts at the disc's own edge, at full strength, so there is a crisp

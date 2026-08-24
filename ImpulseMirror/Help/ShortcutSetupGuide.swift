@@ -73,6 +73,7 @@ struct ShortcutSetupGuide: View {
         case wrongApp(String)
         case didNotFire
         case openFailed
+        case paused
     }
 
     private var app: String { target.displayName }
@@ -222,16 +223,21 @@ struct ShortcutSetupGuide: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let started = testStartedAt else { return }
             testStartedAt = nil
-            if AutomationVerification.hasFired(targetId: target.id) {
-                testResult = .working
-            } else if let last = AutomationVerification.lastFiring,
-                      last.at >= started, last.targetId != target.id {
-                // The action's App field points at another app: the firing is
-                // real, just aimed wrong — the one misconfiguration we can
-                // name precisely.
-                let name = TargetStore.shared.target(id: last.targetId)?.displayName
-                    ?? "another app"
-                testResult = .wrongApp(name)
+            // Every verdict is windowed to THIS test (review, 2026-08-24):
+            // the sticky `hasFired` alone called a deleted automation
+            // "Working" from a firing months old.
+            if let last = AutomationVerification.lastFiring, last.at >= started {
+                if last.targetId == target.id {
+                    testResult = .working
+                } else {
+                    // A firing for another app inside the window. Usually the
+                    // action's App field aimed wrong — but it can also be a
+                    // detour into another working mirror, which the data
+                    // cannot distinguish; the copy hedges accordingly.
+                    let name = TargetStore.shared.target(id: last.targetId)?.displayName
+                        ?? "another app"
+                    testResult = .wrongApp(name)
+                }
             } else {
                 testResult = .didNotFire
             }
@@ -252,6 +258,14 @@ struct ShortcutSetupGuide: View {
         }
         if testResult != .working {
             Button {
+                // A paused mirror fires silently, so a test during a pause
+                // could only mislead — say so instead of launching (review,
+                // 2026-08-24).
+                guard !InterceptionPause.isPaused()
+                        && !TargetPause.isPaused(target.id) else {
+                    testResult = .paused
+                    return
+                }
                 testResult = nil
                 testStartedAt = Date()
                 TargetLauncher.open(target) { opened in
@@ -289,9 +303,12 @@ struct ShortcutSetupGuide: View {
             .padding(.bottom, Tokens.Space.s)
             .accessibilityElement(children: .combine)
         case .wrongApp(let other):
-            verdictText("Your mirror showed up for \(other), not \(app). In "
-                        + "Shortcuts, open the automation and set App to "
-                        + "\(app). Same app, both places.")
+            verdictText("Your mirror ran for \(other), not \(app). If that "
+                        + "isn\u{2019}t what you expected, open the automation in "
+                        + "Shortcuts and set App to \(app). Same app, both places.")
+        case .paused:
+            verdictText("Impulse Mirror is paused right now, so a test "
+                        + "wouldn\u{2019}t show anything. Resume first, then test.")
         case .didNotFire:
             // Deliberately short: the checklist for "configured correctly" IS
             // the six steps sitting directly above this row, each with its
@@ -416,20 +433,30 @@ private struct ConnectDiagram: View {
     private static let rowHeight: CGFloat = 88
     private static let tileSide: CGFloat = 64
 
+    /// One shared clock for the three scoped `TimelineView`s below, so the
+    /// waves and the mirror's moment hold their phase relationship exactly.
+    /// Scoped timelines, not one wrapping the whole drawing (review,
+    /// 2026-08-24): `TimelineView(.animation)` re-invokes its closure every
+    /// display frame, and only the dots and the halo consume the clock — the
+    /// tiles and captions were being rebuilt at up to 120Hz for nothing.
+    @State private var origin = Date()
+
+    private func clock(_ date: Date) -> Double? {
+        reduceMotion ? nil : date.timeIntervalSince(origin)
+    }
+
     var body: some View {
-        AmbientTimeline(isAnimating: !reduceMotion) { t in
-            HStack(alignment: .top, spacing: Tokens.Space.s) {
-                column(caption: "you reach for \(app)") {
-                    squareTile("bubble.left")
-                }
-                dots(gap: 0, clock: t)
-                column(caption: "your mirror asks why") {
-                    mirrorTile
-                }
-                dots(gap: 1, clock: t)
-                column(caption: "\(app) opens") {
-                    squareTile("arrow.up.right")
-                }
+        HStack(alignment: .top, spacing: Tokens.Space.s) {
+            column(caption: "you reach for \(app)") {
+                squareTile("bubble.left")
+            }
+            dots(gap: 0)
+            column(caption: "your mirror asks why") {
+                mirrorTile
+            }
+            dots(gap: 1)
+            column(caption: "\(app) opens") {
+                squareTile("arrow.up.right")
             }
         }
         // One utterance: the diagram is a sentence drawn as a picture, and
@@ -466,39 +493,65 @@ private struct ConnectDiagram: View {
     /// The middle tile is the mirror, and the emphasized one: a circle where
     /// its neighbours are squares, larger, with a halo. The halo is a flat
     /// concentric fill, not a glow — softness is a foreign material here.
+    ///
+    /// The whimsy (Ananta, 2026-08-24): when the wave arrives, the mirror
+    /// takes a beat — the halo swells a few points and two small ink
+    /// diamonds pop at its rim — before the wave continues. Unlike 0072's
+    /// cut twinkle, these sparks have a cause the eye just watched arrive.
     private var mirrorTile: some View {
-        ZStack {
-            Circle()
-                .fill(Tokens.chip)
-                .opacity(0.45)
-                .frame(width: Self.rowHeight, height: Self.rowHeight)
-            Circle()
-                .fill(Tokens.chip)
-                .frame(width: 66, height: 66)
-            Image(systemName: "iphone")
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Tokens.onChip)
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
+            let moment = OnboardingMotion.connectMoment(clock(tl.date))
+            ZStack {
+                Circle()
+                    .fill(Tokens.chip)
+                    .opacity(0.45)
+                    .frame(width: Self.rowHeight, height: Self.rowHeight)
+                    .scaleEffect(moment.halo)
+                Circle()
+                    .fill(Tokens.chip)
+                    .frame(width: 66, height: 66)
+                Image(systemName: "iphone")
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(Tokens.onChip)
+                spark(size: 7)
+                    .offset(x: 30, y: -28)
+                    .opacity(0.55 * moment.spark)
+                spark(size: 5)
+                    .offset(x: -32, y: 20)
+                    .opacity(0.4 * moment.spark)
+            }
         }
     }
 
-    /// Three dots of a six-dot wave: indices 0-2 in the first gap, 3-5 in the
-    /// second, so the pulse crosses both gaps as one motion. At rest the dots
+    /// A flat ink diamond — a rotated square, no glow.
+    private func spark(size: CGFloat) -> some View {
+        Rectangle()
+            .fill(Tokens.textPrimary)
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(45))
+    }
+
+    /// Three dots of a six-dot story: indices 0-2 carry the wave into the
+    /// mirror, 3-5 carry it out after the mirror's moment. At rest the dots
     /// are plain sand — the mockup's static frame; the pulse darkens each in
     /// turn with an ink overlay, which adapts where a fixed gold would not.
-    private func dots(gap: Int, clock: Double?) -> some View {
-        HStack(spacing: Tokens.Space.s) {
-            ForEach(0..<3, id: \.self) { i in
-                let pulse = OnboardingMotion.connectDot(clock,
-                                                        index: gap * 3 + i,
-                                                        of: 6)
-                Circle()
-                    .fill(Tokens.chip)
-                    .overlay(
-                        Circle()
-                            .fill(Tokens.textPrimary)
-                            .opacity(0.55 * pulse)
-                    )
-                    .frame(width: 6, height: 6)
+    private func dots(gap: Int) -> some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { tl in
+            let t = clock(tl.date)
+            HStack(spacing: Tokens.Space.s) {
+                ForEach(0..<3, id: \.self) { i in
+                    let pulse = OnboardingMotion.connectDot(t,
+                                                            index: gap * 3 + i,
+                                                            of: 6)
+                    Circle()
+                        .fill(Tokens.chip)
+                        .overlay(
+                            Circle()
+                                .fill(Tokens.textPrimary)
+                                .opacity(0.55 * pulse)
+                        )
+                        .frame(width: 6, height: 6)
+                }
             }
         }
         .frame(height: Self.rowHeight)
@@ -522,6 +575,9 @@ private struct AccordionStepRow<Drawer: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isExpanded: Bool { expandedStep == number }
+
+    /// Once opened, the drawer stays mounted so re-opening reveals instantly.
+    @State private var everOpened = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -568,7 +624,16 @@ private struct AccordionStepRow<Drawer: View>: View {
             // ragged left edge — the eye re-anchored twice on the way from
             // title to picture.
             VStack(alignment: .leading, spacing: 0) {
-                drawer()
+                // Mounted on first expansion and kept thereafter (review,
+                // 2026-08-24): all seven drawers permanently built behind
+                // their clips meant hundreds of hidden views re-evaluated on
+                // every state change. `.identity` so the first mount arrives
+                // with no insertion fade — the fade-while-moving churn is the
+                // thing this drawer design exists to prevent.
+                if isExpanded || everOpened {
+                    drawer()
+                        .transition(.identity)
+                }
             }
             // fixedSize first: without it the animating frame PROPOSES its
             // in-between heights to the content, and the drawing re-lays-out
@@ -578,7 +643,15 @@ private struct AccordionStepRow<Drawer: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(height: isExpanded ? nil : 0, alignment: .top)
             .clipped()
+            // `clipped()` clips drawing, not touches (review, 2026-08-24):
+            // without this, a collapsed drawer's full-height content overhung
+            // the card invisibly and step 7's launch button answered taps on
+            // blank paper.
+            .allowsHitTesting(isExpanded)
             .accessibilityHidden(!isExpanded)
+            .onChange(of: isExpanded) { _, expanded in
+                if expanded { everOpened = true }
+            }
         }
         // m + xs, not m: six rows at 16pt read as a table rather than six
         // tappable steps, and the extra step per row is where most of the
