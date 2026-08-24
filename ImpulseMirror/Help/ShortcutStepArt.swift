@@ -403,17 +403,7 @@ private struct CreateNewShortcutArt: View {
                     .foregroundStyle(Art.grey.opacity(0.6))
             }
             VStack(alignment: .leading, spacing: 10) {
-                // Two overlapping squares with a plus badge, composed: no
-                // single SF Symbol draws the real tile's glyph.
-                Image(systemName: "square.on.square")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Art.iconGrey)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Art.iconGrey)
-                            .offset(x: 5, y: -4)
-                    }
+                createGlyph
                 Text("Create New\nShortcut")
                     .font(Art.rowBold)
                     .foregroundStyle(Art.iconGrey)
@@ -423,6 +413,32 @@ private struct CreateNewShortcutArt: View {
             .frame(width: 132, alignment: .leading)
             .artHighlight(cornerRadius: 14)
         }
+    }
+
+    /// The real tile's glyph is the Shortcuts logo — two interlocked rounded
+    /// squares — with a plus badge on the back square's corner. No SF Symbol
+    /// draws it, and two rounds of symbol approximation read as the wrong
+    /// app; drawn by hand instead, the tile's cream doing the knockouts.
+    private var createGlyph: some View {
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(Art.iconGrey, lineWidth: 2)
+                .frame(width: 16, height: 16)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Art.highlightFill)
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(Art.iconGrey, lineWidth: 2))
+                .frame(width: 16, height: 16)
+                .offset(x: -6, y: 6)
+            Circle()
+                .fill(Art.highlightFill)
+                .frame(width: 11, height: 11)
+                .overlay(Image(systemName: "plus")
+                    .font(.system(size: 6, weight: .heavy))
+                    .foregroundStyle(Art.iconGrey))
+                .offset(x: 4, y: -4)
+        }
+        .frame(width: 24, height: 24, alignment: .topTrailing)
     }
 }
 
