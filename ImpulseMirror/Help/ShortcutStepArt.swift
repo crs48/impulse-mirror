@@ -420,30 +420,39 @@ private struct CreateNewShortcutArt: View {
         }
     }
 
-    /// The real tile's glyph is the Shortcuts logo — two interlocked rounded
-    /// squares — with a plus badge on the back square's corner. No SF Symbol
-    /// draws it, and two rounds of symbol approximation read as the wrong
-    /// app; drawn by hand instead, the tile's cream doing the knockouts.
+    /// The real tile's glyph is the Shortcuts logo: two rounded squares
+    /// ROTATED 45° — diamonds — overlapping vertically into the S-link
+    /// silhouette, with a plus badge at the top right. Axis-aligned squares
+    /// (two attempts' worth) read as a copy/duplicate glyph, never as
+    /// Shortcuts; the rotation is the identity. The front diamond carries the
+    /// tile's cream as fill so it visibly passes over the back one, and the
+    /// badge knocks out its own ring the same way.
     private var createGlyph: some View {
         ZStack(alignment: .topTrailing) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(Art.iconGrey, lineWidth: 2)
-                .frame(width: 16, height: 16)
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(Art.highlightFill)
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(Art.iconGrey, lineWidth: 2))
-                .frame(width: 16, height: 16)
-                .offset(x: -6, y: 6)
+            ZStack {
+                diamond(filled: false)
+                    .offset(y: -4.5)
+                diamond(filled: true)
+                    .offset(y: 4.5)
+            }
+            .frame(width: 22, height: 30)
             Circle()
                 .fill(Art.highlightFill)
                 .frame(width: 11, height: 11)
                 .overlay(Image(systemName: "plus")
                     .font(.system(size: 6, weight: .heavy))
                     .foregroundStyle(Art.iconGrey))
-                .offset(x: 4, y: -4)
+                .offset(x: 3, y: -2)
         }
-        .frame(width: 24, height: 24, alignment: .topTrailing)
+    }
+
+    private func diamond(filled: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(filled ? Art.highlightFill : .clear)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(Art.iconGrey, lineWidth: 2))
+            .frame(width: 13, height: 13)
+            .rotationEffect(.degrees(45))
     }
 }
 
