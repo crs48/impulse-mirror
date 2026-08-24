@@ -250,12 +250,44 @@ struct MirrorView: View {
 
     // MARK: body
 
+    /// No reaches recorded AND the automation has never fired: the mirror
+    /// cannot honestly report anything, because "no reaches" and "not
+    /// connected" look identical from here (Ananta, 2026-08-24). Until the
+    /// first firing settles it, this screen IS the setup guide. The moment a
+    /// reach lands, the `@Query` re-renders and the report takes over — and a
+    /// fired-but-quiet mirror gets the ordinary empty report, which is then
+    /// telling the truth.
+    private var needsSetup: Bool {
+        allReaches.isEmpty && !AutomationVerification.hasFired(targetId: target.id)
+    }
+
     var body: some View {
         Group {
             if AppLock.shared.isActive && !unlocked {
                 lockScreen
+            } else if needsSetup {
+                // Removal goes through the same confirm drawer as the report's
+                // own button — one account of the act, one container (0076).
+                ShortcutSetupGuide(target: target,
+                                   onDone: {},
+                                   onUntrack: { confirmingRemoval = true },
+                                   chrome: .underNavigationBar)
             } else {
                 content
+            }
+        }
+        // 0076 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
+        // renders as a popover anchored to the button, too narrow for a list
+        // and with no visible cancel. On `body`, not `content`, so the setup
+        // state's remove row reaches it too.
+        .sheet(isPresented: $confirmingRemoval) {
+            if pendingRemoval {
+                pendingRemoval = false
+                remove()
+            }
+        } content: {
+            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
+                pendingRemoval = true
             }
         }
         // The lock screen sits on the same paper as the content it guards.
@@ -506,20 +538,6 @@ struct MirrorView: View {
         // entries, not every app's; the mirror is the only door to the journal.
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
-        }
-        // 0076 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
-        // renders as a popover anchored to the button, too narrow for a list
-        // and with no visible cancel. Same container as the pause drawer this
-        // screen already opens.
-        .sheet(isPresented: $confirmingRemoval) {
-            if pendingRemoval {
-                pendingRemoval = false
-                remove()
-            }
-        } content: {
-            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
-                pendingRemoval = true
-            }
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,
