@@ -372,8 +372,20 @@ struct TargetsListView: View {
     /// "14 today" on today, bare "14" on any other day (0073): the day is
     /// named directly above this card, and a row that restated it on every
     /// line would say it four times over.
+    ///
+    /// "Set up" for a mirror whose automation has never fired (Ananta,
+    /// 2026-08-24): "0 today" claims the counting happened, and for an
+    /// unconnected mirror nothing was there to count. The row says what its
+    /// mirror will show when tapped — the connect guide. On every day page,
+    /// not just today: a never-connected mirror has no count on any day.
+    /// (The mirror itself also requires zero recorded reaches before it
+    /// swaps to the guide; here `hasFired` alone decides, because a
+    /// journaled-but-never-connected mirror is still not connected.)
     private func countLabel(for target: Target) -> String {
-        DayPhrase.rowDetail(count: countsByTarget[target.id] ?? 0, day: day)
+        guard AutomationVerification.hasFired(targetId: target.id) else {
+            return "Set up"
+        }
+        return DayPhrase.rowDetail(count: countsByTarget[target.id] ?? 0, day: day)
     }
 
     @ViewBuilder

@@ -292,7 +292,12 @@ struct MirrorView: View {
         }
         // The lock screen sits on the same paper as the content it guards.
         .background(Tokens.surface.ignoresSafeArea())
-        .navigationTitle("\(target.displayName) Mirror")
+        // The setup state announces itself in the bar (Ananta, 2026-08-24):
+        // "<App> Mirror" over the connect guide read as a mirror that had
+        // somehow gone wrong. Same phrase as the add-a-mirror cover, so the
+        // screen is recognisably the same one wherever it appears.
+        .navigationTitle(needsSetup ? "Set Up \(target.displayName)"
+                                    : "\(target.displayName) Mirror")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review): the unlock must not survive a
         // pocketed phone.
