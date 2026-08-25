@@ -1,5 +1,22 @@
 # V2 Execution Plan: Studies, Surveys, Scrolling Report
 
+> **Status (2026-08-25, after 0081/0082).** The phase *rationale* here
+> stands; the phase *contents* are amended by the two design integrations,
+> and **0083 is now the sequencing source of truth** (work packages,
+> dependency graph, agent delegation). Deltas to carry when reading this
+> doc:
+>
+> - Phase 2 additionally owns `StudyStore` + the study-only seam predicate
+>   (0082 finding 1); the sort UI in Phase 4 is a **list with buttons and
+>   undo, not swipe cards** (0081); the baseline survey is free-text and
+>   moves *before* purchase in the funnel (0081/0082).
+> - Phase 3 sells **two** consumables ($14.99 first / $9.99 repeat, 0082
+>   finding 4).
+> - Phase 6 splits into 6a (funnel + study-only home/journal/pause rework
+>   + old-home deletion) and 6b (wording/prompts) (0082).
+> - Every "free path intact" validation item is replaced by browse-mode +
+>   silent-pass-through checks (0082) — outside a study, nothing logs.
+
 ## Problem Statement
 
 0078 specified the study-pack system (families, frozen taxonomy, detectors,

@@ -1,5 +1,27 @@
 # Study Packs: A Deterministic Weekly Report
 
+> **Status (2026-08-25, after 0079–0082).** This doc was written first and
+> is amended by later decisions — read it for the architecture (packs,
+> taxonomy, metrics, detectors, lint, diff invariant), which stands, but
+> take these deltas from the later docs:
+>
+> - **Entry survey**: three free-text baseline questions per pack, not the
+>   intent/state/cost option taps specced here (0081 finding 4; designed in
+>   0082's screens 1f/1g).
+> - **Report skeleton**: gains `sort_summary`, `quotes`, `share_card`,
+>   `full_record`; closing-question cap is **3**, anomaly observations up
+>   to 4 (0081 finding 1).
+> - **Turn-backs**: no longer schema-stub-only — the design uses them in
+>   five places and a scoped re-add is recommended pending decision **D2**
+>   (0081 finding 3, 0083 gate table).
+> - **The "second spine" question is resolved**: the card deck is replaced
+>   by the scrolling report (0080), and the app itself is study-only —
+>   no logging outside a study (0082).
+> - **Catalog**: overlays grow toward the 42-app picker promise (0082
+>   finding 6); packs ship as JSON per this doc's own recommendation.
+>
+> Sequencing and agent delegation for all of this: **0083**.
+
 ## Problem Statement
 
 A spec has arrived proposing a **study pack system**: per-family YAML packs

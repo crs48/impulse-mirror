@@ -1,5 +1,22 @@
 # Paid Week Studies Replacing The Subscription
 
+> **Status (2026-08-25, after 0080–0082).** The purchase architecture here
+> stands — purchase-time provisioning, the desk transaction ledger,
+> provision-before-`finish()`, the refund posture, and the ESM burden
+> rationale are all current. Three pieces are superseded:
+>
+> - **The free-mirror recommendation (finding 2) is dead**: Chris decided
+>   the app is study-only — no logging outside an active study, one study
+>   at a time (0082). The decline path is 0082's browse mode, not a free
+>   mirror.
+> - **One consumable becomes two**: `$14.99` first study, `$9.99` repeats,
+>   with a tier-selection rule on client and desk (0082 finding 4).
+> - **Funnel order is fixed by the design**: demo → baseline survey →
+>   purchase → automation walk (0082); the `EntrySurvey` model is three
+>   free-text fields, not enum ids (0081 finding 4).
+>
+> Sequencing and agent delegation: **0083**.
+
 ## Problem Statement
 
 Chris wants to replace the monthly/yearly Pro subscription with **one-off

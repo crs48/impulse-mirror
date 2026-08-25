@@ -1,5 +1,13 @@
 # Weekly Report Design Integration
 
+> **Status (2026-08-25, after 0082).** Current, with three additions from
+> the onboarding integration: the share-card/archetype decision (**D3**)
+> now also gates the paywall's sample-report peek (0082 screen 1h); the
+> `DemoSeed` narrative recommended here also feeds the funnel's count
+> screen (0082 screen 1e); and the surrounding app is study-only — the
+> report and closing flow exist inside a purchased study, with no logging
+> outside one (0082). Sequencing and agent delegation: **0083**.
+
 ## Problem Statement
 
 A finished visual design for the week-study report now exists —
