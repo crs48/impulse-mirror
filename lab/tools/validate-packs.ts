@@ -106,7 +106,9 @@ export function validateTemplates(): { ids: Set<string>; errors: string[] } {
     if (ids.has(t.id)) errors.push(`${t.id}: duplicate id`);
     ids.add(t.id);
     const found = new Set(
-      [...t.text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((m) => m[1])
+      // Group 1 always exists for a match; the assertion satisfies
+      // noUncheckedIndexedAccess without a phantom-undefined branch.
+      [...t.text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((m) => m[1]!)
     );
     const declared = new Set(t.slots);
     for (const s of found) if (!declared.has(s)) errors.push(`${t.id}: undeclared slot {${s}}`);
