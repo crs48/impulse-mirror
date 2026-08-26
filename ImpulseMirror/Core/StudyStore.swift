@@ -22,7 +22,13 @@ final class StudyStore: StudyStoring {
     static let shared = StudyStore()
 
     private let injected: ModelContext?
-    private var ctx: ModelContext { injected ?? AppDatabase.shared.context }
+    /// Internal, not private, so the survey/closing store surface (WP6) can
+    /// live in extension FILES (`Survey/StudyStore+Baseline.swift`,
+    /// `Closing/StudyStore+Closing.swift`) instead of growing this one — the
+    /// file WP5 is amending in parallel. The store API remains the only
+    /// writer of study models; reaching for this context outside a
+    /// `StudyStore` extension is a review flag.
+    var ctx: ModelContext { injected ?? AppDatabase.shared.context }
 
     /// Production uses `shared`; tests inject an in-memory context.
     init(context: ModelContext? = nil) {
