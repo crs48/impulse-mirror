@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Per-block and whole-report share for the study report (0083 WP7): every
 /// major block renders to a shareable image through the generalized
-/// `ShareImageRenderer` (the `ShareCardView` machinery, re-pointed without
-/// touching its card-deck callers). Images render ON DEMAND, one at a time
+/// `ShareImageRenderer` — the wrapped card's export machinery, whose
+/// card-deck callers are now deleted (0080 swap); this is its surviving
+/// caller. Images render ON DEMAND, one at a time
 /// — a whole-report eager render is the out-of-memory pattern the wrapped
 /// share bar already avoids.
 enum ReportShareScope {

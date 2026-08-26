@@ -67,140 +67,69 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     }
 }
 
-/// The value carousel (0072): four pages, swipe either way, dots, and a
-/// capsule on the last one.
+/// The value frame (0072's carousel, shrunk to ONE page by 0082: the live
+/// demo — step 2 of the funnel — is the concept teaching now, and four pages
+/// of abstractions ahead of it taught less than one live intercept does).
 ///
-/// Same mechanism as `WrappedReviewView`'s deck — a horizontal `ScrollView`
-/// with `.scrollTargetBehavior(.paging)` and a `scrollPosition` binding — so
-/// the app has one carousel idiom rather than two.
+/// What remains is the first page's statement — "Put a mirror in front of
+/// any app." — and the capsule into the funnel. The other three pages, their
+/// illustrations, and their choreography stay compiled (`OnboardingPage`,
+/// the art files, and their tests are untouched): the deletion is a design
+/// decision for a cleanup pass with Ananta's name on it, not a side effect
+/// of a funnel branch. Flagged in the WP8 report.
 ///
-/// **No Skip** (Ananta, 2026-08-13). An earlier build had one, on the research
-/// that says always let people out. It does not apply here: the app does
-/// nothing at all until a Mirror exists and its automation is built, so
-/// skipping delivered someone to an empty home screen. The escape that *does*
-/// earn its place is one step further in — "Set up later" on the Shortcuts
-/// page, which is the step a person may genuinely be unable to finish now.
-///
-/// The page index is view state, not persisted: killed mid-carousel, resuming
-/// at page one is right for four screens of reading.
+/// **No Skip** (Ananta, 2026-08-13), same reasoning as ever — and stronger
+/// now that this is one screen: there is nothing to skip past.
 struct OnboardingCarousel: View {
-    /// The last page's capsule.
+    /// The capsule into the funnel.
     var onStart: () -> Void
 
-    @State private var page: OnboardingPage.ID?
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Every loop in these illustrations is ambient — it runs on its own,
-    /// forever — which is precisely what this setting is about.
+    /// The illustration's loops are ambient — they run on their own, forever
+    /// — which is precisely what this setting is about.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var current: OnboardingPage { OnboardingPage(rawValue: page ?? 0) ?? .mirror }
-    private var isLastPage: Bool { current == .terms }
 
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 accessibleList
             } else {
-                carousel
+                frame
             }
         }
         .background(Tokens.surface.ignoresSafeArea())
     }
 
-    // MARK: - Carousel
+    // MARK: - The one frame
 
-    private var carousel: some View {
+    private var frame: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(OnboardingPage.allCases) { page in
-                        // Only the page on screen animates. The LazyHStack
-                        // builds its neighbours, and four illustrations each
-                        // driving a per-frame timeline is three too many.
-                        OnboardingPageView(page: page,
-                                           isAnimating: page == current && !reduceMotion)
-                            .containerRelativeFrame(.horizontal)
-                            .id(page.id)
-                            .scrollTransition { content, phase in
-                                content
-                                    .opacity(phase.isIdentity ? 1 : 0)
-                                    .scaleEffect(phase.isIdentity ? 1 : 0.96)
-                            }
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $page)
-            .scrollIndicators(.hidden)
+            OnboardingPageView(page: .mirror, isAnimating: !reduceMotion)
 
-            bottomBar
-        }
-        .onAppear { page = page ?? OnboardingPage.mirror.id }
-    }
-
-    /// Dots, and the capsule that only page four has.
-    ///
-    /// One fixed-height zone with the two laid out inside it, rather than a
-    /// stack that grows when the capsule arrives. The height cannot change:
-    /// the page above it would resize and take the headline with it, and that
-    /// headline landing on the same line on every page is most of what makes
-    /// the four read as one screen.
-    ///
-    /// So the dots move instead. On pages one to three they sit near the
-    /// bottom edge, where the mockups put them; on page four they lift to make
-    /// room. Without that they floated 110pt up with nothing beneath them for
-    /// three quarters of the flow.
-    private var bottomBar: some View {
-        ZStack(alignment: .bottom) {
-            if isLastPage {
-                ActionStack {
-                    PrimaryAction("Create Your First Mirror", action: onStart)
-                }
-                // It rises into place rather than fading up. This is the one
-                // moment the flow asks for something, after three pages that
-                // asked for nothing, and a cross-fade was too slight to read
-                // as an arrival (Ananta, 2026-08-16). Asymmetric on purpose:
-                // arriving is the event, leaving is not, so swiping back just
-                // fades it out.
-                .transition(.asymmetric(
-                    insertion: .move(edge: .bottom).combined(with: .opacity),
-                    removal: .opacity))
+            // The capsule sits in the same fixed-height zone the carousel's
+            // dots-and-capsule bar occupied, so the page proportions the
+            // layout tests pin hold unchanged.
+            ActionStack {
+                PrimaryAction("Get Started", action: onStart)
             }
-            PageDots(count: OnboardingPage.allCases.count, current: current.rawValue)
-                .padding(.bottom, isLastPage
-                         ? OnboardingLayout.capsuleZone + OnboardingLayout.dotsToCapsule
-                         : OnboardingLayout.dotsToCapsule)
+            .frame(height: OnboardingLayout.bottomZone, alignment: .bottom)
         }
-        .frame(height: OnboardingLayout.bottomZone, alignment: .bottom)
-        // `response`, not `transition`: this is the app answering the swipe
-        // that landed you here, and the snappier curve is what makes the
-        // capsule's arrival feel like a result rather than a dissolve.
-        .motion(Motion.response, value: isLastPage)
     }
 
     // MARK: - Accessibility fallback
 
-    /// At accessibility type sizes the pinned art and its two-line headlines
+    /// At accessibility type sizes the pinned art and its two-line headline
     /// would fight the user's setting, so the same content reads as one plain
-    /// scrolling page — the move `WrappedReviewView` already makes.
-    ///
-    /// **The illustrations are dropped, not described.** Their labels exist for
-    /// VoiceOver, where they narrate a drawing someone cannot see; rendered as
-    /// body text beside the headline they caption, they would read as four
-    /// paragraphs of stage direction. The headlines carry the whole argument on
-    /// their own — that is what makes them headlines — and the capsule stays
-    /// reachable without swiping to the end.
+    /// page. The illustration is dropped, not described — the headline
+    /// carries the whole argument on its own.
     private var accessibleList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.xl) {
-                ForEach(OnboardingPage.allCases) { page in
-                    Text(page.spokenHeadline)
-                        .font(.amHeadline)
-                        .foregroundStyle(Tokens.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                PrimaryAction("Create Your First Mirror", action: onStart)
+                Text(OnboardingPage.mirror.spokenHeadline)
+                    .font(.amHeadline)
+                    .foregroundStyle(Tokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrimaryAction("Get Started", action: onStart)
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.vertical, Tokens.Space.l)

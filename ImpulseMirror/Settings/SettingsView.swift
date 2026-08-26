@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Settings hub: the tracked-apps screen, the pause, and privacy.
+/// Settings hub: the pause, the Studies section, and privacy.
 ///
-/// Launch scope (0066) trimmed it to those: the Sites and Safari-extension rows
-/// went with the web park, and the Journal section went so that each mirror is
-/// the only door to its own entries.
+/// Launch scope (0066) trimmed the Sites and Safari-extension rows with the
+/// web park and the Journal section (the study is the journal's door). The
+/// WP9 home swap trimmed "Add a Mirror": in a study-only app (0082) the
+/// funnel's picker is the one place an app is chosen.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -23,16 +24,14 @@ struct SettingsView: View {
                 // screen any more: each explanation now lives on the screen its
                 // row opens, so the hub is a list of doors.
                 Section {
-                    // Launch scope (0066): the Sites and Safari-extension rows
-                    // are gone with the web park. Apps are the whole surface.
-                    // No footer: "keeps your history" is said where removal
-                    // actually happens (AppSetupView's remove button).
-                    NavigationLink {
-                        TrackedAppsView()
-                    } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
+                    // 0083 WP9 — no "Add a Mirror" row: mirrors exist only
+                    // inside a study now (0082), and the funnel's picker is
+                    // the one place an app is chosen. (Launch scope 0066 had
+                    // already taken the Sites and Safari rows with the web
+                    // park.)
 
-                    // 0035 — pause interceptions globally; same presets as the
-                    // home toolbar.
+                    // 0035 — pause interceptions globally; same presets as
+                    // the study card's control.
                     if let until = pause.until {
                         Label("Paused \(PausePhrase.describe(until))", systemImage: "zzz")
                         Button("Resume reflections") { pause.resume() }
@@ -48,16 +47,17 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    Text("Mirrors")
+                    Text("Mirror")
                 }
 
                 // 0066 — no Journal section: a mirror shows its own entries,
                 // and that is the only way in.
 
-                // 0069 — plan, price, renewal date, and the verbs: manage,
-                // switch, restore, refund. 0075 put it behind the Pro beta
-                // gate: locked devices see a code-entry row here instead, and
-                // entitled ones always see the subscription, code or no code.
+                // 0083 WP9 — the Studies section (what is running, the
+                // archive count, browse mode's funnel-data delete door).
+                // 0075's gate rules stand exactly: locked devices see a
+                // code-entry row here instead, and entitled ones always reach
+                // the paid surface, code or no code.
                 ProBetaSection()
 
                 // 0052 — the consent screen. Named to match privacy.md, which

@@ -6,9 +6,9 @@ import SwiftUI
 /// week instance. Hidden sections render nothing except the one quiet
 /// `hidden_note` line for the whole set.
 ///
-/// Built beside the old card review on purpose (integration protocol rule
-/// 3): `WrappedReviewView` stays alive until Wave 3's swap PR points the
-/// review at this view.
+/// Built beside the old card review (integration protocol rule 3), which
+/// Wave 3's swap PR then deleted: this view is the review surface now, and
+/// `StudyReportRouter` is how a ready-report notification lands on it.
 struct StudyReportView: View {
     let model: StudyReportModel
 

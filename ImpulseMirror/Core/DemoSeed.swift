@@ -30,6 +30,29 @@ enum DemoSeed {
 
     private static let seedSurface = Surface.demoSeed.rawValue   // sentinel so we never seed over real reaches
 
+    // MARK: - The narrative day (0082 screen 1e; 0083 WP8)
+
+    /// One moment of the funnel's hypothetical day.
+    struct DemoMoment: Equatable {
+        let time: String
+        let caption: String
+        /// The day's open question ("? · tonight") — drawn faded, never
+        /// counted as a happened moment by anything but the headline's total.
+        let pending: Bool
+    }
+
+    /// The count screen's four-moment day (1e), owned HERE so the funnel,
+    /// the fixture narrative (0081's dense Instagram week — 2:47 PM is that
+    /// week's mid-afternoon reach), and any lab preview tell one story.
+    /// The 1e headline's "4 times" is `demoDay.count` — copy and cards
+    /// cannot drift.
+    static let demoDay: [DemoMoment] = [
+        DemoMoment(time: "8:14 AM", caption: "waking up", pending: false),
+        DemoMoment(time: "12:36 PM", caption: "lunch", pending: false),
+        DemoMoment(time: "2:47 PM", caption: "just now", pending: false),
+        DemoMoment(time: "?", caption: "tonight", pending: true),
+    ]
+
     // MARK: - The demo study (gate D4, 0083 WP5)
 
     /// The demo study's fixed identity — idempotency keys on it, and a fixed
@@ -47,11 +70,10 @@ enum DemoSeed {
     /// invoked only from a DEBUG launch argument today; the ProBeta-code door
     /// for App Review is WP8's to wire. Two guards make it safe to call
     /// blind: it refuses while a real study is live (a demo must never shadow
-    /// $14.99), and it no-ops once the demo row exists. Note the one real
-    /// side effect on a dev device: any `Study` row ends the transitional
-    /// seam fallthrough (`StudyStore.seamAdmits`), so mirrors on a demo-
-    /// seeded device stop logging outside studies — which is v2's shipping
-    /// behavior, not a bug.
+    /// $14.99), and it no-ops once the demo row exists. (Study-only seam
+    /// semantics are unconditional since 0083 WP9 — nothing logs outside a
+    /// study on any device, demo-seeded or not — so seeding no longer changes
+    /// seam behavior.)
     @MainActor
     static func seedDemoStudy(_ ctx: ModelContext,
                               reports: StudyReportStore = .shared,

@@ -44,8 +44,9 @@ enum ReportGoldens {
 
 /// The Report Lab (0083 WP7): both golden reports, rendered end to end
 /// through the real view, reachable from the Developer section without a
-/// real study — the `ModelLabView` pattern. Lives behind the same
-/// `#if DEBUG` gate in `ProBetaDeveloperSection`.
+/// real study — the retired Review Lab's pattern, and its successor as the
+/// only on-device lab. Lives behind the same `#if DEBUG` gate in
+/// `ProBetaDeveloperSection`.
 struct ReportLabView: View {
     @State private var failure: String?
 

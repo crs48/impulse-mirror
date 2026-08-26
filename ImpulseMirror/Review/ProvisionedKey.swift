@@ -453,13 +453,11 @@ extension OpenRouterWriter {
                 promptPricePerToken: 0, completionPricePerToken: 0,
                 supportsStructuredOutputs: true),
             systemPrompt: systemPrompt,
-            // 0053 — **not** the default `false`. Without deck mode the model is
-            // never sent a card manifest, so it returns no card copy, and
-            // `CardDeck.build` fills every slot from `TemplateWriter.deckCopy`
-            // — producing a carousel byte-identical to the offline floor while
-            // `StoredReview.writer` names the model. A successful run and a
-            // failed one would look the same, which is the one thing an
-            // end-to-end test cannot afford.
+            // 0053 — **not** the default `false`. The deck is retired (0080
+            // swap) and no shipping path resolves this writer any more, but
+            // the request SHAPE it sends is pinned by the bench's drift
+            // ratchet (`request-body.json` carries `deck: true`'s schema), so
+            // the flag stays until WP10 retires the bench's deck mode.
             deckMode: true)
     }
 }

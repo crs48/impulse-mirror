@@ -1,9 +1,12 @@
 import Foundation
 
-/// Deterministic card selection (0045). A card is a claim, and claims need
-/// evidence floors (0037): every gate below is computed in Swift from the
-/// digest, so the same week always deals the same deck and the model never
-/// decides what the week was about — only how to say it.
+/// Deterministic card selection (0045) — document-side only since the 0080
+/// swap. No deck is built from this manifest any more; it survives because
+/// the model-facing document renders a Cards block from it and the
+/// `DocumentGoldenTests` ↔ `lab/tools/conformance.ts` ratchet pins that
+/// document byte for byte (see `CardWireTypes.swift` for the whole story).
+/// `dominantHour` is also live in its own right: `WeeklyDigest.allNumerals`
+/// and `TemplateWriter`'s noticing line both read it.
 enum CardComposer {
     /// The hero needs a real subject, not a two-reach cameo.
     static let topAppFloor = 5
@@ -50,22 +53,5 @@ enum CardComposer {
         let median = sorted[histogram.count / 2]
         guard peak >= 2 * max(1, median) else { return nil }
         return histogram.firstIndex(of: peak)
-    }
-
-    /// The deterministic archetype (0045): the template's pick, and the
-    /// stand-in when a model's choice falls outside the closed list. Rules
-    /// run in order; the first that fits names the week.
-    static func archetype(for digest: WeeklyDigest) -> Archetype {
-        let total = digest.totalReaches
-        let peak = dominantHour(digest.hourHistogram)
-
-        if total < 15 { return .theGhost }
-        if digest.apps.count == 1 { return .oneAppWonder }
-        if let top = digest.apps.first, top.reaches * 2 >= total { return .oneAppWonder }
-        if let peak, peak >= 22 || peak <= 2 { return .midnightScroller }
-        if let peak, (5...9).contains(peak) { return .morningChecker }
-        if digest.apps.count >= 5 { return .channelSurfer }
-        if peak != nil { return .creatureOfHabit }
-        return .theRegular
     }
 }

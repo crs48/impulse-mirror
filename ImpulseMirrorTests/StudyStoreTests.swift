@@ -2,10 +2,11 @@ import XCTest
 import SwiftData
 @testable import ImpulseMirror
 
-/// `StudyStore` (0083 WP2): the code-enforced single-active rule, the seam
-/// predicate's four answers, and the TRANSITIONAL seam rule in both of its
-/// modes. Everything here runs against an injected in-memory context — the
-/// store's `shared` instance and the real `AppDatabase` are never touched.
+/// `StudyStore` (0083 WP2, cutover finished by WP9): the code-enforced
+/// single-active rule, the seam predicate's four answers, the unconditional
+/// study-only seam rule, and the verified-fire begin. Everything here runs
+/// against an injected in-memory context — the store's `shared` instance and
+/// the real `AppDatabase` are never touched.
 @MainActor
 final class StudyStoreTests: XCTestCase {
 
@@ -170,18 +171,19 @@ final class StudyStoreTests: XCTestCase {
         XCTAssertEqual(store.scope(forTarget: instagram.id, at: study.endsAt!), .ended)
     }
 
-    // MARK: - The transitional seam rule (0083 WP2; Wave 3 deletes it)
+    // MARK: - The seam rule (0082, study-only and unconditional since WP9)
 
-    func testSeamAdmitsEverythingWhileNoStudyRowExists() throws {
+    /// No study ever: browse mode. The seams record NOTHING — the WP2
+    /// transitional fallthrough that admitted everything here is gone.
+    func testSeamAdmitsNothingWhileNoStudyExists() throws {
         let target = makeTarget()
-        XCTAssertFalse(store.containsAnyStudy)
-        XCTAssertTrue(store.seamAdmits(targetId: target.id),
-                      "no studies ever: legacy behavior, unchanged — mirrors keep logging")
-        XCTAssertTrue(store.seamAdmits(targetId: UUID()),
-                      "even an unknown target falls through to the legacy checks")
+        XCTAssertFalse(store.seamAdmits(targetId: target.id),
+                       "no study: nothing intercepts, nothing records (0082)")
+        XCTAssertFalse(store.seamAdmits(targetId: UUID()),
+                       "an unknown target is equally silent")
     }
 
-    func testSeamAdmitsOnlyTheActiveStudysAppOnceAnyStudyExists() throws {
+    func testSeamAdmitsOnlyTheActiveStudysAppInsideItsWeek() throws {
         let now = Date()
         let instagram = makeTarget("Instagram")
         let reddit = makeTarget("Reddit")
@@ -196,17 +198,54 @@ final class StudyStoreTests: XCTestCase {
                        ".ended records nothing and shows nothing")
     }
 
-    /// The moment ANY study row exists — even a finished one — the legacy
-    /// fallthrough is over: study-only semantics for every app, everywhere.
-    func testAFinishedStudyStillEndsTheLegacyFallthrough() throws {
+    /// Between studies is browse mode too: a finished study admits nothing.
+    func testAFinishedStudyAdmitsNothing() throws {
         let instagram = makeTarget("Instagram")
         let archived = Study(packId: "instagram", state: .archived)
         ctx.insert(archived)
         archived.target = instagram
         try ctx.save()
 
-        XCTAssertTrue(store.containsAnyStudy)
         XCTAssertFalse(store.seamAdmits(targetId: instagram.id),
                        "between studies is browse mode: no logging anywhere (0082)")
+    }
+
+    // MARK: - Begin at verification (0082 finding 3, WP9)
+
+    /// The verifying fire opens the week: purchased → configured → active in
+    /// one step, day 0 aligned to local midnight — so the fire that proves
+    /// the automation is admitted into the window it just opened.
+    func testBeginAtVerificationOpensTheWeekFromPurchased() throws {
+        let now = Date()
+        let instagram = makeTarget("Instagram")
+        let study = try store.start(target: instagram, packId: "instagram")
+        XCTAssertFalse(store.seamAdmits(targetId: instagram.id, at: now),
+                       "before verification, the studied app does not log")
+
+        store.beginAtVerificationIfAwaited(targetId: instagram.id, now: now)
+
+        XCTAssertEqual(study.stateKind, .active)
+        XCTAssertEqual(study.startsAt, Calendar.current.startOfDay(for: now),
+                       "day 0 is the verification's own day, from its midnight")
+        XCTAssertTrue(store.seamAdmits(targetId: instagram.id, at: now),
+                      "the verifying fire itself is day 0's first admitted reach")
+    }
+
+    func testBeginAtVerificationIgnoresOtherAppsAndLaterStates() throws {
+        let now = Date()
+        let instagram = makeTarget("Instagram")
+        let reddit = makeTarget("Reddit")
+        let study = try store.start(target: instagram, packId: "instagram")
+
+        store.beginAtVerificationIfAwaited(targetId: reddit.id, now: now)
+        XCTAssertEqual(study.stateKind, .purchased,
+                       "another app's fire never verifies this study")
+
+        store.beginAtVerificationIfAwaited(targetId: instagram.id, now: now)
+        let day0 = study.startsAt
+        store.beginAtVerificationIfAwaited(targetId: instagram.id,
+                                           now: now.addingTimeInterval(3_600))
+        XCTAssertEqual(study.startsAt, day0,
+                       "a second fire is a no-op: the window opens once")
     }
 }

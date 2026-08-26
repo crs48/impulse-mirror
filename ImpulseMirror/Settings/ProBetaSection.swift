@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The Pro beta gate's two Settings surfaces (0075).
 ///
-/// `ProBetaSection` stands where the Subscription section stood: locked it is
-/// a code-entry row (the app's only visible trace of the beta), active it is
-/// 0069's `SubscriptionSettingsSection`, unchanged. `ProBetaDeveloperSection`
+/// `ProBetaSection` stands where the paid section stands: locked it is a
+/// code-entry row (the app's only visible trace of the beta), active it is
+/// the Studies section (0083 WP9 — `StudiesSettingsSection` replaced 0069's
+/// `SubscriptionSettingsSection` when studies replaced the subscription; the
+/// old section's file stays until WP10 deletes it). `ProBetaDeveloperSection`
 /// is the Developer group at the bottom of Settings — Release-visible for the
 /// first time, because the whole point of the gate is testing production
 /// builds, and a production build with no build stamp and no export is a
@@ -21,7 +23,7 @@ struct ProBetaSection: View {
 
     var body: some View {
         if beta.isActive {
-            SubscriptionSettingsSection()
+            StudiesSettingsSection()
         } else {
             Section {
                 SecureField("Access code", text: $code)
@@ -49,10 +51,9 @@ struct ProBetaSection: View {
         if wrong {
             return "That code didn't match."
         }
-        return "Weekly reviews and subscriptions are in a closed beta while we "
-            + "test them end to end. Enter the code you were given to join. "
-            + "Everything else — tracking, reflecting, your mirrors and your "
-            + "journal — is already yours."
+        return "Week studies are in a closed beta while we test them end to "
+            + "end. Enter the code you were given to join. Until then you can "
+            + "browse the sample report and try the mirror."
     }
 }
 

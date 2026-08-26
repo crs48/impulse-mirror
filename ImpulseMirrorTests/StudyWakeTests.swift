@@ -1,33 +1,39 @@
 import XCTest
 import SwiftData
+import UserNotifications
 @testable import ImpulseMirror
 
-/// The study path inside the one wake sequence (0083 WP5), end to end against
-/// a stubbed desk: a closingDue study with its closing flow complete gets ONE
-/// `/v1/study/generate` call, validated answers merge into `Reach.clusterId`,
-/// the report JSON lands on disk, a receipt is owed, and the study transitions
-/// to `reportReady`. The hostile half proves the same run with a lying desk
-/// ships an honest report without AI sections — and the ProBeta half extends
-/// `PipelineRobustnessTests`' pattern: a locked device's wake touches nothing.
+/// The study path inside the one wake sequence (0083 WP5, two-phased by Wave
+/// 3.5; study-ONLY since the 0080 swap), end to end against a stubbed desk: a
+/// closingDue study gets ONE `/v1/study/generate` call — at closingDue,
+/// BEFORE the closing UI needs its output (phase A) — validated answers merge
+/// into `Reach.clusterId` and the pile proposals + quote picks persist
+/// through `StudyProposalsStore`; once the closing flow is complete the
+/// report renders from the week plus the persisted proposals with NO further
+/// desk call (phase B), the JSON lands on disk, a receipt is owed, the study
+/// transitions to `reportReady`, and the wake announces it. The hostile half
+/// proves the same run with a lying desk ships an honest report without AI
+/// sections; the ProBeta half proves a locked device's wake touches nothing;
+/// and the retirement half proves the swap's load-bearing absence — a week
+/// of old-style data generates no weekly review, no desk call, no receipt,
+/// and no ledger entry.
 @MainActor
 final class StudyWakeTests: XCTestCase {
 
     private var defaults: UserDefaults!
     private var suiteName: String!
-    private var outbox: ReviewOutbox!
-    private var runLog: ReviewRunLog!
     private var ctx: ModelContext!
     private var container: ModelContainer!
     private var studyReports: StudyReportStore!
     private var reportsDir: URL!
+    private var proposals: StudyProposalsStore!
+    private var proposalsDir: URL!
     private var packs: StudyPackLibrary!
 
     override func setUp() {
         super.setUp()
         suiteName = "study.wake.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        outbox = ReviewOutbox(defaults: defaults)
-        runLog = ReviewRunLog(defaults: defaults)
         ProviderBreaker.reset()
         ProvisionedKey.clear()
         pinReviewSchedule(.weekly)
@@ -40,16 +46,19 @@ final class StudyWakeTests: XCTestCase {
         reportsDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("study-wake-\(UUID().uuidString)")
         studyReports = StudyReportStore(directory: reportsDir)
+        proposalsDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("study-wake-proposals-\(UUID().uuidString)")
+        proposals = StudyProposalsStore(directory: proposalsDir)
         packs = StudyPackLibrary(baseURL: StudyTestData.repoURL("Packs"))
 
-        // The default stub landscape a wake sees: no pilot key is coming
-        // (404, the PILOT_MODE-off shape) and receipts land (202) — so the
-        // weekly half of the sequence stays quiet and the study assertions
-        // read cleanly out of the request log.
+        // The default stub landscape a wake sees: receipts land (202). Since
+        // the 0080 swap there is no weekly half to keep quiet — the request
+        // log should carry study traffic and receipts, and NOTHING else
+        // (`testAWeekOfOldStyleDataGeneratesNoWeeklyReview` pins exactly
+        // that, so the pilot-key stub of the card era is gone on purpose:
+        // a request to it would surface as an unexpected log entry).
         StubProtocol.reset()
         StubProtocol.respond(status: 200, body: "{}")
-        StubProtocol.respond(path: "/v1/pilot-key", status: 404,
-                             body: #"{"error":"not_found"}"#)
         StubProtocol.respond(path: "/v1/receipt", status: 202, body: "{}")
     }
 
@@ -133,33 +142,44 @@ final class StudyWakeTests: XCTestCase {
     private func id(_ reach: Reach) -> String { reach.id.uuidString.lowercased() }
 
     /// The desk's happy answer for the seeded week: every logged reflection
-    /// classified, the user's eventual pick ranked top.
-    private func happyAnswers(pick: Reach, logged: [Reach]) -> String {
+    /// classified, the user's eventual pick ranked top — and, when asked for,
+    /// one valid pile proposal (two `gap` members, name a verbatim fragment)
+    /// for the phase-A tests to find in the sort.
+    private func happyAnswers(pick: Reach, logged: [Reach],
+                              withPiles: Bool = false) -> String {
         let clusters = ["gap", "avoid", "check", "gap", "alone", "avoid", "blank"]
         let assignments = zip(logged, clusters)
             .map { #"{"reflection_id":"\#(id($0.0))","cluster_id":"\#($0.1)"}"# }
             .joined(separator: ",")
+        let piles = withPiles ? """
+        ,{"kind":"piles","piles":[
+          {"id":"pile-1","parent_cluster_id":"gap",
+           "name":"waiting for the build",
+           "reflection_ids":["\(id(logged[0]))","\(id(logged[3]))"]}]}
+        """ : ""
         return """
         {"schema":1,"answers":[
           {"kind":"classify","assignments":[\(assignments)]},
-          {"kind":"quotes","top":["\(id(pick))"],"per_cluster":{}}
+          {"kind":"quotes","top":["\(id(pick))"],"per_cluster":{}}\(piles)
         ]}
         """
     }
 
+    @discardableResult
     private func runWake(now: String = "2026-08-24 10:00",
                          gate: ProBeta? = nil,
-                         credit: @escaping (Study) -> String? = { _ in "c-test" }) async {
+                         announcer: NotificationScheduling? = nil,
+                         credit: @escaping (Study) -> String? = { _ in "c-test" }) async -> StoredStudyReport? {
         let unlocked = gate ?? ProBeta(defaults: defaults, arguments: [],
                                        entitled: { false })
-        _ = await WeeklyReviewWake.run(
+        return await WeeklyReviewWake.run(
             ctx: ctx, now: date(now), source: .debug, gate: unlocked,
             session: StubProtocol.session(),
-            store: ReviewStore(directory: FileManager.default.temporaryDirectory
-                .appendingPathComponent("wake-reviews-\(UUID().uuidString)")),
-            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
-            outbox: outbox, runLog: runLog, announce: false,
-            studyReports: studyReports, packs: packs, studyCredit: credit)
+            defaults: defaults,
+            announce: announcer != nil,
+            announcer: announcer ?? SilentCenter(),
+            studyReports: studyReports, studyProposals: proposals,
+            packs: packs, studyCredit: credit)
     }
 
     private func reload(_ study: Study) throws -> Study {
@@ -306,6 +326,77 @@ final class StudyWakeTests: XCTestCase {
                        "not even the close-out ran — the study is untouched, "
                        + "so it is owed the moment the gate opens")
         XCTAssertNil(studyReports.report(for: study.id))
+        XCTAssertNil(proposals.proposals(for: study.id),
+                     "phase A never ran either — no proposals, no latch")
+    }
+
+    // MARK: - The weekly review is retired (0080 swap)
+
+    /// A week of old-style data — reaches on a tracked app, no study — wakes
+    /// to NOTHING: no desk call of any kind (no pilot key, no weekly
+    /// generate), no card JSON, no receipt, no ledger entry. This is the swap
+    /// PR's load-bearing absence: the wake runs the study path only.
+    func testAWeekOfOldStyleDataGeneratesNoWeeklyReview() async throws {
+        // A closed Sunday-shaped week of reaches, the shape the old pipeline
+        // fed on (well past the evidence floor).
+        let target = Target(displayName: "Reddit", urlScheme: "reddit://")
+        ctx.insert(target)
+        for i in 1...40 {
+            ctx.insert(Reach(target: target,
+                             at: date("2026-08-23 18:00").addingTimeInterval(-Double(i) * 3_600),
+                             intercepted: true))
+        }
+        try ctx.save()
+
+        let spy = AnnounceSpy()
+        await runWake(now: "2026-08-24 10:00", announcer: spy)
+
+        XCTAssertTrue(StubProtocol.requestLog.isEmpty,
+                      "no desk request of any kind for a study-less week: \(StubProtocol.requestLog)")
+        XCTAssertTrue(ReviewReceiptOutbox.owed(defaults).isEmpty,
+                      "nothing was produced, so nothing owes a receipt")
+        XCTAssertTrue(ReviewOutbox(defaults: defaults).records.isEmpty,
+                      "the weekly ledger gains no entry — the week was never examined")
+        XCTAssertTrue(spy.posts.isEmpty, "and nothing announces")
+    }
+
+    // MARK: - The announcement (0080 swap: "your report is ready")
+
+    /// The wake that lands a report announces it, once, naming the study —
+    /// through the same provisional-notification rules as ever
+    /// (`ReviewAnnounceTests` pins those; this pins the wiring).
+    func testAProducedReportAnnouncesOnceWithTheStudyId() async throws {
+        let (study, pick, logged) = try seedDueStudy()
+        StubProtocol.respond(path: "/v1/study/generate", status: 200,
+                             body: happyAnswers(pick: pick, logged: logged))
+        let spy = AnnounceSpy()
+        // The frontmost guard is injectable precisely for this: the test
+        // host's applicationState is launch-timing luck, and an announce to
+        // a backgrounded phone is the scenario under test.
+        let wasActive = await MainActor.run { ReviewAnnounce.isAppActive }
+        await MainActor.run { ReviewAnnounce.isAppActive = { false } }
+        defer { Task { @MainActor in ReviewAnnounce.isAppActive = wasActive } }
+
+        await runWake(announcer: spy)
+
+        XCTAssertEqual(spy.posts.count, 1, "exactly one announcement")
+        XCTAssertEqual(spy.posts.first?.identifier,
+                       "report.\(study.id.uuidString.lowercased())")
+        XCTAssertEqual(spy.posts.first?.userInfo[ReviewAnnounce.studyKey],
+                       study.id.uuidString.lowercased())
+    }
+
+    /// A retry announces nothing: nil from the flow means no report landed,
+    /// and a push about our own failure is a push the reader cannot act on.
+    func testARetryAnnouncesNothing() async throws {
+        try seedDueStudy()
+        StubProtocol.respond(path: "/v1/study/generate", status: 503,
+                             body: #"{"error":"upstream_unavailable"}"#)
+        let spy = AnnounceSpy()
+
+        await runWake(announcer: spy)
+
+        XCTAssertTrue(spy.posts.isEmpty)
     }
 
     // MARK: - Failure edges
@@ -322,6 +413,8 @@ final class StudyWakeTests: XCTestCase {
         XCTAssertEqual(try reload(study).stateKind, .closingDue,
                        "the window closed, the report is still owed")
         XCTAssertNil(studyReports.report(for: study.id))
+        XCTAssertNil(proposals.proposals(for: study.id),
+                     "a transport fault persists NOTHING — the next wake re-asks")
         struct SentReceipt: Decodable { let outcome: String }
         XCTAssertFalse(StubProtocol.bodies(for: "/v1/receipt")
             .compactMap { try? JSONDecoder().decode(SentReceipt.self, from: $0) }
@@ -337,7 +430,8 @@ final class StudyWakeTests: XCTestCase {
     }
 
     /// A refused or exhausted credit is permanent — the report renders NOW,
-    /// without AI sections, instead of holding the week hostage.
+    /// without AI sections, instead of holding the week hostage. One wake:
+    /// phase A latches the refusal, phase B finalizes in the same pass.
     func testARefusedCreditRendersWithoutAISections() async throws {
         let (study, _, logged) = try seedDueStudy()
         StubProtocol.respond(path: "/v1/study/generate", status: 403,
@@ -349,6 +443,9 @@ final class StudyWakeTests: XCTestCase {
         XCTAssertEqual(stored.report.sections.first { $0.key == .quotes }?.hidden, true)
         XCTAssertEqual(try reload(study).stateKind, .reportReady)
         XCTAssertTrue(logged.allSatisfy { $0.clusterId == nil })
+        let latch = try XCTUnwrap(proposals.proposals(for: study.id))
+        XCTAssertNil(latch.piles)
+        XCTAssertNil(latch.quotes)
     }
 
     /// No credit at all — a test-seeded or demo-shaped study — makes no desk
@@ -363,17 +460,129 @@ final class StudyWakeTests: XCTestCase {
         XCTAssertEqual(try reload(study).stateKind, .reportReady)
     }
 
-    /// Day 7 crossed but the closing flow not done: the wake CLOSES the
-    /// window (state must move even before the sort) and stops — no call, no
-    /// report, until the survey exists.
-    func testNoClosingSurveyMeansCloseOutOnlyAndNoCall() async throws {
-        let (study, _, _) = try seedDueStudy(withClosing: false)
+    // MARK: - The two phases (Wave 3.5: the desk call lands BEFORE the closing UI)
+
+    /// Day 7 crossed, closing flow not done: the wake closes the window AND
+    /// runs phase A — ONE desk call, cluster ids merged into the rows, the
+    /// pile proposals + quote picks durable on disk — but no report and no
+    /// receipt until the survey exists. A second wake finds the proposals and
+    /// makes no second call.
+    func testPhaseAAtClosingDuePersistsProposalsWithOneDeskCall() async throws {
+        let (study, pick, logged) = try seedDueStudy(withClosing: false)
+        StubProtocol.respond(path: "/v1/study/generate", status: 200,
+                             body: happyAnswers(pick: pick, logged: logged,
+                                                withPiles: true))
 
         await runWake()
 
+        XCTAssertEqual(try reload(study).stateKind, .closingDue,
+                       "the window closed; the report waits for the closing")
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1)
+        XCTAssertNil(studyReports.report(for: study.id),
+                     "no report before the closing flow completes")
+
+        // The proposals are DURABLE — a fresh store over the same directory
+        // (the force-quit read) hands the closing UI its piles and quotes.
+        let reread = StudyProposalsStore(directory: proposalsDir)
+        let stored = try XCTUnwrap(reread.proposals(for: study.id))
+        XCTAssertEqual(stored.piles?.map(\.name), ["waiting for the build"])
+        XCTAssertEqual(stored.quotes?.top, [pick.id])
+
+        // Cluster assignments merged at classification time (0080 finding 2).
+        XCTAssertEqual(logged[0].clusterId, "gap")
+        XCTAssertEqual(logged[3].clusterId, "gap")
+
+        // Nothing claims to have been produced yet.
+        struct SentReceipt: Decodable { let outcome: String }
+        XCTAssertFalse(StubProtocol.bodies(for: "/v1/receipt")
+            .compactMap { try? JSONDecoder().decode(SentReceipt.self, from: $0) }
+            .contains { $0.outcome == "produced" })
+
+        // Idempotent: proposals on disk → no second desk call.
+        await runWake(now: "2026-08-24 14:00")
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1,
+                       "a second wake at closingDue re-asks nothing")
         XCTAssertEqual(try reload(study).stateKind, .closingDue)
-        XCTAssertTrue(StubProtocol.bodies(for: "/v1/study/generate").isEmpty)
-        XCTAssertNil(studyReports.report(for: study.id))
+    }
+
+    /// The full resequenced journey: phase A prepares, the closing UI (here:
+    /// WP6's writer directly) completes against the prepared piles, and the
+    /// finalize wake renders from the persisted proposals with NO further
+    /// desk call — same one-call end state as the single-pass flow.
+    func testAFinalizeWakeRendersFromPersistedProposalsWithoutACall() async throws {
+        let (study, pick, logged) = try seedDueStudy(withClosing: false)
+        StubProtocol.respond(path: "/v1/study/generate", status: 200,
+                             body: happyAnswers(pick: pick, logged: logged,
+                                                withPiles: true))
+
+        await runWake()                                     // phase A
+
+        // The user finishes the closing — sorting the prepared pile, picking
+        // the prepared quote (the two steps this fix exists to feed).
+        try StudyStore(context: ctx).markClosingComplete(
+            studyId: study.id,
+            outcome: ClosingOutcome(
+                sortOutcomes: ["pile-1": .less],
+                anomalyAnswers: nil,
+                intention: WeekInstance.Intention(text: "phone stays out of the bedroom",
+                                                  doorId: nil),
+                shareCardQuoteId: pick.id))
+
+        await runWake(now: "2026-08-24 18:00")              // phase B
+
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1,
+                       "finalize renders from the persisted proposals — no desk call")
+        let stored = try XCTUnwrap(studyReports.report(for: study.id))
+        XCTAssertEqual(stored.report.sections.map(\.key), SectionKey.canonicalOrder)
+        func section(_ key: SectionKey) -> StudyReport.Section? {
+            stored.report.sections.first { $0.key == key }
+        }
+        XCTAssertEqual(section(.quotes)?.hidden, false,
+                       "the prepared quotes rode into the report")
+        XCTAssertEqual(section(.shareCard)?.hidden, false,
+                       "the user's pick from the prepared top quotes")
+        XCTAssertEqual(try reload(study).stateKind, .reportReady)
+        XCTAssertNotNil(proposals.proposals(for: study.id),
+                        "the proposals file outlives the report (regeneration debugging)")
+        struct SentReceipt: Decodable { let week: String; let outcome: String }
+        XCTAssertTrue(StubProtocol.bodies(for: "/v1/receipt")
+            .compactMap { try? JSONDecoder().decode(SentReceipt.self, from: $0) }
+            .contains { $0.week == "2026-08-23" && $0.outcome == "produced" })
+    }
+
+    /// A permanently dead credit at phase A latches an EMPTY proposals record:
+    /// the dead credential is never presented twice, the closing proceeds
+    /// degraded (nothing to sort, nothing to pick), and the week still
+    /// finishes — reportReady, honest, without AI sections.
+    func testADeadCreditWeekClosesDegradedAndStillFinishes() async throws {
+        let (study, _, logged) = try seedDueStudy(withClosing: false)
+        StubProtocol.respond(path: "/v1/study/generate", status: 403,
+                             body: #"{"error":"unknown_credit"}"#)
+
+        await runWake()                                     // phase A: refused
+
+        let latch = try XCTUnwrap(proposals.proposals(for: study.id),
+                                  "a refusal latches an empty record")
+        XCTAssertNil(latch.piles)
+        XCTAssertNil(latch.quotes)
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1)
+
+        await runWake(now: "2026-08-24 14:00")
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1,
+                       "the dead credential is never presented twice")
+
+        // The closing completes with nothing sorted and nothing picked —
+        // exactly what the degraded UI produces when the stages self-skip.
+        try StudyStore(context: ctx).markClosingComplete(
+            studyId: study.id, outcome: ClosingOutcome())
+
+        await runWake(now: "2026-08-24 18:00")              // phase B, degraded
+
+        XCTAssertEqual(StubProtocol.bodies(for: "/v1/study/generate").count, 1)
+        let stored = try XCTUnwrap(studyReports.report(for: study.id))
+        XCTAssertEqual(stored.report.sections.first { $0.key == .quotes }?.hidden, true)
+        XCTAssertEqual(try reload(study).stateKind, .reportReady)
+        XCTAssertTrue(logged.allSatisfy { $0.clusterId == nil })
     }
 
     // MARK: - The demo study (gate D4)
@@ -409,4 +618,39 @@ final class StudyWakeTests: XCTestCase {
             predicate: #Predicate { $0.id == demoId })).count, 0,
             "a demo must never shadow a paid week")
     }
+}
+
+// MARK: - Notification doubles
+
+/// Records what would have been posted, always authorized — so the wake's
+/// announce-wiring assertions are about the WAKE, while the authorization
+/// rules stay `ReviewAnnounceTests`' subject.
+private final class AnnounceSpy: NotificationScheduling, @unchecked Sendable {
+    struct Post {
+        let identifier: String
+        let title: String
+        let body: String
+        let userInfo: [String: String]
+    }
+
+    private(set) var posts: [Post] = []
+
+    func authorizationStatus() async -> UNAuthorizationStatus { .authorized }
+    func requestProvisional() async -> Bool { true }
+
+    func post(identifier: String, title: String, body: String,
+              userInfo: [String: String]) async {
+        posts.append(Post(identifier: identifier, title: title,
+                          body: body, userInfo: userInfo))
+    }
+}
+
+/// The default center for wake runs that are not about announcing: `announce`
+/// is off for them, and this exists so no test ever touches the real
+/// `UNUserNotificationCenter`.
+private struct SilentCenter: NotificationScheduling {
+    func authorizationStatus() async -> UNAuthorizationStatus { .denied }
+    func requestProvisional() async -> Bool { false }
+    func post(identifier: String, title: String, body: String,
+              userInfo: [String: String]) async {}
 }

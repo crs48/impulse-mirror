@@ -105,22 +105,22 @@ final class JournalScopeTests: XCTestCase {
                        "newest first, same as the unscoped list always was")
     }
 
-    /// The journal and the mirror's quote card must agree on what counts as an
-    /// entry, on both branches of the descriptor.
+    /// Every reader of reflections must agree on what counts as an entry, on
+    /// both branches of the descriptor.
     ///
-    /// Asserted against `MirrorView`'s actual rule rather than described in a
-    /// comment: the card filters `!($0.reflection ?? "").isEmpty`, so if the
-    /// descriptor ever diverges, one screen offers a door to entries the other
-    /// says do not exist. Whitespace-only is included by both, deliberately —
-    /// the user typed something, even if it was a space.
+    /// Asserted against the shared not-nil-not-empty rule rather than
+    /// described in a comment: if the descriptor ever diverges from
+    /// `!($0.reflection ?? "").isEmpty`, one surface offers a door to entries
+    /// another says do not exist. Whitespace-only is included by both,
+    /// deliberately — the user typed something, even if it was a space.
     @MainActor
-    func testEntryRuleAgreesWithTheMirrorsQuoteCard() throws {
+    func testEntryRuleAgreesWithTheSharedFilter() throws {
         let ctx = makeContext()
         let (instagram, _) = seed(ctx)
         ctx.insert(Reach(target: instagram, at: Date(), intercepted: true, reflection: ""))
         ctx.insert(Reach(target: instagram, at: Date(), intercepted: true, reflection: "   "))
 
-        // MirrorView.recentWords' rule, applied to every reach in the store.
+        // The shared rule, applied to every reach in the store.
         let allReaches = try ctx.fetch(FetchDescriptor<Reach>())
         let mirrorRule = Set(allReaches
             .filter { !($0.reflection ?? "").isEmpty && $0.target?.id == instagram.id }
