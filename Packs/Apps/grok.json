@@ -1,0 +1,21 @@
+{
+  "kind": "overlay",
+  "id": "grok",
+  "family": "llm",
+  "noun": {
+    "app": "Grok",
+    "open": "open",
+    "session": "chat",
+    "feed": "chats"
+  },
+  "picker_subtitle": "work, or what looks like work",
+  "baseline_swaps": [
+    {
+      "replaces": "reach_for",
+      "question": {
+        "id": "reach_for",
+        "text": "What sends you to Grok: a real question, settling an argument, or seeing what it'll say?"
+      }
+    }
+  ]
+}
