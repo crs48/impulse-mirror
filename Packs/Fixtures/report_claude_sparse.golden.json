@@ -1,0 +1,209 @@
+{
+  "meta" : {
+    "app_name" : "Claude",
+    "date_range" : "Aug 17-23",
+    "hidden_note" : "9 sections not shown. Nothing to report.",
+    "pack_id" : "claude",
+    "week_index" : 1
+  },
+  "schema" : 1,
+  "sections" : [
+    {
+      "blocks" : [
+        {
+          "kind" : "stat",
+          "slots" : {
+            "app" : "Claude",
+            "logged_total" : "18",
+            "reaches_total" : "26"
+          },
+          "template_id" : "header.summary",
+          "text" : "You reached for Claude 26 times. You paused to say why 18 times."
+        },
+        {
+          "kind" : "chrome",
+          "template_id" : "header.frame",
+          "text" : "Nothing in here is a verdict. It's a mirror."
+        }
+      ],
+      "hidden" : false,
+      "key" : "header"
+    },
+    {
+      "hidden" : true,
+      "key" : "sort_summary"
+    },
+    {
+      "blocks" : [
+        {
+          "kind" : "stat",
+          "slots" : {
+            "daily_avg" : "4",
+            "outlier_count" : "5",
+            "outlier_weekday" : "Monday"
+          },
+          "template_id" : "counts.callout",
+          "text" : "About 4 a day, except Monday, which had 5."
+        }
+      ],
+      "data" : {
+        "by_day" : [
+          5,
+          3,
+          4,
+          4,
+          4,
+          3,
+          3
+        ]
+      },
+      "hidden" : false,
+      "key" : "counts"
+    },
+    {
+      "hidden" : true,
+      "key" : "rhythm"
+    },
+    {
+      "blocks" : [
+        {
+          "kind" : "stat",
+          "slots" : {
+            "logged_total" : "18",
+            "thread_count" : "6"
+          },
+          "template_id" : "reasons.headline",
+          "text" : "18 reasons, 6 threads."
+        },
+        {
+          "kind" : "chrome",
+          "template_id" : "reasons.provenance",
+          "text" : "Clustered from your own words. Names borrowed from your entries."
+        },
+        {
+          "kind" : "stat",
+          "slots" : {
+            "skip_count" : "8"
+          },
+          "template_id" : "reasons.skips",
+          "text" : "8 more reaches went unrecorded. You skipped straight through."
+        }
+      ],
+      "data" : {
+        "threads" : [
+          {
+            "cluster_id" : "unblock",
+            "count" : 7,
+            "label" : "Unblocking work"
+          },
+          {
+            "cluster_id" : "stall",
+            "count" : 4,
+            "label" : "Stalling"
+          },
+          {
+            "cluster_id" : "think",
+            "count" : 3,
+            "label" : "Thinking out loud"
+          },
+          {
+            "cluster_id" : "company",
+            "count" : 2,
+            "label" : "Company"
+          },
+          {
+            "cluster_id" : "gap",
+            "count" : 1,
+            "label" : "Filling a gap \/ a wait"
+          },
+          {
+            "cluster_id" : "blank",
+            "count" : 1,
+            "label" : "No reason \/ autopilot"
+          }
+        ]
+      },
+      "hidden" : false,
+      "key" : "reasons"
+    },
+    {
+      "hidden" : true,
+      "key" : "quotes"
+    },
+    {
+      "blocks" : [
+        {
+          "kind" : "stat",
+          "slots" : {
+            "baseline_quote" : "whether the stalling is actually work",
+            "top_cluster_label" : "Unblocking work"
+          },
+          "template_id" : "answers_echo.tension",
+          "text" : "On day 0 you said \"whether the stalling is actually work\". This week the log leaned Unblocking work."
+        }
+      ],
+      "hidden" : false,
+      "key" : "answers_echo"
+    },
+    {
+      "hidden" : true,
+      "key" : "anomalies"
+    },
+    {
+      "hidden" : true,
+      "key" : "doors"
+    },
+    {
+      "hidden" : true,
+      "key" : "share_card"
+    },
+    {
+      "blocks" : [
+        {
+          "kind" : "chrome",
+          "slots" : {
+            "app" : "Claude"
+          },
+          "template_id" : "intention.prompt",
+          "text" : "One thing you want next week with Claude to look like."
+        },
+        {
+          "kind" : "stat",
+          "slots" : {
+            "intention_quote" : "start the draft before asking for one"
+          },
+          "template_id" : "intention.echo",
+          "text" : "\"start the draft before asking for one\""
+        }
+      ],
+      "hidden" : false,
+      "key" : "intention"
+    },
+    {
+      "hidden" : true,
+      "key" : "full_record"
+    },
+    {
+      "blocks" : [
+        {
+          "kind" : "stat",
+          "slots" : {
+            "date_range" : "Aug 17-23"
+          },
+          "template_id" : "footer.provenance",
+          "text" : "Generated from your reflections, Aug 17-23. Yours to keep, share, or delete."
+        }
+      ],
+      "hidden" : false,
+      "key" : "footer"
+    },
+    {
+      "hidden" : true,
+      "key" : "delta"
+    },
+    {
+      "hidden" : true,
+      "key" : "archive"
+    }
+  ]
+}
