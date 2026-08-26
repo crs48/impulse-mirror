@@ -273,17 +273,7 @@ final class ReportViewTests: XCTestCase {
         }
     }
 
-    /// The card deck's renderer still honours its old contract (alive until
-    /// the Wave 3 swap): same geometry, through the new shared machinery.
-    func testWrappedShareCardRendererContractUnchanged() throws {
-        let digest = try DigestFixtures.load("freeform-week")
-        let deck = CardDeck.template(for: digest)
-        let entry = try XCTUnwrap(deck.manifest.first)
-        let copy = try XCTUnwrap(deck.copy(for: entry))
-        let card = ResolvedCard(entry: entry, copy: copy,
-                                archetype: deck.archetype, digest: digest)
-        let cg = try XCTUnwrap(ShareCardRenderer.renderCG(card))
-        XCTAssertEqual(cg.width, 1080)
-        XCTAssertEqual(cg.height, 1920)
-    }
+    // The wrapped card's 1080x1920 contract test left with its renderer
+    // (0080 swap deleted `ShareCardRenderer` and the card faces); the report
+    // share's own geometry is pinned above.
 }

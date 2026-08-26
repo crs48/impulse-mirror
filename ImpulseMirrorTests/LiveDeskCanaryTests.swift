@@ -60,11 +60,11 @@ final class LiveDeskCanaryTests: XCTestCase {
         let verdict = ReviewLint.check(review, against: digest)
         XCTAssertTrue(verdict.passed, "lint: \(verdict)")
 
-        // 5 — the deck is complete. Since 0056 an unfilled deck is a failed
-        // generation, so this is the difference between a working model and one
-        // that answers with prose and no card copy (0053's `deckMode` bug).
-        XCTAssertNotNil(CardDeck.build(digest: digest, review: review),
-                        "the model returned an incomplete deck")
+        // (5 retired with the deck, 0080 swap: a complete card manifest is no
+        // longer anything the app renders. The canary still watches the desk,
+        // the key lifecycle, the model, and the lint — WP10 owns re-pointing
+        // it at the study desk call, which is the request production actually
+        // makes now.)
 
         // 6 — and it is not the template wearing a model's name. This is the
         // only remaining job of `TemplateWriter` in the shipping codebase, and

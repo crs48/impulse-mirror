@@ -10,18 +10,18 @@ struct WeeklyReview: Codable, Equatable {
     var steady: [String]       // up to 3 that held
     var noticing: String       // one sentence, the clearest thread in the week
 
-    // 0045 — the wrapped-deck slots, additive so stored reviews and lab
-    // comparisons stay stable across prompt versions. Absent outside deck mode.
-    /// Copy for the cards the manifest asked for, one slot per card. Joined
-    /// to the manifest (and template-filled where missing) by CardDeck.build.
+    // 0045 — the wrapped-deck slots. The deck itself is retired (0080 swap):
+    // nothing joins these to a manifest or renders them any more. They stay
+    // on the wire shape because the bench's drift ratchet pins the decoded
+    // review golden with card slots populated (`decoded-review.json`, see
+    // CardWireTypes.swift) — WP10 owns retiring the bench's deck mode.
+    /// Copy slots for the document's Cards block, one per card kind.
     var cards: [CardCopy]?
     /// The model's pick from the closed Archetype list, as a raw string on
-    /// the wire; anything outside the enum falls back to the deterministic pick.
+    /// the wire.
     var archetype: String?
 
-    /// The five prose fields, joined for linting and word counts. Card copy is
-    /// linted per slot (ReviewLint.checkDeck), not through this blob — the
-    /// 230-word prose cap would misfire on a full deck.
+    /// The four prose fields, joined for linting and word counts.
     var allText: String {
         ([headline] + changed + steady + [noticing])
             .filter { !$0.isEmpty }
