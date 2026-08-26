@@ -5,7 +5,7 @@ import SwiftData
 ///
 /// Before this file the four-line ritual — renew the key, generate if a close
 /// is owed, flush the receipt outbox, re-arm the background task — was
-/// copy-pasted at three sites (two in `TargetsListView`, one in
+/// copy-pasted at three sites (two in the old multi-mirror home, one in
 /// `BackgroundReviewTask.run`), which is exactly the shape that lets a gate
 /// get added to two of them. Every wake source calls through here now, so
 /// "locked devices do not run the pipeline" is one `guard`, not three.

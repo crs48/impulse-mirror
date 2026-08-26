@@ -22,7 +22,6 @@ struct DiagnosticsView: View {
     @State private var showResearchDetail = false
     #endif
     @State private var diagnosticsFile: DiagnosticsFile?
-    @State private var retried = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -39,28 +38,19 @@ struct DiagnosticsView: View {
                     .font(.footnote)
             }
 
-            // 0051 — the answer to "where's my weekly review?", in words, before
-            // any of the technical rows. This is the question users actually ask.
-            // 0075 — but only where the feature exists: on a locked device the
-            // non-subscriber copy would be the app's one mention of a
-            // subscription it refuses to show, so the section goes with it.
+            // 0051's question, re-aimed by 0083 WP9: "where's my report?" in
+            // words, before any of the technical rows. 0075 — but only where
+            // the feature exists: on a locked device this would be the app's
+            // one mention of a paid surface it refuses to show, so the
+            // section goes with it. (There is no retry button here: a study
+            // report is never abandoned — every wake retries until it lands,
+            // the StudyReviewFlow posture.)
             if ProBeta.shared.isActive {
                 Section {
-                    Text(WeeklyReviewStatus.describe())
+                    Text(StudyReportStatus.describe())
                         .font(.footnote)
-                    // 0056 — with no template floor, a failed week is genuinely
-                    // absent, so the user needs a way to act once the outage is
-                    // over. Re-opens the week and clears its backoff; the next
-                    // wake does the work.
-                    if let week = WeeklyReviewStatus.failedWeek() {
-                        Button(retried ? "Will try again shortly" : "Try again") {
-                            WeeklyReviewCoordinator.retry(week)
-                            retried = true
-                        }
-                        .disabled(retried)
-                    }
                 } header: {
-                    Text("Last weekly review")
+                    Text("Last study report")
                 }
             }
 

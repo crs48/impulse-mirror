@@ -5,15 +5,17 @@ import SwiftData
 /// opening an app. Each one lives on its `Reach`, so this is just the reaches that
 /// carry text. Behind the flat app lock when it is on (0054).
 ///
-/// Scoped to one app (0066): the mirror is the only door, and a mirror shows its
-/// own entries. `target == nil` keeps the every-app list, which nothing in a
-/// shipping build asks for any more.
+/// Scoped to one app (0066, study-scoped by WP9): the study is the door now —
+/// the dashboard's "Your words this week" and an archived study's context
+/// menu both push this list for the study's target. `target == nil` keeps
+/// the every-app list, which nothing in a shipping build asks for any more.
 ///
-/// Uses a manual `FetchDescriptor` (not `@Query`): this screen is pushed from the
-/// mirror, which already holds a live `@Query` on `Reach`, and two `@Query` observers
-/// on the same model type across a parent/child push hangs on navigation (0037). A
-/// one-shot fetch on appear (re-fetched after a delete) avoids it — which is also
-/// why scoping is a predicate change and not a new observer.
+/// Uses a manual `FetchDescriptor` (not `@Query`): this screen is pushed from
+/// the home, which reads `Reach` by hand for the same reason — two `@Query`
+/// observers on the same model type across a parent/child push hang on
+/// navigation (0037). A one-shot fetch on appear (re-fetched after a delete)
+/// avoids it — which is also why scoping is a predicate change and not a new
+/// observer.
 struct JournalsListView: View {
     var target: Target?
 
@@ -54,7 +56,9 @@ struct JournalsListView: View {
             }
             .buttonStyle(.borderedProminent)
         }
-        // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
+        // No auto-auth on appear (0054 review, pass 2): a .task here fires at
+        // the wrong moments — under a sheet the instant the lock is armed,
+        // and during a backgrounding re-lock. One explicit tap is honest.
     }
 
     private var list: some View {
@@ -86,10 +90,10 @@ struct JournalsListView: View {
     /// walking an optional relationship is exactly the shape that has translated
     /// badly before, and a reach with no `target` (an old web one) has to fall out
     /// of the scoped list rather than throw.
-    /// Empty strings are excluded as well as nil, so this agrees with
-    /// `MirrorView.recentWords` (which filters on `!isEmpty`). Otherwise a reach
-    /// holding `""` would be an entry here and not a quote there, and an app
-    /// whose only entries were empty would show a journal with nothing in it.
+    /// Empty strings are excluded as well as nil (the rule every reader of
+    /// reflections shares — `GuidedReflection`'s nil-not-empty note): a reach
+    /// holding `""` must not surface as an entry, and an app whose only
+    /// entries were empty must not show a journal with nothing in it.
     static func entriesDescriptor(target: Target?) -> FetchDescriptor<Reach> {
         let sort = [SortDescriptor(\Reach.at, order: .reverse)]
         guard let targetId = target?.id else {

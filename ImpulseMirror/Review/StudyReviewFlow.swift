@@ -170,6 +170,20 @@ enum StudyReviewFlow {
 
     // MARK: - Assembly (store rows → WeekInstance)
 
+    /// The live week as the renderer/closing layers may know it — the one
+    /// assembly path, shared between the wake above and the closing flow's
+    /// host (0083 WP9: the home builds a `ClosingContext` from this at
+    /// `closingDue`, BEFORE any `ClosingSurvey` exists, which is why
+    /// `closing` is optional here).
+    static func assembleWeek(for study: Study, ctx: ModelContext,
+                             packs: StudyPackLibrary?) -> WeekInstance {
+        let appName = study.target?.displayName ?? "this app"
+        let pack = try? packs?.resolvePack(id: study.packId, appName: appName)
+        return assemble(study: study, pack: pack, appName: appName,
+                        rows: reaches(for: study, ctx: ctx),
+                        closing: study.closingSurvey)
+    }
+
     /// The study's reaches, window-bounded and study-countable. The counting
     /// boundary is `MirrorStats.reaches`'s, verbatim: every row counts except
     /// a `manual`-surface one (journaling is never a reach).
@@ -194,7 +208,7 @@ enum StudyReviewFlow {
                                  pack: StudyPack?,
                                  appName: String,
                                  rows: [Reach],
-                                 closing: ClosingSurvey,
+                                 closing: ClosingSurvey?,
                                  calendar: Calendar = .current) -> WeekInstance {
         let startsOn = study.startsAt.map { dayString($0, calendar: calendar) }
             ?? dayString(study.createdAt, calendar: calendar)
@@ -240,13 +254,15 @@ enum StudyReviewFlow {
                 : WeekInstance.Clusters(assignments: assignments),
             piles: nil,
             quotes: nil,
-            sort: closing.sortOutcomes.map { WeekInstance.Sort(outcomes: $0) },
-            closing: WeekInstance.Closing(
-                anomalyAnswers: closing.anomalyAnswers,
-                intention: closing.intention.map {
-                    WeekInstance.Intention(text: $0, doorId: closing.intentionDoor)
-                },
-                shareCardQuoteId: closing.shareCardQuoteId))
+            sort: closing?.sortOutcomes.map { WeekInstance.Sort(outcomes: $0) },
+            closing: closing.map { survey in
+                WeekInstance.Closing(
+                    anomalyAnswers: survey.anomalyAnswers,
+                    intention: survey.intention.map {
+                        WeekInstance.Intention(text: $0, doorId: survey.intentionDoor)
+                    },
+                    shareCardQuoteId: survey.shareCardQuoteId)
+            })
     }
 
     /// The section questions this week can honestly ask (0080 finding 3):

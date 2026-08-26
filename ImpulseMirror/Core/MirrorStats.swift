@@ -1,9 +1,12 @@
 import Foundation
 import SwiftData
 
-/// The mirror's aggregation layer (0005, recast 0045) — **pure functions over
-/// already-fetched reaches**, so the view renders them and the tests exercise the
-/// very same code.
+/// The reach-counting layer (0005, recast 0045; moved to Core/ when the
+/// multi-mirror home went, 0083 WP9) — **pure functions over already-fetched
+/// reaches**, so the views render them and the tests exercise the very same
+/// code. The name predates the study pivot; what it holds is the counting
+/// rule and its aggregations, read today by the study dashboard, the weekly
+/// digest, the reflection surfaces, and the (parked) research payload.
 enum MirrorStats {
 
     /// **The one counting boundary.** Every `Reach` row is a reach — except a `manual`

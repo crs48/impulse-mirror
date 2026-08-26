@@ -38,8 +38,8 @@ struct AppSetupView: View {
     }
 }
 
-/// The shared confirm-drawer wiring (0076's `RemoveMirrorSheet`, hosted the
-/// same way `MirrorView` hosts it), so every removal surface asks first.
+/// The shared confirm-drawer wiring (0076's `RemoveMirrorSheet`), so every
+/// removal surface asks first.
 private struct RemovalConfirm: ViewModifier {
     let app: String
     let targetId: UUID
@@ -62,8 +62,9 @@ private struct RemovalConfirm: ViewModifier {
         }
     }
 
-    /// Same rule as `MirrorView.hasHistory`: every reach, so an app whose
-    /// only content is journal reflections still hears "history is kept".
+    /// Every reach, not the counted subset: an app whose only content is
+    /// journal reflections still hears "history is kept" (the manual-surface
+    /// counting rule is for statistics, not for what removal preserves).
     private var hasHistory: Bool {
         let id = targetId
         var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.target?.id == id })

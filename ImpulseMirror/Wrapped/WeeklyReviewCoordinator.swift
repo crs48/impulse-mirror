@@ -481,7 +481,7 @@ enum WeeklyReviewCoordinator {
     /// alone are not enough: `generateIfDue` suspends at `writer.write`, and a
     /// second caller arriving during that suspension sees an unsaved, unlatched
     /// week and generates it again — observed with the app's `.task` and
-    /// `TargetsListView`'s racing on launch. Harmless with the offline template,
+    /// the old home's racing on launch. Harmless with the offline template,
     /// but a second paid model call and a second banner once the AI writer
     /// ships. Every access is `@MainActor`, so insert-then-await is atomic
     /// against other callers.
