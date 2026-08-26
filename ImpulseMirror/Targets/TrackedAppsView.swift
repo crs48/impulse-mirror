@@ -31,6 +31,17 @@ struct TrackedAppsView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
+    @State private var manageTarget: Target?
+    // 0078 review — the arrival problem: an intent-driven reflection presents
+    // at the ROOT, and a root cover cannot present while this view's own
+    // cover or sheet occupies the chain (the step-7 test creates exactly that
+    // state). When a reflection begins, this view stands down.
+    @State private var reflectionRouter = ReflectionRouter.shared
+    /// Whether the setup cover offers the remove row: true only for a mirror
+    /// that already existed before the tap. A mirror being *created* has
+    /// nothing to remove yet, and the row read as an exit from a task barely
+    /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
+    @State private var setupShowsUntrack = false
 
     @State private var query = ""
 
@@ -129,23 +140,50 @@ struct TrackedAppsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .sheet(item: $setupTarget) { target in
+            // A full-screen cover, not a sheet (0078 device feedback,
+            // 2026-08-24): the accordion is a screen the user flips open and
+            // returns to while building the automation, and doing that inside
+            // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
+            // inside a drawer. Full screen is also what onboarding shows, so
+            // the one setup surface now *presents* the same everywhere too.
+            .onChange(of: reflectionRouter.pending) { _, pending in
+                if pending != nil {
+                    setupTarget = nil
+                    manageTarget = nil
+                }
+            }
+            .compatFullScreenCover(item: $setupTarget) { target in
                 NavigationStack {
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
-                                 onUntrack: {
-                                     target.isTracked = false
-                                     target.endObserving()
-                                     Target.pruneResidue(for: target.id)
-                                     ctx.saveRecordingFailure()
+                                 onUntrack: setupShowsUntrack ? {
+                                     untrackFromSetup(target)
                                      setupTarget = nil
-                                 })
+                                 } : nil)
                         .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
                         }
                 }
+            }
+            // A working mirror gets the short manage sheet instead: one fact,
+            // one act, no instructions. Medium detent — it is a glance, and
+            // the catalog staying visible behind it says "nothing left to do".
+            .sheet(item: $manageTarget) { target in
+                NavigationStack {
+                    MirrorManageView(target: target,
+                                     onUntrack: {
+                                         untrackFromSetup(target)
+                                         manageTarget = nil
+                                     })
+                        .navigationTitle(target.displayName)
+                        .inlineNavigationTitle()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { manageTarget = nil } }
+                        }
+                }
+                .compatDetents([.medium])
             }
         }
     }
@@ -292,12 +330,34 @@ struct TrackedAppsView: View {
         // `track`, and — since `track` dedupes by scheme — got a second
         // "Reddit" inserted beside it while the user's own stayed untracked.
         if let t = row.target {
+            // Read before retrack flips it: an untracked row being revived is
+            // a mirror being created, not one being managed.
+            let existed = t.isTracked
             MirrorCreation.retrack(t, in: ctx)
-            setupTarget = t
+            // Decided at tap time, not render time: a mirror whose automation
+            // has fired opens the manage sheet, everything else the setup
+            // cover (0078 device feedback — reopening the instructions on a
+            // working mirror read as "something is unfinished").
+            if !AutomationVerification.setupPending(targetId: t.id) {
+                manageTarget = t
+            } else {
+                setupShowsUntrack = existed
+                setupTarget = t
+            }
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
+        setupShowsUntrack = false
         setupTarget = MirrorCreation.track(entry, in: ctx)
+    }
+
+    /// The one account of what untracking from either setup surface does —
+    /// the cover and the manage sheet must not drift apart here.
+    private func untrackFromSetup(_ target: Target) {
+        target.isTracked = false
+        target.endObserving()
+        Target.pruneResidue(for: target.id)
+        ctx.saveRecordingFailure()
     }
 
     /// Soft untrack — keeps the row + history, drops the app from the picker (and from

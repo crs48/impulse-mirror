@@ -13,6 +13,14 @@ final class ReflectionRouter {
     var pending: PendingReflection?
 
     /// Per-app: the action knew its app.
+    ///
+    /// Always an ordinary, animated presentation. A first fix for the
+    /// arrival flash (below) disabled the presentation animation here, and
+    /// the cover stopped appearing at all: the intent's escalation sets
+    /// `pending` while the scene is still activating, and an un-animated
+    /// presentation from a view not yet in the window hierarchy is refused
+    /// where an animated one is queued and survives. The flash is handled by
+    /// `shieldsArrival` instead.
     func begin(targetId: UUID, startedAt: Date = Date(), surface: String = Surface.appIntent.rawValue) {
         pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
@@ -30,6 +38,19 @@ final class ReflectionRouter {
                   startedAt: Date = Date(), surface: String = Surface.safariExt.rawValue) {
         pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
                                     startedAt: startedAt, surface: surface)
+    }
+
+    /// Whether the root should hold plain paper over its content while this
+    /// reflection presents (0078, Ananta): an arrival caused from OUTSIDE the
+    /// app — the intent's escalation, a deep link, the Safari hand-off — used
+    /// to slide up over live UI, flashing whatever stood beneath (during a
+    /// connect test, the very report the reach had just created). The shield
+    /// appears with the state change, instantly, so the slide reveals quiet
+    /// surface instead. A reflection the user starts by hand keeps its view
+    /// of the screen that launched it: that slide answers a tap.
+    var shieldsArrival: Bool {
+        guard let pending else { return false }
+        return pending.surface != Surface.manual.rawValue
     }
 
     func clear() { pending = nil }

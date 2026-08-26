@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// Every token is a light/dark pair (0060 phase 5). Views name semantics, so
 /// the whole night palette lives in this file and nothing outside it knows
-/// which appearance is showing. No view outside this file, WrappedPalette, and
-/// OnboardingArt may name a colour literal.
+/// which appearance is showing. No view outside this file, WrappedPalette,
+/// OnboardingArt, and ShortcutStepArt may name a colour literal.
 ///
 /// The night palette's principles (from design, 2026-07-31): every dark value
 /// keeps the warm cast, never a pure black, white, or grey, and shadows
