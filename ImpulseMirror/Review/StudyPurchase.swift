@@ -136,7 +136,14 @@ enum StudyPurchase {
             return try await settle(
                 jws: verification.jwsRepresentation,
                 provision: { try await provision(jws: $0, session: session) },
-                recordProvisioned: { _ in history.recordProvisionedStudy() },
+                // The vault write is what "the device remembers the study
+                // exists" means concretely (WP5): the credit — the credential
+                // the generate call presents at report time — lands in the
+                // Keychain BEFORE the transaction finishes.
+                recordProvisioned: { credit in
+                    StudyCreditVault.store(credit)
+                    history.recordProvisionedStudy()
+                },
                 finish: { await txn.finish() })
         case .userCancelled, .pending:
             return nil
@@ -152,8 +159,11 @@ enum StudyPurchase {
     /// surfacing.
     ///
     /// `Entitlement.startListening()` deliberately skips study products so
-    /// this is the ONLY code that finishes them. Call-site wiring (launch) is
-    /// WP5's, alongside the lifecycle that consumes the credit.
+    /// this is the ONLY code that finishes them. Wired at launch by
+    /// `ImpulseMirrorApp`'s bootstrap task (WP5), behind the ProBeta gate —
+    /// which is load-bearing for the test host exactly as the wake's gate is:
+    /// a locked host never settles a test suite's transactions against the
+    /// production desk.
     @MainActor
     static func resumeUnfinished(history: StudyPurchaseHistory,
                                  session: URLSession = .shared) async {
@@ -163,7 +173,10 @@ enum StudyPurchase {
             _ = try? await settle(
                 jws: result.jwsRepresentation,
                 provision: { try await provision(jws: $0, session: session) },
-                recordProvisioned: { _ in history.recordProvisionedStudy() },
+                recordProvisioned: { credit in
+                    StudyCreditVault.store(credit)
+                    history.recordProvisionedStudy()
+                },
                 finish: { await txn.finish() })
         }
     }
@@ -199,45 +212,15 @@ enum StudyTier: String, Codable, Equatable, Sendable {
 /// What tier selection needs to know: has a study EVER been provisioned on
 /// this device (any state past Purchased)?
 ///
-/// A protocol so WP2's `StudyStore` can be the answer the moment it exists —
-/// a `Study` row in the store is the durable, someday-syncable record (0065),
-/// and WP5 swaps it in. Until then `PersistedStudyCount` below stands in.
+/// `StudyStore` is the shipping answer since WP5 (the Wave 1 retro's swap): a
+/// `Study` row is the durable, someday-syncable record (0065), with the
+/// vaulted credit covering the settle-to-`start` crash window. WP4's
+/// `PersistedStudyCount` UserDefaults stand-in is gone — the latch it was a
+/// deliberate temporary exception for is now store-backed, as promised.
 @MainActor
 protocol StudyPurchaseHistory {
     var hasEverProvisionedStudy: Bool { get }
     /// Called by the settle sequence after the desk provisions, before the
     /// transaction finishes.
     func recordProvisionedStudy()
-}
-
-/// The stand-in history (WP4): a persisted count in UserDefaults.
-///
-/// **A deliberate, temporary exception to 0065's no-new-latches rule**, made
-/// with eyes open: "has this device provisioned a study" is exactly the kind
-/// of state that must someday live in the store, and WP5 replaces this with
-/// `StudyStore` (whose `Study` rows are the real record). Two things make the
-/// interim acceptable: the count is recoverable — the desk re-issues the same
-/// credit for a re-presented transaction, and StoreKit's transaction history
-/// re-surfaces the purchase — and the worst a lost count costs is showing the
-/// $14.99 first-tier card to a device that deserved $9.99, never the reverse
-/// overcharge going unnoticed (the desk ledger records what was actually
-/// paid).
-@MainActor
-final class PersistedStudyCount: StudyPurchaseHistory {
-    static let storageKey = "study.provisionedCount"
-
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    var hasEverProvisionedStudy: Bool {
-        defaults.integer(forKey: Self.storageKey) > 0
-    }
-
-    func recordProvisionedStudy() {
-        defaults.set(defaults.integer(forKey: Self.storageKey) + 1,
-                     forKey: Self.storageKey)
-    }
 }
