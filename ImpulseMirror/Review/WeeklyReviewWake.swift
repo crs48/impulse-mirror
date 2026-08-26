@@ -52,6 +52,7 @@ enum WeeklyReviewWake {
                     announce: Bool = true,
                     announcer: NotificationScheduling = SystemNotificationCenter(),
                     studyReports: StudyReportStore? = nil,
+                    studyProposals: StudyProposalsStore? = nil,
                     packs: StudyPackLibrary? = StudyPackLibrary.bundled,
                     studyCredit: ((Study) -> String?)? = nil) async -> StoredStudyReport? {
         guard gate.isActive else {
@@ -60,8 +61,16 @@ enum WeeklyReviewWake {
             BackgroundReviewTask.arm(now: now, at: nextStudyWake(ctx: ctx, now: now))
             return nil
         }
+        // 0083 WP5, resequenced by Wave 3.5 — the study path is the whole
+        // pipeline now (WP7-swap retired weekly generation): close the window
+        // if day 7 passed; at closingDue make the one desk call and persist
+        // the proposals the closing UI sorts and picks from (phase A,
+        // idempotent); once the closing flow is complete, render from the
+        // week plus the persisted proposals and archive the report (phase B,
+        // no desk call).
         let stored = await StudyReviewFlow.run(ctx: ctx, now: now, session: session,
                                                reports: studyReports ?? .shared,
+                                               proposals: studyProposals ?? .shared,
                                                packs: packs,
                                                credit: studyCredit ?? { StudyCreditVault.credit(for: $0) },
                                                defaults: defaults)

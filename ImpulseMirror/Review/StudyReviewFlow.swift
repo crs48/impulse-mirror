@@ -1,43 +1,58 @@
 import Foundation
 import SwiftData
 
-/// The study half of the wake (0083 WP5) — called from `WeeklyReviewWake.run`
-/// and NOWHERE else, so the one-sequence rule holds: every wake source still
-/// goes through the single provision → generate → receipt → arm ritual, and
-/// this is a step inside it, not a fourth copy of it.
+/// The study half of the wake (0083 WP5, resequenced by Wave 3.5) — called
+/// from `WeeklyReviewWake.run` and NOWHERE else, so the one-sequence rule
+/// holds: every wake source still goes through the single provision →
+/// generate → receipt → arm ritual, and this is a step inside it, not a
+/// fourth copy of it.
 ///
-/// What one call does, when a study is owed its report (state `closingDue`
-/// AND the closing flow is complete — a `ClosingSurvey` row exists; WP6 owns
-/// the UI that writes one):
+/// Two phases, because the closing UI NEEDS the desk's output (the pile sort
+/// sorts the desk's pile proposals; D3 picks from its top quotes), so the one
+/// desk call must land BEFORE the closing flow runs, not after it:
 ///
-/// 1. Assemble the `WeekInstance` from the store: the study's reaches inside
-///    its window, the baseline from `EntrySurvey`, the sort and answers from
-///    `ClosingSurvey`.
-/// 2. Ask the desk the section questions (`/v1/study/generate`) with the
-///    vaulted study credit — ONE call, breaker-bounded, and only when there
-///    is a credit and at least one logged reflection to ask about.
-/// 3. Validate the answers against the frozen contracts (an invalid answer is
-///    omitted; the renderer's hide-on-empty covers the gap), merge the
-///    classify assignments into `Reach.clusterId`, and persist.
-/// 4. Resolve the study's pack (sharper questions ride into the renderer),
-///    render, lint, write the report JSON through `StudyReportStore`.
-/// 5. Transition `closingDue → reportReady` and owe the desk a receipt.
+/// - **Phase A (prepare), at `closingDue`, before the closing UI**: assemble
+///   the `WeekInstance` without closing data, ask the desk the section
+///   questions (`/v1/study/generate`) with the vaulted study credit — ONE
+///   call, breaker-bounded, only when there is a credit and at least one
+///   logged reflection to ask about — validate the answers against the
+///   frozen contracts, merge the classify assignments into `Reach.clusterId`,
+///   and persist the validated pile proposals + quote picks durably through
+///   `StudyProposalsStore`. Idempotent: proposals on disk mean phase A
+///   already happened, and no wake ever makes a second call.
+/// - **Phase B (finalize), once the closing flow is complete** (a
+///   `ClosingSurvey` row exists; WP6 owns the UI that writes one): NO desk
+///   call — re-assemble the week (the rows carry the cluster ids), apply the
+///   persisted proposals, render, lint, write the report JSON through
+///   `StudyReportStore`, transition `closingDue → reportReady`, and owe the
+///   desk a receipt. Runs with or without proposals: a degraded week (dead
+///   credit, no credit, nothing to ask) still finishes.
+///
+/// A single wake runs both phases back-to-back when the closing is already
+/// complete, so the end-to-end shape — one desk call, one report, one
+/// receipt — is unchanged from the single-pass flow.
 ///
 /// ## Failure posture, edge by edge
 ///
-/// - **Transport fault / desk down**: counted against `ProviderBreaker`,
-///   nothing transitions, the next wake retries — the weekly review's "late
-///   is fine, missing is not" shape. There is no deadline: a paid report is
-///   never abandoned, and the wake cadence plus the breaker bound the cost.
+/// - **Transport fault / desk down** (phase A): counted against
+///   `ProviderBreaker`, nothing persisted, nothing transitions, the next wake
+///   retries while still `closingDue` — the weekly review's "late is fine,
+///   missing is not" shape. There is no deadline: a paid report is never
+///   abandoned, and the wake cadence plus the breaker bound the cost. The
+///   closing UI meanwhile proceeds degraded (no proposals → the sort and
+///   quote-pick steps self-skip).
 /// - **Credit refused or exhausted** (`.missingKey`): no answers are ever
-///   coming from this credit, so the report renders WITHOUT its AI sections
-///   rather than holding the user's week hostage to a dead credential.
-/// - **No credit at all** (demo study, test rows): same — render without AI.
+///   coming from this credit, so phase A latches an EMPTY proposals record —
+///   the closing proceeds degraded, phase B renders WITHOUT the AI sections,
+///   and no wake presents the dead credential twice.
+/// - **No credit at all** (demo study, test rows): no call, nothing latched
+///   (there is nothing to be idempotent about) — phase B renders without AI.
 /// - **Hostile or malformed answers**: dropped individually at validation;
-///   whatever survived renders.
-/// - **Report write fails**: nothing transitions; the next wake regenerates
-///   (0051 — a settle over an artifact that is not on disk is the worst
-///   outcome available).
+///   whatever survived is persisted and renders.
+/// - **Proposals write fails**: phase A did not happen — nothing latched, the
+///   next wake re-asks (0051: never settle over an artifact not on disk).
+/// - **Report write fails**: nothing transitions; the next wake re-finalizes
+///   from the same persisted proposals (0051 again).
 /// - **Lint violations**: recorded (`FailureLog`) and the report still
 ///   ships. Template text is pinned lint-clean by the golden and lint suites,
 ///   so a live violation can only come from the user's own verbatim words —
@@ -46,13 +61,17 @@ import SwiftData
 @MainActor
 enum StudyReviewFlow {
 
-    /// One wake's study step. Returns the stored report when this call wrote
-    /// one; nil covers both "nothing due" and "retry later".
+    /// One wake's study step: phase A when proposals are owed, phase B when
+    /// the closing is complete — both, in order, when one wake finds both
+    /// owed. Returns the stored report when this call wrote one; nil covers
+    /// "nothing due", "prepared but the closing is not done", and "retry
+    /// later".
     @discardableResult
     static func run(ctx: ModelContext,
                     now: Date = Date(),
                     session: URLSession = .shared,
                     reports: StudyReportStore,
+                    proposals: StudyProposalsStore,
                     packs: StudyPackLibrary?,
                     credit: (Study) -> String?,
                     defaults: UserDefaults = .standard) async -> StoredStudyReport? {
@@ -64,8 +83,7 @@ enum StudyReviewFlow {
         store.markClosingDueIfEnded(now: now)
 
         guard let study = store.activeStudy,
-              study.stateKind == .closingDue,
-              let closing = study.closingSurvey
+              study.stateKind == .closingDue
         else { return nil }
 
         guard let packs else {
@@ -88,34 +106,69 @@ enum StudyReviewFlow {
                                      detail: "study pack unresolved")
         }
 
+        // ---- Phase A: prepare (idempotent — proposals on disk skip it) ----
+        if proposals.proposals(for: study.id) == nil {
+            let prepared = await prepare(study: study, pack: pack,
+                                         appName: appName, ctx: ctx,
+                                         session: session,
+                                         proposals: proposals, credit: credit)
+            guard prepared else { return nil }  // retryable — the next wake re-asks
+        }
+
+        // ---- Phase B: finalize, only once the closing flow is complete ----
+        guard let closing = study.closingSurvey else { return nil }
+        return finalize(study: study, pack: pack, appName: appName,
+                        closing: closing, ctx: ctx, reports: reports,
+                        proposals: proposals, templates: templates,
+                        defaults: defaults)
+    }
+
+    // MARK: - Phase A (prepare): the one desk call, ahead of the closing UI
+
+    /// Ask, validate, merge cluster ids into the rows, persist the proposals.
+    /// Returns false ONLY for the retryable outcomes (transport fault, open
+    /// breaker, failed write) — nothing was persisted and the next wake
+    /// re-asks. true covers "persisted", "no credit", "nothing to ask", and
+    /// "credit permanently dead" (an empty record latched so the dead
+    /// credential is never presented twice).
+    private static func prepare(study: Study,
+                                pack: StudyPack?,
+                                appName: String,
+                                ctx: ModelContext,
+                                session: URLSession,
+                                proposals: StudyProposalsStore,
+                                credit: (Study) -> String?) async -> Bool {
+        // No credit (demo study, test rows): no answers are coming, ever, and
+        // no call was made — nothing to latch.
+        guard let creditString = credit(study) else { return true }
+
         let rows = reaches(for: study, ctx: ctx)
         var week = assemble(study: study, pack: pack, appName: appName,
-                            rows: rows, closing: closing)
+                            rows: rows, closing: study.closingSurvey)
+        let request = questionRequest(week: week)
+        // A week with nothing to ask about needs no desk and no latch.
+        guard !request.questions.isEmpty else { return true }
+        guard !ProviderBreaker.isOpen else { return false }
 
-        // ---- The one desk call --------------------------------------------
         var answers: [StudyDeskClient.Answer] = []
-        if let creditString = credit(study) {
-            let request = questionRequest(week: week)
-            if !request.questions.isEmpty {
-                guard !ProviderBreaker.isOpen else { return nil }
-                do {
-                    answers = try await StudyDeskClient.generate(
-                        credit: creditString, request: request, session: session)
-                    ProviderBreaker.recordSuccess()
-                } catch ReviewError.missingKey {
-                    // This credit will never answer (refused or exhausted).
-                    // The honest report is the one without AI sections, now —
-                    // not a week held hostage to a dead credential.
-                    Log.review.notice("study desk refused the credit; rendering without AI sections")
-                } catch {
-                    let failure = (error as? ReviewError)
-                        ?? .upstream(status: 0, message: "study desk")
-                    ProviderBreaker.recordFailure(failure)
-                    FailureLog.shared.record(.reviewWriterThrew,
-                                             detail: failure.telemetryCode)
-                    return nil          // unsettled — the next wake retries
-                }
-            }
+        do {
+            answers = try await StudyDeskClient.generate(
+                credit: creditString, request: request, session: session)
+            ProviderBreaker.recordSuccess()
+        } catch ReviewError.missingKey {
+            // This credit will never answer (refused or exhausted). The empty
+            // record below is the latch: the closing proceeds degraded and
+            // the report renders without AI sections — not a week held
+            // hostage to a dead credential, and not a credential re-presented
+            // on every wake.
+            Log.review.notice("study desk refused the credit; no AI sections are coming")
+        } catch {
+            let failure = (error as? ReviewError)
+                ?? .upstream(status: 0, message: "study desk")
+            ProviderBreaker.recordFailure(failure)
+            FailureLog.shared.record(.reviewWriterThrew,
+                                     detail: failure.telemetryCode)
+            return false                // unsettled — the next wake retries
         }
 
         // ---- Validate + merge ---------------------------------------------
@@ -132,7 +185,41 @@ enum StudyReviewFlow {
             }
         }
 
-        // ---- Render, lint, persist, transition ----------------------------
+        do {
+            try proposals.save(StoredStudyProposals(studyId: study.id,
+                                                    generatedAt: Date(),
+                                                    piles: week.piles,
+                                                    quotes: week.quotes))
+        } catch {
+            // Not durable = did not happen: the cluster ids on the rows are
+            // harmless (a re-ask re-writes the same validated values), but
+            // idempotency must never latch on an answer that is not on disk.
+            FailureLog.shared.record(.reviewSaveThrew, detail: "study proposals")
+            return false
+        }
+        Log.review.info("study proposals prepared for \(week.study.endsOn, privacy: .public)")
+        return true
+    }
+
+    // MARK: - Phase B (finalize): render, persist, transition — no desk call
+
+    private static func finalize(study: Study,
+                                 pack: StudyPack?,
+                                 appName: String,
+                                 closing: ClosingSurvey,
+                                 ctx: ModelContext,
+                                 reports: StudyReportStore,
+                                 proposals: StudyProposalsStore,
+                                 templates: StudyTemplates,
+                                 defaults: UserDefaults) -> StoredStudyReport? {
+        let rows = reaches(for: study, ctx: ctx)
+        var week = assemble(study: study, pack: pack, appName: appName,
+                            rows: rows, closing: closing)
+        // The rows carry the cluster ids (phase A merged them); the proposals
+        // file carries the piles and quotes. The file is deliberately NOT
+        // deleted after the report lands — it is tiny, and a regeneration is
+        // debuggable against the exact proposals it rendered from.
+        applyProposals(proposals.proposals(for: study.id), to: &week)
         let report = StudyRenderer.render(week: week, templates: templates,
                                           sharperQuestions: pack?.sharperQuestions ?? [:])
         let violations = StudyLint.check(report)
@@ -152,7 +239,7 @@ enum StudyReviewFlow {
             return nil                  // unsettled — the next wake retries
         }
         do {
-            try store.markReportReady(study)
+            try StudyStore(context: ctx).markReportReady(study)
         } catch {
             // The report is on disk; the row lagging is recoverable (the next
             // wake re-renders over the same file and tries again).
@@ -174,14 +261,29 @@ enum StudyReviewFlow {
     /// assembly path, shared between the wake above and the closing flow's
     /// host (0083 WP9: the home builds a `ClosingContext` from this at
     /// `closingDue`, BEFORE any `ClosingSurvey` exists, which is why
-    /// `closing` is optional here).
+    /// `closing` is optional here). Pass a proposals store and the persisted
+    /// pile proposals + quote picks ride along — how the closing UI gets the
+    /// desk's output that phase A prepared.
     static func assembleWeek(for study: Study, ctx: ModelContext,
-                             packs: StudyPackLibrary?) -> WeekInstance {
+                             packs: StudyPackLibrary?,
+                             proposals: StudyProposalsStore? = nil) -> WeekInstance {
         let appName = study.target?.displayName ?? "this app"
         let pack = try? packs?.resolvePack(id: study.packId, appName: appName)
-        return assemble(study: study, pack: pack, appName: appName,
-                        rows: reaches(for: study, ctx: ctx),
-                        closing: study.closingSurvey)
+        var week = assemble(study: study, pack: pack, appName: appName,
+                            rows: reaches(for: study, ctx: ctx),
+                            closing: study.closingSurvey)
+        applyProposals(proposals?.proposals(for: study.id), to: &week)
+        return week
+    }
+
+    /// Phase A's persisted output, applied onto an assembled week — nil (no
+    /// record) applies nothing, which is the degraded week: the sort and
+    /// quote-pick surfaces self-skip on the empty fields.
+    private static func applyProposals(_ stored: StoredStudyProposals?,
+                                       to week: inout WeekInstance) {
+        guard let stored else { return }
+        week.piles = stored.piles
+        week.quotes = stored.quotes
     }
 
     /// The study's reaches, window-bounded and study-countable. The counting
