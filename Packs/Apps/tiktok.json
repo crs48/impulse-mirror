@@ -1,0 +1,25 @@
+{
+  "kind": "overlay",
+  "id": "tiktok",
+  "family": "social_feed",
+  "noun": {
+    "app": "TikTok",
+    "open": "open",
+    "session": "scroll",
+    "feed": "For You page"
+  },
+  "picker_subtitle": "your TikTok habit",
+  "baseline_swaps": [
+    {
+      "replaces": "hoping_to_find",
+      "question": {
+        "id": "hoping_to_find",
+        "text": "What are you hoping the For You page has for you: a laugh, a feeling, the next thing, anything at all?"
+      }
+    }
+  ],
+  "featured": true,
+  "report": {
+    "frame_line": "Your For You page this week"
+  }
+}
