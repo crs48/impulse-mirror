@@ -354,9 +354,41 @@ export function validateWeekInstance(obj: unknown, tax: Taxonomy): string[] {
 export function validateAllFixtures(tax: Taxonomy): string[] {
   const dir = join(PACKS_DIR, "Fixtures");
   const errors: string[] = [];
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+  // *.golden.json are RENDERED REPORTS (WP3's outputs), not week instances —
+  // they get their own structural check below.
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && !f.endsWith(".golden.json"))
+    .sort();
+  for (const f of files) {
     const obj = JSON.parse(readFileSync(join(dir, f), "utf8"));
     for (const e of validateWeekInstance(obj, tax)) errors.push(`${f}: ${e}`);
+  }
+  return errors;
+}
+
+/** Structural check on the committed report goldens: canonical section keys
+ * in canonical order, every block's template id exists in templates.json,
+ * no unfilled slot survived into text. Byte-level truth lives in the Swift
+ * golden tests; this is the cross-language floor. */
+export function validateAllReportGoldens(): string[] {
+  const dir = join(PACKS_DIR, "Fixtures");
+  const { ids: templateIds } = validateTemplates();
+  const errors: string[] = [];
+  const files = readdirSync(dir).filter((f) => f.endsWith(".golden.json")).sort();
+  for (const f of files) {
+    const obj = JSON.parse(readFileSync(join(dir, f), "utf8")) as {
+      sections?: { key?: string; blocks?: { template_id?: string; text?: string }[] }[];
+    };
+    const keys = (obj.sections ?? []).map((s) => s.key);
+    if (keys.join(",") !== SECTION_ORDER.join(","))
+      errors.push(`${f}: sections are not the canonical 15 in order`);
+    for (const s of obj.sections ?? [])
+      for (const b of s.blocks ?? []) {
+        if (b.template_id && !templateIds.has(b.template_id))
+          errors.push(`${f}: unknown template_id ${b.template_id}`);
+        if (b.text?.includes("{"))
+          errors.push(`${f}: unfilled slot leaked into "${b.text}"`);
+      }
   }
   return errors;
 }
