@@ -116,6 +116,16 @@ struct ImpulseMirrorApp: App {
                 .task {
                     LegacyCleanup.run()                          // 0054 — pre-0054 residue sweep
                     WebIngest.run()                              // 0033 — captures, fresh rules
+                    // 0083 WP5 — settle any study purchase a previous run left
+                    // unfinished (provision → record → finish; the desk's
+                    // idempotency makes the retry free). Behind the ProBeta
+                    // gate for the same load-bearing reason as the wake's: the
+                    // unit-test host launches locked, so a test suite's
+                    // StoreKit transactions are never settled against the
+                    // production desk by the host racing them.
+                    if ProBeta.shared.isActive {
+                        await StudyPurchase.resumeUnfinished(history: StudyStore.shared)
+                    }
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
@@ -183,6 +193,13 @@ struct ImpulseMirrorApp: App {
                     // The no-app screen (0031): the per-app incomplete-setup notice.
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
+                    }
+                    // 0083 WP5 — the pre-seeded demo study (gate D4): a
+                    // reportReady study rendered from the dense fixture, so
+                    // the report surface (WP7) and App Review's walk-through
+                    // have a completed week to open without living one.
+                    if ProcessInfo.processInfo.arguments.contains("-previewDemoStudy") {
+                        DemoSeed.seedDemoStudy(AppDatabase.shared.context)
                     }
                     // 0045 — present the wrapped review carousel (template deck
                     // over the freeform fixture) so the card UI can be validated

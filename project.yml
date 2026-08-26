@@ -65,6 +65,28 @@ targets:
       - path: ImpulseMirror
         excludes:
           - "*.entitlements*"
+      # 0083 WP5 — the study packs, shipped as FOLDER REFERENCES on purpose:
+      # the folder is copied at build time, so WP1b's pack fan-out rides in
+      # without a project regeneration, and the bundle keeps the repo's
+      # Families/Apps/Templates/Fixtures layout (StudyPackLibrary resolves
+      # against it with one code path for bundle and repo roots). Fixtures
+      # ship in Release too, deliberately: the dense week is the demo study's
+      # narrative (gate D4), which App Review opens on a production build —
+      # not lab dead weight like the excluded Review/Fixtures.
+      - path: Packs/Families
+        type: folder
+        buildPhase: resources
+      - path: Packs/Apps
+        type: folder
+        buildPhase: resources
+      - path: Packs/Templates
+        type: folder
+        buildPhase: resources
+      - path: Packs/Fixtures
+        type: folder
+        buildPhase: resources
+      - path: Packs/taxonomy.json
+        buildPhase: resources
     dependencies:
       # Launch scope (0066): web interception is parked, not dead. The shipping
       # app embeds neither target, so no share-sheet entry and no Safari
@@ -372,6 +394,23 @@ targets:
       - path: ImpulseMirrorMac
         excludes:
           - "*.entitlements*"
+      # 0083 WP5 — same pack folder references as the iOS target (the Mac
+      # compiles all of ImpulseMirror/, so StudyPackLibrary.bundled must
+      # resolve there too).
+      - path: Packs/Families
+        type: folder
+        buildPhase: resources
+      - path: Packs/Apps
+        type: folder
+        buildPhase: resources
+      - path: Packs/Templates
+        type: folder
+        buildPhase: resources
+      - path: Packs/Fixtures
+        type: folder
+        buildPhase: resources
+      - path: Packs/taxonomy.json
+        buildPhase: resources
     dependencies:
       # Parked here too (0066, review fix). This edge was left in place on the
       # theory that the Mac was out of launch scope — but the Mac target

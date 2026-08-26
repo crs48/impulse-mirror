@@ -30,6 +30,84 @@ enum DemoSeed {
 
     private static let seedSurface = Surface.demoSeed.rawValue   // sentinel so we never seed over real reaches
 
+    // MARK: - The demo study (gate D4, 0083 WP5)
+
+    /// The demo study's fixed identity — idempotency keys on it, and a fixed
+    /// UUID means re-seeding can never mint a second demo row.
+    static let demoStudyId = UUID(uuidString: "00000000-0000-4000-9D00-000000000001")!
+
+    /// Mint a completed study — `reportReady`, with a report rendered from the
+    /// dense fixture narrative (the 0081 week the funnel, fixtures, and lab
+    /// previews all tell) — so gate D4's pre-seeded demo has something real to
+    /// open. Kept deliberately minimal (WP8 polishes): a `Target`, a `Study`
+    /// row with NO `purchaseTxnId` (so tier selection never mistakes the demo
+    /// for a sale), and the rendered report in `StudyReportStore`.
+    ///
+    /// Gating matches the file's standing pattern: compiled everywhere,
+    /// invoked only from a DEBUG launch argument today; the ProBeta-code door
+    /// for App Review is WP8's to wire. Two guards make it safe to call
+    /// blind: it refuses while a real study is live (a demo must never shadow
+    /// $14.99), and it no-ops once the demo row exists. Note the one real
+    /// side effect on a dev device: any `Study` row ends the transitional
+    /// seam fallthrough (`StudyStore.seamAdmits`), so mirrors on a demo-
+    /// seeded device stop logging outside studies — which is v2's shipping
+    /// behavior, not a bug.
+    @MainActor
+    static func seedDemoStudy(_ ctx: ModelContext,
+                              reports: StudyReportStore = .shared,
+                              packs: StudyPackLibrary? = .bundled) {
+        let demoId = demoStudyId
+        let existing = (try? ctx.fetchCount(FetchDescriptor<Study>(
+            predicate: #Predicate { $0.id == demoId }))) ?? 0
+        guard existing == 0 else { return }
+        guard !StudyStore(context: ctx).hasActiveStudy else { return }
+
+        guard let packs,
+              let week = try? packs.fixtureWeek("week_instagram_dense.json"),
+              let templates = try? packs.templates()
+        else { return }
+        let pack = try? packs.resolvePack(id: week.study.packId,
+                                          appName: week.study.appName)
+
+        let report = StudyRenderer.render(week: week, templates: templates,
+                                          sharperQuestions: pack?.sharperQuestions ?? [:])
+
+        // The fixture's own window, parsed in the study calendar; endsAt is
+        // the half-open instant after the last covered day.
+        func day(_ s: String) -> Date? {
+            let p = s.split(separator: "-").compactMap { Int($0) }
+            guard p.count == 3 else { return nil }
+            return StudyFormat.calendar.date(from: DateComponents(
+                year: p[0], month: p[1], day: p[2]))
+        }
+        let startsAt = day(week.study.startsOn)
+        let endsAt = day(week.study.endsOn).flatMap {
+            StudyFormat.calendar.date(byAdding: .day, value: 1, to: $0)
+        }
+
+        let target = (try? ctx.fetch(FetchDescriptor<Target>()))?
+            .first { $0.displayName == week.study.appName }
+            ?? {
+                let minted = Target(displayName: week.study.appName,
+                                    urlScheme: "instagram://")
+                ctx.insert(minted)
+                return minted
+            }()
+
+        let study = Study(packId: week.study.packId,
+                          startsAt: startsAt, endsAt: endsAt,
+                          state: .reportReady,
+                          weekIndex: week.study.weekIndex)
+        study.id = demoId
+        ctx.insert(study)
+        study.target = target
+        try? ctx.save()
+
+        try? reports.save(StoredStudyReport(studyId: demoId,
+                                            generatedAt: Date(),
+                                            report: report))
+    }
+
     /// Seed ~12 weeks of weighted reaches for one target. Idempotent per target,
     /// keyed on the sentinel surface so a real user's early reaches are never
     /// buried under synthetic data.

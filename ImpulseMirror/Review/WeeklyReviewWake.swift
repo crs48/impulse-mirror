@@ -20,6 +20,9 @@ enum WeeklyReviewWake {
     /// The gate and the pipeline's collaborators are injectable for the same
     /// reason `generateIfDue`'s are: so the locked and unlocked halves of the
     /// property above can each be asserted without a singleton in the way.
+    /// The study collaborators (0083 WP5) follow suit: nil means the shipping
+    /// singletons and the vaulted credit; tests hand in temp stores, a
+    /// repo-rooted pack library, and a canned credit.
     @MainActor
     @discardableResult
     static func run(ctx: ModelContext,
@@ -32,7 +35,10 @@ enum WeeklyReviewWake {
                     consent: TelemetryConsent = .shared,
                     outbox: ReviewOutbox? = nil,
                     runLog: ReviewRunLog? = nil,
-                    announce: Bool = true) async -> StoredReview? {
+                    announce: Bool = true,
+                    studyReports: StudyReportStore? = nil,
+                    packs: StudyPackLibrary? = StudyPackLibrary.bundled,
+                    studyCredit: ((Study) -> String?)? = nil) async -> StoredReview? {
         guard gate.isActive else {
             BackgroundReviewTask.arm(now: now)
             return nil
@@ -52,6 +58,17 @@ enum WeeklyReviewWake {
             runLog: runLog ?? .shared,
             source: source,
             announce: announce)
+        // 0083 WP5 — the study path, INSIDE the one sequence (never a fourth
+        // wake copy): close the window if day 7 passed, and when the closing
+        // flow is complete, make the one desk call, render, and archive the
+        // report. Behind the same gate as everything above, so a locked
+        // device's study — there can be none, but the property holds anyway —
+        // costs no desk call and no ledger row.
+        await StudyReviewFlow.run(ctx: ctx, now: now, session: session,
+                                  reports: studyReports ?? .shared,
+                                  packs: packs,
+                                  credit: studyCredit ?? { StudyCreditVault.credit(for: $0) },
+                                  defaults: defaults)
         // 0063 — the finish ping, after the work rather than before it. If a
         // wake runs out of runtime the receipt stays owed and rides the next
         // one, which is the whole point of it being an outbox.

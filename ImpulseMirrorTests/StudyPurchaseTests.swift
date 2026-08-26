@@ -1,5 +1,6 @@
 import XCTest
 import StoreKitTest
+import SwiftData
 @testable import ImpulseMirror
 
 /// The week-study purchase (WP4): tier selection, the desk protocol at
@@ -51,20 +52,59 @@ final class StudyPurchaseTests: XCTestCase {
         XCTAssertEqual(StudyPurchase.productIds.count, 2)
     }
 
-    /// The stand-in history: one provisioned study flips the tier, and the
-    /// count persists (it is a UserDefaults integer, read fresh each time).
-    func testThePersistedCountFlipsTheTierAfterOneProvision() {
-        let history = PersistedStudyCount(defaults: defaults)
-        XCTAssertFalse(history.hasEverProvisionedStudy)
-        XCTAssertEqual(StudyPurchase.tier(history: history), .first)
+    /// The shipping history since WP5 (the Wave 1 retro's swap): tier
+    /// selection reads `StudyStore` — a `Study` row minted by a purchase is
+    /// the durable record, and the deleted `PersistedStudyCount` UserDefaults
+    /// latch is gone. A row WITHOUT a `purchaseTxnId` (the D4 demo study,
+    /// test seeds) deliberately does not flip the tier: nothing was sold.
+    func testTheStudyStoreBackedHistoryFlipsTheTierOnAPurchasedRow() throws {
+        StudyCreditVault.clear()
+        defer { StudyCreditVault.clear() }
+        let schema = Schema(versionedSchema: StudySchemaV1.self)
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let ctx = ModelContext(container)
+        let store = StudyStore(context: ctx)
 
-        history.recordProvisionedStudy()
+        XCTAssertFalse(store.hasEverProvisionedStudy)
+        XCTAssertEqual(StudyPurchase.tier(history: store), .first)
 
-        XCTAssertTrue(history.hasEverProvisionedStudy)
-        XCTAssertEqual(StudyPurchase.tier(history: history), .repeat)
-        // A second reader over the same defaults sees the same answer — the
-        // count is persisted state, not instance state.
-        XCTAssertTrue(PersistedStudyCount(defaults: defaults).hasEverProvisionedStudy)
+        // A demo-shaped row: no transaction. Still first-tier pricing.
+        let demo = Study(packId: "instagram", state: .reportReady)
+        ctx.insert(demo)
+        try ctx.save()
+        XCTAssertEqual(StudyPurchase.tier(history: store), .first,
+                       "a row nobody paid for must not misprice the first real study")
+
+        let target = Target(displayName: "Instagram", urlScheme: "instagram://")
+        ctx.insert(target)
+        try store.start(target: target, packId: "instagram",
+                        purchaseTxnId: "txn-1")
+
+        XCTAssertTrue(store.hasEverProvisionedStudy)
+        XCTAssertEqual(StudyPurchase.tier(history: store), .repeat)
+        // A second reader over the same context sees the same answer — the
+        // row is persisted state, not instance state.
+        XCTAssertTrue(StudyStore(context: ctx).hasEverProvisionedStudy)
+    }
+
+    /// The crash window the vault covers: paid and settled, killed before the
+    /// funnel minted the row. The vaulted credit — written between provision
+    /// and finish() — keeps the tier honest until the row exists.
+    func testAVaultedCreditAloneFlipsTheTier() throws {
+        StudyCreditVault.clear()
+        defer { StudyCreditVault.clear() }
+        let schema = Schema(versionedSchema: StudySchemaV1.self)
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let store = StudyStore(context: ModelContext(container))
+
+        XCTAssertEqual(StudyPurchase.tier(history: store), .first)
+        StudyCreditVault.store(.init(credit: "c-1", tier: .first,
+                                     transactionId: "txn-9"))
+        XCTAssertEqual(StudyPurchase.tier(history: store), .repeat)
     }
 
     // MARK: - Provision before finish (the ordering seam)
