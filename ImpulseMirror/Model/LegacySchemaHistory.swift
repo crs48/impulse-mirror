@@ -1,6 +1,25 @@
 import Foundation
 import SwiftData
 
+/// ⚰️ **The v1 product's store lineage — FROZEN HISTORY, dead since the v2
+/// reset (0080).** Nothing opens a store through this plan anymore:
+/// `AppDatabase` opens the fresh `StudySchemaV1` lineage at a new file
+/// (`Study.store`), and `LegacyCleanup.purgeLegacyLineage` deletes any
+/// v1-era `default.store` wholesale on the first v2 launch — no users, no
+/// migration (Chris's call, 0080 finding 1). This file survives per the
+/// standing renamed-not-deleted rule so the history stays readable and so
+/// `MigrationTests` can fabricate a genuine old-era store to prove the purge.
+///
+/// One honesty note: `SchemaV1`–`SchemaV3` are true frozen copies, but
+/// `SchemaV4.models` references the top-level LIVE model classes (a Mac-target
+/// constraint, see its comment), and those classes have since grown v2 fields
+/// (`Reach.clusterId`, `Target.studies`). So "SchemaV4" no longer describes
+/// exactly what a V4-era store held on disk. That drift is tolerable only
+/// because this lineage is dead: no store will ever be *opened* as V4 again —
+/// v1-era files are deleted, not migrated. Do not resurrect this plan.
+///
+/// --- Original header (0054) follows. ---
+///
 /// The store's version history (0054). Until now `AppDatabase` destructively
 /// reset on any schema mismatch; from here on, upgrades migrate.
 ///
