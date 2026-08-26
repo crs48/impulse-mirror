@@ -420,7 +420,7 @@ sequenceDiagram
 - [x] Collect D1–D5 in one sitting; record answers in this doc's gate table
 - [x] Wave 0: execute WP0; freeze contracts; stand up the ubuntu
       validation job
-- [ ] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
+- [x] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
       the standing brief
 - [ ] Merge Wave 1 (batched); retro the briefs — amend WP sections here if
       any agent hit a spec gap
