@@ -14,7 +14,10 @@ struct ImpulseMirrorMacApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            TargetsListView()
+            // The study-only home (0083 WP9). A study is device-local (0082),
+            // and the Mac cannot purchase or configure one, so this window
+            // lives in browse mode: the archive and the sample report.
+            HomeView()
                 .frame(minWidth: 480, minHeight: 520)
                 .task { bootstrap() }
                 // The reflection itself presents in ReflectionPanel (never here).

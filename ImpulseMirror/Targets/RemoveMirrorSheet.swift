@@ -19,8 +19,8 @@ struct RemoveMirrorSheet: View {
     /// about nothing.
     var hasHistory: Bool
     /// Called on confirm. The host performs the removal after this sheet has
-    /// fully dismissed — see `MirrorView`'s `onDismiss` — so the pop back to the
-    /// home never races the drawer's own dismissal.
+    /// fully dismissed (the `removalConfirm` wiring in `AppSetupView`), so
+    /// the pop back never races the drawer's own dismissal.
     var onRemove: () -> Void
 
     @Environment(\.dismiss) private var dismiss

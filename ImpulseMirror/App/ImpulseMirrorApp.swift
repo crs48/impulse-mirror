@@ -17,7 +17,6 @@ struct ImpulseMirrorApp: App {
     @State private var onboardingPresenter = OnboardingPresenter.shared
     #endif
     #if DEBUG
-    @State private var debugMirror = false
     @State private var debugDiagnostics = false
     @State private var debugReport = false
     #endif
@@ -96,7 +95,7 @@ struct ImpulseMirrorApp: App {
                 }
                 .transition(.opacity)
             } else {
-                TargetsListView()
+                HomeView()
                     .transition(.opacity)
             }
             #else
@@ -105,7 +104,7 @@ struct ImpulseMirrorApp: App {
             // the flow's whole subject is absent. The Mac target compiles all
             // of ImpulseMirror/, so the code above still has to build here —
             // it just never runs.
-            TargetsListView()
+            HomeView()
             #endif
         }
     }
@@ -137,7 +136,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -179,10 +178,9 @@ struct ImpulseMirrorApp: App {
                             ReflectionRouter.shared.begin(targetId: all[1].id, surface: Surface.preview.rawValue)
                         }
                     }
-                    if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
-                        DemoSeed.seedMirror(AppDatabase.shared.context)
-                        debugMirror = true
-                    }
+                    // (-previewMirror died with the multi-mirror home, 0083
+                    // WP9: the home shows a study dashboard now, and
+                    // -previewDemoStudy is the affordance that seeds one.)
                     // 0051 — open the diagnostics screen headlessly, with a couple
                     // of ledger rows seeded, so its rendering can be validated.
                     if ProcessInfo.processInfo.arguments.contains("-previewDiagnostics") {
@@ -201,21 +199,9 @@ struct ImpulseMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewDemoStudy") {
                         DemoSeed.seedDemoStudy(AppDatabase.shared.context)
                     }
-                    // 0045 — present the wrapped review carousel (template deck
-                    // over the freeform fixture) so the card UI can be validated
-                    // headlessly. Optional companion arg picks the starting card:
-                    //   -previewWrapped -previewWrappedCard clock
-                    if ProcessInfo.processInfo.arguments.contains("-previewWrapped"),
-                       let digest = try? DigestFixtures.load("freeform-week") {
-                        let args = ProcessInfo.processInfo.arguments
-                        let start = args.firstIndex(of: "-previewWrappedCard")
-                            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
-                            .flatMap(CardKind.init(rawValue:))
-                        let stored = StoredReview(weekEnding: digest.weekEnding,
-                                                  generatedAt: Date(), writer: "template",
-                                                  digest: digest, review: .empty)
-                        WrappedReviewRouter.shared.present(stored, startAt: start)
-                    }
+                    // (-previewWrapped died with the old home, 0083 WP9: the
+                    // card deck's presentation cover lived on the multi-mirror
+                    // home, which is gone — WP7's swap PR deletes the deck.)
                     // 0083 WP7 — present the study report rendered from a
                     // frozen golden, so the long scroll can be validated
                     // headlessly in the Simulator:
@@ -231,12 +217,12 @@ struct ImpulseMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewWeeklyBackground") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         WeeklyReviewCoordinator.forgetConsideredWeek()
-                        // `run()` returns nil when TargetsListView's own .task
-                        // won the race and already generated this week — which
-                        // is the latch working, not a failure. Present whatever
-                        // the closed week produced either way.
+                        // `run()` returns nil when the home's own .task won
+                        // the race and already generated this week — which is
+                        // the latch working, not a failure. (No presentation
+                        // since 0083 WP9: the deck's cover died with the old
+                        // home; the run's log line is the assertion surface.)
                         _ = await BackgroundReviewTask.run()
-                        WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0061 — the same run, through the PAID gate:
                     //   -previewEntitledReview -entitlementJWS <jws>
@@ -292,7 +278,9 @@ struct ImpulseMirrorApp: App {
                         // wrote a review and the desk was never told".
                         await ReviewReceiptOutbox.flushOwed(
                             credential: { .entitled(jws: jws) })
-                        WrappedReviewRouter.shared.presentLatest()
+                        // No presentation since 0083 WP9 (the deck's cover
+                        // died with the old home); the harness reads the
+                        // ledger and the log lines above.
                     }
                     // 0053 — the end-to-end pilot run: obtain a desk key, generate
                     // the closed week with the resolved writer, present the deck.
@@ -304,7 +292,7 @@ struct ImpulseMirrorApp: App {
                         let args = ProcessInfo.processInfo.arguments
                         let token = args.firstIndex(of: "-pilotToken")
                             .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? ""
-                        // Key FIRST. `TargetsListView`'s own .task is racing this
+                        // Key FIRST. The home's own .task is racing this
                         // one, and whichever generation runs while no key is
                         // cached writes a template week that then blocks every
                         // later attempt. Obtain, *then* discard whatever the race
@@ -338,7 +326,9 @@ struct ImpulseMirrorApp: App {
                         // line the one run the e2e script drives would be the
                         // only run in the codebase that never reports.
                         await ReviewReceiptOutbox.flushOwed()
-                        WrappedReviewRouter.shared.presentLatest()
+                        // No presentation since 0083 WP9 (the deck's cover
+                        // died with the old home); the e2e script asserts on
+                        // the ledger and the "pilot run wrote" line.
                     }
                     // 0033 — seed a tracked web rule (domain + a page-scoped one) and
                     // publish to the App Group, so the Safari-extension flow can be
@@ -421,11 +411,6 @@ struct ImpulseMirrorApp: App {
                 }
                 #endif
                 #if DEBUG
-                .fullScreenCover(isPresented: $debugMirror) {
-                    if let t = TargetStore.shared.all().first {
-                        NavigationStack { MirrorView(target: t) }
-                    }
-                }
                 // A sheet rather than a second fullScreenCover, since SwiftUI is
                 // unreliable about stacking two of the latter on one view.
                 .sheet(isPresented: $debugDiagnostics) {

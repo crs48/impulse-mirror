@@ -169,41 +169,41 @@ final class StudyStore: StudyStoring {
         try ctx.save()
     }
 
-    // MARK: - The transitional seam rule (0083 WP2 — Wave 3 deletes this)
+    // MARK: - The seam rule (0082, unconditional since 0083 WP9)
 
-    /// **TRANSITIONAL.** The one question a seam asks before the 0076
-    /// `isTracked` check, wrapping the study-scope predicate in the
-    /// compatibility rule that keeps `main` shippable mid-pivot (0083 WP2):
+    /// The one question every interception seam asks before anything else —
+    /// `ReflectBeforeOpeningIntent`, `DeepLinkRouter.handle`, and
+    /// `MacActivationObserver.handleActivation`. Study-only semantics,
+    /// unconditionally (0082): only a fire for the active study's app, inside
+    /// its watched week, is admitted. Every other answer — no study, another
+    /// app, an ended or not-yet-begun week — means the seam returns having
+    /// shown and recorded NOTHING: no `Reach`, no counter, no gate call.
+    /// 0076's removed-app shape, deliberately not a `SilentOpen` case,
+    /// because outside a study nothing may be counted at all.
     ///
-    /// - **While the store holds no `Study` row at all** (every install until
-    ///   the first purchase ships), answer `true` for everything — the seam
-    ///   falls through to today's legacy behavior unchanged, and mirrors keep
-    ///   logging exactly as they did before this predicate existed.
-    /// - **The moment any study exists**, study-only semantics apply (0082):
-    ///   only `.active` admits; `.noStudy`/`.otherApp`/`.ended` mean the seam
-    ///   returns having shown and recorded NOTHING — 0076's removed-app
-    ///   shape, deliberately not a `SilentOpen` case, because outside a study
-    ///   nothing may be counted at all.
-    ///
-    /// "Has no Study row" is a live fetch, not a latch (0065: no new
-    /// UserDefaults latches — study state lives in the Study row). Nothing in
-    /// the app deletes Study rows, so "contains none now" and "never
-    /// contained any" are the same fact; if a delete path ever appears, this
-    /// equivalence is the first thing to revisit.
-    ///
-    /// **Wave 3 (WP9) removes the fallthrough**: the seams then consult
-    /// `scope(forTarget:at:)` directly and the legacy `isTracked` check dies
-    /// with the multi-mirror home. Callers: `ReflectBeforeOpeningIntent`,
-    /// `DeepLinkRouter.handle`, `MacActivationObserver.handleActivation`.
+    /// WP2's transitional legacy fallthrough ("no Study row ever → the old
+    /// multi-mirror behavior") is GONE, and so is the seams' 0076 `isTracked`
+    /// check it used to precede — both died with the multi-mirror home
+    /// (0083 WP9). The active study's row is the whole authority now.
     func seamAdmits(targetId: UUID, at date: Date = Date()) -> Bool {
-        guard containsAnyStudy else { return true }   // legacy fallthrough
-        return scope(forTarget: targetId, at: date) == .active
+        scope(forTarget: targetId, at: date) == .active
     }
 
-    /// Has this store ever held a study? (See `seamAdmits` for why "ever" and
-    /// "now" coincide.)
-    var containsAnyStudy: Bool {
-        ((try? ctx.fetchCount(FetchDescriptor<Study>())) ?? 0) > 0
+    /// The verified-fire entry into the week (0082 finding 3): the studied
+    /// app's automation firing while its study still awaits setup IS the
+    /// verification, and day 0 begins at verification — never behind a
+    /// confirmation tap, so no state exists in which a paid week waits on
+    /// one. Chains `markConfigured` + `begin`; called by the App Intent seam
+    /// (the automation transport) before it consults `scope`, so the very
+    /// fire that proves the automation also opens the window it records into.
+    /// A no-op for any state past `configured`.
+    func beginAtVerificationIfAwaited(targetId: UUID, now: Date = Date()) {
+        guard let study = activeStudy,
+              study.target?.id == targetId,
+              study.stateKind == .purchased || study.stateKind == .configured
+        else { return }
+        if study.stateKind == .purchased { try? markConfigured(study) }
+        try? begin(study, now: now)
     }
 }
 

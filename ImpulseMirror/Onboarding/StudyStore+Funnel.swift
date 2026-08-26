@@ -66,12 +66,9 @@ extension StudyStore {
     /// fire while a study awaits its automation, and from
     /// `OnboardingGate.completeIfSetupFinished` at launch.
     func beginStudyForVerifiedAutomation(targetId: UUID, now: Date = Date()) {
-        guard let study = activeStudy, study.target?.id == targetId else { return }
-        if study.stateKind == .purchased {
-            try? markConfigured(study)
-        }
-        if study.stateKind == .configured {
-            try? begin(study, now: now)
-        }
+        // WP8 and WP9 built this same transition on parallel branches; the
+        // store's `beginAtVerificationIfAwaited` is the one body (Wave 3
+        // integration). This name survives for the funnel/gate callers.
+        beginAtVerificationIfAwaited(targetId: targetId, now: now)
     }
 }

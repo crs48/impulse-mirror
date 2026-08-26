@@ -23,9 +23,9 @@ import SwiftUI
 /// compared, which is the only reason to swipe between them.
 struct DotPlot: View {
     let hourly: [Int]          // 24 buckets, hour 0...23
-    /// How the accessibility summary names this day ("today", "yesterday",
-    /// "on Saturday"). From `DayPhrase.when`, so the plot cannot claim to be
-    /// today on a page showing last Tuesday.
+    /// How the accessibility summary names this day ("today", "yesterday").
+    /// Injected by the caller so the plot cannot claim to be today on a page
+    /// showing another day.
     var when: String = "today"
     var range: ClosedRange<Int> = 9...19
     var dot: CGFloat = 7

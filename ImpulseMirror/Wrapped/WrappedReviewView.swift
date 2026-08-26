@@ -97,7 +97,8 @@ struct WrappedReviewView: View {
             }
             .buttonStyle(.borderedProminent)
         }
-        // No auto-auth on appear — see MirrorView.lockScreen (0054 review, pass 2).
+        // No auto-auth on appear (0054 review, pass 2): one explicit tap is
+        // the honest surface.
     }
 
     #if DEBUG
