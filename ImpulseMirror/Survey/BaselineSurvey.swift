@@ -107,17 +107,23 @@ final class BaselineSurveyModel {
 struct BaselineSurveyView: View {
     @State private var model: BaselineSurveyModel
     var eyebrow: String
+    /// The funnel stamps its gold step counter over the default register
+    /// (0083 WP8 — the boards' 1f eyebrow is the accent gold); standalone
+    /// hosts keep the quiet default.
+    var eyebrowTint: Color
     var onComplete: () -> Void
     var onLater: () -> Void
 
     init(questions: [BaselineQuestion], appName: String,
          persistence: (any BaselineSurveyPersisting)? = nil,
          eyebrow: String = SurveyCopy.baselineEyebrow,
+         eyebrowTint: Color = Tokens.textSecondary,
          onComplete: @escaping () -> Void = {},
          onLater: @escaping () -> Void = {}) {
         _model = State(initialValue: BaselineSurveyModel(
             questions: questions, appName: appName, persistence: persistence))
         self.eyebrow = eyebrow
+        self.eyebrowTint = eyebrowTint
         self.onComplete = onComplete
         self.onLater = onLater
     }
@@ -135,7 +141,7 @@ struct BaselineSurveyView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.m) {
-                    SurveyEyebrow(text: eyebrow)
+                    SurveyEyebrow(text: eyebrow, tint: eyebrowTint)
                     Text(SurveyCopy.baselineTitle)
                         .font(.amHeadline)
                         .foregroundStyle(Tokens.textPrimary)
@@ -222,12 +228,15 @@ struct BaselineSurveyView: View {
 /// (the boards' "WEEK 1 · CLOSING" register).
 struct SurveyEyebrow: View {
     var text: String
+    /// Quiet by default; the funnel passes its accent (see
+    /// `BaselineSurveyView.eyebrowTint`).
+    var tint: Color = Tokens.textSecondary
 
     var body: some View {
         Text(text)
             .font(.amCaption.weight(.bold))
             .kerning(1.4)
-            .foregroundStyle(Tokens.textSecondary)
+            .foregroundStyle(tint)
             .accessibilityAddTraits(.isHeader)
     }
 }
