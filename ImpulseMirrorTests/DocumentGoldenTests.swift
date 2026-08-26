@@ -154,6 +154,65 @@ final class DocumentGoldenTests: XCTestCase {
         try compare(json, against: "decoded-review.json", label: "decoded review")
     }
 
+    // MARK: - The deck-mode wire format (moved from CardDeckTests, 0080 swap)
+    //
+    // The deck is retired, but the document's Cards/Archetypes blocks and the
+    // response schema's card slots are exactly what the goldens above pin —
+    // the ratchet's whole subject. These unit pins keep the surviving deck-
+    // mode machinery honest until WP10 retires the bench's deck mode, at
+    // which point they go with it.
+
+    func testDecodeReviewKeepsOneSlotPerKindAndDropsUnknowns() {
+        let json = """
+        {"headline":"h","changed":[],"steady":[],"noticing":"n",
+         "cards":[
+            {"kind":"essay","title":"a","caption":"b"},
+            {"kind":"essay","title":"dupe","caption":"dropped"},
+            {"kind":"sudoku","title":"x","caption":"y"}],
+         "archetype":"Midnight Scroller"}
+        """
+        let review = OpenRouterClient.decodeReview(json)
+        XCTAssertEqual(review?.cards?.count, 1)
+        XCTAssertEqual(review?.cards?.first?.title, "a")
+        XCTAssertEqual(review?.archetype, "Midnight Scroller")
+    }
+
+    func testDecodeReviewWithoutDeckFieldsStillWorks() {
+        let json = #"{"headline":"h","changed":[],"steady":[],"noticing":"n"}"#
+        let review = OpenRouterClient.decodeReview(json)
+        XCTAssertNotNil(review)
+        XCTAssertNil(review?.cards)
+    }
+
+    func testDeckSchemaCarriesTheClosedEnums() throws {
+        let schema = OpenRouterClient.reviewSchema(deck: true)
+        let inner = try XCTUnwrap((schema["json_schema"] as? [String: Any])?["schema"] as? [String: Any])
+        let required = try XCTUnwrap(inner["required"] as? [String])
+        XCTAssertTrue(required.contains("cards"))
+        XCTAssertTrue(required.contains("archetype"))
+        let props = try XCTUnwrap(inner["properties"] as? [String: Any])
+        let archetype = try XCTUnwrap(props["archetype"] as? [String: Any])
+        XCTAssertEqual(archetype["enum"] as? [String], Archetype.allCases.map(\.rawValue))
+        let baseRequired = try XCTUnwrap(
+            (((OpenRouterClient.reviewSchema(deck: false)["json_schema"] as? [String: Any])?["schema"]
+                as? [String: Any])?["required"]) as? [String])
+        XCTAssertFalse(baseRequired.contains("cards"),
+                       "non-deck requests keep the exact 0040 schema")
+    }
+
+    func testDocumentRendersCardsAndArchetypesBlocksOnlyInDeckMode() throws {
+        let digest = try DigestFixtures.load("freeform-week")
+        let manifest = CardComposer.manifest(for: digest)
+        let deckDoc = DigestDocument.render(digest, manifest: manifest)
+        XCTAssertTrue(deckDoc.contains("## Cards"))
+        XCTAssertTrue(deckDoc.contains("## Archetypes"))
+        XCTAssertTrue(deckDoc.contains("- topApp: Instagram"))
+        XCTAssertTrue(deckDoc.contains("- Midnight Scroller"))
+        let plain = DigestDocument.render(digest)
+        XCTAssertFalse(plain.contains("## Cards"),
+                       "v1-v5 documents are byte-identical to before 0045")
+    }
+
     // MARK: - Plumbing
 
     private func compare(_ produced: String, against file: String,

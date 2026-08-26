@@ -50,6 +50,21 @@ struct StudiesSettingsSection: View {
                          + "Answers that belong to a study stay with it.")
                 }
             }
+
+            // Gate D4 (0083): the App Review path. The disclosed access code
+            // unlocks this row in a shipping build (2.3.1: disclosed, not
+            // dormant), and a reviewer taps it to receive a completed demo
+            // study — closing flow and report walkable without a 7-day wait.
+            // `seedDemoStudy` is idempotent and refuses over a live study.
+            // Keyed on `isUnlocked`, not entitlement: this is a developer
+            // door, not a product feature (0075's separation).
+            if ProBeta.shared.isUnlocked {
+                Button {
+                    DemoSeed.seedDemoStudy(ctx)
+                } label: {
+                    Label("Open the demo study", systemImage: "sparkles")
+                }
+            }
         } header: {
             Text("Studies")
         } footer: {

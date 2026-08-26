@@ -36,6 +36,7 @@ struct HomeView: View {
     @State private var showingSettings = false
     @State private var showingClosing = false
     @State private var presentedReport: StoredStudyReport?
+    @State private var reportRouter = StudyReportRouter.shared
     @State private var journalTarget: Target?
     @State private var showPauseSheet = false
 
@@ -103,8 +104,30 @@ struct HomeView: View {
                 get: { presentedReport != nil },
                 set: { if !$0 { presentedReport = nil } })) {
                 if let presentedReport {
-                    StudyReportView(document: presentedReport.report)
+                    LockedReportView(document: presentedReport.report)
                         .inlineNavigationTitle()
+                        .onAppear { StudyReportStore.shared.markViewed(presentedReport.studyId) }
+                }
+            }
+            // The announce router's cover (Wave 3 integration): a tap on
+            // "your report is ready" lands here — the old home's wrapped
+            // cover role, taken over per StudyReportRouter's doc. Behind the
+            // same AppLock gate as every real-report surface; marking viewed
+            // waits for the report to actually be on screen.
+            .compatFullScreenCover(isPresented: Binding(
+                get: { reportRouter.presented != nil },
+                set: { if !$0 { reportRouter.dismiss() } })) {
+                if let routed = reportRouter.presented {
+                    NavigationStack {
+                        LockedReportView(document: routed.report)
+                            .inlineNavigationTitle()
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Done") { reportRouter.dismiss() }
+                                }
+                            }
+                            .onAppear { StudyReportStore.shared.markViewed(routed.studyId) }
+                    }
                 }
             }
             .navigationDestination(isPresented: Binding(

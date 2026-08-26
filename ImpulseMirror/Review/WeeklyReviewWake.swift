@@ -1,28 +1,46 @@
 import Foundation
 import SwiftData
 
-/// The one wake sequence, in one place, behind the Pro beta gate (0075).
+/// The one wake sequence, in one place, behind the Pro beta gate (0075) —
+/// study-only since the 0080 swap.
 ///
-/// Before this file the four-line ritual — renew the key, generate if a close
-/// is owed, flush the receipt outbox, re-arm the background task — was
-/// copy-pasted at three sites (two in the old multi-mirror home, one in
-/// `BackgroundReviewTask.run`), which is exactly the shape that lets a gate
-/// get added to two of them. Every wake source calls through here now, so
-/// "locked devices do not run the pipeline" is one `guard`, not three.
+/// Every wake source (foreground, the two background tasks, the Settings
+/// debug row) calls through here, so "locked devices do not run the pipeline"
+/// stays one `guard`, not three. What a wake does now:
 ///
-/// A locked device neither calls the desk nor records a failed week: with no
-/// gate, a non-subscriber's wake falls through to the pilot route, 404s
-/// against a desk with `PILOT_MODE` off, resolves no writer, and settles the
-/// week as `.failed` — a ledger entry and a network call for a feature the
-/// user cannot see. The re-arm still happens (harmless: it only schedules),
-/// so the background schedule is live the moment the gate opens.
+/// 1. **The study path** (`StudyReviewFlow.run`, 0083 WP5): close the study
+///    window if day 7 passed, and when the closing flow is complete, make the
+///    one desk call, render, and archive the report. This is the ONLY
+///    generation in the app.
+/// 2. **Announce** a report this very wake produced ("your report is ready"),
+///    through the same provisional-notification rules the weekly review
+///    established (0056) — never for a retry, because a retry returns nil.
+/// 3. **Flush the receipt outbox** (0063). Receipts now carry study outcomes
+///    only, which also retires the Wave-2 retro's receipt-key collision: the
+///    weekly path keyed receipts by its close day and the study path keys
+///    them by the study's closing day, and with both alive one `owe` could
+///    replace the other's row. Only one writer remains.
+/// 4. **Re-arm** the background pre-warm — for the active study's end date,
+///    not a weekly close. No study, no arming: there is nothing to wake for.
+///
+/// What is GONE from this sequence, deliberately (0080): the desk-key
+/// renewal (`ReviewWriterResolver.ensureProvisioned` — the study path rides
+/// per-study credits from `StudyCreditVault`, so wakes no longer touch the
+/// weekly key route) and the weekly generation
+/// (`WeeklyReviewCoordinator.generateIfDue`). A week of old-style reach data
+/// produces no desk call and no card JSON; `StudyWakeTests` pins that.
+///
+/// A locked device still neither calls the desk nor records anything: the
+/// study step, the announcement, and the receipt flush all sit behind the
+/// gate. The re-arm still happens (harmless: it only schedules, and with no
+/// study it schedules nothing), so the background schedule is live the moment
+/// the gate opens.
 enum WeeklyReviewWake {
-    /// The gate and the pipeline's collaborators are injectable for the same
-    /// reason `generateIfDue`'s are: so the locked and unlocked halves of the
-    /// property above can each be asserted without a singleton in the way.
-    /// The study collaborators (0083 WP5) follow suit: nil means the shipping
+    /// The collaborators are injectable so the locked and unlocked halves can
+    /// each be asserted without a singleton in the way. Nil means the shipping
     /// singletons and the vaulted credit; tests hand in temp stores, a
-    /// repo-rooted pack library, and a canned credit.
+    /// repo-rooted pack library, a canned credit, and a spy notification
+    /// center.
     @MainActor
     @discardableResult
     static func run(ctx: ModelContext,
@@ -30,50 +48,46 @@ enum WeeklyReviewWake {
                     source: ReviewRun.Source,
                     gate: ProBeta = .shared,
                     session: URLSession = .shared,
-                    store: ReviewStore = .shared,
                     defaults: UserDefaults = .standard,
-                    consent: TelemetryConsent = .shared,
-                    outbox: ReviewOutbox? = nil,
-                    runLog: ReviewRunLog? = nil,
                     announce: Bool = true,
+                    announcer: NotificationScheduling = SystemNotificationCenter(),
                     studyReports: StudyReportStore? = nil,
                     packs: StudyPackLibrary? = StudyPackLibrary.bundled,
-                    studyCredit: ((Study) -> String?)? = nil) async -> StoredReview? {
+                    studyCredit: ((Study) -> String?)? = nil) async -> StoredStudyReport? {
         guard gate.isActive else {
-            BackgroundReviewTask.arm(now: now)
+            // A locked device has no study, so this arms nothing — but going
+            // through the same call keeps the property visible in one place.
+            BackgroundReviewTask.arm(now: now, at: nextStudyWake(ctx: ctx, now: now))
             return nil
         }
-        // 0053 — the resolver, not a default: the model writer when a usable
-        // desk key is cached, and nothing otherwise. 0056 — renew first (a
-        // no-op outside the window), and a week nobody can write is recorded
-        // as failed rather than quietly written by something else.
-        try? await ReviewWriterResolver.ensureProvisioned(session: session, now: now)
-        let stored = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: ctx, now: now,
-            writer: ReviewWriterResolver.current(now: now),
-            store: store,
-            defaults: defaults,
-            consent: consent,
-            outbox: outbox ?? .shared,
-            runLog: runLog ?? .shared,
-            source: source,
-            announce: announce)
-        // 0083 WP5 — the study path, INSIDE the one sequence (never a fourth
-        // wake copy): close the window if day 7 passed, and when the closing
-        // flow is complete, make the one desk call, render, and archive the
-        // report. Behind the same gate as everything above, so a locked
-        // device's study — there can be none, but the property holds anyway —
-        // costs no desk call and no ledger row.
-        await StudyReviewFlow.run(ctx: ctx, now: now, session: session,
-                                  reports: studyReports ?? .shared,
-                                  packs: packs,
-                                  credit: studyCredit ?? { StudyCreditVault.credit(for: $0) },
-                                  defaults: defaults)
+        let stored = await StudyReviewFlow.run(ctx: ctx, now: now, session: session,
+                                               reports: studyReports ?? .shared,
+                                               packs: packs,
+                                               credit: studyCredit ?? { StudyCreditVault.credit(for: $0) },
+                                               defaults: defaults)
+        // Only a report produced by THIS wake announces: a nil covers both
+        // "nothing due" and "retry later", and re-announcing an already-stored
+        // report on every foreground would be a nag, not news.
+        if announce, let stored {
+            await ReviewAnnounce.announce(stored, center: announcer)
+        }
         // 0063 — the finish ping, after the work rather than before it. If a
         // wake runs out of runtime the receipt stays owed and rides the next
         // one, which is the whole point of it being an outbox.
         await ReviewReceiptOutbox.flushOwed(defaults: defaults, session: session)
-        BackgroundReviewTask.arm(now: now)
+        BackgroundReviewTask.arm(now: now, at: nextStudyWake(ctx: ctx, now: now))
         return stored
+    }
+
+    /// When the background pre-warm should next fire: the active study's end
+    /// instant, so the window closes (and, once the closing flow is done, the
+    /// report generates) even on a phone left in a drawer. Nil — no active
+    /// study, or its end already passed (the wake that is running handles it)
+    /// — means nothing to arm for.
+    @MainActor
+    static func nextStudyWake(ctx: ModelContext, now: Date = Date()) -> Date? {
+        guard let endsAt = StudyStore(context: ctx).activeStudy?.endsAt,
+              endsAt > now else { return nil }
+        return endsAt
     }
 }

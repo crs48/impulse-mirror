@@ -119,8 +119,8 @@ struct ReportShareCardArt: View {
 }
 
 /// The export layout: the same card at the fixed 9:16 story geometry the
-/// share artifact uses (360x640 points, rendered @3x to 1080x1920), the
-/// `ShareCardView` convention carried over.
+/// share artifact uses (360x640 points, rendered @3x to 1080x1920) — the
+/// wrapped card export's convention, outliving the deck (0080 swap).
 struct ReportShareCardExportView: View {
     let section: ReportSectionModel
     let stats: [ReportShareStat]

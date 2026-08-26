@@ -50,8 +50,11 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(InputMethod.mixed.rawValue, "mixed")
     }
 
-    /// Persisted inside every stored weekly review and re-matched by raw value
-    /// on load: a rename silently swaps a saved week's copy for template text.
+    /// Persisted inside every stored card-era review, and pinned into the
+    /// bench ratchet's goldens (`decoded-review.json`, the document's Cards
+    /// block). The deck is retired (0080 swap); these raw values survive with
+    /// the wire types (`CardWireTypes.swift`) and go with them at WP10's
+    /// bench reckoning.
     func testCardKindRawValuesAreExactlyThese() {
         XCTAssertEqual(CardKind.essay.rawValue, "essay")
         XCTAssertEqual(CardKind.topApp.rawValue, "topApp")
