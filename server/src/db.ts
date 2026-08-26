@@ -1,6 +1,8 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { date, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  date, integer, pgTable, primaryKey, serial, text, timestamp,
+} from "drizzle-orm/pg-core";
 import pg from "pg";
 
 /// The ledger (0044). Dozens of bytes per subscriber; Postgres is chosen for
@@ -58,6 +60,37 @@ export const reviewReceipts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.originalTransactionId, t.week] })],
 );
+
+/// The study ledger (0079/0082, WP4) — one row per PURCHASE of a week study.
+///
+/// `transaction_id` is the primary key, and that uniqueness is the whole
+/// anti-replay design: Apple mints one per consumable purchase, so the same
+/// JWS presented twice finds the same row and gets the same credit back —
+/// which is also the lost-local-record recovery path (a reinstalling device
+/// re-presents its unfinished or history transaction and recovers its study).
+/// This is server-side Postgres; CloudKit's no-uniques rule (0065) is an
+/// app-store rule and does not apply here.
+///
+/// `tier` records which product actually paid ('first' | 'repeat'), CHECKed in
+/// migration 0007. The desk does NOT enforce the tier-selection rule beyond
+/// recording it — it cannot: there are no accounts and no device ids, so
+/// "has this device ever had a study" is a question only the device can
+/// answer (0082 finding 4, amended by 0083). Idempotency per transaction is
+/// the enforcement that is actually possible here, and the recorded tier
+/// keeps the ledger honest about what was charged.
+///
+/// `credit` is the desk-minted opaque token the app holds and presents to
+/// `/v1/study/generate`. `generations` counts model calls against that
+/// credit, so a leaked credit is bounded (STUDY_GENERATION_CAP) rather than a
+/// free inference faucet.
+export const studyLedger = pgTable("study_ledger", {
+  transactionId: text("transaction_id").primaryKey(),
+  productId: text("product_id").notNull(),
+  tier: text("tier").notNull(), // first | repeat
+  credit: text("credit").notNull(),
+  generations: integer("generations").notNull().default(0),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type Ledger = ReturnType<typeof makeLedger>;
 
@@ -196,6 +229,56 @@ export function makeLedger(db: NodePgDatabase) {
         outcome: r.outcome,
         errorCode: r.error_code,
       }));
+    },
+
+    // ---- The study ledger (WP4) ----
+
+    findStudy(transactionId: string) {
+      return db
+        .select()
+        .from(studyLedger)
+        .where(eq(studyLedger.transactionId, transactionId))
+        .then((rows) => rows[0] ?? null);
+    },
+
+    findStudyByCredit(credit: string) {
+      return db
+        .select()
+        .from(studyLedger)
+        .where(eq(studyLedger.credit, credit))
+        .then((rows) => rows[0] ?? null);
+    },
+
+    /// Insert-if-absent, then read back. `onConflictDoNothing` + re-find is
+    /// what makes two racing provisions of the same transaction converge on
+    /// ONE row and one credit — the primary key wins the race, and the loser
+    /// returns the winner's credit rather than a 500.
+    async insertStudy(row: {
+      transactionId: string;
+      productId: string;
+      tier: string;
+      credit: string;
+    }) {
+      await db.insert(studyLedger).values(row).onConflictDoNothing();
+      const stored = await db
+        .select()
+        .from(studyLedger)
+        .where(eq(studyLedger.transactionId, row.transactionId))
+        .then((rows) => rows[0] ?? null);
+      if (stored == null) throw new Error("study ledger insert vanished");
+      return stored;
+    },
+
+    /// Count one generate call against a credit; returns the NEW count. Read
+    /// and increment in one statement so concurrent calls cannot both see the
+    /// cap's last slot.
+    async bumpStudyGenerations(transactionId: string): Promise<number> {
+      const rows = await db
+        .update(studyLedger)
+        .set({ generations: sql`${studyLedger.generations} + 1` })
+        .where(eq(studyLedger.transactionId, transactionId))
+        .returning({ generations: studyLedger.generations });
+      return rows[0]?.generations ?? 0;
     },
 
     /// Drop receipts past the retention window. The ledger is operational, not

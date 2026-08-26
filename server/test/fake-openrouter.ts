@@ -34,6 +34,11 @@ let minted = 0;
 let clockSkewMs = 0;
 /// Set by `/__control/fail`, so the harness can drive the failure path.
 let failInference: number | null = null;
+/// Set by `/__control/complete` (WP4): the next chat completions return THIS
+/// content instead of the canned v1 review — which is how the study tests
+/// hand the fake a section-question answer to validate. Null means the
+/// canned review, exactly as before.
+let chatContent: string | null = null;
 
 const now = () => new Date(Date.now() + clockSkewMs);
 
@@ -92,6 +97,11 @@ const server = createServer(async (req, res) => {
     const { status } = await readBody(req);
     failInference = status === null ? null : Number(status ?? 503);
     return json(res, 200, { failInference });
+  }
+  if (path === "/__control/complete") {
+    const { content } = await readBody(req);
+    chatContent = typeof content === "string" ? content : null;
+    return json(res, 200, { set: chatContent != null });
   }
   if (path === "/__control/state") {
     return json(res, 200, {
@@ -158,7 +168,8 @@ const server = createServer(async (req, res) => {
     return json(res, 200, {
       id: "gen-1",
       model: "fake/model",
-      choices: [{ message: { content: cannedReview() }, finish_reason: "stop" }],
+      choices: [{ message: { content: chatContent ?? cannedReview() },
+                  finish_reason: "stop" }],
       usage: { prompt_tokens: 10, completion_tokens: 20 },
     });
   }
@@ -182,3 +193,8 @@ const port = Number(process.env.PORT ?? 4545);
 server.listen(port, () => {
   console.log(`fake-openrouter listening on :${port}`);
 });
+
+/// Exported for the vitest suite (WP4), which imports this module with
+/// `PORT=0` and reads the ephemeral port off `server.address()`. The shell
+/// harness keeps running this file as a process, exactly as before.
+export { server };

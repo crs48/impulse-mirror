@@ -62,6 +62,30 @@ const schema = z.object({
     .string()
     .default("")
     .transform((s) => s.split(",").map((p) => p.trim()).filter(Boolean)),
+  // 0079/0082 (WP4) — the two week-study consumables, comma-separated:
+  // `com.impulsemirror.app.study.first` and `com.impulsemirror.app.study.repeat`.
+  // A SEPARATE list from PRODUCT_IDS on purpose: `issueKey` checks
+  // `expiresDate`, which a consumable does not carry, so a study product in
+  // that list would be refused there anyway — and keeping the lists apart
+  // means retiring the subscription later is deleting PRODUCT_IDS, not
+  // surgery on a shared one. Empty by default so a desk that predates the
+  // studies keeps booting; `/v1/study/provision` then refuses everything.
+  STUDY_PRODUCT_IDS: z
+    .string()
+    .default("")
+    .transform((s) => s.split(",").map((p) => p.trim()).filter(Boolean)),
+  // The desk-side inference credential for `/v1/study/generate` (WP4). In v2
+  // the DESK makes the model call — the device never talks to OpenRouter for a
+  // study — so this is an ordinary `sk-or-v1-…` inference key (make it a capped
+  // one), not the management key above, which cannot do inference at all.
+  // Optional: absent means the generate route answers 503 `unconfigured`,
+  // which fails soft like PILOT_TOKEN rather than taking down /healthz.
+  // Trimmed for the same pasted-newline reason as the management key.
+  STUDY_INFERENCE_KEY: z
+    .string()
+    .min(1)
+    .transform((s) => s.trim())
+    .optional(),
   REVIEW_MODEL: z.string().min(1),
   // 0056 — models to try after `REVIEW_MODEL`, in order, comma-separated. The
   // grant carries the whole list and the writer walks it, so a retired model id
