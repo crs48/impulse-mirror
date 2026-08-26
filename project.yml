@@ -283,7 +283,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.impulsemirror.review.weekly.processing
           - com.impulsemirror.review.weekly.refresh
-        NSFaceIDUsageDescription: Impulse Mirror uses Face ID to lock your mirrors, journal, and weekly review when you turn the lock on.
+        NSFaceIDUsageDescription: Impulse Mirror uses Face ID to lock your journal, reports, and reflections when you turn the lock on.
         NSMicrophoneUsageDescription: Impulse Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
