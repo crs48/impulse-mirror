@@ -152,6 +152,9 @@ function TopBar({ onOpenStudio }: { onOpenStudio: (dataset: Dataset) => void }) 
             ? "OFFLINE: talking to the stand-in, not OpenRouter"
             : "document + request body match the app"}
         </span>
+        <a href="#/packs" className="text-[11px] text-ink-dim hover:text-accent">
+          Pack preview →
+        </a>
       </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-2">

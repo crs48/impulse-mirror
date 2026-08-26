@@ -33,8 +33,10 @@ const WRITABLE = [
   /^lab\/datasets\/[A-Za-z0-9._-]{1,64}\.json$/,
 ];
 
-/** The only directories it may read. Everything else is Vite's business. */
-const READABLE = [/^ImpulseMirror\/Review\/(Prompts|Fixtures)\//];
+/** The only directories it may read. Everything else is Vite's business.
+ * Packs/ joined for the pack preview page (WP1): packs, taxonomy, and week
+ * fixtures are read live so editing a pack and reloading is the whole loop. */
+const READABLE = [/^ImpulseMirror\/Review\/(Prompts|Fixtures)\//, /^Packs\//];
 
 const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
