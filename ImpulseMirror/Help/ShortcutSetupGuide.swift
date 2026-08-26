@@ -210,12 +210,15 @@ struct ShortcutSetupGuide: View {
             )
         }
         .coordinateSpace(name: "guideScroll")
+        // The preference path below is the iOS 17 fallback only: on modern
+        // iOS the ScrollView coalesces GeometryReader preference updates and
+        // the offset never arrives during a scroll (device, 2026-08-24).
+        // `onScrollGeometryChange` is the supported way.
         .onPreferenceChange(GuideScrollOffsetKey.self) { minY in
-            let scrolled = minY < -72
-            guard scrolled != scrolledIntoSteps else { return }
-            withAnimation(reduceMotion ? nil : Motion.response) {
-                scrolledIntoSteps = scrolled
-            }
+            setScrolledIntoSteps(minY < -72)
+        }
+        .guideScrollTracking(threshold: 72) { scrolled in
+            setScrolledIntoSteps(scrolled)
         }
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
@@ -426,6 +429,13 @@ struct ShortcutSetupGuide: View {
         }
     }
 
+    private func setScrolledIntoSteps(_ scrolled: Bool) {
+        guard scrolled != scrolledIntoSteps else { return }
+        withAnimation(reduceMotion ? nil : Motion.response) {
+            scrolledIntoSteps = scrolled
+        }
+    }
+
     /// The divider starts where the step titles do: past the row's leading
     /// gutter, the 30pt number circle, and the gap after it.
     private static let dividerInset = Tokens.gutter + 30 + Tokens.Space.m
@@ -456,6 +466,24 @@ struct UntrackRow: View {
                 .font(.amCaption)
                 .foregroundStyle(Tokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private extension View {
+    /// Scroll-past-threshold tracking through the supported API on iOS 18+
+    /// (macOS 15+); older OSes keep the caller's preference-key fallback.
+    @ViewBuilder
+    func guideScrollTracking(threshold: CGFloat,
+                             onChange: @escaping (Bool) -> Void) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > threshold
+            } action: { _, scrolled in
+                onChange(scrolled)
+            }
+        } else {
+            self
         }
     }
 }
