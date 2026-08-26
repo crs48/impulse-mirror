@@ -20,14 +20,23 @@ enum DeepLinkRouter {
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return }
 
+        guard let targetParam = components.queryItems?.first(where: { $0.name == "target" })?.value,
+              let targetId = UUID(uuidString: targetParam)
+        else { return }
+
+        // 0083 WP2 (TRANSITIONAL) — the study-scope consult, BEFORE the 0076
+        // tracked check: no studies ever → legacy behavior unchanged; any
+        // study → only the active study's app intercepts, everything else
+        // returns having shown and recorded nothing. Full rule and the Wave 3
+        // removal plan: `StudyStore.seamAdmits`.
+        guard StudyStore.shared.seamAdmits(targetId: targetId) else { return }
+
         // 0076 — tracked, not merely extant. A removed mirror does not
         // intercept on any seam, and this one is reachable by a hand-built
         // automation or a stale link, so it needs the same check the App Intent
         // makes. The row itself survives removal on purpose (see `Target`), so
         // existence alone stopped being the question.
-        guard let targetParam = components.queryItems?.first(where: { $0.name == "target" })?.value,
-              let targetId = UUID(uuidString: targetParam),
-              TargetStore.shared.target(id: targetId)?.isTracked == true
+        guard TargetStore.shared.target(id: targetId)?.isTracked == true
         else { return }
         // 0035 — one shared decision (pause, then the re-trigger guard, else present)
         // so this seam counts silent opens exactly like the intents and the Mac
