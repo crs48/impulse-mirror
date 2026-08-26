@@ -278,8 +278,18 @@ final class DeskContractTests: XCTestCase {
 final class StubProtocol: URLProtocol {
     nonisolated(unsafe) private static var status = 200
     nonisolated(unsafe) private static var body = ""
+    /// Per-path overrides (0083 WP5, additive): a wake makes several desk
+    /// calls in one run, and asserting the study call needs the pilot mint and
+    /// the receipt flush answered differently. Paths not routed fall back to
+    /// the plain canned response, so every pre-WP5 test reads exactly as it
+    /// did.
+    nonisolated(unsafe) private static var routes: [String: (status: Int, body: String)] = [:]
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var lastBody: Data?
+    /// Every request this stub answered, in order — (path, body). The wake
+    /// tests read specific calls out of a multi-call run instead of racing
+    /// `lastRequest`.
+    nonisolated(unsafe) static var requestLog: [(path: String, body: Data?)] = []
     /// Counts requests, for proving a guard suppresses them rather than merely
     /// serialising them.
     nonisolated(unsafe) static var countRequests = false
@@ -291,15 +301,28 @@ final class StubProtocol: URLProtocol {
         lastRequest = nil
         lastBody = nil
         requestCount = 0
+        requestLog = []
+    }
+
+    /// Route one path to its own response, leaving the default for the rest.
+    static func respond(path: String, status: Int, body: String) {
+        routes[path] = (status, body)
     }
 
     static func reset() {
         status = 200
         body = ""
+        routes = [:]
         lastRequest = nil
         lastBody = nil
         countRequests = false
         requestCount = 0
+        requestLog = []
+    }
+
+    /// The recorded bodies sent to one path, in order.
+    static func bodies(for path: String) -> [Data] {
+        requestLog.filter { $0.path == path }.compactMap(\.body)
     }
 
     static func session() -> URLSession {
@@ -328,11 +351,14 @@ final class StubProtocol: URLProtocol {
             }
             return data
         }
+        let path = request.url?.path ?? ""
+        Self.requestLog.append((path: path, body: Self.lastBody))
 
-        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status,
+        let answer = Self.routes[path] ?? (Self.status, Self.body)
+        let response = HTTPURLResponse(url: request.url!, statusCode: answer.0,
                                        httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
+        client?.urlProtocol(self, didLoad: Data(answer.1.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
