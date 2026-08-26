@@ -109,6 +109,10 @@ struct ProBetaDeveloperSection: View {
                 // 0053 — the end-to-end pilot run: desk key → real digest →
                 // OpenRouter → the deck, with the writer name surfaced.
                 NavigationLink("Pilot Desk") { PilotDeskView() }
+                // 0083 WP7 — the study report rendered from the frozen
+                // goldens, reachable without a real study. DEBUG only: it
+                // reads the repo's fixtures via #filePath.
+                NavigationLink("Report Lab") { ReportLabView() }
                 #endif
                 #if os(iOS)
                 // 0072 — replay first-run onboarding on demand. The gate is

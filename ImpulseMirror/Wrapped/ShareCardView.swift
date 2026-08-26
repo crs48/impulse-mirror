@@ -12,10 +12,48 @@ struct ShareCardView: View {
     }
 }
 
-/// Renders one card to a shareable image. ImageRenderer runs with an EMPTY
-/// environment (no color scheme, no dynamic type), so everything the artwork
-/// depends on is injected explicitly here — without this, gradients and text
-/// styles resolve wrong off-screen.
+/// The share-image machinery, generalized (0083 WP7): any SwiftUI view to a
+/// shareable bitmap. ImageRenderer runs with an EMPTY environment (no color
+/// scheme, no dynamic type), so everything the artwork depends on is
+/// injected explicitly here — without this, gradients and text styles
+/// resolve wrong off-screen. Callers pin their appearance on purpose: a
+/// share artifact should render identically whatever the sender's settings
+/// are. `ShareCardRenderer` below keeps its exact card-deck contract by
+/// delegating here; the study report's block share is the other caller.
+enum ShareImageRenderer {
+    @MainActor
+    static func render<Content: View>(
+        _ content: Content, width: CGFloat, height: CGFloat? = nil,
+        scale: CGFloat = 3, colorScheme: ColorScheme,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> Image? {
+        renderCG(content, width: width, height: height, scale: scale,
+                 colorScheme: colorScheme, dynamicTypeSize: dynamicTypeSize)
+            .map { Image(decorative: $0, scale: scale) }
+    }
+
+    /// The raw bitmap, separately so tests can verify export geometry and
+    /// that the injected environment actually reached the artwork.
+    @MainActor
+    static func renderCG<Content: View>(
+        _ content: Content, width: CGFloat, height: CGFloat? = nil,
+        scale: CGFloat = 3, colorScheme: ColorScheme,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> CGImage? {
+        let renderer = ImageRenderer(
+            content: content
+                .environment(\.colorScheme, colorScheme)
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
+        )
+        renderer.scale = scale
+        renderer.proposedSize = ProposedViewSize(width: width, height: height)
+        return renderer.cgImage
+    }
+}
+
+/// Renders one wrapped card to a shareable image — the card deck's renderer,
+/// unchanged in contract (alive until Wave 3's swap PR), now a thin wrapper
+/// over `ShareImageRenderer`.
 enum ShareCardRenderer {
     @MainActor
     static func render(_ card: ResolvedCard) -> Image? {
@@ -26,14 +64,9 @@ enum ShareCardRenderer {
     /// and that the injected dark environment actually reached the artwork.
     @MainActor
     static func renderCG(_ card: ResolvedCard) -> CGImage? {
-        let renderer = ImageRenderer(
-            content: ShareCardView(card: card)
-                .environment(\.colorScheme, .dark)
-                .environment(\.dynamicTypeSize, .large)
-        )
-        renderer.scale = 3   // 1080x1920, story-sized
-        renderer.proposedSize = ProposedViewSize(width: 360, height: 640)
-        return renderer.cgImage
+        ShareImageRenderer.renderCG(ShareCardView(card: card),
+                                    width: 360, height: 640,   // 1080x1920 @3x
+                                    colorScheme: .dark)
     }
 }
 

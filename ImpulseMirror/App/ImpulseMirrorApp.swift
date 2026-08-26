@@ -19,6 +19,7 @@ struct ImpulseMirrorApp: App {
     #if DEBUG
     @State private var debugMirror = false
     @State private var debugDiagnostics = false
+    @State private var debugReport = false
     #endif
     /// Held for the process lifetime (0061). Not `_ =` — a discarded `Task` is
     /// still retained by its own execution, but naming it says the lifetime is
@@ -197,6 +198,13 @@ struct ImpulseMirrorApp: App {
                                                   generatedAt: Date(), writer: "template",
                                                   digest: digest, review: .empty)
                         WrappedReviewRouter.shared.present(stored, startAt: start)
+                    }
+                    // 0083 WP7 — present the study report rendered from a
+                    // frozen golden, so the long scroll can be validated
+                    // headlessly in the Simulator:
+                    //   -previewReport [-previewReportSparse]
+                    if ProcessInfo.processInfo.arguments.contains("-previewReport") {
+                        debugReport = true
                     }
                     // 0050 — run the background pre-warm's handler body inline,
                     // so generate → re-arm is exercisable in the
@@ -405,6 +413,16 @@ struct ImpulseMirrorApp: App {
                 // unreliable about stacking two of the latter on one view.
                 .sheet(isPresented: $debugDiagnostics) {
                     NavigationStack { DiagnosticsView() }
+                }
+                // 0083 WP7 — the report over a frozen golden (see the
+                // -previewReport handler above). A sheet for the same
+                // stacking reason as diagnostics.
+                .sheet(isPresented: $debugReport) {
+                    NavigationStack {
+                        StudyReportView(document:
+                            ProcessInfo.processInfo.arguments.contains("-previewReportSparse")
+                                ? ReportGoldens.sparse() : ReportGoldens.dense())
+                    }
                 }
                 #endif
         }
