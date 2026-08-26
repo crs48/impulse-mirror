@@ -1,15 +1,17 @@
 import Foundation
 import StoreKit
 
-// StoreKit is imported here deliberately, and this file joins the short list
-// (Entitlement.swift, PaywallView.swift) allowed to do so. The discipline is
-// the same one Entitlement's header defends: StoreKit stays quarantined in the
-// few Review/ files that talk money, so ProvisionedKey, the desk protocol, and
-// everything downstream stay testable with a stubbed URLSession and compile on
-// every platform. A consumable's proof model is purchase-time rather than
-// entitlement-time (0079 finding 1), which is why this cannot simply live
-// inside Entitlement: that file's whole design is `currentEntitlements`, and a
-// finished consumable never appears there.
+// StoreKit is imported here deliberately. Since WP10 deleted the subscription
+// (Entitlement.swift, PaywallView.swift — 0079's "delete it while it has zero
+// subscribers"), this file is the app's ONLY purchase mechanics, and the
+// quarantine discipline their headers defended now lives here: StoreKit stays
+// out of ProvisionedKey, the desk protocol, and everything downstream, so all
+// of it stays testable with a stubbed URLSession and compiles on every
+// platform. (`OnboardingPurchaseStep` imports StoreKit for `Product` display
+// values only; it never talks to the store.) A consumable's proof model is
+// purchase-time rather than entitlement-time (0079 finding 1) — a finished
+// consumable never appears in `Transaction.currentEntitlements`, which is why
+// the subscription's entitlement-time design could not be reused.
 
 /// The week-study purchase (0079/0082, WP4): two consumables, tier-selected on
 /// the device, provisioned against the desk BEFORE the transaction finishes.
@@ -115,10 +117,10 @@ enum StudyPurchase {
     /// Buy this device's next study. Selects the tier, purchases the matching
     /// consumable, and settles it (provision → record → finish).
     ///
-    /// Returns nil for `userCancelled` and `pending` — neither is an error,
-    /// exactly as `Entitlement.purchase` treats them; an Ask to Buy resolution
-    /// arrives later as an unfinished transaction and `resumeUnfinished()`
-    /// settles it. Throws when the desk refuses or cannot be reached — the
+    /// Returns nil for `userCancelled` and `pending` — neither is an error;
+    /// an Ask to Buy resolution arrives later as an unfinished transaction and
+    /// `resumeUnfinished()` settles it. Throws when the desk refuses or cannot
+    /// be reached — the
     /// transaction is left UNFINISHED then, on purpose: StoreKit re-delivers
     /// it and the settle retries, so a bad network minute costs a retry, not
     /// $14.99.
@@ -158,12 +160,11 @@ enum StudyPurchase {
     /// next launch, which is the retry loop working, not an error worth
     /// surfacing.
     ///
-    /// `Entitlement.startListening()` deliberately skips study products so
-    /// this is the ONLY code that finishes them. Wired at launch by
-    /// `ImpulseMirrorApp`'s bootstrap task (WP5), behind the ProBeta gate —
-    /// which is load-bearing for the test host exactly as the wake's gate is:
-    /// a locked host never settles a test suite's transactions against the
-    /// production desk.
+    /// `startListening()` deliberately skips study products so this is the
+    /// ONLY code that finishes them. Wired at launch by `ImpulseMirrorApp`'s
+    /// bootstrap task (WP5), behind the ProBeta gate — which is load-bearing
+    /// for the test host exactly as the wake's gate is: a locked host never
+    /// settles a test suite's transactions against the production desk.
     @MainActor
     static func resumeUnfinished(history: StudyPurchaseHistory,
                                  session: URLSession = .shared) async {
@@ -190,6 +191,63 @@ enum StudyPurchase {
             // Stable order by tier, not by price: a regional price inversion
             // must not swap which card says "first study".
             ($0.id == firstProductId ? 0 : 1) < ($1.id == firstProductId ? 0 : 1)
+        }
+    }
+
+    /// Restore (WP10, the 0075 property reinterpreted for consumables): walk
+    /// the transaction history for a study purchase and re-present its JWS —
+    /// the desk's per-transaction idempotency re-issues the SAME credit, which
+    /// is the documented recovery path for a device that lost its local record
+    /// (reinstall, or a vault lost between studies). A success re-vaults the
+    /// credit and records the history, so tier selection answers `repeat` and
+    /// `ProBeta.isActive` opens the studies surface without the access code —
+    /// the consumable's version of "a restorer always reaches Manage/Restore".
+    ///
+    /// Finished consumables reach `Transaction.all` only because
+    /// `SKIncludeConsumableInAppPurchaseHistory` is set in Info.plist
+    /// (project.yml, per 0079's WWDC24 note); the newest matching purchase
+    /// wins the one-slot vault. `AppStore.sync()` first, for the same reason
+    /// the subscription's Restore called it: a fresh install has no history
+    /// cached until Apple is asked.
+    @MainActor
+    @discardableResult
+    static func restore(history: StudyPurchaseHistory,
+                        session: URLSession = .shared) async -> Bool {
+        try? await AppStore.sync()
+        for await result in Transaction.all {
+            guard case .verified(let txn) = result,
+                  productIds.contains(txn.productID) else { continue }
+            guard let credit = try? await provision(jws: result.jwsRepresentation,
+                                                    session: session)
+            else { continue }
+            StudyCreditVault.store(credit)
+            history.recordProvisionedStudy()
+            return true
+        }
+        return false
+    }
+
+    /// The StoreKit transaction listener (0061's, inherited from the deleted
+    /// `Entitlement` when WP10 removed the subscription). Started once from
+    /// `ImpulseMirrorApp.init()`, and still required: a transaction that
+    /// arrives while nothing is listening is re-delivered on every launch
+    /// until something finishes it.
+    ///
+    /// It finishes every verified transaction EXCEPT study products —
+    /// finishing one of those here would consume the redelivery that makes a
+    /// crash between purchase and provision self-heal (`resumeUnfinished()`
+    /// is their only settler; the exclusion is pinned from both directions in
+    /// `StudyPurchaseTests`). With the subscription gone this normally sees
+    /// nothing at all; what remains in its path is history — a beta device's
+    /// sandbox subscription, say — which it quietly finishes and drops.
+    @discardableResult
+    static func startListening() -> Task<Void, Never> {
+        Task.detached {
+            for await result in Transaction.updates {
+                guard case .verified(let txn) = result else { continue }
+                if productIds.contains(txn.productID) { continue }
+                await txn.finish()
+            }
         }
     }
 }

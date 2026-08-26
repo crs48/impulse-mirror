@@ -5,21 +5,27 @@ import SwiftUI
 /// `ProBetaSection` stands where the paid section stands: locked it is a
 /// code-entry row (the app's only visible trace of the beta), active it is
 /// the Studies section (0083 WP9 — `StudiesSettingsSection` replaced 0069's
-/// `SubscriptionSettingsSection` when studies replaced the subscription; the
-/// old section's file stays until WP10 deletes it). `ProBetaDeveloperSection`
-/// is the Developer group at the bottom of Settings — Release-visible for the
-/// first time, because the whole point of the gate is testing production
-/// builds, and a production build with no build stamp and no export is a
-/// production build that cannot be tested.
+/// `SubscriptionSettingsSection` when studies replaced the subscription;
+/// WP10 deleted the old section with the subscription products).
+/// `ProBetaDeveloperSection` is the Developer group at the bottom of
+/// Settings — Release-visible for the first time, because the whole point of
+/// the gate is testing production builds, and a production build with no
+/// build stamp and no export is a production build that cannot be tested.
 ///
-/// Two different reads on purpose (see `ProBeta`): the subscription half keys
-/// on `isActive` — an entitled device must always reach Manage / Cancel /
-/// Restore (3.1.1), code or no code — while the developer half keys on
-/// `isUnlocked`, because paying should not hand anyone the developer tools.
+/// Two different reads on purpose (see `ProBeta`): the studies half keys on
+/// `isActive` — a device that owns a study must always reach it and the
+/// Restore row (3.1.1, consumable reading), code or no code — while the
+/// developer half keys on `isUnlocked`, because paying should not hand
+/// anyone the developer tools.
 struct ProBetaSection: View {
     @State private var beta = ProBeta.shared
     @State private var code = ""
     @State private var wrong = false
+    @State private var restoring = false
+    /// Set after a restore attempt. Also what re-runs `body` so a successful
+    /// restore lands on the Studies section at once: `ProBeta.isActive`'s
+    /// ownership half is a plain closure over the store, not observed state.
+    @State private var restoreNote: String?
 
     var body: some View {
         if beta.isActive {
@@ -31,6 +37,17 @@ struct ProBetaSection: View {
                     .onSubmit(attempt)
                 Button("Unlock") { attempt() }
                     .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty)
+                // The restorer's door (WP10): a reinstalled device that owns
+                // a study must reach it WITHOUT the code — the 0075 override
+                // used to arrive through StoreKit's entitlement query on its
+                // own, but a consumable's recovery has to be asked for.
+                Button {
+                    Task { await restore() }
+                } label: {
+                    Label(restoring ? "Restoring\u{2026}" : "Restore a purchase",
+                          systemImage: "arrow.clockwise")
+                }
+                .disabled(restoring)
             } header: {
                 Text("Pro beta")
             } footer: {
@@ -44,6 +61,14 @@ struct ProBetaSection: View {
         if !wrong { code = "" }
     }
 
+    private func restore() async {
+        guard !restoring else { return }
+        restoring = true
+        defer { restoring = false }
+        let found = await StudyPurchase.restore(history: StudyStore.shared)
+        restoreNote = found ? "found" : "missing"
+    }
+
     private var footerCopy: String {
         if beta.lockedUntil.map({ $0 > Date() }) == true {
             return "Too many tries. Wait a minute, then try again."
@@ -51,9 +76,15 @@ struct ProBetaSection: View {
         if wrong {
             return "That code didn't match."
         }
+        if restoreNote == "missing" {
+            return "We couldn't find a study purchase on this Apple Account. "
+                + "Week studies are in a closed beta; enter the code you were "
+                + "given to join."
+        }
         return "Week studies are in a closed beta while we test them end to "
-            + "end. Enter the code you were given to join. Until then you can "
-            + "browse the sample report and try the mirror."
+            + "end. Enter the code you were given to join, or restore a study "
+            + "you already bought. Until then you can browse the sample report "
+            + "and try the mirror."
     }
 }
 
@@ -88,13 +119,13 @@ struct ProBetaDeveloperSection: View {
                         .font(.footnote.monospaced())
                         .foregroundStyle(.secondary)
                 }
-                // 0075 — an immediate wake, for the first production week: the
-                // same guarded sequence every other source runs (so it inherits
-                // the ledger, the receipt, and the once-per-week latch — it
-                // cannot regenerate a written week), just without waiting for
-                // the next foreground transition. `.debug` so the run log says
-                // a person asked.
-                Button(wroteNow ? "Attempted — see Diagnostics & Data" : "Write this week now") {
+                // 0075, re-aimed at studies — an immediate wake: the same
+                // guarded sequence every other source runs (so it inherits the
+                // study state machine, the receipt, and phase A's idempotency —
+                // it cannot double-ask the desk), just without waiting for the
+                // next foreground transition. `.debug` so the run log says a
+                // person asked.
+                Button(wroteNow ? "Attempted — see Diagnostics & Data" : "Run the study wake now") {
                     Task {
                         await WeeklyReviewWake.run(ctx: ctx, source: .debug)
                         wroteNow = true
@@ -102,13 +133,11 @@ struct ProBetaDeveloperSection: View {
                 }
                 .disabled(wroteNow)
                 #if DEBUG
-                // 0040 — the review quality lab: fixture digests through N
-                // models, rated blind against the template floor. DEBUG only:
-                // it and the Pilot Desk lean on DebugOverride and the BYOK
-                // key, which are compiled out of Release on purpose.
-                NavigationLink("Review Lab") { ModelLabView() }
-                // 0053 — the end-to-end pilot run: desk key → real digest →
-                // OpenRouter → the deck, with the writer name surfaced.
+                // (The Review Lab is gone — deleted with the card deck, 0080
+                // swap; the TypeScript bench in lab/ is the prompt tool now.)
+                // 0053 — the desk key route, pokeable from a device. Lab
+                // machinery since the 0080 swap: no shipping path mints a
+                // weekly key, but the route and its tests stay.
                 NavigationLink("Pilot Desk") { PilotDeskView() }
                 // 0083 WP7 — the study report rendered from the frozen
                 // goldens, reachable without a real study. DEBUG only: it
@@ -149,8 +178,7 @@ struct ProBetaDeveloperSection: View {
                     Label("Export your reflections", systemImage: "square.and.arrow.up")
                 }
                 // On a row, not the Section: modifiers directly on a `Section`
-                // can fall outside what a `Form` recognises as its rows (the
-                // same note as SubscriptionSettingsSection's).
+                // can fall outside what a `Form` recognises as its rows.
                 .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
                     ShareLink(item: item.url) {
                         Label("Share impulse-mirror-export.json", systemImage: "doc.text")
@@ -158,8 +186,8 @@ struct ProBetaDeveloperSection: View {
                     .padding()
                     .compatDetents([.medium])
                 }
-                // Last on purpose: the door out. Product surfaces stay while a
-                // subscription is entitled (`isActive`); these rows go at once.
+                // Last on purpose: the door out. Product surfaces stay while
+                // this device owns a study (`isActive`); these rows go at once.
                 Button("Lock Pro beta", role: .destructive) {
                     beta.lock()
                 }

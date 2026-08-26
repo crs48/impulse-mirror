@@ -15,11 +15,11 @@ import Observation
 ///
 /// - **The close clock** (`lastClose` / `owedCloses` / `nextClose` /
 ///   `closeKey` / `label`, over `ReviewSchedule`): stored card-era reviews
-///   are named by close keys, `ReviewStore`'s pre-0054 purge unlatches by
-///   them, and `WeeklyReviewStatus` (the Diagnostics sentence, WP9/WP10's to
-///   remove) still describes the last close. The identity rules — the hour
-///   rides in the key only under a multi-close cadence — are unchanged, so
-///   no stored week is orphaned.
+///   are named by close keys, and `ReviewStore`'s pre-0054 purge unlatches
+///   by them. (`WeeklyReviewStatus`, the Diagnostics sentence that also read
+///   the clock, went with the subscription — WP10.) The identity rules — the
+///   hour rides in the key only under a multi-close cadence — are unchanged,
+///   so no stored week is orphaned.
 /// - **The latch plumbing** (`considered` / `unlatch` / `retry` over
 ///   `ReviewOutbox`): reads and clears state; nothing writes new records.
 /// - **`backfillCloses`**: sizes `owedCloses` and bounds `ReviewOutbox`'s
@@ -129,15 +129,9 @@ enum WeeklyReviewCoordinator {
         outbox.forget(weekEnding)
     }
 
-    /// Re-open a failed week, clearing its backoff — the "Try again" button on
-    /// the Diagnostics status row (WP9/WP10 retire the row; until then the tap
-    /// must keep doing what its copy says it does to the ledger, even though
-    /// no generation will follow).
-    @MainActor
-    static func retry(_ weekEnding: String, outbox: ReviewOutbox = .shared) {
-        outbox.retryNow(weekEnding)
-        ProviderBreaker.reset()
-    }
+    // ("Try again" — `retry(_:outbox:)` — is gone with its Diagnostics row:
+    // WP10 deleted `WeeklyReviewStatus`, nothing else called it, and no
+    // generation could have followed the tap anyway.)
 
     // MARK: - WP9 compile shims (DEBUG only — delete with WP9's integration)
 

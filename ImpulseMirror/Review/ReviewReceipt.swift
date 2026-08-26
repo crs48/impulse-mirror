@@ -128,12 +128,15 @@ enum ReviewReceiptOutbox {
         persist(rows, defaults)
     }
 
-    /// The default credential, mirroring `ReviewWriterResolver.ensureProvisioned`'s
-    /// branch exactly — entitled first, pilot second. Injected in tests so this
-    /// type stays free of StoreKit, like `ProvisionedKey`.
+    /// The default credential: the pilot id, always. The entitled branch died
+    /// with the subscription (WP10) — a consumable never appears in
+    /// `currentEntitlements`, so a study install never had a JWS to present
+    /// here and every shipped receipt already rode the pilot id. The
+    /// `.entitled` case stays in the wire vocabulary because the desk still
+    /// accepts it and `ReviewReceiptTests` pins its body shape. Injected in
+    /// tests so this type stays free of StoreKit, like `ProvisionedKey`.
     static func defaultCredential() async -> ReceiptCredential? {
-        if let jws = await Entitlement.currentJWS() { return .entitled(jws: jws) }
-        return .pilot(id: ProvisionedKey.pilotId())
+        .pilot(id: ProvisionedKey.pilotId())
     }
 
     // MARK: - Transport

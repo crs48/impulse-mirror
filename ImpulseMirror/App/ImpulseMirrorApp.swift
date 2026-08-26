@@ -23,7 +23,7 @@ struct ImpulseMirrorApp: App {
     /// Held for the process lifetime (0061). Not `_ =` — a discarded `Task` is
     /// still retained by its own execution, but naming it says the lifetime is
     /// deliberate and gives anything that ever needs to stop listening a handle.
-    private let entitlementListener: Task<Void, Never>
+    private let transactionListener: Task<Void, Never>
 
     init() {
         // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
@@ -42,9 +42,9 @@ struct ImpulseMirrorApp: App {
         // states outright: a transaction that arrives while nothing is listening
         // is re-delivered on every launch until something finishes it, and an
         // Ask-to-Buy purchase approved while the app was closed arrives exactly
-        // that way. It provisions nothing — it only drops a key a revoked
-        // entitlement no longer justifies.
-        entitlementListener = Entitlement.startListening()
+        // that way. It finishes non-study strays only; study consumables are
+        // settled solely by `resumeUnfinished` in the bootstrap task below.
+        transactionListener = StudyPurchase.startListening()
         #if os(iOS)
         // 0072 — the gate, read before the first frame. Touching
         // `AppDatabase.shared` here is not a new cost: `.modelContainer` below

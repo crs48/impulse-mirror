@@ -51,12 +51,14 @@ const schema = z.object({
   // it in — and it demands it at construction, so the failure is a desk that
   // does not boot rather than a request that does not verify (0061).
   APP_APPLE_ID: z.coerce.number().int().positive().optional(),
-  // The auto-renewable products the desk will mint for — one service at two
-  // durations (monthly and yearly, one subscription group; launch runbook
-  // step 3b). Comma-separated. `PRODUCT_ID` is the pre-yearly single-value
-  // spelling and still works as a fallback, so both Railway environments keep
-  // booting across the cutover; the resolved list the desk reads is
-  // `PRODUCT_IDS`, below the schema. At least one of the two must be set.
+  // HISTORICAL since WP10: the app sells no subscription — these ids
+  // (pro.monthly/pro.yearly) gate only the retired weekly-key route
+  // (`/v1/key`), which survives as lab machinery (Pilot Desk, the canary's
+  // predecessor). Kept so deployed desks keep booting; the LIVE catalog is
+  // STUDY_PRODUCT_IDS below. Comma-separated; `PRODUCT_ID` is the older
+  // single-value spelling and still works as a fallback. The resolved list
+  // the desk reads is `PRODUCT_IDS`, below the schema. At least one of the
+  // two must be set.
   PRODUCT_ID: z.string().min(1).optional(),
   PRODUCT_IDS: z
     .string()

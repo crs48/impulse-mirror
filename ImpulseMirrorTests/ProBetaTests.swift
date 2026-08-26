@@ -1,10 +1,10 @@
 import XCTest
 @testable import ImpulseMirror
 
-/// The Pro beta gate (0075). Everything here drives `ProBeta` through its
-/// injectable seams — a scratch `UserDefaults`, an explicit hash, an explicit
-/// clock, an explicit entitlement — so no test touches Info.plist, StoreKit,
-/// or real time.
+/// The Pro beta gate (0075, re-keyed on owned-study by WP10). Everything here
+/// drives `ProBeta` through its injectable seams — a scratch `UserDefaults`,
+/// an explicit hash, an explicit clock, an explicit ownership answer — so no
+/// test touches Info.plist, the store, or real time.
 @MainActor
 final class ProBetaTests: XCTestCase {
 
@@ -30,9 +30,9 @@ final class ProBetaTests: XCTestCase {
     }
 
     /// A locked gate, regardless of the DEBUG default.
-    private func lockedBeta(entitled: Bool = false) -> ProBeta {
+    private func lockedBeta(ownsStudy: Bool = false) -> ProBeta {
         ProBeta(defaults: defaults, arguments: ["-proBetaLocked"],
-                entitled: { entitled })
+                ownsStudy: { ownsStudy })
     }
 
     // MARK: - The hash
@@ -95,18 +95,18 @@ final class ProBetaTests: XCTestCase {
         XCTAssertTrue(beta.isUnlocked)
     }
 
-    // MARK: - Entitlement overrides the latch (3.1.1)
+    // MARK: - An owned study overrides the latch (3.1.1, consumable reading)
 
-    func testAnEntitledDeviceIsActiveWithoutTheCode() {
-        let beta = lockedBeta(entitled: true)
+    func testAStudyOwningDeviceIsActiveWithoutTheCode() {
+        let beta = lockedBeta(ownsStudy: true)
         XCTAssertFalse(beta.isUnlocked,
                        "paying does not hand anyone the developer tools")
         XCTAssertTrue(beta.isActive,
-                      "a subscriber always reaches Manage / Cancel / Restore")
+                      "a buyer or restorer always reaches their studies and Restore")
     }
 
-    func testLockingKeepsAnEntitledDeviceActive() {
-        let beta = lockedBeta(entitled: true)
+    func testLockingKeepsAStudyOwningDeviceActive() {
+        let beta = lockedBeta(ownsStudy: true)
         beta.unlock(code: "sesame", against: Self.sesameHash)
         beta.lock()
         XCTAssertFalse(beta.isUnlocked)
@@ -121,7 +121,7 @@ final class ProBetaTests: XCTestCase {
     /// of the same three lines in `ProBeta.init` — reviewed there, and proven
     /// on-device by the validation checklist's fresh-Release-install step.
     func testADebugBuildStartsUnlocked() {
-        let beta = ProBeta(defaults: defaults, arguments: [], entitled: { false })
+        let beta = ProBeta(defaults: defaults, arguments: [], ownsStudy: { false })
         XCTAssertTrue(beta.isUnlocked)
     }
 
@@ -139,7 +139,7 @@ final class ProBetaTests: XCTestCase {
         XCTAssertTrue(lockedBeta().isUnlocked)
 
         defaults.set(false, forKey: ProBeta.storageKey)
-        let beta = ProBeta(defaults: defaults, arguments: [], entitled: { false })
+        let beta = ProBeta(defaults: defaults, arguments: [], ownsStudy: { false })
         XCTAssertFalse(beta.isUnlocked)
     }
 }

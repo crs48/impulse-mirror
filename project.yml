@@ -264,6 +264,12 @@ targets:
         # No custom crypto — answers TestFlight's export-compliance question up
         # front so every build doesn't prompt for it.
         ITSAppUsesNonExemptEncryption: false
+        # WP10 (0079's WWDC24 note) — finished study consumables appear in
+        # `Transaction.all`, which is what makes `StudyPurchase.restore`'s
+        # ledger re-issue path work after a reinstall. Purchases made by a
+        # build WITHOUT this key never enter history, so it must never be
+        # dropped once a build has sold anything.
+        SKIncludeConsumableInAppPurchaseHistory: true
         # 0050 — the weekly review's background pre-warm. `processing` buys
         # minutes for the generation, `fetch` is the cheap second chance.
         # Neither is the schedule: generate-on-foreground remains the floor if
@@ -473,6 +479,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        # WP10 — see the iOS target: consumable history for the restore path.
+        SKIncludeConsumableInAppPurchaseHistory: true
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Impulse Mirror records optional audio diary entries — only on your device.
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
