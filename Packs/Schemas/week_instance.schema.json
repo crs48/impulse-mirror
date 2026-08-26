@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://impulsemirror.com/schemas/week_instance.schema.json",
+  "title": "Impulse Mirror week instance",
+  "description": "Everything the renderer may know about one study week (0078, revised by 0081 and gates D1-D5 in 0083). Deliberate absences, all decided: no turn-back fields and no visit-length fields (gate D2 held the 0054 line - whether a reach proceeded into the app, and for how long, are not metrics this product records); no per-open classification (reasons are classified once, at week end). Hour-band convention (0078, edge cases pinned in 0083 WP0): morning 5-11, work 11-17, evening 17-22, late 22-02 WHICH SPANS MIDNIGHT (hour >= 22 or hour < 2); 02:00-04:59 belongs to NO band and never counts toward a band share. Day z-scores: a zero-variance week defines sigma = 0 -> every z-score is 0 (no spike/quiet detector fires on a flat week).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "study", "reaches"],
+  "properties": {
+    "schema": { "const": 1 },
+    "study": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "app_name", "pack_id", "family", "week_index", "starts_on", "ends_on"],
+      "properties": {
+        "app_id": { "type": "string", "minLength": 1 },
+        "app_name": { "type": "string", "minLength": 1 },
+        "pack_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "family": {
+          "enum": ["social_feed", "video", "dating", "llm", "messaging", "email", "games"]
+        },
+        "week_index": { "type": "integer", "minimum": 1 },
+        "starts_on": { "type": "string", "format": "date" },
+        "ends_on": { "type": "string", "format": "date" }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answers"],
+      "description": "The pre-week survey (0082 screens 1f/1g): free text, asked once, skippable. Absent baseline hides answers_echo (hide-on-empty).",
+      "properties": {
+        "answers": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["question_id", "text"],
+            "properties": {
+              "question_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+              "input_method": { "enum": ["typed", "spoken", "mixed"] }
+            }
+          }
+        }
+      }
+    },
+    "reaches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "at", "intercepted"],
+        "description": "One cooldown-bounded reach (0045/0054). reflection is the user's words; absent reflection on an intercepted reach is a skip. intercepted=false is a paused slide-through.",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "at": { "type": "string", "format": "date-time" },
+          "intercepted": { "type": "boolean" },
+          "reflection": { "type": "string", "minLength": 1, "maxLength": 4000 },
+          "input_method": { "enum": ["typed", "spoken", "buttons", "mixed"] }
+        }
+      }
+    },
+    "clusters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assignments"],
+      "description": "Week-end classification (desk answer, validated on device). Values are taxonomy ids or 'unclassified'; id membership is validator-enforced against taxonomy.json + the study's family. 'unclassified' counts toward totals and never enters a sentence.",
+      "properties": {
+        "assignments": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "propertyNames": { "format": "uuid" }
+        }
+      }
+    },
+    "piles": {
+      "type": "array",
+      "maxItems": 24,
+      "description": "Presentation-only sub-groups for the sort (0081 finding 2). A pile name MUST be a verbatim fragment of one of its member reflections (device-validated; a failing pile dissolves into its parent cluster). Piles never mint taxonomy ids.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "parent_cluster_id", "name", "reflection_ids"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+          "parent_cluster_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+          "reflection_ids": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "string", "format": "uuid" }
+          }
+        }
+      }
+    },
+    "quotes": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Desk quote picks: ids into reaches, never text (0080 finding 3). buttons-method reflections are ineligible (0071 quotableAnswers rule, device-enforced).",
+      "properties": {
+        "top": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "type": "string", "format": "uuid" },
+          "description": "The week's top quotes, ranked. The share-card title is the USER'S pick from these (gate D3)."
+        },
+        "per_cluster": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 2,
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" }
+        }
+      }
+    },
+    "sort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcomes"],
+      "description": "The closing sort (0081 boards 2a-2d): list + buttons, not swiping. Keys are pile ids (or bare cluster ids for the pre-grouped tail); aggregation to clusters drives doors.",
+      "properties": {
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": { "enum": ["more", "less", "same"] },
+          "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]*$" }
+        }
+      }
+    },
+    "closing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Post-sort closing answers. Max 3 anomaly questions (0081 raised 0078's cap of 2), drawn from the six detectors, skippable; answers are printed verbatim, never paraphrased.",
+      "properties": {
+        "anomaly_answers": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["detector_id", "text"],
+            "properties": {
+              "detector_id": {
+                "enum": ["spike_day", "quiet_day", "late_night", "cluster_dominates", "reasons_collapsing", "cluster_hour_link"]
+              },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        },
+        "intention": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "door_id": {
+              "enum": ["sharper_question", "window_handoff", "skip_mirror_protection", "no_change_keep_watching"],
+              "description": "The door that seeded this intention, when one did; delta (week 2+) checks the number behind it."
+            }
+          }
+        },
+        "share_card_quote_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Gate D3: the user's pick from quotes.top, used as the share-card title. Never generated, never curated."
+        }
+      }
+    }
+  }
+}
