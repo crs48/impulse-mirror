@@ -188,6 +188,14 @@ export function validatePackObject(
     for (const q of r.data.baseline_questions)
       for (const v of copyViolations(q.text)) errors.push(`${q.id}: ${v}`);
     for (const v of copyViolations(r.data.prompt)) errors.push(`prompt: ${v}`);
+    // WP1b amendment: every user-facing family string is lint-covered, not
+    // just the questions (labels, subtitles, and frame lines render too).
+    for (const [field, text] of [
+      ["label", r.data.label],
+      ["picker_subtitle_pattern", r.data.picker_subtitle_pattern],
+      ["report.frame_line", r.data.report?.frame_line],
+    ] as const)
+      for (const v of copyViolations(text ?? "")) errors.push(`${field}: ${v}`);
     const familyScope = familyClusterIds(tax, r.data.id);
     for (const [cid, text] of Object.entries(r.data.sharper_questions ?? {})) {
       if (!familyScope.has(cid) || cid === "unclassified")
@@ -204,6 +212,11 @@ export function validatePackObject(
     for (const s of r.data.baseline_swaps ?? [])
       for (const v of copyViolations(s.question.text)) errors.push(`${s.question.id}: ${v}`);
     if (r.data.prompt) for (const v of copyViolations(r.data.prompt)) errors.push(`prompt: ${v}`);
+    for (const [field, text] of [
+      ["picker_subtitle", r.data.picker_subtitle],
+      ["report.frame_line", r.data.report?.frame_line],
+    ] as const)
+      for (const v of copyViolations(text ?? "")) errors.push(`${field}: ${v}`);
   } else {
     errors.push(`unknown pack kind: ${String(kind)}`);
   }
