@@ -80,16 +80,16 @@ a test suite, not a description.
 
 ## Decision Gates
 
-None of these block starting; each blocks the merge listed. Collect all
-five in one session.
+**All five answered by Chris, 2026-08-26.** Recorded answers are the
+contract; changes to answers are new gates.
 
-| gate | question | decider | blocks merge of | source |
-|---|---|---|---|---|
-| **D1** | Intercept/demo question wording — "Why are you opening {app}?" vs "What brought you to {app} right now?" (per-pack `prompt:` either way; packs and designs must agree) | Chris | WP1 (pack copy), WP8 (demo) | 0079 f5, 0081, 0082 |
-| **D2** | Turn-backs: scoped re-add of the interstitial's continue-vs-close Bool during studies, or hold the 0054 line (report degrades gracefully) | **Ananta** + Chris | WP2 (field), WP3 (detector/section), WP6 (closing Q3) | 0081 finding 3 |
-| **D3** | Share-card title: user-picked verbatim quote (recommended) vs per-family closed set vs stats-only — gates the report card *and* the paywall sample peek | Chris | WP3 (templates), WP7, WP8 (peek) | 0081 finding 5, 0082 |
-| **D4** | App Review demo study: does the ProBeta code open a pre-seeded demo study for the reviewer? | Chris | WP10 (runbook) | 0079/0080/0082 |
-| **D5** | Launch family set: all 7 families/42 overlays vs first 3 (social_feed, llm, video) with the rest in point releases | Chris | WP1b scope only | 0080 risk 1, 0082 f6 |
+| gate | question | **answer (2026-08-26)** | consequences |
+|---|---|---|---|
+| **D1** | Intercept/demo question wording | **"what sensation or thought brought you to {app} right now?"** — Chris's own wording, folding the body/mind pair into one question | The default `prompt` in every family pack and the demo; overlays may still specialize. Prompt files for the classify/pick calls reference this wording; v11 stays frozen. |
+| **D2** | Turn-backs: scoped re-add vs hold the 0054 line | **Hold the 0054 line** — no turn-back signal, in studies or anywhere | `turnbacks` section CUT from the report skeleton and schemas (not hidden — gone); `turnback_cluster` detector not built; share-card chip is `skip_rate`; closing questions draw from the six remaining detectors (cap 3 stands). The design boards' turn-back blocks are dropped at implementation. |
+| **D3** | Share-card title | **User-picked verbatim quote** (from their top-3) | Gates WP3 templates, WP7 card, WP8 paywall sample peek. No generated or curated persona names anywhere. |
+| **D4** | App Review demo study | **Yes** — the ProBeta code opens a pre-seeded demo study | WP8 demo-seed work doubles for review; WP10 documents it in Notes for Review (2.3.1 disclosure). |
+| **D5** | Launch family/overlay scope | **7 families + launch-table overlays (~15)**; the rest of the 42-app catalog rides family defaults | WP1b scope fixed: 7 family packs, 15 overlays, curation data for the picker; more overlays are point releases. |
 
 ## The Work Packages
 
@@ -417,7 +417,7 @@ sequenceDiagram
 
 ## Implementation Checklist
 
-- [ ] Collect D1–D5 in one sitting; record answers in this doc's gate table
+- [x] Collect D1–D5 in one sitting; record answers in this doc's gate table
 - [ ] Wave 0: execute WP0; freeze contracts; stand up the ubuntu
       validation job
 - [ ] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
