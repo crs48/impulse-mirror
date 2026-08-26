@@ -481,7 +481,7 @@ lab 100 after amendments). Notable:
 - [x] Merge Wave 1 (batched); retro the briefs — amend WP sections here if
       any agent hit a spec gap
 - [x] Wave 2: launch WP5, WP6, WP7 (UI half), WP1b
-- [ ] Wave 3: WP7 swap PR (Ananta), WP8, WP9 (Ananta)
+- [x] Wave 3: WP7 swap PR (Ananta), WP8, WP9 (Ananta)
 - [ ] Wave 4: WP10; run the full 0082 + 0080 validation lists end-to-end
 - [ ] Check off 0078–0082 as their content lands; this doc last
 
