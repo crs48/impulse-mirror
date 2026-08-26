@@ -406,6 +406,33 @@ lab 97 after integration). What the agents surfaced, and what changed:
   stand-in WP5 swaps for `StudyStore`; `resumeUnfinished()` needs launch
   wiring (WP5); tier enforcement is client-side, ledger records truth.
 
+## Wave 2 Retro (2026-08-26)
+
+All four packages green on first integration (iOS 727 / server 129 /
+lab 100 after amendments). Notable:
+
+- **Lead amendments at integration**: `sharper_questions` now legal on
+  overlays (schema + zod + `resolve.ts` whole-map law matching WP5's Swift
+  loader); report meta carries `starts_on` and the report view's day axis
+  derives day 0's weekday from it (goldens re-recorded — studies start any
+  day); the validator lints labels/subtitles/frame lines (WP1b flag).
+- **Deferred to Wave 3**: promote the More/Same/Less verdict colors from
+  `ReportPalette` to `Tokens` and point the sort UI at them (WP6+WP7 both
+  flagged); consolidate `StudyQuestionRequest` into Contracts.swift
+  (cosmetic); the receipt-key collision between study and weekly receipts
+  dies with the weekly review in the swap PR.
+- **Standing notes**: WP6 reads detector findings directly and surfaces up
+  to 3 closing questions (WP3's `closingQuestions()` still caps 2 —
+  harmless, findings carry both fills); in-progress closing lives in a
+  device-local draft file by design (write-once-whole `ClosingSurvey`);
+  the wake logs lint violations on live reports rather than blocking
+  (only user verbatim can violate; templates are test-pinned).
+- **Human steps still open (Chris)**: freeze the gold pack + WP1b's six
+  families (the llm family's third question is deliberately 1g-generic —
+  worth a look); spot-check the report's record-disclosure interaction
+  (Settings → Developer → Report Lab, 30 seconds); deploy
+  `STUDY_INFERENCE_KEY` to the desk; a physical-device dry run.
+
 ## Options And Tradeoffs
 
 - **Waves vs free-running dependencies.** Free-running (merge each package

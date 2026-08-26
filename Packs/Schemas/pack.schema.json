@@ -157,6 +157,12 @@
           "type": "boolean",
           "description": "Picker curation: appears in the onboarding top list (0082 screen 1a). Curation is pack data, not code."
         },
+        "sharper_questions": {
+          "type": "object",
+          "description": "Overlay override of the family's sharper-question map (post-Wave-2 amendment; WP5's loader resolves overlay-over-family as a whole map, like frame_line). Keys must be clusters legal for the family plus this overlay's extras.",
+          "additionalProperties": { "$ref": "#/$defs/slotText" },
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" }
+        },
         "report": {
           "type": "object",
           "additionalProperties": false,

@@ -16,6 +16,11 @@ struct StudyReport: Codable, Equatable {
         var appName: String
         var weekIndex: Int
         var dateRange: String
+        /// The week's first calendar day ("2026-08-17") so the day axis
+        /// knows which weekday day 0 is — studies start any day (WP7
+        /// flag 1, amended after Wave 2). Optional: absent in pre-amendment
+        /// documents, which were all Monday-start fixtures.
+        var startsOn: String?
         /// The single quiet line for collapsed sections; absent when
         /// nothing is hidden.
         var hiddenNote: String?
@@ -23,7 +28,7 @@ struct StudyReport: Codable, Equatable {
         enum CodingKeys: String, CodingKey {
             case packID = "pack_id", appName = "app_name"
             case weekIndex = "week_index", dateRange = "date_range"
-            case hiddenNote = "hidden_note"
+            case startsOn = "starts_on", hiddenNote = "hidden_note"
         }
     }
 

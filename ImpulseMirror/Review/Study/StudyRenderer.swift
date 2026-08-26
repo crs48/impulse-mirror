@@ -84,6 +84,7 @@ enum StudyRenderer {
                 weekIndex: week.study.weekIndex,
                 dateRange: StudyFormat.dateRange(startsOn: week.study.startsOn,
                                                  endsOn: week.study.endsOn),
+                startsOn: week.study.startsOn,
                 hiddenNote: hiddenNote),
             sections: sections)
     }

@@ -27,6 +27,7 @@ struct StudyReportModel {
         self.document = document
         self.hiddenNote = document.meta.hiddenNote
 
+        let weekdayOffset = ReportChrome.weekdayOffset(startsOn: document.meta.startsOn)
         var ordinal = 0
         var built: [ReportSectionModel] = []
         for section in document.sections where !section.hidden {
@@ -42,14 +43,15 @@ struct StudyReportModel {
                 kicker: kicker,
                 blocks: section.blocks ?? [],
                 chips: section.chips ?? [],
-                payload: Self.payload(for: section)))
+                payload: Self.payload(for: section, weekdayOffset: weekdayOffset)))
         }
         self.sections = built
     }
 
     // MARK: - Payloads
 
-    private static func payload(for section: StudyReport.Section) -> ReportPayload {
+    private static func payload(for section: StudyReport.Section,
+                                weekdayOffset: Int) -> ReportPayload {
         let data = section.data?.objectValue ?? [:]
         switch section.key {
         case .sortSummary:
@@ -62,7 +64,8 @@ struct StudyReportModel {
             guard let byDay = data["by_day"]?.arrayValue?.compactMap(\.intValue),
                   !byDay.isEmpty
             else { return .none }
-            return .days(dayBars(byDay: byDay, blocks: section.blocks ?? []))
+            return .days(dayBars(byDay: byDay, blocks: section.blocks ?? [],
+                                 offset: weekdayOffset))
 
         case .rhythm:
             guard let byHour = data["by_hour"]?.arrayValue?.compactMap(\.intValue),
@@ -142,24 +145,25 @@ struct StudyReportModel {
         }
     }
 
-    /// The counts chart: one bar per day. The document does not carry the
-    /// week's start weekday (flagged as a WP0 gap in the WP7 report), so the
-    /// axis assumes day 0 = Monday — true of every study fixture, which runs
-    /// Monday through Sunday. The outlier bar is found from the callout
-    /// block's own slots (weekday name + count), never recomputed.
+    /// The counts chart: one bar per day. Day 0's weekday comes from the
+    /// document's `starts_on` via the threaded offset (post-Wave-2
+    /// amendment; a document without the field is a Monday-start fixture).
+    /// The outlier bar is found from the callout block's own slots
+    /// (weekday name + count), never recomputed.
     private static func dayBars(byDay: [Int],
-                                blocks: [StudyReport.Block]) -> [ReportDay] {
+                                blocks: [StudyReport.Block],
+                                offset: Int) -> [ReportDay] {
         var outlierIndex: Int?
         if let callout = blocks.first(where: { $0.templateID == "counts.callout" }),
            let weekday = callout.slots?["outlier_weekday"],
            let count = callout.slots?["outlier_count"].flatMap(Int.init) {
             outlierIndex = byDay.indices.first {
                 byDay[$0] == count
-                    && ReportChrome.weekdayName(forDayIndex: $0) == weekday
+                    && ReportChrome.weekdayName(forDayIndex: $0, offset: offset) == weekday
             }
         }
         return byDay.enumerated().map { index, value in
-            ReportDay(label: ReportChrome.dayLetter(forDayIndex: index),
+            ReportDay(label: ReportChrome.dayLetter(forDayIndex: index, offset: offset),
                       value: value,
                       isOutlier: index == outlierIndex)
         }
@@ -343,18 +347,34 @@ enum ReportChrome {
     static let statThreads = "threads"
     static let markLine = "IMPULSE MIRROR"
 
-    // Chart axes. Day letters assume day 0 = Monday (see `dayBars`).
+    // Chart axes. Day 0's weekday comes from the document's `starts_on`
+    // (studies start any day); a document without one is a Monday-start
+    // fixture from before the field existed, so offset 0.
     static let dayLetters = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
     static let weekdayNames = ["Monday", "Tuesday", "Wednesday", "Thursday",
                                "Friday", "Saturday", "Sunday"]
     static let hourAxisLabels = ["12 AM", "6 AM", "12 PM", "6 PM", "11 PM"]
 
-    static func dayLetter(forDayIndex index: Int) -> String {
-        dayLetters[index % dayLetters.count]
+    /// 0 = Monday. Parsed in UTC to match the renderer's wall-clock
+    /// convention; unparsable or absent falls back to Monday.
+    static func weekdayOffset(startsOn: String?) -> Int {
+        guard let startsOn else { return 0 }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        guard let date = formatter.date(from: startsOn) else { return 0 }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return (calendar.component(.weekday, from: date) + 5) % 7
     }
 
-    static func weekdayName(forDayIndex index: Int) -> String {
-        weekdayNames[index % weekdayNames.count]
+    static func dayLetter(forDayIndex index: Int, offset: Int = 0) -> String {
+        dayLetters[(index + offset) % dayLetters.count]
+    }
+
+    static func weekdayName(forDayIndex index: Int, offset: Int = 0) -> String {
+        weekdayNames[(index + offset) % weekdayNames.count]
     }
 
     /// Observation numerals (board 1c "06": i, ii, iii, iv).

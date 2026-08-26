@@ -171,6 +171,9 @@ export const overlaySchema = z.object({
   icon_id: z.string().max(40).optional(),
   featured: z.boolean().optional(),
   report: z.object({ frame_line: slotText.optional() }).strict().optional(),
+  // Post-Wave-2 amendment: overlays may override the family's sharper map
+  // wholesale (WP5's loader law — whole-map, like frame_line).
+  sharper_questions: z.record(slotText).optional(),
 }).strict();
 
 export function validatePackObject(
@@ -217,6 +220,12 @@ export function validatePackObject(
       ["report.frame_line", r.data.report?.frame_line],
     ] as const)
       for (const v of copyViolations(text ?? "")) errors.push(`${field}: ${v}`);
+    const overlayScope = familyClusterIds(tax, r.data.family, r.data.taxonomy_extra ?? []);
+    for (const [cid, text] of Object.entries(r.data.sharper_questions ?? {})) {
+      if (!overlayScope.has(cid) || cid === "unclassified")
+        errors.push(`sharper_questions key "${cid}" not a cluster of ${r.data.family}`);
+      for (const v of copyViolations(text)) errors.push(`sharper_questions.${cid}: ${v}`);
+    }
   } else {
     errors.push(`unknown pack kind: ${String(kind)}`);
   }
