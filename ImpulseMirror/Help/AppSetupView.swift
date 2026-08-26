@@ -19,7 +19,7 @@ struct AppSetupView: View {
     var onDone: () -> Void
     var onUntrack: (() -> Void)? = nil
 
-    // 0078 review — removal is a confirmed act everywhere (0076's one
+    // 0084 review — removal is a confirmed act everywhere (0076's one
     // container): the guide's remove row opens the same drawer the mirror
     // screen uses, instead of untracking on a single tap.
     @State private var confirmingRemoval = false
@@ -82,7 +82,7 @@ extension View {
     }
 }
 
-/// The working mirror's sheet (0078 device feedback, 2026-08-24). Tapping an
+/// The working mirror's sheet (0084 device feedback, 2026-08-24). Tapping an
 /// already-connected app in the catalog used to reopen the six-step guide,
 /// which read as "something here is unfinished". A mirror whose automation
 /// has fired needs no instructions: this shows the one fact (it works) and
@@ -117,7 +117,7 @@ struct MirrorManageView: View {
                 .foregroundStyle(Tokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Tokens.Space.xs)
-            // The road back (0078 review): `hasFired` cannot see an
+            // The road back (0084 review): `hasFired` cannot see an
             // automation deleted in Shortcuts, so "connected" can be stale —
             // this sheet must never be a dead end away from the guide and
             // its test.

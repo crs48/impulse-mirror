@@ -411,7 +411,7 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
-    /// The connect story (0078, whimsy pass) plays in order: the first wave
+    /// The connect story (0084, whimsy pass) plays in order: the first wave
     /// travels left to right, the mirror takes its moment, and only then
     /// does the second wave carry on — because a pulse with no direction is
     /// the twinkle 0072 cut, and a moment with no cause would be too.

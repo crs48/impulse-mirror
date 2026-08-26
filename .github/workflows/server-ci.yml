@@ -9,10 +9,14 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      # The study contracts sync-check reads Packs/taxonomy.json and the
+      # fixtures (0083 WP0) — a Packs change can break server tests.
+      - "Packs/**"
       - ".github/workflows/server-ci.yml"
   pull_request:
     paths:
       - "server/**"
+      - "Packs/**"
       - ".github/workflows/server-ci.yml"
 
 jobs:

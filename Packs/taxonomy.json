@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "comment": "The frozen reason taxonomy (0078, gates D1-D5 recorded in 0083). This file is the single source of truth: the zod contracts (server/src/contracts/study.ts), the lab validator (lab/tools/validate-packs.ts), and the Swift ClusterID enum (ImpulseMirror/Review/Study/Contracts.swift) each carry a mirror that their tests sync-check against this file. New ids are append-only and require a contract-amendment PR (0083 integration protocol). 'unclassified' is reserved: it counts toward totals and never appears in a report sentence.",
+  "core": [
+    { "id": "gap", "label": "Filling a gap / a wait" },
+    { "id": "avoid", "label": "Avoiding something" },
+    { "id": "share", "label": "Wanting to share" },
+    { "id": "alone", "label": "Feeling alone" },
+    { "id": "check", "label": "Checking on something specific" },
+    { "id": "blank", "label": "No reason / autopilot" }
+  ],
+  "families": {
+    "social_feed": {
+      "extra": [
+        { "id": "status", "label": "Measuring up" },
+        { "id": "close_friends", "label": "Checking on your people" },
+        { "id": "create", "label": "Wanting to make something" }
+      ]
+    },
+    "video": {
+      "extra": [
+        { "id": "one_more", "label": "One more" },
+        { "id": "learn", "label": "Learning something" }
+      ]
+    },
+    "dating": {
+      "extra": [
+        { "id": "replies", "label": "Checking for replies" },
+        { "id": "validation", "label": "Seeing who noticed" },
+        { "id": "intent", "label": "Meeting someone" }
+      ]
+    },
+    "llm": {
+      "extra": [
+        { "id": "unblock", "label": "Unblocking work" },
+        { "id": "stall", "label": "Stalling" },
+        { "id": "think", "label": "Thinking out loud" },
+        { "id": "company", "label": "Company" }
+      ]
+    },
+    "messaging": {
+      "extra": [
+        { "id": "reply_anxiety", "label": "Owing a reply" },
+        { "id": "poke", "label": "Reaching out first" }
+      ]
+    },
+    "email": {
+      "extra": [
+        { "id": "triage", "label": "Clearing the inbox" },
+        { "id": "inbox_identity", "label": "Staying on top of it" }
+      ]
+    },
+    "games": {
+      "extra": [
+        { "id": "escape", "label": "Escaping" },
+        { "id": "one_more_run", "label": "One more run" }
+      ]
+    }
+  },
+  "reserved": [{ "id": "unclassified" }]
+}

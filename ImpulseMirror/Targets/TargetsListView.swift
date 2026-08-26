@@ -132,7 +132,7 @@ struct TargetsListView: View {
                     }
                 }
             }
-            // 0078 review — the same stand-down as TrackedAppsView: an
+            // 0084 review — the same stand-down as TrackedAppsView: an
             // intent-driven reflection presents at the root, and any sheet
             // this view holds open blocks that presentation. A reflection
             // outranks whatever housekeeping was underway.
@@ -451,7 +451,7 @@ struct HomeScroll: View {
         let id: UUID
         let name: String
         let count: String
-        /// 0078 — the walk is pending and this page has nothing to count;
+        /// 0084 — the walk is pending and this page has nothing to count;
         /// the row shows the dashed-circle glyph instead of the count.
         var needsSetup: Bool = false
         /// 0064 — this app's own pause end, independent of the global one. The

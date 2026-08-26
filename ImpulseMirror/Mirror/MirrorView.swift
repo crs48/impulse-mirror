@@ -28,7 +28,7 @@ struct MirrorView: View {
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
-    /// The reconnect banner's push into the connect guide (0078 review).
+    /// The reconnect banner's push into the connect guide (0084 review).
     @State private var showingSetupGuide = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the

@@ -357,7 +357,7 @@ stateDiagram-v2
 The dot curve, in `OnboardingMotion`'s idiom (pure, testable, resting frame):
 
 ```swift
-/// The connect diagram's traveling pulse (0078): one wave crossing all
+/// The connect diagram's traveling pulse (0084): one wave crossing all
 /// `count` dots left to right, so the reach reads as moving through the
 /// mirror. Still: every dot at the resting value.
 static func connectDot(_ elapsed: Double?, index: Int, of count: Int) -> Double {

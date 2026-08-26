@@ -75,7 +75,7 @@ struct ReflectionContainer: View {
 /// The per-app action fired with no App selected (0031): the setup is incomplete, so
 /// say so and point at the fix. No reflection and no guessing.
 ///
-/// Rebuilt on the design system by 0078 (Ananta: the system `List` looked
+/// Rebuilt on the design system by 0084 (Ananta: the system `List` looked
 /// off-brand, and "tap the action" walked none of the three screens the fix
 /// actually crosses). The steps mirror the connect guide's voice; the copy
 /// cannot name the app, because a nil-target fire is precisely the fire that
