@@ -14,14 +14,16 @@ import SwiftData
 ///   back to the home — which kicks the wake so the report builds without
 ///   waiting for the next foreground.
 ///
-/// Known degradation, flagged in the WP9 report: the desk's classify/piles/
-/// quotes answers arrive only AFTER the closing survey completes
-/// (`StudyReviewFlow.run` guards on `closingSurvey != nil`), so a live week
-/// reaches this host with no clusters and no top quotes — the sort and
-/// quote-pick steps self-skip (`ClosingFlowModel` falls through empty
-/// stages) and the closing is intro → questions → intention. Moving the
-/// desk call ahead of the closing is a WP5 sequencing decision, not a host
-/// bug; this host renders whatever the week honestly holds.
+/// The desk's classify/piles/quotes answers arrive BEFORE the closing runs
+/// (Wave 3.5's two-phase resequencing of WP9's flag 2): the wake's phase A
+/// merges cluster ids into the `Reach` rows and persists the pile proposals
+/// and quote picks in `StudyProposalsStore`, and this host reads both — the
+/// rows through `StudyReviewFlow.assembleWeek`, the proposals through the
+/// store it passes in — so the pile sort and the D3 quote pick appear
+/// whenever proposals exist. A week the desk never answered (desk down, dead
+/// credit, no credit) still degrades honestly: the empty stages self-skip
+/// (`ClosingFlowModel` falls through them) and the closing is intro →
+/// questions → intention.
 struct ClosingHostView: View {
     let studyId: UUID
     /// Called after a successful finish, from the home: refresh + wake.
@@ -60,11 +62,27 @@ struct ClosingHostView: View {
 
     private func build() {
         defer { loaded = true }
-        let store = StudyStore(context: ctx)
-        guard let study = store.study(id: studyId) else { return }
-        let packs = StudyPackLibrary.bundled
-        let week = StudyReviewFlow.assembleWeek(for: study, ctx: ctx, packs: packs)
         draft = drafts.load(studyID: studyId)
+        context = Self.assembleContext(studyId: studyId, ctx: ctx,
+                                       packs: StudyPackLibrary.bundled,
+                                       proposals: .shared)
+    }
+
+    /// The host's one assembly, factored static so it is unit-testable
+    /// without a view tree: the live week (rows carry the phase-A cluster
+    /// ids) PLUS the persisted proposals (piles for the sort, top quotes for
+    /// D3), built into WP6's context. Nil only when the study does not exist
+    /// (a stale presentation).
+    @MainActor
+    static func assembleContext(studyId: UUID,
+                                ctx: ModelContext,
+                                packs: StudyPackLibrary?,
+                                proposals: StudyProposalsStore) -> ClosingContext? {
+        let store = StudyStore(context: ctx)
+        guard let study = store.study(id: studyId) else { return nil }
+        let week = StudyReviewFlow.assembleWeek(for: study, ctx: ctx,
+                                                packs: packs,
+                                                proposals: proposals)
 
         // Door-seeded intention chips are WP5/WP8 data; until they are
         // plumbed, the one honest standing option is the no-change door
@@ -72,21 +90,20 @@ struct ClosingHostView: View {
         let options = [IntentionOption(doorID: .noChangeKeepWatching,
                                        label: "Change nothing, keep watching")]
         if let templates = try? packs?.templates() {
-            context = ClosingContext.build(week: week, templates: templates,
-                                           intentionOptions: options)
-        } else {
-            // No templates is a build problem, not a user state (the
-            // StudyReviewFlow posture): the flow still completes, just with
-            // no detector questions.
-            FailureLog.shared.record(.reviewFetchThrew, detail: "closing templates missing")
-            context = ClosingContext(appName: week.study.appName,
-                                     weekIndex: week.study.weekIndex,
-                                     reasonsCount: week.loggedReaches.count,
-                                     units: SortEngine.units(from: week),
-                                     questions: [],
-                                     quoteOptions: [],
-                                     intentionOptions: options)
+            return ClosingContext.build(week: week, templates: templates,
+                                        intentionOptions: options)
         }
+        // No templates is a build problem, not a user state (the
+        // StudyReviewFlow posture): the flow still completes, just with
+        // no detector questions.
+        FailureLog.shared.record(.reviewFetchThrew, detail: "closing templates missing")
+        return ClosingContext(appName: week.study.appName,
+                              weekIndex: week.study.weekIndex,
+                              reasonsCount: week.loggedReaches.count,
+                              units: SortEngine.units(from: week),
+                              questions: [],
+                              quoteOptions: [],
+                              intentionOptions: options)
     }
 
     private func finish(_ outcome: ClosingOutcome) {

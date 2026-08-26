@@ -37,6 +37,7 @@ enum WeeklyReviewWake {
                     runLog: ReviewRunLog? = nil,
                     announce: Bool = true,
                     studyReports: StudyReportStore? = nil,
+                    studyProposals: StudyProposalsStore? = nil,
                     packs: StudyPackLibrary? = StudyPackLibrary.bundled,
                     studyCredit: ((Study) -> String?)? = nil) async -> StoredReview? {
         guard gate.isActive else {
@@ -58,14 +59,18 @@ enum WeeklyReviewWake {
             runLog: runLog ?? .shared,
             source: source,
             announce: announce)
-        // 0083 WP5 — the study path, INSIDE the one sequence (never a fourth
-        // wake copy): close the window if day 7 passed, and when the closing
-        // flow is complete, make the one desk call, render, and archive the
-        // report. Behind the same gate as everything above, so a locked
-        // device's study — there can be none, but the property holds anyway —
-        // costs no desk call and no ledger row.
+        // 0083 WP5, resequenced by Wave 3.5 — the study path, INSIDE the one
+        // sequence (never a fourth wake copy): close the window if day 7
+        // passed; at closingDue make the one desk call and persist the
+        // proposals the closing UI sorts and picks from (phase A, idempotent);
+        // and once the closing flow is complete, render from the week plus the
+        // persisted proposals and archive the report (phase B, no desk call).
+        // Behind the same gate as everything above, so a locked device's
+        // study — there can be none, but the property holds anyway — costs no
+        // desk call and no ledger row in either phase.
         await StudyReviewFlow.run(ctx: ctx, now: now, session: session,
                                   reports: studyReports ?? .shared,
+                                  proposals: studyProposals ?? .shared,
                                   packs: packs,
                                   credit: studyCredit ?? { StudyCreditVault.credit(for: $0) },
                                   defaults: defaults)
