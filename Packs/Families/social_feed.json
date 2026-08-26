@@ -22,5 +22,9 @@
   "taxonomy_extra": ["status", "close_friends", "create"],
   "report": {
     "frame_line": "Your feed this week"
+  },
+  "sharper_questions": {
+    "avoid": "avoiding what?",
+    "blank": "what was your thumb looking for?"
   }
 }

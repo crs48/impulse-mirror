@@ -139,6 +139,9 @@ export const familyPackSchema = z.object({
   baseline_questions: z.array(baselineQuestion).length(3),
   taxonomy_extra: z.array(z.string()).max(4),
   report: z.object({ frame_line: slotText.optional() }).strict().optional(),
+  // WP3 flag 2 amendment: the pack supplies the {sharper} door wording per
+  // cluster; ids are validated against the family scope in validatePackObject.
+  sharper_questions: z.record(slotText).optional(),
 }).strict();
 
 export const overlaySchema = z.object({
@@ -185,6 +188,12 @@ export function validatePackObject(
     for (const q of r.data.baseline_questions)
       for (const v of copyViolations(q.text)) errors.push(`${q.id}: ${v}`);
     for (const v of copyViolations(r.data.prompt)) errors.push(`prompt: ${v}`);
+    const familyScope = familyClusterIds(tax, r.data.id);
+    for (const [cid, text] of Object.entries(r.data.sharper_questions ?? {})) {
+      if (!familyScope.has(cid) || cid === "unclassified")
+        errors.push(`sharper_questions key "${cid}" not a cluster of ${r.data.id}`);
+      for (const v of copyViolations(text)) errors.push(`sharper_questions.${cid}: ${v}`);
+    }
   } else if (kind === "overlay") {
     const r = overlaySchema.safeParse(obj);
     if (!r.success) return { errors: r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };

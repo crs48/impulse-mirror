@@ -81,6 +81,12 @@
           "properties": {
             "frame_line": { "$ref": "#/$defs/slotText" }
           }
+        },
+        "sharper_questions": {
+          "type": "object",
+          "description": "Per-cluster sharper questions for the doors.sharper_question template's {sharper} slot (WP3 flag 2, amended after Wave 1): the pack, not a model, supplies the sharper wording — e.g. avoid: 'avoiding what?'. Keys are cluster ids legal for this family (validator-enforced); a less-cluster with no entry here and no hour link simply gets no sharper door.",
+          "additionalProperties": { "$ref": "#/$defs/slotText" },
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" }
         }
       }
     },
