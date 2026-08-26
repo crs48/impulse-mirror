@@ -20,7 +20,7 @@ struct AppRow: View {
 
     let name: String
     var detail: String?
-    /// A glyph in the detail slot (0078): the home marks a mirror that still
+    /// A glyph in the detail slot (0084): the home marks a mirror that still
     /// needs its Shortcuts walk with a dashed circle rather than the words
     /// "Set up" repeated down the card. Rendered instead of `detail` when
     /// both are given; carries its own VoiceOver label since a glyph says

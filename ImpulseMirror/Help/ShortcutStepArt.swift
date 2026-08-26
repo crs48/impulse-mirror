@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The connect guide's step illustrations (0078): each accordion step shows a
+/// The connect guide's step illustrations (0084): each accordion step shows a
 /// simplified, dynamic picture of the Shortcuts screen the user is about to
 /// see. Not screenshots — drawings *of* the Shortcuts UI with almost
 /// everything omitted, so the one thing to tap is unmissable, and dynamic in

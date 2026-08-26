@@ -41,7 +41,7 @@ final class ReflectionRouter {
     }
 
     /// Whether the root should hold plain paper over its content while this
-    /// reflection presents (0078, Ananta): an arrival caused from OUTSIDE the
+    /// reflection presents (0084, Ananta): an arrival caused from OUTSIDE the
     /// app — the intent's escalation, a deep link, the Safari hand-off — used
     /// to slide up over live UI, flashing whatever stood beneath (during a
     /// connect test, the very report the reach had just created). The shield

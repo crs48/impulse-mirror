@@ -17,7 +17,7 @@ enum AutomationVerification {
                                   forKey: lastKey)
     }
 
-    /// The most recent firing, whatever its target (0078): the connect
+    /// The most recent firing, whatever its target (0084): the connect
     /// guide's test uses it to tell "fired for the WRONG app" (the action's
     /// App field points elsewhere) from "did not fire at all". Device-local
     /// on purpose, like the cooldown stamps — a firing on the phone says

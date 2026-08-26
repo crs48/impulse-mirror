@@ -337,7 +337,7 @@ struct ImpulseMirrorApp: App {
                     }
                     #endif
                 }
-                // The arrival shield (0078): while an outside-caused
+                // The arrival shield (0084): while an outside-caused
                 // reflection is pending, plain paper covers the app's own UI
                 // so the cover's slide reveals quiet surface, not a flash of
                 // whatever screen stood beneath. Inserted with the same state

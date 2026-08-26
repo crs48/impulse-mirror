@@ -94,7 +94,7 @@ enum OnboardingGate {
         return !progress.completed && progress.step != .carousel
     }
 
-    /// Completion by deed (0078 review): "Open Shortcuts" no longer finishes
+    /// Completion by deed (0084 review): "Open Shortcuts" no longer finishes
     /// the flow — the guide has to survive the round trip — so a user who
     /// built the automation out in Shortcuts and never came back to tap
     /// "Done" would re-enter the setup step on every launch, forever, over a
