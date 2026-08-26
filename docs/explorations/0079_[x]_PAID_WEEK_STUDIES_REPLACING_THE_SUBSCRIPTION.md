@@ -1,5 +1,9 @@
 # Paid Week Studies Replacing The Subscription
 
+> **Implemented (2026-08-26).** Built by the v2 program's agent waves
+> (PRs #116–#120), sequenced by 0083 — whose Program Status section
+> lists the small set of items still open for humans.
+>
 > **Status (2026-08-25, after 0080–0082).** The purchase architecture here
 > stands — purchase-time provisioning, the desk transaction ledger,
 > provision-before-`finish()`, the refund posture, and the ESM burden

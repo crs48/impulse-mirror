@@ -1,5 +1,9 @@
 # V2 Execution Plan: Studies, Surveys, Scrolling Report
 
+> **Implemented (2026-08-26).** Built by the v2 program's agent waves
+> (PRs #116–#120), sequenced by 0083 — whose Program Status section
+> lists the small set of items still open for humans.
+>
 > **Status (2026-08-25, after 0081/0082).** The phase *rationale* here
 > stands; the phase *contents* are amended by the two design integrations,
 > and **0083 is now the sequencing source of truth** (work packages,

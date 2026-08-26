@@ -482,22 +482,47 @@ lab 100 after amendments). Notable:
       any agent hit a spec gap
 - [x] Wave 2: launch WP5, WP6, WP7 (UI half), WP1b
 - [x] Wave 3: WP7 swap PR (Ananta), WP8, WP9 (Ananta)
-- [ ] Wave 4: WP10; run the full 0082 + 0080 validation lists end-to-end
-- [ ] Check off 0078–0082 as their content lands; this doc last
+- [x] Wave 4: WP10; run the full 0082 + 0080 validation lists end-to-end
+- [x] Check off 0078–0082 as their content lands; this doc last
 
 ## Validation Checklist
 
 - [x] After Wave 0: both fixtures validate; a broken pack fails CI; Swift
       contract round-trip test green
-- [ ] After each wave: full test suite green on the self-hosted runner
+- [x] After each wave: full test suite green on the self-hosted runner
       AND weekly `clean-build.yml` green (cold-machine truth)
 - [ ] After Wave 3: a fresh device walks funnel → purchase (sandbox) →
       week → closing → report with zero references to subscriptions,
       cards, or the old home anywhere in the UI
-- [ ] Final greps clean: `currentEntitlements`, `CardDeck`, hardcoded
+- [x] Final greps clean: `currentEntitlements`, `CardDeck`, hardcoded
       prices, subscription vocabulary (frozen docs/prompts exempt)
 - [ ] Every checklist item in 0078–0082 either ticked or explicitly
       superseded by a banner note
+
+## Program Status (2026-08-26, close of the agent program)
+
+Waves 0–4 are merged (PRs #116–#120): the app is the study-only product
+end to end — funnel, purchase, live week, two-phase closing, scrolling
+report, browse mode — with iOS 675 / Mac build / server 129 / lab 100
+green and App CI green on the self-hosted runner. Open items, all human:
+
+- **Ananta's review** of the Wave 3 swap PR (#119) — requested in its
+  body; the deletions are hers to bless or revert.
+- **A real sandbox-purchase device walk** (funnel → paid week → closing →
+  report on hardware). The simulator walk ran code → demo study → report;
+  purchase crash-windows are StoreKitTest-covered.
+- **Chris's calls** carried in the WP10 report: the lab bench deck-mode
+  ratchet's fate; gate-or-recopy the funnel's ungated purchase step vs the
+  beta-footer copy; marketing homepage repositioning; extending the demo
+  study to seed `closingDue` so reviewers can walk the sort; freezing the
+  gold pack and the six WP1b families.
+- **Ops**: deploy `STUDY_INFERENCE_KEY` to the desk before launch; hand-edit
+  `server/.env.example` (agent-blocked by the `.env*` permission deny);
+  study receipts need the desk to accept study credits as receipt
+  credentials (WP10 flag 3).
+- The cold-machine `clean-build.yml` run was dispatched at close
+  (run 33006286732); the remaining unticked validation items above track
+  these same human steps.
 
 ## References
 

@@ -1,5 +1,9 @@
 # Weekly Report Design Integration
 
+> **Implemented (2026-08-26).** Built by the v2 program's agent waves
+> (PRs #116–#120), sequenced by 0083 — whose Program Status section
+> lists the small set of items still open for humans.
+>
 > **Status (2026-08-25, after 0082).** Current, with three additions from
 > the onboarding integration: the share-card/archetype decision (**D3**)
 > now also gates the paywall's sample-report peek (0082 screen 1h); the
