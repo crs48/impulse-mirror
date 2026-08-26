@@ -19,6 +19,7 @@ struct ImpulseMirrorApp: App {
     #if DEBUG
     @State private var debugMirror = false
     @State private var debugDiagnostics = false
+    @State private var debugReport = false
     #endif
     /// Held for the process lifetime (0061). Not `_ =` — a discarded `Task` is
     /// still retained by its own execution, but naming it says the lifetime is
@@ -115,6 +116,16 @@ struct ImpulseMirrorApp: App {
                 .task {
                     LegacyCleanup.run()                          // 0054 — pre-0054 residue sweep
                     WebIngest.run()                              // 0033 — captures, fresh rules
+                    // 0083 WP5 — settle any study purchase a previous run left
+                    // unfinished (provision → record → finish; the desk's
+                    // idempotency makes the retry free). Behind the ProBeta
+                    // gate for the same load-bearing reason as the wake's: the
+                    // unit-test host launches locked, so a test suite's
+                    // StoreKit transactions are never settled against the
+                    // production desk by the host racing them.
+                    if ProBeta.shared.isActive {
+                        await StudyPurchase.resumeUnfinished(history: StudyStore.shared)
+                    }
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
                     CrashDiagnostics.shared.start()
@@ -183,6 +194,13 @@ struct ImpulseMirrorApp: App {
                     if ProcessInfo.processInfo.arguments.contains("-previewIncompleteSetup") {
                         ReflectionRouter.shared.beginIncompleteSetup()
                     }
+                    // 0083 WP5 — the pre-seeded demo study (gate D4): a
+                    // reportReady study rendered from the dense fixture, so
+                    // the report surface (WP7) and App Review's walk-through
+                    // have a completed week to open without living one.
+                    if ProcessInfo.processInfo.arguments.contains("-previewDemoStudy") {
+                        DemoSeed.seedDemoStudy(AppDatabase.shared.context)
+                    }
                     // 0045 — present the wrapped review carousel (template deck
                     // over the freeform fixture) so the card UI can be validated
                     // headlessly. Optional companion arg picks the starting card:
@@ -197,6 +215,13 @@ struct ImpulseMirrorApp: App {
                                                   generatedAt: Date(), writer: "template",
                                                   digest: digest, review: .empty)
                         WrappedReviewRouter.shared.present(stored, startAt: start)
+                    }
+                    // 0083 WP7 — present the study report rendered from a
+                    // frozen golden, so the long scroll can be validated
+                    // headlessly in the Simulator:
+                    //   -previewReport [-previewReportSparse]
+                    if ProcessInfo.processInfo.arguments.contains("-previewReport") {
+                        debugReport = true
                     }
                     // 0050 — run the background pre-warm's handler body inline,
                     // so generate → re-arm is exercisable in the
@@ -405,6 +430,16 @@ struct ImpulseMirrorApp: App {
                 // unreliable about stacking two of the latter on one view.
                 .sheet(isPresented: $debugDiagnostics) {
                     NavigationStack { DiagnosticsView() }
+                }
+                // 0083 WP7 — the report over a frozen golden (see the
+                // -previewReport handler above). A sheet for the same
+                // stacking reason as diagnostics.
+                .sheet(isPresented: $debugReport) {
+                    NavigationStack {
+                        StudyReportView(document:
+                            ProcessInfo.processInfo.arguments.contains("-previewReportSparse")
+                                ? ReportGoldens.sparse() : ReportGoldens.dense())
+                    }
                 }
                 #endif
         }

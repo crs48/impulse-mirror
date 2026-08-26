@@ -1,0 +1,21 @@
+{
+  "kind": "overlay",
+  "id": "bumble",
+  "family": "dating",
+  "noun": {
+    "app": "Bumble",
+    "open": "open",
+    "session": "swipe",
+    "feed": "matches"
+  },
+  "picker_subtitle": "how you reach for people",
+  "baseline_swaps": [
+    {
+      "replaces": "checking_for",
+      "question": {
+        "id": "checking_for",
+        "text": "When you open Bumble, is it to make the first move, or to check whether someone did?"
+      }
+    }
+  ]
+}

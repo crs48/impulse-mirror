@@ -1,0 +1,21 @@
+{
+  "kind": "overlay",
+  "id": "facebook",
+  "family": "social_feed",
+  "noun": {
+    "app": "Facebook",
+    "open": "open",
+    "session": "scroll",
+    "feed": "feed"
+  },
+  "picker_subtitle": "your Facebook habit",
+  "baseline_swaps": [
+    {
+      "replaces": "hoping_to_find",
+      "question": {
+        "id": "hoping_to_find",
+        "text": "What takes you back there: your people, the groups, Marketplace, or just the old habit?"
+      }
+    }
+  ]
+}

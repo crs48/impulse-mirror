@@ -169,3 +169,29 @@ describe("the family-default path (unknown app, 0078)", () => {
     expect(resolved.featured).toBe(false);
   });
 });
+
+describe("sharper_questions resolution (post-Wave-2 amendment)", () => {
+  it("resolves the gold family map through the overlay path", () => {
+    const resolved = resolvePack(family, overlay);
+    expect(resolved.sharperQuestions).toEqual({
+      avoid: "avoiding what?",
+      blank: "what was your thumb looking for?",
+    });
+  });
+
+  it("an overlay map replaces the family's wholesale", () => {
+    const overridden: OverlayPack = {
+      ...overlay,
+      sharper_questions: { status: "measuring against whom?" },
+    };
+    const resolved = resolvePack(family, overridden);
+    expect(resolved.sharperQuestions).toEqual({
+      status: "measuring against whom?",
+    });
+  });
+
+  it("the family-default path carries the family map", () => {
+    const resolved = resolveFamilyDefault(family, "Threads");
+    expect(resolved.sharperQuestions?.avoid).toBe("avoiding what?");
+  });
+});

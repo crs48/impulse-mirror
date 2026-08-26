@@ -22,6 +22,7 @@ export interface FamilyPack {
   baseline_questions: BaselineQuestion[];
   taxonomy_extra: string[];
   report?: { frame_line?: string };
+  sharper_questions?: Record<string, string>;
 }
 
 export interface OverlayPack {
@@ -36,6 +37,7 @@ export interface OverlayPack {
   icon_id?: string;
   featured?: boolean;
   report?: { frame_line?: string };
+  sharper_questions?: Record<string, string>;
 }
 
 export interface Noun {
@@ -57,8 +59,29 @@ export interface ResolvedPack {
   /** Family extras first, then overlay additions; deduplicated. */
   taxonomyExtra: string[];
   frameLine?: string;
+  /** Whole-map overlay-over-family, like frameLine (WP5's loader law);
+   * entries whose text fails slot fill are dropped, not fatal. */
+  sharperQuestions?: Record<string, string>;
   featured: boolean;
   source: "overlay" | "family_default";
+}
+
+/** Per-entry slot fill with drop-on-failure — a bad sharper entry loses its
+ * door rather than sinking the pack (mirrors StudyPacks.swift). */
+function fillSharper(
+  map: Record<string, string> | undefined,
+  noun: Noun,
+): Record<string, string> | undefined {
+  if (!map) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(map)) {
+    try {
+      out[k] = fillSlots(v, noun);
+    } catch {
+      // dropped
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Mirror of Packs/taxonomy.json, as the preview reads it off disk. */
@@ -131,6 +154,8 @@ export function resolvePack(family: FamilyPack, overlay: OverlayPack): ResolvedP
     baselineQuestions: questions.map((q) => ({ id: q.id, text: fillSlots(q.text, noun) })),
     taxonomyExtra: extras,
     frameLine: frameLine === undefined ? undefined : fillSlots(frameLine, noun),
+    sharperQuestions: fillSharper(
+      overlay.sharper_questions ?? family.sharper_questions, noun),
     featured: overlay.featured ?? false,
     source: "overlay",
   };
@@ -157,6 +182,7 @@ export function resolveFamilyDefault(family: FamilyPack, appName: string): Resol
     frameLine: family.report?.frame_line === undefined
       ? undefined
       : fillSlots(family.report.frame_line, noun),
+    sharperQuestions: fillSharper(family.sharper_questions, noun),
     featured: false,
     source: "family_default",
   };

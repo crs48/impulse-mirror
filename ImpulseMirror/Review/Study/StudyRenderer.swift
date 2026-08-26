@@ -32,7 +32,13 @@ enum StudyRenderer {
 
     static let rhythmFloor = 40
 
-    static func render(week: WeekInstance, templates: StudyTemplates) -> StudyReport {
+    /// `sharperQuestions` (0083 Wave 1 retro, threaded by WP5): the resolved
+    /// pack's per-cluster wording for the `doors.sharper_question` template's
+    /// `{sharper}` slot — the pack, not a model, supplies it. Defaults to
+    /// empty, under which the door is omitted exactly as before (slot-or-die),
+    /// so the committed goldens render byte-identically.
+    static func render(week: WeekInstance, templates: StudyTemplates,
+                       sharperQuestions: [ClusterID: String] = [:]) -> StudyReport {
         let m = StudyMetrics(week: week)
         let findings = StudyDetectors.findings(from: m)
         let app = week.study.appName
@@ -61,7 +67,8 @@ enum StudyRenderer {
         for key in SectionKey.canonicalOrder {
             sections.append(section(key, week: week, metrics: m, findings: findings,
                                     templates: templates, app: app,
-                                    sharePick: sharePick, topQuotes: topQuoteReaches))
+                                    sharePick: sharePick, topQuotes: topQuoteReaches,
+                                    sharperQuestions: sharperQuestions))
         }
 
         let hiddenCount = sections.filter(\.hidden).count
@@ -77,6 +84,7 @@ enum StudyRenderer {
                 weekIndex: week.study.weekIndex,
                 dateRange: StudyFormat.dateRange(startsOn: week.study.startsOn,
                                                  endsOn: week.study.endsOn),
+                startsOn: week.study.startsOn,
                 hiddenNote: hiddenNote),
             sections: sections)
     }
@@ -86,7 +94,8 @@ enum StudyRenderer {
     private static func section(
         _ key: SectionKey, week: WeekInstance, metrics m: StudyMetrics,
         findings: [DetectorFinding], templates t: StudyTemplates, app: String,
-        sharePick: WeekInstance.Reach?, topQuotes: [WeekInstance.Reach]
+        sharePick: WeekInstance.Reach?, topQuotes: [WeekInstance.Reach],
+        sharperQuestions: [ClusterID: String]
     ) -> StudyReport.Section {
         func hidden() -> StudyReport.Section {
             StudyReport.Section(key: key, hidden: true, blocks: nil, chips: nil, data: nil)
@@ -251,9 +260,10 @@ enum StudyRenderer {
             // less-cluster → one door. A cluster whose entries live in one
             // band gets the window handoff (the projection is renderer
             // arithmetic: the band's share of the week). Otherwise the
-            // sharper-question door would apply, but its {sharper} slot has
-            // no source in the week instance — slot-or-die omits it
-            // (flagged as a contract gap in the WP3 report).
+            // sharper-question door applies, wording supplied by the pack's
+            // `sharper_questions` map (the Wave 1 retro amendment, threaded
+            // by WP5) — a less-cluster with no entry there and no hour link
+            // gets no door, exactly as slot-or-die always rendered it.
             for entry in sort.lessClusters {
                 if let link = m.hourLink(for: entry.id) {
                     let bandCount = m.bandCounts[link.band] ?? 0
@@ -264,8 +274,11 @@ enum StudyRenderer {
                             m.reachesTotal == 0 ? 0 : Double(bandCount) / Double(m.reachesTotal)),
                     ]))
                 } else {
-                    blocks.append(t.fill("doors.sharper_question",
-                                         ["cluster_count": String(entry.count)]))
+                    var slots = ["cluster_count": String(entry.count)]
+                    if let sharper = sharperQuestions[entry.id] {
+                        slots["sharper"] = sharper
+                    }
+                    blocks.append(t.fill("doors.sharper_question", slots))
                 }
             }
             // more → the mirror steps aside.

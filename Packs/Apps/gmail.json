@@ -1,0 +1,12 @@
+{
+  "kind": "overlay",
+  "id": "gmail",
+  "family": "email",
+  "noun": {
+    "app": "Gmail",
+    "open": "open",
+    "session": "check",
+    "feed": "inbox"
+  },
+  "picker_subtitle": "the inbox reflex"
+}
