@@ -1,0 +1,25 @@
+{
+  "kind": "overlay",
+  "id": "instagram",
+  "family": "social_feed",
+  "noun": {
+    "app": "Instagram",
+    "open": "open",
+    "session": "scroll",
+    "feed": "feed"
+  },
+  "picker_subtitle": "your Instagram habit",
+  "baseline_swaps": [
+    {
+      "replaces": "hoping_to_find",
+      "question": {
+        "id": "hoping_to_find",
+        "text": "What do you go there hoping to find: people, escape, inspiration, something else?"
+      }
+    }
+  ],
+  "featured": true,
+  "report": {
+    "frame_line": "Your algorithm this week"
+  }
+}
