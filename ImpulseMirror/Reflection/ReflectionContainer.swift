@@ -72,6 +72,47 @@ struct ReflectionContainer: View {
     }
 }
 
+// MARK: - Demo mode (0082 screen 1c; 0083 WP8)
+
+/// What the funnel hands the reflection surface to run its demo: the pack's
+/// prompt (D1 wording), the sticker note, and the two ways out. Deliberately
+/// no `ModelContext`, no target id, no completion writes — the type cannot
+/// persist anything, which is the quarantine made structural.
+struct ReflectionDemo {
+    /// The resolved pack's `prompt` — the demo shows what a real intercept
+    /// for this app will ask, never a placeholder.
+    var prompt: String
+    /// The 1c note beside the DEMO badge ("imagine you just tapped {app}").
+    var stickerNote: String
+    /// "Save & Open {app}": the words (nil when nothing was said) and the
+    /// input-method raw value, handed over IN MEMORY for the Saved screen
+    /// (1d) to render. They exist nowhere else and die with the funnel.
+    var onSave: (String?, String) -> Void
+    /// "Skip demo".
+    var onSkip: () -> Void
+}
+
+/// The demo mirror (0082 1c): the REAL intercept surface — mic, keyboard,
+/// guided drawer, all live — in `QuickReflectionView`'s demo mode, over a
+/// **transient, never-inserted** `Target` the caller owns. Zero persistence
+/// is enforced in the surface itself (`logInterception` and `saveContent`
+/// never run in demo mode); this wrapper is the one sanctioned door in.
+struct DemoReflectionView: View {
+    /// Transient: created with `Target(...)` and NEVER inserted into any
+    /// context. The funnel holds it in `@State` so it lives exactly as long
+    /// as the demo screen does.
+    let target: Target
+    let demo: ReflectionDemo
+
+    var body: some View {
+        // `onFinish` is unreachable in demo mode — every exit goes through
+        // `demo.onSave` / `demo.onSkip` — but the surface requires one.
+        QuickReflectionView(target: target, startedAt: Date(),
+                            surface: Surface.preview.rawValue,
+                            demo: demo) {}
+    }
+}
+
 /// The per-app action fired with no App selected (0031): the setup is incomplete, so
 /// say so and point at the fix. No reflection and no guessing.
 ///

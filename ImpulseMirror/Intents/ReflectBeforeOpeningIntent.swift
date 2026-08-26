@@ -93,6 +93,30 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // Wave 3 plan to delete the fallthrough, live on
         // `StudyStore.seamAdmits`.
         let targetId = target.id
+        // 0083 WP8 — step 5's completion signal, BEFORE the seam consult. A
+        // purchased (or configured-but-killed) study for this target is
+        // waiting on exactly this fire: the automation working IS the
+        // verification, and day 0 begins at verification (0082 finding 3's
+        // edge — no state may exist in which a paid week waits on a tap).
+        // It has to run before `seamAdmits`, because a pre-day-0 study has
+        // no window, the scope answers `.ended`, and the guard below would
+        // silently eat the one fire the funnel needs to observe — leaving
+        // the connect guide's test reporting "didn't run" over a working
+        // automation, forever.
+        //
+        // Scoped to a study awaiting its automation, so every other fire
+        // keeps its existing shape: legacy (no studies) records the firing
+        // after the gate exactly as before, and a removed app's fire still
+        // records nothing (`forget()` on untrack keeps its meaning). After
+        // the begin, the seam consult below answers `.active` and THIS fire
+        // becomes day 0's first intercept — `StudyStore.begin` day-aligns
+        // the window precisely so the triggering reach counts.
+        await MainActor.run {
+            if StudyStore.shared.studyAwaitingAutomation(targetId: targetId) {
+                AutomationVerification.recordFired(targetId: targetId)
+                StudyStore.shared.beginStudyForVerifiedAutomation(targetId: targetId)
+            }
+        }
         let admitted = await MainActor.run {
             StudyStore.shared.seamAdmits(targetId: targetId)
         }
