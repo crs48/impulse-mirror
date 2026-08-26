@@ -13,8 +13,8 @@ import UserNotifications
 ///
 /// | | Purchase | Everything after it | Runs in CI |
 /// | --- | --- | --- | --- |
-/// | `scripts/verify-paid-loop.sh` | a harness-minted LocalTesting proof | real desk, real ledger, real generation | **yes** |
-/// | this suite | **real StoreKit** | real desk, real generation | no — Xcode only |
+/// | `scripts/verify-paid-loop.sh` | a harness-minted LocalTesting proof | real desk, real ledger | **yes** |
+/// | this suite | **real StoreKit** | real desk | no — Xcode only |
 ///
 /// A StoreKit purchase needs a local store, and a local store reaches the
 /// simulator only through machinery Xcode itself runs. Measured, not assumed:
@@ -40,11 +40,10 @@ import UserNotifications
 ///
 /// ## What is real here
 ///
-/// Everything except the signature and the model. The StoreKit API is real, the
-/// JWS is real, `/v1/key` runs the real product-id and expiry checks against a
-/// real Postgres ledger, the review is written through the shipping coordinator
-/// and stored by the shipping store, and the announcement goes through the
-/// shipping `ReviewAnnounce`.
+/// Everything except the signature. The StoreKit API is real, the JWS is
+/// real, and `/v1/key` runs the real product-id and expiry checks against a
+/// real Postgres ledger. (The generation legs this suite used to drive
+/// retired with the weekly review — 0080 swap; see pass 1's note.)
 @MainActor
 final class PaidLoopTests: XCTestCase {
     private var session: SKTestSession!
@@ -63,23 +62,25 @@ final class PaidLoopTests: XCTestCase {
         // worth of wall clock rather than a week's.
         session.timeRate = .monthlyRenewalEveryThirtySeconds
         ProvisionedKey.clear()
-        // The test host IS frontmost, and `announce` suppresses itself over an
-        // app the user is already looking at — correctly, and it would make the
-        // notification assertion vacuous. Same pin `ReviewAnnounceTests` uses.
-        ReviewAnnounce.isAppActive = { false }
         ProviderBreaker.reset()
     }
 
     override func tearDown() async throws {
         session?.clearTransactions()
         ProvisionedKey.clear()
-        ReviewAnnounce.isAppActive = { false }
         try await super.tearDown()
     }
 
-    // MARK: - Pass 1 — buy, key, review, notification
+    // MARK: - Pass 1 — buy, key, receipt
 
-    func testAPurchaseProducesAKeyAReviewAndExactlyOneNotification() async throws {
+    /// The 0080 swap cut this pass down: it used to drive a real weekly
+    /// generation and assert the announcement, and nothing generates weekly
+    /// reviews any more (the study path's generation is `StudyWakeTests`'
+    /// subject, against a stubbed desk; `verify-paid-loop.sh`'s generation
+    /// legs are retired with it). What still needs THIS harness — a real
+    /// StoreKit purchase against a real desk — is the credential chain:
+    /// purchase → JWS → key grant → receipt accepted.
+    func testAPurchaseProducesAKeyAndTheDeskAcceptsItsReceipt() async throws {
         _ = try await session.buyProduct(identifier: Entitlement.monthlyProductId)
 
         // 1 — the entitlement is real, and its JWS is what the desk verifies.
@@ -95,37 +96,18 @@ final class PaidLoopTests: XCTestCase {
                        + "before 0061 it minted immortal keys")
         XCTAssertFalse(grant.modelList.isEmpty, "the grant carries no models to fall back through")
 
-        // 3 — a real generation through the shipping coordinator.
-        let spy = AnnounceSpy()
-        DemoSeed.seedMirror(AppDatabase.shared.context)
-        WeeklyReviewCoordinator.forgetClosedWeek()
-        let generated = await WeeklyReviewCoordinator.generateIfDue(
-            ctx: AppDatabase.shared.context,
-            writer: ReviewWriterResolver.current(),
-            source: .debug,
-            announcer: spy)
-        let stored = try XCTUnwrap(generated, "no review was written from a paid entitlement")
-        XCTAssertNotEqual(stored.writer, "template",
-                          "the week was written by the TEMPLATE — 0056 regressed")
-
-        // 4 — the stage nothing asserted before 0061: it announced, once, for
-        // THIS week, with the headline the model wrote.
-        XCTAssertEqual(spy.posts.count, 1, "expected exactly one announcement")
-        XCTAssertEqual(spy.posts.first?.title, "Your week is ready")
-        XCTAssertEqual(spy.posts.first?.userInfo[ReviewAnnounce.weekKey], stored.weekEnding)
-        XCTAssertEqual(spy.posts.first?.identifier, "review.\(stored.weekEnding)")
-
-        // 5 — the finish ping, on the PAID credential (0063).
+        // 3 — the finish ping, on the PAID credential (0063).
         //
         // Asserted through `send` rather than `flushOwed`, because an empty
         // queue afterwards would prove nothing: `flushOwed` drops a refused
         // receipt as deliberately as a delivered one, so a 403 and a 202 leave
         // identical state. `send` returns which it was.
-        let owed = try XCTUnwrap(ReviewReceiptOutbox.owed().first,
-                                 "a produced week owes a receipt")
+        ReviewReceiptOutbox.owe(week: "2026-08-23", outcome: .produced)
+        let owed = try XCTUnwrap(ReviewReceiptOutbox.owed().first)
         let sent = await ReviewReceiptOutbox.send(owed, as: .entitled(jws: jws))
         XCTAssertEqual(sent, .delivered,
                        "the desk refused a receipt from a paying, entitled install")
+        ReviewReceiptOutbox.clear()
     }
 
     // MARK: - Pass 2 — the lapse
@@ -243,32 +225,5 @@ final class PaidLoopTests: XCTestCase {
         var req = URLRequest(url: root.appendingPathComponent("__control/\(path)"))
         req.httpMethod = "POST"
         _ = try await URLSession.shared.data(for: req)
-    }
-}
-
-/// Records what would have been posted, so the announcement is an assertion
-/// rather than a side effect nobody watches.
-///
-/// `ReviewAnnounceTests` already proves the *rules* (never when active, never on
-/// a failed week, once per backfill) against a spy like this one. What this adds
-/// is that the rule fires at the end of a **real** generation, from a real
-/// purchase — the one stage of the chain no harness covered before 0061.
-private final class AnnounceSpy: NotificationScheduling, @unchecked Sendable {
-    struct Post {
-        let identifier: String
-        let title: String
-        let body: String
-        let userInfo: [String: String]
-    }
-
-    private(set) var posts: [Post] = []
-
-    func authorizationStatus() async -> UNAuthorizationStatus { .authorized }
-    func requestProvisional() async -> Bool { true }
-
-    func post(identifier: String, title: String, body: String,
-              userInfo: [String: String]) async {
-        posts.append(Post(identifier: identifier, title: title,
-                          body: body, userInfo: userInfo))
     }
 }

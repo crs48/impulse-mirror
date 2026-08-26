@@ -41,8 +41,11 @@ struct TargetsListView: View {
     }
 
     // 0045 — the wrapped weekly review: stored weeks and their router.
-    @State private var reviewStore = ReviewStore.shared
-    @State private var wrappedRouter = WrappedReviewRouter.shared
+    // 0080 swap — the study report's router. The wrapped review's router
+    // still exists as a vestigial shim (see WrappedReviewRouter), but this
+    // old home no longer holds it: its cover is gone, and the card-era row
+    // below routes to the study report surface instead of a deleted view.
+    @State private var reportRouter = StudyReportRouter.shared
 
     // 0061 — the paid gate. Read, never enforced here: the enforcement is the
     // desk refusing a key, and a view that decided entitlement locally would be
@@ -172,15 +175,25 @@ struct TargetsListView: View {
             // 0061 — the ask, only ever opened by a tap on the invitation.
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
-            // 0045 — the wrapped review cover, presented from the home row.
-            .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
+            // 0080 swap — the study report cover, where the wrapped review's
+            // stood. A notification tap routes here
+            // (ReviewNotificationDelegate → StudyReportRouter); WP9's
+            // study-only home takes this cover over at integration, and owes
+            // it the flat AppLock gate (0054) the wrapped cover carried.
+            .compatFullScreenCover(item: $reportRouter.presented) { stored in
                 NavigationStack {
-                    WrappedReviewView(deck: .render(digest: stored.digest, review: stored.review),
-                                      digest: stored.digest,
-                                      startAt: wrappedRouter.startCard,
-                                      writer: stored.writer) {   // 0053, DEBUG footer
-                        wrappedRouter.dismiss()
-                    }
+                    StudyReportView(document: stored.report)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button {
+                                    reportRouter.dismiss()
+                                } label: {
+                                    Image(systemName: "xmark")
+                                }
+                                .accessibilityLabel("Close")
+                            }
+                        }
+                        .onAppear { StudyReportStore.shared.markViewed(stored.studyId) }
                 }
             }
             // Lazy expiry: an expired timed pause drops out when the app reactivates.
@@ -376,8 +389,12 @@ struct TargetsListView: View {
                 return DayPage(headline: DayPhrase.headline(count: snap.total, day: day),
                                hourly: snap.hourly)
             },
-            review: reviewStore.latest,
-            onReview: { wrappedRouter.present($0) },
+            // 0080 swap — the wrapped cover is deleted, so a stored card-era
+            // review has nowhere to open and its row would be a dead tap.
+            // The slot goes empty on this transitional home; WP9's study-only
+            // home replaces the whole surface.
+            review: nil,
+            onReview: { _ in },
             // Only once we have actually looked (`isSubscribed` is nil until the
             // first refresh), so the ask does not flash at a subscriber on every
             // cold launch before StoreKit has answered.

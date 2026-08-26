@@ -1,17 +1,16 @@
 import Foundation
 
-/// When a review period closes.
+/// When a review period closes — the close **identity** clock.
 ///
-/// Until now the cadence was two integers and a `weekday == 1` literal spread
-/// across `lastClose`, `nextClose` and `owedCloses`, so changing it meant
-/// editing the scheduler, the identity string and the backfill window at once
-/// and hoping the three still agreed. It is one value now: the coordinator asks
-/// the schedule which instants are closes, and nothing else in the app knows.
-///
-/// The schedule deliberately does **not** own the digest window. Every close
-/// still summarises the trailing seven days (`RealWeekDigest.build`), because a
-/// six-hour window would sit under the evidence floor and settle silently —
-/// which would exercise the pipeline's give-up path rather than its working one.
+/// Since the 0080 swap nothing schedules on this: the weekly generation is
+/// retired and the background pre-warm arms for the active study's end date
+/// (`WeeklyReviewWake.nextStudyWake`). The schedule survives because close
+/// identity does: stored card-era reviews are named by `closeKey`s derived
+/// from it, `ReviewStore`'s purge unlatches by them, and the dormant
+/// Diagnostics status sentence (`WeeklyReviewStatus`, WP9/WP10's to remove)
+/// still asks for the last close. The one-value design stands: the
+/// coordinator asks the schedule which instants are closes, and nothing else
+/// in the app knows.
 struct ReviewSchedule: Equatable {
     /// Weekdays a period closes on, in `Calendar`'s numbering (1 = Sunday).
     /// **Empty means every day.**
