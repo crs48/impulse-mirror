@@ -1,14 +1,14 @@
-# Launch Runbook — Production First, Then Sandbox
+# Launch Runbook — Week Studies (v2)
 
-**Written 2026-08-10.** This walks you from "the code is done" to "a stranger
-can pay and get their weekly review," one click at a time. It replaces the
-earlier stage-ordered draft: this version gets **production earning money
-first**, then does sandbox/staging as a second pass.
-
-Everything here needs an account (Apple, Railway, OpenRouter) or a physical
-device — that's why the code couldn't do it for you. The repository half is
-finished and green: `scripts/verify-paid-loop.sh` proves every link from a
-verified purchase onward, in CI, today.
+**Rewritten 2026-08-26 (WP10).** This walks you from "the code is done" to "a
+stranger can buy a week study and get their report," one click at a time. It
+replaces the subscription-era runbook wholesale: the app sells **two
+consumables and nothing recurring** (0079/0082), the report is the study
+pipeline (0078/0080/0081), and the desk makes the one model call itself.
+The subscription-era version of this document is in git history
+(`git log -- docs/LAUNCH_READINESS_RUNBOOK.md`, pre-2026-08-26) — its Apple
+plumbing steps (management key, APP_APPLE_ID, webhook doorbell) were done and
+verified there and are summarized, not repeated, here.
 
 ---
 
@@ -18,996 +18,391 @@ verified purchase onward, in CI, today.
                          ┌──────────────────────────────┐
                          │   APPLE (App Store Connect)   │
                          │                               │
-                         │  · sells the subscription     │
+                         │  · sells the two consumables  │
                          │  · signs a receipt (a "JWS")  │
-                         │  · POSTs you cancellations    │
-                         └───────┬───────────────┬──────┘
-                signed receipt   │               │  "they cancelled!"
-                 (via the app)   │               │  (server notification)
-                                 ▼               ▼
-   ┌────────────┐  POST /v1/key  ┌──────────────────────────────┐
-   │   iPHONE   │───────────────▶│    THE DESK  (Railway)        │
-   │            │                │                               │
-   │  the app,  │◀───────────────│  · checks the receipt         │
-   │  all data  │  a capped key  │  · mints a 10-day AI key      │
-   │  on-device │                │  · keeps the payment ledger   │
-   └─────┬──────┘                └──────────────┬───────────────┘
-         │                                      │ management key
-         │  writes its own review,              │ ("make me a small key")
-         │  directly, with that key             ▼
-         │                        ┌──────────────────────────────┐
-         └───────────────────────▶│         OPENROUTER            │
-                                  │  runs the AI model. The desk  │
-                                  │  never sees the user's words. │
-                                  └──────────────────────────────┘
+                         │  · POSTs refund revocations   │
+                         └───────┬──────────────────────┘
+                signed receipt   │ (via the app, at PURCHASE time)
+                                 ▼
+   ┌────────────┐ /v1/study/provision ┌──────────────────────────────┐
+   │   iPHONE   │────────────────────▶│    THE DESK  (Railway)        │
+   │            │◀────────────────────│                               │
+   │  the app,  │   a study credit    │  · verifies the purchase      │
+   │  all data  │                     │  · keeps the study ledger     │
+   │  on-device │ /v1/study/generate  │    (one credit per txn)       │
+   │            │────────────────────▶│  · makes the ONE model call   │
+   │  renders   │◀────────────────────│    with STUDY_INFERENCE_KEY   │
+   │  its own   │   validated ids     │  · stores NOTHING of the body │
+   │  report    │   (never text)      └──────────────┬───────────────┘
+   └────────────┘                                    │ inference key
+                                                     ▼
+                                       ┌──────────────────────────────┐
+                                       │         OPENROUTER            │
+                                       │  runs the classify call.      │
+                                       │  ZDR endpoints only.          │
+                                       └──────────────────────────────┘
 ```
 
-Three things to hold in your head:
+Four things to hold in your head:
 
-1. **The desk never touches user words.** It only checks receipts and mints
-   keys. The phone talks to OpenRouter directly.
-2. **A "management key" is the desk's master credential at OpenRouter** — it
-   can create the small capped keys but cannot run AI itself.
-3. **Apple has exactly two worlds**: *Production* (real money) and *Sandbox*
-   (pretend money, for testing). Every receipt says which world it came from,
-   inside Apple's signature — a desk configured for one world **refuses**
-   receipts from the other. That's why we need two desks eventually, and why
-   we can do production alone first.
+1. **The proof moves at purchase time.** A consumable never appears in
+   `currentEntitlements`, so the app posts the transaction JWS to
+   `/v1/study/provision` BEFORE `finish()` and stores the credit the desk
+   answers with. Replaying the same JWS returns the same credit — that is the
+   crash-heal and the reinstall-restore path, not a bug.
+2. **The desk makes the model call now** (v2 change). The week's written
+   reasons ride the one `/v1/study/generate` request; the desk relays them to
+   OpenRouter and returns validated ids into data the phone already holds —
+   never text, and nothing from the body is ever logged or stored. The phone
+   renders the report itself, deterministically.
+3. **`STUDY_INFERENCE_KEY` is a deploy prerequisite** (Wave 1 retro). It is
+   an ordinary capped `sk-or-v1-…` inference key — NOT the management key,
+   which cannot run inference. Absent, `/v1/study/generate` answers 503
+   `unconfigured` and every paid report ships without its AI sections. The
+   canary (Step 5) exists to catch exactly this.
+4. **Apple has two worlds** (Production / Sandbox), each desk verifies one,
+   and a receipt from the wrong world is refused. Unchanged from v1; the
+   staging desk is still the sandbox world's desk.
 
-## The plan
+## Decision gates D1–D5, recorded as launch facts
 
-```
-  PASS 1 · PRODUCTION                     PASS 2 · SANDBOX
-  (real money works)                      (safe testing works)
+Answered by Chris 2026-08-26 (0083); these are the contract the shipped build
+implements. Changing any answer is a product change, not a launch step.
 
-  1 fix the OpenRouter key   ─┐
-  2 find your APP_APPLE_ID    │           8  make a sandbox tester
-  3 create the subscription   ├─ then ──▶ 9  make the staging desk
-  4 set the cancel-webhook    │           10 sandbox cancel-webhook
-  5 prove the webhook         │           11 buy on a real device
-  6 decide about PILOT_MODE   │           12 the renewal drill
-  7 run the local harnesses  ─┘           13 fix the TestFlight gap
-```
+| gate | answer, as shipped |
+|---|---|
+| **D1** | The intercept/demo question is **"What sensation or thought brought you to {app} right now?"** (pack `prompt:` can specialize per app; verified live on the demo intercept 2026-08-26). |
+| **D2** | **No turn-back signal anywhere** — the 0054 line holds. The report's share chip is skip rate; there is no `turnbacks` section to look for. |
+| **D3** | The share card's title is a **user-picked verbatim quote** from their own top-3. No generated or curated persona names anywhere (the archetype deck is deleted). |
+| **D4** | **The ProBeta code opens a pre-seeded demo study** (Settings → Studies → "Open the demo study") — the App Review path, disclosed under 2.3.1 (Step 7). |
+| **D5** | Launch catalog: 7 families + launch-table overlays, everything else on family defaults. The picker's count is pack data, not code — the shipped build currently says "78 supported apps". |
 
-Pass 1 is an afternoon. Pass 2 is another afternoon plus one small code
-change. Do them in order — several Pass 2 steps reuse IDs you collect in
-Pass 1.
-
----
----
-
-# PASS 0 — THE RENAME (0074)
-
-The app became **Impulse Mirror** (`com.impulsemirror.app`) in August 2026,
-after the first (rejected) upload went out as Attention Mirror
-(`app.attentionmirror.app`). Before Step 2 below means anything, the Apple
-side has to be on the new identity — and the desk has to agree with it.
-
-- [ ] App Store Connect → Apps → the existing "Attention Mirror" record: is
-      a build attached? If **no**, edit its bundle ID to `com.impulsemirror.app`
-      and its name to Impulse Mirror. If **yes**, create a new "Impulse Mirror"
-      record on `com.impulsemirror.app` and delete the old one after the first
-      new upload. Either way, the **Apple ID number in Step 2 is the new
-      record's**.
-- [ ] developer.apple.com → Identifiers: `com.impulsemirror.app`, `.Share`,
-      `.WebExtension` registered; App Group `group.com.impulsemirror`.
-- [ ] Railway (production desk) → Variables: `BUNDLE_ID=com.impulsemirror.app`,
-      `PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly`.
-      The desk refuses receipts that name any other bundle id, so this and the
-      first new TestFlight build land together.
-- [ ] (Optional, recommended) custom domains `desk.impulsemirror.com` and
-      `corpus.impulsemirror.com` on the two Railway services; then point
-      `ProvisionedKey.swift` / `ResearchContribution.swift` at them and the
-      webhook URL in Step 4 at the desk domain.
-
----
 ---
 
 # PASS 1 — PRODUCTION
 
-The goal: the desk at
-`https://attention-mirror-production.up.railway.app` can verify a real
-purchase, mint a real key, and hear about cancellations.
+## Step 0 — Already done (subscription-era passes, still load-bearing)
 
----
+Verified under the old runbook and unchanged by the pivot:
 
-## Step 1 — Fix the OpenRouter management key  🚨 do this first
+- [x] The rename (0074): ASC record + identifiers on `com.impulsemirror.app`;
+      Railway `BUNDLE_ID` agrees.
+- [x] OpenRouter management key accepted at boot; auto top-up OFF.
+- [x] `APP_APPLE_ID` set in production Railway variables (Apple's verifier
+      requires it in Production **at construction** — without it the desk
+      does not boot).
+- [x] App Store Server Notifications URL set (Production slot, Version 2);
+      credentials proven via `Environment.SANDBOX`. Post-launch: re-run the
+      doorbell against `Environment.PRODUCTION` (it 401s until the app is
+      live — expected).
 
-**Why:** this is a known, confirmed breakage.
-[server/README.md:329](../server/README.md) records that on 2026-07-28 the
-production desk's `OPENROUTER_MANAGEMENT_KEY` was **rejected** — the first
-live mint returned `503 {"orStatus":401}`. Until this is fixed, *nothing*
-else in this document matters: no key can ever be minted.
+## Step 1 — Create the two consumables in App Store Connect
 
-**The trap:** the desk looks perfectly healthy anyway. `/healthz` only pings
-the database. The one honest signal is a log line printed at every boot.
+The paywall asks StoreKit for these exact ids and the desk refuses any other.
+App (`StudyPurchase.swift`), desk (`STUDY_PRODUCT_IDS`), and ASC must agree.
 
-### 1a. Look at the boot log
+1. ASC → Apps → Impulse Mirror → **Monetization → In-App Purchases** →
+   **＋** → type **Consumable** (0079's product-type decision — a study is
+   consumed on the device that runs it; do NOT create subscriptions):
 
-```bash
-railway logs --environment production | grep -i "management key"
-```
-
-| You see | It means |
-|---|---|
-| `openrouter management key accepted` | already fixed — skip to Step 2 |
-| `OpenRouter rejected the management key (401)` | continue below |
-
-### 1b. Make a real key
-
-1. Go to **https://openrouter.ai/settings/management-keys** (log in with the
-   OpenRouter account that holds the production balance).
-2. Click **Create Key**. Name it so future-you knows what it is:
-
-   > Suggested name: **`impulse-mirror-desk-production`**
-
-3. Copy the key (starts with `sk-or-`). You will not see it again.
-
-### 1c. Two safety checks while you're logged in
-
-- **https://openrouter.ai/settings/credits** → confirm **auto top-up is
-  OFF**. The account balance is the worldwide ceiling on abuse — if someone
-  ever games the desk, they can spend at most what's in the account.
-- Confirm there IS a balance (a few dollars is fine to start).
-
-### 1d. Put the key in Railway
-
-1. Go to **https://railway.app** → your project → make sure the
-   **production** environment is selected (dropdown, top of the canvas).
-2. Click the desk **service** → **Variables** tab.
-3. Find `OPENROUTER_MANAGEMENT_KEY`, click it, paste the new value.
-4. Railway will offer to redeploy — accept.
-
-### 1e. Prove it
-
-```bash
-railway logs --environment production | grep -i "management key"
-```
-
-You want: `openrouter management key accepted`.
-
-- [ ] Boot log says `accepted`
-- [ ] Auto top-up is OFF
-- [ ] The old warning block in [server/README.md:329](../server/README.md)
-      updated to say when this was fixed
-
----
-
-## Step 2 — Find your APP_APPLE_ID (a number Apple assigns)
-
-**Why this is not optional:** Apple's verifier library **throws from its
-constructor** when the environment is `Production` and this number is
-missing — and the desk constructs it at boot. Without it, the production
-desk doesn't fail a request; it **fails to start**, on the deploy that first
-takes real money. ([server/README.md:50](../server/README.md) — found by
-0061's tests, latent since 0044.)
-
-### Where to find it
-
-1. Go to **https://appstoreconnect.apple.com** → **Apps** → click
-   **Impulse Mirror**.
-2. Left sidebar → **App Information** (under "General").
-3. In the **General Information** box there is a field literally labelled
-   **Apple ID**. It is a plain number, roughly 10 digits, like
-   `6741234567`. That's it. (Not your team ID, not the bundle id — the
-   numeric one.)
-
-### Where to put it
-
-Railway → production environment → desk service → **Variables** → **New
-Variable**:
-
-```
-APP_APPLE_ID=<the number you just copied>
-```
-
-Redeploy. Check the boot log is clean (no constructor error).
-
-- [ ] `APP_APPLE_ID` set in production Railway variables
-- [ ] Desk redeployed and boots cleanly
-
----
-
-## Step 3 — Create the subscription products (and pick the prices)
-
-**Why:** the paywall in the app asks StoreKit for a product id, and the
-desk refuses any receipt that names a different one. App, desk, and ASC
-must all agree. The monthly id the code already expects (from
-[`.env.example:18`](../server/.env.example) and
-[`Products.storekit`](../ImpulseMirror/Testing/Products.storekit)):
-
-```
-com.impulsemirror.app.pro.monthly
-```
-
-### 3a. Decide the prices (researched 2026-08-10)
-
-What the category charges:
-
-| App | Monthly | Yearly | Lifetime |
-|---|---|---|---|
-| Opal | $19.99 | $99.99 | $399 |
-| one sec | €3.99 | €14.99 | €99.99 |
-| Clearspace | $5.99 | $29.99 | $99.99 |
-| Roots | $5–10 | — | — |
-| Jomo | $4.99 | ~$12.99 † | ~$29.99 † |
-| ScreenZen | free (donations) | — | — |
-
-† from a third-party comparison site and possibly stale — verify in the App
-Store before anchoring on it.
-
-Our unit economics, which are unusually knowable because the desk **caps AI
-spend per key by design** (`WEEKLY_LIMIT_USD=0.05`/week, provider-enforced →
-worst case **$0.22/user/month**, typical ≈ $0.07). Apple takes **15%** under
-the Small Business Program (enroll once at developer.apple.com; you qualify
-below $1M/year proceeds). Margin per user per month, worst-case AI cost:
-
-| Price | Effective /mo | Net after Apple | Margin | % | Subs to cover the ~$15 desk |
-|---|---|---|---|---|---|
-| $0.99/mo | $0.99 | $0.84 | $0.62 | 74% | ~25 |
-| $9.99/yr | $0.83 | $0.71 | $0.49 | 69% | ~31 |
-| **$1.99/mo** | $1.99 | $1.69 | $1.47 | 87% | ~11 |
-| **$14.99/yr** | $1.25 | $1.06 | $0.84 | 79% | ~18 |
-| $2.99/mo | $2.99 | $2.54 | $2.32 | 91% | ~7 |
-| $19.99/yr | $1.67 | $1.42 | $1.20 | 85% | ~13 |
-
-> **Decided (2026-08-10): $1.99/mo + $14.99/yr.** Yearly is 37% off ("5 months free"),
-> sits right on one sec's yearly, and every price above is unit-profitable —
-> the weekly cap guarantees margin can never fall below (net − $0.22).
-> Avoid underpricing: you can lower a price for everyone later with one
-> click, but raising it on existing subscribers is a consent-flow mess.
-> Skip lifetime at launch — this app has a *recurring* marginal cost
-> (the weekly AI review), which is exactly what lifetime pricing breaks on.
-
-### 3b. ⚠️ Yearly needs a small code change first
-
-The code currently pins **one** product id in three places. Adding yearly
-without these changes means the paywall never shows it and the desk refuses
-its receipts:
-
-| Place | Today | Becomes |
-|---|---|---|
-| [`Entitlement.swift:28`](../ImpulseMirror/Review/Entitlement.swift:28) | `static let productId = "…pro.monthly"` (checked at `:39`) | a `productIds: Set<String>` containing both |
-| [`desk.ts:60`](../server/src/desk.ts:60) and [`:363`](../server/src/desk.ts:363) | `txn.productId === env.PRODUCT_ID` | membership in `PRODUCT_IDS` (comma-separated env var) |
-| [`Products.storekit`](../ImpulseMirror/Testing/Products.storekit) | one product | both products, same group |
-
-Land that first (or launch monthly-only and add yearly in an update —
-subscriptions can be added to a live app without a new binary only if the
-app already fetches them, which is what the code change above does).
-
-### 3c. The clicks
-
-1. App Store Connect → **Apps** → Impulse Mirror → left sidebar →
-   **Monetization** → **Subscriptions**.
-2. Apple requires every subscription to live in a **Subscription Group** —
-   and the group is what lets a user *switch* between monthly and yearly,
-   so both products go in **one** group. Click **Create** under
-   Subscription Groups.
-
-   > **Reference Name** (internal only, users never see it):
-   > **`Impulse Mirror Pro`**
-
-3. Inside the group, click **Create** for each subscription:
-
-   | Field | Monthly | Yearly |
+   | Field | First study | Repeat study |
    |---|---|---|
-   | Reference Name (internal) | **`Pro Monthly`** | **`Pro Yearly`** |
-   | Product ID (permanent, never reusable) | **`com.impulsemirror.app.pro.monthly`** | **`com.impulsemirror.app.pro.yearly`** |
-   | Subscription Duration | 1 month | 1 year |
-   | Price (from 3a) | $1.99 | $14.99 |
+   | Reference Name (internal) | `Study First` | `Study Repeat` |
+   | Product ID (permanent) | `com.impulsemirror.app.study.first` | `com.impulsemirror.app.study.repeat` |
+   | Price | **$14.99** | **$9.99** |
+   | Display Name (users see) | `First Week Study` | `Week Study` |
 
-   Within a group, Apple ranks products by **level** — put both at the same
-   level (they're the same service at different durations), so switching
-   either way is a "crossgrade" that takes effect at the next renewal.
+   Pricing shape is deliberate (0082 finding 4): premium first (onboarding,
+   demo, novelty), discounted repeats pointing forward. The app never shows
+   `.first` to a device with a provisioned study — tier selection is
+   client-side (`StudyPurchase.tier`), and the desk records which tier
+   actually paid so the ledger stays honest about revenue either way.
+2. Prices in copy are NEVER hardcoded — the paywall renders live
+   `Product.price` strings, so an ASC price change needs no app release.
+   (`OnboardingFunnelTests` greps the funnel sources for dollar literals.)
+3. Consumables work in sandbox immediately; they ride a version submission to
+   go live for real customers.
 
-4. Each asks for a localized **Display Name** (users DO see this — suggest
-   **"Impulse Mirror Pro"**) and a description. Editable later.
-5. Products must eventually ride an app version submission to go live for
-   real customers — but they work in **sandbox immediately**, which is all
-   Pass 2 needs.
+- [ ] Both consumables exist, ids exactly as above
+- [ ] Small Business Program enrollment still active (15%, not 30%)
 
-### 3d. Confirm the desk agrees
+## Step 2 — Point the production desk at the study catalog
 
-Railway → production → Variables → after 3b lands, set:
+Railway → production → desk service → Variables:
 
 ```
-PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly
+STUDY_PRODUCT_IDS=com.impulsemirror.app.study.first,com.impulsemirror.app.study.repeat
+STUDY_INFERENCE_KEY=sk-or-v1-...   ← the deploy prerequisite (map, item 3)
 ```
 
-(or leave the single `PRODUCT_ID` if launching monthly-only).
+Make `STUDY_INFERENCE_KEY` at openrouter.ai → Keys (the PRODUCTION account),
+**capped** — suggested name `impulse-mirror-study-inference-production`. The
+per-credit generation cap (`STUDY_GENERATION_CAP = 25`) bounds a leaked
+credit; the key's own spend cap bounds everything.
 
-- [ ] Prices decided and written down (default: $1.99 / $14.99)
-- [ ] Small Business Program enrollment confirmed (15%, not 30%)
-- [ ] Multi-product code change landed — or monthly-only explicitly chosen
-- [ ] One group, both products, same level
-- [ ] Product ids match app + desk + `Products.storekit`
+Leave `PRODUCT_IDS`/`PRODUCT_ID` in place: they are **historical** (the
+retired weekly-key route `/v1/key` still checks them and deployed desks keep
+booting on them — see `server/src/env.ts`). Do not point new work at them.
 
----
-
-## Step 4 — Tell Apple where to send cancellations
-
-**Why you care:** when someone cancels or gets a refund, Apple POSTs your
-desk a signed message and the desk deletes their key immediately (the
-handler for `EXPIRED` / `REFUND` / `REVOKE` / `GRACE_PERIOD_EXPIRED` is
-already written). Without this URL, a cancellation only surfaces through the
-daily prune's 7-day grace period, against a key that lives 10 days anyway —
-**up to ~17 days of free AI after cancelling**.
-
-### The clicks
-
-1. App Store Connect → Apps → Impulse Mirror → **App Information** (same
-   page as Step 2).
-2. Scroll to the section **App Store Server Notifications**.
-3. There are **two URL slots** — this is Apple's built-in support for
-   separate test/real worlds:
-
-   | Slot | Put | When |
-   |---|---|---|
-   | **Production Server URL** | `https://attention-mirror-production.up.railway.app/v1/apple-notifications` | now |
-   | **Sandbox Server URL** | the staging desk's URL + `/v1/apple-notifications` | in Pass 2, Step 10 (leave blank for now) |
-
-4. Choose **Version 2** notifications for both.
-
-- [ ] Production URL set, Version 2
-- [ ] Sandbox slot noted as "to do in Pass 2"
-
----
-
-## Step 5 — Prove the webhook works (no purchase needed)
-
-Apple has a "ring my doorbell" API: you ask it to send a harmless `TEST`
-notification, then ask whether it was delivered. The desk verifies a TEST
-like any other notification and acts on nothing —
-[index.ts:425](../server/src/index.ts) notes this is exactly what makes it
-safe to fire at production.
-
-### 5a. Get an API key (different from any key so far)
-
-1. App Store Connect → **Users and Access** → **Integrations** tab →
-   **In-App Purchase** (left side).
-2. Click **＋** to generate a key.
-
-   > Suggested name: **`impulse-mirror-server-api`**
-
-3. Collect **three things**:
-   - the **Issuer ID** (shown at the top of the page, a UUID)
-   - the **Key ID** (10 characters, like `2X9R4HXF34`)
-   - the downloaded **`.p8` file** — you get exactly **one** download;
-     store it somewhere safe like `~/secrets/AuthKey_<KeyID>.p8`
-
-### 5b. Ring the doorbell
-
-The server already depends on Apple's official library, so a one-off script
-works from `server/`:
+Prove it after redeploy:
 
 ```bash
-cd server && node --input-type=module -e '
-import { AppStoreServerAPIClient, Environment } from "@apple/app-store-server-library";
-import { readFileSync } from "fs";
-
-const key      = readFileSync(process.env.P8_PATH, "utf8");
-const client   = new AppStoreServerAPIClient(
-  key,
-  process.env.KEY_ID,
-  process.env.ISSUER_ID,
-  "com.impulsemirror.app",
-  Environment.PRODUCTION,
-);
-
-const { testNotificationToken } = await client.requestTestNotification();
-console.log("token:", testNotificationToken);
-await new Promise(r => setTimeout(r, 5000));
-const status = await client.getTestNotificationStatus(testNotificationToken);
-console.log(JSON.stringify(status, null, 2));
-' 
+curl -s https://attention-mirror-production.up.railway.app/healthz
+# then the refusal probes (no purchase, no spend):
+curl -s -X POST .../v1/study/provision -H 'content-type: application/json' -d '{"jws":"garbage"}'
+#   want: 403 {"error":"not_entitled"}   (route up, verification refusing)
+curl -s -X POST .../v1/study/generate -H 'content-type: application/json' \
+  -d '{"credit":"nope","request":{"schema":1,"family":"social_feed","questions":[]}}'
+#   want: 403 {"error":"unknown_credit"} — NOT 503 {"error":"unconfigured"},
+#   which means STUDY_INFERENCE_KEY never reached the deploy.
 ```
 
-Run it with the three things from 5a:
+- [ ] `STUDY_PRODUCT_IDS` + `STUDY_INFERENCE_KEY` set; boot log clean
+- [ ] Both refusal probes answer as above
+
+## Step 3 — Refunds posture (decided, 0079)
+
+Apple grants refunds ([reportaproblem.apple.com](https://reportaproblem.apple.com));
+the terms page says exactly that. A refund-after-report is eaten at v1 prices
+(bounded per study; a delivered on-device report is not clawed back). The App
+Store Server Notifications handler exists from the subscription era; teaching
+it to mark a study's ledger row revoked is a later nicety, not a launch
+blocker. Nothing to click here — this is the recorded decision.
+
+## Step 4 — The dead man's switch (kept)
+
+The healthchecks.io check (`impulse-mirror-canary`, weekly period, ~36h
+grace) and `AM_CANARY_PING_URL` GitHub secret carry over unchanged. The
+canary that pings it changed — see Step 5. The old canary's
+`AM_CANARY_PILOT_ID` / `AM_PILOT_TOKEN` secrets are no longer read by the
+workflow; leave or delete them.
+
+## Step 5 — Run the re-pointed canary once, green
+
+`review-canary.yml` now watches the **study desk surface** — the requests
+production actually makes (WP10; the weekly writer it used to exercise is
+retired). Weekly, hosted (`macos-latest` — 0070's holdout: it must fire when
+the dev Mac sleeps), shipping Swift client code against the production desk:
+
+1. `/v1/study/provision` with a garbage JWS must answer a clean 403
+   (`StudyPurchase.provision` throws `.missingKey`) — the route is deployed
+   and Apple verification is refusing, not erroring.
+2. `/v1/study/generate` with an unknown credit and a real client-shaped
+   request must answer 403 `unknown_credit` — and **fail loudly on 503
+   `unconfigured`**, which is the forgotten-`STUDY_INFERENCE_KEY` deploy.
+
+No model spend, no ledger rows, no Apple sandbox purchase. What it can NOT
+watch: the model call itself (that needs a real credit — see the flag in the
+WP10 report about a desk-minted canary credit if that coverage is wanted).
+
+- [ ] GitHub → Actions → "Study Desk Canary" → Run workflow → green,
+      zero skips
+- [ ] Dead man's switch pinged
+
+## Step 6 — Local proof (no accounts needed)
+
+The paid-loop shell harnesses retired with the weekly writer. What stands in:
 
 ```bash
-P8_PATH=~/secrets/AuthKey_XXXXXXXXXX.p8 KEY_ID=XXXXXXXXXX ISSUER_ID=<uuid> node ...
+cd server && pnpm test     # desk unit + the fake-OpenRouter generate leg
+cd lab && pnpm test        # packs, goldens, conformance
+# iOS suite (from the repo root; the -proBetaLocked host is in the test plan):
+xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 ```
 
-**Always check the status call, not just the 200** — field reports of test
-notifications returning 200 with no delivery are common enough that 0061's
-research calls this out specifically.
+`StudyWakeTests` pins the whole wake (both phases, every failure edge)
+against a stubbed desk; `DeskContractTests`/`StudyPurchaseTests` pin the wire
+shapes; `server/test/study-generate-fake.test.ts` runs the desk's generate
+against a fake OpenRouter. The one thing only Xcode can do: a REAL StoreKit
+consumable purchase through the settle seam —
+`StudyPurchaseTests.testAConsumablePurchaseSettlesProvisionFirst`, run from
+Xcode with `AM_PAID_LOOP=1` in the scheme's test environment (headless
+`xcodebuild` cannot resolve a local store's products; measured, documented in
+that suite's header).
 
-> **Measured 2026-08-10 — two gotchas, both expected:**
->
-> 1. **`Environment.PRODUCTION` returns a bare 401 until the app is
->    published.** The credentials are not wrong — Apple's production servers
->    simply don't know the bundle id until the first version is live. Prove
->    your credentials with `Environment.SANDBOX` (same script, one word
->    changed) pre-launch, and re-run the production check as a post-launch
->    item.
-> 2. **A sandbox TEST delivered to the *production* desk fails with
->    `UNSUCCESSFUL_HTTP_RESPONSE_CODE` — correctly.** The TEST payload
->    declares `environment: "Sandbox"`, and a `Production`-configured desk
->    refuses it (the same signed-environment check that protects `/v1/key`).
->    The sandbox slot only reports a successful delivery once it points at
->    the staging desk (Step 10). Seeing this failure is a live demonstration
->    that the environment split works.
-
-### 5c. Watch it arrive
-
-```bash
-railway logs --environment production | grep -i "apple-notification"
-```
-
-- [x] Credentials proven via `Environment.SANDBOX` (done 2026-08-10 — token
-      minted, delivery attempted)
-- [ ] Post-launch: re-run against `Environment.PRODUCTION`;
-      `getTestNotificationStatus` shows a successful delivery
-- [ ] Desk log shows the TEST arriving and being verified
-- [ ] Issuer ID / Key ID / `.p8` stored somewhere you'll find again (you
-      reuse them in Pass 2)
-
----
-
-## Step 6 — Decide about PILOT_MODE (the canary depends on it)
-
-Two facts that now collide:
-
-1. 0061 flipped `PILOT_MODE`'s **default to off**
-   ([env.ts:92](../server/src/env.ts:92)) — correct, because the
-   payment-free `/v1/pilot-key` route next to a real paywall is a revenue
-   hole.
-2. The weekly canary ([LiveDeskCanaryTests.swift:39](../ImpulseMirrorTests/LiveDeskCanaryTests.swift:39))
-   mints **through that pilot route**, which 404s when pilot mode is off.
-   And separately, the canary has been **silently skipping since 0056** (its
-   env var never reached the test process — fixed in 0061, never yet
-   confirmed green).
-
-The sequence [env.ts:86](../server/src/env.ts:86) prescribes:
-
-```
-   set PILOT_MODE=true          watch pilotRenewalsToday        remove the
-   explicitly in Railway   ──▶  in the daily summary       ──▶  variable;
-   (pilot users renew           fall to zero                    default (off)
-    weekly; don't strand        (≈ one renewal cycle)           takes over
-    them mid-cycle)
-```
-
-While it's still `true`, get the canary honestly green once:
-
-1. GitHub repo → **Settings** → **Secrets and variables** → **Actions**.
-   Confirm these three exist:
-
-   | Secret | What it is |
-   |---|---|
-   | `AM_CANARY_PILOT_ID` | the pilot identity the canary mints as (a UUID) |
-   | `AM_PILOT_TOKEN` | the pilot route's shared secret (matches Railway's `PILOT_TOKEN`, ≥16 chars) |
-   | `AM_CANARY_PING_URL` | a dead-man's-switch ping URL — make a free check at **https://healthchecks.io**, suggested name **`impulse-mirror-canary`**, period 1 week |
-
-2. GitHub → **Actions** → **Weekly Review Canary** → **Run workflow**.
-3. Read the run: it must **pass and report zero skipped tests** (the
-   workflow now fails if anything skipped — a skip is how it lied before).
-
-Before the pilot route finally closes, the canary needs to move to the paid
-route or be retired — write that down as a followup, don't let it rot red.
-
-- [ ] `PILOT_MODE=true` set explicitly in production Railway (temporary)
-- [ ] All three GitHub secrets present
-- [ ] One manual canary run: green, zero skips
-- [ ] healthchecks.io check created and pinged
-- [ ] Followup filed: move canary off the pilot route before removing PILOT_MODE
-
----
-
-## Step 7 — Run the local harnesses (proves the repo half, needs nothing)
-
-These stand up a throwaway Postgres, the **real** desk code, a fake
-OpenRouter, and the real app in a Simulator. Ten minutes each.
-
-One-time prerequisites:
-
-```bash
-brew install postgresql@14 pnpm
-```
-
-(and a Simulator named "iPhone 17" — override with `SIM_NAME=...` if yours
-differs).
-
-```bash
-scripts/verify-weekly-review.sh
-```
-
-```bash
-scripts/verify-paid-loop.sh
-```
-
-Ports used: Postgres `55434`, desk `4544`, fake AI `4545`. The paid-loop
-script asserts, among seven things: exactly one key minted per purchase, the
-review written by the **model** (never the template), the payment-free route
-really closed, and the desk log free of secrets and user words.
-
-- [ ] Both scripts pass from a clean checkout
-
----
+- [ ] All three suites green; the AM_PAID_LOOP purchase test run once from
+      Xcode after any StoreKit-adjacent change
 
 ## ✅ PASS 1 DONE WHEN
 
-- [ ] Production boot log: `openrouter management key accepted`
-- [ ] `APP_APPLE_ID` set; desk boots
-- [ ] Subscription product exists, ids match everywhere
-- [ ] Production notification URL set; API credentials proven via sandbox
-      (production TEST delivery is a post-launch check — see Step 5)
-- [ ] Canary green with zero skips; dead-man's switch alive
-- [ ] Both local harnesses pass
+- [ ] Both consumables live in ASC, ids matching app + desk
+- [ ] `STUDY_INFERENCE_KEY` deployed; generate probe answers `unknown_credit`
+- [ ] Canary green with zero skips; dead man's switch alive
+- [ ] All suites green
 
-At this point a real App Store purchase would verify, mint, and generate.
-You just can't *rehearse* one safely yet — that's Pass 2.
-
----
 ---
 
 # PASS 2 — SANDBOX / STAGING
 
-The goal: a world where purchases are free and fake, so you can rehearse
-buying, renewing, cancelling, and refunding without touching real money —
-and where TestFlight testers will land.
+The staging desk (`APPLE_ENVIRONMENT=Sandbox`, own Postgres, own low-balance
+OpenRouter account) carries over from the subscription era. What changes:
 
-**Why a second desk instead of a switch on the first one:** the desk builds
-its Apple verifier once, at boot, from `APPLE_ENVIRONMENT`
-([apple.ts:59](../server/src/apple.ts:59)) — one process, one world. And you
-*want* that: sandbox purchases are free and unlimited, so a desk that
-accepted them while spending the production OpenRouter balance would be a
-money hole. The split is at the money and the database, not just the
-verifier. [server/test/apple-certs.test.ts:70](../server/test/apple-certs.test.ts)
-pins the refusal in both directions.
+## Step 7 — Staging variables
+
+Add to the staging desk (same shape as Step 2, staging account's keys):
 
 ```
-        PRODUCTION DESK                      STAGING DESK
-  ┌──────────────────────────┐        ┌──────────────────────────┐
-  │ APPLE_ENVIRONMENT=       │        │ APPLE_ENVIRONMENT=       │
-  │   Production             │        │   Sandbox                │
-  │ own Postgres             │        │ own Postgres             │
-  │ own OpenRouter account   │        │ SEPARATE low-balance     │
-  │   (real balance)         │        │   OpenRouter account     │
-  │ real customers' ledger   │        │ testers' ledger          │
-  └──────────▲───────────────┘        └──────────▲───────────────┘
-             │ accepts ONLY                      │ accepts ONLY
-             │ Production receipts               │ Sandbox receipts
-        App Store purchases              sandbox testers, TestFlight
+STUDY_PRODUCT_IDS=com.impulsemirror.app.study.first,com.impulsemirror.app.study.repeat
+STUDY_INFERENCE_KEY=sk-or-v1-...   # the STAGING OpenRouter account, capped
 ```
 
----
+Run the same two refusal probes against the staging domain.
 
-## Step 8 — Make a sandbox tester (a pretend customer)
+## Step 8 — Buy a study for pretend, on a real phone
 
-1. App Store Connect → **Users and Access** → **Sandbox** tab →
-   **Testers** → **＋**.
-2. The email must not belong to any existing Apple Account. Gmail
-   plus-addressing makes this painless:
+The rehearsal nothing else substitutes for: real device, real StoreKit
+sandbox, real staging desk, real provisioning.
 
-   > Suggested email: **`chris.smothers+am-sandbox1@gmail.com`**
-   > (mail still lands in your normal inbox)
+1. Point a Debug build at staging: Edit Scheme → Run → Arguments →
+   `-deskBaseURL https://<staging-domain>` (Release ignores overrides by
+   design). Build to your physical iPhone.
+2. iPhone Settings → Developer → Sandbox Apple Account → sign in with the
+   sandbox tester (`chris.smothers+am-sandbox1@gmail.com`, created in the old
+   runbook's Step 8).
+3. Walk the funnel: pick an app → demo → baseline → **Start Week 1 · $14.99**.
+   The confirmation sheet says `[Environment: Sandbox]` — no real card.
+4. Verify the chain, in order:
+   - [ ] Staging log: one `/v1/study/provision` 200, `study provisioned`,
+         tier `first`, `replay: false`
+   - [ ] Kill the app between purchase and provision (airplane mode during
+         the sheet): relaunch re-delivers the unfinished transaction,
+         `resumeUnfinished` settles it, the SAME credit comes back
+         (`replay: true`) — the self-heal, proven
+   - [ ] Buy again on the same device (new study after archiving): the
+         paywall shows the **$9.99** card only, and the ledger row says tier
+         `repeat`
+   - [ ] Settings → Studies → Restore a purchase (after a delete + reinstall):
+         the study record comes back without a second charge (the ledger
+         re-issue path; requires the purchase to have been made by a build
+         carrying `SKIncludeConsumableInAppPurchaseHistory`, which every
+         build from this repo now does)
+5. End-to-end without waiting a week: Settings → Developer → **Run the study
+   wake now** fires the same guarded sequence every wake runs (it cannot
+   double-ask the desk — phase A is idempotent). A study whose window you
+   have manually aged past day 7 walks closing → generate → report.
 
-3. Fill the name/password/region form (pick your real region so prices look
-   familiar). **Do not** sign into iCloud with this account anywhere — it's
-   only ever entered when a device prompts for purchase credentials.
+## Step 9 — The TestFlight gap (unchanged, still open)
 
-Useful to know: sandbox time is compressed — **1 month = 5 minutes**, and a
-subscription auto-renews up to 12 times before switching off. A full
-"year" of renewals takes an hour of wall-clock.
+Same hole as the subscription era, new route: a TestFlight build is a Release
+build → talks to the production desk; a TestFlight purchase is a Sandbox
+receipt → production `/v1/study/provision` refuses it. The clean fix is
+unchanged too: choose the desk from `Transaction.environment` (signed by
+Apple, not settable by a tester), now threaded through `StudyPurchase`.
+Until it lands, TestFlight buys test the *flow*, not the report.
 
-- [ ] Sandbox tester created, credentials saved somewhere safe
-
----
-
-## Step 9 — Stand up the staging desk on Railway
-
-### 9a. A second OpenRouter account first
-
-Make a **separate** OpenRouter account (different email — the plus-address
-trick works here too), put a **small** balance on it ($5), auto top-up
-**off**, and create a management key:
-
-> Suggested name: **`impulse-mirror-desk-staging`**
-
-The low balance is deliberate: it's the blast-radius cap for everything
-testers can ever do.
-
-### 9b. The Railway environment
-
-1. Railway → the project → environment dropdown (top of canvas) → **New
-   Environment**.
-
-   > Suggested name: **`staging`** (0044's plan names it exactly this)
-
-2. In staging, add a **Postgres** database service (Cmd+K → "Postgres").
-   Its `DATABASE_URL` is injected automatically.
-3. The desk service exists in the new environment too. Open it → **Settings**
-   and verify three things that fail *silently* when wrong
-   ([server/README.md:273](../server/README.md)):
-
-   | Setting | Value | The trap |
-   |---|---|---|
-   | Root Directory | `server/` | unset → Railpack tries to build the Xcode project and dies |
-   | Watch Paths | `/server/**` | evaluated from **repo root** even with a root directory set |
-   | Config-as-code path | `/server/railway.json` | must be the full repo path — a relative one is **silently ignored** |
-
-   And never set `RAILPACK_PRUNE_DEPS=true` — the start command runs
-   `pnpm migrate`, which needs the devDependency `drizzle-kit`.
-
-4. **Variables** tab → set the full set:
-
-   ```bash
-   OPENROUTER_MANAGEMENT_KEY=sk-or-...        # from 9a — the STAGING account
-   APPLE_ENVIRONMENT=Sandbox                  # ← the whole point of this desk
-   APP_APPLE_ID=<same number as Step 2>       # not required for Sandbox, harmless to set
-   BUNDLE_ID=com.impulsemirror.app
-   PRODUCT_ID=com.impulsemirror.app.pro.monthly
-   # after Step 3b's multi-product change, this becomes instead:
-   # PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly
-   REVIEW_MODEL=z-ai/glm-5.2
-   PROMPT_VERSION=v5
-   WEEKLY_LIMIT_USD=0.05
-   INTERNAL_TOKEN=<run: openssl rand -hex 32> # different from production's
-   ISSUANCE_ALERT_THRESHOLD=200
-   PORT=3000
-   ```
-
-5. **Settings → Networking → Generate Domain.** Railway assigns something
-   like:
-
-   > `impulse-mirror-staging.up.railway.app`
-
-   Write it down — Steps 10 and 11 and the app both need it.
-
-### 9c. Prove the deploy
-
-```bash
-curl -s https://<staging-domain>/healthz          # want {"ok":true}
-railway logs --environment staging | grep -iE "management key|appleSignature"
-```
-
-You want `management key accepted` **and** a boot line showing
-`appleSignatureVerification: true` with environment `Sandbox`.
-
-### 9d. The watch-path smoke test (both directions)
-
-```bash
-git commit --allow-empty -m "smoke: swift-only change, desk must NOT redeploy"
-git push
-```
-
-Watch Railway: **no** staging deploy should start. Then touch anything under
-`server/` (add a comment), push, and confirm a deploy **does** start. This
-catches the root-directory/watch-path misconfig that otherwise hides until a
-real desk change silently doesn't ship.
-
-### 9e. Write it down
-
-[server/README.md](../server/README.md) → "Operational notes" section
-currently says `Staging URL: **none deployed.**` — replace that with the real
-URL and the date.
-
-- [ ] Staging OpenRouter account: low balance, top-up off, key made
-- [ ] Environment `staging` with its own Postgres
-- [ ] Root dir / watch paths / config path all verified
-- [ ] `/healthz` green; boot log: key accepted, Sandbox, signature ON
-- [ ] Watch-path smoke passed both ways
-- [ ] Staging URL recorded in server/README.md
+- [ ] Desk-selection-by-transaction-environment implemented + tested, OR
+      TestFlight notes keep disclosing the gap
 
 ---
 
-## Step 10 — Fill the sandbox webhook slot
+# PASS 3 — APP REVIEW (the ProBeta gate + the demo study)
 
-Back to the same screen as Step 4 (App Store Connect → App Information →
-App Store Server Notifications), fill the slot you left blank:
+## Step 10 — What the gate actually gates in v2 (read before writing notes)
 
-| Slot | Put |
-|---|---|
-| **Sandbox Server URL** | `https://<staging-domain>/v1/apple-notifications` |
+The access code (committed beside its hash in `Signing.xcconfig`; hash ships
+via `PRO_BETA_CODE_HASH` → Info.plist `ProBetaCodeHash`; regenerate with
+`./scripts/gen.sh` before archiving or the build is permanently locked):
 
-Then ring the doorbell exactly like Step 5b, changing one word in the
-script — `Environment.PRODUCTION` → `Environment.SANDBOX` — and watch
-`railway logs --environment staging` for the TEST arriving.
+- **Not the purchase flow.** The onboarding funnel — picker, demo, baseline,
+  paywall — ships open to every fresh install, and buying a study
+  self-activates every product surface (`ProBeta.isActive` keys on
+  owned-study since WP10). A reviewer can buy in sandbox with no code.
+- **The code opens**: the Studies section in Settings (code-entry row stands
+  in its place when locked), the **demo study** (D4), the home's
+  start-a-study card in browse mode, the "Last study report" Diagnostics row,
+  and the Developer rows (`isUnlocked` only — paying never opens these).
+- **A locked, unpaid device never touches the desk**: the wake sources and
+  transaction settling are gated (`WeeklyReviewWake.run`, the only place the
+  sequence exists), so it makes no desk call and settles nothing.
 
-- [ ] Sandbox URL set, Version 2
-- [ ] TEST notification delivered to staging and verified in its log
+## Step 11 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
 
----
+Paste into ASC → version → Notes for Review, with the real code:
 
-## Step 11 — Buy something for pretend, on a real phone
+> Impulse Mirror sells one-off, one-week "studies" of a single app (two
+> consumable IAPs: first study $14.99, later studies $9.99 — nothing
+> auto-renews). The purchase flow is open: first launch walks pick-an-app →
+> live demo → three baseline questions → the purchase step, and the products
+> are purchasable in sandbox.
+>
+> Because a study takes seven days to produce its report, the build includes
+> a disclosed access code that opens a pre-seeded demo study so you can
+> review the deliverable without waiting a week: Settings → Pro beta → enter
+> code `<CODE>` → Studies → "Open the demo study" → return to the home
+> screen (background and reopen the app if the card hasn't appeared) → a
+> "Study complete" card offers **Read Your Report** — the full report the
+> product sells. The same code also reveals a small Developer section
+> (diagnostics for our beta testers). All other functionality — the demo
+> mirror, the sample report, settings, diagnostics — is available without
+> the code.
+>
+> The one Shortcuts personal automation the app asks users to create is
+> user-created and user-removable; outside a purchased study the app records
+> nothing and an old automation passes straight through.
 
-The one rehearsal nothing else can substitute for: real device, real
-StoreKit, real sandbox receipt, real staging desk, real AI generation.
+The demo-study walk above was driven against the actual build on 2026-08-26
+(iPhone 17 Pro simulator, `-proBetaLocked`): every tap verified, including
+the wrinkle that the study-complete card appears on the next home refresh
+(reopen/foreground) after seeding. Reviewer caveat, known and accepted: the
+demo study is seeded at `reportReady`, so the **closing flow** (pile sort +
+closing questions) is not part of the demo walk — it runs only in a real
+study at day 7. If App Review asks to see it, the honest options are a
+sandbox study with a shortened window on a demo device over screen share, or
+extending `DemoSeed.seedDemoStudy` to optionally seed `closingDue` (flagged
+to Chris in the WP10 report).
 
-### 11a. Point a Debug build at staging
+- [ ] `PRO_BETA_CODE_HASH` in the archive (no stale local override —
+      `Signing.local.xcconfig` wins over the committed one)
+- [ ] Notes for Review carry the code and the demo-study walk
+- [ ] One code-less fresh install verified: no Studies section, no desk
+      requests at all until a purchase
 
-The app hard-codes the production desk and, in Release, ignores every
-override on purpose ([ProvisionedKey.swift:39](../ImpulseMirror/Review/ProvisionedKey.swift:39)).
-Debug accepts a launch argument:
+## Step 12 — Telling the testers
 
-1. Xcode → scheme selector → **Edit Scheme…** → **Run** → **Arguments** →
-   "Arguments Passed On Launch" → add:
+TestFlight "What to Test", when a beta build goes out:
 
-   ```
-   -deskBaseURL https://<staging-domain>
-   ```
-
-2. Build & run on your **physical iPhone** (sandbox StoreKit behaves most
-   honestly on a real device).
-
-### 11b. Sign the device into the sandbox account
-
-iPhone **Settings → Developer → Sandbox Apple Account** (near the bottom;
-the Developer menu exists once Xcode has run anything on the device) → sign
-in with Step 8's tester. This does *not* touch your real Apple ID.
-
-### 11c. Buy
-
-In the app, reach the paywall and purchase. The confirmation sheet will say
-**[Environment: Sandbox]** — that's how you know no real card is involved.
-
-### 11d. Verify the whole chain
-
-```bash
-railway logs --environment staging | grep -iE "issued|/v1/key|minted"
-```
-
-Then confirm, in order:
-
-- [ ] Desk log: one `/v1/key` 200, one `issued` audit event
-- [ ] **Exactly one** key minted (check the staging OpenRouter account's
-      key list — one new key)
-- [ ] The app shows a written review, and Settings → Diagnostics → *Weekly
-      review attempts* shows the run with a **model** writer, not `template`
-- [ ] One local notification: **"Your week is ready"**
-- [ ] Record the date + result in server/README.md "Operational notes" —
-      the doc reserves a line for exactly this
-
----
-
-## Step 12 — The renewal drill (a month passes in five minutes)
-
-Sandbox's compressed clock makes the scary lifecycle stuff cheap to
-rehearse. While still signed in as the tester:
-
-1. **Renewal:** just wait ~5 minutes after Step 11's purchase — the
-   subscription renews itself. After the desk's *next* issuance (the app
-   re-provisions when its key ages), expect in the staging ledger:
-   - a `rotated` audit row
-   - **still one** ledger row for this subscriber
-   - the **prior key still answering** (kept on purpose; it ages out inside
-     the 3-day overlap)
-
-   > Two expiries live in one row and mean different things:
-   > `entitlements.expires_at` is the **subscription's**; the key's own ten
-   > days are the credential's. Conflating them would prune every healthy
-   > subscriber a week after issuance.
-
-2. **Cancellation:** on the phone, Settings → Developer → Sandbox Apple
-   Account → **Manage** → cancel the subscription. Because Step 10 is done,
-   Apple POSTs staging an `EXPIRED` within minutes and the desk deletes the
-   key. Watch:
-
-   ```bash
-   railway logs --environment staging | grep -i "apple-notification"
-   ```
-
-3. **The lapsed app:** with the key gone, the next review window must
-   produce a **failed week and never a template** — visible in Diagnostics.
-
-- [ ] `rotated` audit row; one ledger row; old key overlaps
-- [ ] Cancellation notification arrives; key deleted at once
-- [ ] Lapsed device: week fails honestly, no template
-
----
-
-## Step 13 — Fix the TestFlight gap (one small code change)
-
-Now that staging exists, there's a real hole to close before any beta:
-
-```
-  TestFlight build  =  Release build      →  talks to PRODUCTION desk
-  TestFlight purchase = SANDBOX receipt   →  production desk REFUSES it
-                                             (the signed environment check)
-  result: tester pays pretend money, gets no key, no review, ever
-```
-
-Release ignores `-deskBaseURL` *by design* — a shipping build must not be
-steerable to another server by anything external. The clean fix keeps that
-property: choose the desk from the **transaction's own environment**, which
-Apple signs:
-
-```swift
-// ProvisionedKey.deskBaseURL — dispatch on Apple's signed environment,
-// not on anything an attacker (or a tester) can set.
-if transactionEnvironment == .sandbox {
-    return URL(string: "https://<staging-domain>")!     // TestFlight, dev
-}
-return URL(string: "https://attention-mirror-production.up.railway.app")!
-```
-
-(StoreKit 2 exposes this as `Transaction.environment` /
-`AppStore.Environment`; thread it through `Entitlement` to the resolver.)
-
-Also know before planning a beta: since December 2024 TestFlight
-subscriptions renew only **once every 24 hours, max 6 per week** — TestFlight
-is a release-shape smoke test, not an iteration loop. Iterate in sandbox
-(5-minute months) and StoreKit Test (instant) instead.
-
-- [ ] Desk-selection-by-transaction-environment implemented + tested
-- [ ] One TestFlight install verified end-to-end against staging
-
----
-
-## ✅ PASS 2 DONE WHEN
-
-- [ ] Sandbox tester exists
-- [ ] Staging desk: healthy, Sandbox, own Postgres, own low-balance AI account
-- [ ] Sandbox webhook set + TEST-proven
-- [ ] One real-device sandbox purchase → key → model-written review → notification
-- [ ] Renewal, cancellation, and lapse all rehearsed and behaving
-- [ ] TestFlight desk-selection fixed
-
----
----
-
-# PASS 3 — THE PRO BETA (0075): test payments IN production, quietly
-
-The app ships with payments and the weekly review **present but not
-offered** — hidden behind the Pro beta access code (`ProBeta`,
-`docs/explorations/0075`). This pass is how the first *production* week gets
-proven before the gate opens for everyone.
-
-## Step 14 — The code, and where it lives
-
-1. The access code is committed in plain text in `Signing.xcconfig`, right
-   next to its hash (`PRO_BETA_CODE_HASH`) — decided 2026-08-22: the repo is
-   private, the code is a developer convenience, and only the hash reaches
-   the built product. To rotate it, replace the code in that comment and
-   regenerate the hash:
-
-   ```
-   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
-   PRO_BETA_CODE_HASH = <that output>
-   ```
-
-   Make sure no stale `PRO_BETA_CODE_HASH` lingers in your
-   `Signing.local.xcconfig` — the local file wins, and a stale hash silently
-   ships a build the committed code will not open.
-2. Regenerate (`./scripts/gen.sh`) before archiving. The archive's Info.plist
-   must carry `ProBetaCodeHash`, or the shipped app is permanently locked.
-
-## Step 15 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
-
-Paste into App Store Connect → version → **Notes for Review**, with the real
-code:
-
-> Weekly Review (an AI-written summary) and its auto-renewable subscription
-> are in a closed beta behind an access code while we verify the purchase
-> flow end to end. To review them: Settings → Pro beta → enter code
-> `<CODE>`. The Subscription section, the paywall (Home → the weekly review
-> card), and the developer diagnostics then appear. The subscription products
-> are live and purchasable in sandbox. All other app functionality is fully
-> available without the code.
-
-Undisclosed dormant features are a 2.3.1 rejection (or a later removal); a
-disclosed gate with working credentials is the sanctioned shape. The code
-(`<CODE>` above, and in Step 18) is the one committed in `Signing.xcconfig`.
-Do not put it anywhere PUBLIC — the private repo, the review notes, and the
-TestFlight tester notes only.
-
-## Step 16 — The first production purchase, without paying list price
-
-ASC → your app → Monetization → **Offer Codes** → one-time-use codes, free
-for 1 month, on the monthly product. Redeem on the phone via
-App Store → account → Redeem, or:
-`https://apps.apple.com/redeem?ctx=offercodes&id=<APP_APPLE_ID>&code=<OFFER_CODE>`
-
-An offer-code redemption is a real `.production` transaction: the desk's
-signed-environment check passes, a real key mints, and — note — the
-Subscription section appears **without the beta code** (entitlement overrides
-the lock, deliberately, per 3.1.1).
-
-## Step 17 — The first production week, verified
-
-- [ ] App Store build installed (not TestFlight — Step 13's gap means a
-      TestFlight *purchase* still cannot mint against production)
-- [ ] Settings → Pro beta → code accepted; Developer section shows the Build
-      row with the release tag's branch @ hash (the stamp runs in Release
-      since 0075)
-- [ ] Offer code redeemed → Subscription section shows the plan
-- [ ] "Write this week now" (or wait for Sunday) → a model-written review,
-      `Written by` a model id, not `template`
-- [ ] Desk ledger: one `entitlements` row (issued) and one receipt for that
-      week; `pilotRenewalsToday` unaffected
-- [ ] A second, code-less install (a friend's phone): no Subscription
-      section, no invite, no "Last weekly review", and — check the desk
-      logs — **no requests from that device at all across a Sunday**
-
-## Step 18 — Telling the testers
-
-TestFlight "What to Test" copy, when a beta build goes out:
-
-> This build ships with weekly reviews and subscriptions hidden — the app
-> starts locked for everyone, including you. To join the Pro beta: Settings →
-> Pro beta → enter the code from this note: `<CODE>`. Purchases in TestFlight
-> use sandbox money (you will not be charged). Note: TestFlight purchases
-> can't reach the production review server yet (known gap), so buy on
-> TestFlight only to test the *flow*, not the Sunday review.
+> The app sells one-week studies of a single app (one-off purchases, nothing
+> renews). Buying in TestFlight uses sandbox money — you will not be charged.
+> Note: a TestFlight purchase can't reach the production report server yet
+> (known gap), so buy to test the flow, not the report. To see a finished
+> report without waiting a week: Settings → Pro beta → code `<CODE>` →
+> Studies → "Open the demo study".
 
 ## ✅ PASS 3 DONE WHEN
 
-- [ ] `PRO_BETA_CODE_HASH` committed in `Signing.xcconfig` (no stale local
-      override), archive carries it
-- [ ] Notes for Review carry the code
-- [ ] One offer-code production purchase → key → model-written week → receipt
-- [ ] One code-less device verified silent
-- [ ] Decision recorded for the open-the-gate release: remove the gate reads,
-      or keep the section as a plain "Developer" unlock
+- [ ] Archive carries the hash; the committed code opens it
+- [ ] Notes for Review updated per Step 11
+- [ ] One sandbox purchase → provision → (aged window) → closing → report,
+      on a physical device
+- [ ] One code-less device verified silent across a full day
 
 ---
----
 
-# Appendix A — Every blank you'll fill in, and where its value comes from
+# Appendix A — Every blank, and where its value comes from
 
-| Blank | Suggested / actual value | Where it comes from |
+| Blank | Value | Where it comes from |
 |---|---|---|
-| Production desk URL | `https://attention-mirror-production.up.railway.app` | already deployed |
-| Staging desk URL | `impulse-mirror-staging.up.railway.app` (or whatever Railway assigns) | Step 9b, Generate Domain |
-| `APP_APPLE_ID` | ~10-digit number | ASC → App Information → "Apple ID" |
-| `BUNDLE_ID` | `com.impulsemirror.app` | fixed, in `.env.example` |
-| `PRODUCT_ID` (monthly) | `com.impulsemirror.app.pro.monthly` | you create it in Step 3; must match `.env.example` + `Products.storekit` |
-| Product ID (yearly) | `com.impulsemirror.app.pro.yearly` | Step 3c; needs Step 3b's code change first |
-| Prices | $1.99/mo · $14.99/yr (decided 2026-08-10) | Step 3a's margin + competitor tables |
-| Subscription group name | `Impulse Mirror Pro` | your choice, internal; ONE group holds both products |
-| Subscription reference names | `Pro Monthly` / `Pro Yearly` | your choice, internal |
-| OpenRouter mgmt key (prod) | `impulse-mirror-desk-production` | openrouter.ai → Settings → Management Keys |
-| OpenRouter mgmt key (staging) | `impulse-mirror-desk-staging` | second account, Step 9a |
-| `INTERNAL_TOKEN` | output of `openssl rand -hex 32` | you mint it; different per environment |
-| `PILOT_TOKEN` | ≥16 chars, `openssl rand -hex 16` | matches GitHub secret `AM_PILOT_TOKEN` |
-| `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; committed in `Signing.xcconfig` beside the plain-text code (since 2026-08-22); beware a stale local override |
-| ASC API Issuer ID | a UUID | ASC → Users and Access → Integrations → In-App Purchase |
-| ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `impulse-mirror-server-api` |
-| Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | Step 8 |
-| Dead-man's switch | healthchecks.io check `impulse-mirror-canary` | Step 6 |
-| Local harness ports | Postgres `55434`, desk `4544`, fake AI `4545` | `scripts/lib/harness.sh` (`PGPORT`/`DESK_PORT`/`FAKE_PORT`) |
-| Xcode paid-loop test env | `AM_PAID_LOOP=1`, `AM_DESK_BASE_URL=http://localhost:4544`, `AM_OPENROUTER_BASE_URL=http://localhost:4545/api/v1` | scheme → Test → Arguments → Environment Variables |
+| Production desk URL | `https://attention-mirror-production.up.railway.app` | deployed (Railway service name predates the 0074 rename; moves only with a custom domain) |
+| Staging desk URL | Railway staging domain | old runbook Pass 2 |
+| Product ids | `com.impulsemirror.app.study.first` / `.study.repeat` | `StudyPurchase.swift`; Step 1 |
+| Prices | $14.99 first / $9.99 repeat | 0082 finding 4; ASC is the source of truth, app renders live values |
+| `STUDY_PRODUCT_IDS` | both ids, comma-separated | Step 2 |
+| `STUDY_INFERENCE_KEY` | capped `sk-or-v1-…` per environment | Step 2 / Step 7 |
+| `PRO_BETA_CODE_HASH` | 64 hex chars | committed in `Signing.xcconfig` beside the plain-text code |
+| The access code | in `Signing.xcconfig` (private repo, review notes, tester notes — nowhere public) | 0075, amended 2026-08-22 |
+| Dead man's switch | healthchecks.io `impulse-mirror-canary` | old runbook Step 6; Step 4 here |
+| `AM_CANARY_PING_URL` | GitHub Actions secret | same |
+| Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | old runbook Step 8 |
+| `APP_APPLE_ID`, webhook URLs, management keys | unchanged | old runbook Pass 1 |
 
-# Appendix B — App Store Connect: where everything lives
+# Appendix B — Stale docs to fix as you go
 
-```
-appstoreconnect.apple.com
-├── Apps → Impulse Mirror
-│   ├── App Information
-│   │   ├── "Apple ID" (the number)                → Step 2
-│   │   └── App Store Server Notifications
-│   │       ├── Production Server URL             → Step 4
-│   │       └── Sandbox Server URL                → Step 10
-│   └── Monetization → Subscriptions
-│       └── group "Impulse Mirror Pro"          → Step 3
-│           ├── "Pro Monthly"  $1.99
-│           └── "Pro Yearly"   $14.99  (same level → crossgrade)
-└── Users and Access
-    ├── Sandbox → Testers                         → Step 8
-    └── Integrations → In-App Purchase
-        └── key "impulse-mirror-server-api"     → Step 5a
-```
-
-# Appendix C — Stale docs to fix as you go
-
-- **[docs/WEEKLY_REVIEW_RUNBOOK.md:10](WEEKLY_REVIEW_RUNBOOK.md)** claims
-  `ReviewSchedule.active` is `.twiceDaily`; the code has been back on
-  `.weekly` since 0061
-  ([ReviewSchedule.swift:50](../ImpulseMirror/Wrapped/ReviewSchedule.swift:50)).
-- **[server/README.md:329](../server/README.md)** — the 2026-07-28
-  management-key warning; update it in Step 1e.
-- **CI never compiles Release** — every `#if DEBUG` gate from 0066 is
-  unverified by CI. Build Release by hand once before submitting to the
-  App Store.
-
-# Appendix D — What's deliberately NOT in this runbook
-
-- **The soak** (two real Sundays, two devices, measuring whether background
-  pre-warm wins) — protocol and decision gate in
-  [WEEKLY_REVIEW_RUNBOOK.md:234](WEEKLY_REVIEW_RUNBOOK.md). Start it
-  whenever; it runs on calendar time, not effort.
-- **The Xcode-only purchase tests** (`PaidLoopTests`, Cmd+U with the paid
-  harness running) — covered in that suite's own doc comment.
-- **The failure drills** (cap-hit → template fallback, prune, Postgres
-  outage, PITR restore) — server/README.md "Remaining setup" item 7.
+- **`docs/WEEKLY_REVIEW_RUNBOOK.md`** describes the retired weekly card
+  pipeline end to end. Historical; do not follow it for v2 operations.
+- **`server/README.md`** still documents the desk primarily as the
+  subscription's key-mint; its study-route docs are the source of truth,
+  the rest is history.
+- **CI never compiles Release** — every `#if DEBUG` gate is unverified by
+  CI. Build Release by hand once before submitting (the weekly hosted
+  `clean-build.yml` covers cold-machine Debug only).
