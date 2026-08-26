@@ -1,0 +1,279 @@
+import XCTest
+import StoreKitTest
+@testable import ImpulseMirror
+
+/// The week-study purchase (WP4): tier selection, the desk protocol at
+/// `/v1/study/provision`, and the ordering property the whole design hangs on
+/// — provision BEFORE finish, so a crash between purchase and provision
+/// self-heals through unfinished-transaction redelivery (0079 finding 1).
+///
+/// The ordering tests drive `StudyPurchase.settle` with plain closures — the
+/// ProvisionedKey test style — because the property is about sequence, not
+/// StoreKit. The desk-protocol tests reuse `StubProtocol`, the same seam
+/// `DeskContractTests` proved. The one test that buys a real StoreKit
+/// consumable is gated behind `AM_PAID_LOOP=1` for the reason PaidLoopTests
+/// documents at length: a local store resolves products only under machinery
+/// Xcode itself runs, so headless `xcodebuild test` would see an empty
+/// catalog. The configuration-file assertions below run everywhere.
+@MainActor
+final class StudyPurchaseTests: XCTestCase {
+
+    private var defaults: UserDefaults!
+    private static let suite = "StudyPurchaseTests"
+
+    override func setUp() {
+        super.setUp()
+        defaults = UserDefaults(suiteName: Self.suite)
+        defaults.removePersistentDomain(forName: Self.suite)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: Self.suite)
+        StubProtocol.reset()
+        super.tearDown()
+    }
+
+    // MARK: - Tier selection (0082 finding 4)
+
+    func testTheFirstTierIsOfferedOnlyBeforeAnyProvisionedStudy() {
+        let fresh = HistorySpy(hasEverProvisionedStudy: false)
+        XCTAssertEqual(StudyPurchase.tier(history: fresh), .first)
+
+        let returning = HistorySpy(hasEverProvisionedStudy: true)
+        XCTAssertEqual(StudyPurchase.tier(history: returning), .repeat)
+    }
+
+    func testEachTierSellsItsOwnProduct() {
+        XCTAssertEqual(StudyPurchase.productId(for: .first),
+                       "com.impulsemirror.app.study.first")
+        XCTAssertEqual(StudyPurchase.productId(for: .repeat),
+                       "com.impulsemirror.app.study.repeat")
+        XCTAssertEqual(StudyPurchase.productIds.count, 2)
+    }
+
+    /// The stand-in history: one provisioned study flips the tier, and the
+    /// count persists (it is a UserDefaults integer, read fresh each time).
+    func testThePersistedCountFlipsTheTierAfterOneProvision() {
+        let history = PersistedStudyCount(defaults: defaults)
+        XCTAssertFalse(history.hasEverProvisionedStudy)
+        XCTAssertEqual(StudyPurchase.tier(history: history), .first)
+
+        history.recordProvisionedStudy()
+
+        XCTAssertTrue(history.hasEverProvisionedStudy)
+        XCTAssertEqual(StudyPurchase.tier(history: history), .repeat)
+        // A second reader over the same defaults sees the same answer — the
+        // count is persisted state, not instance state.
+        XCTAssertTrue(PersistedStudyCount(defaults: defaults).hasEverProvisionedStudy)
+    }
+
+    // MARK: - Provision before finish (the ordering seam)
+
+    func testProvisionRunsBeforeRecordBeforeFinish() async throws {
+        var order: [String] = []
+        let credit = StudyPurchase.Credit(credit: "c-1", tier: .first,
+                                          transactionId: "txn-1")
+
+        let settled = try await StudyPurchase.settle(
+            jws: "eyJ-proof",
+            provision: { jws in
+                XCTAssertEqual(jws, "eyJ-proof")
+                order.append("provision")
+                return credit
+            },
+            recordProvisioned: { _ in order.append("record") },
+            finish: { order.append("finish") })
+
+        XCTAssertEqual(order, ["provision", "record", "finish"],
+                       "the crash-healing order is provision → record → finish")
+        XCTAssertEqual(settled, credit)
+    }
+
+    /// The half that pays for the ordering: when the desk cannot be reached,
+    /// the transaction must NOT finish — an unfinished transaction re-delivers
+    /// on the next launch and the settle retries against an idempotent desk.
+    /// Finishing here would be a paid purchase nobody remembers.
+    func testAFailedProvisionNeverFinishesAndNeverRecords() async {
+        var finished = false
+        var recorded = false
+
+        do {
+            _ = try await StudyPurchase.settle(
+                jws: "eyJ-proof",
+                provision: { _ in throw ReviewError.upstream(status: 503, message: "study desk") },
+                recordProvisioned: { _ in recorded = true },
+                finish: { finished = true })
+            XCTFail("a failed provision must throw")
+        } catch ReviewError.upstream(let status, _) {
+            XCTAssertEqual(status, 503)
+        } catch {
+            XCTFail("got \(error)")
+        }
+
+        XCTAssertFalse(finished,
+                       "the transaction was finished with no provision — the redelivery self-heal is destroyed")
+        XCTAssertFalse(recorded, "no study was provisioned, so none may be recorded")
+    }
+
+    /// The listener-side guarantee: `Entitlement.startListening` finishes
+    /// every verified transaction EXCEPT study products, which would otherwise
+    /// consume the redelivery `resumeUnfinished` depends on. The exclusion is
+    /// keyed on the product-id set, pinned here from both directions.
+    func testTheSubscriptionListenerExclusionCoversExactlyTheStudyProducts() {
+        XCTAssertEqual(StudyPurchase.productIds,
+                       ["com.impulsemirror.app.study.first",
+                        "com.impulsemirror.app.study.repeat"])
+        XCTAssertTrue(StudyPurchase.productIds.isDisjoint(with: Entitlement.productIds),
+                      "a product in both sets would be finished by the entitlement listener")
+    }
+
+    // MARK: - The desk protocol (StubProtocol, the DeskContractTests seam)
+
+    func testProvisionPostsTheJWSToTheStudyRoute() async throws {
+        StubProtocol.respond(status: 200, body:
+            #"{"credit":"c-opaque","tier":"first","transactionId":"txn-9"}"#)
+
+        let credit = try await StudyPurchase.provision(jws: "eyJ-proof",
+                                                       session: StubProtocol.session())
+
+        XCTAssertEqual(credit, StudyPurchase.Credit(credit: "c-opaque", tier: .first,
+                                                    transactionId: "txn-9"))
+        let request = try XCTUnwrap(StubProtocol.lastRequest)
+        XCTAssertEqual(request.url?.path, "/v1/study/provision")
+        let body = try XCTUnwrap(StubProtocol.lastBody)
+        XCTAssertEqual(String(data: body, encoding: .utf8), #"{"jws":"eyJ-proof"}"#)
+    }
+
+    func testARepeatTierGrantDecodes() async throws {
+        StubProtocol.respond(status: 200, body:
+            #"{"credit":"c-2","tier":"repeat","transactionId":"txn-10"}"#)
+        let credit = try await StudyPurchase.provision(jws: "eyJ",
+                                                       session: StubProtocol.session())
+        XCTAssertEqual(credit.tier, .repeat)
+    }
+
+    /// 403 — the desk refused the proof (garbage, someone else's app, or a
+    /// subscription product at the study door). `.missingKey` rather than an
+    /// upstream error: no study is coming from this proof, which is a
+    /// situation, not a breakage — the same vocabulary as the key routes.
+    func testADeskRefusalReadsAsMissingKey() async {
+        StubProtocol.respond(status: 403, body: #"{"error":"not_entitled"}"#)
+        do {
+            _ = try await StudyPurchase.provision(jws: "eyJ-bad",
+                                                  session: StubProtocol.session())
+            XCTFail("expected a throw")
+        } catch ReviewError.missingKey {
+            // the assertion
+        } catch {
+            XCTFail("got \(error) — a refusal was mistaken for a transport failure")
+        }
+    }
+
+    func testAnUpstreamFailureSurfacesItsStatus() async {
+        StubProtocol.respond(status: 503, body: #"{"error":"upstream_unavailable"}"#)
+        do {
+            _ = try await StudyPurchase.provision(jws: "eyJ",
+                                                  session: StubProtocol.session())
+            XCTFail("expected a throw")
+        } catch ReviewError.upstream(let status, _) {
+            XCTAssertEqual(status, 503)
+        } catch {
+            XCTFail("got \(error)")
+        }
+    }
+
+    /// A 200 whose body cannot be decoded throws rather than fabricating a
+    /// credit — the settle then leaves the transaction unfinished, which is
+    /// the correct posture toward a desk speaking a shape we do not know.
+    func testAMalformedGrantThrows() async {
+        StubProtocol.respond(status: 200, body: #"{"kredit":"oops"}"#)
+        do {
+            _ = try await StudyPurchase.provision(jws: "eyJ",
+                                                  session: StubProtocol.session())
+            XCTFail("expected a decoding throw")
+        } catch is DecodingError {
+            // the assertion
+        } catch {
+            XCTFail("got \(error)")
+        }
+    }
+
+    // MARK: - The local store configuration
+
+    /// The cheap drift check, PaidLoopTests pass-0 style: the bundled
+    /// configuration must name both study consumables, so a purchase failure
+    /// shows up here as a missing string rather than downstream as an opaque
+    /// StoreKit error. Runs headless — it reads the FILE, not the store.
+    func testTheLocalStoreConfigurationNamesBothStudyConsumables() throws {
+        let url = try XCTUnwrap(
+            Bundle(for: Self.self).url(forResource: "Products", withExtension: "storekit"),
+            "Products.storekit is not in the test bundle")
+        let raw = try String(contentsOf: url, encoding: .utf8)
+        for id in StudyPurchase.productIds {
+            XCTAssertTrue(raw.contains(id),
+                          "the bundled configuration does not name \(id)")
+        }
+        XCTAssertTrue(raw.contains(#""type" : "Consumable""#),
+                      "the study products must be consumables (0079's product-type decision)")
+    }
+
+    // MARK: - A real StoreKit purchase (Xcode / harness only)
+
+    /// The bridge PaidLoopTests cannot cover: a REAL consumable purchase whose
+    /// JWS settles through the ordering seam against a stubbed desk. Gated
+    /// exactly like PaidLoopTests — the local store resolves nothing under
+    /// headless `xcodebuild test` (measured; see that suite's header), so this
+    /// runs under `AM_PAID_LOOP=1` from Xcode or the paid-loop harness.
+    func testAConsumablePurchaseSettlesProvisionFirst() async throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["AM_PAID_LOOP"] == "1",
+            "set AM_PAID_LOOP=1 — see scripts/verify-paid-loop.sh")
+
+        let session = try SKTestSession(configurationFileNamed: "Products")
+        session.disableDialogs = true
+        session.clearTransactions()
+        defer { session.clearTransactions() }
+
+        _ = try await session.buyProduct(identifier: StudyPurchase.firstProductId)
+
+        var order: [String] = []
+        var settledJWS: String?
+        for await result in Transaction.unfinished {
+            guard case .verified(let txn) = result,
+                  StudyPurchase.productIds.contains(txn.productID) else { continue }
+            _ = try await StudyPurchase.settle(
+                jws: result.jwsRepresentation,
+                provision: { jws in
+                    settledJWS = jws
+                    order.append("provision")
+                    return .init(credit: "c-live", tier: .first, transactionId: nil)
+                },
+                recordProvisioned: { _ in order.append("record") },
+                finish: {
+                    order.append("finish")
+                    await txn.finish()
+                })
+            break
+        }
+
+        XCTAssertEqual(order, ["provision", "record", "finish"])
+        XCTAssertFalse(try XCTUnwrap(settledJWS).isEmpty,
+                       "a real purchase must present a real JWS to the desk")
+    }
+}
+
+/// A history the tests can pin, so tier selection is a value question.
+@MainActor
+private final class HistorySpy: StudyPurchaseHistory {
+    var hasEverProvisionedStudy: Bool
+    private(set) var recorded = 0
+
+    init(hasEverProvisionedStudy: Bool) {
+        self.hasEverProvisionedStudy = hasEverProvisionedStudy
+    }
+
+    func recordProvisionedStudy() {
+        recorded += 1
+        hasEverProvisionedStudy = true
+    }
+}

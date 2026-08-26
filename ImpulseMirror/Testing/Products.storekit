@@ -1,7 +1,38 @@
 {
   "identifier" : "9F2B4C17",
   "nonRenewingSubscriptions" : [],
-  "products" : [],
+  "products" : [
+    {
+      "displayPrice" : "14.99",
+      "familyShareable" : false,
+      "internalID" : "6740D9C1",
+      "localizations" : [
+        {
+          "description" : "One app, one week, one report about your reasons.",
+          "displayName" : "First Week Study",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.impulsemirror.app.study.first",
+      "referenceName" : "Study First",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6740D9C2",
+      "localizations" : [
+        {
+          "description" : "Another app, another week, another report.",
+          "displayName" : "Week Study",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.impulsemirror.app.study.repeat",
+      "referenceName" : "Study Repeat",
+      "type" : "Consumable"
+    }
+  ],
   "settings" : {
     "_failTransactionsEnabled" : false,
     "_locale" : "en_US",
