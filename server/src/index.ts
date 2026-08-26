@@ -14,6 +14,8 @@ import {
   RECEIPT_RETENTION_WEEKS, type Deps,
 } from "./desk.js";
 import { makeCorpus, payloadSchema } from "./corpus.js";
+import { generateStudy, provisionStudy } from "./study.js";
+import { studyQuestionRequest } from "./contracts/study.js";
 import { makeRateLimiter } from "./ratelimit.js";
 import { captureMessage, sentry } from "@sentry/hono/node";
 
@@ -289,6 +291,107 @@ app.post("/v1/pilot-key", async (c) => {
   });
 });
 
+// POST /v1/study/provision — the purchase-time handshake for week-study
+// consumables (0079 finding 1, WP4).
+//
+// The app posts the transaction's `jwsRepresentation` at PURCHASE time, before
+// `finish()` — a consumable never appears in `currentEntitlements`, so this is
+// the one moment the proof is reliably in hand. The desk verifies the
+// signature and product id, records the transaction in the study ledger, and
+// answers with the study credit. Idempotent per transaction id: the same JWS
+// again gets the same credit — that replay is the crash-recovery and
+// reinstall path, not a bug.
+//
+// Same logging discipline as /v1/key: transaction id and tier, never the JWS.
+const studyProvisionBody = z.object({ jws: z.string().min(1) }).strict();
+const studyLimiter = makeRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
+let studyProvisionsToday = 0;
+let studyGeneratesToday = 0;
+
+app.post("/v1/study/provision", async (c) => {
+  if (!studyLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+  const parsed = studyProvisionBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "bad_request" }, 400);
+
+  const result = await provisionStudy(deps, parsed.data.jws);
+  if (!result.ok) return c.json({ error: result.reason }, 403);
+
+  studyProvisionsToday += 1;
+  log.info(
+    { txn: result.transactionId, tier: result.tier, replay: result.replay },
+    "study provisioned",
+  );
+  return c.json({
+    credit: result.credit,
+    tier: result.tier,
+    transactionId: result.transactionId,
+  });
+});
+
+// POST /v1/study/generate — the one section-question model call per study
+// (0080 finding 3, WP4). The credential is the study credit the provision
+// route issued; the request is the frozen wire contract, validated by the
+// same zod schemas the sync test pins against Packs/taxonomy.json. Answers
+// are ids into data the device already holds — each validated independently,
+// an invalid answer omitted rather than repaired (see study.ts).
+const studyGenerateBody = z
+  .object({ credit: z.string().min(1), request: studyQuestionRequest })
+  .strict();
+
+app.post("/v1/study/generate", async (c) => {
+  if (!studyLimiter.allow(clientIp(c.req.raw, c.req.header("x-forwarded-for")))) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
+  // Reflections travel in this body, so the cap-before-parse rule from the
+  // corpus route applies: an unauthenticated-ish route must not be a way to
+  // make us allocate. 512 KiB clears a dense week's reflections many times
+  // over. NOTHING from this body is ever logged — the reflections are the
+  // user's own words, which is precisely what this desk exists never to see
+  // at rest.
+  const raw = await c.req.text().catch(() => null);
+  if (raw == null || raw.length > 524_288) return c.json({ error: "bad_request" }, 400);
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  const parsed = studyGenerateBody.safeParse(json);
+  if (!parsed.success) return c.json({ error: "bad_request" }, 400);
+
+  let result: Awaited<ReturnType<typeof generateStudy>>;
+  try {
+    result = await generateStudy(deps, parsed.data.credit, parsed.data.request);
+  } catch (e) {
+    if (e instanceof OpenRouterError) {
+      log.error({ orStatus: e.status, op: e.operation },
+        "study generate failed upstream");
+      return c.json({ error: "upstream_unavailable", orStatus: e.status }, 503);
+    }
+    throw e;
+  }
+
+  if (!result.ok) {
+    // `unconfigured` is ours (no inference key deployed) — a 503 the client
+    // may retry later. The other two are refusals of this credit.
+    if (result.reason === "unconfigured") {
+      return c.json({ error: result.reason }, 503);
+    }
+    if (result.reason === "exhausted") {
+      return c.json({ error: result.reason }, 429);
+    }
+    return c.json({ error: result.reason }, 403);
+  }
+
+  studyGeneratesToday += 1;
+  // The count of validated answers and nothing else: no reflection text, no
+  // ids, nothing that could reconstruct a word of the week.
+  log.info({ answers: result.answers.length }, "study generated");
+  return c.json({ schema: 1, answers: result.answers });
+});
+
 // POST /v1/receipt — the finish ping (0063).
 //
 // The desk has always been able to see that an install *woke up and tried*
@@ -491,6 +594,9 @@ cron.schedule(
                pilotIssuedToday, pilotFirstIssuesToday,
                pilotRenewalsToday, pruned, corpusAccepted,
                corpusRejected, receiptsToday, receiptsPruned,
+               // WP4 — the study routes' day, in the line someone already
+               // reads. Provisions are purchases; generates are model calls.
+               studyProvisionsToday, studyGeneratesToday,
                // 0063 — the three delivery buckets, in the line someone
                // already reads. `settled` alone would look healthy while
                // every one of them said `failed`, so the failed count rides
@@ -510,6 +616,8 @@ cron.schedule(
     corpusAccepted = 0;
     corpusRejected = 0;
     receiptsToday = 0;
+    studyProvisionsToday = 0;
+    studyGeneratesToday = 0;
   },
   { timezone: "UTC" },
 );

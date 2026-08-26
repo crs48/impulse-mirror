@@ -177,3 +177,109 @@ final class RemovalTests: XCTestCase {
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Reach>()).count, 1)
     }
 }
+
+/// The 0076 pattern, widened to the study scopes (0082 finding 1, 0083 WP2):
+/// once any study exists, a fire outside the active study's app-and-week is
+/// the removed-app shape — the seam returns having shown and recorded
+/// NOTHING. Like `RemovalTests` above, the real seams are not driven here
+/// (they read the app's shared singletons and foreground); what is pinned is
+/// the store-side contract every seam now shares, via the same guard sequence
+/// each performs. The sequence is duplicated rather than called for the same
+/// reason `remove(_:in:)` is above — if it ever diverges from the seams',
+/// this test is the alarm.
+@MainActor
+final class StudySeamTests: XCTestCase {
+
+    private var ctx: ModelContext!
+    private var studyStore: StudyStore!
+
+    override func setUp() {
+        super.setUp()
+        let schema = Schema(versionedSchema: StudySchemaV1.self)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: schema, configurations: [config])
+        ctx = ModelContext(container)
+        studyStore = StudyStore(context: ctx)
+    }
+
+    /// The seam sequence as every seam performs it since 0083 WP2 — the App
+    /// Intent, the deep-link router, and the Mac activation observer alike:
+    /// study-scope consult first (TRANSITIONAL rule included), the 0076
+    /// tracked check second, and only then may anything be recorded. The
+    /// recording stand-in is a plain interception reach; which branch of the
+    /// gate would fire is irrelevant to what this class pins, namely that the
+    /// first two guards let NOTHING through.
+    private func fire(_ target: Target, at now: Date = Date()) throws {
+        guard studyStore.seamAdmits(targetId: target.id, at: now) else { return }  // 0083 WP2
+        guard target.isTracked else { return }                                      // 0076
+        ctx.insert(Reach(target: target, at: now,
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        try ctx.save()
+    }
+
+    private func reachCount() throws -> Int {
+        try ctx.fetchCount(FetchDescriptor<Reach>())
+    }
+
+    /// With an active study for app A: app B's automation fires forever (the
+    /// user's Shortcuts survive every pivot), and every one of those fires
+    /// must leave the store untouched — no reach, no counter, nothing.
+    func testDuringAStudyAnotherAppsFireRecordsNothing() throws {
+        let now = Date()
+        let instagram = Target(displayName: "Instagram", urlScheme: "instagram://")
+        let reddit = Target(displayName: "Reddit", urlScheme: "reddit://")
+        ctx.insert(instagram)
+        ctx.insert(reddit)
+        let study = try studyStore.start(target: instagram, packId: "instagram")
+        study.state = StudyState.active.rawValue
+        study.startsAt = now.addingTimeInterval(-86_400)
+        study.endsAt = now.addingTimeInterval(6 * 86_400)
+        try ctx.save()
+
+        try fire(reddit, at: now)
+        XCTAssertEqual(try reachCount(), 0,
+                       "app B is .otherApp: pass through, record nothing (0076 semantics)")
+
+        try fire(instagram, at: now)
+        XCTAssertEqual(try reachCount(), 1,
+                       "the studied app, inside its week, still records")
+    }
+
+    /// After `endsAt` the studied app's own automation keeps firing — the app
+    /// cannot remove it — and records nothing. The only mention is the
+    /// study-complete card inside the app (0082 finding 2), never a row.
+    func testAfterTheStudyEndsItsOwnFireRecordsNothing() throws {
+        let now = Date()
+        let instagram = Target(displayName: "Instagram", urlScheme: "instagram://")
+        ctx.insert(instagram)
+        let study = try studyStore.start(target: instagram, packId: "instagram")
+        study.state = StudyState.closingDue.rawValue
+        study.startsAt = now.addingTimeInterval(-8 * 86_400)
+        study.endsAt = now.addingTimeInterval(-86_400)
+        try ctx.save()
+
+        try fire(instagram, at: now)
+        XCTAssertEqual(try reachCount(), 0,
+                       "day 8+: hand back immediately — no screen, no Reach, no counter")
+    }
+
+    /// The TRANSITIONAL half (0083 WP2, removed in Wave 3): while the store
+    /// has never held a Study row, the seams behave exactly as they did
+    /// before the predicate existed — tracked apps record, removed apps
+    /// don't. This is what keeps `main` shippable mid-pivot.
+    func testWithNoStudiesEverTheLegacySeamBehaviorIsIntact() throws {
+        let tracked = Target(displayName: "Instagram", urlScheme: "instagram://")
+        let removed = Target(displayName: "Reddit", urlScheme: "reddit://", isTracked: false)
+        ctx.insert(tracked)
+        ctx.insert(removed)
+        try ctx.save()
+
+        try fire(tracked)
+        XCTAssertEqual(try reachCount(), 1,
+                       "no studies ever: mirrors keep logging, unchanged")
+
+        try fire(removed)
+        XCTAssertEqual(try reachCount(), 1,
+                       "and the 0076 removed-app rule still decides, unchanged")
+    }
+}

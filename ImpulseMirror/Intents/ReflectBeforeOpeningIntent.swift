@@ -84,6 +84,20 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
+        // 0083 WP2 (TRANSITIONAL) — the study-scope consult, BEFORE the 0076
+        // tracked check: while the store has never held a Study row this
+        // admits everything (legacy behavior unchanged); once any study
+        // exists, only the active study's app intercepts, and every other
+        // fire returns here having shown and recorded nothing — 0076's
+        // removed-app shape, not a `SilentOpen` case. The full rule, and the
+        // Wave 3 plan to delete the fallthrough, live on
+        // `StudyStore.seamAdmits`.
+        let targetId = target.id
+        let admitted = await MainActor.run {
+            StudyStore.shared.seamAdmits(targetId: targetId)
+        }
+        guard admitted else { return .result() }
+
         // 0076 — a removed mirror does not intercept, and does not count. The
         // automation the user built during setup goes on firing after they
         // remove the app, because deleting it is not something an app can do
@@ -99,7 +113,6 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // resolves from `all()`, not `tracked()`, precisely so the row is still
         // here to be found and read as "removed" — a nil target means "the App
         // field was never set", which is a different screen (above).
-        let targetId = target.id
         let stillTracked = await MainActor.run {
             TargetStore.shared.target(id: targetId)?.isTracked ?? false
         }

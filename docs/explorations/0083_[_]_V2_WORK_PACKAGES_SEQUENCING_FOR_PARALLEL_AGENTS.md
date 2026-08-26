@@ -377,6 +377,35 @@ sequenceDiagram
     L->>A: next package or amendment brief
 ```
 
+## Wave 1 Retro (2026-08-26)
+
+All four packages landed green on the first pass (iOS 657 / server 129 /
+lab 97 after integration). What the agents surfaced, and what changed:
+
+- **Contract amendments applied by the lead**: the template slot scan
+  violated `noUncheckedIndexedAccess` (WP1); the report goldens needed
+  their own structural check instead of falling into week-instance
+  validation (WP3); and `doors.sharper_question`'s `{sharper}` slot had no
+  data source — packs now carry an optional `sharper_questions`
+  per-cluster map (schema + validator + gold pack; WP5 threads it to the
+  renderer, WP1b authors them).
+- **Stale doc notes found by agents**: CLAUDE.md's "SchemaV3 is current"
+  predates 0077's `TrackingPeriod` (repo was at V4); the legacy schema
+  history cannot be frozen with nested copies because 19 test files build
+  containers whose relationship inference pulls the new entities in —
+  documented in `LegacySchemaHistory.swift`, do not resurrect that plan.
+- **Pending human steps (Chris)**: freeze the gold pack (one designed
+  Instagram question ships a colon where the board had an em dash — the
+  lint is deliberate); create and deploy the desk's capped
+  `STUDY_INFERENCE_KEY` before WP5's wiring goes live (new ops
+  requirement — no desk-side inference existed before).
+- **Deliberate interpretations to carry into Wave 2 briefs**: quotes and
+  share_card key on the user's D3 pick; full_record is sort-gated;
+  closing questions cap 2 in WP3's detector output (WP6 may raise to 3 —
+  findings carry both fills); `StudyPurchaseHistory` is a temporary
+  stand-in WP5 swaps for `StudyStore`; `resumeUnfinished()` needs launch
+  wiring (WP5); tier enforcement is client-side, ledger records truth.
+
 ## Options And Tradeoffs
 
 - **Waves vs free-running dependencies.** Free-running (merge each package
@@ -420,9 +449,9 @@ sequenceDiagram
 - [x] Collect D1–D5 in one sitting; record answers in this doc's gate table
 - [x] Wave 0: execute WP0; freeze contracts; stand up the ubuntu
       validation job
-- [ ] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
+- [x] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
       the standing brief
-- [ ] Merge Wave 1 (batched); retro the briefs — amend WP sections here if
+- [x] Merge Wave 1 (batched); retro the briefs — amend WP sections here if
       any agent hit a spec gap
 - [ ] Wave 2: launch WP5, WP6, WP7 (UI half), WP1b
 - [ ] Wave 3: WP7 swap PR (Ananta), WP8, WP9 (Ananta)

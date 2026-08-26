@@ -101,6 +101,13 @@ targets:
       #      restores the edges: miss this and the extension's own sources stop
       #      triggering the only job that would build them, which is silent
       #      rather than red.
+      #   7. (since 0083 WP2) the study-scope consult. Every live seam now
+      #      asks `StudyStore.seamAdmits` BEFORE its tracked check — the
+      #      restored `?webTarget=` branch inherits a study-scoped world
+      #      (0082), and web targets have no study, so an un-parked seam that
+      #      skips the consult would log outside studies while the app ones
+      #      don't. Decide the web seam's scope story (or wire the same
+      #      consult) in the un-parking change.
       #
       # Weeks the parked build already settled as silent stay settled — that is
       # terminal by design, and un-parking does not regenerate them.

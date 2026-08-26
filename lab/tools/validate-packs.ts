@@ -106,7 +106,9 @@ export function validateTemplates(): { ids: Set<string>; errors: string[] } {
     if (ids.has(t.id)) errors.push(`${t.id}: duplicate id`);
     ids.add(t.id);
     const found = new Set(
-      [...t.text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((m) => m[1])
+      // Group 1 always exists for a match; the assertion satisfies
+      // noUncheckedIndexedAccess without a phantom-undefined branch.
+      [...t.text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((m) => m[1]!)
     );
     const declared = new Set(t.slots);
     for (const s of found) if (!declared.has(s)) errors.push(`${t.id}: undeclared slot {${s}}`);
@@ -137,6 +139,9 @@ export const familyPackSchema = z.object({
   baseline_questions: z.array(baselineQuestion).length(3),
   taxonomy_extra: z.array(z.string()).max(4),
   report: z.object({ frame_line: slotText.optional() }).strict().optional(),
+  // WP3 flag 2 amendment: the pack supplies the {sharper} door wording per
+  // cluster; ids are validated against the family scope in validatePackObject.
+  sharper_questions: z.record(slotText).optional(),
 }).strict();
 
 export const overlaySchema = z.object({
@@ -183,6 +188,12 @@ export function validatePackObject(
     for (const q of r.data.baseline_questions)
       for (const v of copyViolations(q.text)) errors.push(`${q.id}: ${v}`);
     for (const v of copyViolations(r.data.prompt)) errors.push(`prompt: ${v}`);
+    const familyScope = familyClusterIds(tax, r.data.id);
+    for (const [cid, text] of Object.entries(r.data.sharper_questions ?? {})) {
+      if (!familyScope.has(cid) || cid === "unclassified")
+        errors.push(`sharper_questions key "${cid}" not a cluster of ${r.data.id}`);
+      for (const v of copyViolations(text)) errors.push(`sharper_questions.${cid}: ${v}`);
+    }
   } else if (kind === "overlay") {
     const r = overlaySchema.safeParse(obj);
     if (!r.success) return { errors: r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
@@ -352,9 +363,41 @@ export function validateWeekInstance(obj: unknown, tax: Taxonomy): string[] {
 export function validateAllFixtures(tax: Taxonomy): string[] {
   const dir = join(PACKS_DIR, "Fixtures");
   const errors: string[] = [];
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+  // *.golden.json are RENDERED REPORTS (WP3's outputs), not week instances —
+  // they get their own structural check below.
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && !f.endsWith(".golden.json"))
+    .sort();
+  for (const f of files) {
     const obj = JSON.parse(readFileSync(join(dir, f), "utf8"));
     for (const e of validateWeekInstance(obj, tax)) errors.push(`${f}: ${e}`);
+  }
+  return errors;
+}
+
+/** Structural check on the committed report goldens: canonical section keys
+ * in canonical order, every block's template id exists in templates.json,
+ * no unfilled slot survived into text. Byte-level truth lives in the Swift
+ * golden tests; this is the cross-language floor. */
+export function validateAllReportGoldens(): string[] {
+  const dir = join(PACKS_DIR, "Fixtures");
+  const { ids: templateIds } = validateTemplates();
+  const errors: string[] = [];
+  const files = readdirSync(dir).filter((f) => f.endsWith(".golden.json")).sort();
+  for (const f of files) {
+    const obj = JSON.parse(readFileSync(join(dir, f), "utf8")) as {
+      sections?: { key?: string; blocks?: { template_id?: string; text?: string }[] }[];
+    };
+    const keys = (obj.sections ?? []).map((s) => s.key);
+    if (keys.join(",") !== SECTION_ORDER.join(","))
+      errors.push(`${f}: sections are not the canonical 15 in order`);
+    for (const s of obj.sections ?? [])
+      for (const b of s.blocks ?? []) {
+        if (b.template_id && !templateIds.has(b.template_id))
+          errors.push(`${f}: unknown template_id ${b.template_id}`);
+        if (b.text?.includes("{"))
+          errors.push(`${f}: unfilled slot leaked into "${b.text}"`);
+      }
   }
   return errors;
 }

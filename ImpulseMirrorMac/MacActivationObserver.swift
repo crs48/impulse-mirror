@@ -41,8 +41,21 @@ final class MacActivationObserver {
         // never stack a second reflection over one already showing.
         guard bundleId != Bundle.main.bundleIdentifier,
               ReflectionRouter.shared.pending == nil,
-              let target = TargetStore.shared.tracked(bundleId: bundleId)
+              let target = TargetStore.shared.target(bundleId: bundleId)
         else { return }
+        // 0083 WP2 (TRANSITIONAL) — the study-scope consult, BEFORE the
+        // tracked check, symmetric with the iOS seams: no studies ever →
+        // legacy behavior unchanged; any study → only the active study's app
+        // intercepts, and everything else passes through recorded-nothing.
+        // A study is device-local (0082): a phone-purchased study never makes
+        // this Mac's activations `.active`, so during one the Mac records
+        // nothing — the explicit symmetry 0082's validation list wants.
+        // Full rule and the Wave 3 removal plan: `StudyStore.seamAdmits`.
+        guard StudyStore.shared.seamAdmits(targetId: target.id) else { return }
+        // 0076 — a removed mirror does not intercept on any seam. The lookup
+        // above matches tombstones too (so the scope consult can precede this
+        // check); the tracked rule itself is unchanged.
+        guard target.isTracked else { return }
         // 0035 — the shared decision (pause, then the re-trigger guard, else present),
         // identical to the iOS seams. A silent activation is counted, never shown, so
         // the panel never appears during a paused screen-share.

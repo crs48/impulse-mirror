@@ -104,6 +104,12 @@ enum Entitlement {
         Task.detached {
             for await result in Transaction.updates {
                 guard case .verified(let txn) = result else { continue }
+                // Study consumables are settled by StudyPurchase, which
+                // provisions BEFORE finishing (0079): finishing one here
+                // would consume the redelivery that makes a crash between
+                // purchase and provision self-heal. Skip them entirely —
+                // their listener-side settle is `resumeUnfinished()`.
+                if StudyPurchase.productIds.contains(txn.productID) { continue }
                 await txn.finish()
                 if txn.revocationDate != nil {
                     Log.review.notice("entitlement revoked — dropping the desk key")

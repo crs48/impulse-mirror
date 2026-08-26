@@ -5,6 +5,7 @@ import {
   familyClusterIds,
   loadTaxonomy,
   validateAllFixtures,
+  validateAllReportGoldens,
   validateAllPacks,
   validatePackObject,
   validateTemplates,
@@ -90,6 +91,10 @@ describe("packs", () => {
 describe("fixtures", () => {
   it("both committed fixtures pass schema and cross-checks", () => {
     expect(validateAllFixtures(tax)).toEqual([]);
+  });
+
+  it("the committed report goldens pass the structural floor", () => {
+    expect(validateAllReportGoldens()).toEqual([]);
   });
 
   it("rejects an unknown cluster id", () => {

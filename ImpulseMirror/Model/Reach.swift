@@ -47,6 +47,16 @@ final class Reach {
     /// ever reaches production unencrypted can never be flipped afterwards.
     @Attribute(.allowsCloudEncryption) var reflection: String?
     var inputMethod: String?       // "typed" | "spoken" | "buttons" | "mixed"; nil when there are no words
+    /// The taxonomy cluster the desk's classify answer filed this reach under
+    /// (0080 finding 2) — `nil` until classified, and "unclassified" is itself
+    /// a legitimate stored value (the model's first-class "I don't know").
+    /// Written exactly once, at classification time, through validation that
+    /// decodes the id as `ClusterID` — an unknown id rejects the whole desk
+    /// batch, so no other writer may touch this field. Storing it on the row
+    /// is what makes "all reasons in the report, grouped or as a timeline" a
+    /// pure local query. Not set by `init` on purpose: no reach is born
+    /// classified.
+    var clusterId: String?
 
     init(target: Target? = nil,
          webTarget: WebTarget? = nil,
