@@ -418,7 +418,7 @@ sequenceDiagram
 ## Implementation Checklist
 
 - [x] Collect D1–D5 in one sitting; record answers in this doc's gate table
-- [ ] Wave 0: execute WP0; freeze contracts; stand up the ubuntu
+- [x] Wave 0: execute WP0; freeze contracts; stand up the ubuntu
       validation job
 - [ ] Wave 1: launch WP1, WP2, WP3, WP4 as parallel worktree agents with
       the standing brief
@@ -431,7 +431,7 @@ sequenceDiagram
 
 ## Validation Checklist
 
-- [ ] After Wave 0: both fixtures validate; a broken pack fails CI; Swift
+- [x] After Wave 0: both fixtures validate; a broken pack fails CI; Swift
       contract round-trip test green
 - [ ] After each wave: full test suite green on the self-hosted runner
       AND weekly `clean-build.yml` green (cold-machine truth)
