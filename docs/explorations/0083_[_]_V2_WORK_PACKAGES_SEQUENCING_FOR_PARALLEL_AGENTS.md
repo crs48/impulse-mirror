@@ -453,7 +453,7 @@ lab 97 after integration). What the agents surfaced, and what changed:
       the standing brief
 - [x] Merge Wave 1 (batched); retro the briefs — amend WP sections here if
       any agent hit a spec gap
-- [ ] Wave 2: launch WP5, WP6, WP7 (UI half), WP1b
+- [x] Wave 2: launch WP5, WP6, WP7 (UI half), WP1b
 - [ ] Wave 3: WP7 swap PR (Ananta), WP8, WP9 (Ananta)
 - [ ] Wave 4: WP10; run the full 0082 + 0080 validation lists end-to-end
 - [ ] Check off 0078–0082 as their content lands; this doc last
