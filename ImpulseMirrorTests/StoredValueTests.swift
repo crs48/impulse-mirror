@@ -170,4 +170,78 @@ final class LegacyCarryForwardTests: XCTestCase {
 
         XCTAssertEqual(defaults.stringArray(forKey: ResearchContribution.contributedWeeksKey), ["2026-W29"])
     }
+
+    // MARK: - WP10's final greps, pinned (things likely to regress)
+
+    /// Every Swift source under ImpulseMirror/, recursively — the sweep's
+    /// scan surface. Repo-relative via `#filePath` (the ReportGoldens
+    /// pattern), so this runs anywhere the repo is checked out.
+    private func appSources() throws -> [URL] {
+        let root = StudyTestData.repoURL("ImpulseMirror")
+        let files = FileManager.default
+            .enumerator(at: root, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" } ?? []
+        XCTAssertGreaterThan(files.count, 50, "the source walk found too little to be real")
+        return files
+    }
+
+    /// Code lines only: comment lines narrate history ("the subscription",
+    /// a quoted "$14.99" in a doc comment's warning) and are exempt; a
+    /// quoted match on a code line is (or feeds) something a user can see.
+    private func codeLines(of source: String) -> [String] {
+        source.split(separator: "\n", omittingEmptySubsequences: false)
+            .map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+    }
+
+    /// No subscription vocabulary in any user-facing STRING LITERAL (WP10:
+    /// the subscription is deleted; the word must not creep back into copy).
+    func testNoSubscriptionVocabularyInAppStringLiterals() throws {
+        let literal = try NSRegularExpression(pattern: #""[^"]*[sS]ubscri[^"]*""#)
+        for file in try appSources() {
+            for line in codeLines(of: try String(contentsOf: file, encoding: .utf8)) {
+                let range = NSRange(line.startIndex..., in: line)
+                if let match = literal.firstMatch(in: line, range: range) {
+                    XCTFail("\(file.lastPathComponent) puts subscription vocabulary on screen: "
+                            + (line as NSString).substring(with: match.range))
+                }
+            }
+        }
+    }
+
+    /// No hardcoded price in any string literal, app-wide (0082: prices come
+    /// from `Product.price` at render time, so an ASC price change must not
+    /// orphan a string). The funnel suite pins its own sources including
+    /// comments; this is the wider net over what could reach a screen.
+    func testNoHardcodedPriceInAppStringLiterals() throws {
+        let literal = try NSRegularExpression(
+            pattern: #""[^"]*\$[0-9]+\.[0-9]{2}[^"]*""#)
+        for file in try appSources() {
+            for line in codeLines(of: try String(contentsOf: file, encoding: .utf8)) {
+                let range = NSRange(line.startIndex..., in: line)
+                if let match = literal.firstMatch(in: line, range: range) {
+                    XCTFail("\(file.lastPathComponent) hardcodes a price: "
+                            + (line as NSString).substring(with: match.range))
+                }
+            }
+        }
+    }
+
+    /// The deleted subscription's types stay deleted (WP10). Usage-shaped
+    /// tokens on code lines only, because doc comments legitimately narrate
+    /// the deletion by name; constructing or reaching into one of these is
+    /// what must never come back.
+    func testTheDeletedSubscriptionTypesStayDeleted() throws {
+        let banned = ["SubscriptionSnapshot(", "EntitlementState.shared",
+                      "SubscriptionSettingsSection(", "PaywallView(",
+                      "Transaction.currentEntitlements"]
+        for file in try appSources() {
+            for line in codeLines(of: try String(contentsOf: file, encoding: .utf8)) {
+                for token in banned where line.contains(token) {
+                    XCTFail("\(file.lastPathComponent) references the deleted \(token)")
+                }
+            }
+        }
+    }
 }

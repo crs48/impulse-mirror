@@ -6,11 +6,11 @@ import Foundation
 /// retired and the background pre-warm arms for the active study's end date
 /// (`WeeklyReviewWake.nextStudyWake`). The schedule survives because close
 /// identity does: stored card-era reviews are named by `closeKey`s derived
-/// from it, `ReviewStore`'s purge unlatches by them, and the dormant
-/// Diagnostics status sentence (`WeeklyReviewStatus`, WP9/WP10's to remove)
-/// still asks for the last close. The one-value design stands: the
-/// coordinator asks the schedule which instants are closes, and nothing else
-/// in the app knows.
+/// from it, and `ReviewStore`'s purge unlatches by them. (The Diagnostics
+/// status sentence that also read it, `WeeklyReviewStatus`, is gone — WP10
+/// deleted it with the subscription; `StudyReportStatus` answers Diagnostics
+/// now.) The one-value design stands: the coordinator asks the schedule
+/// which instants are closes, and nothing else in the app knows.
 struct ReviewSchedule: Equatable {
     /// Weekdays a period closes on, in `Calendar`'s numbering (1 = Sunday).
     /// **Empty means every day.**

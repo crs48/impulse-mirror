@@ -1,5 +1,9 @@
 # Study Packs: A Deterministic Weekly Report
 
+> **Implemented (2026-08-26).** Built by the v2 program's agent waves
+> (PRs #116–#120), sequenced by 0083 — whose Program Status section
+> lists the small set of items still open for humans.
+>
 > **Status (2026-08-25, after 0079–0082).** This doc was written first and
 > is amended by later decisions — read it for the architecture (packs,
 > taxonomy, metrics, detectors, lint, diff invariant), which stands, but

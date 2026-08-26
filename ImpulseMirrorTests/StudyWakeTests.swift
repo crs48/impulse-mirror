@@ -171,7 +171,7 @@ final class StudyWakeTests: XCTestCase {
                          announcer: NotificationScheduling? = nil,
                          credit: @escaping (Study) -> String? = { _ in "c-test" }) async -> StoredStudyReport? {
         let unlocked = gate ?? ProBeta(defaults: defaults, arguments: [],
-                                       entitled: { false })
+                                       ownsStudy: { false })
         return await WeeklyReviewWake.run(
             ctx: ctx, now: date(now), source: .debug, gate: unlocked,
             session: StubProtocol.session(),
@@ -316,7 +316,7 @@ final class StudyWakeTests: XCTestCase {
         StubProtocol.respond(path: "/v1/study/generate", status: 200,
                              body: happyAnswers(pick: pick, logged: logged))
         let locked = ProBeta(defaults: defaults, arguments: ["-proBetaLocked"],
-                             entitled: { false })
+                             ownsStudy: { false })
 
         await runWake(gate: locked)
 

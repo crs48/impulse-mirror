@@ -48,7 +48,6 @@ struct HomeView: View {
     // here, and the home IS the mirror now — consume the request, land on
     // the dashboard the reach already updated.
     @State private var mirrorRouter = MirrorRouter.shared
-    @State private var entitlement = EntitlementState.shared
     @State private var reports = StudyReportStore.shared
 
     var body: some View {
@@ -166,10 +165,10 @@ struct HomeView: View {
                 // dashboard is the mirror now, so arriving here answers it.
                 if mirrorRouter.pendingTargetId != nil { mirrorRouter.clear() }
                 pause.refresh(appIds: liveStudy?.targetId.map { [$0] } ?? [])
-                // 0061/0075 — entitlement BEFORE the wake: `ProBeta.isActive`
-                // reads this cache, and an entitled-but-never-coded device
-                // must count as active by the time the gate is asked.
-                await entitlement.refresh()
+                // 0075 (WP10) — no cache to warm before the wake any more:
+                // `ProBeta.isActive` reads the StudyStore directly, so an
+                // owned-but-never-coded device counts as active the moment
+                // the gate is asked.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
                 refresh()
             }

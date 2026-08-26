@@ -1,30 +1,35 @@
-name: Weekly Review Canary
+name: Study Desk Canary
 
-# The live canary (0056). Once a week, against the PRODUCTION desk and the REAL
-# model, using the shipping Swift code.
+# The live canary (0056, re-pointed at the study desk by WP10). Once a week,
+# against the PRODUCTION desk, using the shipping Swift client code.
 #
-# This is the layer that answers "will next Sunday work". Every other test in
-# this repo asserts our beliefs against fakes; this one fails when the world
-# changes underneath us with no commit of ours — a retired model id, an
-# exhausted OpenRouter balance, a rotated management key, PILOT_MODE switched
-# off and forgotten, a ZDR endpoint that stopped existing for REVIEW_MODEL.
+# This is the layer that answers "will the next paid report work". Every other
+# test in this repo asserts our beliefs against fakes; this one fails when the
+# world changes underneath us with no commit of ours — the study routes
+# undeployed, Apple verification erroring instead of refusing, and above all
+# STUDY_INFERENCE_KEY missing from a deploy (the Wave 1 retro's operational
+# prerequisite): /healthz cannot see that, and every paid report would quietly
+# ship without its AI sections.
 #
-# It costs one pilot key and one model call a week, bounded by the same
-# WEEKLY_LIMIT_USD cap as a real install.
+# Deliberately spend-free (the weekly writer it used to exercise is retired):
+# garbage credentials only, refused at the desk's door — no model call, no
+# ledger row, no secrets beyond the dead man's ping URL. The refusal SHAPE is
+# the assertion; LiveDeskCanaryTests documents each.
 #
-# From week two it exercises a RENEWAL rather than a first mint, because the
-# canary's key expires like everybody else's — which is the path a real install
-# takes fifty-one times a year.
+# HOSTED runner on purpose (0070's holdout rationale): the canary must fire
+# when the dev Mac — the self-hosted runner every other macOS job uses — may
+# be asleep. That is the point of a canary.
 
 on:
   schedule:
-    # Monday 03:00 UTC: after Sunday 18:00 has passed in every timezone, so the
-    # canary is asking the desk the same question a real device just asked.
+    # Monday 03:00 UTC, kept from the weekly-review era: a stable weekly beat,
+    # and studies end on every weekday now anyway — the canary watches routes,
+    # not calendars.
     - cron: "0 3 * * 1"
   # Manual, and NOT only for convenience: GitHub disables schedule-triggered
-  # workflows in a repository with 60 days of no activity. A canary that quietly
-  # stops running is worse than no canary — run this by hand monthly, or accept
-  # that the dead man's switch below is what will tell you.
+  # workflows in a repository with 60 days of no activity. A canary that
+  # quietly stops running is worse than no canary — run this by hand monthly,
+  # or accept that the dead man's switch below is what will tell you.
   workflow_dispatch:
 
 concurrency:
@@ -60,31 +65,22 @@ jobs:
       # SIMULATOR's environment, not this workflow's.
       #
       # This is a repair, not a refinement. A step-level `env:` block does NOT
-      # reach a process launched by `xcodebuild test` — xcodebuild composes that
-      # environment itself — so `AM_LIVE_DESK` never arrived, `XCTSkipUnless`
-      # took its branch, and every canary run since 0056 reported green while
-      # testing nothing. The dead man's switch was pinged on the strength of it.
-      #
-      # Measured while building the paid-loop harness: `TEST_RUNNER_<VAR>` build
-      # settings work for exactly one variable and silently drop all of them once
-      # there are two; `launchctl setenv` in the booted simulator takes as many
-      # as you like. Hence this.
-      - name: Point the simulator at the canary's configuration
-        env:
-          AM_CANARY_PILOT_ID: ${{ secrets.AM_CANARY_PILOT_ID }}
-          AM_PILOT_TOKEN: ${{ secrets.AM_PILOT_TOKEN }}
+      # reach a process launched by `xcodebuild test` — xcodebuild composes
+      # that environment itself — so `AM_LIVE_DESK` never arrived,
+      # `XCTSkipUnless` took its branch, and every canary run since 0056
+      # reported green while testing nothing. The dead man's switch was pinged
+      # on the strength of it. `launchctl setenv` in the booted simulator is
+      # the channel that works (measured while building the paid-loop
+      # harness); the skipped-is-failed step below is the second lock on the
+      # same door.
+      - name: Point the simulator at production
         run: |
           udid="${{ steps.sim.outputs.udid }}"
           xcrun simctl boot "$udid" 2>/dev/null || true
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl spawn "$udid" launchctl setenv AM_LIVE_DESK 1
-          # A stable, recognisable id (`pilot:canary-…` in the ledger), so the
-          # canary is never mistaken for a user and does not leave one orphan
-          # row per week.
-          xcrun simctl spawn "$udid" launchctl setenv AM_CANARY_PILOT_ID "$AM_CANARY_PILOT_ID"
-          xcrun simctl spawn "$udid" launchctl setenv AM_PILOT_TOKEN "$AM_PILOT_TOKEN"
 
-      - name: Live end-to-end against the production desk
+      - name: Live study-desk probes against production
         run: |
           set -o pipefail
           xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
@@ -92,9 +88,9 @@ jobs:
             -only-testing:ImpulseMirrorTests/LiveDeskCanaryTests \
             CODE_SIGNING_ALLOWED=NO test | tee /tmp/canary.log
 
-      # ...and a skipped canary is a FAILED canary. Without this the silent skip
-      # above looks exactly like a healthy week, which is the failure mode the
-      # canary exists to prevent in the pipeline and had itself.
+      # ...and a skipped canary is a FAILED canary. Without this the silent
+      # skip above looks exactly like a healthy week, which is the failure
+      # mode the canary exists to prevent in the pipeline and had itself.
       - name: A skipped canary is a failed canary
         run: |
           if grep -q "Test skipped" /tmp/canary.log; then
@@ -102,14 +98,15 @@ jobs:
             exit 1
           fi
 
-      # The dead man's switch. The ping only happens on success, so the ALERT is
-      # the ABSENCE of a ping past the grace window (~36h) — which catches the
-      # failures a red build cannot: the workflow disabled, the runner never
-      # scheduled, the repository gone quiet.
+      # The dead man's switch. The ping only happens on success, so the ALERT
+      # is the ABSENCE of a ping past the grace window (~36h) — which catches
+      # the failures a red build cannot: the workflow disabled, the runner
+      # never scheduled, the repository gone quiet.
       #
-      # Configure the check with a weekly period and a 36-hour grace at whatever
-      # service holds AM_CANARY_PING_URL, and point its notification at the same
-      # webhook the desk's ALERT_WEBHOOK uses.
+      # The check lives at whatever service holds AM_CANARY_PING_URL (weekly
+      # period, 36-hour grace), pointed at the same webhook the desk's
+      # ALERT_WEBHOOK uses. (AM_CANARY_PILOT_ID / AM_PILOT_TOKEN are no longer
+      # read — the pilot-route mint retired with the weekly writer.)
       - name: Ping the dead man's switch
         if: success() && env.PING != ''
         env:

@@ -12,10 +12,15 @@ import SwiftData
 /// ProvisionedKey test style — because the property is about sequence, not
 /// StoreKit. The desk-protocol tests reuse `StubProtocol`, the same seam
 /// `DeskContractTests` proved. The one test that buys a real StoreKit
-/// consumable is gated behind `AM_PAID_LOOP=1` for the reason PaidLoopTests
-/// documents at length: a local store resolves products only under machinery
-/// Xcode itself runs, so headless `xcodebuild test` would see an empty
-/// catalog. The configuration-file assertions below run everywhere.
+/// consumable is gated behind `AM_PAID_LOOP=1` because a local store resolves
+/// products only under machinery Xcode itself runs — measured (by the deleted
+/// PaidLoopTests, whose subscription passes died with the subscription):
+/// with `Products.storekit` referenced from both the scheme's launch action
+/// and the test plan, `Product.products(for:)` resolves nothing under
+/// headless `xcodebuild test`, and `SKTestSession` constructs happily while
+/// the catalog stays empty. Run it from Xcode with `AM_PAID_LOOP=1` in the
+/// scheme's test environment. The configuration-file assertions below run
+/// everywhere.
 @MainActor
 final class StudyPurchaseTests: XCTestCase {
 
@@ -155,16 +160,16 @@ final class StudyPurchaseTests: XCTestCase {
         XCTAssertFalse(recorded, "no study was provisioned, so none may be recorded")
     }
 
-    /// The listener-side guarantee: `Entitlement.startListening` finishes
+    /// The listener-side guarantee: `StudyPurchase.startListening` finishes
     /// every verified transaction EXCEPT study products, which would otherwise
     /// consume the redelivery `resumeUnfinished` depends on. The exclusion is
-    /// keyed on the product-id set, pinned here from both directions.
-    func testTheSubscriptionListenerExclusionCoversExactlyTheStudyProducts() {
+    /// keyed on the product-id set, pinned here — these two ids ARE the app's
+    /// whole catalog since WP10 deleted the subscription, so anything else the
+    /// listener sees is a stray it may safely finish.
+    func testTheListenerExclusionCoversExactlyTheStudyProducts() {
         XCTAssertEqual(StudyPurchase.productIds,
                        ["com.impulsemirror.app.study.first",
                         "com.impulsemirror.app.study.repeat"])
-        XCTAssertTrue(StudyPurchase.productIds.isDisjoint(with: Entitlement.productIds),
-                      "a product in both sets would be finished by the entitlement listener")
     }
 
     // MARK: - The desk protocol (StubProtocol, the DeskContractTests seam)
@@ -255,19 +260,25 @@ final class StudyPurchaseTests: XCTestCase {
         }
         XCTAssertTrue(raw.contains(#""type" : "Consumable""#),
                       "the study products must be consumables (0079's product-type decision)")
+        // WP10's ratchet: the subscription is deleted, and the local store
+        // must not quietly resurrect it — a RecurringSubscription here would
+        // mean a paywallless product the app can neither sell nor manage.
+        XCTAssertFalse(raw.contains("RecurringSubscription"),
+                       "a subscription product crept back into Products.storekit")
+        XCTAssertFalse(raw.contains("com.impulsemirror.app.pro."),
+                       "a retired subscription product id crept back into Products.storekit")
     }
 
     // MARK: - A real StoreKit purchase (Xcode / harness only)
 
-    /// The bridge PaidLoopTests cannot cover: a REAL consumable purchase whose
-    /// JWS settles through the ordering seam against a stubbed desk. Gated
-    /// exactly like PaidLoopTests — the local store resolves nothing under
-    /// headless `xcodebuild test` (measured; see that suite's header), so this
-    /// runs under `AM_PAID_LOOP=1` from Xcode or the paid-loop harness.
+    /// The one test that buys: a REAL consumable purchase whose JWS settles
+    /// through the ordering seam against a stubbed desk. Gated because the
+    /// local store resolves nothing under headless `xcodebuild test` (see the
+    /// suite header), so this runs under `AM_PAID_LOOP=1` from Xcode.
     func testAConsumablePurchaseSettlesProvisionFirst() async throws {
         try XCTSkipUnless(
             ProcessInfo.processInfo.environment["AM_PAID_LOOP"] == "1",
-            "set AM_PAID_LOOP=1 — see scripts/verify-paid-loop.sh")
+            "set AM_PAID_LOOP=1 in the scheme's test environment (Xcode only)")
 
         let session = try SKTestSession(configurationFileNamed: "Products")
         session.disableDialogs = true

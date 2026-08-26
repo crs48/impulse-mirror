@@ -7,7 +7,7 @@ const items = [
   },
   {
     q: "Where does my data go?",
-    a: "What you write goes nowhere. Every reach, reflection, and transcript lives on your phone. There is no account. Voice notes are transcribed on-device and the audio is deleted after. iCloud sync is in the works, so your mirror will follow you across your Apple devices, still with no account and still unreadable to us. There is a small server, but it only does two things: check a subscription receipt if you subscribe, and record whether each week's review was written — never a word you wrote. The one time your words leave your phone: the weekly AI review sends that week's reflections from your device directly to an AI service, with tracking off and storage disabled. It never touches our servers.",
+    a: "What you write stays on your phone, and nothing is recorded at all unless a week study you bought is running. Every reach, reflection, and transcript lives on your device. There is no account. Voice notes are transcribed on-device and the audio is deleted after. There is a small server, but it only does two things: check a study purchase with Apple, and answer the one report request at the end of your week. That request is the one time your words leave your phone: that week's reasons are sent once so an AI model can sort them for your report, the AI is required to keep nothing and train on nothing, and our server stores none of it.",
   },
   {
     q: "Do you track me or use analytics?",

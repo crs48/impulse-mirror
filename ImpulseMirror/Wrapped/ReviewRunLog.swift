@@ -47,9 +47,10 @@ struct ReviewRun: Codable, Equatable, Identifiable {
 ///
 /// **Read-only since the 0080 swap**: the weekly generation that wrote these
 /// rows is retired, so the log only replays history in Diagnostics'
-/// "Weekly review attempts" section until WP9/WP10 remove that surface.
-/// (`ReviewRun.Source` stays live independently — the wake still names its
-/// trigger.)
+/// "Report attempts" section (renamed from "Weekly review attempts" by WP10;
+/// nothing writes new rows — a candidate for a future tidy once card-era
+/// devices have no history worth reading). (`ReviewRun.Source` stays live
+/// independently — the wake still names its trigger.)
 @MainActor
 @Observable
 final class ReviewRunLog {

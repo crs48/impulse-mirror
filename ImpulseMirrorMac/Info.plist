@@ -45,6 +45,8 @@
 	<string>Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.</string>
 	<key>ProBetaCodeHash</key>
 	<string>$(PRO_BETA_CODE_HASH)</string>
+	<key>SKIncludeConsumableInAppPurchaseHistory</key>
+	<true/>
 	<key>SentryDSN</key>
 	<string>$(SENTRY_DSN)</string>
 	<key>TelemetryDeckAppID</key>

@@ -2,11 +2,12 @@ import SwiftUI
 import SwiftData
 
 /// The Studies section of Settings (0083 WP9) — standing where the
-/// Subscription section stood (0069's `SubscriptionSettingsSection`, now
-/// unlinked; WP10 deletes the file). One-off week studies have no plan, no
+/// Subscription section stood (0069's `SubscriptionSettingsSection`, deleted
+/// with the subscription by WP10). One-off week studies have no plan, no
 /// renewal date, and no switch/cancel verbs, so this section is small on
-/// purpose: what is running, what has finished, and browse mode's delete
-/// door for funnel data (0082 risk item).
+/// purpose: what is running, what has finished, the ledger re-issue path
+/// behind Restore (the 0075 property, consumable reading), and browse mode's
+/// delete door for funnel data (0082 risk item).
 struct StudiesSettingsSection: View {
     @Environment(\.modelContext) private var ctx
 
@@ -14,6 +15,8 @@ struct StudiesSettingsSection: View {
     @State private var archivedCount = 0
     @State private var orphanAnswers = 0
     @State private var confirmingDelete = false
+    @State private var restoring = false
+    @State private var restoreNote: String?
 
     var body: some View {
         Section {
@@ -49,6 +52,27 @@ struct StudiesSettingsSection: View {
                     Text("This removes baseline answers not attached to any study. "
                          + "Answers that belong to a study stay with it.")
                 }
+            }
+
+            // Restore (WP10): the ledger re-issue path, in the open. A device
+            // that lost its local record (reinstall, mid-study crash set) asks
+            // Apple for its transaction history and re-presents the purchase;
+            // the desk answers with the SAME credit it minted the first time.
+            // Reachable in every state on purpose, like the subscription's
+            // Restore before it (3.1.1) — the person who needs it most is
+            // standing in the state where nothing else shows.
+            Button {
+                Task { await restore() }
+            } label: {
+                Label(restoring ? "Restoring\u{2026}" : "Restore a purchase",
+                      systemImage: "arrow.clockwise")
+            }
+            .disabled(restoring)
+
+            if let restoreNote {
+                Text(restoreNote)
+                    .font(.amCaption)
+                    .foregroundStyle(Tokens.textSecondary)
             }
 
             // Gate D4 (0083): the App Review path. The disclosed access code
@@ -107,6 +131,18 @@ struct StudiesSettingsSection: View {
     private func deleteOrphans() {
         let store = StudyStore(context: ctx)
         try? store.deleteUnattachedFunnelData()
+        refresh()
+    }
+
+    private func restore() async {
+        guard !restoring else { return }
+        restoring = true
+        restoreNote = nil
+        defer { restoring = false }
+        let found = await StudyPurchase.restore(history: StudyStore.shared)
+        restoreNote = found
+            ? "Found your study purchase. Its record is back on this device."
+            : "We couldn't find a study purchase on this Apple Account."
         refresh()
     }
 }

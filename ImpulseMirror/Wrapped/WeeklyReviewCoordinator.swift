@@ -15,11 +15,11 @@ import Observation
 ///
 /// - **The close clock** (`lastClose` / `owedCloses` / `nextClose` /
 ///   `closeKey` / `label`, over `ReviewSchedule`): stored card-era reviews
-///   are named by close keys, `ReviewStore`'s pre-0054 purge unlatches by
-///   them, and `WeeklyReviewStatus` (the Diagnostics sentence, WP9/WP10's to
-///   remove) still describes the last close. The identity rules — the hour
-///   rides in the key only under a multi-close cadence — are unchanged, so
-///   no stored week is orphaned.
+///   are named by close keys, and `ReviewStore`'s pre-0054 purge unlatches
+///   by them. (`WeeklyReviewStatus`, the Diagnostics sentence that also read
+///   the clock, went with the subscription — WP10.) The identity rules — the
+///   hour rides in the key only under a multi-close cadence — are unchanged,
+///   so no stored week is orphaned.
 /// - **The latch plumbing** (`considered` / `unlatch` / `retry` over
 ///   `ReviewOutbox`): reads and clears state; nothing writes new records.
 /// - **`backfillCloses`**: sizes `owedCloses` and bounds `ReviewOutbox`'s
@@ -129,81 +129,12 @@ enum WeeklyReviewCoordinator {
         outbox.forget(weekEnding)
     }
 
-    /// Re-open a failed week, clearing its backoff — the "Try again" button on
-    /// the Diagnostics status row (WP9/WP10 retire the row; until then the tap
-    /// must keep doing what its copy says it does to the ledger, even though
-    /// no generation will follow).
-    @MainActor
-    static func retry(_ weekEnding: String, outbox: ReviewOutbox = .shared) {
-        outbox.retryNow(weekEnding)
-        ProviderBreaker.reset()
-    }
+    // ("Try again" — `retry(_:outbox:)` — is gone with its Diagnostics row:
+    // WP10 deleted `WeeklyReviewStatus`, nothing else called it, and no
+    // generation could have followed the tap anyway.)
 
-    // MARK: - WP9 compile shims (DEBUG only — delete with WP9's integration)
-
-    #if DEBUG
-    /// **Shim.** The weekly card review is retired (0080 swap): nothing
-    /// generates one, and this returns nil unconditionally. It keeps its name
-    /// and shape because `App/ImpulseMirrorApp.swift`'s debug affordances
-    /// (`-previewWeeklyBackground`, `-previewProvisionedReview`,
-    /// `-previewEntitledReview`) still call it, and `App/` is WP9's surface —
-    /// being re-rooted in parallel, untouchable from this PR. The affordances
-    /// die with WP9's re-root; this shim dies with them.
-    @MainActor
-    @discardableResult
-    static func generateIfDue(ctx: ModelContext,
-                              now: Date = Date(),
-                              writer: ReviewWriter?,
-                              source: ReviewRun.Source = .foreground) async -> StoredReview? {
-        Log.review.notice("generateIfDue: the weekly card review is retired (0080); nothing generated")
-        return nil
-    }
-
-    /// Forget every settled week (the `-previewWeeklyBackground` affordance's
-    /// reset). Regenerates nothing since the swap.
-    @MainActor
-    static func forgetConsideredWeek(outbox: ReviewOutbox = .shared) {
-        for week in outbox.records.keys { outbox.forget(week) }
-    }
-
-    /// Forget the settled state **and** discard the stored review. Regenerates
-    /// nothing since the swap; still useful for clearing a card-era week from
-    /// a dev device.
-    @MainActor
-    static func forgetClosedWeek(now: Date = Date(),
-                                 store: ReviewStore = .shared,
-                                 outbox: ReviewOutbox = .shared) {
-        forgetConsideredWeek(outbox: outbox)
-        ProviderBreaker.reset()
-        guard let close = lastClose(now: now) else { return }
-        store.forget(closeKey(close))
-    }
-    #endif
-}
-
-/// **Vestigial** (0080 swap): the wrapped cover this routed into is deleted,
-/// so presenting through here shows nothing. It compiles because the old home
-/// (`TargetsListView`, WP9 deletes it) still holds one as state and `App/`'s
-/// debug affordances still call it. The study report's counterpart is
-/// `StudyReportRouter`. Delete with WP9's integration.
-@MainActor
-@Observable
-final class WrappedReviewRouter {
-    static let shared = WrappedReviewRouter()
-    init() {}
-
-    var presented: StoredReview?
-    /// Debug affordance: which card the cover opened on (nil = the hero).
-    var startCard: CardKind?
-
-    func present(_ review: StoredReview, startAt: CardKind? = nil) {
-        startCard = startAt
-        presented = review
-    }
-
-    func presentLatest() {
-        if let latest = ReviewStore.shared.latest { present(latest) }
-    }
-
-    func dismiss() { presented = nil }
+    // (The WP9 compile shims — `generateIfDue`, `forgetConsideredWeek`,
+    // `forgetClosedWeek` — and the vestigial `WrappedReviewRouter` are gone:
+    // WP9's re-root deleted their last callers, and WP10's sweep deleted
+    // them. The study report's router is `StudyReportRouter`.)
 }

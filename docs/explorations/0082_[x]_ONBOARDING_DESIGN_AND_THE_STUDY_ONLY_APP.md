@@ -1,5 +1,9 @@
 # Onboarding Design And The Study-Only App
 
+> **Implemented (2026-08-26).** Built by the v2 program's agent waves
+> (PRs #116–#120), sequenced by 0083 — whose Program Status section
+> lists the small set of items still open for humans.
+
 ## Problem Statement
 
 The onboarding design is done —
