@@ -1,0 +1,12 @@
+{
+  "kind": "overlay",
+  "id": "claude",
+  "family": "llm",
+  "noun": {
+    "app": "Claude",
+    "open": "open",
+    "session": "chat",
+    "feed": "chats"
+  },
+  "picker_subtitle": "work, or what looks like work"
+}

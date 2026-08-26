@@ -1,0 +1,12 @@
+{
+  "kind": "overlay",
+  "id": "imessage",
+  "family": "messaging",
+  "noun": {
+    "app": "iMessage",
+    "open": "open",
+    "session": "check",
+    "feed": "threads"
+  },
+  "picker_subtitle": "the reply reflex"
+}

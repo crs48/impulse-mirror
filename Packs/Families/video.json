@@ -1,0 +1,31 @@
+{
+  "kind": "family",
+  "id": "video",
+  "label": "Video",
+  "picker_subtitle_pattern": "one more video",
+  "week_is_about": "What one more video holds open: the next task, sleep, the quiet after; and what watching hands you: learning, escape, company for a meal.",
+  "prompt": "What sensation or thought brought you to {app} right now?",
+  "baseline_questions": [
+    {
+      "id": "stop_feeling",
+      "text": "When you stop watching {app}, how do you usually feel: satisfied, foggy, surprised by the clock?"
+    },
+    {
+      "id": "one_more_pull",
+      "text": "When you tell yourself one more, what is the next video promising?"
+    },
+    {
+      "id": "watch_instead",
+      "text": "What would a good week of watching look like: fewer autoplay runs, more things you picked on purpose, something else?"
+    }
+  ],
+  "taxonomy_extra": ["one_more", "learn"],
+  "report": {
+    "frame_line": "Your watching this week"
+  },
+  "sharper_questions": {
+    "one_more": "one more until what?",
+    "avoid": "what is the next video putting off?",
+    "blank": "did you pick it, or did it just play?"
+  }
+}

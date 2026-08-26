@@ -1,0 +1,30 @@
+{
+  "kind": "family",
+  "id": "games",
+  "label": "Games",
+  "picker_subtitle_pattern": "one more run",
+  "week_is_about": "What one more run stands in for: rules that make sense, wins you can count, somewhere else to be when here is too much.",
+  "prompt": "What sensation or thought brought you to {app} right now?",
+  "baseline_questions": [
+    {
+      "id": "game_gives",
+      "text": "What does {app} give you that the rest of your day doesn't: rules that make sense, wins you can count, somewhere else to be?"
+    },
+    {
+      "id": "landing",
+      "text": "When you stop playing, how do you usually land: rested, restless, not ready to be back?"
+    },
+    {
+      "id": "one_more_tip",
+      "text": "When does one more run tip into something else, and how do you tell?"
+    }
+  ],
+  "taxonomy_extra": ["escape", "one_more_run"],
+  "report": {
+    "frame_line": "Your runs this week"
+  },
+  "sharper_questions": {
+    "escape": "escaping into it, or from something?",
+    "one_more_run": "when would one more be enough?"
+  }
+}

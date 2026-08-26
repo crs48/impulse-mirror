@@ -1,0 +1,25 @@
+{
+  "kind": "overlay",
+  "id": "reddit",
+  "family": "social_feed",
+  "noun": {
+    "app": "Reddit",
+    "open": "open",
+    "session": "scroll",
+    "feed": "front page"
+  },
+  "picker_subtitle": "your Reddit habit",
+  "baseline_swaps": [
+    {
+      "replaces": "hoping_to_find",
+      "question": {
+        "id": "hoping_to_find",
+        "text": "What do you go there hoping to find: an answer, a deep dive, an argument, your people?"
+      }
+    }
+  ],
+  "featured": true,
+  "report": {
+    "frame_line": "Your front page this week"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "family",
+  "id": "llm",
+  "label": "AI assistants",
+  "picker_subtitle_pattern": "work, or what looks like work",
+  "week_is_about": "What the chat window stands in for: getting unstuck, stalling inside something that feels like work, thinking out loud, company that always answers.",
+  "prompt": "What sensation or thought brought you to {app} right now?",
+  "baseline_questions": [
+    {
+      "id": "reach_for",
+      "text": "What do you actually reach for {app} for: work, thinking, company, curiosity?"
+    },
+    {
+      "id": "own_head",
+      "text": "Do you like how much you use it? Is there anything you've stopped doing in your own head?"
+    },
+    {
+      "id": "mirror_hope",
+      "text": "What do you hope a week of mirroring shows you?"
+    }
+  ],
+  "taxonomy_extra": ["unblock", "stall", "think", "company"],
+  "report": {
+    "frame_line": "Your conversations this week"
+  },
+  "sharper_questions": {
+    "stall": "stalling on what?",
+    "think": "whose thinking was it by the end?",
+    "company": "what did you want it to say back?"
+  }
+}
