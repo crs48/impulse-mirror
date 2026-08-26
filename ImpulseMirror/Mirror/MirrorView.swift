@@ -28,6 +28,8 @@ struct MirrorView: View {
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
+    /// The reconnect banner's push into the connect guide (0078 review).
+    @State private var showingSetupGuide = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the
     /// home banner speaks for that scope, and a mirror claiming to be paused
@@ -240,6 +242,39 @@ struct MirrorView: View {
         dismiss()
     }
 
+    /// The re-added mirror's door back to the connect guide and its test.
+    private var reconnectBanner: some View {
+        Card {
+            Button { showingSetupGuide = true } label: {
+                HStack(spacing: Tokens.Space.m) {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.title3)
+                        .foregroundStyle(Tokens.textSecondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        // "Since it was added", not "since you re-added it":
+                        // the same banner also covers a mirror that was never
+                        // connected but holds journal entries, where "re-added"
+                        // would puzzle. For the re-add case "added" reads as
+                        // the re-add, which is the truth that matters here.
+                        Text("We haven\u{2019}t seen this mirror run since it was added.")
+                            .font(.amBody.weight(.semibold))
+                            .foregroundStyle(Tokens.textPrimary)
+                        Text("Check the connection, or set it up again.")
+                            .font(.amCaption)
+                            .foregroundStyle(Tokens.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.amCaption.weight(.semibold))
+                        .foregroundStyle(Tokens.textTertiary)
+                }
+                .padding(Tokens.Space.m)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+
     /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
     private func hourLabel(_ hour: Int) -> String {
         let cal = Calendar.current
@@ -250,17 +285,54 @@ struct MirrorView: View {
 
     // MARK: body
 
+    /// No reaches recorded AND the automation has never fired: the mirror
+    /// cannot honestly report anything, because "no reaches" and "not
+    /// connected" look identical from here (Ananta, 2026-08-24). Until the
+    /// first firing settles it, this screen IS the setup guide. The moment a
+    /// reach lands, the `@Query` re-renders and the report takes over — and a
+    /// fired-but-quiet mirror gets the ordinary empty report, which is then
+    /// telling the truth.
+    private var needsSetup: Bool {
+        allReaches.isEmpty && AutomationVerification.setupPending(targetId: target.id)
+    }
+
     var body: some View {
         Group {
             if AppLock.shared.isActive && !unlocked {
                 lockScreen
+            } else if needsSetup {
+                // Removal goes through the same confirm drawer as the report's
+                // own button — one account of the act, one container (0076).
+                ShortcutSetupGuide(target: target,
+                                   onDone: {},
+                                   onUntrack: { confirmingRemoval = true },
+                                   chrome: .underNavigationBar)
             } else {
                 content
             }
         }
+        // 0076 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
+        // renders as a popover anchored to the button, too narrow for a list
+        // and with no visible cancel. On `body`, not `content`, so the setup
+        // state's remove row reaches it too.
+        .sheet(isPresented: $confirmingRemoval) {
+            if pendingRemoval {
+                pendingRemoval = false
+                remove()
+            }
+        } content: {
+            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
+                pendingRemoval = true
+            }
+        }
         // The lock screen sits on the same paper as the content it guards.
         .background(Tokens.surface.ignoresSafeArea())
-        .navigationTitle("\(target.displayName) Mirror")
+        // The setup state announces itself in the bar (Ananta, 2026-08-24):
+        // "<App> Mirror" over the connect guide read as a mirror that had
+        // somehow gone wrong. Same phrase as the add-a-mirror cover, so the
+        // screen is recognisably the same one wherever it appears.
+        .navigationTitle(needsSetup ? "Set Up \(target.displayName)"
+                                    : "\(target.displayName) Mirror")
         .inlineNavigationTitle()
         // Backgrounding re-locks (0054 review): the unlock must not survive a
         // pocketed phone.
@@ -312,6 +384,16 @@ struct MirrorView: View {
                 if let pausedUntil {
                     PausedBanner(until: pausedUntil,
                                  app: target.displayName) { pause.resume(app: target.id) }
+                        .padding(.top, Tokens.Space.s)
+                }
+
+                // History exists but no firing has been seen since this
+                // mirror was (re)added — Ananta's re-add edge (2026-08-24):
+                // the report is real, the connection is unproven, and before
+                // this the only road back to the guide was remove-and-re-add.
+                // One quiet door; the report stays the screen.
+                if AutomationVerification.setupPending(targetId: target.id) {
+                    reconnectBanner
                         .padding(.top, Tokens.Space.s)
                 }
 
@@ -507,19 +589,13 @@ struct MirrorView: View {
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
         }
-        // 0076 — a drawer, not a `confirmationDialog`: on iOS 26 the dialog
-        // renders as a popover anchored to the button, too narrow for a list
-        // and with no visible cancel. Same container as the pause drawer this
-        // screen already opens.
-        .sheet(isPresented: $confirmingRemoval) {
-            if pendingRemoval {
-                pendingRemoval = false
-                remove()
-            }
-        } content: {
-            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
-                pendingRemoval = true
-            }
+        .navigationDestination(isPresented: $showingSetupGuide) {
+            ShortcutSetupGuide(target: target,
+                               onDone: { showingSetupGuide = false },
+                               onUntrack: nil,
+                               chrome: .underNavigationBar)
+                .navigationTitle("Set Up \(target.displayName)")
+                .inlineNavigationTitle()
         }
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,

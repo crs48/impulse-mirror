@@ -22,7 +22,19 @@ import SwiftUI
 ///   line are one thought, and the content is the next.
 struct OnboardingScreenHeader: View {
     let title: String
-    let subtitle: String
+    /// A `Text`, not a `String`, so a subtitle can carry an inline emphasis
+    /// (0078: "about a minute"). Plain-string callers use the convenience
+    /// init below and notice nothing.
+    let subtitle: Text
+
+    init(title: String, subtitle: Text) {
+        self.title = title
+        self.subtitle = subtitle
+    }
+
+    init(title: String, subtitle: String) {
+        self.init(title: title, subtitle: Text(subtitle))
+    }
 
     /// The step to leave under the whole block, exposed so a caller lays its
     /// content out with `.padding(.top, OnboardingScreenHeader.toContent)`
@@ -35,7 +47,7 @@ struct OnboardingScreenHeader: View {
                 .font(.amHeadline)
                 .foregroundStyle(Tokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(subtitle)
+            subtitle
                 .font(.amBody)
                 .foregroundStyle(Tokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

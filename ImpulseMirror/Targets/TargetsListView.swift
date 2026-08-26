@@ -132,6 +132,19 @@ struct TargetsListView: View {
                     }
                 }
             }
+            // 0078 review — the same stand-down as TrackedAppsView: an
+            // intent-driven reflection presents at the root, and any sheet
+            // this view holds open blocks that presentation. A reflection
+            // outranks whatever housekeeping was underway.
+            .onChange(of: reflectionRouter.pending) { _, pending in
+                guard pending != nil,
+                      pending?.surface != Surface.manual.rawValue else { return }
+                showingAdd = false
+                showingSettings = false
+                showPauseSheet = false
+                pausingApp = nil
+                showPaywall = false
+            }
             .sheet(isPresented: $showingAdd) {
                 // Same screen as Settings → "Apps you track": toggle known apps or
                 // add a custom one, so adding and managing are one consistent surface.
@@ -224,6 +237,16 @@ struct TargetsListView: View {
             guard let id else { return }
             path.append(id)
             mirrorRouter.clear()
+        }
+        // And once on arrival: a "See your mirror" tapped while onboarding
+        // still owned the root sets the id BEFORE this view exists, and
+        // `onChange` never fires for a value that was already there
+        // (Ananta, 2026-08-24 — the tap landed on the guide instead).
+        .onAppear {
+            if let id = mirrorRouter.pendingTargetId {
+                path.append(id)
+                mirrorRouter.clear()
+            }
         }
         // Popping back from a mirror after a manual reflection changes the
         // day's numbers: re-read on every stack transition (cheap — one day of
@@ -366,6 +389,7 @@ struct TargetsListView: View {
             onResumeApp: { pause.resume(app: $0) },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
+                                      needsSetup: rowNeedsSetup($0),
                                       pausedUntil: pause.pausedUntil(app: $0.id)) })
     }
 
@@ -374,6 +398,18 @@ struct TargetsListView: View {
     /// line would say it four times over.
     private func countLabel(for target: Target) -> String {
         DayPhrase.rowDetail(count: countsByTarget[target.id] ?? 0, day: day)
+    }
+
+    /// The dashed-circle glyph instead of the day's count (Ananta,
+    /// 2026-08-24, twice revised): only when the walk is genuinely pending
+    /// AND this page has nothing to count — a re-added mirror keeps its
+    /// history, and a real count is always the better answer than a setup
+    /// nudge (the review's finding 8: the row claimed "Set up" over fourteen
+    /// recorded reaches). Platform truth lives in `setupPending`: the Mac
+    /// builds no automation and never shows the glyph.
+    private func rowNeedsSetup(_ target: Target) -> Bool {
+        (countsByTarget[target.id] ?? 0) == 0
+            && AutomationVerification.setupPending(targetId: target.id)
     }
 
     @ViewBuilder
@@ -415,6 +451,9 @@ struct HomeScroll: View {
         let id: UUID
         let name: String
         let count: String
+        /// 0078 — the walk is pending and this page has nothing to count;
+        /// the row shows the dashed-circle glyph instead of the count.
+        var needsSetup: Bool = false
         /// 0064 — this app's own pause end, independent of the global one. The
         /// mark stays visible even while the global banner is up, so "Resume
         /// reflections" never silently promises this app back.
@@ -493,12 +532,15 @@ struct HomeScroll: View {
                             // still-counting promise lives in the pause sheet
                             // and the banner, both a tap away; the count itself
                             // is on the mirror this row opens.
-                            AppRow(name: row.name, detail: detail(for: row))
-                                // 0073 — the rows sit outside the day strip
-                                // but their counts still belong to the day it
-                                // is showing, so they roll rather than pop as
-                                // the strip moves.
-                                .contentTransition(.numericText())
+                            // 0073's count roll lives INSIDE AppRow now, on
+                            // the detail text alone: `.numericText()` on the
+                            // whole row glyph-rolled the app names too the
+                            // moment any load-time animation ran (Ananta,
+                            // 2026-08-24 — "like a poltergeist").
+                            AppRow(name: row.name,
+                                   detail: detail(for: row),
+                                   detailSymbol: showsSetupGlyph(row) ? "exclamationmark.circle" : nil,
+                                   detailSymbolLabel: "Needs setting up")
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }
@@ -551,6 +593,12 @@ struct HomeScroll: View {
     /// than the rows beside it, and it would hide the one number that page
     /// exists to show: swipe to last Tuesday with an app paused and its Tuesday
     /// count would be unreachable from the home.
+    /// The dashed circle yields to "Paused" (a statement about now beats a
+    /// standing nudge) and never shows alongside a count.
+    private func showsSetupGlyph(_ row: Row) -> Bool {
+        row.needsSetup && !(row.pausedUntil != nil && showsToday)
+    }
+
     private func detail(for row: Row) -> String {
         guard row.pausedUntil != nil, showsToday else { return row.count }
         // A paused row says one word and nothing else (Ananta, 0067): the count
