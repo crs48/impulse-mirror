@@ -84,39 +84,38 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
             return .result()
         }
-        // 0083 WP2 (TRANSITIONAL) — the study-scope consult, BEFORE the 0076
-        // tracked check: while the store has never held a Study row this
-        // admits everything (legacy behavior unchanged); once any study
-        // exists, only the active study's app intercepts, and every other
-        // fire returns here having shown and recorded nothing — 0076's
-        // removed-app shape, not a `SilentOpen` case. The full rule, and the
-        // Wave 3 plan to delete the fallthrough, live on
-        // `StudyStore.seamAdmits`.
-        let targetId = target.id
-        let admitted = await MainActor.run {
-            StudyStore.shared.seamAdmits(targetId: targetId)
-        }
-        guard admitted else { return .result() }
-
-        // 0076 — a removed mirror does not intercept, and does not count. The
-        // automation the user built during setup goes on firing after they
-        // remove the app, because deleting it is not something an app can do
-        // for them; this is what makes that firing inert.
+        // 0082/0083 WP9 — the study-scope consult, unconditional: only the
+        // active study's app, inside its watched week, intercepts. Every
+        // other fire — no study, another app's automation, day 8+ after the
+        // week closed — returns here having shown and recorded nothing:
+        // 0076's removed-app shape, not a `SilentOpen` case, because outside
+        // a study nothing may be counted at all. (The 0076 `isTracked` check
+        // this used to precede died with the multi-mirror home; the study row
+        // is the whole authority.)
         //
         // A PRE-gate check, not a fourth `InterceptionGate.Reason`: `.silent(_)`
         // hands off to `SilentOpen`, which mints a reach for the paused case on
-        // purpose, and a removed app must record nothing at all. Nor can it live
-        // in the gate itself, which is deliberately pure over UserDefaults and
-        // synchronous on every seam's actor; reading the store needs this hop.
+        // purpose, and an unstudied app must record nothing at all. Nor can it
+        // live in the gate itself, which is deliberately pure over UserDefaults
+        // and synchronous on every seam's actor; reading the store needs this hop.
         //
-        // Note this is the tombstone paying off: `TargetAppQuery.entities(for:)`
-        // resolves from `all()`, not `tracked()`, precisely so the row is still
-        // here to be found and read as "removed" — a nil target means "the App
-        // field was never set", which is a different screen (above).
-        let stillTracked = await MainActor.run {
-            TargetStore.shared.target(id: targetId)?.isTracked ?? false
+        // The one write allowed before the guard: this intent is the
+        // automation transport, so a fire for the studied app while its study
+        // still awaits setup IS the verification — record it and begin day 0
+        // at verification (0082 finding 3: a paid week never waits on a tap).
+        // `beginAtVerificationIfAwaited` no-ops for every other state, and the
+        // re-consult below then answers `.active` for the window it just
+        // opened, so the verifying fire is also day 0's first reach.
+        let targetId = target.id
+        let admitted = await MainActor.run {
+            let store = StudyStore.shared
+            if store.activeStudy?.target?.id == targetId {
+                AutomationVerification.recordFired(targetId: targetId)
+                store.beginAtVerificationIfAwaited(targetId: targetId)
+            }
+            return store.seamAdmits(targetId: targetId)
         }
-        guard stillTracked else { return .result() }
+        guard admitted else { return .result() }
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen

@@ -32,19 +32,19 @@ import Foundation
 /// the paused case and nothing for the cooldown echo (0054). A self-open, like
 /// "test this scheme", is swallowed entirely.
 ///
-/// **Two rules live outside this file.** A fire for a *removed* app never
-/// reaches here (0076): each seam checks `Target.isTracked` first and returns
-/// having shown and recorded nothing. It is not a fourth case because every
-/// case here is about a target the user still tracks — `.silent(_)` exists to
-/// keep counting while the screen stays quiet, and a removed app must not be
-/// counted at all. It is not folded into `decide` because this gate is
-/// deliberately pure over UserDefaults and synchronous on all three seams'
-/// actors, and the tracked flag lives in the store. And since the v2 pivot
-/// (0082/0083 WP2), each seam consults `StudyStore.seamAdmits` BEFORE even
-/// that check — same removed-app shape, wider jurisdiction: once any study
-/// exists, a fire outside the active study's app-and-week records nothing at
-/// all. See `ReflectBeforeOpeningIntent.perform()`, `DeepLinkRouter.handle`,
-/// and `MacActivationObserver.handleActivation`.
+/// **One rule lives outside this file.** A fire outside the active study's
+/// app-and-week never reaches here (0082, unconditional since 0083 WP9):
+/// each seam consults `StudyStore.seamAdmits` first and returns having shown
+/// and recorded nothing — no study, another app, an ended week, all the same
+/// shape (0076's removed-app semantics, whose `isTracked` check this
+/// replaced when the multi-mirror home went). It is not a fourth case
+/// because every case here is about the one app under study — `.silent(_)`
+/// exists to keep counting while the screen stays quiet, and an unstudied
+/// app must not be counted at all. It is not folded into `decide` because
+/// this gate is deliberately pure over UserDefaults and synchronous on all
+/// three seams' actors, and the study rows live in the store. See
+/// `ReflectBeforeOpeningIntent.perform()`, `DeepLinkRouter.handle`, and
+/// `MacActivationObserver.handleActivation`.
 enum InterceptionGate {
     /// Why a firing is passing through silently — a transient classification of *this
     /// firing*, not a stored field (0045).

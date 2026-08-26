@@ -5,16 +5,11 @@ import SwiftData
 /// Removing a mirror (0076): what survives, what stops, and what a removed app
 /// is allowed to keep feeding.
 ///
-/// The two seams that had the hole — `ReflectBeforeOpeningIntent.perform()` and
-/// `DeepLinkRouter.handle` — are NOT exercised here: both read
-/// `TargetStore.shared`, which is wired to the app's real `AppDatabase` and
-/// takes no injected context, and the intent additionally foregrounds. Their
-/// check is one line each against the same flag this file pins, and the
-/// behaviour they produce is on the doc's on-device validation list ("open a
-/// removed app with its automation still installed"). What is tested here is
-/// everything reachable without a device: the store-level contract removal
-/// promises, and what the weekly review may still say about a removed app.
-/// wire.
+/// Since the WP9 cutover the seams no longer consult `isTracked` at all —
+/// `StudyStore.seamAdmits` (study-only, unconditional) decides everything,
+/// and `StudySeamTests` below pins that. What this first class still pins is
+/// the store-level contract removal promises — the tombstone, the residue
+/// sweep — and what the weekly review may still say about a removed app.
 @MainActor
 final class RemovalTests: XCTestCase {
 
@@ -25,9 +20,11 @@ final class RemovalTests: XCTestCase {
         return ModelContext(container)
     }
 
-    /// The act itself, exactly as `MirrorView.remove()` performs it. Duplicated
-    /// rather than called because the view needs an environment; if these three
-    /// lines ever diverge from the view's, this test is the alarm.
+    /// The act itself, exactly as `TrackedAppsView`'s untrack performs it
+    /// (the one removal surface left since the multi-mirror home went, 0083
+    /// WP9). Duplicated rather than called because the view needs an
+    /// environment; if these lines ever diverge from the view's, this test
+    /// is the alarm.
     private func remove(_ target: Target, in ctx: ModelContext) {
         target.isTracked = false
         Target.pruneResidue(for: target.id)
@@ -169,22 +166,25 @@ final class RemovalTests: XCTestCase {
 
         remove(target, in: ctx)
 
-        // Nothing in the app writes a reach for an untracked target; the seams
-        // check `isTracked` before `SilentOpen` or the reflection router can run.
+        // Nothing in the app writes a reach for it: the seams admit only the
+        // active study's app (`StudyStore.seamAdmits`), and this store holds
+        // no study at all — so no fire for it can reach `SilentOpen` or the
+        // reflection router.
         let tracked = try ctx.fetch(FetchDescriptor<Target>(
             predicate: #Predicate { $0.isTracked }))
-        XCTAssertTrue(tracked.isEmpty, "no seam can find it to attribute a reach to")
+        XCTAssertTrue(tracked.isEmpty, "and the untrack itself stuck")
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Reach>()).count, 1)
     }
 }
 
-/// The 0076 pattern, widened to the study scopes (0082 finding 1, 0083 WP2):
-/// once any study exists, a fire outside the active study's app-and-week is
-/// the removed-app shape — the seam returns having shown and recorded
-/// NOTHING. Like `RemovalTests` above, the real seams are not driven here
-/// (they read the app's shared singletons and foreground); what is pinned is
-/// the store-side contract every seam now shares, via the same guard sequence
-/// each performs. The sequence is duplicated rather than called for the same
+/// The 0076 pattern, widened to the study scopes (0082 finding 1) and made
+/// unconditional by the WP9 cutover: any fire outside the active study's
+/// app-and-week is the removed-app shape — the seam returns having shown and
+/// recorded NOTHING, and with no study at all that means every fire. Like
+/// `RemovalTests` above, the real seams are not driven here (they read the
+/// app's shared singletons and foreground); what is pinned is the store-side
+/// contract every seam now shares, via the same guard sequence each
+/// performs. The sequence is duplicated rather than called for the same
 /// reason `remove(_:in:)` is above — if it ever diverges from the seams',
 /// this test is the alarm.
 @MainActor
@@ -202,16 +202,16 @@ final class StudySeamTests: XCTestCase {
         studyStore = StudyStore(context: ctx)
     }
 
-    /// The seam sequence as every seam performs it since 0083 WP2 — the App
+    /// The seam sequence as every seam performs it since 0083 WP9 — the App
     /// Intent, the deep-link router, and the Mac activation observer alike:
-    /// study-scope consult first (TRANSITIONAL rule included), the 0076
-    /// tracked check second, and only then may anything be recorded. The
+    /// the study-scope consult, alone and unconditional, and only then may
+    /// anything be recorded. (The 0076 `isTracked` check died with the
+    /// multi-mirror home: the study row is the whole authority.) The
     /// recording stand-in is a plain interception reach; which branch of the
     /// gate would fire is irrelevant to what this class pins, namely that the
-    /// first two guards let NOTHING through.
+    /// guard lets NOTHING through.
     private func fire(_ target: Target, at now: Date = Date()) throws {
-        guard studyStore.seamAdmits(targetId: target.id, at: now) else { return }  // 0083 WP2
-        guard target.isTracked else { return }                                      // 0076
+        guard studyStore.seamAdmits(targetId: target.id, at: now) else { return }  // 0083 WP9
         ctx.insert(Reach(target: target, at: now,
                          surface: Surface.appIntent.rawValue, intercepted: true))
         try ctx.save()
@@ -263,11 +263,11 @@ final class StudySeamTests: XCTestCase {
                        "day 8+: hand back immediately — no screen, no Reach, no counter")
     }
 
-    /// The TRANSITIONAL half (0083 WP2, removed in Wave 3): while the store
-    /// has never held a Study row, the seams behave exactly as they did
-    /// before the predicate existed — tracked apps record, removed apps
-    /// don't. This is what keeps `main` shippable mid-pivot.
-    func testWithNoStudiesEverTheLegacySeamBehaviorIsIntact() throws {
+    /// Study-only, unconditionally (0083 WP9 — the WP2 fallthrough is gone):
+    /// with no study ever, NOTHING records. Tracked or untracked makes no
+    /// difference any more — outside a study there is no logging anywhere
+    /// (0082's decision, asserted on the store, not the UI).
+    func testWithNoStudyEverTheSeamsRecordNothing() throws {
         let tracked = Target(displayName: "Instagram", urlScheme: "instagram://")
         let removed = Target(displayName: "Reddit", urlScheme: "reddit://", isTracked: false)
         ctx.insert(tracked)
@@ -275,11 +275,23 @@ final class StudySeamTests: XCTestCase {
         try ctx.save()
 
         try fire(tracked)
-        XCTAssertEqual(try reachCount(), 1,
-                       "no studies ever: mirrors keep logging, unchanged")
-
         try fire(removed)
-        XCTAssertEqual(try reachCount(), 1,
-                       "and the 0076 removed-app rule still decides, unchanged")
+        XCTAssertEqual(try reachCount(), 0,
+                       "no study ever: no reach, no counter, nothing (0082)")
+    }
+
+    /// The same silence between studies: an archived study admits no one,
+    /// its own app included — browse mode logs nothing.
+    func testBetweenStudiesTheSeamsRecordNothing() throws {
+        let instagram = Target(displayName: "Instagram", urlScheme: "instagram://")
+        ctx.insert(instagram)
+        let done = Study(packId: "instagram", state: .archived)
+        ctx.insert(done)
+        done.target = instagram
+        try ctx.save()
+
+        try fire(instagram)
+        XCTAssertEqual(try reachCount(), 0,
+                       "between studies is browse mode: no logging anywhere")
     }
 }

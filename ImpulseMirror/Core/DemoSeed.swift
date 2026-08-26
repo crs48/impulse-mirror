@@ -47,11 +47,10 @@ enum DemoSeed {
     /// invoked only from a DEBUG launch argument today; the ProBeta-code door
     /// for App Review is WP8's to wire. Two guards make it safe to call
     /// blind: it refuses while a real study is live (a demo must never shadow
-    /// $14.99), and it no-ops once the demo row exists. Note the one real
-    /// side effect on a dev device: any `Study` row ends the transitional
-    /// seam fallthrough (`StudyStore.seamAdmits`), so mirrors on a demo-
-    /// seeded device stop logging outside studies — which is v2's shipping
-    /// behavior, not a bug.
+    /// $14.99), and it no-ops once the demo row exists. (Study-only seam
+    /// semantics are unconditional since 0083 WP9 — nothing logs outside a
+    /// study on any device, demo-seeded or not — so seeding no longer changes
+    /// seam behavior.)
     @MainActor
     static func seedDemoStudy(_ ctx: ModelContext,
                               reports: StudyReportStore = .shared,
