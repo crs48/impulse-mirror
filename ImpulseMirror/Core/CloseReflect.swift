@@ -161,11 +161,13 @@ enum CloseRetriggerGuard {
 enum CloseReflectGuard {
     /// The shortest session worth asking about. Dropped from 45 to 5 seconds
     /// for the device-test phase (Ananta, 2026-08-28) so quick trial sessions
-    /// trigger. The intercept's own phantom close (escalation backgrounds the
-    /// target and fires Is Closed) is NOT this number's job any more: at 5s
-    /// a late-delivered phantom outruns it, so the guard skips outright when
-    /// our own app is foreground at fire time (`ownAppOpen`), which is what
-    /// a phantom always looks like from inside this process.
+    /// trigger. The intercept's phantom close (escalation backgrounds the
+    /// target and fires Is Closed) is caught by `ownAppOpen` when it is
+    /// delivered while our UI is still up — the common case. KNOWN RESIDUAL
+    /// at this test value: a phantom QUEUED at escalation but delivered more
+    /// than 5s after the "Open X" hand-off arrives with us backgrounded and
+    /// is indistinguishable from a short real session, so it can post
+    /// mid-session. The production 45s value closes that window entirely.
     static let minSession: TimeInterval = 5
     /// A sanity bound, not a freshness promise (0078 review). `elapsed` is
     /// measured from the session's START — the only timestamp the device has —
@@ -210,11 +212,11 @@ enum CloseReflectGuard {
     ) -> Verdict {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
-        // Our own UI being frontmost at fire time means the close is the one
-        // our app caused (the intercept covering the target) or arrived while
-        // the user is already in here; either way, no question (0078 review:
-        // at minSession 5 the phantom outruns tooShort when Shortcuts
-        // delivers late, and the question bannered on top of the intercept).
+        // Our own UI being frontmost at fire time means the close is one our
+        // app caused (the intercept covering the target) or arrived while
+        // the user is already in here; either way, no question. This covers
+        // phantoms delivered pre-hand-off; see `minSession` for the residual
+        // post-hand-off window at the 5s test value.
         guard !ownAppForeground else { return .skip(.ownAppOpen) }
         // No pause check, deliberately (appendage design): pause silences the
         // intercept, and the close question is its own toggled experiment.

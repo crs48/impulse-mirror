@@ -5,9 +5,9 @@ import UIKit
 import UserNotifications
 
 /// The quiet session question (0078): posting, hygiene, and what to do with a
-/// response. The whole reflection can happen here — an inline reply or a
-/// one-tap answer is written straight to the store in the background, and
-/// only a tap on the body opens the app.
+/// response. The whole reflection can happen here — an inline reply is
+/// written straight to the store in the background, and only a tap on the
+/// body opens the app.
 ///
 /// Rides `ReviewAnnounce`'s designed permission story: `.provisional`, no
 /// prompt, quiet delivery. DEBUG-only with the rest of the close side.
@@ -62,12 +62,17 @@ enum CloseReflectNotice {
     /// this prompt sets `.denied`, which revokes the provisional delivery
     /// the weekly review's announcements already ride — there is no
     /// "degrade to quiet" on a decline; that is Apple's model, not ours.
-    /// Skipped entirely when already authorized, so re-toggling never
-    /// re-rolls those dice.
+    /// So the prompt is shown AT MOST ONCE, ever (a persisted asked-latch):
+    /// a `.provisional` device would otherwise re-see the full prompt on
+    /// every re-toggle, re-rolling app-wide dice each time.
+    static let alertAskedKey = "closeReflect.alertAsked"
+
     static func requestAlertDelivery() async {
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
-        guard status == .notDetermined || status == .provisional else { return }
+        guard status == .notDetermined || status == .provisional,
+              !UserDefaults.standard.bool(forKey: alertAskedKey) else { return }
+        UserDefaults.standard.set(true, forKey: alertAskedKey)
         _ = try? await center.requestAuthorization(options: [.alert])
     }
 
@@ -104,35 +109,17 @@ enum CloseReflectNotice {
         return true
     }
 
-    /// A body tap waiting for the scene to become active (see the default
-    /// branch in `handle`). Flushed by `ImpulseMirrorApp`'s scene-phase
-    /// observer; process-local on purpose — an unflushed tap dies with the
-    /// process, which is correct (the question was already consumed).
-    @MainActor static var pendingTap: (targetId: UUID, closedAt: Date)?
-
-    @MainActor
-    private static func flushPendingTap() {
-        guard let tap = pendingTap else { return }
-        pendingTap = nil
-        // A tapped question replaces whatever reflection is up (0078,
-        // Ananta: a reflection owns the screen and resets what came before).
-        // The outgoing screen's unsaved words survive via
-        // `QuickReflectionView`'s onDisappear save net.
-        CloseReflectDiagnostics.recordTap("tap presented")
-        ReflectionRouter.shared.begin(targetId: tap.targetId, startedAt: tap.closedAt,
-                                      surface: Surface.closeIntent.rawValue)
-    }
-
-    /// The parked tap presents through `ScenePresenter` — the one owner of
-    /// the activation dance (poll to `.active`, settle beat, re-verify),
-    /// shared with the review tap (0078 review: two presenters with
-    /// different timing was itself the bug).
-    @MainActor
-    static func presentWhenActive() {
-        guard pendingTap != nil else { return }
-        ScenePresenter.whenActive {
-            flushPendingTap()
-        }
+    /// The clear, for `Target.pruneResidue` on untrack — and the single home
+    /// of the delivered+pending sweep (a repost racing a removal could leave
+    /// one pending, so both are swept). Deliberately NOT called from any open
+    /// path (appendage design, 2026-08-28): an unanswered question simply
+    /// waits until the next close replaces it, answering removes it, expiry
+    /// sweeps it, or the mirror is untracked.
+    static func clearPending(targetId: UUID) {
+        let id = identifier(for: targetId)
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [id])
+        center.removePendingNotificationRequests(withIdentifiers: [id])
     }
 
     /// How long an unanswered question stays deliverable (0078, Ananta): a
@@ -156,19 +143,6 @@ enum CloseReflectNotice {
             guard !stale.isEmpty else { return }
             center.removeDeliveredNotifications(withIdentifiers: stale)
         }
-    }
-
-    /// The clear, for `Target.pruneResidue` on untrack — and the single home
-    /// of the delivered+pending sweep (a repost racing a removal could leave
-    /// one pending, so both are swept). Deliberately NOT called from any open
-    /// path (appendage design, 2026-08-28): an unanswered question simply
-    /// waits until the next close replaces it, answering removes it, expiry
-    /// sweeps it, or the mirror is untracked.
-    static func clearPending(targetId: UUID) {
-        let id = identifier(for: targetId)
-        let center = UNUserNotificationCenter.current()
-        center.removeDeliveredNotifications(withIdentifiers: [id])
-        center.removePendingNotificationRequests(withIdentifiers: [id])
     }
 
     /// Act on a response to the question. Factored off the delegate plumbing
@@ -207,22 +181,20 @@ enum CloseReflectNotice {
             // as `startedAt` keeps the tapped-through row timestamped to the
             // session end, exactly like an inline reply.
             //
-            // NOT presented from here (device find, 2026-08-28): this
-            // delegate runs while the app is still activating from the tap,
-            // and a `fullScreenCover` presented before the scene is active
-            // wedges — the dimming layer lands, the content never mounts,
-            // and the whole screen freezes under it. So the tap is parked
-            // and presented only once UIKit reports `.active` — by a bounded
-            // retry that owns the outcome regardless of event ordering
-            // (second device find: relying on the scene-phase observer alone
-            // stranded the tap when `.active` had already been emitted before
-            // this delegate ran, which lands the user on the home screen with
-            // no reflection). The observer in `ImpulseMirrorApp` still calls
-            // `flushPendingTap` on activation as a fast path; double flushes
-            // are safe (the tap is consumed once).
-            pendingTap = (targetId, closedAt)
+            // Presented through `ScenePresenter` (device find, 2026-08-28):
+            // a cover presented before the scene is active wedges, so the
+            // presenter owns the whole dance — poll to `.active`, settle,
+            // re-verify. Every outcome is recorded: presented, or abandoned
+            // past the presenter's budgets (nothing is silently eaten, and
+            // nothing is parked anywhere to leak).
             CloseReflectDiagnostics.recordTap("tap received")
-            presentWhenActive()
+            ScenePresenter.whenActive(onGiveUp: {
+                CloseReflectDiagnostics.recordTap("tap abandoned, never active")
+            }) {
+                CloseReflectDiagnostics.recordTap("tap presented")
+                ReflectionRouter.shared.begin(targetId: targetId, startedAt: closedAt,
+                                              surface: Surface.closeIntent.rawValue)
+            }
             return true
         default:
             return true                                 // dismissed; nothing to do

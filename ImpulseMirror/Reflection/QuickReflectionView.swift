@@ -13,10 +13,13 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
-    /// Which face this screen wears (0078). `.afterClosing` branches exactly
-    /// four members — the prompt, the guided script, the skip action, and the
-    /// saved confirmation's primary — and nothing else: the mic, keyboard,
-    /// drawer, and save machinery are mode-blind.
+    /// Which face this screen wears (0078). `.afterClosing` branches these
+    /// members and no others (grep `reflectionMode` before trusting this
+    /// list): the prompt, the guided script, the confirmation headline and
+    /// primary, the action slot's skip suppression (both idle and recording
+    /// branches), and `closeToMirror`'s open-side cooldown stamp, which is
+    /// suppressed because there is no live reach to shield after a close.
+    /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
     var reflectionMode: ReflectionMode = .beforeOpening
     var onFinish: () -> Void
 
@@ -264,12 +267,21 @@ struct QuickReflectionView: View {
         // The save net (0078): a reflection can be REPLACED from outside —
         // a close-question tap while this screen is up swaps the cover's
         // item — and an item swap runs none of this screen's exits. Words
-        // already in the field are real; write them on the way out. Inert on
-        // every ordinary exit (`finish` sets `dismissed` first).
+        // already typed are real; write them on the way out. Spoken words
+        // are the honest limitation: an in-flight recording or transcription
+        // cannot be rescued into a dying view, so the hardware is stopped,
+        // the mode neutralized (a still-warming start reads it and cleans
+        // itself up instead of installing an ownerless recording), and the
+        // recorder released rather than left claimed. `willPresent`
+        // suppresses close-question banners while a reflection is up, which
+        // keeps this window rare. Inert on every ordinary exit (`finish`
+        // sets `dismissed` first).
         .onDisappear {
             guard !dismissed else { return }
+            mode = .none
             discardLiveRecording()
             saveContent()
+            recorder.release()
         }
     }
 

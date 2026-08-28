@@ -85,8 +85,8 @@ enum Surface: String, CaseIterable {
     /// reach. The session's reach was already recorded at the open, so this
     /// row exists to carry the user's words about time already spent, and it
     /// never counts (`MirrorStats.reaches`, same category as `manual`).
-    /// Rows are minted by an answer (inline reply, one-tap) or by the
-    /// tapped-through screen appearing — so a tapped-then-abandoned question
+    /// Rows are minted by an inline reply or by the tapped-through screen
+    /// appearing — so a tapped-then-abandoned question
     /// leaves a wordless row, the same residue a skipped intercept leaves,
     /// invisible to every count, journal, and export filter.
     case closeIntent

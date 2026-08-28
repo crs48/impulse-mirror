@@ -194,7 +194,7 @@ struct MirrorView: View {
     /// the reach itself now (0045), so this is just the reaches that carry words.
     /// Close reflections are NOT here (0078): a session note answers a different
     /// question than "why you reach", so it gets its own section below.
-    private var recentWords: [Reach] {
+    private func computeRecentWords() -> [Reach] {
         Array(allReaches
             .filter { !($0.reflection ?? "").isEmpty
                       && $0.surface != Surface.closeIntent.rawValue }
@@ -205,7 +205,7 @@ struct MirrorView: View {
     /// The close-question answers (0078), newest first — what the time felt
     /// like, said after leaving. Separate from `recentWords` on the owner's
     /// call: reach reasons and session notes read wrong interleaved.
-    private var recentCloseWords: [Reach] {
+    private func computeRecentCloseWords() -> [Reach] {
         Array(allReaches
             .filter { !($0.reflection ?? "").isEmpty
                       && $0.surface == Surface.closeIntent.rawValue }
@@ -353,6 +353,13 @@ struct MirrorView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Filtered+sorted ONCE per body pass (0078 review): as
+                // computed properties these ran a full sort of `allReaches`
+                // on every one of their ~13 reads below, per render of a
+                // screen that re-renders on each keystroke-adjacent change
+                // to the live @Query.
+                let recentWords = computeRecentWords()
+                let recentCloseWords = computeRecentCloseWords()
                 // 0064 — the same banner the home uses for the global pause,
                 // scoped to
                 // this mirror. A paused app must carry its own way back: the row's

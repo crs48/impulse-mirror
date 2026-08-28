@@ -384,12 +384,14 @@ struct ImpulseMirrorApp: App {
                         WebIngest.run()
                         #if DEBUG
                         // 0078 — the lazy expiry sweep: stale questions
-                        // vanish whenever the app comes active. (The parked
-                        // body tap is NOT flushed from here any more — a
-                        // second presenter with its own timing was racing
-                        // ScenePresenter's settle beat and could re-open the
-                        // frozen-cover wedge.)
-                        CloseReflectNotice.expireStaleQuestions()
+                        // vanish whenever the app comes active. Gated on the
+                        // toggle (0078 review): with the feature off no
+                        // question can exist, and the sweep is an XPC round
+                        // trip this hot path should not pay for nothing —
+                        // the toggle-off transition runs one final sweep.
+                        if ReflectionTiming.afterClosingEnabled {
+                            CloseReflectNotice.expireStaleQuestions()
+                        }
                         #endif
                     }
                 }

@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UserNotifications
+#endif
 
 /// The Pro beta gate's two Settings surfaces (0075).
 ///
@@ -66,6 +69,12 @@ struct ProBetaDeveloperSection: View {
     @State private var wroteNow = false
     #if DEBUG
     @State private var timing = ReflectionTiming.shared   // 0078 — the mode button
+    #if os(iOS)
+    /// Whether notifications are denied app-wide — the one state where the
+    /// close toggle is a silent dead end, so the caption says so (0078
+    /// review). Read once per appearance of the section.
+    @State private var notificationsDenied = false
+    #endif
     #endif
 
     // Read back what the "Stamp Git Branch" build phase wrote (Release too,
@@ -127,11 +136,12 @@ struct ProBetaDeveloperSection: View {
                         set: { on in
                             timing.afterClosing = on
                             // Turning the mode on IS the consent moment: ask
-                            // for banner delivery right here, once, while the
-                            // user is opting into a notification feature.
-                            // Quiet provisional is near-invisible for this
-                            // question (Notification Center only).
+                            // for banner delivery right here, at most once
+                            // ever (the ask-latch), while the user is opting
+                            // into a notification feature. Toggling off
+                            // sweeps any stale question left behind.
                             if on { Task { await CloseReflectNotice.requestAlertDelivery() } }
+                            else { CloseReflectNotice.expireStaleQuestions() }
                         }))
                     Text("In Shortcuts: Automation, New. When the app is closed, "
                          + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
@@ -150,6 +160,16 @@ struct ProBetaDeveloperSection: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
+                    if notificationsDenied {
+                        Text("Notifications are off for Impulse Mirror in "
+                             + "iOS Settings, so questions cannot arrive.")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .task {
+                    notificationsDenied = await UNUserNotificationCenter.current()
+                        .notificationSettings().authorizationStatus == .denied
                 }
                 #endif
                 #endif

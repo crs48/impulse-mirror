@@ -852,13 +852,19 @@ The notification (all `#if DEBUG` for the prototype):
 - [x] `CloseReflectNotice`: title from the target, body line, identifier
       `closeReflect.<uuid>` (replace-on-repost), `userInfo` with `targetId` +
       `closedAt`
-- [x] `CloseQuickAnswers` (three `GuidedOption`s); run the 0071 lints over
-      labels and clauses in tests
-- [x] `CloseReflectDelegate` (`UNUserNotificationCenterDelegate`), wired in
+- [x] ~~`CloseQuickAnswers`~~ dropped on device (Ananta): expanded-notification
+      actions all render alike, so canned answers were indistinguishable from
+      the reply button; the reply field is the category's only action, and
+      guided answers live in the tapped-through screen's drawer
+      (`GuidedScript.afterClosing`, linted by the 0071 checks in tests)
+- [x] Close-question responses handled by the app's existing delegate
+      (`ReviewNotificationDelegate`, branching on the `CLOSE_REFLECT`
+      category), wired in
       [`ImpulseMirrorApp.swift`](../../ImpulseMirror/App/ImpulseMirrorApp.swift):
-      reply → typed row, answer action → buttons row, body tap →
-      `ReflectionRouter.begin(mode: .afterClosing)`; the background `save`
-      writes `at` from `closedAt`
+      reply → typed row written in the background (before the delegate's
+      completion, `at` from `closedAt`), body tap →
+      `ReflectionRouter.begin` with `Surface.closeIntent` once the scene is
+      genuinely active (`ScenePresenter`)
 - [x] Stale-question hygiene: remove the delivered notification once
       answered; the open path (beside `InterceptionGate`, so intent, deep
       link, and Mac observer all pass through it) clears the target's

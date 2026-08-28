@@ -17,42 +17,52 @@ final class ReflectionRouter {
 
     /// A reflection OWNS the screen (0078, Ananta): whatever else is
     /// presented — a settings sheet, a pause drawer, the wrapped review, a
-    /// stale export share — is dismissed first, so the cover always lands
-    /// on home. One UIKit dismissal of the frontmost presentation clears
-    /// any of them (SwiftUI syncs the bindings through the presentation
-    /// delegate, the same path swipe-to-dismiss uses), which beats
-    /// enumerating every sheet in every view. Our own cover is NOT
-    /// dismissed this way: when `pending` is already set, replacing the
-    /// item swaps the cover's content in place — and the outgoing
-    /// reflection saves its unsaved words on the way out
-    /// (`QuickReflectionView`'s onDisappear net).
+    /// stale export share — is dismissed first, so the cover always lands on
+    /// home. Router-owned covers are dismissed through their routers (their
+    /// bindings must reset — a programmatic UIKit dismissal does NOT fire
+    /// the delegate that syncs SwiftUI state, which is interactive-only);
+    /// anonymous view-local sheets get the UIKit sweep as a fallback, with
+    /// the presentation deferred into the dismissal's completion so the
+    /// cover never races an in-flight dismissal. Our own cover is NOT
+    /// dismissed: when `pending` is already set, assigning the new item
+    /// swaps the cover's content in place, and the outgoing reflection
+    /// saves its unsaved words on the way out (`QuickReflectionView`'s
+    /// onDisappear net).
     @MainActor
-    private func clearPresentedUI() {
+    private func present(_ next: PendingReflection) {
         #if canImport(UIKit)
-        guard pending == nil else { return }
+        guard pending == nil else {
+            pending = next
+            return
+        }
+        WrappedReviewRouter.shared.dismiss()
         let root = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .first(where: \.isKeyWindow)?
             .rootViewController
-        root?.presentedViewController?.dismiss(animated: false)
+        if let presented = root?.presentedViewController {
+            presented.dismiss(animated: false) { [weak self] in
+                self?.pending = next
+            }
+            return
+        }
         #endif
+        pending = next
     }
 
-    /// Per-app: the action knew its app. Which face the screen wears — the
+    /// Per-app: the action knew its app.    /// Per-app: the action knew its app. Which face the screen wears — the
     /// intercept or the session question (0078) — is derived from `surface`,
     /// never passed separately: see `PendingReflection.mode`.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue) {
-        clearPresentedUI()
-        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
+        present(PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface))
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
     /// to fix it (no reflection).
     func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
-        clearPresentedUI()
-        pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
+        present(PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface))
     }
 
     /// Web target (0033): the user tapped "Reflect in Impulse Mirror" on the
@@ -60,9 +70,8 @@ final class ReflectionRouter {
     /// "continue" can hand them back to Safari exactly where they left.
     func beginWeb(targetId: UUID, returnURL: URL? = nil,
                   startedAt: Date = Date(), surface: String = Surface.safariExt.rawValue) {
-        clearPresentedUI()
-        pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
-                                    startedAt: startedAt, surface: surface)
+        present(PendingReflection(kind: .web(targetId, returnURL: returnURL),
+                                  startedAt: startedAt, surface: surface))
     }
 
     func clear() { pending = nil }
