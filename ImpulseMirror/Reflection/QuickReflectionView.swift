@@ -261,6 +261,16 @@ struct QuickReflectionView: View {
             confirmRecording()
         }
         .task { start() }
+        // The save net (0078): a reflection can be REPLACED from outside —
+        // a close-question tap while this screen is up swaps the cover's
+        // item — and an item swap runs none of this screen's exits. Words
+        // already in the field are real; write them on the way out. Inert on
+        // every ordinary exit (`finish` sets `dismissed` first).
+        .onDisappear {
+            guard !dismissed else { return }
+            discardLiveRecording()
+            saveContent()
+        }
     }
 
     // MARK: Header

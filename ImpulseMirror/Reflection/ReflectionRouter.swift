@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Drives presentation of the reflection screen from outside the view tree —
 /// the App Intents (0001/0031) and the deep-link router call the begin methods,
@@ -12,17 +15,43 @@ final class ReflectionRouter {
 
     var pending: PendingReflection?
 
+    /// A reflection OWNS the screen (0078, Ananta): whatever else is
+    /// presented — a settings sheet, a pause drawer, the wrapped review, a
+    /// stale export share — is dismissed first, so the cover always lands
+    /// on home. One UIKit dismissal of the frontmost presentation clears
+    /// any of them (SwiftUI syncs the bindings through the presentation
+    /// delegate, the same path swipe-to-dismiss uses), which beats
+    /// enumerating every sheet in every view. Our own cover is NOT
+    /// dismissed this way: when `pending` is already set, replacing the
+    /// item swaps the cover's content in place — and the outgoing
+    /// reflection saves its unsaved words on the way out
+    /// (`QuickReflectionView`'s onDisappear net).
+    @MainActor
+    private func clearPresentedUI() {
+        #if canImport(UIKit)
+        guard pending == nil else { return }
+        let root = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .rootViewController
+        root?.presentedViewController?.dismiss(animated: false)
+        #endif
+    }
+
     /// Per-app: the action knew its app. Which face the screen wears — the
     /// intercept or the session question (0078) — is derived from `surface`,
     /// never passed separately: see `PendingReflection.mode`.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue) {
+        clearPresentedUI()
         pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
     /// to fix it (no reflection).
     func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
+        clearPresentedUI()
         pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
     }
 
@@ -31,6 +60,7 @@ final class ReflectionRouter {
     /// "continue" can hand them back to Safari exactly where they left.
     func beginWeb(targetId: UUID, returnURL: URL? = nil,
                   startedAt: Date = Date(), surface: String = Surface.safariExt.rawValue) {
+        clearPresentedUI()
         pending = PendingReflection(kind: .web(targetId, returnURL: returnURL),
                                     startedAt: startedAt, surface: surface)
     }

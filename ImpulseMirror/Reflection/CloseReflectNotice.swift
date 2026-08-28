@@ -114,14 +114,10 @@ enum CloseReflectNotice {
     private static func flushPendingTap() {
         guard let tap = pendingTap else { return }
         pendingTap = nil
-        // Never clobber a reflection already on screen (0078 review): a
-        // banner tapped mid-reflection would replace `router.pending`, tear
-        // the live screen down, and discard typed words or a running
-        // recording. Dropping the tap is the cheaper loss.
-        guard ReflectionRouter.shared.pending == nil else {
-            CloseReflectDiagnostics.recordTap("tap skipped, a reflection was open")
-            return
-        }
+        // A tapped question replaces whatever reflection is up (0078,
+        // Ananta: a reflection owns the screen and resets what came before).
+        // The outgoing screen's unsaved words survive via
+        // `QuickReflectionView`'s onDisappear save net.
         CloseReflectDiagnostics.recordTap("tap presented")
         ReflectionRouter.shared.begin(targetId: tap.targetId, startedAt: tap.closedAt,
                                       surface: Surface.closeIntent.rawValue)
