@@ -14,10 +14,13 @@ import Observation
 
 // MARK: - The mode latch
 
-/// The prototype's mode button (0078): before-mode is the shipped intercept,
-/// after-mode moves the reflection to the far side of the session. One value,
-/// device-local on purpose (0065's rule considered: "which reflection does
-/// this device show" is device state, the same reasoning as `proBeta.unlocked`).
+/// The close-question toggle (0078, coexist design): the intercept always
+/// behaves exactly as shipped, and this independently turns the after-close
+/// question on. Deliberately UNAFFECTED by pause while the prototype runs
+/// (Ananta, device test): pause silences the intercept; the close question
+/// is its own experiment with its own switch. One value, device-local on
+/// purpose (0065's rule considered: "is this device running the experiment"
+/// is device state, the same reasoning as `proBeta.unlocked`).
 ///
 /// Two reads, like `ProBeta`: the observable wraps the value for the Settings
 /// toggle; the nonisolated static is what the background intents and the gate
@@ -187,7 +190,7 @@ enum CloseReflectGuard {
         case skip(Reason)
 
         enum Reason: Equatable {
-            case beforeMode, untracked, paused, ownIntercept, tooShort, stale, cooldown
+            case beforeMode, untracked, ownIntercept, tooShort, stale, cooldown
         }
 
         /// For `CloseReflectDiagnostics` — what the developer row shows.
@@ -196,7 +199,6 @@ enum CloseReflectGuard {
             case .post:                 return "passed the guard"
             case .skip(.beforeMode):    return "skipped: mode off"
             case .skip(.untracked):     return "skipped: not tracked"
-            case .skip(.paused):        return "skipped: paused"
             case .skip(.ownIntercept):  return "skipped: our own screen closed it"
             case .skip(.tooShort):      return "skipped: session under \(Int(CloseReflectGuard.minSession))s"
             case .skip(.stale):         return "skipped: no recent session"
@@ -208,7 +210,6 @@ enum CloseReflectGuard {
     static func decide(
         afterModeOn: Bool,
         isTracked: Bool,
-        isPaused: Bool,
         interceptJustPresented: Bool, // InterceptPresentGuard — our UI covered the app
         latestCountedReachAt: Date?, // newest non-closeIntent Reach for the target
         openSideStamp: Date?,        // RetriggerGuard's per-app stamp
@@ -217,7 +218,8 @@ enum CloseReflectGuard {
     ) -> Verdict {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
-        guard !isPaused else { return .skip(.paused) }
+        // No pause check, deliberately (coexist design): pause silences the
+        // intercept, and the close question is its own toggled experiment.
         guard !interceptJustPresented else { return .skip(.ownIntercept) }
         // The anchor is the last moment we know the user went in: the
         // admitting reach, or the later hand-off stamp (openTarget after a

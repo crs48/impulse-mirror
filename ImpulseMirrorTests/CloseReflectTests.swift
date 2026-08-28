@@ -18,7 +18,7 @@ final class CloseReflectTests: XCTestCase {
     /// anchor is seconds old, so the guard must eat the fire.
     func testTheInterceptsOwnFalseFireIsTooShort() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-3),
             openSideStamp: now.addingTimeInterval(-2),
@@ -31,7 +31,7 @@ final class CloseReflectTests: XCTestCase {
     /// so `minSession` no longer has to be sized to eat it.
     func testOurOwnInterceptsPhantomCloseIsNamed() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: true,
             latestCountedReachAt: now.addingTimeInterval(-20 * 60),
             openSideStamp: nil,
@@ -42,7 +42,7 @@ final class CloseReflectTests: XCTestCase {
     func testARealSessionEarnsTheQuestion() {
         let anchor = now.addingTimeInterval(-20 * 60)
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: false,
             latestCountedReachAt: anchor, openSideStamp: nil,
             closeCooldownClear: true, now: now)
@@ -56,7 +56,7 @@ final class CloseReflectTests: XCTestCase {
         let reachAt = now.addingTimeInterval(-30 * 60)
         let handOff = now.addingTimeInterval(-10 * 60)
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: false,
             latestCountedReachAt: reachAt, openSideStamp: handOff,
             closeCooldownClear: true, now: now)
@@ -67,7 +67,7 @@ final class CloseReflectTests: XCTestCase {
     /// actually ended asks about a time nobody remembers as "just now".
     func testAStaleSwitcherCloseIsSkipped() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-CloseReflectGuard.staleCap - 60),
             openSideStamp: nil,
@@ -79,27 +79,28 @@ final class CloseReflectTests: XCTestCase {
     /// (fresh install, purged history) has nothing to measure from.
     func testNoAnchorMeansNoQuestion() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true, isPaused: false,
+            afterModeOn: true, isTracked: true,
             interceptJustPresented: false,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.stale))
     }
 
-    func testTheModeTrackingPauseAndCooldownGatesAllHold() {
+    func testTheModeTrackingAndCooldownGatesAllHold() {
         let anchor = now.addingTimeInterval(-20 * 60)
         func decide(mode: Bool = true, tracked: Bool = true,
-                    paused: Bool = false, cooldownClear: Bool = true) -> CloseReflectGuard.Verdict {
+                    cooldownClear: Bool = true) -> CloseReflectGuard.Verdict {
             CloseReflectGuard.decide(afterModeOn: mode, isTracked: tracked,
-                                     isPaused: paused, interceptJustPresented: false,
+                                     interceptJustPresented: false,
                                      latestCountedReachAt: anchor,
                                      openSideStamp: nil,
                                      closeCooldownClear: cooldownClear, now: now)
         }
         XCTAssertEqual(decide(mode: false), .skip(.beforeMode))
         XCTAssertEqual(decide(tracked: false), .skip(.untracked))
-        XCTAssertEqual(decide(paused: true), .skip(.paused))
         XCTAssertEqual(decide(cooldownClear: false), .skip(.cooldown))
+        // No pause input at all (coexist design): pause silences the
+        // intercept, never the close question.
     }
 
     /// The order the reasons resolve in is part of the contract: before-mode
@@ -107,38 +108,25 @@ final class CloseReflectTests: XCTestCase {
     /// reports anything but `beforeMode`.
     func testBeforeModeWinsOverEverything() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: false, isTracked: false, isPaused: true,
+            afterModeOn: false, isTracked: false,
             interceptJustPresented: true,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: false, now: now)
         XCTAssertEqual(verdict, .skip(.beforeMode))
     }
 
-    // MARK: - The gate's after-mode branch
+    // MARK: - The gate stays out of it
 
-    /// After-mode silences the open intercept — but the cooldown still wins
-    /// first (a burst inside a window stays one reach), and pause outranks
-    /// the mode (0078 review): a paused open must keep 0054's semantics —
-    /// its own reach, no window armed — not collapse into `.afterMode`.
+    /// The coexist design (device test, 2026-08-28): the close toggle must
+    /// not change the intercept at all — no silencing, no new reason. The
+    /// gate presents exactly as shipped with the toggle on.
     @MainActor
-    func testTheGateGoesSilentInAfterMode() {
+    func testTheGateIgnoresTheCloseToggle() {
         UserDefaults.standard.set(true, forKey: ReflectionTiming.storageKey)
         addTeardownBlock {
             UserDefaults.standard.removeObject(forKey: ReflectionTiming.storageKey)
         }
-        let id = UUID()
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.afterMode))
-
-        TargetPause.pause(id, until: Date().addingTimeInterval(600))
-        addTeardownBlock { TargetPause.forget(id) }
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.paused),
-                       "pause outranks the mode, keeping paused counting semantics")
-        TargetPause.forget(id)
-
-        RetriggerGuard.stamp(id)
-        addTeardownBlock { RetriggerGuard.forget(id) }
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown),
-                       "the cooldown echo wins over the mode")
+        XCTAssertEqual(InterceptionGate.decide(targetId: UUID()), .present)
     }
 
     /// The close cooldown is a double-fire debounce, not a question spacer:

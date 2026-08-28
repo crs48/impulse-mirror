@@ -127,8 +127,6 @@ struct ReflectAfterClosingIntent: AppIntent {
         var t = FetchDescriptor<Target>(predicate: #Predicate { $0.id == targetId })
         t.fetchLimit = 1
         let target = (try? ctx.fetch(t))?.first
-        let paused = InterceptionPause.isPaused(now: now)
-            || TargetPause.isPaused(targetId, now: now)
 
         // The newest COUNTED reach for this target — `manual` journaling and
         // the DEBUG fixture surfaces are excluded exactly as the counting
@@ -148,7 +146,6 @@ struct ReflectAfterClosingIntent: AppIntent {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: ReflectionTiming.afterClosingEnabled,
             isTracked: target?.isTracked ?? false,
-            isPaused: paused,
             interceptJustPresented: InterceptPresentGuard.justPresented(now: now),
             latestCountedReachAt: latest,
             openSideStamp: RetriggerGuard.lastStamp(targetId),

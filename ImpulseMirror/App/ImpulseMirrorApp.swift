@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if DEBUG && os(iOS)
+import UserNotifications   // 0078 — the -previewCloseQuestion affordance
+#endif
 
 @main
 struct ImpulseMirrorApp: App {
@@ -125,7 +128,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview", "-previewCloseQuestion"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -150,6 +153,34 @@ struct ImpulseMirrorApp: App {
                             }
                         }
                         try? ctx.save()
+                    }
+                    // 0078 — schedule the close question 10s out so the
+                    // tap-through can be exercised headlessly (the frozen
+                    // tap-through device find, 2026-08-28). A SYSTEM trigger,
+                    // not an in-app sleep: the app is homed before it fires
+                    // and a suspended Task never posts. Alert delivery is
+                    // requested first so the Simulator shows a tappable
+                    // banner; content mirrors `CloseReflectNotice.post`.
+                    if ProcessInfo.processInfo.arguments.contains("-previewCloseQuestion"),
+                       let first = TargetStore.shared.all().first {
+                        Task {
+                            await CloseReflectNotice.requestAlertDelivery()
+                            let content = UNMutableNotificationContent()
+                            content.title = "How do you feel about your time on \(first.displayName)?"
+                            content.body = "Reply here, or tap to open your mirror."
+                            content.categoryIdentifier = CloseReflectNotice.categoryId
+                            content.userInfo = [
+                                CloseReflectNotice.targetKey: first.id.uuidString,
+                                CloseReflectNotice.closedAtKey:
+                                    String(Date().timeIntervalSince1970 - 900),
+                            ]
+                            try? await UNUserNotificationCenter.current().add(
+                                UNNotificationRequest(
+                                    identifier: CloseReflectNotice.identifier(for: first.id),
+                                    content: content,
+                                    trigger: UNTimeIntervalNotificationTrigger(
+                                        timeInterval: 10, repeats: false)))
+                        }
                     }
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.

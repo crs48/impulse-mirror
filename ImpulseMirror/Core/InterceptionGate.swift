@@ -55,14 +55,6 @@ enum InterceptionGate {
         /// for no behavioural difference. It can become an associated value if
         /// a reader ever needs to tell them apart.
         case paused
-        /// After-mode (0078, DEBUG prototype): the reflection moved to the far
-        /// side of the session, so the open is silent — but still a reach, and
-        /// unlike `paused` it ARMS the cooldown window (`SilentOpen`), so a
-        /// burst of re-opens stays one reach the way an intercepted one does.
-        /// The reach row it mints is the close side's session anchor. Reached
-        /// only when nothing is paused: pause outranks the mode, keeping
-        /// 0054's paused counting semantics intact.
-        case afterMode
     }
 
     enum Decision: Equatable {
@@ -79,10 +71,11 @@ enum InterceptionGate {
     /// and is latch-guarded so the common case (no question outstanding)
     /// never touches the notification center on this hot path.
     ///
-    /// After-mode sits AFTER the pause checks (0078 review): pause's counting
-    /// semantics (every paused open records its own reach, no window armed)
-    /// must survive the mode, and the close side skips paused fires anyway —
-    /// an `.afterMode` win under pause would collapse bursts for nothing.
+    /// The close question (0078) is otherwise INVISIBLE to this gate: the
+    /// intercept behaves exactly as shipped whether or not the close toggle
+    /// is on. (An earlier draft silenced opens in "after-mode"; the coexist
+    /// design replaced it — the two reflections are independent, and the
+    /// close side's phantom guard is what keeps the pair from feeding back.)
     static func decide(targetId: UUID) -> Decision {
         #if DEBUG && os(iOS)
         CloseReflectNotice.clearPendingIfAny(targetId: targetId)
@@ -90,7 +83,6 @@ enum InterceptionGate {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
-        if ReflectionTiming.afterClosingEnabled { return .silent(.afterMode) }
         return .present
     }
 }
