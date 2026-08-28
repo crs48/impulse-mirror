@@ -157,13 +157,13 @@ enum CloseReflectNotice {
     }
 
     /// How long an unanswered question stays deliverable (0078, Ananta): a
-    /// session note is about "just now", and a card still sitting there an
-    /// hour later reads as stale homework. iOS offers no true TTL on a local
-    /// notification, so expiry is LAZY, swept whenever our code runs — the
-    /// app coming active, or any close intent firing. Until one of those
-    /// happens the card can still sit on the lock screen; that is the
-    /// platform's ceiling, not a choice.
-    static let questionTTL: TimeInterval = 30 * 60
+    /// session note is about "just now", so the moment has passed almost
+    /// immediately — answer it off the banner or not at all. iOS offers no
+    /// true TTL on a local notification, so expiry is LAZY, swept whenever
+    /// our code runs — the app coming active, or any close intent firing.
+    /// Until one of those happens the card can still sit on the lock screen;
+    /// that is the platform's ceiling, not a choice.
+    static let questionTTL: TimeInterval = 60
 
     /// Remove every delivered question older than `questionTTL`. Cheap and
     /// fire-and-forget; reads only our own category.
