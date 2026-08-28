@@ -66,12 +66,12 @@ final class GuidedReflectionTests: XCTestCase {
     /// promises, pinned the way the intercept script's is above.
     func testTheSessionScriptFlattensIntoOneSentence() {
         var answers = GuidedAnswers(script: GuidedScript.afterClosing)
-        answers.choose(1)   // Unconscious
+        answers.choose(1)   // Not really
         answers.choose(2)   // A loop
         answers.choose(2)   // Anxious
         XCTAssertEqual(answers.sentence(appName: "Instagram"),
                        "I didn't need to check Instagram. That was unconscious. "
-                       + "I noticed a loop pulling me back in. I'm leaving anxious.")
+                       + "I got caught in a loop. I'm leaving anxious.")
     }
 
     /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and

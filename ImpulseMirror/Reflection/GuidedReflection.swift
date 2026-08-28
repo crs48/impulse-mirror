@@ -102,19 +102,20 @@ enum GuidedScript {
     /// questions and the clauses are past tense. Same copy rules, same lints,
     /// same three-beat shape as `standard`.
     static let afterClosing: [GuidedQuestion] = [
-        // The noticing script (Ananta): the close question asks what you
-        // OBSERVED, not how the time rates. The chips are built from the
-        // owner's own example reflections, so a three-tap entry lands in the
-        // same voice as a prose one.
+        // The noticing script (Ananta, device passes): every chip must read
+        // as a grammatical answer to its question — "Unconscious" under "Did
+        // you need to check?" did not, and the hooked/nothing-hooked pair
+        // read as jargon. The clauses keep the owner's own example
+        // vocabulary (unconscious, the loop, nothing there).
         GuidedQuestion(prompt: "Did you need to check \(appToken)?", options: [
             GuidedOption(label: "Yes", clause: "I needed to check \(appToken)."),
-            GuidedOption(label: "Unconscious", clause: "I didn't need to check \(appToken). That was unconscious."),
+            GuidedOption(label: "Not really", clause: "I didn't need to check \(appToken). That was unconscious."),
         ]),
-        GuidedQuestion(prompt: "What did it do with your attention?", options: [
-            GuidedOption(label: "Hooked me", clause: "Something hooked my attention."),
-            GuidedOption(label: "Nothing hooked", clause: "I was hoping something would hook me. Nothing did."),
-            GuidedOption(label: "A loop", clause: "I noticed a loop pulling me back in."),
-            GuidedOption(label: "Nothing there", clause: "There was nothing there for me."),
+        GuidedQuestion(prompt: "What did you find in there?", options: [
+            GuidedOption(label: "What I came for", clause: "I found what I came for."),
+            GuidedOption(label: "Nothing much", clause: "There wasn't much there for me."),
+            GuidedOption(label: "A loop", clause: "I got caught in a loop."),
+            GuidedOption(label: "Something heated", clause: "I got pulled into something heated."),
         ]),
         GuidedQuestion(prompt: "How are you leaving?", options: [
             GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),
