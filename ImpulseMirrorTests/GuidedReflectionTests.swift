@@ -35,29 +35,35 @@ final class GuidedReflectionTests: XCTestCase {
     }
 
     /// Every reachable combination of every script, not a sampled few: the
-    /// scripts are small enough to walk exhaustively, and the thing this is
-    /// really guarding is that no pairing of clauses produces a sentence that
-    /// trips the checks further down this file.
+    /// scripts are small enough to walk exhaustively (an odometer over the
+    /// option counts, so a script of any length joins the walk), and the
+    /// thing this is really guarding is that no pairing of clauses produces
+    /// a sentence that trips the checks further down this file.
     func testEveryCombinationComposesCleanly() {
         for (name, script) in scripts {
-            for first in script[0].options.indices {
-                for second in script[1].options.indices {
-                    for third in script[2].options.indices {
-                        var answers = GuidedAnswers(script: script)
-                        answers.choose(first)
-                        answers.choose(second)
-                        answers.choose(third)
-                        let context = "\(name) \(first)/\(second)/\(third)"
-                        let sentence = answers.sentence(appName: app)
-                        XCTAssertNotNil(sentence, context)
-                        guard let sentence else { continue }
-                        XCTAssertFalse(sentence.contains(GuidedScript.appToken),
-                                       "the app-name token must never survive into the words")
-                        XCTAssertTrue(sentence.contains(app),
-                                      "the first clause always names the app (\(context))")
-                        assertLintClean(sentence, context: context)
-                    }
+            var picks = Array(repeating: 0, count: script.count)
+            while true {
+                var answers = GuidedAnswers(script: script)
+                picks.forEach { answers.choose($0) }
+                let context = "\(name) \(picks.map(String.init).joined(separator: "/"))"
+                let sentence = answers.sentence(appName: app)
+                XCTAssertNotNil(sentence, context)
+                if let sentence {
+                    XCTAssertFalse(sentence.contains(GuidedScript.appToken),
+                                   "the app-name token must never survive into the words")
+                    XCTAssertTrue(sentence.contains(app),
+                                  "the first clause always names the app (\(context))")
+                    assertLintClean(sentence, context: context)
                 }
+                // Advance the odometer; done when it wraps.
+                var digit = script.count - 1
+                while digit >= 0 {
+                    picks[digit] += 1
+                    if picks[digit] < script[digit].options.count { break }
+                    picks[digit] = 0
+                    digit -= 1
+                }
+                if digit < 0 { break }
             }
         }
     }
@@ -66,12 +72,10 @@ final class GuidedReflectionTests: XCTestCase {
     /// promises, pinned the way the intercept script's is above.
     func testTheSessionScriptFlattensIntoOneSentence() {
         var answers = GuidedAnswers(script: GuidedScript.afterClosing)
-        answers.choose(1)   // Not really
-        answers.choose(2)   // A loop
+        answers.choose(1)   // No
         answers.choose(2)   // Anxious
         XCTAssertEqual(answers.sentence(appName: "Instagram"),
-                       "I didn't need to check Instagram. That was unconscious. "
-                       + "I got caught in a loop. I'm leaving anxious.")
+                       "I checked Instagram unconsciously. I'm leaving anxious.")
     }
 
     /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and

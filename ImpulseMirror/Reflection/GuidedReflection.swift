@@ -102,20 +102,13 @@ enum GuidedScript {
     /// questions and the clauses are past tense. Same copy rules, same lints,
     /// same three-beat shape as `standard`.
     static let afterClosing: [GuidedQuestion] = [
-        // The noticing script (Ananta, device passes): every chip must read
-        // as a grammatical answer to its question — "Unconscious" under "Did
-        // you need to check?" did not, and the hooked/nothing-hooked pair
-        // read as jargon. The clauses keep the owner's own example
-        // vocabulary (unconscious, the loop, nothing there).
-        GuidedQuestion(prompt: "Did you need to check \(appToken)?", options: [
-            GuidedOption(label: "Yes", clause: "I needed to check \(appToken)."),
-            GuidedOption(label: "Not really", clause: "I didn't need to check \(appToken). That was unconscious."),
-        ]),
-        GuidedQuestion(prompt: "What did you find in there?", options: [
-            GuidedOption(label: "What I came for", clause: "I found what I came for."),
-            GuidedOption(label: "Nothing much", clause: "There wasn't much there for me."),
-            GuidedOption(label: "A loop", clause: "I got caught in a loop."),
-            GuidedOption(label: "Something heated", clause: "I got pulled into something heated."),
+        // TWO beats, not three (Ananta, device passes): the conscious check
+        // and the exit state. A middle "what did you find" question was cut
+        // as not worth asking — anything worth saying about the middle goes
+        // in the reply field or the mic.
+        GuidedQuestion(prompt: "Did you check \(appToken) consciously?", options: [
+            GuidedOption(label: "Yes", clause: "I checked \(appToken) consciously."),
+            GuidedOption(label: "No", clause: "I checked \(appToken) unconsciously."),
         ]),
         GuidedQuestion(prompt: "How are you leaving?", options: [
             GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),
