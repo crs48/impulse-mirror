@@ -213,6 +213,40 @@ struct MirrorView: View {
             .prefix(3))
     }
 
+    /// One quote row, shared by the reach-words and close-words cards (0078
+    /// review): two hand-copied row bodies had already shipped, and a styling
+    /// change landing in one would put two different quote treatments on the
+    /// same screen.
+    @ViewBuilder
+    private func quoteRow(_ reach: Reach) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                .font(.amBody)
+                .foregroundStyle(Tokens.textPrimary)
+                .lineLimit(3)
+            Text(reach.at.formatted(.relative(presentation: .named)))
+                .font(.amCaption)
+                .foregroundStyle(Tokens.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.Space.m)
+        .padding(.vertical, 12)
+    }
+
+    /// The one way into the journal (0066). Rendered in the reach-words card
+    /// when it exists, else in the close-words card.
+    private var journalDoor: some View {
+        Button { showingJournal = true } label: {
+            Text("See all entries for \(target.displayName)")
+                .font(.amBody)
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Space.m)
+                .padding(.vertical, 12)
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: removal (0076)
 
     /// Does this app have anything worth reassuring anyone about? The confirm
@@ -455,29 +489,10 @@ struct MirrorView: View {
                         .padding(.top, Tokens.Space.xl)
                     Card {
                         ForEach(recentWords, id: \.id) { reach in
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                    .font(.amBody)
-                                    .foregroundStyle(Tokens.textPrimary)
-                                    .lineLimit(3)
-                                Text(reach.at.formatted(.relative(presentation: .named)))
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Tokens.Space.m)
-                            .padding(.vertical, 12)
+                            quoteRow(reach)
                             CardDivider()
                         }
-                        Button { showingJournal = true } label: {
-                            Text("See all entries for \(target.displayName)")
-                                .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, Tokens.Space.m)
-                                .padding(.vertical, 12)
-                        }
-                        .buttonStyle(.plain)
+                        journalDoor
                     }
                     .padding(.top, 12)
                 }
@@ -488,24 +503,23 @@ struct MirrorView: View {
                 // "why you reach" and "how the time felt" are different
                 // registers and read wrong interleaved.
                 if !recentCloseWords.isEmpty {
-                    SectionLabel("How your time on \(target.displayName) felt", tone: .strong)
+                    SectionLabel("What you noticed after \(target.displayName)", tone: .strong)
                         .padding(.top, Tokens.Space.xl)
                     Card {
                         ForEach(recentCloseWords, id: \.id) { reach in
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                    .font(.amBody)
-                                    .foregroundStyle(Tokens.textPrimary)
-                                    .lineLimit(3)
-                                Text(reach.at.formatted(.relative(presentation: .named)))
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
+                            quoteRow(reach)
+                            // The journal door lives in the reach card when
+                            // that card exists; when close words are the ONLY
+                            // words, it lives here instead — the journal must
+                            // always have a door (0066: entries the user can
+                            // neither see nor remove are the forbidden
+                            // state), and it was gated on reach words alone
+                            // (0078 review).
+                            if reach.id != recentCloseWords.last?.id || recentWords.isEmpty {
+                                CardDivider()
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Tokens.Space.m)
-                            .padding(.vertical, 12)
-                            if reach.id != recentCloseWords.last?.id { CardDivider() }
                         }
+                        if recentWords.isEmpty { journalDoor }
                     }
                     .padding(.top, 12)
                 }

@@ -82,10 +82,13 @@ enum Surface: String, CaseIterable {
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
     /// The "Reflect After Closing" notification (0078): a session note, not a
-    /// reach. The row exists only once the user answers the question — the
-    /// session's reach was already recorded at the open — so it carries their
-    /// words about time already spent, and it never counts
-    /// (`MirrorStats.reaches`, same category as `manual`).
+    /// reach. The session's reach was already recorded at the open, so this
+    /// row exists to carry the user's words about time already spent, and it
+    /// never counts (`MirrorStats.reaches`, same category as `manual`).
+    /// Rows are minted by an answer (inline reply, one-tap) or by the
+    /// tapped-through screen appearing — so a tapped-then-abandoned question
+    /// leaves a wordless row, the same residue a skipped intercept leaves,
+    /// invisible to every count, journal, and export filter.
     case closeIntent
     // 0072 — `onboardingDemo` lived here until the first-run rebuild. It was
     // the old walkthrough's fake intercept, and `QuickReflectionView.isDemo`

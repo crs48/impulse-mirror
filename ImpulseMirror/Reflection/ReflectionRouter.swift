@@ -43,9 +43,9 @@ final class ReflectionRouter {
 enum ReflectionMode: String, Equatable {
     /// The intercept: "Why are you reaching for X?", asked before the app.
     case beforeOpening
-    /// The session question: "How do you feel about your time on X?", asked
-    /// after the app closed. Past-tense guided script, no way back into the
-    /// app from this screen (they just left it on purpose).
+    /// The session question ("You just left X. What did you notice?"), asked
+    /// after the app closed. Noticing-register guided script, no way back
+    /// into the app from this screen (they just left it on purpose).
     case afterClosing
 }
 

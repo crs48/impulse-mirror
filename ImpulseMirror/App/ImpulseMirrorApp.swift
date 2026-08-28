@@ -165,15 +165,17 @@ struct ImpulseMirrorApp: App {
                        let first = TargetStore.shared.all().first {
                         Task {
                             await CloseReflectNotice.requestAlertDelivery()
+                            // The SHARED builders (0078 review): this must
+                            // exercise exactly what production posts, or the
+                            // headless tap-through validates a drifted copy.
                             let content = UNMutableNotificationContent()
-                            content.title = "Reflect on \(first.displayName)"
-                            content.body = "What did you notice?"
+                            content.title = CloseReflectNotice.questionTitle(
+                                targetName: first.displayName)
+                            content.body = CloseReflectNotice.questionBody
                             content.categoryIdentifier = CloseReflectNotice.categoryId
-                            content.userInfo = [
-                                CloseReflectNotice.targetKey: first.id.uuidString,
-                                CloseReflectNotice.closedAtKey:
-                                    String(Date().timeIntervalSince1970 - 900),
-                            ]
+                            content.userInfo = CloseReflectNotice.questionUserInfo(
+                                targetId: first.id,
+                                closedAt: Date(timeIntervalSinceNow: -900))
                             try? await UNUserNotificationCenter.current().add(
                                 UNNotificationRequest(
                                     identifier: CloseReflectNotice.identifier(for: first.id),
@@ -381,13 +383,12 @@ struct ImpulseMirrorApp: App {
                         // SwiftData: share-sheet captures.
                         WebIngest.run()
                         #if DEBUG
-                        // 0078 — a close-question body tap parked by the
-                        // notification delegate: presenting its cover before
-                        // the scene is active wedges the transition, so the
-                        // tap waits here for the real activation. And the
-                        // lazy expiry sweep: stale questions vanish whenever
-                        // the app comes active.
-                        CloseReflectNotice.flushPendingTap()
+                        // 0078 — the lazy expiry sweep: stale questions
+                        // vanish whenever the app comes active. (The parked
+                        // body tap is NOT flushed from here any more — a
+                        // second presenter with its own timing was racing
+                        // ScenePresenter's settle beat and could re-open the
+                        // frozen-cover wedge.)
                         CloseReflectNotice.expireStaleQuestions()
                         #endif
                     }

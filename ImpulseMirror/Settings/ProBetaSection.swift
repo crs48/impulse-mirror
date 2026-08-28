@@ -112,14 +112,14 @@ struct ProBetaDeveloperSection: View {
                 // 0053 — the end-to-end pilot run: desk key → real digest →
                 // OpenRouter → the deck, with the writer name surfaced.
                 NavigationLink("Pilot Desk") { PilotDeskView() }
-                // 0078 — the prototype mode button: move the reflection to the
-                // far side of the session. Opens slide through silently; a
-                // quiet notification asks after the app closes. Needs the
-                // second automation, which the caption teaches. iOS only: the
-                // Mac has no Is Closed automation and no close side at all, so
-                // the toggle there would silence interception and deliver
-                // nothing (`ReflectionTiming.afterClosingEnabled` is likewise
-                // hard-false off iOS).
+                // 0078 — the close-question toggle, a pure appendage: the
+                // intercept behaves exactly as shipped either way, and this
+                // adds a notification question after the app closes. Needs
+                // the second automation, which the caption teaches. iOS only:
+                // the Mac has no Is Closed automation and no close-side
+                // delivery, so the toggle would promise something that can
+                // never arrive (`afterClosingEnabled` is hard-false off iOS
+                // for the same reason).
                 #if os(iOS)
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Reflect after closing (prototype)", isOn: Binding(
@@ -145,6 +145,11 @@ struct ProBetaDeveloperSection: View {
                     Text("Close automation: \(CloseReflectDiagnostics.describe()).")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if let tap = CloseReflectDiagnostics.describeTap() {
+                        Text("Last tap: \(tap).")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 #endif
                 #endif

@@ -9,7 +9,7 @@
 When you go to open a tracked app (Instagram, X, YouTube, …) or site, Attention
 Mirror appears first and asks one question:
 
-> **Why are you reaching for Instagram?**
+> **What impulse brought you to Instagram right now?**
 
 You answer in your own words — type, or hold to speak (transcribed on-device,
 audio deleted after) — or you skip. Then you carry on. It is **deliberately

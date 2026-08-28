@@ -2,6 +2,9 @@
 import AppIntents
 import Foundation
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The close-side entry point (0078). A user wires this action into a
 /// Shortcuts "Is Closed" automation beside the open automation; when they
@@ -87,6 +90,13 @@ struct ReflectAfterClosingIntent: AppIntent {
             return .result()
         }
 
+        // Stamp NOW, not after the settle (0078 review): the debounce exists
+        // for the trigger double-firing one close seconds apart, and a stamp
+        // that lands after a 4s sleep with a 3s window can never catch one.
+        // A stamp burned on a fire that then fails to post costs 3 quiet
+        // seconds; a duplicate banner costs trust.
+        CloseRetriggerGuard.stamp(targetId)
+
         // Settle, then look again (device find, 2026-08-28): a close fire can
         // arrive WITH an open — a misconfigured automation with both Is
         // Opened and Is Closed checked, or iOS delivering a deferred close at
@@ -104,11 +114,7 @@ struct ReflectAfterClosingIntent: AppIntent {
         }
 
         #if os(iOS)
-        // Stamp only when something was actually delivered: a denied or
-        // refused authorization must not burn the debounce window for a close
-        // that could succeed moments later.
         if await CloseReflectNotice.post(targetId: targetId, targetName: name) {
-            CloseRetriggerGuard.stamp(targetId)
             CloseReflectDiagnostics.record("posted the question")
         } else {
             CloseReflectDiagnostics.record("notifications refused")
@@ -127,8 +133,18 @@ struct ReflectAfterClosingIntent: AppIntent {
     /// the actor-isolation reason `CloseReflectNotice.handle` documents).
     @MainActor
     static func gather(targetId: UUID, now: Date = Date(),
-                       ctx: ModelContext? = nil) -> (CloseReflectGuard.Verdict, String) {
+                       ctx: ModelContext? = nil,
+                       foreground: Bool? = nil) -> (CloseReflectGuard.Verdict, String) {
         let ctx = ctx ?? AppDatabase.shared.context
+        // The intent runs in-process, so "is our own UI up right now" is one
+        // honest read: a phantom close (our intercept covering the target)
+        // always fires while we are foreground. Injectable because the test
+        // host is, itself, a foreground app.
+        #if canImport(UIKit)
+        let ownAppForeground = foreground ?? (UIApplication.shared.applicationState == .active)
+        #else
+        let ownAppForeground = foreground ?? false
+        #endif
         var t = FetchDescriptor<Target>(predicate: #Predicate { $0.id == targetId })
         t.fetchLimit = 1
         let target = (try? ctx.fetch(t))?.first
@@ -151,6 +167,7 @@ struct ReflectAfterClosingIntent: AppIntent {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: ReflectionTiming.afterClosingEnabled,
             isTracked: target?.isTracked ?? false,
+            ownAppForeground: ownAppForeground,
             latestCountedReachAt: latest,
             openSideStamp: RetriggerGuard.lastStamp(targetId),
             closeCooldownClear: CloseRetriggerGuard.shouldAsk(targetId, now: now),

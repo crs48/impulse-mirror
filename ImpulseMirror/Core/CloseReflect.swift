@@ -48,14 +48,14 @@ final class ReflectionTiming {
     private nonisolated static let launchForced =
         ProcessInfo.processInfo.arguments.contains("-reflectAfterClosing")
 
-    /// The truth the intents and the gate read. Hard-false in Release AND on
-    /// the Mac: the close side has no macOS delivery (no Is Closed automation,
-    /// and `CloseReflectNotice` is iOS-only), so an after-mode Mac would
-    /// silence every activation intercept with nothing on the far side of the
-    /// session. A Release build must likewise behave exactly as shipped even
-    /// if the UserDefaults key somehow holds true. The `-reflectAfterClosing`
-    /// launch argument forces the mode on for previews and the test host
-    /// without touching the persisted latch.
+    /// The truth the close intent reads. Hard-false in Release AND on the
+    /// Mac: the close side has no macOS delivery (no Is Closed automation,
+    /// and `CloseReflectNotice` is iOS-only), so the toggle there would
+    /// promise a question that can never arrive. A Release build carries no
+    /// close side even if the UserDefaults key somehow holds true. The
+    /// `-reflectAfterClosing` launch argument forces the toggle on for
+    /// previews and the test host without touching the persisted latch.
+    /// (The intercept never reads this — the appendage rule.)
     nonisolated static var afterClosingEnabled: Bool {
         #if DEBUG && os(iOS)
         return UserDefaults.standard.bool(forKey: storageKey) || launchForced
@@ -75,20 +75,42 @@ final class ReflectionTiming {
 /// DEBUG plumbing for the prototype, deliberately not `AutomationVerification`
 /// (that latch feeds the shipping setup UI; this feeds a developer row).
 enum CloseReflectDiagnostics {
+    // TWO slots (0078 review): fire outcomes and tap lifecycle come from two
+    // different subsystems, and one slot let a "tap presented" overwrite the
+    // last automation-fire verdict — the developer row then misreported the
+    // very question it exists to answer.
     static let atKey = "closeReflect.lastFireAt"
     static let outcomeKey = "closeReflect.lastFireOutcome"
+    static let tapAtKey = "closeReflect.lastTapAt"
+    static let tapOutcomeKey = "closeReflect.lastTapOutcome"
 
     static func record(_ outcome: String, at: Date = Date()) {
         UserDefaults.standard.set(at.timeIntervalSince1970, forKey: atKey)
         UserDefaults.standard.set(outcome, forKey: outcomeKey)
     }
 
+    static func recordTap(_ outcome: String, at: Date = Date()) {
+        UserDefaults.standard.set(at.timeIntervalSince1970, forKey: tapAtKey)
+        UserDefaults.standard.set(outcome, forKey: tapOutcomeKey)
+    }
+
     /// "never fired", or "posted, 2 minutes ago".
     static func describe(now: Date = Date()) -> String {
+        line(atKey, outcomeKey, empty: "never fired", now: now)
+    }
+
+    /// Nil until a tap has ever happened, so the caption can omit the line.
+    static func describeTap(now: Date = Date()) -> String? {
+        UserDefaults.standard.double(forKey: tapAtKey) > 0
+            ? line(tapAtKey, tapOutcomeKey, empty: "never", now: now) : nil
+    }
+
+    private static func line(_ atKey: String, _ outcomeKey: String,
+                             empty: String, now: Date) -> String {
         let stored = UserDefaults.standard.double(forKey: atKey)
         guard stored > 0,
               let outcome = UserDefaults.standard.string(forKey: outcomeKey) else {
-            return "never fired"
+            return empty
         }
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
@@ -139,10 +161,11 @@ enum CloseRetriggerGuard {
 enum CloseReflectGuard {
     /// The shortest session worth asking about. Dropped from 45 to 5 seconds
     /// for the device-test phase (Ananta, 2026-08-28) so quick trial sessions
-    /// trigger; note the original 45 was sized to eat the intercept's own
-    /// false fire (escalation backgrounding the target), which cannot occur
-    /// in after-mode where opens never present — revisit the number when the
-    /// modes can coexist.
+    /// trigger. The intercept's own phantom close (escalation backgrounds the
+    /// target and fires Is Closed) is NOT this number's job any more: at 5s
+    /// a late-delivered phantom outruns it, so the guard skips outright when
+    /// our own app is foreground at fire time (`ownAppOpen`), which is what
+    /// a phantom always looks like from inside this process.
     static let minSession: TimeInterval = 5
     /// A sanity bound, not a freshness promise (0078 review). `elapsed` is
     /// measured from the session's START — the only timestamp the device has —
@@ -159,7 +182,7 @@ enum CloseReflectGuard {
         case skip(Reason)
 
         enum Reason: Equatable {
-            case beforeMode, untracked, tooShort, stale, cooldown
+            case beforeMode, untracked, ownAppOpen, tooShort, stale, cooldown
         }
 
         /// For `CloseReflectDiagnostics` — what the developer row shows.
@@ -168,6 +191,7 @@ enum CloseReflectGuard {
             case .post:                 return "passed the guard"
             case .skip(.beforeMode):    return "skipped: mode off"
             case .skip(.untracked):     return "skipped: not tracked"
+            case .skip(.ownAppOpen):    return "skipped: our screen was up"
             case .skip(.tooShort):      return "skipped: session under \(Int(CloseReflectGuard.minSession))s"
             case .skip(.stale):         return "skipped: no recent session"
             case .skip(.cooldown):      return "skipped: just asked"
@@ -178,6 +202,7 @@ enum CloseReflectGuard {
     static func decide(
         afterModeOn: Bool,
         isTracked: Bool,
+        ownAppForeground: Bool,      // our UI up at fire time = the phantom close
         latestCountedReachAt: Date?, // newest non-closeIntent Reach for the target
         openSideStamp: Date?,        // RetriggerGuard's per-app stamp
         closeCooldownClear: Bool,
@@ -185,6 +210,12 @@ enum CloseReflectGuard {
     ) -> Verdict {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
+        // Our own UI being frontmost at fire time means the close is the one
+        // our app caused (the intercept covering the target) or arrived while
+        // the user is already in here; either way, no question (0078 review:
+        // at minSession 5 the phantom outruns tooShort when Shortcuts
+        // delivers late, and the question bannered on top of the intercept).
+        guard !ownAppForeground else { return .skip(.ownAppOpen) }
         // No pause check, deliberately (appendage design): pause silences the
         // intercept, and the close question is its own toggled experiment.
         // And no "our own intercept" check: the phantom close our UI causes

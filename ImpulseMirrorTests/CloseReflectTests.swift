@@ -18,17 +18,29 @@ final class CloseReflectTests: XCTestCase {
     /// anchor is seconds old, so the guard must eat the fire.
     func testTheInterceptsOwnFalseFireIsTooShort() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
+            afterModeOn: true, isTracked: true, ownAppForeground: false,
             latestCountedReachAt: now.addingTimeInterval(-3),
             openSideStamp: now.addingTimeInterval(-2),
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.tooShort))
     }
 
+    /// The intercept's phantom close, named directly (0078 review): our own
+    /// UI being frontmost at fire time IS the phantom, however late Shortcuts
+    /// delivers it — `tooShort` alone cannot cover that at a 5s threshold.
+    func testAFireWhileOurScreenIsUpIsSkipped() {
+        let verdict = CloseReflectGuard.decide(
+            afterModeOn: true, isTracked: true, ownAppForeground: true,
+            latestCountedReachAt: now.addingTimeInterval(-20 * 60),
+            openSideStamp: nil,
+            closeCooldownClear: true, now: now)
+        XCTAssertEqual(verdict, .skip(.ownAppOpen))
+    }
+
     func testARealSessionEarnsTheQuestion() {
         let anchor = now.addingTimeInterval(-20 * 60)
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
+            afterModeOn: true, isTracked: true, ownAppForeground: false,
             latestCountedReachAt: anchor, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: anchor))
@@ -41,7 +53,7 @@ final class CloseReflectTests: XCTestCase {
         let reachAt = now.addingTimeInterval(-30 * 60)
         let handOff = now.addingTimeInterval(-10 * 60)
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
+            afterModeOn: true, isTracked: true, ownAppForeground: false,
             latestCountedReachAt: reachAt, openSideStamp: handOff,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: handOff))
@@ -51,7 +63,7 @@ final class CloseReflectTests: XCTestCase {
     /// actually ended asks about a time nobody remembers as "just now".
     func testAStaleSwitcherCloseIsSkipped() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
+            afterModeOn: true, isTracked: true, ownAppForeground: false,
             latestCountedReachAt: now.addingTimeInterval(-CloseReflectGuard.staleCap - 60),
             openSideStamp: nil,
             closeCooldownClear: true, now: now)
@@ -62,7 +74,7 @@ final class CloseReflectTests: XCTestCase {
     /// (fresh install, purged history) has nothing to measure from.
     func testNoAnchorMeansNoQuestion() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
+            afterModeOn: true, isTracked: true, ownAppForeground: false,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.stale))
@@ -73,6 +85,7 @@ final class CloseReflectTests: XCTestCase {
         func decide(mode: Bool = true, tracked: Bool = true,
                     cooldownClear: Bool = true) -> CloseReflectGuard.Verdict {
             CloseReflectGuard.decide(afterModeOn: mode, isTracked: tracked,
+                                     ownAppForeground: false,
                                      latestCountedReachAt: anchor,
                                      openSideStamp: nil,
                                      closeCooldownClear: cooldownClear, now: now)
@@ -89,7 +102,7 @@ final class CloseReflectTests: XCTestCase {
     /// reports anything but `beforeMode`.
     func testBeforeModeWinsOverEverything() {
         let verdict = CloseReflectGuard.decide(
-            afterModeOn: false, isTracked: false,
+            afterModeOn: false, isTracked: false, ownAppForeground: true,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: false, now: now)
         XCTAssertEqual(verdict, .skip(.beforeMode))
@@ -138,7 +151,7 @@ final class CloseReflectTests: XCTestCase {
         try ctx.save()
 
         let (verdict, name) = ReflectAfterClosingIntent.gather(
-            targetId: target.id, now: now, ctx: ctx)
+            targetId: target.id, now: now, ctx: ctx, foreground: false)
         XCTAssertEqual(name, "Instagram")
         XCTAssertEqual(verdict, .post(anchor: openAt),
                        "the counted open anchors; the fresher manual row must not")

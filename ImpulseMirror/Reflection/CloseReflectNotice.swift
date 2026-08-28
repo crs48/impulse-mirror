@@ -75,17 +75,24 @@ enum CloseReflectNotice {
 
     /// The full-delivery ask (0078, device test): provisional's quiet
     /// delivery lands in Notification Center only — no banner, no lock
-    /// screen — which for a "how was your time" question is close to
-    /// invisible. The mode toggle turning ON is the one moment the user has
-    /// just opted into a notification-based feature, so that is when this
-    /// asks for real alert delivery (alert only: the content sets no sound,
-    /// so the question arrives as a banner, never a noise). 0054's condition
-    /// — notifications return deliberately, with the ask designed in — is
-    /// met by the ask having exactly this trigger. A decline degrades to the
-    /// provisional floor `post` already handles.
+    /// screen — which for the session question is close to invisible. The
+    /// mode toggle turning ON is the one moment the user has just opted into
+    /// a notification-based feature, so that is when this asks for real
+    /// alert delivery (alert only: the content sets no sound). 0054's
+    /// condition — notifications return deliberately, with the ask designed
+    /// in — is met by the ask having exactly this trigger.
+    ///
+    /// KNOW THE STAKES (0078 review): authorization is app-wide. Declining
+    /// this prompt sets `.denied`, which revokes the provisional delivery
+    /// the weekly review's announcements already ride — there is no
+    /// "degrade to quiet" on a decline; that is Apple's model, not ours.
+    /// Skipped entirely when already authorized, so re-toggling never
+    /// re-rolls those dice.
     static func requestAlertDelivery() async {
-        _ = try? await UNUserNotificationCenter.current()
-            .requestAuthorization(options: [.alert])
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .notDetermined || status == .provisional else { return }
+        _ = try? await center.requestAuthorization(options: [.alert])
     }
 
     /// Post the question, via `ensureQuietAuthorization` — the one designed
@@ -93,22 +100,30 @@ enum CloseReflectNotice {
     /// `ReviewAnnounce.announce`. Returns whether anything was actually
     /// posted, so the caller stamps its debounce only for a delivered
     /// question.
+    /// The question's copy, ONE source (0078 review): the preview affordance
+    /// posts through these too, so the headless tap-through always exercises
+    /// exactly what production posts. Short on purpose (device test, Ananta):
+    /// the full question lives on the tapped-through screen; a notification
+    /// carries a verb and a name. No em dashes, per the copy rule.
+    static func questionTitle(targetName: String) -> String { "Reflect on \(targetName)" }
+    static let questionBody = "What did you notice?"
+    /// The wire format `handle` parses; the third writer (the preview) must
+    /// not drift from it.
+    static func questionUserInfo(targetId: UUID, closedAt: Date) -> [String: String] {
+        [targetKey: targetId.uuidString,
+         closedAtKey: String(closedAt.timeIntervalSince1970)]
+    }
+
     @discardableResult
     static func post(targetId: UUID, targetName: String, closedAt: Date = Date(),
                      center: NotificationScheduling = SystemNotificationCenter()) async -> Bool {
         guard await center.ensureQuietAuthorization() else { return false }
-        // Short on purpose (device test, Ananta): the full question lives on
-        // the tapped-through screen; a notification carries a verb and a
-        // name. No em dashes, per the copy rule.
         await center.post(
             identifier: identifier(for: targetId),
-            title: "Reflect on \(targetName)",
-            body: "What did you notice?",
+            title: questionTitle(targetName: targetName),
+            body: questionBody,
             category: categoryId,
-            userInfo: [
-                targetKey: targetId.uuidString,
-                closedAtKey: String(closedAt.timeIntervalSince1970),
-            ])
+            userInfo: questionUserInfo(targetId: targetId, closedAt: closedAt))
         Log.interception.notice("close question posted")
         return true
     }
@@ -120,38 +135,31 @@ enum CloseReflectNotice {
     @MainActor static var pendingTap: (targetId: UUID, closedAt: Date)?
 
     @MainActor
-    static func flushPendingTap() {
+    private static func flushPendingTap() {
         guard let tap = pendingTap else { return }
         pendingTap = nil
-        CloseReflectDiagnostics.record("tap presented")
+        // Never clobber a reflection already on screen (0078 review): a
+        // banner tapped mid-reflection would replace `router.pending`, tear
+        // the live screen down, and discard typed words or a running
+        // recording. Dropping the tap is the cheaper loss.
+        guard ReflectionRouter.shared.pending == nil else {
+            CloseReflectDiagnostics.recordTap("tap skipped, a reflection was open")
+            return
+        }
+        CloseReflectDiagnostics.recordTap("tap presented")
         ReflectionRouter.shared.begin(targetId: tap.targetId, startedAt: tap.closedAt,
                                       surface: Surface.closeIntent.rawValue)
     }
 
-    /// The bounded retry behind the parked tap: present the moment UIKit
-    /// reports `.active`, polling a quarter second at a time for up to five
-    /// seconds. Polling, deliberately, over more event plumbing — activation
-    /// events proved racy in both directions on device, and twenty cheap
-    /// main-queue checks bounded to a tap the user just made is the version
-    /// with no ordering to get wrong.
+    /// The parked tap presents through `ScenePresenter` — the one owner of
+    /// the activation dance (poll to `.active`, settle beat, re-verify),
+    /// shared with the review tap (0078 review: two presenters with
+    /// different timing was itself the bug).
     @MainActor
-    static func presentWhenActive(attempt: Int = 0) {
+    static func presentWhenActive() {
         guard pendingTap != nil else { return }
-        if UIApplication.shared.applicationState == .active {
-            // One settle beat AFTER activation before presenting: UIKit
-            // reporting `.active` and the scene being safe to present over
-            // are not quite the same instant, and presenting into the gap is
-            // the wedge this whole dance exists to avoid.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                flushPendingTap()
-            }
-        } else if attempt < 20 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                presentWhenActive(attempt: attempt + 1)
-            }
-        } else {
-            pendingTap = nil
-            CloseReflectDiagnostics.record("tap abandoned, never active")
+        ScenePresenter.whenActive {
+            flushPendingTap()
         }
     }
 
@@ -249,7 +257,7 @@ enum CloseReflectNotice {
             // `flushPendingTap` on activation as a fast path; double flushes
             // are safe (the tap is consumed once).
             pendingTap = (targetId, closedAt)
-            CloseReflectDiagnostics.record("tap received")
+            CloseReflectDiagnostics.recordTap("tap received")
             presentWhenActive()
             return true
         default:
