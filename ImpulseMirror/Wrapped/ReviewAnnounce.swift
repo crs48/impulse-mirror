@@ -177,55 +177,62 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         #endif
     }
 
-    /// Foreground delivery (0078). Without this, a notification firing while
-    /// the app's scene counts as foreground is silently discarded — not
-    /// banner, not Notification Center, nothing. The close question opts into
-    /// presenting anyway: it is posted from a background intent that cannot
-    /// know the app's scene state, and a discarded question is the invisible
-    /// failure the diagnostics row exists to prevent. The review announce
-    /// keeps the default (suppressed): it already guards `!isAppActive()` at
-    /// the post, and a banner over the app you are holding is noise (0056).
+    /// The COMPLETION-HANDLER delegate variants, deliberately (device find,
+    /// 2026-08-28): the async variants are invoked by the runtime on a
+    /// background thread, and `UNNotificationResponse` asserts main-thread
+    /// access from there — an NSException ("Call must be made on main
+    /// thread") in the middle of response handling. Because Shortcuts runs
+    /// every automation intent inside this same process, that one exception
+    /// then fails every open and close automation until the app is
+    /// force-quit. The classic variants are called on the main thread; the
+    /// completion is called immediately and our own work is fired into a
+    /// detached task so nothing in the activation handshake ever waits on us.
+    ///
+    /// Foreground delivery (0078): without `willPresent`, a notification
+    /// firing while the app's scene counts as foreground is silently
+    /// discarded — no banner, not even Notification Center. The close
+    /// question opts into presenting anyway (posted from a background intent
+    /// that cannot know the scene state); the review announce keeps the
+    /// suppressed default — it already guards `!isAppActive()` at the post,
+    /// and a banner over the app you are holding is noise (0056).
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                willPresent notification: UNNotification)
-        async -> UNNotificationPresentationOptions {
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler:
+                                    @escaping (UNNotificationPresentationOptions) -> Void) {
         #if DEBUG
         if notification.request.content.categoryIdentifier == CloseReflectNotice.categoryId {
-            return [.banner, .list]
+            completionHandler([.banner, .list])
+            return
         }
         #endif
-        return []
+        completionHandler([])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse) async {
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let userInfo = response.notification.request.content.userInfo
         #if DEBUG
         // 0078 — the close question. One delegate per center, so the session
         // question's responses arrive here and branch by category; the inline
         // reply and one-tap answers write in the background and the app never
         // foregrounds for them.
-        //
-        // Handled WITHOUT awaiting (device find, 2026-08-28): this response
-        // callback is part of the app's launch/activation handshake when a
-        // tap cold-starts or foregrounds the app, and holding it open while
-        // our work runs on the main actor is a deadlock ingredient. A wedged
-        // process here is not one broken tap — Shortcuts runs every automation
-        // intent inside this same process, so one wedge fails every open and
-        // close automation until the app is force-quit. Fire and return.
         if response.notification.request.content.categoryIdentifier
             == CloseReflectNotice.categoryId {
             let text = (response as? UNTextInputNotificationResponse)?.userText
             let action = response.actionIdentifier
-            let userInfo = response.notification.request.content.userInfo
             Task { @MainActor in
                 CloseReflectNotice.handle(actionIdentifier: action,
                                           userText: text, userInfo: userInfo)
             }
+            completionHandler()
             return
         }
         #endif
-        await MainActor.run {
-            Self.route(response.notification.request.content.userInfo)
+        Task { @MainActor in
+            Self.route(userInfo)
         }
+        completionHandler()
     }
 
     /// Factored out of the delegate plumbing so the routing rule — *that* week,
