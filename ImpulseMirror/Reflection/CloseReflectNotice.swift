@@ -98,10 +98,13 @@ enum CloseReflectNotice {
     static func post(targetId: UUID, targetName: String, closedAt: Date = Date(),
                      center: NotificationScheduling = SystemNotificationCenter()) async -> Bool {
         guard await center.ensureQuietAuthorization() else { return false }
+        // Short on purpose (device test, Ananta): the full question lives on
+        // the tapped-through screen; a notification carries a verb and a
+        // name. No em dashes, per the copy rule.
         await center.post(
             identifier: identifier(for: targetId),
-            title: "How do you feel about your time on \(targetName)?",
-            body: "Reply here, or tap to open your mirror.",
+            title: "Reflect on \(targetName)",
+            body: "How do you feel about that time?",
             category: categoryId,
             userInfo: [
                 targetKey: targetId.uuidString,

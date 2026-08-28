@@ -192,9 +192,23 @@ struct MirrorView: View {
 
     /// The user's own diary lines for this app, newest first. The reflection lives on
     /// the reach itself now (0045), so this is just the reaches that carry words.
+    /// Close reflections are NOT here (0078): a session note answers a different
+    /// question than "why you reach", so it gets its own section below.
     private var recentWords: [Reach] {
         Array(allReaches
-            .filter { !($0.reflection ?? "").isEmpty }
+            .filter { !($0.reflection ?? "").isEmpty
+                      && $0.surface != Surface.closeIntent.rawValue }
+            .sorted { $0.at > $1.at }
+            .prefix(3))
+    }
+
+    /// The close-question answers (0078), newest first — what the time felt
+    /// like, said after leaving. Separate from `recentWords` on the owner's
+    /// call: reach reasons and session notes read wrong interleaved.
+    private var recentCloseWords: [Reach] {
+        Array(allReaches
+            .filter { !($0.reflection ?? "").isEmpty
+                      && $0.surface == Surface.closeIntent.rawValue }
             .sorted { $0.at > $1.at }
             .prefix(3))
     }
@@ -468,6 +482,34 @@ struct MirrorView: View {
                     .padding(.top, 12)
                 }
 
+                // 0078 — the close question's answers, in their own section,
+                // gone entirely when there are none (the same 0067 rule as
+                // the reach words above). Separated on the owner's call:
+                // "why you reach" and "how the time felt" are different
+                // registers and read wrong interleaved.
+                if !recentCloseWords.isEmpty {
+                    SectionLabel("How your time on \(target.displayName) felt", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
+                    Card {
+                        ForEach(recentCloseWords, id: \.id) { reach in
+                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                                    .font(.amBody)
+                                    .foregroundStyle(Tokens.textPrimary)
+                                    .lineLimit(3)
+                                Text(reach.at.formatted(.relative(presentation: .named)))
+                                    .font(.amCaption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Tokens.Space.m)
+                            .padding(.vertical, 12)
+                            if reach.id != recentCloseWords.last?.id { CardDivider() }
+                        }
+                    }
+                    .padding(.top, 12)
+                }
+
                 // Unconditional (0067, Ananta): an empty mirror is exactly where
                 // writing matters most, so this is the one thing that never
                 // depends on there already being words. The design system's ink
@@ -482,7 +524,8 @@ struct MirrorView: View {
                     ReflectionRouter.shared.begin(targetId: target.id,
                                                   surface: Surface.manual.rawValue)
                 }
-                .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
+                .padding(.top, recentWords.isEmpty && recentCloseWords.isEmpty
+                         ? Tokens.Space.xl : Tokens.Space.m)
 
                 // 0076 — the way out, at the end of the report rather than in
                 // the toolbar: removing a mirror should cost a scroll past

@@ -711,9 +711,12 @@ struct QuickReflectionView: View {
                 // reached-count confirmation with the mirror option.
                 PrimaryAction("Save Reflection") { save() }
             } else if reflectionMode == .afterClosing {
-                // The session question's skip: dismiss, nothing written, and
-                // never back into the app they just left (0078).
-                SecondaryAction("Skip", height: Tokens.primaryHeight) { skipClose() }
+                // No Skip here (0078, Ananta): the session screen is only
+                // reached by choosing to tap the question, so there is
+                // nothing to opt out of — the header's ✕ is the way back.
+                // The slot keeps its height so the footer's geometry matches
+                // the intercept's.
+                warmingSlot
             } else {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps
@@ -894,16 +897,6 @@ struct QuickReflectionView: View {
     private func skipAndOpen() {
         discardLiveRecording()
         openTarget()
-    }
-
-    /// The after-closing skip (0078): dismiss, nothing written beyond the
-    /// wordless row `logInterception` already left (the same residue a skipped
-    /// intercept leaves — invisible to every count and every journal). No
-    /// `openTarget`, no cooldown stamp: the session is over, and this screen
-    /// must never be a way back into the app it is asking about.
-    private func skipClose() {
-        discardLiveRecording()
-        finish()
     }
 
     /// Commit the reflection (with words or without) and show the confirmation —
