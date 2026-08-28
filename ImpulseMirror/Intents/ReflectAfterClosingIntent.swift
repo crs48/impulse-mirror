@@ -49,6 +49,11 @@ struct ReflectAfterClosingIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
+        // Before-mode is the default state, so it must also be the cheap one
+        // (0078 review): one UserDefaults bool, decided before any actor hop
+        // or store fetch. The same input still reaches `decide` in `gather`
+        // so the pure guard's contract stays whole for the tests.
+        guard ReflectionTiming.afterClosingEnabled else { return .result() }
         // No app configured → nothing to ask about. Unlike the open intent
         // there is no incomplete-setup screen here: this action never
         // foregrounds, and a misconfigured close automation failing silently
@@ -56,45 +61,65 @@ struct ReflectAfterClosingIntent: AppIntent {
         guard let target else { return .result() }
         let targetId = target.id
 
-        let verdict = await MainActor.run { Self.gather(targetId: targetId) }
+        // One hop: the verdict and the display name resolve against the same
+        // read of the store, so the posted question cannot name a target the
+        // verdict did not see.
+        let (verdict, name) = await MainActor.run { Self.gather(targetId: targetId) }
         guard case .post = verdict else { return .result() }
 
-        CloseRetriggerGuard.stamp(targetId)
-        let name = await MainActor.run {
-            TargetStore.shared.target(id: targetId)?.displayName ?? ""
-        }
         #if os(iOS)
-        await CloseReflectNotice.post(targetId: targetId, targetName: name)
+        // Stamp only when something was actually delivered: a denied or
+        // refused authorization must not burn the debounce window for a close
+        // that could succeed moments later.
+        if await CloseReflectNotice.post(targetId: targetId, targetName: name) {
+            CloseRetriggerGuard.stamp(targetId)
+        }
         #endif
         return .result()
     }
 
     /// Everything `CloseReflectGuard.decide` needs, read in one hop on the
     /// main actor (the store, the pauses, and the stamps all live there or
-    /// in UserDefaults).
+    /// in UserDefaults), plus the display name the notification will carry.
+    ///
+    /// Internal, with a nil-defaulted injectable context, so
+    /// `CloseReflectTests` can pin the anchor predicate against an in-memory
+    /// store (the nil default rather than `= AppDatabase.shared.context` for
+    /// the actor-isolation reason `CloseReflectNotice.handle` documents).
     @MainActor
-    private static func gather(targetId: UUID, now: Date = Date()) -> CloseReflectGuard.Verdict {
-        let isTracked = TargetStore.shared.target(id: targetId)?.isTracked ?? false
+    static func gather(targetId: UUID, now: Date = Date(),
+                       ctx: ModelContext? = nil) -> (CloseReflectGuard.Verdict, String) {
+        let ctx = ctx ?? AppDatabase.shared.context
+        var t = FetchDescriptor<Target>(predicate: #Predicate { $0.id == targetId })
+        t.fetchLimit = 1
+        let target = (try? ctx.fetch(t))?.first
         let paused = InterceptionPause.isPaused(now: now)
             || TargetPause.isPaused(targetId, now: now)
 
-        // The newest COUNTED reach for this target — a prior closeIntent row
-        // is somebody's words about an older session, never an anchor.
-        let close = Surface.closeIntent.rawValue
+        // The newest COUNTED reach for this target — `manual` journaling and
+        // the DEBUG fixture surfaces are excluded exactly as the counting
+        // boundary excludes them, or a mirror-toolbar journal entry written
+        // hours after the session would anchor (and un-stale) a question
+        // about a session that never happened. A prior closeIntent row is
+        // somebody's words about an older session, never an anchor.
+        let excluded = MirrorStats.uncounted
+            .union([Surface.preview.rawValue, Surface.demoSeed.rawValue])
         var d = FetchDescriptor<Reach>(
-            predicate: #Predicate { $0.target?.id == targetId && $0.surface != close },
+            predicate: #Predicate { $0.target?.id == targetId && !excluded.contains($0.surface) },
             sortBy: [SortDescriptor(\.at, order: .reverse)])
         d.fetchLimit = 1
-        let latest = (try? AppDatabase.shared.context.fetch(d))?.first?.at
+        d.propertiesToFetch = [\.at]
+        let latest = (try? ctx.fetch(d))?.first?.at
 
-        return CloseReflectGuard.decide(
+        let verdict = CloseReflectGuard.decide(
             afterModeOn: ReflectionTiming.afterClosingEnabled,
-            isTracked: isTracked,
+            isTracked: target?.isTracked ?? false,
             isPaused: paused,
             latestCountedReachAt: latest,
             openSideStamp: RetriggerGuard.lastStamp(targetId),
             closeCooldownClear: CloseRetriggerGuard.shouldAsk(targetId, now: now),
             now: now)
+        return (verdict, target?.displayName ?? "")
     }
 }
 #endif

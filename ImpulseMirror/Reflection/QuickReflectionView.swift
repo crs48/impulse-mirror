@@ -330,6 +330,16 @@ struct QuickReflectionView: View {
     // MARK: Post-save confirmation (replaces the prompt + editor once saved)
 
     private var reachHeadline: String {
+        // The session question's confirmation never counts (0078 review): the
+        // close row itself is uncounted, and a session that straddles
+        // midnight would read "0 times today" on the very screen confirming
+        // the reflection. Say what happened instead — and only what happened:
+        // an empty save reaches this screen too, and it saved nothing.
+        if reflectionMode == .afterClosing {
+            return loggedReach?.reflection == nil
+                ? "All done."
+                : "Saved to your \(target.displayName) journal."
+        }
         let n = reachCountToday
         return "You've reached for \(target.displayName) \(n) time\(n == 1 ? "" : "s") today."
     }

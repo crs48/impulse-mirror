@@ -37,9 +37,11 @@ import Foundation
 /// shown and recorded nothing. It is not a fourth case because every case here
 /// is about a target the user still tracks — `.silent(_)` exists to keep
 /// counting while the screen stays quiet, and a removed app must not be counted
-/// at all. It is not folded into `decide` because this gate is deliberately pure
-/// over UserDefaults and synchronous on all three seams' actors, and the tracked
-/// flag lives in the store. See `ReflectBeforeOpeningIntent.perform()`,
+/// at all. It is not folded into `decide` because this gate is synchronous on
+/// all three seams' actors and otherwise reads only UserDefaults, and the
+/// tracked flag lives in the store. (0078 added the gate's one deliberate
+/// impurity — the latch-guarded stale-question clear at the top of `decide`;
+/// it writes nothing the decision reads.) See `ReflectBeforeOpeningIntent.perform()`,
 /// `DeepLinkRouter.handle`, and `MacActivationObserver` (which has always
 /// matched through `TargetStore.tracked(bundleId:)` and so never had the hole).
 enum InterceptionGate {
@@ -57,7 +59,9 @@ enum InterceptionGate {
         /// side of the session, so the open is silent — but still a reach, and
         /// unlike `paused` it ARMS the cooldown window (`SilentOpen`), so a
         /// burst of re-opens stays one reach the way an intercepted one does.
-        /// The reach row it mints is the close side's session anchor.
+        /// The reach row it mints is the close side's session anchor. Reached
+        /// only when nothing is paused: pause outranks the mode, keeping
+        /// 0054's paused counting semantics intact.
         case afterMode
     }
 
@@ -71,15 +75,22 @@ enum InterceptionGate {
     /// One deliberate impurity (0078): an open fire, whatever its outcome,
     /// supersedes any pending "how was your time" question for this app — the
     /// user is back in, and last session's homework is stale. It lives here so
-    /// every seam clears consistently; it is fire-and-forget and reads nothing.
+    /// every seam clears consistently; it is fire-and-forget, reads nothing,
+    /// and is latch-guarded so the common case (no question outstanding)
+    /// never touches the notification center on this hot path.
+    ///
+    /// After-mode sits AFTER the pause checks (0078 review): pause's counting
+    /// semantics (every paused open records its own reach, no window armed)
+    /// must survive the mode, and the close side skips paused fires anyway —
+    /// an `.afterMode` win under pause would collapse bursts for nothing.
     static func decide(targetId: UUID) -> Decision {
         #if DEBUG && os(iOS)
-        CloseReflectNotice.clearPending(targetId: targetId)
+        CloseReflectNotice.clearPendingIfAny(targetId: targetId)
         #endif
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
-        if ReflectionTiming.afterClosingEnabled { return .silent(.afterMode) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
+        if ReflectionTiming.afterClosingEnabled { return .silent(.afterMode) }
         return .present
     }
 }

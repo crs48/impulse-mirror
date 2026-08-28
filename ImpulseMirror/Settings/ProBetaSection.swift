@@ -115,7 +115,12 @@ struct ProBetaDeveloperSection: View {
                 // 0078 — the prototype mode button: move the reflection to the
                 // far side of the session. Opens slide through silently; a
                 // quiet notification asks after the app closes. Needs the
-                // second automation, which the caption teaches.
+                // second automation, which the caption teaches. iOS only: the
+                // Mac has no Is Closed automation and no close side at all, so
+                // the toggle there would silence interception and deliver
+                // nothing (`ReflectionTiming.afterClosingEnabled` is likewise
+                // hard-false off iOS).
+                #if os(iOS)
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Reflect after closing (prototype)", isOn: Binding(
                         get: { timing.afterClosing },
@@ -126,6 +131,7 @@ struct ProBetaDeveloperSection: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                #endif
                 #endif
                 #if os(iOS)
                 // 0072 — replay first-run onboarding on demand. The gate is

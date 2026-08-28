@@ -97,8 +97,9 @@ final class CloseReflectTests: XCTestCase {
     // MARK: - The gate's after-mode branch
 
     /// After-mode silences the open intercept — but the cooldown still wins
-    /// first, so a burst inside a window stays one reach, and pause stays
-    /// reachable when the mode is off.
+    /// first (a burst inside a window stays one reach), and pause outranks
+    /// the mode (0078 review): a paused open must keep 0054's semantics —
+    /// its own reach, no window armed — not collapse into `.afterMode`.
     @MainActor
     func testTheGateGoesSilentInAfterMode() {
         UserDefaults.standard.set(true, forKey: ReflectionTiming.storageKey)
@@ -108,10 +109,51 @@ final class CloseReflectTests: XCTestCase {
         let id = UUID()
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.afterMode))
 
+        TargetPause.pause(id, until: Date().addingTimeInterval(600))
+        addTeardownBlock { TargetPause.forget(id) }
+        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.paused),
+                       "pause outranks the mode, keeping paused counting semantics")
+        TargetPause.forget(id)
+
         RetriggerGuard.stamp(id)
         addTeardownBlock { RetriggerGuard.forget(id) }
         XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown),
                        "the cooldown echo wins over the mode")
+    }
+
+    /// The close cooldown is a double-fire debounce, not a question spacer:
+    /// at or above `minSession` it opens a dead zone where a reopen and a
+    /// legitimate close inside the window lose BOTH questions (the open
+    /// cleared the old one, the cooldown swallows the new one).
+    func testTheCloseCooldownStaysBelowMinSession() {
+        XCTAssertLessThan(CloseRetriggerGuard.window, CloseReflectGuard.minSession)
+    }
+
+    /// The anchor predicate mirrors the counting boundary (0078 review): a
+    /// `manual` journal entry written from the mirror minutes ago must not
+    /// anchor (or un-stale) a question about a session that ended hours
+    /// earlier — the counted open reach is the anchor.
+    @MainActor
+    func testTheAnchorIgnoresJournalingRows() throws {
+        UserDefaults.standard.set(true, forKey: ReflectionTiming.storageKey)
+        addTeardownBlock {
+            UserDefaults.standard.removeObject(forKey: ReflectionTiming.storageKey)
+        }
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        let openAt = now.addingTimeInterval(-2 * 3600)
+        ctx.insert(Reach(target: target, at: openAt,
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-60),
+                         surface: Surface.manual.rawValue, intercepted: true,
+                         reflection: "just journaling"))
+        try ctx.save()
+
+        let (verdict, name) = ReflectAfterClosingIntent.gather(
+            targetId: target.id, now: now, ctx: ctx)
+        XCTAssertEqual(name, "Instagram")
+        XCTAssertEqual(verdict, .post(anchor: openAt),
+                       "the counted open anchors; the fresher manual row must not")
     }
 
     // MARK: - The quick answers

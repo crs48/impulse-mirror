@@ -39,15 +39,23 @@ final class ReflectionTiming {
         afterClosing = Self.afterClosingEnabled
     }
 
-    /// The truth the intents and the gate read. Hard-false in Release: the
-    /// whole close side is a DEBUG prototype, and a Release build must behave
-    /// exactly as shipped even if the UserDefaults key somehow holds true.
-    /// The `-reflectAfterClosing` launch argument forces the mode on for
-    /// previews and the test host without touching the persisted latch.
+    /// The launch-argument override, read once — the argument list cannot
+    /// change for the life of the process, and this is read on the intercept
+    /// hot path.
+    private nonisolated static let launchForced =
+        ProcessInfo.processInfo.arguments.contains("-reflectAfterClosing")
+
+    /// The truth the intents and the gate read. Hard-false in Release AND on
+    /// the Mac: the close side has no macOS delivery (no Is Closed automation,
+    /// and `CloseReflectNotice` is iOS-only), so an after-mode Mac would
+    /// silence every activation intercept with nothing on the far side of the
+    /// session. A Release build must likewise behave exactly as shipped even
+    /// if the UserDefaults key somehow holds true. The `-reflectAfterClosing`
+    /// launch argument forces the mode on for previews and the test host
+    /// without touching the persisted latch.
     nonisolated static var afterClosingEnabled: Bool {
-        #if DEBUG
-        return UserDefaults.standard.bool(forKey: storageKey)
-            || ProcessInfo.processInfo.arguments.contains("-reflectAfterClosing")
+        #if DEBUG && os(iOS)
+        return UserDefaults.standard.bool(forKey: storageKey) || launchForced
         #else
         return false
         #endif
@@ -61,10 +69,13 @@ final class ReflectionTiming {
 /// (0044's resolution window), and crossing the two would let a close swallow
 /// an open's echo handling or vice versa.
 enum CloseRetriggerGuard {
-    /// Longer than the open side's 20s: this gates a *question*, not a loop
-    /// breaker, and bouncing out of an app twice in a minute is one session's
-    /// worth of asking.
-    static let window: TimeInterval = 60
+    /// A debounce against the trigger double-firing for one close, nothing
+    /// more — `minSession` is what spaces real questions out. It MUST stay
+    /// below `CloseReflectGuard.minSession` (pinned by `CloseReflectTests`):
+    /// at 60s it opened a dead zone where a reopen-and-legitimate-close inside
+    /// the window cleared the old question (the open supersedes it) and then
+    /// swallowed the new one as `.cooldown` — two sessions, zero questions.
+    static let window: TimeInterval = 30
 
     private static let stamps = StampWindow(namespace: "closeReflectCooldown", window: window)
 
@@ -94,10 +105,15 @@ enum CloseReflectGuard {
     /// fires Is Closed seconds into every intercepted session. This must
     /// comfortably exceed that dance, measured from the anchor.
     static let minSession: TimeInterval = 45
-    /// A close fire can arrive hours after the session actually ended (the
-    /// app switcher's late swipe-up). Past this, the question would be about
-    /// a time the user no longer remembers as "just now".
-    static let staleCap: TimeInterval = 6 * 3600
+    /// A sanity bound, not a freshness promise (0078 review). `elapsed` is
+    /// measured from the session's START — the only timestamp the device has —
+    /// so it cannot distinguish a six-hour session closed just now from a
+    /// ten-minute one swiped out of the switcher six hours later. A tight cap
+    /// therefore skipped exactly the marathon sessions most worth asking
+    /// about. At a day, it only eats the absurd case (a multi-day switcher
+    /// swipe), and a merely hours-late question costs little: it sits quietly
+    /// in Notification Center and the next real session supersedes it.
+    static let staleCap: TimeInterval = 24 * 3600
 
     enum Verdict: Equatable {
         case post(anchor: Date)

@@ -17,13 +17,11 @@ protocol NotificationScheduling: Sendable {
     func requestProvisional() async -> Bool
     func post(identifier: String, title: String, body: String, userInfo: [String: String]) async
     /// 0078 — a categoried post (the close question carries reply and answer
-    /// actions) and delivered-notification removal (stale-question hygiene).
-    /// Defaulted below so `ReviewAnnounce`'s call sites and the existing test
-    /// doubles stay untouched; a double that asserts on categories implements
-    /// these itself.
+    /// actions). Defaulted below so `ReviewAnnounce`'s call sites and the
+    /// existing test doubles stay untouched; a double that asserts on
+    /// categories implements this itself.
     func post(identifier: String, title: String, body: String,
               category: String, userInfo: [String: String]) async
-    func removeDelivered(identifier: String) async
 }
 
 extension NotificationScheduling {
@@ -34,7 +32,21 @@ extension NotificationScheduling {
         await post(identifier: identifier, title: title, body: body, userInfo: userInfo)
     }
 
-    func removeDelivered(identifier: String) async {}
+    /// The ONE designed permission story (0054's condition for notifications
+    /// returning): provisional, asked lazily at the first moment there is
+    /// something worth delivering, never a prompt. Both posters — the weekly
+    /// review's announce and the close question (0078) — go through this, so
+    /// a change to the quiet-authorization rules changes them together.
+    func ensureQuietAuthorization() async -> Bool {
+        switch await authorizationStatus() {
+        case .notDetermined:
+            return await requestProvisional()
+        case .denied:
+            return false                        // asked and answered
+        default:
+            return true
+        }
+    }
 }
 
 /// The real one.
@@ -72,13 +84,6 @@ struct SystemNotificationCenter: NotificationScheduling {
         }
     }
 
-    func removeDelivered(identifier: String) async {
-        let center = UNUserNotificationCenter.current()
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])
-        // trigger-nil requests deliver immediately, but a repost racing a
-        // removal could leave one pending; sweep both.
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
-    }
 }
 
 /// "Your week is ready", posted from the generation that produced it (0056).
@@ -139,17 +144,7 @@ enum ReviewAnnounce {
         // there, and a banner over the screen you are holding is noise.
         guard !isAppActive() else { return }
 
-        switch await center.authorizationStatus() {
-        case .notDetermined:
-            // Lazily, at the first moment there is something worth announcing —
-            // never at launch, where the ask would arrive before the feature has
-            // shown its worth.
-            guard await center.requestProvisional() else { return }
-        case .denied:
-            return                                  // asked and answered
-        default:
-            break
-        }
+        guard await center.ensureQuietAuthorization() else { return }
 
         await center.post(
             // Idempotent per week: a second announce for the same week replaces

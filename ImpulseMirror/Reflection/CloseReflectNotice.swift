@@ -18,8 +18,11 @@ enum CloseQuickAnswers {
                      clause: "That time on \(GuidedScript.appToken) was time well spent."),
         GuidedOption(label: "Not great",
                      clause: "I don't feel good about that time on \(GuidedScript.appToken)."),
+        // The same thought as the guided script's "No" answer, so it IS that
+        // clause: one string, one journal sentence, no drift between the
+        // button and the chip.
         GuidedOption(label: "Stayed too long",
-                     clause: "I stayed on \(GuidedScript.appToken) longer than I meant to."),
+                     clause: GuidedScript.afterClosing[0].options[1].clause),
     ]
 }
 
@@ -70,19 +73,24 @@ enum CloseReflectNotice {
         ])
     }
 
-    /// Post the question. The same authorization dance as
-    /// `ReviewAnnounce.announce`: provisional, asked lazily at the first
-    /// moment there is something worth delivering, never a prompt.
+    /// A cheap "a question may be outstanding for this target" latch, so the
+    /// intercept hot path (`InterceptionGate.decide`) can skip the
+    /// notification-center XPC calls in the common case where nothing was
+    /// ever posted. UserDefaults rather than process state because the close
+    /// intent and the app can run as different processes.
+    private static func pendingKey(for targetId: UUID) -> String {
+        "closeReflect.pending.\(targetId.uuidString)"
+    }
+
+    /// Post the question, via `ensureQuietAuthorization` — the one designed
+    /// permission story (`NotificationScheduling`), shared with
+    /// `ReviewAnnounce.announce`. Returns whether anything was actually
+    /// posted, so the caller stamps its debounce only for a delivered
+    /// question.
+    @discardableResult
     static func post(targetId: UUID, targetName: String, closedAt: Date = Date(),
-                     center: NotificationScheduling = SystemNotificationCenter()) async {
-        switch await center.authorizationStatus() {
-        case .notDetermined:
-            guard await center.requestProvisional() else { return }
-        case .denied:
-            return                              // asked and answered
-        default:
-            break
-        }
+                     center: NotificationScheduling = SystemNotificationCenter()) async -> Bool {
+        guard await center.ensureQuietAuthorization() else { return false }
         await center.post(
             identifier: identifier(for: targetId),
             title: "How do you feel about your time on \(targetName)?",
@@ -92,18 +100,29 @@ enum CloseReflectNotice {
                 targetKey: targetId.uuidString,
                 closedAtKey: String(closedAt.timeIntervalSince1970),
             ])
+        UserDefaults.standard.set(true, forKey: pendingKey(for: targetId))
         Log.interception.notice("close question posted")
+        return true
     }
 
     /// Stale-question hygiene (0078): a new session supersedes the pending
-    /// question about the last one. Called from `InterceptionGate.decide`, so
-    /// every open seam clears consistently; also from `Target.pruneResidue`
-    /// on untrack. Fire-and-forget by design.
+    /// question about the last one. The latch-guarded form for the intercept
+    /// hot path — when nothing was ever posted for this target, it costs one
+    /// cached UserDefaults read and no XPC.
+    static func clearPendingIfAny(targetId: UUID) {
+        guard UserDefaults.standard.bool(forKey: pendingKey(for: targetId)) else { return }
+        clearPending(targetId: targetId)
+    }
+
+    /// The unconditional clear, for `Target.pruneResidue` on untrack — and
+    /// the single home of the delivered+pending sweep (a repost racing a
+    /// removal could leave one pending, so both are swept).
     static func clearPending(targetId: UUID) {
         let id = identifier(for: targetId)
         let center = UNUserNotificationCenter.current()
         center.removeDeliveredNotifications(withIdentifiers: [id])
         center.removePendingNotificationRequests(withIdentifiers: [id])
+        UserDefaults.standard.removeObject(forKey: pendingKey(for: targetId))
     }
 
     /// Act on a response to the question. Factored off the delegate plumbing
@@ -134,22 +153,23 @@ enum CloseReflectNotice {
         case replyActionId:
             let words = (userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return true }   // an empty reply saves nothing
-            return save(words, method: .typed, targetId: targetId, at: closedAt, ctx: ctx)
+            save(words, method: .typed, targetId: targetId, at: closedAt, ctx: ctx)
+            return true
         case let id where id.hasPrefix(answerActionPrefix):
             guard let index = Int(id.dropFirst(answerActionPrefix.count)),
                   CloseQuickAnswers.all.indices.contains(index),
                   let clause = CloseQuickAnswers.all[index].clause else { return true }
             // The clause still carries the app token; `save` substitutes once
             // it has resolved the target's name.
-            return save(clause, method: .buttons, targetId: targetId, at: closedAt, ctx: ctx)
+            save(clause, method: .buttons, targetId: targetId, at: closedAt, ctx: ctx)
+            return true
         case UNNotificationDefaultActionIdentifier:
             // The body tap: the app is foregrounding because the user chose
             // it, so nobody needs delivering anywhere afterward. `closedAt`
             // as `startedAt` keeps the tapped-through row timestamped to the
             // session end, exactly like an inline reply.
             ReflectionRouter.shared.begin(targetId: targetId, startedAt: closedAt,
-                                          surface: Surface.closeIntent.rawValue,
-                                          mode: .afterClosing)
+                                          surface: Surface.closeIntent.rawValue)
             return true
         default:
             return true                                 // dismissed; nothing to do
@@ -159,14 +179,16 @@ enum CloseReflectNotice {
     /// The background write — a sibling of `QuickReflectionView`'s
     /// `logInterception` + `saveContent`, for the two paths that never stand
     /// the view up. One row, words included, `intercepted: true` (the
-    /// notification WAS the reflection surface).
+    /// notification WAS the reflection surface). A removed target drops the
+    /// write silently — the response was still "ours", which is `handle`'s
+    /// only contract.
     @MainActor
     private static func save(_ words: String, method: InputMethod,
-                             targetId: UUID, at: Date, ctx: ModelContext) -> Bool {
+                             targetId: UUID, at: Date, ctx: ModelContext) {
         var d = FetchDescriptor<Target>(predicate: #Predicate { $0.id == targetId })
         d.fetchLimit = 1
         guard let target = (try? ctx.fetch(d))?.first,
-              target.isTracked else { return true }     // removed since the post: drop it
+              target.isTracked else { return }          // removed since the post: drop it
         let reach = Reach(target: target, at: at,
                           surface: Surface.closeIntent.rawValue,
                           intercepted: true,
@@ -176,7 +198,6 @@ enum CloseReflectNotice {
         ctx.insert(reach)
         try? ctx.save()
         Log.interception.notice("close reflection saved, \(method.rawValue, privacy: .public)")
-        return true
     }
 }
 #endif

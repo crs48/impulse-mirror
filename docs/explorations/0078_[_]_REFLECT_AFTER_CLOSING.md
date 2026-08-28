@@ -390,7 +390,10 @@ notification maximizes consent.** A debrief gates nothing, so consent wins.
 ### E. Where the mode gate silences the open intercept
 
 **Inside `InterceptionGate.decide` as a new silent reason (recommended)** —
-order: cooldown → after-mode → paused. `SilentReason.afterMode` records via
+order: cooldown → paused → after-mode (amended in review: pause outranks the
+mode, or paused bursts would collapse to one reach against 0054's documented
+pause semantics while the close side skips paused fires anyway).
+`SilentReason.afterMode` records via
 `SilentOpen` with `intercepted: false` (no surface appeared — true to the
 field's name) **and arms the cooldown window**, so bursts still collapse to
 one reach in after-mode, unlike the paused branch which deliberately records
@@ -518,9 +521,12 @@ waiting quietly, which is the correct outcome, not a race).
 
 ### The screen in after-closing mode (the tap-through)
 
-`ReflectionMode` (`.beforeOpening` default / `.afterClosing`) threads through
-`ReflectionRouter.begin` → `PendingReflection` → `ReflectionContainer` →
-`QuickReflectionView` and branches four members, nothing else:
+`ReflectionMode` is **derived, never passed** (amended in review):
+`PendingReflection.mode` computes `.afterClosing` from
+`surface == closeIntent`, so the incoherent combination — a close reflection
+wearing the intercept's "Skip & Open" face — is unrepresentable. It flows
+`PendingReflection` → `ReflectionContainer` → `QuickReflectionView` and
+branches four members, nothing else:
 
 | Member | `.beforeOpening` (today) | `.afterClosing` |
 |---|---|---|
@@ -852,7 +858,7 @@ The intent and guard (all `#if DEBUG`):
       as the open intent
 - [x] `SilentReason.afterMode` in
       [`InterceptionGate.swift`](../../ImpulseMirror/Core/InterceptionGate.swift)
-      (order: cooldown → after-mode → paused; records via `SilentOpen`, arms
+      (order: cooldown → paused → after-mode; records via `SilentOpen`, arms
       the cooldown window) + gate tests
 
 The mode button:

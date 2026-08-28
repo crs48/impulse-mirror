@@ -12,15 +12,12 @@ final class ReflectionRouter {
 
     var pending: PendingReflection?
 
-    /// Per-app: the action knew its app. `mode` picks which face the screen
-    /// wears (0078): `.beforeOpening` is the intercept, `.afterClosing` the
-    /// session question a close notification tapped through to — same screen,
-    /// different prompt, script, and exits.
+    /// Per-app: the action knew its app. Which face the screen wears — the
+    /// intercept or the session question (0078) — is derived from `surface`,
+    /// never passed separately: see `PendingReflection.mode`.
     func begin(targetId: UUID, startedAt: Date = Date(),
-               surface: String = Surface.appIntent.rawValue,
-               mode: ReflectionMode = .beforeOpening) {
-        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt,
-                                    surface: surface, mode: mode)
+               surface: String = Surface.appIntent.rawValue) {
+        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
@@ -63,5 +60,12 @@ struct PendingReflection: Identifiable, Equatable {
     let kind: Kind
     let startedAt: Date
     let surface: String
-    var mode: ReflectionMode = .beforeOpening
+
+    /// DERIVED from `surface`, never stored (0078 review): the two were one
+    /// fact expressed twice, and the incoherent combination — a `closeIntent`
+    /// reflection wearing the intercept's "Skip & Open" face — was the easy
+    /// mistake. Now it is unrepresentable.
+    var mode: ReflectionMode {
+        surface == Surface.closeIntent.rawValue ? .afterClosing : .beforeOpening
+    }
 }
