@@ -203,12 +203,20 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         // question's responses arrive here and branch by category; the inline
         // reply and one-tap answers write in the background and the app never
         // foregrounds for them.
+        //
+        // Handled WITHOUT awaiting (device find, 2026-08-28): this response
+        // callback is part of the app's launch/activation handshake when a
+        // tap cold-starts or foregrounds the app, and holding it open while
+        // our work runs on the main actor is a deadlock ingredient. A wedged
+        // process here is not one broken tap — Shortcuts runs every automation
+        // intent inside this same process, so one wedge fails every open and
+        // close automation until the app is force-quit. Fire and return.
         if response.notification.request.content.categoryIdentifier
             == CloseReflectNotice.categoryId {
             let text = (response as? UNTextInputNotificationResponse)?.userText
             let action = response.actionIdentifier
             let userInfo = response.notification.request.content.userInfo
-            await MainActor.run {
+            Task { @MainActor in
                 CloseReflectNotice.handle(actionIdentifier: action,
                                           userText: text, userInfo: userInfo)
             }

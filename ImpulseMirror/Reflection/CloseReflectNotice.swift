@@ -121,8 +121,36 @@ enum CloseReflectNotice {
     static func flushPendingTap() {
         guard let tap = pendingTap else { return }
         pendingTap = nil
+        CloseReflectDiagnostics.record("tap presented")
         ReflectionRouter.shared.begin(targetId: tap.targetId, startedAt: tap.closedAt,
                                       surface: Surface.closeIntent.rawValue)
+    }
+
+    /// The bounded retry behind the parked tap: present the moment UIKit
+    /// reports `.active`, polling a quarter second at a time for up to five
+    /// seconds. Polling, deliberately, over more event plumbing — activation
+    /// events proved racy in both directions on device, and twenty cheap
+    /// main-queue checks bounded to a tap the user just made is the version
+    /// with no ordering to get wrong.
+    @MainActor
+    static func presentWhenActive(attempt: Int = 0) {
+        guard pendingTap != nil else { return }
+        if UIApplication.shared.applicationState == .active {
+            // One settle beat AFTER activation before presenting: UIKit
+            // reporting `.active` and the scene being safe to present over
+            // are not quite the same instant, and presenting into the gap is
+            // the wedge this whole dance exists to avoid.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                flushPendingTap()
+            }
+        } else if attempt < 20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                presentWhenActive(attempt: attempt + 1)
+            }
+        } else {
+            pendingTap = nil
+            CloseReflectDiagnostics.record("tap abandoned, never active")
+        }
     }
 
     /// The clear, for `Target.pruneResidue` on untrack — and the single home
@@ -186,14 +214,18 @@ enum CloseReflectNotice {
             // delegate runs while the app is still activating from the tap,
             // and a `fullScreenCover` presented before the scene is active
             // wedges — the dimming layer lands, the content never mounts,
-            // and the whole screen freezes under it. A fixed delay raced the
-            // same window. So the tap is parked, and the scene-phase
-            // observer in `ImpulseMirrorApp` flushes it the moment the scene
-            // is genuinely `.active` (immediately, when it already is).
+            // and the whole screen freezes under it. So the tap is parked
+            // and presented only once UIKit reports `.active` — by a bounded
+            // retry that owns the outcome regardless of event ordering
+            // (second device find: relying on the scene-phase observer alone
+            // stranded the tap when `.active` had already been emitted before
+            // this delegate ran, which lands the user on the home screen with
+            // no reflection). The observer in `ImpulseMirrorApp` still calls
+            // `flushPendingTap` on activation as a fast path; double flushes
+            // are safe (the tap is consumed once).
             pendingTap = (targetId, closedAt)
-            if UIApplication.shared.applicationState == .active {
-                DispatchQueue.main.async { flushPendingTap() }
-            }
+            CloseReflectDiagnostics.record("tap received")
+            presentWhenActive()
             return true
         default:
             return true                                 // dismissed; nothing to do
