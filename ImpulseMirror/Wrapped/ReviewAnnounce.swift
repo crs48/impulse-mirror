@@ -16,6 +16,25 @@ protocol NotificationScheduling: Sendable {
     /// Returns whether provisional authorization was granted.
     func requestProvisional() async -> Bool
     func post(identifier: String, title: String, body: String, userInfo: [String: String]) async
+    /// 0078 — a categoried post (the close question carries reply and answer
+    /// actions) and delivered-notification removal (stale-question hygiene).
+    /// Defaulted below so `ReviewAnnounce`'s call sites and the existing test
+    /// doubles stay untouched; a double that asserts on categories implements
+    /// these itself.
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async
+    func removeDelivered(identifier: String) async
+}
+
+extension NotificationScheduling {
+    /// Legacy conformers drop the category — acceptable only because none of
+    /// them posts a categoried notification.
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async {
+        await post(identifier: identifier, title: title, body: body, userInfo: userInfo)
+    }
+
+    func removeDelivered(identifier: String) async {}
 }
 
 /// The real one.
@@ -31,10 +50,17 @@ struct SystemNotificationCenter: NotificationScheduling {
 
     func post(identifier: String, title: String, body: String,
               userInfo: [String: String]) async {
+        await post(identifier: identifier, title: title, body: body,
+                   category: "", userInfo: userInfo)
+    }
+
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.userInfo = userInfo
+        if !category.isEmpty { content.categoryIdentifier = category }
         do {
             try await UNUserNotificationCenter.current().add(
                 UNNotificationRequest(identifier: identifier, content: content,
@@ -44,6 +70,14 @@ struct SystemNotificationCenter: NotificationScheduling {
             // on disk and the home row will show it regardless.
             Log.review.error("announce failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    func removeDelivered(identifier: String) async {
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        // trigger-nil requests deliver immediately, but a repost racing a
+        // removal could leave one pending; sweep both.
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
     }
 }
 
@@ -140,10 +174,33 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
+        #if DEBUG
+        // 0078 — the close question's reply/answer actions. Registered here
+        // because categories, like the delegate, must exist before launch
+        // finishes for a response that cold-starts the app to resolve.
+        CloseReflectNotice.registerCategory()
+        #endif
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+        #if DEBUG
+        // 0078 — the close question. One delegate per center, so the session
+        // question's responses arrive here and branch by category; the inline
+        // reply and one-tap answers write in the background and the app never
+        // foregrounds for them.
+        if response.notification.request.content.categoryIdentifier
+            == CloseReflectNotice.categoryId {
+            let text = (response as? UNTextInputNotificationResponse)?.userText
+            let action = response.actionIdentifier
+            let userInfo = response.notification.request.content.userInfo
+            await MainActor.run {
+                CloseReflectNotice.handle(actionIdentifier: action,
+                                          userText: text, userInfo: userInfo)
+            }
+            return
+        }
+        #endif
         await MainActor.run {
             Self.route(response.notification.request.content.userInfo)
         }

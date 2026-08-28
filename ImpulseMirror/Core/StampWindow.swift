@@ -54,6 +54,17 @@ struct StampWindow {
     /// for a target that is going away (0054), not an un-arm of a live window.
     func forget(_ id: UUID) { store.removeObject(forKey: key(id)) }
 
+    /// When this app's window (or, with nil, the shared any-window) was last
+    /// stamped — the raw timestamp, not the in/out verdict (0078). The close
+    /// side reads the open side's per-app stamp as its session anchor: it is
+    /// a record of the last moment the user was handed into the app, which is
+    /// exactly what "how long was the session" must measure from.
+    func last(_ id: UUID?) -> Date? {
+        let stored = store.double(forKey: id.map(key) ?? anyKey)
+        guard stored > 0 else { return nil }
+        return Date(timeIntervalSince1970: stored)
+    }
+
     /// Non-nil id → that app's window; nil → the shared any-window.
     func isWithin(_ id: UUID?, now: Date = Date()) -> Bool {
         let last = store.double(forKey: id.map(key) ?? anyKey)

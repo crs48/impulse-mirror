@@ -64,6 +64,9 @@ struct ProBetaDeveloperSection: View {
     @State private var beta = ProBeta.shared
     @State private var exportItem: ProBetaExportItem?
     @State private var wroteNow = false
+    #if DEBUG
+    @State private var timing = ReflectionTiming.shared   // 0078 — the mode button
+    #endif
 
     // Read back what the "Stamp Git Branch" build phase wrote (Release too,
     // since 0075 — the production verification reads this row). A build made
@@ -109,6 +112,20 @@ struct ProBetaDeveloperSection: View {
                 // 0053 — the end-to-end pilot run: desk key → real digest →
                 // OpenRouter → the deck, with the writer name surfaced.
                 NavigationLink("Pilot Desk") { PilotDeskView() }
+                // 0078 — the prototype mode button: move the reflection to the
+                // far side of the session. Opens slide through silently; a
+                // quiet notification asks after the app closes. Needs the
+                // second automation, which the caption teaches.
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Reflect after closing (prototype)", isOn: Binding(
+                        get: { timing.afterClosing },
+                        set: { timing.afterClosing = $0 }))
+                    Text("In Shortcuts: Automation, New. When the app is closed, "
+                         + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
+                         + "and set it to the same app.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 #endif
                 #if os(iOS)
                 // 0072 — replay first-run onboarding on demand. The gate is

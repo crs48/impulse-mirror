@@ -53,6 +53,12 @@ enum InterceptionGate {
         /// for no behavioural difference. It can become an associated value if
         /// a reader ever needs to tell them apart.
         case paused
+        /// After-mode (0078, DEBUG prototype): the reflection moved to the far
+        /// side of the session, so the open is silent — but still a reach, and
+        /// unlike `paused` it ARMS the cooldown window (`SilentOpen`), so a
+        /// burst of re-opens stays one reach the way an intercepted one does.
+        /// The reach row it mints is the close side's session anchor.
+        case afterMode
     }
 
     enum Decision: Equatable {
@@ -61,8 +67,17 @@ enum InterceptionGate {
     }
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
+    ///
+    /// One deliberate impurity (0078): an open fire, whatever its outcome,
+    /// supersedes any pending "how was your time" question for this app — the
+    /// user is back in, and last session's homework is stale. It lives here so
+    /// every seam clears consistently; it is fire-and-forget and reads nothing.
     static func decide(targetId: UUID) -> Decision {
+        #if DEBUG && os(iOS)
+        CloseReflectNotice.clearPending(targetId: targetId)
+        #endif
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
+        if ReflectionTiming.afterClosingEnabled { return .silent(.afterMode) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
         return .present

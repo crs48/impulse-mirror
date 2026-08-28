@@ -801,7 +801,7 @@ Vocabulary and counting:
 - [x] Extend `MirrorStats.reaches` to exclude it; `MirrorStatsTests` case
       proving `closeIntent` rows never count
 - [x] Name it in `ReflectionsExport.triggerName` ("after closing")
-- [ ] `Surface.eventClass` ("open" / "close" / "journal"); export rows gain
+- [x] `Surface.eventClass` ("open" / "close" / "journal"); export rows gain
       `event`, `Payload.schemaVersion` 5 → 6, export test pinning the
       mapping for every case, and a doc comment noting `timestamp` means
       session end for close rows
@@ -811,7 +811,7 @@ The mode thread (the tap-through screen):
       `PendingReflection` → `ReflectionContainer` → `QuickReflectionView`
 - [x] Branch `promptBlock`, `actionSlot` (Skip, no reopen), and
       `savedConfirmation` (Done primary) on the mode
-- [ ] Verify the mic, keyboard, drawer, and `middle` no-swap invariants are
+- [x] Verify the mic, keyboard, drawer, and `middle` no-swap invariants are
       untouched in after-mode (0071's recorded breakages)
 - [x] `GuidedScript.afterClosing` in
       [`GuidedReflection.swift`](../../ImpulseMirror/Reflection/GuidedReflection.swift),
@@ -820,52 +820,52 @@ The mode thread (the tap-through screen):
       flattened-sentence golden for the new one
 
 The notification (all `#if DEBUG` for the prototype):
-- [ ] Extend `NotificationScheduling` with a category-carrying post (and
+- [x] Extend `NotificationScheduling` with a category-carrying post (and
       category registration at launch); keep `ReviewAnnounce`'s call sites
       untouched
-- [ ] `CloseReflectNotice`: title from the target, body line, identifier
+- [x] `CloseReflectNotice`: title from the target, body line, identifier
       `closeReflect.<uuid>` (replace-on-repost), `userInfo` with `targetId` +
       `closedAt`
-- [ ] `CloseQuickAnswers` (three `GuidedOption`s); run the 0071 lints over
+- [x] `CloseQuickAnswers` (three `GuidedOption`s); run the 0071 lints over
       labels and clauses in tests
-- [ ] `CloseReflectDelegate` (`UNUserNotificationCenterDelegate`), wired in
+- [x] `CloseReflectDelegate` (`UNUserNotificationCenterDelegate`), wired in
       [`ImpulseMirrorApp.swift`](../../ImpulseMirror/App/ImpulseMirrorApp.swift):
       reply → typed row, answer action → buttons row, body tap →
       `ReflectionRouter.begin(mode: .afterClosing)`; the background `save`
       writes `at` from `closedAt`
-- [ ] Stale-question hygiene: remove the delivered notification once
+- [x] Stale-question hygiene: remove the delivered notification once
       answered; the open path (beside `InterceptionGate`, so intent, deep
       link, and Mac observer all pass through it) clears the target's
       pending question; `Target.pruneResidue(for:)` clears on untrack
 
 The intent and guard (all `#if DEBUG`):
-- [ ] `CloseReflectGuard` (pure) + tests: intercept's false fire (sub-45s
+- [x] `CloseReflectGuard` (pure) + tests: intercept's false fire (sub-45s
       anchor), stale switcher close, pause, cooldown, happy path
-- [ ] `CloseRetriggerGuard` over `StampWindow` namespace
+- [x] `CloseRetriggerGuard` over `StampWindow` namespace
       `"closeReflectCooldown"`; `forget` added to `Target.pruneResidue`
-- [ ] Timestamp accessor on
+- [x] Timestamp accessor on
       [`StampWindow`](../../ImpulseMirror/Core/StampWindow.swift) (the guard
       needs the open-side stamp's *time*, not just `isWithin`)
-- [ ] `ReflectAfterClosingIntent` in `ImpulseMirror/Intents/`,
+- [x] `ReflectAfterClosingIntent` in `ImpulseMirror/Intents/`,
       background-only (`supportedModes: .background`), same
       `TargetAppEntity` parameter shape and `parameterSummary` nil-tolerance
       as the open intent
-- [ ] `SilentReason.afterMode` in
+- [x] `SilentReason.afterMode` in
       [`InterceptionGate.swift`](../../ImpulseMirror/Core/InterceptionGate.swift)
       (order: cooldown → after-mode → paused; records via `SilentOpen`, arms
       the cooldown window) + gate tests
 
 The mode button:
-- [ ] `ReflectionTiming` observable over `"reflectAfterClosing.enabled"`;
+- [x] `ReflectionTiming` observable over `"reflectAfterClosing.enabled"`;
       pin the key in `StoredValueTests`
-- [ ] Toggle row inside `ProBetaDeveloperSection`'s `#if DEBUG` block,
+- [x] Toggle row inside `ProBetaDeveloperSection`'s `#if DEBUG` block,
       captioned with the second-automation setup line
-- [ ] A `-reflectAfterClosing` launch argument for previews and the test
+- [x] A `-reflectAfterClosing` launch argument for previews and the test
       host (pattern:
       [`DebugOverride.swift`](../../ImpulseMirror/Review/DebugOverride.swift))
 
 Docs:
-- [ ] Note in `docs/explorations/0013…` that its optional Is Closed idea is
+- [x] Note in `docs/explorations/0013…` that its optional Is Closed idea is
       picked up here (do not rewrite it)
 
 ## Validation Checklist

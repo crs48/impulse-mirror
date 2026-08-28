@@ -43,7 +43,7 @@ struct ReflectionContainer: View {
     @ViewBuilder
     private func reflection(for target: Target) -> some View {
         QuickReflectionView(target: target, startedAt: startedAt, surface: surface,
-                            mode: mode) { finish() }
+                            reflectionMode: mode) { finish() }
     }
 
     private var resolvedTarget: Target? {

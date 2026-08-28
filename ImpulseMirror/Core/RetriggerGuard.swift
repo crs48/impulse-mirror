@@ -37,6 +37,11 @@ enum RetriggerGuard {
 
     static func stamp(_ id: UUID, at: Date = Date()) { stamps.stamp(id, at: at) }
 
+    /// When this app's window was last armed — read by the close side (0078)
+    /// as the session anchor: every arming of this window is a moment the user
+    /// was handed into the app (intent escalation, "Open", the ✕ put-down).
+    static func lastStamp(_ id: UUID) -> Date? { stamps.last(id) }
+
     /// Stamp only the any-window (the incomplete-setup screen, which knows no app).
     static func stampAny(at: Date = Date()) { stamps.stampAny(at: at) }
 

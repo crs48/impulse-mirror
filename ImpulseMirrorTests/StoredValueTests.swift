@@ -106,6 +106,12 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(ProBeta.storageKey, "proBeta.unlocked")
         XCTAssertEqual(ProBeta.infoPlistKey, "ProBetaCodeHash")
     }
+
+    /// The mode button's latch (0078). Rename the key and every prototype
+    /// device silently reverts to before-mode.
+    func testReflectionTimingKeyIsExactlyThis() {
+        XCTAssertEqual(ReflectionTiming.storageKey, "reflectAfterClosing.enabled")
+    }
 }
 
 /// The upgrade sweep (0055). Both of these keys record work already done, so

@@ -17,7 +17,7 @@ struct QuickReflectionView: View {
     /// four members — the prompt, the guided script, the skip action, and the
     /// saved confirmation's primary — and nothing else: the mic, keyboard,
     /// drawer, and save machinery are mode-blind.
-    var mode: ReflectionMode = .beforeOpening
+    var reflectionMode: ReflectionMode = .beforeOpening
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -314,7 +314,7 @@ struct QuickReflectionView: View {
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
-        Text(mode == .afterClosing
+        Text(reflectionMode == .afterClosing
              ? "How do you feel about your time on \(target.displayName)?"
              : "Why are you reaching for \(target.displayName)?")
             .font(.amHeadline)
@@ -353,7 +353,7 @@ struct QuickReflectionView: View {
             // reflection" did on the screen before.
             ActionStack {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                if mode == .afterClosing {
+                if reflectionMode == .afterClosing {
                     // They just left the app, on purpose. The one thing this
                     // slot must never do here is reopen it (0078).
                     PrimaryAction("Done") { finish() }
@@ -700,7 +700,7 @@ struct QuickReflectionView: View {
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
                 PrimaryAction("Save Reflection") { save() }
-            } else if mode == .afterClosing {
+            } else if reflectionMode == .afterClosing {
                 // The session question's skip: dismiss, nothing written, and
                 // never back into the app they just left (0078).
                 SecondaryAction("Skip", height: Tokens.primaryHeight) { skipClose() }
@@ -785,7 +785,7 @@ struct QuickReflectionView: View {
         fieldFocused = false
         typing = false
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-            guided = GuidedAnswers(script: mode == .afterClosing
+            guided = GuidedAnswers(script: reflectionMode == .afterClosing
                                    ? GuidedScript.afterClosing
                                    : GuidedScript.standard)
         }
@@ -1015,7 +1015,7 @@ struct QuickReflectionView: View {
     private func closeToMirror() {
         discardLiveRecording()
         saveContent()
-        if mode != .afterClosing { RetriggerGuard.stamp(target.id) }
+        if reflectionMode != .afterClosing { RetriggerGuard.stamp(target.id) }
         finish()
     }
 
