@@ -302,6 +302,15 @@ final class OnboardingFunnelTests: XCTestCase {
         XCTAssertFalse(display.repeatLine?.contains("Liked it") ?? true)
     }
 
+    /// Equal prices (2026-08-28: the first study dropped to the repeat
+    /// price) make "Future studies are $X" redundant under an $X card — the
+    /// line keeps only its no-auto-renewal job.
+    func testFirstTierWithEqualPricesKeepsOnlyTheReassurance() throws {
+        let display = try XCTUnwrap(PurchaseDisplay.make(
+            tier: .first, firstPrice: "$X.01", repeatPrice: "$X.01"))
+        XCTAssertEqual(display.repeatLine, FunnelCopy.repeatLineBare)
+    }
+
     func testRepeatTierDisplayUsesTheRepeatPrice() throws {
         let display = try XCTUnwrap(PurchaseDisplay.make(
             tier: .repeat, firstPrice: "$X.01", repeatPrice: "$Y.02"))

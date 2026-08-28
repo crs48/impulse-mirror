@@ -524,6 +524,21 @@ green and App CI green on the self-hosted runner. Open items, all human:
   (run 33006286732); the remaining unticked validation items above track
   these same human steps.
 
+### Post-close amendments
+
+- **2026-08-28 — pricing**: Chris set the first study to **$9.99**, equal to
+  the repeat price (was $14.99 from the design defaults). Both product ids
+  stay so the tiers can diverge in ASC later; the paywall hides the
+  redundant future-price clause when prices match. App Store Connect must
+  be set to $9.99 by hand — the app renders live values.
+- **2026-08-28 — sandbox desk**: `sandbox` Railway environment (own
+  Postgres, `APPLE_ENVIRONMENT=LocalTesting`) at
+  attention-mirror-sandbox.up.railway.app; DEBUG builds point at it with
+  `-deskBaseURL`. Infrastructure only, no code.
+- **2026-08-28 — the SAMPLE peek opens the sample** (device feedback): the
+  purchase step's mini report is a button presenting the full
+  SAMPLE-stickered render.
+
 ## References
 
 - The spec stack: [0078](0078_%5B_%5D_STUDY_PACKS_A_DETERMINISTIC_WEEKLY_REPORT.md) · [0079](0079_%5B_%5D_PAID_WEEK_STUDIES_REPLACING_THE_SUBSCRIPTION.md) · [0080](0080_%5B_%5D_V2_EXECUTION_PLAN_STUDIES_SURVEYS_SCROLLING_REPORT.md) · [0081](0081_%5B_%5D_WEEKLY_REPORT_DESIGN_INTEGRATION.md) · [0082](0082_%5B_%5D_ONBOARDING_DESIGN_AND_THE_STUDY_ONLY_APP.md) (all carry post-hoc status banners as of this doc)
