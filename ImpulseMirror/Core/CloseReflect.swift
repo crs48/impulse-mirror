@@ -108,7 +108,8 @@ enum CloseRetriggerGuard {
     /// at 60s it opened a dead zone where a reopen-and-legitimate-close inside
     /// the window cleared the old question (the open supersedes it) and then
     /// swallowed the new one as `.cooldown` — two sessions, zero questions.
-    static let window: TimeInterval = 30
+    /// 3 while `minSession` runs at its device-test value of 5.
+    static let window: TimeInterval = 3
 
     private static let stamps = StampWindow(namespace: "closeReflectCooldown", window: window)
 
@@ -133,11 +134,13 @@ enum CloseRetriggerGuard {
 /// (`CloseReflectTests`). The intent gathers the state and acts on the
 /// verdict; this only decides.
 enum CloseReflectGuard {
-    /// The shortest session worth asking about — and, load-bearing rather
-    /// than polite: our own intercept escalating backgrounds the target and
-    /// fires Is Closed seconds into every intercepted session. This must
-    /// comfortably exceed that dance, measured from the anchor.
-    static let minSession: TimeInterval = 45
+    /// The shortest session worth asking about. Dropped from 45 to 5 seconds
+    /// for the device-test phase (Ananta, 2026-08-28) so quick trial sessions
+    /// trigger; note the original 45 was sized to eat the intercept's own
+    /// false fire (escalation backgrounding the target), which cannot occur
+    /// in after-mode where opens never present — revisit the number when the
+    /// modes can coexist.
+    static let minSession: TimeInterval = 5
     /// A sanity bound, not a freshness promise (0078 review). `elapsed` is
     /// measured from the session's START — the only timestamp the device has —
     /// so it cannot distinguish a six-hour session closed just now from a
