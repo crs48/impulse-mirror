@@ -796,11 +796,11 @@ static func reaches(_ all: [Reach]) -> [Reach] {
 ## Implementation Checklist
 
 Vocabulary and counting:
-- [ ] Add `Surface.closeIntent` with the "session note, not a reach" doc
+- [x] Add `Surface.closeIntent` with the "session note, not a reach" doc
       comment in [`Reach.swift`](../../ImpulseMirror/Model/Reach.swift)
-- [ ] Extend `MirrorStats.reaches` to exclude it; `MirrorStatsTests` case
+- [x] Extend `MirrorStats.reaches` to exclude it; `MirrorStatsTests` case
       proving `closeIntent` rows never count
-- [ ] Name it in `ReflectionsExport.triggerName` ("after closing")
+- [x] Name it in `ReflectionsExport.triggerName` ("after closing")
 - [ ] `Surface.eventClass` ("open" / "close" / "journal"); export rows gain
       `event`, `Payload.schemaVersion` 5 → 6, export test pinning the
       mapping for every case, and a doc comment noting `timestamp` means

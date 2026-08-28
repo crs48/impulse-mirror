@@ -21,26 +21,29 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
         XCTAssertEqual(Surface.manual.rawValue, "manual")
+        XCTAssertEqual(Surface.closeIntent.rawValue, "closeIntent")
         XCTAssertEqual(Surface.preview.rawValue, "preview")
         XCTAssertEqual(Surface.demoSeed.rawValue, "demoSeed")
         XCTAssertEqual(Set(Surface.allCases.map(\.rawValue)).count,
                        Surface.allCases.count, "raw values must stay distinct")
     }
 
-    /// The counting rule, stated against the stored string rather than the
-    /// symbol, so it survives a rename of the enum case. "appIntentAllApps" is
-    /// no case of `Surface` (0064 retired the all-apps action) but stays in the
-    /// sweep as a *legacy* string: a historical row must degrade to an unknown
-    /// surface that still counts, not vanish from the mirror.
-    func testOnlyManualSurfacedReachesAreExcludedFromTheCount() {
+    /// The counting rule, stated against the stored strings rather than the
+    /// symbols, so it survives a rename of the enum cases. "appIntentAllApps"
+    /// is no case of `Surface` (0064 retired the all-apps action) but stays in
+    /// the sweep as a *legacy* string: a historical row must degrade to an
+    /// unknown surface that still counts, not vanish from the mirror.
+    func testOnlyTheNonReachSurfacesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
-                        "macAppOpen", "manual", "preview", "demoSeed"]
+                        "macAppOpen", "manual", "closeIntent", "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 
         let counted = MirrorStats.reaches(reaches).map(\.surface)
         XCTAssertFalse(counted.contains("manual"),
                        "a reflection started from the mirror is journaling, never a reach")
-        XCTAssertEqual(counted.count, surfaces.count - 1,
+        XCTAssertFalse(counted.contains("closeIntent"),
+                       "a session note answered after closing is not a reach (0078)")
+        XCTAssertEqual(counted.count, surfaces.count - 2,
                        "every other surface counts, including the demo ones")
     }
 

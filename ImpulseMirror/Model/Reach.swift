@@ -81,6 +81,12 @@ enum Surface: String, CaseIterable {
     /// journaling, not a reach for the app — never counted (0054). The
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
+    /// The "Reflect After Closing" notification (0078): a session note, not a
+    /// reach. The row exists only once the user answers the question — the
+    /// session's reach was already recorded at the open — so it carries their
+    /// words about time already spent, and it never counts
+    /// (`MirrorStats.reaches`, same category as `manual`).
+    case closeIntent
     // 0072 — `onboardingDemo` lived here until the first-run rebuild. It was
     // the old walkthrough's fake intercept, and `QuickReflectionView.isDemo`
     // short-circuited all three of that screen's writes, so no stored row ever
@@ -124,6 +130,21 @@ enum InputMethod: String, CaseIterable {
         case (false, true, false):  return .typed
         case (false, false, false): return .typed
         default:                    return .mixed
+        }
+    }
+}
+
+extension Surface {
+    /// The analysis axis (0078): was this an open-side event, a close-side
+    /// one, or self-started journaling? Lives beside the vocabulary it
+    /// classifies so the export and any future reader (a session view, the
+    /// digest) share one mapping rather than re-deriving it.
+    var eventClass: String {
+        switch self {
+        case .appIntent, .deepLink, .safariExt, .macAppOpen: return "open"
+        case .closeIntent:                                   return "close"
+        case .manual:                                        return "journal"
+        case .preview, .demoSeed:                            return "open" // never exported
         }
     }
 }
