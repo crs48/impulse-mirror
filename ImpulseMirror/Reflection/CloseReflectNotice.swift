@@ -15,14 +15,14 @@ import UserNotifications
 /// or newlines (a saved clause lands in `Reach.reflection` like any other).
 enum CloseQuickAnswers {
     static let all: [GuidedOption] = [
-        // Exit states, not time verdicts (Ananta): the question is what you
-        // are leaving with.
-        GuidedOption(label: "Uplifted",
-                     clause: "I'm leaving \(GuidedScript.appToken) uplifted."),
-        GuidedOption(label: "Wired",
-                     clause: "I'm leaving \(GuidedScript.appToken) wired."),
-        GuidedOption(label: "Anxious",
-                     clause: "I'm leaving \(GuidedScript.appToken) anxious."),
+        // Noticings, in the owner's own example vocabulary: the cheap taps
+        // must produce entries in the same voice as the prose ones.
+        GuidedOption(label: "Unconscious",
+                     clause: "I didn't need to check \(GuidedScript.appToken). That was unconscious."),
+        GuidedOption(label: "Nothing hooked",
+                     clause: "Nothing on \(GuidedScript.appToken) hooked me."),
+        GuidedOption(label: "A loop",
+                     clause: "I noticed a loop pulling me back into \(GuidedScript.appToken)."),
     ]
 }
 
@@ -103,7 +103,7 @@ enum CloseReflectNotice {
         await center.post(
             identifier: identifier(for: targetId),
             title: "Reflect on \(targetName)",
-            body: "How do you feel coming out of it?",
+            body: "What did you notice?",
             category: categoryId,
             userInfo: [
                 targetKey: targetId.uuidString,

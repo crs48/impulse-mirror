@@ -102,17 +102,19 @@ enum GuidedScript {
     /// questions and the clauses are past tense. Same copy rules, same lints,
     /// same three-beat shape as `standard`.
     static let afterClosing: [GuidedQuestion] = [
-        // Recast away from time (Ananta, device test): the probes are the
-        // deeper ones — did the app give you what you came for, was the
-        // break needed, and what state are you leaving in.
-        GuidedQuestion(prompt: "Did \(appToken) give you what you came for?", options: [
-            GuidedOption(label: "Yes", clause: "\(appToken) gave me what I came for."),
-            GuidedOption(label: "No", clause: "\(appToken) didn't give me what I came for."),
-            GuidedOption(label: "Nothing specific", clause: "I didn't come to \(appToken) looking for anything."),
+        // The noticing script (Ananta): the close question asks what you
+        // OBSERVED, not how the time rates. The chips are built from the
+        // owner's own example reflections, so a three-tap entry lands in the
+        // same voice as a prose one.
+        GuidedQuestion(prompt: "Did you need to check \(appToken)?", options: [
+            GuidedOption(label: "Yes", clause: "I needed to check \(appToken)."),
+            GuidedOption(label: "Unconscious", clause: "I didn't need to check \(appToken). That was unconscious."),
         ]),
-        GuidedQuestion(prompt: "Did you need that break?", options: [
-            GuidedOption(label: "Yes", clause: "I needed that break."),
-            GuidedOption(label: "Not really", clause: "I didn't really need that break."),
+        GuidedQuestion(prompt: "What did it do with your attention?", options: [
+            GuidedOption(label: "Hooked me", clause: "Something hooked my attention."),
+            GuidedOption(label: "Nothing hooked", clause: "I was hoping something would hook me. Nothing did."),
+            GuidedOption(label: "A loop", clause: "I noticed a loop pulling me back in."),
+            GuidedOption(label: "Nothing there", clause: "There was nothing there for me."),
         ]),
         GuidedQuestion(prompt: "How are you leaving?", options: [
             GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),
