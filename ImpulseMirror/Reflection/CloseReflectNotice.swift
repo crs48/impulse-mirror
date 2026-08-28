@@ -183,8 +183,17 @@ enum CloseReflectNotice {
             // it, so nobody needs delivering anywhere afterward. `closedAt`
             // as `startedAt` keeps the tapped-through row timestamped to the
             // session end, exactly like an inline reply.
-            ReflectionRouter.shared.begin(targetId: targetId, startedAt: closedAt,
-                                          surface: Surface.closeIntent.rawValue)
+            //
+            // DEFERRED a beat (device find, 2026-08-28): this delegate runs
+            // while the app is still activating from the tap, and a
+            // `fullScreenCover` presented in that window wedges — the dimming
+            // layer lands, the content never mounts, and the whole screen
+            // freezes under it. Presenting after the scene has settled is
+            // what the open intent gets for free from its escalation dance.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                ReflectionRouter.shared.begin(targetId: targetId, startedAt: closedAt,
+                                              surface: Surface.closeIntent.rawValue)
+            }
             return true
         default:
             return true                                 // dismissed; nothing to do

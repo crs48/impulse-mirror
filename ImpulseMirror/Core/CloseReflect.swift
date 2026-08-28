@@ -95,6 +95,37 @@ enum CloseReflectDiagnostics {
     }
 }
 
+// MARK: - The phantom-close guard
+
+/// Our own reflection UI taking the foreground backgrounds whatever app was
+/// open, and iOS fires that app's Is Closed automation for it — a phantom
+/// close, not a departure (0078). `ReflectionRouter` stamps this the moment
+/// any reflection surface presents (every present path funnels through it),
+/// and the close guard skips fires inside the window. The any-window is the
+/// read: the backgrounded app is whichever one was foreground, and the
+/// incomplete-setup screen knows no target at all.
+///
+/// This is what lets `minSession` be a product decision instead of a
+/// correctness crutch: the original 45s existed partly to outlast this exact
+/// dance.
+enum InterceptPresentGuard {
+    static let window: TimeInterval = 15
+
+    private static let stamps = StampWindow(namespace: "interceptPresented", window: window)
+
+    static func stamp(_ id: UUID, at: Date = Date()) { stamps.stamp(id, at: at) }
+    static func stampAny(at: Date = Date()) { stamps.stampAny(at: at) }
+
+    static func justPresented(now: Date = Date()) -> Bool {
+        stamps.isWithin(nil, now: now)
+    }
+
+    /// Housekeeping for an untracked target (`Target.pruneResidue`).
+    static func forget(_ id: UUID) { stamps.forget(id) }
+    /// Test hygiene: the any-window would otherwise leak between tests.
+    static func clearAny() { stamps.clearAny() }
+}
+
 // MARK: - The close-side cooldown
 
 /// The close side's own re-ask window (0078). Its OWN `StampWindow` namespace:
@@ -156,7 +187,7 @@ enum CloseReflectGuard {
         case skip(Reason)
 
         enum Reason: Equatable {
-            case beforeMode, untracked, paused, tooShort, stale, cooldown
+            case beforeMode, untracked, paused, ownIntercept, tooShort, stale, cooldown
         }
 
         /// For `CloseReflectDiagnostics` — what the developer row shows.
@@ -166,6 +197,7 @@ enum CloseReflectGuard {
             case .skip(.beforeMode):    return "skipped: mode off"
             case .skip(.untracked):     return "skipped: not tracked"
             case .skip(.paused):        return "skipped: paused"
+            case .skip(.ownIntercept):  return "skipped: our own screen closed it"
             case .skip(.tooShort):      return "skipped: session under \(Int(CloseReflectGuard.minSession))s"
             case .skip(.stale):         return "skipped: no recent session"
             case .skip(.cooldown):      return "skipped: just asked"
@@ -177,6 +209,7 @@ enum CloseReflectGuard {
         afterModeOn: Bool,
         isTracked: Bool,
         isPaused: Bool,
+        interceptJustPresented: Bool, // InterceptPresentGuard — our UI covered the app
         latestCountedReachAt: Date?, // newest non-closeIntent Reach for the target
         openSideStamp: Date?,        // RetriggerGuard's per-app stamp
         closeCooldownClear: Bool,
@@ -185,6 +218,7 @@ enum CloseReflectGuard {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
         guard !isPaused else { return .skip(.paused) }
+        guard !interceptJustPresented else { return .skip(.ownIntercept) }
         // The anchor is the last moment we know the user went in: the
         // admitting reach, or the later hand-off stamp (openTarget after a
         // long dwell on the reflection screen). Whichever is later is when

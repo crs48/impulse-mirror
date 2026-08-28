@@ -66,9 +66,11 @@ final class Target {
         RetriggerGuard.forget(id)
         AutomationVerification.forget(targetId: id)
         TargetPause.forget(id)
-        // 0078 — the close side's residue: its cooldown stamp, and any
-        // unanswered session question still sitting in Notification Center.
+        // 0078 — the close side's residue: its cooldown stamp, the
+        // presentation stamp, and any unanswered session question still
+        // sitting in Notification Center.
         CloseRetriggerGuard.forget(id)
+        InterceptPresentGuard.forget(id)
         #if DEBUG && os(iOS)
         CloseReflectNotice.clearPending(targetId: id)
         #endif

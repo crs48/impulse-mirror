@@ -19,16 +19,31 @@ final class CloseReflectTests: XCTestCase {
     func testTheInterceptsOwnFalseFireIsTooShort() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-3),
             openSideStamp: now.addingTimeInterval(-2),
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.tooShort))
     }
 
+    /// Our own reflection UI covering the app fires its Is Closed automation
+    /// (the phantom close). The presentation stamp names that case outright,
+    /// so `minSession` no longer has to be sized to eat it.
+    func testOurOwnInterceptsPhantomCloseIsNamed() {
+        let verdict = CloseReflectGuard.decide(
+            afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: true,
+            latestCountedReachAt: now.addingTimeInterval(-20 * 60),
+            openSideStamp: nil,
+            closeCooldownClear: true, now: now)
+        XCTAssertEqual(verdict, .skip(.ownIntercept))
+    }
+
     func testARealSessionEarnsTheQuestion() {
         let anchor = now.addingTimeInterval(-20 * 60)
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: false,
             latestCountedReachAt: anchor, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: anchor))
@@ -42,6 +57,7 @@ final class CloseReflectTests: XCTestCase {
         let handOff = now.addingTimeInterval(-10 * 60)
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: false,
             latestCountedReachAt: reachAt, openSideStamp: handOff,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: handOff))
@@ -52,6 +68,7 @@ final class CloseReflectTests: XCTestCase {
     func testAStaleSwitcherCloseIsSkipped() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-CloseReflectGuard.staleCap - 60),
             openSideStamp: nil,
             closeCooldownClear: true, now: now)
@@ -63,6 +80,7 @@ final class CloseReflectTests: XCTestCase {
     func testNoAnchorMeansNoQuestion() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true, isPaused: false,
+            interceptJustPresented: false,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.stale))
@@ -73,7 +91,8 @@ final class CloseReflectTests: XCTestCase {
         func decide(mode: Bool = true, tracked: Bool = true,
                     paused: Bool = false, cooldownClear: Bool = true) -> CloseReflectGuard.Verdict {
             CloseReflectGuard.decide(afterModeOn: mode, isTracked: tracked,
-                                     isPaused: paused, latestCountedReachAt: anchor,
+                                     isPaused: paused, interceptJustPresented: false,
+                                     latestCountedReachAt: anchor,
                                      openSideStamp: nil,
                                      closeCooldownClear: cooldownClear, now: now)
         }
@@ -89,6 +108,7 @@ final class CloseReflectTests: XCTestCase {
     func testBeforeModeWinsOverEverything() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: false, isTracked: false, isPaused: true,
+            interceptJustPresented: true,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: false, now: now)
         XCTAssertEqual(verdict, .skip(.beforeMode))
@@ -275,9 +295,10 @@ final class CloseReflectTests: XCTestCase {
 
     /// The body tap routes into the reflection screen in after-closing mode,
     /// carrying the close time as `startedAt` so the tapped-through row is
-    /// timestamped like an inline reply.
+    /// timestamped like an inline reply. The presentation is deferred a beat
+    /// (the activation-wedge fix), so the assertion waits it out.
     @MainActor
-    func testTheBodyTapRoutesToTheSessionScreen() throws {
+    func testTheBodyTapRoutesToTheSessionScreen() async throws {
         let ctx = makeContext()
         let target = try seedTarget(ctx)
         let closedAt = now.addingTimeInterval(-900)
@@ -286,6 +307,9 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertTrue(CloseReflectNotice.handle(
             actionIdentifier: UNNotificationDefaultActionIdentifier, userText: nil,
             userInfo: userInfo(for: target, closedAt: closedAt), ctx: ctx))
+        XCTAssertNil(ReflectionRouter.shared.pending,
+                     "presentation waits for the scene to settle")
+        try await Task.sleep(for: .seconds(1.2))
 
         let pending = try XCTUnwrap(ReflectionRouter.shared.pending)
         XCTAssertEqual(pending.kind, .app(target.id))

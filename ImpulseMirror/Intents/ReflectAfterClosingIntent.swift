@@ -75,9 +75,26 @@ struct ReflectAfterClosingIntent: AppIntent {
         // One hop: the verdict and the display name resolve against the same
         // read of the store, so the posted question cannot name a target the
         // verdict did not see.
+        let firedAt = Date()
         let (verdict, name) = await MainActor.run { Self.gather(targetId: targetId) }
         guard case .post = verdict else {
             CloseReflectDiagnostics.record(verdict.brief)
+            return .result()
+        }
+
+        // Settle, then look again (device find, 2026-08-28): a close fire can
+        // arrive WITH an open — a misconfigured automation with both Is
+        // Opened and Is Closed checked, or iOS delivering a deferred close at
+        // the next launch — and the question would then post while the user
+        // is inside the app it asks about. An open-side stamp landing after
+        // this fire arrived is that open announcing itself; a real departure
+        // is followed by nothing.
+        try? await Task.sleep(for: .seconds(4))
+        let openArrived = await MainActor.run {
+            (RetriggerGuard.lastStamp(targetId) ?? .distantPast) > firedAt
+        }
+        guard !openArrived else {
+            CloseReflectDiagnostics.record("skipped: an open arrived with it")
             return .result()
         }
 
@@ -132,6 +149,7 @@ struct ReflectAfterClosingIntent: AppIntent {
             afterModeOn: ReflectionTiming.afterClosingEnabled,
             isTracked: target?.isTracked ?? false,
             isPaused: paused,
+            interceptJustPresented: InterceptPresentGuard.justPresented(now: now),
             latestCountedReachAt: latest,
             openSideStamp: RetriggerGuard.lastStamp(targetId),
             closeCooldownClear: CloseRetriggerGuard.shouldAsk(targetId, now: now),
