@@ -299,10 +299,10 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
       0085; "do not resurrect study code from history").
 - [x] Add the reverted-status banner to 0078, 0079, 0080, 0081, 0082, 0083
       (keep their checkboxes as-is).
-- [ ] `xcodegen generate`; build `ImpulseMirror` and `ImpulseMirrorMac`;
+- [x] `xcodegen generate`; build `ImpulseMirror` and `ImpulseMirrorMac`;
       run the v1 test suite.
-- [ ] Run `server` typecheck + tests locally (`pnpm typecheck && pnpm test`).
-- [ ] Run the two validation expressions (diff-empty and grep-empty).
+- [x] Run `server` typecheck + tests locally (`pnpm typecheck && pnpm test`).
+- [x] Run the two validation expressions (diff-empty and grep-empty).
 - [ ] Commit once; open the PR to `main` with the validation output in the
       body; merge on green.
 - [ ] Post-merge: confirm Railway redeployed the desk (Server CI green →
@@ -317,11 +317,11 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
 
 ## Validation Checklist
 
-- [ ] `git diff 120a808f HEAD` excluding `docs/explorations`, `docs/design`,
+- [x] `git diff 120a808f HEAD` excluding `docs/explorations`, `docs/design`,
       `server/drizzle`, `CLAUDE.md` is **empty**.
-- [ ] The study grep across `ImpulseMirror*`, `server`, `lab` finds
+- [x] The study grep across `ImpulseMirror*`, `server`, `lab` finds
       nothing; `Packs/` does not exist.
-- [ ] `docs/explorations/` contains exactly one 0078 (`STUDY_PACKS`, `[x]`)
+- [x] `docs/explorations/` contains exactly one 0078 (`STUDY_PACKS`, `[x]`)
       and the Shortcuts doc only at 0084.
 - [ ] Full v1 test suite green on the self-hosted runner;
       `weekly-review-e2e.yml` and `verify-paid-loop.sh` green.
@@ -329,7 +329,7 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
       the desk redeploy.
 - [ ] A dev device runs the v1 app: multi-mirror home, weekly review, and
       subscription paywall all reachable; no study surface anywhere.
-- [ ] `server/drizzle/meta/_journal.json` still lists `0007_study_ledger`;
+- [x] `server/drizzle/meta/_journal.json` still lists `0007_study_ledger`;
       desk boots clean against the production DB.
 
 ## References
