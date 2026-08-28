@@ -933,9 +933,11 @@ Device (Ananta, Debug build — the only signal that counts):
       "skipped: session under 5s"
 - [ ] Ignore a question: it is swept ~30 seconds later at the next app wake,
       and a re-close replaces rather than stacks
-- [ ] A banner tapped while a reflection is already open for another app is
-      dropped ("Last tap: tap skipped, a reflection was open") and the
-      typed words survive
+- [ ] A banner tapped while a reflection is already open for another app
+      REPLACES it (a reflection owns the screen), and any words typed on the
+      outgoing screen were saved to its reach on the way out
+- [ ] A reflection firing while Settings (or any sheet or drawer) is up
+      dismisses it and lands cleanly on home
 - [ ] A mirror whose ONLY words are close reflections still shows "See all
       entries" (inside the close-words card)
 - [ ] Pause on: intercepts go silent, the close question still fires (the
