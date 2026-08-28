@@ -30,8 +30,13 @@ struct PurchaseDisplay: Equatable {
                 title: FunnelCopy.purchaseTitleFirst,
                 cardTitle: FunnelCopy.priceCardTitleFirst,
                 price: firstPrice,
-                repeatLine: repeatPrice.map { FunnelCopy.repeatLine(price: $0) }
-                    ?? FunnelCopy.repeatLineBare,
+                // Equal prices make "Future studies are $X" redundant under
+                // an $X card (2026-08-28: the first study dropped to the
+                // repeat price) — the line's surviving job is the
+                // no-auto-renewal reassurance.
+                repeatLine: (repeatPrice != nil && repeatPrice != firstPrice)
+                    ? FunnelCopy.repeatLine(price: repeatPrice!)
+                    : FunnelCopy.repeatLineBare,
                 cta: FunnelCopy.startCTA(week1: true, price: firstPrice))
         case .repeat:
             guard let repeatPrice else { return nil }
@@ -77,6 +82,7 @@ struct OnboardingPurchaseStep: View {
     @State private var prices: Prices = .loading
     @State private var purchasing = false
     @State private var failureNote: String?
+    @State private var showingSample = false
 
     private var store: StudyStore { .shared }
 
@@ -102,8 +108,18 @@ struct OnboardingPurchaseStep: View {
                             benefit(line)
                         }
                     }
-                    SampleReportPeek()
-                        .frame(width: 118)
+                    // The peek is a door, not a picture (2026-08-28): tapping
+                    // it opens the full sample — the same SAMPLE-stickered
+                    // render browse mode offers, deliberately ungated
+                    // (fixture data, no AppLock; see LockedReportView's doc).
+                    Button {
+                        showingSample = true
+                    } label: {
+                        SampleReportPeek()
+                            .frame(width: 118)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open the sample report")
                 }
                 .padding(.top, OnboardingScreenHeader.toContent)
 
@@ -131,6 +147,16 @@ struct OnboardingPurchaseStep: View {
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { footer }
         .task { await reconcileThenLoad() }
+        .sheet(isPresented: $showingSample) {
+            NavigationStack {
+                SampleReportView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showingSample = false }
+                        }
+                    }
+            }
+        }
     }
 
     // MARK: - Pieces

@@ -109,7 +109,7 @@ App (`StudyPurchase.swift`), desk (`STUDY_PRODUCT_IDS`), and ASC must agree.
    |---|---|---|
    | Reference Name (internal) | `Study First` | `Study Repeat` |
    | Product ID (permanent) | `com.impulsemirror.app.study.first` | `com.impulsemirror.app.study.repeat` |
-   | Price | **$14.99** | **$9.99** |
+   | Price | **$9.99** | **$9.99** |
    | Display Name (users see) | `First Week Study` | `Week Study` |
 
    Pricing shape is deliberate (0082 finding 4): premium first (onboarding,
@@ -260,7 +260,7 @@ sandbox, real staging desk, real provisioning.
 2. iPhone Settings → Developer → Sandbox Apple Account → sign in with the
    sandbox tester (`chris.smothers+am-sandbox1@gmail.com`, created in the old
    runbook's Step 8).
-3. Walk the funnel: pick an app → demo → baseline → **Start Week 1 · $14.99**.
+3. Walk the funnel: pick an app → demo → baseline → **Start Week 1 · $9.99**.
    The confirmation sheet says `[Environment: Sandbox]` — no real card.
 4. Verify the chain, in order:
    - [ ] Staging log: one `/v1/study/provision` 200, `study provisioned`,
@@ -321,7 +321,7 @@ via `PRO_BETA_CODE_HASH` → Info.plist `ProBetaCodeHash`; regenerate with
 Paste into ASC → version → Notes for Review, with the real code:
 
 > Impulse Mirror sells one-off, one-week "studies" of a single app (two
-> consumable IAPs: first study $14.99, later studies $9.99 — nothing
+> consumable IAPs: every study $9.99 (two product ids kept so the tiers can diverge in ASC without an app change) — nothing
 > auto-renews). The purchase flow is open: first launch walks pick-an-app →
 > live demo → three baseline questions → the purchase step, and the products
 > are purchasable in sandbox.
@@ -386,7 +386,7 @@ TestFlight "What to Test", when a beta build goes out:
 | Production desk URL | `https://attention-mirror-production.up.railway.app` | deployed (Railway service name predates the 0074 rename; moves only with a custom domain) |
 | Staging desk URL | Railway staging domain | old runbook Pass 2 |
 | Product ids | `com.impulsemirror.app.study.first` / `.study.repeat` | `StudyPurchase.swift`; Step 1 |
-| Prices | $14.99 first / $9.99 repeat | 0082 finding 4; ASC is the source of truth, app renders live values |
+| Prices | $9.99 first / $9.99 repeat (2026-08-28; was $14.99 first) | 0082 finding 4; ASC is the source of truth, app renders live values |
 | `STUDY_PRODUCT_IDS` | both ids, comma-separated | Step 2 |
 | `STUDY_INFERENCE_KEY` | capped `sk-or-v1-…` per environment | Step 2 / Step 7 |
 | `PRO_BETA_CODE_HASH` | 64 hex chars | committed in `Signing.xcconfig` beside the plain-text code |
