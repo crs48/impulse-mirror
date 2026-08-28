@@ -4,28 +4,6 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// The close question's one-tap answers (0078). Three, because a notification
-/// action row realistically fits three, and each must be a COMPLETE
-/// micro-reflection — there is no second question coming. `GuidedOption`'s
-/// label/clause split, reapplied for `GuidedOption`'s reason: a button title
-/// is not a sentence.
-///
-/// Same copy rules as the guided scripts, and `CloseReflectTests` runs the
-/// same lints over these: no em dashes, nothing banned or shaming, no `" | "`
-/// or newlines (a saved clause lands in `Reach.reflection` like any other).
-enum CloseQuickAnswers {
-    static let all: [GuidedOption] = [
-        // Noticings, in the owner's own example vocabulary: the cheap taps
-        // must produce entries in the same voice as the prose ones.
-        GuidedOption(label: "Unconscious",
-                     clause: "I didn't need to check \(GuidedScript.appToken). That was unconscious."),
-        GuidedOption(label: "Nothing hooked",
-                     clause: "Nothing on \(GuidedScript.appToken) hooked me."),
-        GuidedOption(label: "A loop",
-                     clause: "I noticed a loop pulling me back into \(GuidedScript.appToken)."),
-    ]
-}
-
 /// The quiet session question (0078): posting, hygiene, and what to do with a
 /// response. The whole reflection can happen here — an inline reply or a
 /// one-tap answer is written straight to the store in the background, and
@@ -36,8 +14,6 @@ enum CloseQuickAnswers {
 enum CloseReflectNotice {
     static let categoryId = "CLOSE_REFLECT"
     static let replyActionId = "closeReflect.reply"
-    /// `closeReflect.answer.<index>` into `CloseQuickAnswers.all`.
-    static let answerActionPrefix = "closeReflect.answer."
 
     /// `userInfo` keys. Values are strings (the `NotificationScheduling`
     /// contract), so the date crosses as a unix-seconds string.
@@ -55,20 +31,20 @@ enum CloseReflectNotice {
     /// same constraint as the delegate itself: a response that cold-starts
     /// the app resolves its category from what is already registered).
     static func registerCategory() {
+        // ONE action (Ananta, device test): the reply field. The one-tap
+        // answer buttons went — expanded-notification actions all render
+        // alike, so three canned answers were indistinguishable from the
+        // reply button and read as noise. Cheap answers live in the
+        // tapped-through screen's drawer, where chips look like chips.
         let reply = UNTextInputNotificationAction(
             identifier: replyActionId,
             title: "Reflect",
             options: [],                       // background — never foregrounds
             textInputButtonTitle: "Save",
             textInputPlaceholder: "say it however it comes out")
-        let answers = CloseQuickAnswers.all.enumerated().map { index, option in
-            UNNotificationAction(identifier: "\(answerActionPrefix)\(index)",
-                                 title: option.label,
-                                 options: [])  // background
-        }
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: categoryId,
-                                   actions: [reply] + answers,
+                                   actions: [reply],
                                    intentIdentifiers: []),
         ])
     }
@@ -170,7 +146,7 @@ enum CloseReflectNotice {
     /// our code runs — the app coming active, or any close intent firing.
     /// Until one of those happens the card can still sit on the lock screen;
     /// that is the platform's ceiling, not a choice.
-    static let questionTTL: TimeInterval = 60
+    static let questionTTL: TimeInterval = 30
 
     /// Remove every delivered question older than `questionTTL`. Cheap and
     /// fire-and-forget; reads only our own category.
@@ -228,14 +204,6 @@ enum CloseReflectNotice {
             let words = (userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return true }   // an empty reply saves nothing
             save(words, method: .typed, targetId: targetId, at: closedAt, ctx: ctx)
-            return true
-        case let id where id.hasPrefix(answerActionPrefix):
-            guard let index = Int(id.dropFirst(answerActionPrefix.count)),
-                  CloseQuickAnswers.all.indices.contains(index),
-                  let clause = CloseQuickAnswers.all[index].clause else { return true }
-            // The clause still carries the app token; `save` substitutes once
-            // it has resolved the target's name.
-            save(clause, method: .buttons, targetId: targetId, at: closedAt, ctx: ctx)
             return true
         case UNNotificationDefaultActionIdentifier:
             // The body tap: the app is foregrounding because the user chose

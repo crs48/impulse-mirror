@@ -157,33 +157,6 @@ final class CloseReflectTests: XCTestCase {
                        "the counted open anchors; the fresher manual row must not")
     }
 
-    // MARK: - The quick answers
-
-    /// The one-tap sentences land in `Reach.reflection` like any other words,
-    /// so they pass the same lints the guided scripts do (0071's rules).
-    func testQuickAnswersPassEveryCopyLint() {
-        XCTAssertEqual(CloseQuickAnswers.all.count, 3,
-                       "a notification action row fits three")
-        for option in CloseQuickAnswers.all {
-            let clause = option.clause ?? ""
-            XCTAssertFalse(clause.isEmpty, "every quick answer is a complete sentence")
-            for text in [option.label, clause] {
-                XCTAssertFalse(text.contains(ReviewLint.emDash), text)
-                XCTAssertFalse(text.contains(" | "), text)
-                XCTAssertFalse(text.contains("\n"), text)
-                let lowered = text.lowercased()
-                for phrase in ReviewLint.bannedPhrases {
-                    XCTAssertFalse(lowered.contains(phrase),
-                                   "banned phrase \"\(phrase)\" in \"\(text)\"")
-                }
-                for word in ReviewLint.shameVocabulary {
-                    XCTAssertFalse(lowered.contains(word),
-                                   "shame vocabulary \"\(word)\" in \"\(text)\"")
-                }
-            }
-        }
-    }
-
     // MARK: - Handling a response
 
     @MainActor
@@ -233,26 +206,8 @@ final class CloseReflectTests: XCTestCase {
                        accuracy: 0.001, "timestamped to the session end")
     }
 
-    @MainActor
-    func testAOneTapAnswerWritesTheButtonsSentence() throws {
-        let ctx = makeContext()
-        let target = try seedTarget(ctx)
-
-        let handled = CloseReflectNotice.handle(
-            actionIdentifier: "\(CloseReflectNotice.answerActionPrefix)2",
-            userText: nil,
-            userInfo: userInfo(for: target, closedAt: now), ctx: ctx)
-        XCTAssertTrue(handled)
-
-        let row = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Reach>()).first)
-        XCTAssertEqual(row.reflection, "I noticed a loop pulling me back into Instagram.")
-        XCTAssertEqual(row.inputKind, .buttons)
-        XCTAssertFalse(row.reflection?.contains(GuidedScript.appToken) ?? true,
-                       "the app token must never survive into the words")
-    }
-
-    /// An empty reply, an unknown action index, and a removed target all
-    /// handle without writing — a skipped question leaves nothing.
+    /// An empty reply and a removed target both handle without writing — a
+    /// skipped question leaves nothing.
     @MainActor
     func testNothingIsWrittenWithoutRealWords() throws {
         let ctx = makeContext()
@@ -261,10 +216,6 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertTrue(CloseReflectNotice.handle(
             actionIdentifier: CloseReflectNotice.replyActionId, userText: "   ",
             userInfo: userInfo(for: target, closedAt: now), ctx: ctx))
-        XCTAssertTrue(CloseReflectNotice.handle(
-            actionIdentifier: "\(CloseReflectNotice.answerActionPrefix)9", userText: nil,
-            userInfo: userInfo(for: target, closedAt: now), ctx: ctx))
-
         target.isTracked = false
         try ctx.save()
         XCTAssertTrue(CloseReflectNotice.handle(
