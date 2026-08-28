@@ -1,19 +1,26 @@
 # Reflect After Closing
 
-> **Status:** Exploration. A second Shortcuts automation, on the target app's
-> **Is Closed** trigger, that brings up the same reflection screen with a
-> different question: **"How do you feel about your time on Instagram?"** The
-> reach mirror asks *why are you going in*; this asks *what was it like in
-> there*. Prototype-scoped: reflection UI only, no reporting, and a
-> developer-only **mode button** decides which of the two reflections fires so
-> nobody gets both.
+> **Status:** Exploration, second draft. The first draft delivered the
+> session reflection by foregrounding the app, the way the intercept does; it
+> died on one question the owner asked: *where do we deliver them
+> afterward?* iOS has no answer — an app cannot background itself or open the
+> home screen — so this draft changes the delivery, not the idea. A second
+> Shortcuts automation on the target app's **Is Closed** trigger posts a
+> **quiet local notification**: *"How do you feel about your time on
+> Instagram?"* The whole reflection can happen **inside the notification** — a
+> long-press reveals an inline reply field and one-tap answer buttons, handled
+> in the background without the app ever taking the foreground. Tapping the
+> notification body opens the full reflection screen for whoever wants room.
+> Prototype-scoped: reflection UI only, no reporting, and a developer-only
+> **mode button** decides which reflection fires so nobody gets both.
 >
 > Prior art in this repo: [0013](0013_%5B_%5D_SIMPLER_MULTI_APP_AUTOMATION_SETUP.md)
-> sketched an optional Is Closed automation (`LogCloseIntent`, never built);
+> sketched an optional Is Closed automation (never built);
 > [0004](0004_%5B_%5D_MID_SESSION_CHECKINS_AND_USAGE_TRACKING.md) wanted
-> session durations and was cancelled by 0054. This document is neither: it
-> measures nothing. The close is an occasion to ask a question, not a data
-> point about duration.
+> session durations and was cancelled by 0054 — this measures nothing;
+> [0056 / `ReviewAnnounce`](../../ImpulseMirror/Wrapped/ReviewAnnounce.swift)
+> brought notifications back from the 0054 purge "deliberately, with the
+> permission ask designed in", and this rides that design.
 
 ## Problem Statement
 
@@ -22,87 +29,102 @@ with the most information in it — you just spent forty minutes on Instagram
 and you know exactly how that felt — currently produces nothing, because the
 product has no surface that exists at that moment.
 
-The ask, in the owner's words:
+The ask, in the owner's words, accumulated over the conversation:
 
 - A new Shortcut, run on app close.
 - "Would be nice to link it to an open."
 - Just reflection UI for now; don't worry about reporting.
 - Same reflection mechanic, but the question is **"How do you feel about your
-  time on Instagram?"**, and the builder questions should also read as
-  *a thing that happened*, not a reach.
-- Double reflections would get noisy, so for the prototype phase, a mode
-  button. If it were a real feature, extend the pause functionality into
-  higher-fidelity controls.
+  time on Instagram?"**, and the builder questions should read as *a thing
+  that happened*, not a reach.
+- Double reflections would get noisy: for the prototype, a mode button. A
+  real feature would extend pause into higher-fidelity controls.
+- A lock must produce nothing that feels like an interception at the next
+  unlock.
+- **"It would be nice if they could just do the whole thing in the
+  notification"** — tapping through to the app is the fallback, not the
+  mechanic.
 
-Three things make this more interesting than "run the intercept twice":
+Why the obvious design (run the intercept twice) fails, in escalating order:
 
 1. **The Is Closed trigger fires on every backgrounding** — switching apps,
-   going home, locking the phone, and, fatally, *our own intercept covering
-   the target app*. Every `ReflectBeforeOpeningIntent` escalation backgrounds
-   Instagram, which would fire the close automation three seconds into the
-   session. An unguarded close intent reflects on sessions that never
-   happened.
-2. **A close reflection is not a reach.** The whole counting model
-   (`MirrorStats.reaches`, the digest, the corpus) is built on reaches. A new
-   `Surface` case must join the `manual` exclusion or every close would
-   inflate the numbers it is supposed to comment on.
-3. **"Link it to an open" sounds like a schema change and does not have to
-   be.** The `Open` model died in 0054 and is not coming back; the thing to
-   link to is the *reach that admitted them*, and for the prototype,
-   time-adjacency recovers that link without touching `SchemaHistory`.
+   locking the phone, and our own intercept covering the target. A guard has
+   to sort real departures from noise.
+2. **A close reflection is not a reach.** The counting model
+   (`MirrorStats.reaches`, the digest, the corpus) must never see it.
+3. **Foreground delivery has no exit.** On open, we interrupt a journey and
+   hand the user onward to a known destination — the app they were opening.
+   On close there is no onward address, iOS forbids sending them anywhere
+   neutral, and the only app whose URL we know is the one they just left.
+   Every escalation ends with the user stranded in Impulse Mirror. That is
+   what killed the first draft, and it is a *structural* fault, not a copy
+   problem.
 
 ## Executive Summary
 
 - **One new intent, `ReflectAfterClosingIntent`, on the Is Closed trigger** —
-  the exact mechanism one sec ships as its "Log App Closing" second
-  automation, so the Shortcuts side is proven. The Swift type name is the
-  permanent Shortcuts identifier (0055's renaming rule), so the name is chosen
-  once, here.
-- **A guard, not a gate.** The intent presents only when: the mode says
-  after-closing, the target is tracked, nothing is paused, the device is not
-  locked (a lock fires Is Closed too, and a lock must produce nothing — not
-  even at the next unlock), the *anchor* (the most recent admission of the
-  user into the app) is older than a minimum session length and younger than
-  a staleness cap, and the close-side cooldown window is clear. The
-  minimum-session check is what eats the false fire from our own intercept.
-  All of it lives in one pure, testable decision function.
-- **Same screen, second mode.** `ReflectionMode` (`.beforeOpening` /
-  `.afterClosing`) threads through `ReflectionRouter.begin` →
-  `PendingReflection` → `ReflectionContainer` → `QuickReflectionView`. The
-  prompt literal, the guided script, and the action slot are the only three
-  things that branch. 0071's lesson stands: `save()`, `saveContent()`, and the
-  confirmation machinery are load-bearing and must not be duplicated into a
-  second screen.
-- **A second guided script, past tense throughout.** `GuidedAnswers` already
-  takes `script:` as a parameter — 0071's header predicted "a second script is
-  a second value". `GuidedScript.afterClosing` is that value.
-- **A new `Surface.closeIntent` case, no migration.** `surface` is a stored
-  `String`; the enum is vocabulary. The compile-time cost is one case in
-  `ReflectionsExport.triggerName`'s exhaustive switch; the deliberate runtime
-  cost is one more exclusion in `MirrorStats.reaches`. Excluding it there
-  also keeps it out of the digest and corpus for free, which is exactly the
-  "don't worry about reporting" scope.
-- **The reach row is the link to the open.** The close writes its own `Reach`
-  row (reflection lives where every reflection lives, shows in the journal,
-  survives export). Which open it belongs to is recoverable by adjacency: the
-  latest non-`closeIntent` reach for the same target before it. A stored
-  pointer is a real-feature option (SchemaV5, lightweight) and is deliberately
-  deferred — not least because a second `SchemaV4` already exists on the
-  catalog-key branch and version numbers need coordinating.
-- **The mode is a `#if DEBUG` developer toggle**, UserDefaults-backed on the
-  `ProBeta` pattern, living in `ProBetaDeveloperSection` beside Review Lab.
-  When after-mode is on, `ReflectBeforeOpeningIntent` records the reach
-  silently (that keeps the anchor alive) and does not present. The whole
-  intent compiles under `#if DEBUG` too, so no Release build grows an
-  undisclosed Shortcuts action.
-- **The real-feature shape is a per-app reflection policy, not a second
-  toggle.** The pause machinery (`TargetPause`, `PauseOptionsSheet`) is
-  already the per-app "how much friction right now" control; Before / After /
-  Both / Paused is its natural adulthood. Sketched under Options, not specced.
+  the mechanism one sec ships as its "Log App Closing" second automation, so
+  the Shortcuts side is proven. Ours runs **background-only**: it never
+  escalates, never foregrounds, and therefore never strands anyone. It
+  guards, then posts one quiet notification.
+- **The notification is the reflection surface.** The question is the title.
+  A long-press reveals a `UNTextInputNotificationAction` reply field (typed
+  words → `Reach.reflection`, `InputMethod.typed`) and three one-tap answer
+  buttons that flatten to a single honest sentence
+  (`InputMethod.buttons`), all handled by the notification-center delegate
+  **in the background** — the app never opens. Tapping the body is the
+  fallback: it opens straight into `QuickReflectionView` in a new
+  after-closing mode, guided drawer and mic included.
+- **No row until they answer.** The intercept logs on appear because the
+  reach already happened; a posted question that gets ignored is not an
+  event. An unanswered close notification expires without a trace, and a
+  re-close replaces it (one identifier per target), so Notification Center
+  never accumulates stale homework.
+- **A guard, not a gate.** The intent posts only when: the mode says
+  after-closing, the target is tracked, nothing is paused, and the *anchor*
+  (the most recent admission into the app — the latest counted reach or the
+  open-side cooldown stamp, whichever is later) is older than a minimum
+  session length and younger than a staleness cap, with a close-side cooldown
+  so bounce-outs ask once. The minimum-session check eats the false fire from
+  our own intercept backgrounding the target. One pure, testable function.
+- **The lock case dissolves — and probably inverts.** The first draft's
+  two-layer escalation defense existed because a lock-close must not ambush
+  the next unlock. A provisional notification cannot ambush anyone: it sits
+  quietly in Notification Center, no banner, no sound. This draft therefore
+  **delivers** on lock-closes, because locking the phone is how a
+  bed-scrolling session most often actually ends — skipping those would
+  discard the sessions most worth asking about. One guard line flips this if
+  the device test disagrees.
+- **A new `Surface.closeIntent` case, no migration**, excluded from
+  `MirrorStats.reaches` (which keeps it out of the digest and corpus for
+  free), named in `ReflectionsExport.triggerName`, and — for the owner's
+  analysis — the export row gains a machine axis: `event: "open" | "close" |
+  "journal"` via `Surface.eventClass`, export `schemaVersion` 5 → 6.
+- **Linkage to the open is adjacency, not schema.** The guard already finds
+  the admitting reach to measure the session; the close row's neighbor
+  recovers the pair at read time. A stored pointer is a real-feature option
+  (SchemaV5, lightweight) deferred until something renders the pair — and the
+  catalog-key branch's competing `SchemaV4` makes any new version a
+  coordination problem worth not having yet.
+- **Notifications ride `ReviewAnnounce`'s designed permission story**:
+  `.provisional` authorization, quiet delivery, no prompt — 0054's condition
+  for their return, already met. The known cost is discoverability
+  (Notification Center only, actions behind a long-press); the graduation
+  path to a real permission ask is a flagged decision, not prototype work.
+- **The mode is a `#if DEBUG` developer toggle** on the `ProBeta` pattern,
+  living in `ProBetaDeveloperSection`. After-mode: the open intent records
+  the reach silently (keeping the anchor chain alive) and the close intent
+  posts. Before-mode: shipped behavior, close intent inert. The whole close
+  side compiles under `#if DEBUG`, so no Release build grows an undisclosed
+  Shortcuts action — and the permanent intent type name (0055's rule: the
+  Swift type name is the action's forever-id) is not burned by the gate.
+- **The real feature is a per-app reflection policy, not a second toggle** —
+  Before / After / Both / Paused growing out of `TargetPause` and
+  `PauseOptionsSheet`. Sketched under Options, deliberately unspecced.
 
 ## Current State In The Repository
 
-### The open-side pipeline the close side mirrors
+### The open-side pipeline the close side borrows from
 
 ```mermaid
 sequenceDiagram
@@ -127,350 +149,376 @@ sequenceDiagram
 ```
 
 - [`ReflectBeforeOpeningIntent.swift`](../../ImpulseMirror/Intents/ReflectBeforeOpeningIntent.swift)
-  — the one interception action. Background-first (`supportedModes:
-  [.background, .foreground(.dynamic)]` on iOS 26), escalating only on the
+  — the one interception action. Background-first, escalating only on the
   `.present` branch via
   [`PlatformContinuableIntent.swift`](../../ImpulseMirror/Intents/PlatformContinuableIntent.swift).
-  Ordering is load-bearing and commented: `AutomationVerification.recordFired`
-  *before* escalation, `RetriggerGuard.stamp` *after* it. Its doc comment
-  carries the 0055 renaming rule: **the type name is the action's persistent
-  Shortcuts id** — which is why the new intent's name is a permanent decision.
+  The close intent copies its shape but **never uses the escalation half** —
+  that is the whole point of this draft. Its doc comment carries the 0055
+  renaming rule that makes the new intent's type name a permanent decision.
 - [`TargetAppEntity.swift`](../../ImpulseMirror/Intents/TargetAppEntity.swift)
-  — the Shortcuts-facing entity. `entities(for:)` resolves against
-  `TargetStore.shared.all()` (tombstones still resolve);
-  `suggestedEntities()` offers `tracked()`. The close intent reuses this
-  wholesale.
+  — the Shortcuts-facing entity, reused wholesale: `entities(for:)` resolves
+  against `TargetStore.shared.all()` (tombstones still resolve),
+  `suggestedEntities()` offers `tracked()`.
 - [`RetriggerGuard.swift`](../../ImpulseMirror/Core/RetriggerGuard.swift) —
   `window = 20` seconds over
   [`StampWindow.swift`](../../ImpulseMirror/Core/StampWindow.swift)
-  (UserDefaults-backed, namespace `"reflectCooldown"`, per-app keys plus a
-  shared `lastAny`). Armed at every interception close: the intent after
-  escalation, `openTarget()` and `closeToMirror()` in
-  [`QuickReflectionView.swift`](../../ImpulseMirror/Reflection/QuickReflectionView.swift),
-  `DeepLinkRouter`, and the Mac observer. **The per-app stamp is, in effect, a
-  timestamp of the last moment we handed the user into the app** — the close
-  side reads it as the session anchor.
+  (UserDefaults-backed, per-app keys plus a shared `lastAny`). Armed at every
+  interception close: the intent after escalation, `openTarget()` and
+  `closeToMirror()` in `QuickReflectionView`, `DeepLinkRouter`, the Mac
+  observer. **The per-app stamp is a timestamp of the last moment we handed
+  the user into the app** — the close side reads it as the session anchor.
 - [`InterceptionGate.swift`](../../ImpulseMirror/Core/InterceptionGate.swift)
   — cooldown first (records nothing), then pause
   ([`SilentOpen.swift`](../../ImpulseMirror/Core/SilentOpen.swift) row,
-  `intercepted: false`), else `.present`. A paused fire deliberately does not
-  arm the window.
+  `intercepted: false`), else `.present`. After-mode adds a third silent
+  reason here.
 - [`InterceptionPause.swift`](../../ImpulseMirror/Core/InterceptionPause.swift)
-  — `InterceptionPause` (global), `TargetPause` (per-app), `PauseState` (the
-  observable), `PausePreset`, `PausePhrase`. Lazy expiry, UserDefaults keys
-  `"interceptionPause.until"` / `"interceptionPause.app.<uuid>"`. This is the
-  seam the real-feature policy control would grow from.
+  — `InterceptionPause` (global), `TargetPause` (per-app), `PauseState`,
+  `PausePreset`, `PausePhrase`. The seam the real-feature policy control
+  would grow from.
 - [`ShortcutSetupGuide.swift`](../../ImpulseMirror/Help/ShortcutSetupGuide.swift)
-  — the three-step teaching ("When Instagram opens, run immediately… Choose
-  'Reflect Before Opening'…"), hosted by onboarding and
-  [`AppSetupView.swift`](../../ImpulseMirror/Help/AppSetupView.swift). There
-  is no `.shortcut` file and no gallery link anywhere; setup is always
-  hand-built in the Shortcuts app. A second automation doubles this burden,
-  which is exactly why the prototype hides it behind the developer section.
+  — the three-step teaching. No `.shortcut` file, no gallery link; setup is
+  hand-built in the Shortcuts app. A second automation doubles that burden,
+  which is why the prototype's setup line hides in the developer section.
 - `Target.pruneResidue(for:)`
   ([`Target.swift`](../../ImpulseMirror/Model/Target.swift)) clears
   `RetriggerGuard`, `AutomationVerification`, and `TargetPause` residue on
-  untrack. A close-side stamp namespace must add itself here.
+  untrack. The close-side cooldown namespace and any pending close
+  notification must add themselves here.
+
+### The notification layer that already exists
+
+[`ReviewAnnounce.swift`](../../ImpulseMirror/Wrapped/ReviewAnnounce.swift)
+is the load-bearing precedent, and it exists *because* 0054 removed the old
+notification layer with a stated condition for return: *"if notifications
+ever return, they return deliberately, with the permission ask designed in."*
+Its design, which the close side inherits rather than re-litigates:
+
+- **`.provisional` authorization** — no permission prompt, ever. Delivery is
+  quiet: Notification Center only, no banner, no sound, with the system's own
+  Keep / Turn off affordance on first contact.
+- **`NotificationScheduling`** — a small protocol over
+  `UNUserNotificationCenter` (`authorizationStatus`, `requestProvisional`,
+  `post`) so the rules about *when we post* are unit-testable without the
+  un-constructable center. The close side extends this protocol rather than
+  going around it.
+- What it does **not** yet have, and the close side adds: a
+  `UNNotificationCategory` (actions), a text-input action, and a
+  `UNUserNotificationCenterDelegate` — today nothing handles taps or replies
+  because "Your week is ready" needs neither.
 
 ### The reflection screen and where its copy branches
 
 - [`QuickReflectionView.swift`](../../ImpulseMirror/Reflection/QuickReflectionView.swift)
   (1300 lines). The question is a hardcoded literal in `promptBlock`
   (line 312): `Text("Why are you reaching for \(target.displayName)?")`.
-  Other target-name copy: `reachHeadline` ("You've reached for X N times
-  today."), the `actionSlot`'s `Skip & Open X`, `savedConfirmation`'s
-  `Open X` primary and `See your X mirror` secondary, `openFailedNote`.
-  `logInterception()` (line 850) writes the `Reach` the instant the screen
-  shows; `saveContent()` (line 858) is the idempotent single writer of
-  `reflection` + `inputMethod`.
+  Other target-name copy: `reachHeadline`, the `actionSlot`'s
+  `Skip & Open X`, `savedConfirmation`'s `Open X` / `See your X mirror`.
+  `logInterception()` (line 850) writes the `Reach` on appear;
+  `saveContent()` (line 858) is the idempotent single writer of
+  `reflection` + `inputMethod`. 0071's litigation stands: this machinery is
+  load-bearing and gets a **mode**, never a sibling screen.
 - [`ReflectionRouter.swift`](../../ImpulseMirror/Reflection/ReflectionRouter.swift)
-  — `PendingReflection` carries `kind`, `startedAt`, `surface` and has no
-  notion of mode; it is the natural place to add one.
-  [`ReflectionContainer.swift`](../../ImpulseMirror/Reflection/ReflectionContainer.swift)
-  resolves it; the cover is presented at
+  — `PendingReflection` carries `kind`, `startedAt`, `surface`, no mode yet;
+  the cover is presented at
   [`ImpulseMirrorApp.swift:339`](../../ImpulseMirror/App/ImpulseMirrorApp.swift).
 - [`GuidedReflection.swift`](../../ImpulseMirror/Reflection/GuidedReflection.swift)
-  — pure script + flattening. `GuidedOption` is `label` + optional `clause`;
-  the app name is the `appToken` object-replacement character, substituted at
-  render/flatten time. `GuidedAnswers.init(script:)` **already accepts an
-  alternate script**; `GuidedScript.standard` is the only value today. The
-  header documents the copy lints the tests enforce
-  ([`GuidedReflectionTests.swift`](../../ImpulseMirrorTests/GuidedReflectionTests.swift)):
+  — pure script + flattening. `GuidedOption` is `label` + optional `clause`
+  with the `appToken` substitution; `GuidedAnswers.init(script:)` **already
+  accepts an alternate script** (0071's header: "a second script is a second
+  value"). Copy lints are enforced by
+  [`GuidedReflectionTests.swift`](../../ImpulseMirrorTests/GuidedReflectionTests.swift):
   no em dashes, no `ReviewLint` banned phrases, no `" | "`, no newlines,
-  short. 0071's tense split (question present, clause past) collapses here:
-  after a close, both are past.
+  short. The notification's one-tap buttons reuse `GuidedOption`'s
+  label/clause split for the same reason it exists there: a chip label is not
+  a sentence clause.
 - [`Reach.swift`](../../ImpulseMirror/Model/Reach.swift) — `surface` is a
-  stored `String` read through the optional `surfaceKind`; `Surface` today:
+  stored `String` read via the optional `surfaceKind`; `Surface` today:
   `appIntent`, `safariExt`, `deepLink`, `macAppOpen`, `manual`, `preview`,
-  `demoSeed`. `intercepted: Bool` means "did the screen appear"; its one
-  reader is the mirror's paused-slide caption. `InputMethod` (`typed`,
-  `spoken`, `buttons`, `mixed`) is untouched by this feature — the guided
-  drawer works identically in both modes.
+  `demoSeed`. `InputMethod` (`typed`, `spoken`, `buttons`, `mixed`) needs no
+  new case: a notification reply is `typed`, a one-tap answer is `buttons`.
+  `intercepted` means "did a reflection surface appear" — its one reader is
+  the mirror's paused-slide caption, which is why close rows write
+  `intercepted: true` (the notification *was* the surface).
 - [`MirrorStats.swift`](../../ImpulseMirror/Mirror/MirrorStats.swift) —
-  `reaches(_:)` is the single counting boundary:
-  `all.filter { $0.surface != Surface.manual.rawValue }`. The digest
+  `reaches(_:)` is the single counting boundary
+  (`surface != manual` today). The digest
   ([`RealWeekDigest.swift`](../../ImpulseMirror/Review/RealWeekDigest.swift))
   and corpus
   ([`ResearchPayload.swift`](../../ImpulseMirror/Core/ResearchPayload.swift))
-  both consume its output, so one exclusion here keeps a new surface out of
-  all reporting at once.
+  both consume its output, so one added exclusion covers all reporting.
 - [`ReflectionsExport.swift`](../../ImpulseMirror/Core/ReflectionsExport.swift)
-  — `triggerName(_:)` is an **exhaustive** switch over `Surface`; a new case
-  is a compile error until named. DEBUG-only since 0066.
+  — one row per `Reach` with words; `triggerName(_:)` is an **exhaustive**
+  switch over `Surface` (a new case is a compile error until named);
+  `Payload.schemaVersion` is 5. DEBUG-only since 0066.
 - [`JournalsListView.swift`](../../ImpulseMirror/Journal/JournalsListView.swift)
-  — filters `reflection != nil && != ""` for a target, **not** by surface, so
-  close reflections appear in the journal with zero work. Its empty-state
-  copy ("Reflections you write or speak before opening X show up here.")
-  goes slightly stale.
+  — filters `reflection != nil && != ""` per target, **not** by surface, so
+  close reflections appear in the journal with zero work (its "before
+  opening X" empty-state line goes slightly stale).
 - [`SchemaHistory.swift`](../../ImpulseMirror/Model/SchemaHistory.swift) —
-  live version is **`SchemaV4`** (`AppDatabase.swift:13`), V1→V4 chain with a
-  custom V3→V4 stage. The V4 doc comment flags that a second `SchemaV4`
-  exists on the catalog-key re-key branch; any new version this feature ever
-  needs must coordinate with it. **The prototype needs none.**
+  live version is **`SchemaV4`**
+  ([`AppDatabase.swift:13`](../../ImpulseMirror/Core/AppDatabase.swift)).
+  Nothing in this prototype adds a version; the V4 doc comment's warning (a
+  second `SchemaV4` lives on the catalog-key branch) is why.
 - Mode-latch precedent: [`ProBeta.swift`](../../ImpulseMirror/Core/ProBeta.swift)
-  (`@Observable` singleton over a UserDefaults key pinned by
+  (`@Observable` over a UserDefaults key pinned by
   [`StoredValueTests.swift`](../../ImpulseMirrorTests/StoredValueTests.swift))
   and [`ProBetaSection.swift`](../../ImpulseMirror/Settings/ProBetaSection.swift),
-  whose `ProBetaDeveloperSection` already nests `#if DEBUG` rows (Review Lab,
-  Pilot Desk). That is where the mode button belongs.
+  whose `ProBetaDeveloperSection` already nests `#if DEBUG` rows.
 
 ### What already contemplated a close
 
-Nothing in code. In docs: 0013 line 168 proposed an optional Is Closed
-automation running a `LogCloseIntent`, and named the risk that survives into
-this spec verbatim — *"'Is Closed' reliability. The close trigger can be
-flakier than open."* 0004 wanted sessions and durations and was cancelled by
-0054; this document deliberately inherits its cancellation, not its scope. The
-only shipped meaning of "close" is 0044's *interception* close (the reflection
-screen's exit arms the cooldown window) — a happy coincidence, because that
-stamp is precisely the session anchor the close side needs.
+Nothing in code. 0013 line 168 proposed an optional Is Closed automation and
+named the risk that survives verbatim: *"'Is Closed' reliability. The close
+trigger can be flakier than open."* 0004 wanted sessions and durations and
+was cancelled by 0054; this document inherits its cancellation, not its
+scope. The only shipped meaning of "close" is 0044's *interception* close —
+the reflection screen's exit arms the cooldown window — which is the happy
+accident this design leans on: that stamp is the session anchor.
 
 ## External Research
 
-- **one sec ships this exact mechanism.** Its setup pairs an "Is Opened"
-  automation running "🅰️ Activate one sec" with a second "Is Closed"
-  automation running "🅱️ Log App Closing", used for session measurement and
-  intentional app-switching
-  ([one sec setup](https://one-sec.app/setup/),
-  [initial Shortcuts setup tutorial](https://tutorials.one-sec.app/en/articles/3034626)).
-  The takeaway is narrow but decisive: a second personal automation on Is
-  Closed, running a background App Intent, works in production at scale. one
-  sec uses the close fire to *log*; nobody prominent uses it to *present* — we
-  would be past the shipped prior art the moment the screen appears, which is
-  what the guard thresholds are for.
+- **one sec ships the trigger mechanism.** Its setup pairs an "Is Opened"
+  automation with a second "Is Closed" automation running "🅱️ Log App
+  Closing" ([one sec setup](https://one-sec.app/setup/),
+  [setup tutorial](https://tutorials.one-sec.app/en/articles/3034626)) — so
+  a second personal automation on Is Closed, running a background App
+  Intent, is proven at scale. one sec *logs* on close; nobody prominent
+  *asks* on close. The notification is where this design goes past the
+  shipped prior art.
 - **Apple documents the trigger loosely.** "Is Closed" fires when you close
   *or switch away from* the selected app
   ([Apple Support: setting triggers](https://support.apple.com/guide/shortcuts/apde31e9638b/ios)),
-  and community reports note it can lag by seconds and has historically been
-  flakier than the open trigger
+  with a community-reported lag of a few seconds and a history of being
+  flakier than the open side
   ([Apple Discussions](https://discussions.apple.com/thread/251945812)).
-  Locking the phone backgrounds the app and fires it too. Design consequence:
-  treat every close fire as a *hint*, verified by our own state, never as
-  ground truth.
+  Locking the phone fires it too. Design consequence: every close fire is a
+  hint verified against our own state, and a missed one costs nothing.
+- **Inline notification reply is a first-class, ancient API.**
+  `UNTextInputNotificationAction` has carried Messages-style quick replies
+  since iOS 10; the reply arrives as `UNTextInputNotificationResponse` in
+  the delegate's `didReceive`, with the app woken **in the background**.
+  Plain `UNNotificationAction`s ride the same category, options `[]` keeps
+  them from foregrounding the app. This is the entire technical basis for
+  "do the whole thing in the notification", and it is boring, stable API.
 - **The intervention literature is all pre-consumption.** ScreenZen, Opal,
-  and one sec's headline features insert friction *before* the app opens
+  and one sec's headline features insert friction before the app opens
   ([ScreenZen](https://apps.apple.com/us/app/screenzen-screen-time-control/id1541027222),
   [one sec](https://one-sec.app/),
   [Fortune on one sec's RCT](https://fortune.com/well/2023/03/06/one-sec-app-can-help-cut-your-social-media-use)).
-  Post-session emotional check-ins ("how do you feel about that time?") are
-  close to unclaimed territory in shipped screen-time apps — the nearest
-  analogue is one sec's in-app intention reminder, which asks whether you did
-  what you planned, after the fact. That is both an opportunity and a warning:
-  there is no proven UX pattern for being interrupted *after* leaving an app,
-  and the interruption lands while the user is on their way to do something
-  else. The guard's job is to make the interruption rare and earned.
+  Post-session emotional check-ins are near-unclaimed territory. The nearest
+  analogue is one sec's in-app intention reminder. Notably, the EMA
+  (experience-sampling) literature that 0071 leaned on cuts the same way
+  here: micro-interactions at the moment of experience beat retrospective
+  surveys, and a one-tap notification answer *is* a μEMA item.
 
 ## Key Findings
 
-1. **The intercept itself fires the close trigger.** Escalating our app to
-   foreground backgrounds the target; Is Closed fires within seconds of every
-   intercept. The minimum-session threshold is therefore load-bearing
-   correctness, not politeness. Conveniently, the open side already leaves a
-   perfect anchor: `RetriggerGuard`'s per-app stamp is written at the exact
-   moments the user was last handed into the app (intent escalation,
-   `openTarget()`, `closeToMirror()`).
-2. **No schema change is needed for the whole prototype.** New `Surface` case
-   = vocabulary, not shape. Reflection text lands in the existing encrypted
-   `reflection` field. Linkage = adjacency at read time. The only compile
-   ripple is `ReflectionsExport.triggerName`.
-3. **The counting boundary makes "no reporting" nearly free.** One added
-   exclusion in `MirrorStats.reaches` keeps `closeIntent` rows out of counts,
-   the digest, and the corpus simultaneously, while `JournalsListView` shows
-   the words with no change at all.
-4. **The guided script was built for a second value.** `GuidedAnswers` takes
-   a script parameter; the flattening, the lint tests, and the drawer are all
-   script-agnostic. The after-closing script is pure copywriting.
-5. **Mode must be readable from a background intent**, so it is a
-   UserDefaults value, not app state — same constraint that shaped
-   `StampWindow` and `TargetPause`. It is device state by nature (0065's
-   latch rule does not object: it answers "which reflection does this device
-   show", not "did X happen this week").
-6. **Tracked-to-tracked app switches double-fire.** Closing Instagram by
-   opening Twitter fires Instagram's close and Twitter's open in the same
-   breath. The open intercept must win — it is the product's core loop — so
-   the close side yields via its guard (the shared `lastAny` stamp plus its
-   own cooldown), and the close reflection for that session is simply lost.
-   Acceptable: the user is already mid-reach into another mirror.
+1. **Foreground delivery was structurally wrong, not just impolite.** iOS
+   offers no way to return a user to "whatever they were doing" — no
+   self-backgrounding, no home-screen URL. On close there is no known onward
+   destination, so every escalation ends stranded in our app. A notification
+   never takes them anywhere, so it never owes them a ride back.
+2. **The notification can carry the whole mechanic.** One text-input action
+   (the reflection, typed), up to a few plain actions (one-tap sentences,
+   `buttons`), background delegate handling, no foreground. The one hard
+   limit: **actions are one-shot** — no multi-step script in the
+   notification. The three-question drawer lives behind the tap-through.
+3. **"No row until answered" falls out naturally and is more honest.** The
+   open side logs on appear because the reach already happened. On the close
+   side the *session* already happened but the product deliberately does not
+   measure sessions (0004's cancellation, 0054's purge); the only thing
+   worth a row is the user's words. Ignored questions leave nothing.
+4. **The intercept itself fires the close trigger**, and the guard's
+   minimum-session check (measured from `max(latest counted reach.at,
+   open-side per-app stamp)`) is what eats that false fire. Same finding as
+   draft one; it survives the delivery change untouched.
+5. **The lock objection was an objection to escalation, and it inverts.**
+   With quiet delivery there is nothing to ambush an unlock, while
+   lock-the-phone is plausibly the modal end of exactly the sessions this
+   feature exists for. Deliver on lock-closes; one guard line reverts it.
+6. **Discoverability is the real risk now.** `.provisional` means no banner
+   and no sound, and inline actions hide behind a long-press. The feature
+   could work perfectly and never be noticed. That is the correct trade for
+   a prototype (zero permission friction, zero annoyance) and the first
+   thing to revisit if it graduates — 0054's condition anticipated exactly
+   this fork.
+7. **Mode must be readable from a background intent** → UserDefaults, not
+   app state; device state by nature, so 0065's latch rule does not object.
 
 ## Options And Tradeoffs
 
-### A. Where the close reflection is stored
+### A. Delivery of the question *(the fork that reshaped this document)*
 
 | Option | Shape | Verdict |
 |---|---|---|
-| **A1. New `Reach` row, `surface: closeIntent`** | No migration; journal, export, encryption for free; excluded from counts by one filter | **Recommended.** A `Reach` row is already "an event with the user's words on it"; the surface says which event. |
-| A2. Second text field on the anchoring reach (`closingReflection`) | New attribute → freeze V4 models, add V5 + stage; muddles "reflection = the reason" (0054's honest-names rule); journal and export need new plumbing to show it | Rejected. Schema cost *and* semantic cost, for a prototype told not to report. |
-| A3. New model (`SessionNote`) | New model → V5, CloudKit ceremony, a new journal reader, new export section | Rejected. This is 0004's ghost. Nothing about the prototype needs a second table. |
+| A1. Foreground escalation (draft one) | Intercept-style; maximizes capture | **Rejected.** No exit: iOS cannot send the user anywhere neutral, and the only known URL is the app they just left. Also drags the lock-screen defense, the tracked→tracked yield race, and an unproven interruption UX along with it. |
+| **A2. Quiet notification, inline-answerable** | `UNTextInputNotificationAction` + one-tap actions, background handling; tap-through to the full screen as fallback | **Recommended.** Consent-shaped: reply where you are, tap in if you want room, ignore for free. Dissolves the lock, yield, and stranding problems outright. Cost: response rate — a whisper, not a gate. |
+| A3. Both, behind the mode button | A second developer toggle picks delivery | Rejected as spec (two prototypes' worth of surface), but A2's plumbing keeps A1 *possible* in a branch if device data demands a capture comparison. |
 
-One honest cost of A1: a `Reach` named "reach" now sometimes stores a
-non-reach. The surface vocabulary already crossed that bridge with `manual`
-("a reflection started deliberately from the mirror is journaling, never a
-reach"), and the counting rule is written where that distinction is enforced.
-`closeIntent` is the second citizen of that same category.
+The one-line version of the trade: **escalation maximizes capture,
+notification maximizes consent.** A debrief gates nothing, so consent wins.
 
-### B. Linking the close to the open
+### B. Where the close reflection is stored
+
+| Option | Shape | Verdict |
+|---|---|---|
+| **B1. New `Reach` row, `surface: closeIntent`** | No migration; journal, export, cloud encryption for free; one filter keeps it out of counts | **Recommended.** A `Reach` row is already "an event with the user's words on it"; `manual` set the precedent for non-reach citizens of the table. |
+| B2. Second text field on the anchoring reach | New attribute → SchemaV5; muddles "reflection = the reason" (0054's honest names); new journal/export plumbing | Rejected: schema cost *and* semantic cost, for a prototype told not to report. |
+| B3. New model (`SessionNote`) | SchemaV5, CloudKit ceremony, new readers everywhere | Rejected. This is 0004's ghost. |
+
+### C. Linking the close to the open
 
 | Option | Cost | Verdict |
 |---|---|---|
-| **B1. Adjacency at read time** — the latest non-`closeIntent` reach for the same target before the close row, within the staleness cap | Zero schema; the guard already computes this reach to measure the session | **Recommended for the prototype.** Nothing displays the link yet, so pay nothing to store it. |
-| B2. Stored pointer (`precededBy: UUID?` on `Reach`) | SchemaV5 (lightweight — optional, defaulted); must coordinate with the catalog-key branch's competing `SchemaV4`; UUID-not-relationship keeps CloudKit rules trivial | The real-feature shape, when something (a session view, the digest) actually renders the pair. Defer. |
-| B3. SwiftData relationship (`Reach` → `Reach`) | Same migration plus inverse-relationship ceremony on a self-referencing model | Rejected even for the real feature; a UUID does everything a display needs. |
+| **C1. Adjacency at read time** — latest non-`closeIntent` reach for the target before the close row, inside the staleness cap | Zero schema; the guard computes this reach anyway | **Recommended for the prototype.** Nothing renders the pair yet; pay nothing to store it. |
+| C2. Stored pointer (`precededBy: UUID?`) | SchemaV5 (lightweight); must coordinate with the catalog-key branch's competing `SchemaV4` | The real-feature shape, when a session view or the digest renders pairs. Defer. |
+| C3. SwiftData self-relationship | Same migration plus inverse ceremony | Rejected even then; a UUID does everything display needs. |
 
-### C. Keeping double reflections from being noisy
+### D. Keeping double reflections from being noisy
 
 | Option | Behavior | Verdict |
 |---|---|---|
-| **C1. Mode button (prototype)** | A developer toggle: before-mode (shipped behavior, close intent inert) or after-mode (open intent records silently, close intent presents) | **Recommended now.** One device, one experiment, honest A/B by flipping the switch. |
-| C2. Both fire | Reach reflection on the way in, session reflection on the way out | Rejected for the prototype — this is the noise the owner named. Worth one deliberate device-day *later*, since "both" is the only way to learn whether the pair is unbearable or actually the product. |
-| C3. Per-app reflection policy (real feature) | `TargetPause` grows into a per-app policy: **Before / After / Both / Paused-until** — the pause sheet's presets become one axis of a two-axis control | The real-feature answer, matching "extend the pause functionality to higher fidelity controls". `PauseOptionsSheet` and `PausePhrase` are the seams; the policy value would finally be a reason to persist per-app state beyond a date. Not specced here. |
+| **D1. Mode button (prototype)** | Developer toggle: before-mode (shipped behavior) or after-mode (open intent records silently, close intent posts) | **Recommended now.** One device, honest A/B by flipping the switch. |
+| D2. Both fire | Reach reflection in, session question out | Rejected for the prototype — the noise the owner named. Though notification delivery makes "both" *much* cheaper than draft one (the second ask is a quiet card, not a second ambush), so one deliberate device-day later is worth having. |
+| D3. Per-app reflection policy (real feature) | `TargetPause` grows into Before / After / Both / Paused-until; the pause sheet's presets become one axis of a two-axis control | The real-feature answer, matching "extend the pause functionality". Deserves its own exploration; the policy-should-sync vs pause-should-not tension (0065) lives there. |
 
-### D. Where the mode gate silences the open intercept
+### E. Where the mode gate silences the open intercept
 
-The open intent must keep *recording* in after-mode — the reach stream is the
-anchor chain, and 0045's model ("one row per distinct attempt") does not stop
-being true because the screen moved. Two placements:
+**Inside `InterceptionGate.decide` as a new silent reason (recommended)** —
+order: cooldown → after-mode → paused. `SilentReason.afterMode` records via
+`SilentOpen` with `intercepted: false` (no surface appeared — true to the
+field's name) **and arms the cooldown window**, so bursts still collapse to
+one reach in after-mode, unlike the paused branch which deliberately records
+each. Handling it in the intent instead would leave `DeepLinkRouter` and the
+Mac observer contradicting the mode. Known blemish carried from draft one:
+`MirrorView.pausedNote` captions every `intercepted == false` row as "slid by
+while reflections were paused", which becomes a white lie in after-mode —
+tolerable for a DEBUG prototype, a caption-with-a-reason if this ships.
 
-- **D1. Inside `InterceptionGate.decide` as a new silent reason
-  (recommended).** Order: cooldown → after-mode → paused. A new
-  `SilentReason.afterMode` records via `SilentOpen` with `intercepted: false`
-  (true to its name: no screen appeared) **and arms the cooldown window**, so
-  bursts still collapse to one reach in after-mode — unlike the paused branch,
-  which deliberately records each. The known blemish: `MirrorView.pausedNote`
-  captions every `intercepted == false` row as "slid by while reflections were
-  paused", which becomes a white lie in after-mode. Tolerable for a DEBUG
-  prototype; a real feature gives the caption a reason to read.
-- D2. In the intent, before the gate. Rejected: the gate is the one place
-  present/silent decisions live, and `DeepLinkRouter` and the Mac observer go
-  through it too — a mode handled in one caller is a mode the other callers
-  contradict.
+### F. What the one-tap notification buttons say
 
-### E. Second screen vs. second mode of `QuickReflectionView`
+The constraint: a notification action row realistically fits three, each must
+be a complete micro-reflection on its own (there is no second question
+coming), and each needs a `label` (button) and a `clause` (the saved
+sentence) — `GuidedOption`'s exact split, reused. Candidates considered:
+mirroring the drawer's three questions (rejected: an answer to question two
+alone, "I was chilling.", is not a session verdict), sentiment-only
+Good / Bad / Neutral (rejected: loses the one dimension the owner's
+prototype question is probing — intent vs. drift). Landed: two sentiment
+verdicts plus the drift confession, which between them cover the honest
+one-tap answers to "how do you feel about your time":
 
-0071 already litigated this for the guided flow and the answer transfers
-whole: the save/open/confirmation machinery (~120 lines, plus the
-`ActionStack` invariants and the `middle` no-swap rule) must not be
-duplicated. `ReflectionMode` branches exactly three members — `promptBlock`'s
-literal, the script handed to `GuidedAnswers`, and the action slot — plus the
-saved confirmation. Everything else (mic, keyboard, drawer, save, journal) is
-mode-blind. A separate `SessionReflectionView` would start life as a 1300-line
-copy with three lines changed. Rejected.
+| Button | Saved sentence |
+|---|---|
+| Time well spent | "That time on Instagram was time well spent." |
+| Not great | "I don't feel good about that time on Instagram." |
+| Stayed too long | "I stayed on Instagram longer than I meant to." |
+
+All three pass the 0071 lints by construction and read as journal entries,
+not survey codes. The set is a `GuidedScript`-adjacent constant
+(`CloseQuickAnswers`), one value, swappable without touching the plumbing.
 
 ## Recommendation
 
-Build the prototype as: **one new DEBUG-only intent + one pure guard + one
-threaded enum + one new guided script + one developer toggle.** No schema
-change, no reporting change beyond the counting exclusion, no onboarding
-change.
+Build the prototype as: **one background-only intent + one pure guard + one
+notification category with inline reply + one delegate + one threaded mode +
+one past-tense script + one developer toggle.** No schema change, no
+reporting beyond the counting exclusion and the export's new `event` axis,
+no onboarding change.
 
 ### The close-side flow
 
 ```mermaid
 flowchart TD
-    A["Instagram Is Closed<br/>(Shortcuts automation)"] --> B["ReflectAfterClosingIntent.perform()"]
+    A["Instagram Is Closed<br/>(Shortcuts automation)"] --> B["ReflectAfterClosingIntent.perform()<br/>background, never foregrounds"]
     B --> C{"mode == .afterClosing?"}
-    C -->|no| Z1["return silently"]
+    C -->|no| Z1["return"]
     C --> D{"target resolves,<br/>isTracked?"}
-    D -->|no| Z2["return silently"]
+    D -->|no| Z2["return"]
     D --> E{"paused?<br/>(global or app)"}
-    E -->|yes| Z3["return silently<br/>(no row — nothing happened worth a row)"]
-    E --> F{"open intercept<br/>just presented?<br/>(lastAny within seconds)"}
-    F -->|yes| Z4["yield to the open<br/>(tracked→tracked switch)"]
-    F --> FL{"device locked?<br/>(protected data unavailable)"}
-    FL -->|yes| Z7["skip — the close was a lock,<br/>not a departure"]
-    FL --> G["anchor = max(latest counted Reach.at,<br/>open-side per-app stamp)"]
+    E -->|yes| Z3["return"]
+    E --> G["anchor = max(latest counted Reach.at,<br/>open-side per-app stamp)"]
     G --> H{"minSession ≤ elapsed ≤ staleCap?"}
-    H -->|"too short<br/>(incl. our own intercept<br/>backgrounding the app)"| Z5["skip"]
-    H -->|"too stale<br/>(switcher-close hours later)"| Z5
+    H -->|"too short<br/>(incl. our own intercept<br/>backgrounding the app)"| Z4["skip"]
+    H -->|"too stale<br/>(switcher-close hours later)"| Z4
     H --> I{"close-side cooldown clear?"}
-    I -->|no| Z6["skip"]
-    I --> J["stamp close cooldown<br/>escalate to foreground"]
-    J --> K["ReflectionRouter.begin<br/>mode: .afterClosing, surface: closeIntent"]
-    K --> L["QuickReflectionView<br/>“How do you feel about your time on Instagram?”"]
-    style L fill:#e3f2e6,stroke:#2e7d32
+    I -->|no| Z5["skip"]
+    I --> J["stamp close cooldown<br/>post notification, id closeReflect.&lt;uuid&gt;<br/>(replaces any unanswered one)"]
+    J --> K{"user…"}
+    K -->|"long-press, types reply"| L1["delegate, in background:<br/>Reach row, typed"]
+    K -->|"long-press, taps an answer"| L2["delegate, in background:<br/>Reach row, buttons"]
+    K -->|"taps the body"| L3["app opens →<br/>QuickReflectionView, .afterClosing"]
+    K -->|"ignores it"| L4["nothing, ever<br/>(no row; next close replaces)"]
+    style L1 fill:#e3f2e6,stroke:#2e7d32
+    style L2 fill:#e3f2e6,stroke:#2e7d32
+    style L3 fill:#e3f2e6,stroke:#2e7d32
 ```
 
 Guard constants, all in one place (`CloseReflectGuard`), all named so the
 device test can argue with them: `minSession = 45` seconds (must exceed the
-intercept dance with margin), `staleCap = 6` hours, `yieldWindow = 10`
-seconds against the shared open-side `lastAny` stamp, close cooldown
+intercept dance with margin), `staleCap = 6` hours, close cooldown
 `window = 60` seconds in its own `StampWindow` namespace
-(`"closeReflectCooldown"` — never reuse `"reflectCooldown"`), and
-`escalationGrace = 5` seconds for the lock defense below.
+(`"closeReflectCooldown"` — never reuse `"reflectCooldown"`). Gone from
+draft one: the lock check and escalation-grace (no escalation to defend),
+and the tracked→tracked `yieldWindow` (no foreground to steal — closing
+Instagram into Twitter's intercept now just leaves Instagram's question
+waiting quietly, which is the correct outcome, not a race).
 
-### The lock-screen defense
+### The notification
 
-Locking the phone backgrounds the target and fires Is Closed exactly like a
-real departure. The owner's ruling: a lock must produce **nothing** — no
-reflection now, and no reflection waiting behind the next unlock. Two layers,
-because neither alone covers both timings:
+- **Content.** Title: *"How do you feel about your time on Instagram?"* —
+  the owner's line, verbatim, per target. Body: *"Reply here, or tap to open
+  your mirror."* Identifier `closeReflect.<targetUUID>` so a re-close
+  replaces the unanswered question instead of stacking; `userInfo` carries
+  `targetId` and `closedAt` (the fire time). Delivered via the existing
+  `NotificationScheduling` seam, extended with a category-carrying post.
+- **Category** `CLOSE_REFLECT`, registered at launch:
+  - `UNTextInputNotificationAction("closeReflect.reply", title: "Reflect",
+    options: [], textInputButtonTitle: "Save", textInputPlaceholder: "say it
+    however it comes out")` — the placeholder the screen already uses.
+  - Three `UNNotificationAction`s from `CloseQuickAnswers`, options `[]`
+    (background — the app must not foreground on a tap).
+- **Delegate.** A small `UNUserNotificationCenterDelegate` (new file,
+  `CloseReflectDelegate`), wired in `ImpulseMirrorApp`:
+  - Reply action → write a `Reach(target:, at: closedAt, surface:
+    .closeIntent, intercepted: true, reflection: text, inputMethod:
+    .typed)` — **`at` is the close time from `userInfo`, not the reply
+    time**, so a reply an hour later still journals against the session it
+    describes.
+  - Answer action → same row, the action's clause as the sentence,
+    `.buttons`.
+  - Default tap (the body) → `ReflectionRouter.begin(targetId:, surface:
+    .closeIntent, mode: .afterClosing)` — the app is foregrounding anyway
+    because the user chose it; nobody needs delivering afterward.
+  - Dismiss → nothing.
+- **No row on post.** The row exists only once words exist (reply, tap-answer,
+  or save on the tapped-through screen — where `logInterception()` runs on
+  appear exactly as it does today, and a skip leaves the same wordless row a
+  skipped intercept leaves).
 
-1. **Pre-escalation lock check.** Before escalating, the intent reads
-   `UIApplication.shared.isProtectedDataAvailable` (the App Intent runs in
-   our own process, so the read is legal). Protected data goes unavailable
-   shortly after lock, so any close fire that arrives after that point —
-   Shortcuts' own multi-second lag makes this the common case — is skipped
-   outright as `.locked`. On the Mac stub this input is always "unlocked",
-   which is moot since macOS has no close automation.
-2. **Foreground freshness check.** A fire that sneaks in during the
-   seconds-long grace between lock and protected-data-unavailable will pass
-   layer 1 and attempt escalation — which cannot complete behind a lock. The
-   intent notes the time before calling `escalateToForeground()`; when the
-   call resumes (or throws — device testing decides which iOS does), it
-   presents only if less than `escalationGrace` elapsed. An escalation that
-   resumes at an unlock minutes later returns without ever calling
-   `ReflectionRouter.begin`.
+### The screen in after-closing mode (the tap-through)
 
-The worst surviving residue: in the layer-2 race, the app may sit quietly
-foregrounded at next unlock showing the home screen — no interception, no
-question. That is rare (the fire must land inside the lock grace *and* pass
-every other guard) and soft (the mirror's home is a calm place to land). If
-even that offends on device, the remaining lever is presenting only after our
-scene actually reports `.active` within the grace, which is a small state
-hand-off in `ImpulseMirrorApp` rather than a redesign.
-
-### The screen in after-closing mode
-
-The mode changes four members and nothing else:
+`ReflectionMode` (`.beforeOpening` default / `.afterClosing`) threads through
+`ReflectionRouter.begin` → `PendingReflection` → `ReflectionContainer` →
+`QuickReflectionView` and branches four members, nothing else:
 
 | Member | `.beforeOpening` (today) | `.afterClosing` |
 |---|---|---|
 | `promptBlock` | "Why are you reaching for Instagram?" | "How do you feel about your time on Instagram?" |
 | guided script | `GuidedScript.standard` | `GuidedScript.afterClosing` |
 | `actionSlot` secondary | "Skip & Open Instagram" → `openTarget()` | "Skip" → dismiss (never reopen the app they just left) |
-| `savedConfirmation` | primary "Open Instagram", secondary "See your Instagram mirror" | primary "Done", secondary "See your Instagram mirror" |
+| `savedConfirmation` | primary "Open Instagram" | primary "Done" |
 
 `reachHeadline` ("You've reached for Instagram 4 times today.") stays in both
-modes — it is still true after a session and reads as context, not
-contradiction. `logInterception()` runs unchanged with `surface:
-closeIntent`; a skipped close reflection leaves a wordless row that no count
-and no journal will ever show, same as a skipped intercept.
+modes — still true after a session, reads as context. The mic, keyboard,
+drawer, `middle` no-swap rule, and save machinery are untouched.
 
-### The after-closing script
+### The after-closing guided script
 
-Past tense in both the questions and the clauses (0071's tense split existed
-because the question was asked *before* the thing it described; here both
-sides are after). Same lint constraints, same `appToken` substitution, same
-three-beat shape:
+Past tense in both questions and clauses (0071's tense split existed because
+its question preceded the thing described; here both sides are after). Same
+lints, same `appToken` substitution, same three-beat shape:
 
 1. **"Did you stay on ␌ as long as you meant to?"** — Yes → "I stayed on ␌
    about as long as I meant to." / No → "I stayed on ␌ longer than I meant
@@ -484,8 +532,8 @@ three-beat shape:
    much either way about it."
 
 Flattened: *"I stayed on Instagram longer than I meant to. I was killing
-time. I feel bad about that time."* — an honest journal entry composed in
-three taps, `InputMethod.buttons` as ever, excluded from `ownWords` as ever.
+time. I feel bad about that time."* — three taps, `InputMethod.buttons`,
+excluded from `ownWords` as ever.
 
 ### The mode machinery
 
@@ -503,28 +551,24 @@ stateDiagram-v2
     note right of After
         Open intent records silently
         (SilentReason.afterMode, arms cooldown).
-        Close intent guards, then presents.
+        Close intent guards, then posts
+        the notification.
     end note
 ```
 
-`ReflectionTiming` (name deliberately not "mode" in storage:
-`"reflectAfterClosing.enabled"`, a Bool, pinned in `StoredValueTests`), read
-raw from UserDefaults in the two intents and wrapped in an `@Observable` for
-the toggle row, on the `ProBeta` pattern. The row lives inside the existing
-`#if DEBUG` block of `ProBetaDeveloperSection`, captioned with the manual
-setup line for the second automation: *"In Shortcuts: Automation, New. When
-Instagram is closed, run immediately. Choose 'Reflect After Closing'."* The
-intent, the guard, the script value, and the toggle all compile under
-`#if DEBUG` for the prototype — Release builds carry no undisclosed Shortcuts
-action (2.3.1 has taught us to care), and the permanent intent type name is
-not burned by the gate.
+`ReflectionTiming`: UserDefaults Bool `"reflectAfterClosing.enabled"` (pinned
+in `StoredValueTests`), read raw in the two intents, wrapped in an
+`@Observable` for the toggle row inside `ProBetaDeveloperSection`'s existing
+`#if DEBUG` block, captioned with the setup line: *"In Shortcuts: Automation,
+New. When Instagram is closed, run immediately. Choose 'Reflect After
+Closing'."* The intent, guard, category, delegate, script value, and toggle
+all compile under `#if DEBUG` — Release carries no undisclosed Shortcuts
+action (2.3.1), and the permanent type name is not burned.
 
 ### Telling opens from closes in the data dump
 
-The surface distinction already reaches the export as a human-readable
-`trigger` string ("reached for app", "after closing"…), but analysis wants a
-machine axis, not string matching over prose. So the export row gains one
-derived field:
+The export already gets a human `trigger` string; analysis wants a machine
+axis, not string-matching over prose. Each row gains one derived field:
 
 ```json
 {
@@ -540,36 +584,29 @@ derived field:
 ```
 
 `event` is `"open"` (`appIntent`, `deepLink`, `safariExt`, `macAppOpen`),
-`"close"` (`closeIntent`), or `"journal"` (`manual`); an unknown surface from
-an older store exports `"open"`, matching how every other reader treats
-unrecognized strings (degrade, never trap). The mapping lives on the enum as
-`Surface.eventClass` — beside the vocabulary it classifies, and available to
-any future reader (the digest, a session view) that wants the same axis
-without re-deriving it. Adding a field is a shape change to the export JSON,
-so `schemaVersion` goes 5 → 6 (the 0071 precedent bumped nothing because it
-added only a new *value*; this adds a *field*). DEBUG-only surface, zero
-user-facing consequence.
+`"close"` (`closeIntent`), or `"journal"` (`manual`); unknown surfaces from
+older stores export `"open"` (degrade, never trap). The mapping lives on the
+enum as `Surface.eventClass`, available to any future reader that wants the
+same axis. A new field is a shape change: `Payload.schemaVersion` 5 → 6 (the
+0071 precedent bumped nothing because it added a *value*; this adds a
+*field*). DEBUG-only surface, zero user-facing consequence.
 
 ## Example Code
 
-The guard, pure and testable — the whole close-side brain:
+The guard — slimmer than draft one, still the whole close-side brain:
 
 ```swift
-/// Decides whether a close fire earns the session reflection.
-/// Pure: every input is handed in, nothing is read from globals,
-/// so the false-fire cases are plain unit tests.
+/// Decides whether a close fire earns the session question.
+/// Pure: every input handed in, so the false-fire cases are unit tests.
 enum CloseReflectGuard {
     static let minSession: TimeInterval = 45
     static let staleCap: TimeInterval = 6 * 3600
-    static let yieldWindow: TimeInterval = 10
-    static let escalationGrace: TimeInterval = 5
 
     enum Verdict: Equatable {
-        case present(anchor: Date)
+        case post(anchor: Date)
         case skip(Reason)
         enum Reason: Equatable {
-            case beforeMode, untracked, paused, yieldedToOpen
-            case tooShort, stale, cooldown, locked
+            case beforeMode, untracked, paused, tooShort, stale, cooldown
         }
     }
 
@@ -577,8 +614,6 @@ enum CloseReflectGuard {
         afterModeOn: Bool,
         isTracked: Bool,
         isPaused: Bool,
-        isDeviceLocked: Bool,        // !UIApplication.isProtectedDataAvailable
-        lastAnyOpenPresent: Date?,   // RetriggerGuard's shared lastAny stamp
         latestCountedReachAt: Date?, // newest non-closeIntent Reach for the target
         openSideStamp: Date?,        // reflectCooldown per-app stamp
         closeCooldownClear: Bool,
@@ -587,34 +622,29 @@ enum CloseReflectGuard {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
         guard !isPaused else { return .skip(.paused) }
-        guard !isDeviceLocked else { return .skip(.locked) }
-        if let t = lastAnyOpenPresent, now.timeIntervalSince(t) < yieldWindow {
-            return .skip(.yieldedToOpen)
-        }
-        // The anchor is the last moment we know the user went in:
-        // the admitting reach, or the later hand-off stamp
-        // (openTarget after a long dwell on the reflection screen).
-        let anchor = [latestCountedReachAt, openSideStamp]
-            .compactMap { $0 }.max()
+        // The anchor is the last moment we know the user went in: the
+        // admitting reach, or the later hand-off stamp (openTarget after
+        // a long dwell on the reflection screen).
+        let anchor = [latestCountedReachAt, openSideStamp].compactMap { $0 }.max()
         guard let anchor else { return .skip(.stale) }
         let elapsed = now.timeIntervalSince(anchor)
         guard elapsed >= minSession else { return .skip(.tooShort) }
         guard elapsed <= staleCap else { return .skip(.stale) }
         guard closeCooldownClear else { return .skip(.cooldown) }
-        return .present(anchor: anchor)
+        return .post(anchor: anchor)
     }
 }
 ```
 
-The intent is then a thin adapter, structurally a sibling of
-`ReflectBeforeOpeningIntent`:
+The intent — background-only, no escalation anywhere:
 
 ```swift
 #if DEBUG
 /// PERMANENT NAME (0055 rule): this type name is the action's Shortcuts id.
 /// DEBUG-only while the prototype runs; the gate does not burn the name.
-struct ReflectAfterClosingIntent: AppIntent, PlatformContinuableIntent {
+struct ReflectAfterClosingIntent: AppIntent {
     static let title: LocalizedStringResource = "Reflect After Closing"
+    static var supportedModes: IntentModes { .background }
     @Parameter(title: "App (required ⚠️)") var target: TargetAppEntity?
 
     @MainActor
@@ -623,37 +653,47 @@ struct ReflectAfterClosingIntent: AppIntent, PlatformContinuableIntent {
               let resolved = TargetStore.shared.target(id: target.id)
         else { return .result() }
         let verdict = CloseReflectGuard.decide(/* gathered state */)
-        guard case .present = verdict else { return .result() }
+        guard case .post = verdict else { return .result() }
         CloseRetriggerGuard.stamp(resolved.id)
-        // Lock defense, layer 2: escalation cannot complete behind a lock.
-        // If it resumes late (an unlock minutes from now), present nothing.
-        let decidedAt = Date()
-        try await escalateToForeground()
-        guard Date().timeIntervalSince(decidedAt)
-                < CloseReflectGuard.escalationGrace else { return .result() }
-        ReflectionRouter.shared.begin(
-            targetId: resolved.id,
-            surface: Surface.closeIntent,
-            mode: .afterClosing
-        )
+        await CloseReflectNotice.post(for: resolved)   // quiet, replaceable
         return .result()
     }
 }
 #endif
 ```
 
-And the two one-line vocabulary edits:
+The delegate's background write and the one-tap answers:
+
+```swift
+/// One-tap notification answers: complete micro-reflections, label + clause
+/// (a button title is not a sentence — GuidedOption's lesson, reapplied).
+enum CloseQuickAnswers {
+    static let all: [GuidedOption] = [
+        .init(label: "Time well spent",
+              clause: "That time on \(GuidedScript.appToken) was time well spent."),
+        .init(label: "Not great",
+              clause: "I don't feel good about that time on \(GuidedScript.appToken)."),
+        .init(label: "Stayed too long",
+              clause: "I stayed on \(GuidedScript.appToken) longer than I meant to."),
+    ]
+}
+
+// CloseReflectDelegate.didReceive, the three response kinds:
+// – UNTextInputNotificationResponse → save(text, .typed)
+// – an answer action id → save(clause with app name substituted, .buttons)
+// – UNNotificationDefaultActionIdentifier →
+//       ReflectionRouter.shared.begin(targetId:, surface: .closeIntent,
+//                                     mode: .afterClosing)
+// save() writes: Reach(target:, at: closedAt-from-userInfo,
+//                      surface: .closeIntent, intercepted: true,
+//                      reflection:, inputMethod:)
+```
+
+And the vocabulary edits:
 
 ```swift
 // Reach.swift — Surface gains:
 case closeIntent   // "Reflect After Closing" automation; a session note, not a reach
-
-// MirrorStats.swift — the counting boundary becomes:
-static let uncounted: Set<String> =
-    [Surface.manual.rawValue, Surface.closeIntent.rawValue]
-static func reaches(_ all: [Reach]) -> [Reach] {
-    all.filter { !uncounted.contains($0.surface) }
-}
 
 // Reach.swift — the analysis axis lives beside the vocabulary:
 extension Surface {
@@ -667,121 +707,140 @@ extension Surface {
     }
 }
 
-// ReflectionsExport.swift — triggerName's exhaustive switch gains:
-case .closeIntent: "after closing"
-// …the row gains `event` (Surface(rawValue:)?.eventClass ?? "open"),
+// MirrorStats.swift — the counting boundary becomes:
+static let uncounted: Set<String> =
+    [Surface.manual.rawValue, Surface.closeIntent.rawValue]
+static func reaches(_ all: [Reach]) -> [Reach] {
+    all.filter { !uncounted.contains($0.surface) }
+}
+
+// ReflectionsExport.swift — triggerName gains `case .closeIntent: "after
+// closing"`, rows gain `event` (Surface(rawValue:)?.eventClass ?? "open"),
 // and Payload's schemaVersion goes 5 → 6.
 ```
 
 ## Risks And Open Questions
 
-- **Is Closed is best-effort and the spec must stay honest about it.** It
-  fires on any backgrounding (including phone lock), can lag by seconds, and
-  0013 already flagged it as flakier than open. Every skip in the guard is
-  silent by design; a missed close reflection costs nothing, an unearned one
-  costs trust. Device testing, not simulation, is the only real verdict
-  (memory: no simulator verification).
-- **The lock-screen defense leans on undocumented timing.** The ruling is
-  settled (a lock produces nothing, ever), and the two-layer design above
-  implements it, but both layers rest on behavior Apple does not specify: how
-  fast protected data goes unavailable after lock, and whether
-  `continueInForeground` throws or parks behind a lock. The freshness check
-  is written to fail safe under either answer; the device test's job is to
-  confirm that "fail safe" never once shows a reflection at unlock, and to
-  measure how often the soft residue (the app foregrounded at unlock, showing
-  home) actually occurs.
-- **`minSession = 45` is a guess with two masters.** It must exceed the
-  intercept dance (escalate → reflect → open) measured from the *stamp*, and
-  it defines the shortest session worth asking about. If a user dwells on the
-  intercept for a while and then bounces out of Instagram in 20 seconds, the
-  anchor math (max of reach-at and stamp) keeps it correct — but the constant
-  itself wants tuning on device.
-- **Foreground escalation after leaving an app is unproven UX.** On open, the
-  user was headed into friction anyway; on close, they were headed
-  *somewhere else*. `continueInForeground(alwaysConfirm: false)` behavior on
-  this seam carries `PlatformContinuableIntent`'s "TEST ON DEVICE" warning
-  doubly. If iOS shows a confirmation banner here, the feature may need it to
-  stay — an always-confirm close reflection might even be the right softness.
+- **Discoverability is the load-bearing risk.** Provisional delivery means
+  Notification Center only — no banner, no sound — and the inline actions
+  hide behind a long-press most people never perform. The prototype may
+  under-fire not because the mechanic is wrong but because nobody sees it.
+  If device testing confirms the mechanic and indicts the volume, the
+  graduation options in order of escalation: a real permission ask (0054's
+  designed-in condition), then the Time Sensitive entitlement (App Review
+  bait per the `ImpulseMirror.entitlements.template` warning — a decision,
+  not a default).
+- **Reply latency vs. honest timestamps.** A reply can arrive hours after
+  the close. Writing `at` from `userInfo.closedAt` keeps the journal honest
+  about *which session* the words describe, at the cost of a row whose `at`
+  precedes its own creation — no current reader cares (the journal sorts by
+  `at`, which is exactly the desired order), but export consumers should
+  know `timestamp` means "when the session ended", which the doc comment on
+  the export struct should say.
+- **Is Closed remains best-effort.** Fires on any backgrounding, lags by
+  seconds, historically flakier than open (0013's warning, still true).
+  Every skip is silent by design; a missed question costs nothing. Device
+  testing, not simulation, is the verdict (memory: no simulator
+  verification).
+- **The lock decision is reversed on new reasoning — confirm it on device.**
+  Draft one skipped lock-closes to protect the unlock; this draft delivers
+  because a quiet card protects itself and lock is how doomscrolls end. If
+  waking the phone to a waiting "How do you feel…" ever reads as an ambush
+  in practice, `.skip(.locked)` is one guard line away.
+- **One-shot actions cap the inline mechanic.** No multi-step script in a
+  notification, ever — the three-question drawer is tap-through-only. If the
+  one-tap answers turn out to be the dominant input, the `CloseQuickAnswers`
+  vocabulary becomes the de-facto product and deserves the same scrutiny the
+  drawer's script got in 0071 (a closed vocabulary flattened to prose at
+  save, never a column).
 - **The `pausedNote` white lie.** After-mode's silent opens write
-  `intercepted: false`, and the mirror captions those as "slid by while
+  `intercepted: false`, captioned by the mirror as "slid by while
   reflections were paused". Accepted for the DEBUG prototype; a real feature
   needs a reason on the row or a caption that reads the mode.
-- **Tense and voice of the question.** "How do you feel about your time on
-  Instagram?" is the owner's line and ships as written. Whether the *guided*
-  copy above passes `ReviewLint.shameVocabulary` is enforced by test, but
-  whether it *feels* shame-free after a 90-minute session is a copy review
-  question for a human.
-- **Real-feature policy design is deliberately unspecced.** C3 (per-app
-  Before / After / Both / Paused) turns `TargetPause` from a date into a
-  policy value, which collides productively with 0065's "no new per-device
-  latches" line — a policy *should* sync, a pause should not. That tension
-  deserves its own exploration before any real-feature work.
-- **If B2 (stored pointer) ever lands, the version number is contested.**
-  Main's `SchemaV4` and the catalog-key branch's `SchemaV4` already collide;
-  a `SchemaV5` here makes a three-way merge of `SchemaHistory`. Coordinate
-  with that branch before freezing anything.
-- **The Mac.** `ImpulseMirrorMac` compiles all of `ImpulseMirror/`, so
-  everything here must build there (the `#if DEBUG` gates and
-  `PlatformContinuableIntent` stub cover it), but macOS has no Is Closed
-  automation — `MacActivationObserver` watches activation only. The Mac
-  simply does not get this prototype; a deactivation observer is the Mac
-  answer if the feature graduates.
+- **Copy is drafted, not approved.** The notification title is the owner's
+  line verbatim; the body line, the three button labels, and their saved
+  sentences are proposals. The lints are enforced by test; whether "Stayed
+  too long" reads shame-free at 1am is a human call.
+- **Notification actions on provisional delivery** are documented to work
+  when the notification is expanded, but the exact affordance (how obvious
+  the reply field is from Notification Center) varies by iOS version — a
+  specific thing for the device test to look at before any copy tuning.
+- **If C2 (stored pointer) ever lands, the version number is contested** —
+  main's `SchemaV4` and the catalog-key branch's `SchemaV4` already collide;
+  coordinate before freezing a V5.
+- **The Mac.** Everything here compiles in `ImpulseMirrorMac` (the `#if
+  DEBUG` gates and the delegate's UIKit-free core), but macOS has no Is
+  Closed automation — the Mac simply does not get this prototype. A
+  deactivation observer beside `MacActivationObserver` is the Mac answer if
+  the feature graduates.
 
 ## Implementation Checklist
 
 Vocabulary and counting:
 - [ ] Add `Surface.closeIntent` with the "session note, not a reach" doc
       comment in [`Reach.swift`](../../ImpulseMirror/Model/Reach.swift)
-- [ ] Extend `MirrorStats.reaches` to exclude it; add a `MirrorStatsTests`
-      case proving `closeIntent` rows never count
+- [ ] Extend `MirrorStats.reaches` to exclude it; `MirrorStatsTests` case
+      proving `closeIntent` rows never count
 - [ ] Name it in `ReflectionsExport.triggerName` ("after closing")
 - [ ] `Surface.eventClass` ("open" / "close" / "journal"); export rows gain
-      `event`, `Payload.schemaVersion` 5 → 6, plus an export test pinning the
-      mapping for every case
+      `event`, `Payload.schemaVersion` 5 → 6, export test pinning the
+      mapping for every case, and a doc comment noting `timestamp` means
+      session end for close rows
 
-The mode thread:
-- [ ] `ReflectionMode` enum (`.beforeOpening` default, `.afterClosing`);
-      thread through `ReflectionRouter.begin` → `PendingReflection` →
-      `ReflectionContainer` → `QuickReflectionView`
+The mode thread (the tap-through screen):
+- [ ] `ReflectionMode` enum; thread through `ReflectionRouter.begin` →
+      `PendingReflection` → `ReflectionContainer` → `QuickReflectionView`
 - [ ] Branch `promptBlock`, `actionSlot` (Skip, no reopen), and
       `savedConfirmation` (Done primary) on the mode
 - [ ] Verify the mic, keyboard, drawer, and `middle` no-swap invariants are
       untouched in after-mode (0071's recorded breakages)
-
-The script:
 - [ ] `GuidedScript.afterClosing` in
       [`GuidedReflection.swift`](../../ImpulseMirror/Reflection/GuidedReflection.swift),
-      script chosen by the mode at `GuidedAnswers` construction
-- [ ] Extend `GuidedReflectionTests` to run every lint (em dash, banned
-      phrases, `" | "`, newline, length) over **both** scripts, plus a
+      chosen by mode at `GuidedAnswers` construction; extend
+      `GuidedReflectionTests` to run every lint over **both** scripts plus a
       flattened-sentence golden for the new one
 
-The intent and guard (all `#if DEBUG` for the prototype):
-- [ ] `CloseReflectGuard` (pure) + `CloseReflectGuardTests` covering: our own
-      intercept's false fire, tracked→tracked yield, stale switcher close,
-      pause, cooldown, the locked device, and the happy path
-- [ ] The escalation freshness check in the intent (present only within
-      `escalationGrace` of the decision)
-- [ ] `CloseRetriggerGuard` over a new `StampWindow` namespace
-      `"closeReflectCooldown"`; add its `forget` to `Target.pruneResidue`
-- [ ] Expose a read of the open side's per-app stamp time and `lastAny` time
-      from [`StampWindow`](../../ImpulseMirror/Core/StampWindow.swift)
-      (timestamp accessor, not just `isWithin`)
-- [ ] `ReflectAfterClosingIntent` in `ImpulseMirror/Intents/`, sibling of the
-      open intent: same `TargetAppEntity` parameter shape, same
-      `parameterSummary` nil-tolerance, escalate-then-present ordering
-- [ ] `SilentReason.afterMode` branch in
+The notification (all `#if DEBUG` for the prototype):
+- [ ] Extend `NotificationScheduling` with a category-carrying post (and
+      category registration at launch); keep `ReviewAnnounce`'s call sites
+      untouched
+- [ ] `CloseReflectNotice`: title from the target, body line, identifier
+      `closeReflect.<uuid>` (replace-on-repost), `userInfo` with `targetId` +
+      `closedAt`
+- [ ] `CloseQuickAnswers` (three `GuidedOption`s); run the 0071 lints over
+      labels and clauses in tests
+- [ ] `CloseReflectDelegate` (`UNUserNotificationCenterDelegate`), wired in
+      [`ImpulseMirrorApp.swift`](../../ImpulseMirror/App/ImpulseMirrorApp.swift):
+      reply → typed row, answer action → buttons row, body tap →
+      `ReflectionRouter.begin(mode: .afterClosing)`; the background `save`
+      writes `at` from `closedAt`
+- [ ] Remove the delivered notification once answered; clear any pending one
+      in `Target.pruneResidue(for:)` on untrack
+
+The intent and guard (all `#if DEBUG`):
+- [ ] `CloseReflectGuard` (pure) + tests: intercept's false fire (sub-45s
+      anchor), stale switcher close, pause, cooldown, happy path
+- [ ] `CloseRetriggerGuard` over `StampWindow` namespace
+      `"closeReflectCooldown"`; `forget` added to `Target.pruneResidue`
+- [ ] Timestamp accessor on
+      [`StampWindow`](../../ImpulseMirror/Core/StampWindow.swift) (the guard
+      needs the open-side stamp's *time*, not just `isWithin`)
+- [ ] `ReflectAfterClosingIntent` in `ImpulseMirror/Intents/`,
+      background-only (`supportedModes: .background`), same
+      `TargetAppEntity` parameter shape and `parameterSummary` nil-tolerance
+      as the open intent
+- [ ] `SilentReason.afterMode` in
       [`InterceptionGate.swift`](../../ImpulseMirror/Core/InterceptionGate.swift)
       (order: cooldown → after-mode → paused; records via `SilentOpen`, arms
       the cooldown window) + gate tests
 
 The mode button:
-- [ ] `ReflectionTiming` observable over UserDefaults key
-      `"reflectAfterClosing.enabled"`; pin the key in `StoredValueTests`
-- [ ] Toggle row inside `ProBetaDeveloperSection`'s `#if DEBUG` block, with
-      the second-automation setup line as its caption
-- [ ] A `-reflectAfterClosing` launch argument so previews and the test host
-      can force the mode (pattern:
+- [ ] `ReflectionTiming` observable over `"reflectAfterClosing.enabled"`;
+      pin the key in `StoredValueTests`
+- [ ] Toggle row inside `ProBetaDeveloperSection`'s `#if DEBUG` block,
+      captioned with the second-automation setup line
+- [ ] A `-reflectAfterClosing` launch argument for previews and the test
+      host (pattern:
       [`DebugOverride.swift`](../../ImpulseMirror/Review/DebugOverride.swift))
 
 Docs:
@@ -790,33 +849,41 @@ Docs:
 
 ## Validation Checklist
 
-Unit (runnable in the worktree, remembering keychain-adjacent tests want the
-main checkout):
-- [ ] `CloseReflectGuardTests` green, including the intercept-false-fire case
-      with a sub-45-second anchor
-- [ ] Both guided scripts pass every copy lint; after-closing flattening
-      golden matches
+Unit (runnable in the worktree; keychain-adjacent tests want the main
+checkout):
+- [ ] `CloseReflectGuardTests` green, including the intercept-false-fire
+      case
+- [ ] Both guided scripts and `CloseQuickAnswers` pass every copy lint;
+      flattening goldens match
 - [ ] `MirrorStats` proves `closeIntent` is uncounted; digest fixture proves
       a week containing close reflections renders identically to one without
+- [ ] Export test: `event` present on every row, closes read `"close"`,
+      `schemaVersion` is 6, close-row `timestamp` equals the seeded
+      `closedAt`
 
 Device (Ananta, Debug build — the only signal that counts):
-- [ ] Intercept Instagram, reflect, open, leave within 30s: **no** close
-      reflection (threshold ate the bounce and the intercept's own fire)
-- [ ] A real multi-minute session, then home: close reflection appears with
-      the session question and the past-tense drawer; saving lands the
-      sentence in Instagram's journal
-- [ ] Instagram → Twitter (both tracked): Twitter's intercept presents,
-      Instagram's close yields silently
-- [ ] Lock the phone mid-session, unlock at varying delays (5s, 1min, 10min):
-      **never** a reflection at unlock; note whether the soft residue (the
-      app foregrounded on home) ever appears, and how often
-- [ ] Export the JSON after a mixed day: every row carries `event`, closes
-      read `"close"`, `schemaVersion` is 6
+- [ ] Intercept Instagram, reflect, open, leave within 30s: **no**
+      notification (threshold ate the bounce and the intercept's own fire)
+- [ ] A real multi-minute session, then home: the question appears in
+      Notification Center, quietly — no banner, no sound
+- [ ] Long-press → reply inline → the sentence is in Instagram's journal
+      **without the app ever opening**
+- [ ] Long-press → tap "Stayed too long" → the sentence lands, `buttons`,
+      app still never opened
+- [ ] Tap the notification body: straight into the session question screen;
+      Done lands on our home (chosen, not stranded); the drawer runs the
+      past-tense script
+- [ ] Ignore a question, close Instagram again later: one notification, the
+      new question replaced the old
+- [ ] Lock the phone to end a session: the question waits quietly; confirm
+      it does not read as an ambush at unlock (the reversed lock decision)
+- [ ] Instagram → Twitter (both tracked): Twitter's intercept presents
+      normally; Instagram's question sits in Notification Center
 - [ ] Pause Instagram, use it, close it: nothing appears
-- [ ] Toggle back to before-mode: intercepts behave exactly as shipped; close
-      automation fires into silence
-- [ ] Home screen and mirror counts identical before and after a day of
-      close reflections
+- [ ] Toggle back to before-mode: intercepts behave exactly as shipped; the
+      close automation fires into silence
+- [ ] Home and mirror counts identical before and after a day of close
+      reflections
 
 ## References
 
@@ -826,14 +893,16 @@ Device (Ananta, Debug build — the only signal that counts):
   (cancelled; the scope this doc refuses);
   [0044](0044_%5B_%5D_REACHES_AND_OPENS_FROM_THE_FIRING_STREAM.md) /
   [0045](0045_%5B_%5D_REACH_AND_OPEN_AS_FIRST_CLASS_MODELS.md) /
-  [0054](0054_%5B_%5D_DEAD_DATA_PURGE_AND_HONEST_NAMES.md) (the reach model
-  and the death of opens);
+  [0054](0054_%5B_%5D_DEAD_DATA_PURGE_AND_HONEST_NAMES.md) (the reach model,
+  the death of opens, and the notification-return condition);
   [0071 — Guided Button Reflection](0071_%5B_%5D_GUIDED_BUTTON_REFLECTION_ON_THE_INTERCEPT.md)
-  (the mode-not-screen precedent and the script seam);
+  (mode-not-screen, the script seam, label/clause);
   [0065 — iCloud Sync](0065_%5B_%5D_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md)
   (latch and schema rules);
   [0077 — Observation Windows](0077_%5B_%5D_OBSERVATION_WINDOWS_WHEN_WERE_WE_WATCHING.md)
-  (the SchemaV4 that is live).
+  (the SchemaV4 that is live);
+  [`ReviewAnnounce.swift`](../../ImpulseMirror/Wrapped/ReviewAnnounce.swift)
+  (the designed notification return this rides).
 - one sec's paired open/close automations:
   [setup](https://one-sec.app/setup/),
   [initial Shortcuts setup](https://tutorials.one-sec.app/en/articles/3034626),
