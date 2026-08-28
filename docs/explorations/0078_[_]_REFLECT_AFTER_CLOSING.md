@@ -896,43 +896,56 @@ Docs:
 
 ## Validation Checklist
 
-Unit (runnable in the worktree; keychain-adjacent tests want the main
+*(Rewritten 2026-08-28 to match the shipped design — the original list
+predates the appendage redesign, the noticing copy, and the one-action
+notification.)*
+
+Unit (all green as of `b00b7c7`; keychain-adjacent tests want the main
 checkout):
-- [x] `CloseReflectGuardTests` green, including the intercept-false-fire
-      case
-- [x] Both guided scripts and `CloseQuickAnswers` pass every copy lint;
-      flattening goldens match
+- [x] `CloseReflectTests` green: the pure guard (short session, stale, no
+      anchor, cooldown, before-mode, our-screen-was-up), the anchor
+      predicate ignoring journaling rows, the inline reply writing a typed
+      row at the close time, the body tap parking for activation, and the
+      gate ignoring the toggle entirely
+- [x] Both guided scripts pass every copy lint; flattening goldens match
 - [x] `MirrorStats` proves `closeIntent` is uncounted; digest fixture proves
       a week containing close reflections renders identically to one without
 - [x] Export test: `event` present on every row, closes read `"close"`,
       `schemaVersion` is 6, close-row `timestamp` equals the seeded
       `closedAt`
+- [x] CI-shape runs locally: the iOS scheme's full test pass and the Mac
+      scheme's build, both `CODE_SIGNING_ALLOWED=NO` (the Actions budget is
+      exhausted, so these local runs are the gate)
 
 Device (Ananta, Debug build — the only signal that counts):
-- [ ] Intercept Instagram, reflect, open, leave within 30s: **no**
-      notification (threshold ate the bounce and the intercept's own fire)
-- [ ] A real multi-minute session, then home: the question appears in
-      Notification Center, quietly — no banner, no sound
-- [ ] Long-press → reply inline → the sentence is in Instagram's journal
-      **without the app ever opening**
-- [ ] Long-press → tap "Stayed too long" → the sentence lands, `buttons`,
-      app still never opened
-- [ ] Tap the notification body: straight into the session question screen;
-      Done lands on our home (chosen, not stranded); the drawer runs the
-      past-tense script
-- [ ] Ignore a question, close Instagram again later: one notification, the
-      new question replaced the old
-- [ ] Ignore a question, then reopen Instagram: the pending question is gone
-      the moment the new session starts
-- [ ] Lock the phone to end a session: the question waits quietly; confirm
-      it does not read as an ambush at unlock (the reversed lock decision)
-- [ ] Instagram → Twitter (both tracked): Twitter's intercept presents
-      normally; Instagram's question sits in Notification Center
-- [ ] Pause Instagram, use it, close it: nothing appears
-- [ ] Toggle back to before-mode: intercepts behave exactly as shipped; the
-      close automation fires into silence
-- [ ] Home and mirror counts identical before and after a day of close
-      reflections
+- [ ] Open a tracked app: the intercept behaves exactly as shipped, with the
+      new question ("What impulse brought you to X right now?"), toggle on
+      or off
+- [ ] A real session over 5 seconds, then home: the banner arrives — title
+      "Reflect on X", body "What did you notice?" — and long-pressing shows
+      exactly ONE action, the Reflect reply field
+- [ ] Inline reply from the banner: the words land in the mirror's "What
+      you noticed after X" section without the app ever opening
+- [ ] Tap the banner body: the session screen presents cleanly (no Skip,
+      input row at the bottom), the drawer runs the noticing script, and
+      saving reads "Saved to your X mirror."
+- [ ] A sub-5-second bounce: nothing posts; the Developer row reads
+      "skipped: session under 5s"
+- [ ] Ignore a question: it is swept ~30 seconds later at the next app wake,
+      and a re-close replaces rather than stacks
+- [ ] A banner tapped while a reflection is already open for another app is
+      dropped ("Last tap: tap skipped, a reflection was open") and the
+      typed words survive
+- [ ] A mirror whose ONLY words are close reflections still shows "See all
+      entries" (inside the close-words card)
+- [ ] Pause on: intercepts go silent, the close question still fires (the
+      toggle ignores pause by design)
+- [ ] Home counts, the mirror chart, and the weekly digest are unchanged
+      after a day of close reflections
+- [ ] A "Your week is ready" notification tap still opens the review (its
+      delegate path changed in this branch)
+- [ ] Toggle off: the close automation fires into "fired, mode off" and
+      everything behaves exactly as main
 
 ## References
 
