@@ -75,11 +75,15 @@ Why the obvious design (run the intercept twice) fails, in escalating order:
   **in the background** — the app never opens. Tapping the body is the
   fallback: it opens straight into `QuickReflectionView` in a new
   after-closing mode, guided drawer and mic included.
-- **No row until they answer.** The intercept logs on appear because the
-  reach already happened; a posted question that gets ignored is not an
-  event. An unanswered close notification expires without a trace, and a
-  re-close replaces it (one identifier per target), so Notification Center
-  never accumulates stale homework.
+- **No row until they answer — because the session already has one.** Every
+  session gets its reach row at the *open* (presented in before-mode, silent
+  in after-mode; keeping the silent record is why after-mode still runs the
+  open intent). The `closeIntent` row is a second, optional row for the same
+  session: a container for the user's words, never a record of the close
+  event itself — close events with no words attached would be session
+  tracking, the `Open` model's ghost that 0054 purged. So the pairing an
+  analysis wants is reach row + optional answer row, joined by adjacency,
+  and an ignored question loses nothing that was ever ours to keep.
 - **A guard, not a gate.** The intent posts only when: the mode says
   after-closing, the target is tracked, nothing is paused, and the *anchor*
   (the most recent admission into the app — the latest counted reach or the
@@ -496,6 +500,18 @@ waiting quietly, which is the correct outcome, not a race).
   or save on the tapped-through screen — where `logInterception()` runs on
   appear exactly as it does today, and a skip leaves the same wordless row a
   skipped intercept leaves).
+- **Stale-question hygiene** — an unanswered question can never accumulate:
+  1. **One per mirror, structurally.** The fixed identifier
+     `closeReflect.<targetUUID>` means a repost *replaces* the delivered
+     card; five unanswered closes leave one question. Worst case across the
+     whole device is one card per tracked mirror.
+  2. **Answering removes it** (reply, tap-answer, or body tap).
+  3. **A new session supersedes it.** When the open path fires for a target
+     (presented or silent), it removes that target's pending question — the
+     user is back in the app, and "how was your time" about the *previous*
+     session is stale homework. Lives beside the gate so every open surface
+     (intent, deep link, Mac observer) clears it consistently.
+  4. **Untracking clears it** via `Target.pruneResidue(for:)`.
 
 ### The screen in after-closing mode (the tap-through)
 
@@ -814,8 +830,10 @@ The notification (all `#if DEBUG` for the prototype):
       reply → typed row, answer action → buttons row, body tap →
       `ReflectionRouter.begin(mode: .afterClosing)`; the background `save`
       writes `at` from `closedAt`
-- [ ] Remove the delivered notification once answered; clear any pending one
-      in `Target.pruneResidue(for:)` on untrack
+- [ ] Stale-question hygiene: remove the delivered notification once
+      answered; the open path (beside `InterceptionGate`, so intent, deep
+      link, and Mac observer all pass through it) clears the target's
+      pending question; `Target.pruneResidue(for:)` clears on untrack
 
 The intent and guard (all `#if DEBUG`):
 - [ ] `CloseReflectGuard` (pure) + tests: intercept's false fire (sub-45s
@@ -875,6 +893,8 @@ Device (Ananta, Debug build — the only signal that counts):
       past-tense script
 - [ ] Ignore a question, close Instagram again later: one notification, the
       new question replaced the old
+- [ ] Ignore a question, then reopen Instagram: the pending question is gone
+      the moment the new session starts
 - [ ] Lock the phone to end a session: the question waits quietly; confirm
       it does not read as an ambush at unlock (the reversed lock decision)
 - [ ] Instagram → Twitter (both tracked): Twitter's intercept presents
