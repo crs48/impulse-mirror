@@ -269,9 +269,13 @@ final class CloseReflectTests: XCTestCase {
     func testTheDigestIsBlindToCloseReflections() throws {
         let ctx = makeContext()
         let target = try seedTarget(ctx)
+        // All twelve inside one clock hour: the peak-hour pick breaks ties by
+        // iteration order, so a spread fixture makes the digest itself wobble
+        // between two builds of the SAME data — which is not what this test
+        // is about.
         for i in 0..<12 {
             ctx.insert(Reach(target: target,
-                             at: now.addingTimeInterval(-Double(i + 1) * 3_600),
+                             at: now.addingTimeInterval(-3_600 + Double(i) * 60),
                              surface: Surface.appIntent.rawValue, intercepted: true,
                              reflection: i == 0 ? "picked it up out of habit" : nil))
         }
@@ -285,9 +289,7 @@ final class CloseReflectTests: XCTestCase {
         try ctx.save()
         let after = try XCTUnwrap(RealWeekDigest.build(ctx: ctx, now: now))
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        XCTAssertEqual(try encoder.encode(before), try encoder.encode(after),
+        XCTAssertEqual(before, after,
                        "a session note must change nothing in the weekly digest")
     }
 

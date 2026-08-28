@@ -872,13 +872,13 @@ Docs:
 
 Unit (runnable in the worktree; keychain-adjacent tests want the main
 checkout):
-- [ ] `CloseReflectGuardTests` green, including the intercept-false-fire
+- [x] `CloseReflectGuardTests` green, including the intercept-false-fire
       case
-- [ ] Both guided scripts and `CloseQuickAnswers` pass every copy lint;
+- [x] Both guided scripts and `CloseQuickAnswers` pass every copy lint;
       flattening goldens match
-- [ ] `MirrorStats` proves `closeIntent` is uncounted; digest fixture proves
+- [x] `MirrorStats` proves `closeIntent` is uncounted; digest fixture proves
       a week containing close reflections renders identically to one without
-- [ ] Export test: `event` present on every row, closes read `"close"`,
+- [x] Export test: `event` present on every row, closes read `"close"`,
       `schemaVersion` is 6, close-row `timestamp` equals the seeded
       `closedAt`
 
