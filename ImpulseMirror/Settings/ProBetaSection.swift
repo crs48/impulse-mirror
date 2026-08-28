@@ -124,7 +124,15 @@ struct ProBetaDeveloperSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Reflect after closing (prototype)", isOn: Binding(
                         get: { timing.afterClosing },
-                        set: { timing.afterClosing = $0 }))
+                        set: { on in
+                            timing.afterClosing = on
+                            // Turning the mode on IS the consent moment: ask
+                            // for banner delivery right here, once, while the
+                            // user is opting into a notification feature.
+                            // Quiet provisional is near-invisible for this
+                            // question (Notification Center only).
+                            if on { Task { await CloseReflectNotice.requestAlertDelivery() } }
+                        }))
                     Text("In Shortcuts: Automation, New. When the app is closed, "
                          + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
                          + "and set it to the same app.")

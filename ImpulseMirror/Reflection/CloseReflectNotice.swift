@@ -82,6 +82,21 @@ enum CloseReflectNotice {
         "closeReflect.pending.\(targetId.uuidString)"
     }
 
+    /// The full-delivery ask (0078, device test): provisional's quiet
+    /// delivery lands in Notification Center only — no banner, no lock
+    /// screen — which for a "how was your time" question is close to
+    /// invisible. The mode toggle turning ON is the one moment the user has
+    /// just opted into a notification-based feature, so that is when this
+    /// asks for real alert delivery (alert only: the content sets no sound,
+    /// so the question arrives as a banner, never a noise). 0054's condition
+    /// — notifications return deliberately, with the ask designed in — is
+    /// met by the ask having exactly this trigger. A decline degrades to the
+    /// provisional floor `post` already handles.
+    static func requestAlertDelivery() async {
+        _ = try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert])
+    }
+
     /// Post the question, via `ensureQuietAuthorization` — the one designed
     /// permission story (`NotificationScheduling`), shared with
     /// `ReviewAnnounce.announce`. Returns whether anything was actually

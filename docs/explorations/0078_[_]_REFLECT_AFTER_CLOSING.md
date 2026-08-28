@@ -746,15 +746,16 @@ static func reaches(_ all: [Reach]) -> [Reach] {
 
 ## Risks And Open Questions
 
-- **Discoverability is the load-bearing risk.** Provisional delivery means
-  Notification Center only — no banner, no sound — and the inline actions
-  hide behind a long-press most people never perform. The prototype may
-  under-fire not because the mechanic is wrong but because nobody sees it.
-  If device testing confirms the mechanic and indicts the volume, the
-  graduation options in order of escalation: a real permission ask (0054's
-  designed-in condition), then the Time Sensitive entitlement (App Review
-  bait per the `ImpulseMirror.entitlements.template` warning — a decision,
-  not a default).
+- **Discoverability is the load-bearing risk — and the first device test
+  confirmed it** (2026-08-28): quiet delivery was invisible in practice, so
+  the prototype now takes the graduation step this bullet predicted. Turning
+  the mode toggle ON asks for real alert delivery (`.alert` only — the
+  content sets no sound, so the question arrives as a banner, never a
+  noise); the toggle-on moment is the designed consent moment 0054's
+  condition demands, and a decline degrades to the provisional floor. The
+  inline actions still hide behind a long-press; the Time Sensitive
+  entitlement remains not-a-default (App Review bait per the
+  `ImpulseMirror.entitlements.template` warning).
 - **Reply latency vs. honest timestamps.** A reply can arrive hours after
   the close. Writing `at` from `userInfo.closedAt` keeps the journal honest
   about *which session* the words describe, at the cost of a row whose `at`
