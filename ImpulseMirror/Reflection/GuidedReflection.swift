@@ -113,7 +113,7 @@ enum GuidedScript {
             GuidedOption(label: "No", clause: "I checked \(appToken) unconsciously."),
         ]),
         GuidedQuestion(prompt: "What kind of session was that?", options: [
-            GuidedOption(label: "An endless scroll", clause: "It was an endless scroll."),
+            GuidedOption(label: "Endless scroll", clause: "It was an endless scroll."),
             GuidedOption(label: "A useful one", clause: "It was actually useful."),
             GuidedOption(label: "A rabbit hole", clause: "I got pulled down a rabbit hole."),
             GuidedOption(label: "Toes in the sand", clause: "I was just kicking my toes in the sand."),
