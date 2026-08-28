@@ -59,11 +59,13 @@ Three things make this more interesting than "run the intercept twice":
   permanent Shortcuts identifier (0055's renaming rule), so the name is chosen
   once, here.
 - **A guard, not a gate.** The intent presents only when: the mode says
-  after-closing, the target is tracked, nothing is paused, the *anchor* (the
-  most recent admission of the user into the app) is older than a minimum
-  session length and younger than a staleness cap, and the close-side cooldown
-  window is clear. The minimum-session check is what eats the false fire from
-  our own intercept. All of it lives in one pure, testable decision function.
+  after-closing, the target is tracked, nothing is paused, the device is not
+  locked (a lock fires Is Closed too, and a lock must produce nothing — not
+  even at the next unlock), the *anchor* (the most recent admission of the
+  user into the app) is older than a minimum session length and younger than
+  a staleness cap, and the close-side cooldown window is clear. The
+  minimum-session check is what eats the false fire from our own intercept.
+  All of it lives in one pure, testable decision function.
 - **Same screen, second mode.** `ReflectionMode` (`.beforeOpening` /
   `.afterClosing`) threads through `ReflectionRouter.begin` →
   `PendingReflection` → `ReflectionContainer` → `QuickReflectionView`. The
@@ -393,7 +395,9 @@ flowchart TD
     E -->|yes| Z3["return silently<br/>(no row — nothing happened worth a row)"]
     E --> F{"open intercept<br/>just presented?<br/>(lastAny within seconds)"}
     F -->|yes| Z4["yield to the open<br/>(tracked→tracked switch)"]
-    F --> G["anchor = max(latest counted Reach.at,<br/>open-side per-app stamp)"]
+    F --> FL{"device locked?<br/>(protected data unavailable)"}
+    FL -->|yes| Z7["skip — the close was a lock,<br/>not a departure"]
+    FL --> G["anchor = max(latest counted Reach.at,<br/>open-side per-app stamp)"]
     G --> H{"minSession ≤ elapsed ≤ staleCap?"}
     H -->|"too short<br/>(incl. our own intercept<br/>backgrounding the app)"| Z5["skip"]
     H -->|"too stale<br/>(switcher-close hours later)"| Z5
@@ -410,7 +414,39 @@ device test can argue with them: `minSession = 45` seconds (must exceed the
 intercept dance with margin), `staleCap = 6` hours, `yieldWindow = 10`
 seconds against the shared open-side `lastAny` stamp, close cooldown
 `window = 60` seconds in its own `StampWindow` namespace
-(`"closeReflectCooldown"` — never reuse `"reflectCooldown"`).
+(`"closeReflectCooldown"` — never reuse `"reflectCooldown"`), and
+`escalationGrace = 5` seconds for the lock defense below.
+
+### The lock-screen defense
+
+Locking the phone backgrounds the target and fires Is Closed exactly like a
+real departure. The owner's ruling: a lock must produce **nothing** — no
+reflection now, and no reflection waiting behind the next unlock. Two layers,
+because neither alone covers both timings:
+
+1. **Pre-escalation lock check.** Before escalating, the intent reads
+   `UIApplication.shared.isProtectedDataAvailable` (the App Intent runs in
+   our own process, so the read is legal). Protected data goes unavailable
+   shortly after lock, so any close fire that arrives after that point —
+   Shortcuts' own multi-second lag makes this the common case — is skipped
+   outright as `.locked`. On the Mac stub this input is always "unlocked",
+   which is moot since macOS has no close automation.
+2. **Foreground freshness check.** A fire that sneaks in during the
+   seconds-long grace between lock and protected-data-unavailable will pass
+   layer 1 and attempt escalation — which cannot complete behind a lock. The
+   intent notes the time before calling `escalateToForeground()`; when the
+   call resumes (or throws — device testing decides which iOS does), it
+   presents only if less than `escalationGrace` elapsed. An escalation that
+   resumes at an unlock minutes later returns without ever calling
+   `ReflectionRouter.begin`.
+
+The worst surviving residue: in the layer-2 race, the app may sit quietly
+foregrounded at next unlock showing the home screen — no interception, no
+question. That is rare (the fire must land inside the lock grace *and* pass
+every other guard) and soft (the mirror's home is a calm place to land). If
+even that offends on device, the remaining lever is presenting only after our
+scene actually reports `.active` within the grace, which is a small state
+hand-off in `ImpulseMirrorApp` rather than a redesign.
 
 ### The screen in after-closing mode
 
@@ -483,6 +519,37 @@ intent, the guard, the script value, and the toggle all compile under
 action (2.3.1 has taught us to care), and the permanent intent type name is
 not burned by the gate.
 
+### Telling opens from closes in the data dump
+
+The surface distinction already reaches the export as a human-readable
+`trigger` string ("reached for app", "after closing"…), but analysis wants a
+machine axis, not string matching over prose. So the export row gains one
+derived field:
+
+```json
+{
+  "timestamp": "2026-08-25T21:14:09Z",
+  "app": "Instagram",
+  "text": "I stayed on Instagram longer than I meant to. I was killing time.",
+  "inputMethod": "buttons",
+  "wordCount": 12,
+  "trigger": "after closing",
+  "event": "close",
+  "id": "…"
+}
+```
+
+`event` is `"open"` (`appIntent`, `deepLink`, `safariExt`, `macAppOpen`),
+`"close"` (`closeIntent`), or `"journal"` (`manual`); an unknown surface from
+an older store exports `"open"`, matching how every other reader treats
+unrecognized strings (degrade, never trap). The mapping lives on the enum as
+`Surface.eventClass` — beside the vocabulary it classifies, and available to
+any future reader (the digest, a session view) that wants the same axis
+without re-deriving it. Adding a field is a shape change to the export JSON,
+so `schemaVersion` goes 5 → 6 (the 0071 precedent bumped nothing because it
+added only a new *value*; this adds a *field*). DEBUG-only surface, zero
+user-facing consequence.
+
 ## Example Code
 
 The guard, pure and testable — the whole close-side brain:
@@ -495,13 +562,14 @@ enum CloseReflectGuard {
     static let minSession: TimeInterval = 45
     static let staleCap: TimeInterval = 6 * 3600
     static let yieldWindow: TimeInterval = 10
+    static let escalationGrace: TimeInterval = 5
 
     enum Verdict: Equatable {
         case present(anchor: Date)
         case skip(Reason)
         enum Reason: Equatable {
             case beforeMode, untracked, paused, yieldedToOpen
-            case tooShort, stale, cooldown
+            case tooShort, stale, cooldown, locked
         }
     }
 
@@ -509,6 +577,7 @@ enum CloseReflectGuard {
         afterModeOn: Bool,
         isTracked: Bool,
         isPaused: Bool,
+        isDeviceLocked: Bool,        // !UIApplication.isProtectedDataAvailable
         lastAnyOpenPresent: Date?,   // RetriggerGuard's shared lastAny stamp
         latestCountedReachAt: Date?, // newest non-closeIntent Reach for the target
         openSideStamp: Date?,        // reflectCooldown per-app stamp
@@ -518,6 +587,7 @@ enum CloseReflectGuard {
         guard afterModeOn else { return .skip(.beforeMode) }
         guard isTracked else { return .skip(.untracked) }
         guard !isPaused else { return .skip(.paused) }
+        guard !isDeviceLocked else { return .skip(.locked) }
         if let t = lastAnyOpenPresent, now.timeIntervalSince(t) < yieldWindow {
             return .skip(.yieldedToOpen)
         }
@@ -555,7 +625,12 @@ struct ReflectAfterClosingIntent: AppIntent, PlatformContinuableIntent {
         let verdict = CloseReflectGuard.decide(/* gathered state */)
         guard case .present = verdict else { return .result() }
         CloseRetriggerGuard.stamp(resolved.id)
+        // Lock defense, layer 2: escalation cannot complete behind a lock.
+        // If it resumes late (an unlock minutes from now), present nothing.
+        let decidedAt = Date()
         try await escalateToForeground()
+        guard Date().timeIntervalSince(decidedAt)
+                < CloseReflectGuard.escalationGrace else { return .result() }
         ReflectionRouter.shared.begin(
             targetId: resolved.id,
             surface: Surface.closeIntent,
@@ -580,8 +655,22 @@ static func reaches(_ all: [Reach]) -> [Reach] {
     all.filter { !uncounted.contains($0.surface) }
 }
 
+// Reach.swift — the analysis axis lives beside the vocabulary:
+extension Surface {
+    var eventClass: String {
+        switch self {
+        case .appIntent, .deepLink, .safariExt, .macAppOpen: "open"
+        case .closeIntent:                                   "close"
+        case .manual:                                        "journal"
+        case .preview, .demoSeed:                            "open" // never exported
+        }
+    }
+}
+
 // ReflectionsExport.swift — triggerName's exhaustive switch gains:
 case .closeIntent: "after closing"
+// …the row gains `event` (Surface(rawValue:)?.eventClass ?? "open"),
+// and Payload's schemaVersion goes 5 → 6.
 ```
 
 ## Risks And Open Questions
@@ -592,12 +681,15 @@ case .closeIntent: "after closing"
   silent by design; a missed close reflection costs nothing, an unearned one
   costs trust. Device testing, not simulation, is the only real verdict
   (memory: no simulator verification).
-- **The lock-screen close.** Lock the phone while in Instagram and the close
-  fires; if the guard presents, escalation happens behind the lock and the
-  reflection is waiting at next unlock, possibly hours-stale in feel even
-  when inside `staleCap`. Options if the device test hates it: shrink
-  `staleCap`, or check `UIApplication`/protected-data state before
-  escalating. Left open deliberately — measure first.
+- **The lock-screen defense leans on undocumented timing.** The ruling is
+  settled (a lock produces nothing, ever), and the two-layer design above
+  implements it, but both layers rest on behavior Apple does not specify: how
+  fast protected data goes unavailable after lock, and whether
+  `continueInForeground` throws or parks behind a lock. The freshness check
+  is written to fail safe under either answer; the device test's job is to
+  confirm that "fail safe" never once shows a reflection at unlock, and to
+  measure how often the soft residue (the app foregrounded at unlock, showing
+  home) actually occurs.
 - **`minSession = 45` is a guess with two masters.** It must exceed the
   intercept dance (escalate → reflect → open) measured from the *stamp*, and
   it defines the shortest session worth asking about. If a user dwells on the
@@ -643,6 +735,9 @@ Vocabulary and counting:
 - [ ] Extend `MirrorStats.reaches` to exclude it; add a `MirrorStatsTests`
       case proving `closeIntent` rows never count
 - [ ] Name it in `ReflectionsExport.triggerName` ("after closing")
+- [ ] `Surface.eventClass` ("open" / "close" / "journal"); export rows gain
+      `event`, `Payload.schemaVersion` 5 → 6, plus an export test pinning the
+      mapping for every case
 
 The mode thread:
 - [ ] `ReflectionMode` enum (`.beforeOpening` default, `.afterClosing`);
@@ -664,7 +759,9 @@ The script:
 The intent and guard (all `#if DEBUG` for the prototype):
 - [ ] `CloseReflectGuard` (pure) + `CloseReflectGuardTests` covering: our own
       intercept's false fire, tracked→tracked yield, stale switcher close,
-      pause, cooldown, and the happy path
+      pause, cooldown, the locked device, and the happy path
+- [ ] The escalation freshness check in the intent (present only within
+      `escalationGrace` of the decision)
 - [ ] `CloseRetriggerGuard` over a new `StampWindow` namespace
       `"closeReflectCooldown"`; add its `forget` to `Target.pruneResidue`
 - [ ] Expose a read of the open side's per-app stamp time and `lastAny` time
@@ -710,8 +807,11 @@ Device (Ananta, Debug build — the only signal that counts):
       sentence in Instagram's journal
 - [ ] Instagram → Twitter (both tracked): Twitter's intercept presents,
       Instagram's close yields silently
-- [ ] Lock the phone mid-session: note what greets the next unlock, and
-      whether it feels acceptable
+- [ ] Lock the phone mid-session, unlock at varying delays (5s, 1min, 10min):
+      **never** a reflection at unlock; note whether the soft residue (the
+      app foregrounded on home) ever appears, and how often
+- [ ] Export the JSON after a mixed day: every row carries `event`, closes
+      read `"close"`, `schemaVersion` is 6
 - [ ] Pause Instagram, use it, close it: nothing appears
 - [ ] Toggle back to before-mode: intercepts behave exactly as shipped; close
       automation fires into silence
