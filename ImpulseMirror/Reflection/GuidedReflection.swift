@@ -11,9 +11,10 @@ import Foundation
 ///
 /// It is **not** a dialogue engine. 0024 designed a branching per-app tree
 /// with a DSL, a director, and a keyword router, and every line of it was
-/// deleted in the 0045 purge. There is one script here. A second script would
-/// be a second value; choosing between them is a later problem, and until
-/// someone actually needs it there is nothing here to select over.
+/// deleted in the 0045 purge. There are two scripts here — `standard` for the
+/// intercept, `afterClosing` (0078) for the session question — and choosing
+/// between them is the caller's one-line decision (`QuickReflectionView`
+/// picks by its `mode`). Still values, still no engine.
 
 /// One answer chip.
 ///
@@ -91,6 +92,30 @@ enum GuidedScript {
         GuidedQuestion(prompt: "How do you feel about this reach?", options: [
             GuidedOption(label: "Good", clause: "I feel good about this reach."),
             GuidedOption(label: "Bad", clause: "I feel bad about this reach."),
+            GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
+        ]),
+    ]
+
+    /// The session script (0078) — the second value 0071's header predicted.
+    /// Asked *after* the app closed, from the close notification's tap-through,
+    /// so the tense split above collapses: the session is over, and both the
+    /// questions and the clauses are past tense. Same copy rules, same lints,
+    /// same three-beat shape as `standard`.
+    static let afterClosing: [GuidedQuestion] = [
+        GuidedQuestion(prompt: "Did you stay on \(appToken) as long as you meant to?", options: [
+            GuidedOption(label: "Yes", clause: "I stayed on \(appToken) about as long as I meant to."),
+            GuidedOption(label: "No", clause: "I stayed on \(appToken) longer than I meant to."),
+        ]),
+        GuidedQuestion(prompt: "What were you doing in there?", options: [
+            GuidedOption(label: "Research", clause: "I was looking something up."),
+            GuidedOption(label: "A specific task", clause: "I was in the middle of something."),
+            GuidedOption(label: "Relaxing", clause: "I was chilling."),
+            GuidedOption(label: "Killing time", clause: "I was killing time."),
+            GuidedOption(label: "Something else", clause: nil),
+        ]),
+        GuidedQuestion(prompt: "How do you feel about that time?", options: [
+            GuidedOption(label: "Good", clause: "I feel good about that time."),
+            GuidedOption(label: "Bad", clause: "I feel bad about that time."),
             GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
         ]),
     ]

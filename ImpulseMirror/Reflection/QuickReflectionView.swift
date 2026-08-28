@@ -13,6 +13,11 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
+    /// Which face this screen wears (0078). `.afterClosing` branches exactly
+    /// four members — the prompt, the guided script, the skip action, and the
+    /// saved confirmation's primary — and nothing else: the mic, keyboard,
+    /// drawer, and save machinery are mode-blind.
+    var mode: ReflectionMode = .beforeOpening
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -309,7 +314,9 @@ struct QuickReflectionView: View {
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
-        Text("Why are you reaching for \(target.displayName)?")
+        Text(mode == .afterClosing
+             ? "How do you feel about your time on \(target.displayName)?"
+             : "Why are you reaching for \(target.displayName)?")
             .font(.amHeadline)
             .tracking(-0.4)
             .lineSpacing(3)
@@ -346,7 +353,11 @@ struct QuickReflectionView: View {
             // reflection" did on the screen before.
             ActionStack {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                if openFailed { openFailedNote } else {
+                if mode == .afterClosing {
+                    // They just left the app, on purpose. The one thing this
+                    // slot must never do here is reopen it (0078).
+                    PrimaryAction("Done") { finish() }
+                } else if openFailed { openFailedNote } else {
                     PrimaryAction("Open \(target.displayName)") { openTarget() }
                 }
             }
@@ -689,6 +700,10 @@ struct QuickReflectionView: View {
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
                 PrimaryAction("Save Reflection") { save() }
+            } else if mode == .afterClosing {
+                // The session question's skip: dismiss, nothing written, and
+                // never back into the app they just left (0078).
+                SecondaryAction("Skip", height: Tokens.primaryHeight) { skipClose() }
             } else {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps
@@ -770,7 +785,9 @@ struct QuickReflectionView: View {
         fieldFocused = false
         typing = false
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-            guided = GuidedAnswers()
+            guided = GuidedAnswers(script: mode == .afterClosing
+                                   ? GuidedScript.afterClosing
+                                   : GuidedScript.standard)
         }
     }
 
@@ -867,6 +884,16 @@ struct QuickReflectionView: View {
     private func skipAndOpen() {
         discardLiveRecording()
         openTarget()
+    }
+
+    /// The after-closing skip (0078): dismiss, nothing written beyond the
+    /// wordless row `logInterception` already left (the same residue a skipped
+    /// intercept leaves — invisible to every count and every journal). No
+    /// `openTarget`, no cooldown stamp: the session is over, and this screen
+    /// must never be a way back into the app it is asking about.
+    private func skipClose() {
+        discardLiveRecording()
+        finish()
     }
 
     /// Commit the reflection (with words or without) and show the confirmation —
@@ -981,10 +1008,14 @@ struct QuickReflectionView: View {
     /// The header ✕ / put-down: keep the words, don't open. Arm the window so if
     /// they slip into the app moments later anyway, it reads as this same reach
     /// rather than re-prompting.
+    ///
+    /// Not in after-closing mode (0078): there is no live reach to shield, and
+    /// arming the OPEN side's window here would make a re-open within it read
+    /// as a cooldown echo — swallowing the reach row that re-open should mint.
     private func closeToMirror() {
         discardLiveRecording()
         saveContent()
-        RetriggerGuard.stamp(target.id)
+        if mode != .afterClosing { RetriggerGuard.stamp(target.id) }
         finish()
     }
 

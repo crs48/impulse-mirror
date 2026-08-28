@@ -807,13 +807,13 @@ Vocabulary and counting:
       session end for close rows
 
 The mode thread (the tap-through screen):
-- [ ] `ReflectionMode` enum; thread through `ReflectionRouter.begin` →
+- [x] `ReflectionMode` enum; thread through `ReflectionRouter.begin` →
       `PendingReflection` → `ReflectionContainer` → `QuickReflectionView`
-- [ ] Branch `promptBlock`, `actionSlot` (Skip, no reopen), and
+- [x] Branch `promptBlock`, `actionSlot` (Skip, no reopen), and
       `savedConfirmation` (Done primary) on the mode
 - [ ] Verify the mic, keyboard, drawer, and `middle` no-swap invariants are
       untouched in after-mode (0071's recorded breakages)
-- [ ] `GuidedScript.afterClosing` in
+- [x] `GuidedScript.afterClosing` in
       [`GuidedReflection.swift`](../../ImpulseMirror/Reflection/GuidedReflection.swift),
       chosen by mode at `GuidedAnswers` construction; extend
       `GuidedReflectionTests` to run every lint over **both** scripts plus a

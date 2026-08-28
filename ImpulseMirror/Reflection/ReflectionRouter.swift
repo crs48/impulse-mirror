@@ -12,9 +12,15 @@ final class ReflectionRouter {
 
     var pending: PendingReflection?
 
-    /// Per-app: the action knew its app.
-    func begin(targetId: UUID, startedAt: Date = Date(), surface: String = Surface.appIntent.rawValue) {
-        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
+    /// Per-app: the action knew its app. `mode` picks which face the screen
+    /// wears (0078): `.beforeOpening` is the intercept, `.afterClosing` the
+    /// session question a close notification tapped through to — same screen,
+    /// different prompt, script, and exits.
+    func begin(targetId: UUID, startedAt: Date = Date(),
+               surface: String = Surface.appIntent.rawValue,
+               mode: ReflectionMode = .beforeOpening) {
+        pending = PendingReflection(kind: .app(targetId), startedAt: startedAt,
+                                    surface: surface, mode: mode)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
@@ -35,6 +41,17 @@ final class ReflectionRouter {
     func clear() { pending = nil }
 }
 
+/// Which face the reflection screen wears (0078). Not persisted anywhere —
+/// provenance is the `surface` string on the Reach; this only shapes the UI.
+enum ReflectionMode: String, Equatable {
+    /// The intercept: "Why are you reaching for X?", asked before the app.
+    case beforeOpening
+    /// The session question: "How do you feel about your time on X?", asked
+    /// after the app closed. Past-tense guided script, no way back into the
+    /// app from this screen (they just left it on purpose).
+    case afterClosing
+}
+
 struct PendingReflection: Identifiable, Equatable {
     enum Kind: Equatable {
         case app(UUID)         // normal per-app reflection
@@ -46,4 +63,5 @@ struct PendingReflection: Identifiable, Equatable {
     let kind: Kind
     let startedAt: Date
     let surface: String
+    var mode: ReflectionMode = .beforeOpening
 }

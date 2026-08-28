@@ -340,7 +340,8 @@ struct ImpulseMirrorApp: App {
                     ReflectionContainer(
                         kind: pending.kind,
                         startedAt: pending.startedAt,
-                        surface: pending.surface
+                        surface: pending.surface,
+                        mode: pending.mode
                     )
                 }
                 .onChange(of: scenePhase) { _, phase in
