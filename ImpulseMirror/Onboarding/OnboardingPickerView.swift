@@ -1,80 +1,61 @@
 import SwiftUI
+import SwiftData
 
-/// Step 1 — "Pick One App to Mirror" (0082 screen 1a).
+/// "Create Your First Mirror" (0072) — the shortlist, not the catalog.
 ///
-/// The featured shortlist over the full catalog: a first-run user has no
-/// opinion to search with, and a wall of options at the moment of highest
-/// intent is where they stall. The shortlist is the overlays that declare
-/// `featured: true` — curation is pack data, not code (0082 finding 6) — in
-/// the design's order, and "See all N supported apps" opens the catalog
-/// sheet (1b) for everyone else.
+/// The 220-app catalog with its search field and A-Z rail is the right screen
+/// for *managing* mirrors and the wrong one for making a first choice: a
+/// first-run user has no opinion to search with, and a wall of options at the
+/// moment of highest intent is where they stall. Five apps, one tap, and
+/// "you can add more anytime" — which is true, and is where the catalog lives.
 ///
-/// **Nothing is persisted here.** The old picker minted the `Target` on
-/// Continue; the funnel defers that to purchase (0082: the store holds
-/// nothing until money changes hands, which is also what makes the demo's
-/// zero-rows rule checkable). The choice travels as pack data — an entry
-/// name and a pack id in `OnboardingProgress`.
+/// The five are read out of `SchemeRegistry`, never hardcoded, so a rename or
+/// a scheme fix in the catalog reaches this screen too. Creation goes through
+/// `MirrorCreation`, so `firstTargetAdded` still has exactly one emitter.
 struct OnboardingPickerView: View {
-    var onContinue: (StudyCatalog.Choice) -> Void
+    @Environment(\.modelContext) private var ctx
+    var onContinue: (Target) -> Void
 
-    /// Built once per presentation (~15 small JSON reads). `@State` with an
-    /// initial value, not a computed property: the catalog must not be
-    /// re-read from disk on every body pass.
-    @State private var catalog = StudyCatalog.load()
-    @State private var selected: StudyCatalog.App?
-    @State private var showingCatalog = false
+    @State private var selected: String?
+
+    /// The shortlist, in the mockups' order. Deliberately the apps people
+    /// actually reach for without meaning to — the ones this product is for.
+    private static let names = ["Reddit", "Instagram", "TikTok", "YouTube", "X"]
+
+    private var entries: [SchemeRegistry.Entry] {
+        Self.names.compactMap { name in
+            SchemeRegistry.known.first { $0.name == name }
+        }
+    }
 
     var body: some View {
+        // A ScrollView on the app's gutter, exactly like the home screen: this
+        // is a content screen, not a hero one, and it was reading as a
+        // different app's screen on a wider margin with nothing above the
+        // title (Ananta, 2026-08-13).
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                FunnelEyebrow(text: FunnelCopy.step(1))
-                    .padding(.bottom, Tokens.Space.s)
-                OnboardingScreenHeader(title: FunnelCopy.pickTitle,
-                                       subtitle: FunnelCopy.pickSubtitle)
+                OnboardingScreenHeader(
+                    title: "Create Your First Mirror",
+                    subtitle: "Pick one app to start. You can add more anytime.")
 
                 Card {
-                    ForEach(Array(catalog.featured.enumerated()), id: \.element.id) { index, app in
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         Button {
-                            selected = app
+                            selected = entry.name
                         } label: {
-                            AppRow(name: app.name,
-                                   accessory: selected?.id == app.id ? .checkmark : .none)
+                            AppRow(name: entry.name,
+                                   accessory: selected == entry.name ? .checkmark : .none)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected?.id == app.id ? [.isSelected] : [])
-                        if index < catalog.featured.count - 1 {
+                        .accessibilityAddTraits(selected == entry.name ? [.isSelected] : [])
+                        if index < entries.count - 1 {
                             CardDivider(inset: Tokens.rowDividerInset)
                         }
                     }
                 }
                 .padding(.top, OnboardingScreenHeader.toContent)
-                .motion(Motion.response, value: selected?.id)
-
-                // The door to the full list (1b): confirming we support their
-                // app is step 1's real job — a user whose app is missing must
-                // leave here, not after paying.
-                Button {
-                    showingCatalog = true
-                } label: {
-                    HStack {
-                        Text(FunnelCopy.seeAll(catalog.count))
-                            .font(.amBody.weight(.semibold))
-                            .foregroundStyle(Tokens.textPrimary)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.amCaption.weight(.semibold))
-                            .foregroundStyle(Tokens.textTertiary)
-                    }
-                    .padding(.horizontal, Tokens.Space.m + 2)
-                    .frame(height: Tokens.rowHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.bannerRadius,
-                                         style: .continuous)
-                            .fill(Tokens.surfaceRaised.opacity(0.6))
-                    )
-                }
-                .buttonStyle(.pressable)
-                .padding(.top, Tokens.Space.m)
+                .motion(Motion.response, value: selected)
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.top, OnboardingLayout.topInset)
@@ -84,48 +65,22 @@ struct OnboardingPickerView: View {
         .background(Tokens.surface.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             ActionStack {
-                PrimaryAction(selected.map { FunnelCopy.mirrorCTA($0.name) }
-                              ?? FunnelCopy.mirrorCTA("One App")) {
-                    confirm()
+                PrimaryAction("Continue") {
+                    guard let entry = entries.first(where: { $0.name == selected }) else { return }
+                    onContinue(MirrorCreation.track(entry, in: ctx))
                 }
                 // Present but disabled, rather than hidden: the capsule is the
                 // page's anchor, and a button that appeared once you chose
                 // would move the one thing the eye is resting on.
+                //
+                // `.disabled`, not `.allowsHitTesting(false)` — that only stops
+                // touches. VoiceOver still announced an enabled "Continue",
+                // and activating it did nothing and said nothing. This marks it
+                // not-enabled, so it is read as dimmed.
                 .opacity(selected == nil ? 0.35 : 1)
                 .disabled(selected == nil)
                 .motion(Motion.response, value: selected == nil)
             }
         }
-        .sheet(isPresented: $showingCatalog) {
-            OnboardingCatalogSheet(catalog: catalog, selected: $selected) {
-                showingCatalog = false
-                confirm()
-            }
-        }
-        // Preselect the first featured app so the CTA opens already naming a
-        // choice — the design's own resting state (1a shows Instagram
-        // checked). One-time; a user's tap wins from then on.
-        .onAppear {
-            if selected == nil { selected = catalog.featured.first }
-        }
-    }
-
-    private func confirm() {
-        guard let selected, let choice = catalog.choice(for: selected) else {
-            // The pack files could not resolve — an authoring failure the
-            // validator should have caught. Nothing to do here but log; the
-            // CTA stays and a retry re-reads the library.
-            Log.interception.error("funnel: pack resolution failed for \(selected?.packId ?? "nil", privacy: .public)")
-            return
-        }
-        onContinue(choice)
     }
 }
-
-// MARK: - Previews
-
-#if DEBUG
-#Preview("Step 1 · picker") {
-    OnboardingPickerView { _ in }
-}
-#endif

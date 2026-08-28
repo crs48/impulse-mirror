@@ -1,5 +1,10 @@
 # V2 Work Packages: Sequencing For Parallel Agents
 
+> **REVERTED (2026-08-28).** Built in waves 1–4 (PRs #116–#121), then the
+> whole v2 study program was reverted to `120a808f` by 0085. The code
+> exists only in git history; this document is preserved as the planning
+> record.
+
 ## Problem Statement
 
 Explorations 0078–0082 fully specify the v2 pivot: subscription → one-off

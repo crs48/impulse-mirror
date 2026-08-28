@@ -39,16 +39,4 @@ final class TargetStore {
     func tracked(bundleId: String) -> Target? {
         tracked().first { $0.bundleIdentifier == bundleId }
     }
-
-    /// Match by bundle id over ALL targets, tombstones included (0083 WP2,
-    /// kept by WP9): the Mac seam needs the row's id before it can ask
-    /// `StudyStore.seamAdmits`, and the seam no longer applies any tracked
-    /// check of its own — the study row is the authority — so the lookup must
-    /// not embed one either. Prefers a tracked match so the selection is
-    /// exactly what `tracked(bundleId:)` produced whenever one exists
-    /// (duplicates shouldn't exist — the catalog dedupes by natural key —
-    /// but a tie must not change seam behavior).
-    func target(bundleId: String) -> Target? {
-        tracked(bundleId: bundleId) ?? all().first { $0.bundleIdentifier == bundleId }
-    }
 }

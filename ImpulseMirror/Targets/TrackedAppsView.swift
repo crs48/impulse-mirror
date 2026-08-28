@@ -32,7 +32,7 @@ struct TrackedAppsView: View {
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
     @State private var manageTarget: Target?
-    // 0084 review — the arrival problem: an intent-driven reflection presents
+    // 0078 review — the arrival problem: an intent-driven reflection presents
     // at the ROOT, and a root cover cannot present while this view's own
     // cover or sheet occupies the chain (the step-7 test creates exactly that
     // state). When a reflection begins, this view stands down.
@@ -140,7 +140,7 @@ struct TrackedAppsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            // A full-screen cover, not a sheet (0084 device feedback,
+            // A full-screen cover, not a sheet (0078 device feedback,
             // 2026-08-24): the accordion is a screen the user flips open and
             // returns to while building the automation, and doing that inside
             // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
@@ -336,7 +336,7 @@ struct TrackedAppsView: View {
             MirrorCreation.retrack(t, in: ctx)
             // Decided at tap time, not render time: a mirror whose automation
             // has fired opens the manage sheet, everything else the setup
-            // cover (0084 device feedback — reopening the instructions on a
+            // cover (0078 device feedback — reopening the instructions on a
             // working mirror read as "something is unfinished").
             if !AutomationVerification.setupPending(targetId: t.id) {
                 manageTarget = t

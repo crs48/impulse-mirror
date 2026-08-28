@@ -98,31 +98,3 @@ describe("PRODUCT_IDS", () => {
     expect(() => loadEnv(bare)).toThrow(/PRODUCT_IDS.*PRODUCT_ID/s);
   });
 });
-
-/// WP4 — the study consumables ride a SEPARATE list, so a desk that predates
-/// them boots unchanged (empty list, study routes refuse) and deleting the
-/// subscription later is deleting PRODUCT_IDS, not untangling a shared one.
-describe("STUDY_PRODUCT_IDS", () => {
-  const sandbox = { ...base, APPLE_ENVIRONMENT: "Sandbox" };
-
-  it("parses the comma-separated list, tolerating whitespace", () => {
-    expect(loadEnv({
-      ...sandbox,
-      STUDY_PRODUCT_IDS:
-        "com.impulsemirror.app.study.first, com.impulsemirror.app.study.repeat",
-    }).STUDY_PRODUCT_IDS).toEqual([
-      "com.impulsemirror.app.study.first",
-      "com.impulsemirror.app.study.repeat",
-    ]);
-  });
-
-  it("defaults to an empty list rather than failing the boot", () => {
-    expect(loadEnv(sandbox).STUDY_PRODUCT_IDS).toEqual([]);
-  });
-
-  it("trims the study inference key, and leaves it optional", () => {
-    expect(loadEnv(sandbox).STUDY_INFERENCE_KEY).toBeUndefined();
-    expect(loadEnv({ ...sandbox, STUDY_INFERENCE_KEY: " sk-or-v1-study \n" })
-      .STUDY_INFERENCE_KEY).toBe("sk-or-v1-study");
-  });
-});

@@ -30,7 +30,6 @@ const env: Env = {
   BUNDLE_ID: "com.impulsemirror.app",
   PRODUCT_IDS: ["com.impulsemirror.app.pro.monthly",
                 "com.impulsemirror.app.pro.yearly"],
-  STUDY_PRODUCT_IDS: [],
   REVIEW_MODEL: "google/gemini-3.1-flash-lite",
   REVIEW_MODEL_FALLBACKS: ["google/gemini-3.1-flash"],
   PROMPT_VERSION: "v5",

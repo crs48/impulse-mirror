@@ -293,11 +293,11 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
 
 ## Implementation Checklist
 
-- [ ] On this branch: run the tree replacement (steps 1–4 above).
-- [ ] Restore `CLAUDE.md` to the `120a808f` version and append the v2
+- [x] On this branch: run the tree replacement (steps 1–4 above).
+- [x] Restore `CLAUDE.md` to the `120a808f` version and append the v2
       tombstone section (v2 built and reverted; pointers to 0078–0083 and
       0085; "do not resurrect study code from history").
-- [ ] Add the reverted-status banner to 0078, 0079, 0080, 0081, 0082, 0083
+- [x] Add the reverted-status banner to 0078, 0079, 0080, 0081, 0082, 0083
       (keep their checkboxes as-is).
 - [ ] `xcodegen generate`; build `ImpulseMirror` and `ImpulseMirrorMac`;
       run the v1 test suite.

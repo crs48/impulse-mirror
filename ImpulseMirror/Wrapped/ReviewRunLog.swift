@@ -44,13 +44,6 @@ struct ReviewRun: Codable, Equatable, Identifiable {
 /// Deliberately a projection rather than a second source of truth: `ReviewOutbox`
 /// owns what is *owed*, this owns what *happened*. Losing it loses history, not
 /// correctness.
-///
-/// **Read-only since the 0080 swap**: the weekly generation that wrote these
-/// rows is retired, so the log only replays history in Diagnostics'
-/// "Report attempts" section (renamed from "Weekly review attempts" by WP10;
-/// nothing writes new rows — a candidate for a future tidy once card-era
-/// devices have no history worth reading). (`ReviewRun.Source` stays live
-/// independently — the wake still names its trigger.)
 @MainActor
 @Observable
 final class ReviewRunLog {

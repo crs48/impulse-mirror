@@ -9,8 +9,8 @@ import UIKit
 /// A protocol rather than `UNUserNotificationCenter` directly because the centre
 /// cannot be constructed or subclassed in a test, and the rules worth pinning
 /// here are rules about *when we post*, not about UserNotifications: only for a
-/// produced report, never for a retry, and never over an app the user is
-/// already looking at.
+/// produced week, never for a failed one, never over an app the user is already
+/// looking at, and once per backfill rather than four times.
 protocol NotificationScheduling: Sendable {
     func authorizationStatus() async -> UNAuthorizationStatus
     /// Returns whether provisional authorization was granted.
@@ -40,39 +40,51 @@ struct SystemNotificationCenter: NotificationScheduling {
                 UNNotificationRequest(identifier: identifier, content: content,
                                       trigger: nil))          // nil = deliver now
         } catch {
-            // Not worth failing a generation over — the report is already safe
-            // on disk and the home surface will show it regardless.
+            // Not worth failing a generation over — the review is already safe
+            // on disk and the home row will show it regardless.
             Log.review.error("announce failed: \(String(describing: error), privacy: .public)")
         }
     }
 }
 
-/// "Your report is ready", posted from the wake that produced it.
+/// "Your week is ready", posted from the generation that produced it (0056).
 ///
-/// Re-pointed at study reports by the 0080 swap; the rules are the weekly
-/// review's (0056), unchanged, because they were never about cards:
+/// ## Why this is back, and on what terms
+///
+/// 0054 removed the notification layer for a stated reason — it had shipped
+/// without a permission ask ever having been designed — and set an equally
+/// stated condition for its return: *"if notifications ever return, they return
+/// deliberately, with the permission ask designed in."* This is that design.
 ///
 /// **There is no permission prompt.** Authorization is requested with
-/// `.provisional`, which delivers quietly to Notification Center with
-/// Keep / Turn Off attached to the first notification itself — asked lazily,
-/// at the first moment there is something worth announcing, never at launch.
+/// `.provisional`, which since iOS 12 delivers quietly to Notification Center
+/// with Keep / Turn Off attached to the first notification itself. The user
+/// decides after seeing one, rather than being asked to decide about a thing
+/// they have not yet experienced.
 ///
-/// **Local, not a push.** The report is written on the device from data that
-/// never leaves it; a remote push would need a device token and a timezone at
-/// the desk to deliver a payload the device already has.
+/// ## Why local and not a push
 ///
-/// **It fires in exactly one place**: `WeeklyReviewWake.run`, after
-/// `StudyReviewFlow` returned a stored report — meaning the JSON is on disk,
-/// the study is `reportReady`, and the tap path needs no network call. A
-/// retry returns nil from the flow and announces nothing: a push about our
-/// own failure is a push the reader cannot act on.
+/// The review is written on the device from data that never leaves it. A remote
+/// push would need a device token and a timezone at the desk — a new per-install
+/// identifier and a new way to reach the phone — to deliver a payload the device
+/// already has. The only thing a server could add is a more reliable *wake*,
+/// which is a separate question the soak is measuring.
 ///
-/// **The body names the study, never quotes it.** App name and date range
-/// only — a lock screen is not a place for anyone's reflections.
+/// ## When it fires
+///
+/// Exactly one place: the `.produced` path, after `ReviewStore.save` returned
+/// and the outbox settled. "Fully processed" is literal — when this posts, the
+/// review is on disk and openable with no network call on the tap path.
+///
+/// It does **not** fire for a failed week. A notification saying "we couldn't
+/// write your week" is a push about our own bug, delivered to somebody who
+/// cannot act on it; the home row and Diagnostics carry that, and Sentry carries
+/// the urgency to us.
 enum ReviewAnnounce {
-    /// Key in `userInfo` carrying which study's report to open (a UUID
-    /// string). Read by the delegate so a tap presents *that* report.
-    static let studyKey = "studyId"
+    /// Key in `userInfo` carrying which week to open. Read by the delegate so a
+    /// tap presents *that* week rather than `latest` — with 0042's history, an
+    /// older week's notification opening the newest one is simply wrong.
+    static let weekKey = "weekEnding"
 
     /// Whether the app is frontmost. Injectable for tests; on the Mac there is
     /// no notification path at all, so it is never consulted there.
@@ -86,11 +98,11 @@ enum ReviewAnnounce {
     }
 
     @MainActor
-    static func announce(_ stored: StoredStudyReport,
+    static func announce(_ stored: StoredReview,
                          center: NotificationScheduling = SystemNotificationCenter()) async {
         #if os(iOS)
-        // Already looking at the app? The home's own surface is right there,
-        // and a banner over the screen you are holding is noise.
+        // Already looking at the app? The home row's unviewed dot is right
+        // there, and a banner over the screen you are holding is noise.
         guard !isAppActive() else { return }
 
         switch await center.authorizationStatus() {
@@ -105,21 +117,20 @@ enum ReviewAnnounce {
             break
         }
 
-        let id = stored.studyId.uuidString.lowercased()
         await center.post(
-            // Idempotent per study: a second announce for the same report
-            // replaces rather than stacks.
-            identifier: "report.\(id)",
-            title: "Your report is ready",
-            body: "\(stored.report.meta.appName), \(stored.report.meta.dateRange).",
-            userInfo: [studyKey: id])
-        Log.review.notice("announced report for study \(id, privacy: .public)")
+            // Idempotent per week: a second announce for the same week replaces
+            // rather than stacks.
+            identifier: "review.\(stored.weekEnding)",
+            title: "Your week is ready",
+            body: stored.review.headline,
+            userInfo: [weekKey: stored.weekEnding])
+        Log.review.notice("announced week \(stored.weekEnding, privacy: .public)")
         #endif
     }
 }
 
 #if os(iOS)
-/// Routes a tap on the ready notification to the report it names.
+/// Routes a tap on the ready notification to the week it names.
 ///
 /// A delegate rather than a closure because `UNUserNotificationCenter` wants
 /// one, and it must be installed before the app finishes launching or a tap that
@@ -133,26 +144,24 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
-        _ = await MainActor.run {
+        await MainActor.run {
             Self.route(response.notification.request.content.userInfo)
         }
     }
 
-    /// Factored out of the delegate plumbing so the routing rule — *that*
-    /// report, not `latest` — is testable without a `UNNotificationResponse`,
-    /// which cannot be constructed. A tap carrying a week key from a card-era
-    /// notification (or a study id whose report is gone) routes nowhere.
+    /// Factored out of the delegate plumbing so the routing rule — *that* week,
+    /// not `latest` — is testable without a `UNNotificationResponse`, which
+    /// cannot be constructed.
     @MainActor
     @discardableResult
     static func route(_ userInfo: [AnyHashable: Any],
-                      reports: StudyReportStore = .shared,
-                      router: StudyReportRouter = .shared) -> Bool {
-        guard let raw = userInfo[ReviewAnnounce.studyKey] as? String,
-              let studyId = UUID(uuidString: raw) else { return false }
+                      store: ReviewStore = .shared,
+                      router: WrappedReviewRouter = .shared) -> Bool {
+        guard let week = userInfo[ReviewAnnounce.weekKey] as? String else { return false }
         // Reads from disk, so the presentation is instant: there is no network
         // call anywhere on this path, which is the property that makes tapping
         // feel like opening a document rather than loading one.
-        guard let stored = reports.report(for: studyId) else { return false }
+        guard let stored = store.review(for: week) else { return false }
         router.present(stored)
         return true
     }

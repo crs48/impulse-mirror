@@ -22,7 +22,7 @@ const BASE = `${API}/keys`;
 export class OpenRouterError extends Error {
   constructor(
     readonly status: number,
-    readonly operation: "createKey" | "deleteKey" | "complete",
+    readonly operation: "createKey" | "deleteKey",
     readonly body: string,
   ) {
     super(`openrouter ${operation} ${status}`);
@@ -52,16 +52,6 @@ export interface OpenRouterClient {
     expiresAt?: Date;
   }): Promise<MintedKey>;
   deleteKey(hash: string): Promise<void>;
-  /// One chat completion (WP4). The study generate route is the only caller:
-  /// in v2 the DESK asks the model the section questions, so inference happens
-  /// here rather than on the device. `key` is per call — an inference key
-  /// (`STUDY_INFERENCE_KEY`), never the management key this client was built
-  /// with, which OpenRouter refuses for inference.
-  complete(opts: {
-    key: string;
-    model: string;
-    messages: { role: "system" | "user"; content: string }[];
-  }): Promise<{ content: string }>;
   /// The workspaces this management key can see, for the boot-time check that
   /// `OPENROUTER_WORKSPACE_ID` names a real one.
   workspaces(): Promise<{ id: string; name: string }[]>;
@@ -125,30 +115,6 @@ export function makeOpenRouterClient(
         }
       }
       return { key: body.key, hash, workspaceId: landedIn };
-    },
-
-    async complete({ key, model, messages }) {
-      const res = await fetch(`${API}/chat/completions`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${key}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ model, messages }),
-      });
-      if (!res.ok) {
-        throw new OpenRouterError(res.status, "complete", await res.text());
-      }
-      const body = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const content = body.choices?.[0]?.message?.content;
-      if (typeof content !== "string") {
-        // A 200 with no content is upstream's malformation, not ours; the
-        // caller treats it like any other provider failure.
-        throw new OpenRouterError(502, "complete", "no message content");
-      }
-      return { content };
     },
 
     async workspaces() {

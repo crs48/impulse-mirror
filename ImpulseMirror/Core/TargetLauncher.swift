@@ -6,7 +6,7 @@ import AppKit
 #endif
 
 /// One launcher, two kinds of claim (0061, extracted from
-/// `QuickReflectionView` by 0084 so the connect guide's test shares it). A
+/// `QuickReflectionView` by 0078 so the connect guide's test shares it). A
 /// custom scheme opens the ordinary way. An `https` entry is a **universal
 /// link** (Grok ships no scheme at all — its IPA declares only an associated
 /// domain), and those must open universal-links-only: a plain open of

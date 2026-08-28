@@ -1,15 +1,15 @@
 #if DEBUG
 import SwiftUI
 
-/// The pilot desk screen (0053), DEBUG only: exercise the desk's key route —
-/// obtain a pilot key, inspect what is cached, forget it — from a real
-/// device, where a launch argument is not available.
+/// The pilot desk screen (0053), DEBUG only: run the whole end-to-end weekly
+/// review — obtain a desk key, generate the closed week with the resolved
+/// writer, open the deck — from a real device, where a launch argument is not
+/// available.
 ///
-/// Its second half retired with the card review (0080 swap): "generate this
-/// week and open it" drove `WeeklyReviewCoordinator.generateIfDue` and the
-/// wrapped cover, and nothing generates a weekly review any more. The key
-/// plumbing (`ProvisionedKey`, the resolver, the breaker) stays live and
-/// stays worth poking from a device, so the screen survives at half size.
+/// The screen exists because the thing being tested is invisible on success.
+/// `WeeklyReviewCoordinator.attempt` falls back to the offline template when a
+/// model call fails, so a broken key produces a polished review and no error.
+/// Everything here is in service of one question: **who actually wrote it?**
 struct PilotDeskView: View {
     /// Optional; only needed when the desk has `PILOT_TOKEN` configured. Kept in
     /// the Keychain like every other credential in this app, never UserDefaults.
@@ -18,6 +18,7 @@ struct PilotDeskView: View {
     @State private var token = KeychainItem.get(tokenKey) ?? ""
     @State private var status: String?
     @State private var isWorking = false
+    @State private var lastWriter: String?
 
     var body: some View {
         Form {
@@ -43,9 +44,22 @@ struct PilotDeskView: View {
                 Button("Get a desk key") { Task { await getKey() } }
                     .disabled(isWorking)
             } header: {
-                Text("The desk")
+                Text("Step 1 — the desk")
             } footer: {
                 Text("Leave the token empty unless the desk has PILOT_TOKEN set. One key per week: asking again inside seven days returns the key you already have.")
+            }
+
+            Section {
+                Button("Generate this week and open it") { Task { await generate() } }
+                    .disabled(isWorking)
+                if let lastWriter {
+                    LabeledContent("Written by", value: lastWriter)
+                        .foregroundStyle(lastWriter == "template" ? .orange : .primary)
+                }
+            } header: {
+                Text("Step 2 — the review")
+            } footer: {
+                Text("\"Written by\" is the assertion: a model id means the end-to-end path ran. \"template\" means the model call failed and the offline floor stood in — the review still looks finished, which is exactly why this row exists.")
             }
 
             if let status {
@@ -77,6 +91,28 @@ struct PilotDeskView: View {
             status = "desk says no: PILOT_MODE is off (404)"
         } catch {
             status = "failed: \(error)"
+        }
+    }
+
+    private func generate() async {
+        isWorking = true
+        defer { isWorking = false }
+        // Discard the latch AND the stored week, so this genuinely regenerates.
+        // Forgetting only the latch leaves an already-written week in place and
+        // `generateIfDue` returns nil — which reads as "broken" when it is the
+        // store working as designed.
+        WeeklyReviewCoordinator.forgetClosedWeek()
+        let writer = ReviewWriterResolver.current()
+        let stored = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: AppDatabase.shared.context, writer: writer)
+        lastWriter = stored?.writer
+        if let stored {
+            status = "week \(stored.weekEnding) written by \(stored.writer)"
+            WrappedReviewRouter.shared.present(stored)
+        } else {
+            // Below the evidence floor, no reaches, or a retryable failure —
+            // all of which are silence by design (0038/0050).
+            status = "nothing written (below floor, empty week, or retryable failure)"
         }
     }
 }

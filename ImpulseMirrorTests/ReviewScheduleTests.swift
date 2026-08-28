@@ -16,14 +16,15 @@ extension XCTestCase {
     }
 }
 
-/// The close cadence (`ReviewSchedule`) and the close-identity rules.
+/// The close cadence (`ReviewSchedule`), and the twice-daily testing schedule
+/// currently in force.
 ///
-/// Since the 0080 swap nothing generates or arms on these instants — the
-/// schedule survives as close IDENTITY (stored card-era files, the purge's
-/// unlatch, the dormant Diagnostics sentence), so the calendar math and the
-/// key format stay pinned: at day resolution two same-day closes would share
-/// an identity, and a stored review's key must never change meaning under a
-/// cadence flip.
+/// The point of the testing cadence is to exercise the pipeline — wake, renew,
+/// generate, announce — twice a day rather than once a week. That is only worth
+/// anything if the second close of the day is genuinely a *different* review,
+/// which is what most of this file is about: at day resolution the two closes
+/// collide, `weekExists` refuses the afternoon one as already written, and the
+/// pipeline reports itself perfectly healthy while doing half the work.
 final class ReviewScheduleTests: XCTestCase {
 
     // MARK: - The configuration itself
@@ -169,15 +170,116 @@ final class ReviewScheduleTests: XCTestCase {
                        "2026-07-19", "a review stored before the cadence changed")
     }
 
-    // MARK: - What the end-to-end section proved, and where it went
-    //
-    // This file used to prove the close identity end to end through
-    // `generateIfDue` (two closes on one day → two reviews; a second run at
-    // the same close → nothing). The 0080 swap retired weekly generation
-    // outright, so the identity rules above are the whole contract now, and
-    // "the wake generates no weekly review" is pinned in `StudyWakeTests`.
+    // MARK: - End to end
+
+    /// The whole point, proved through `generateIfDue`: run the pipeline at
+    /// 09:00 and again at 15:00 on the same day and **two** reviews exist.
+    ///
+    /// This is the assertion that fails if the close identity loses its hour —
+    /// and it fails the way the bug would present in the field, with the second
+    /// run returning nil and everything else looking healthy.
+    @MainActor
+    func testBothOfADaysClosesProduceTheirOwnReview() async throws {
+        pinReviewSchedule(.twiceDaily)
+        let suiteName = "review.schedule.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        ProviderBreaker.reset()
+
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let outbox = ReviewOutbox(defaults: defaults)
+        let runLog = ReviewRunLog(defaults: defaults)
+
+        // Reaches across the trailing week, so both closes clear the evidence
+        // floor: the digest window stays seven days whatever the cadence, which
+        // is the reason the testing schedule exercises the *working* path
+        // rather than the below-floor silence.
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        for i in 1...40 {
+            ctx.insert(Reach(target: target,
+                             at: date("2026-08-01 07:00").addingTimeInterval(-Double(i) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        try ctx.save()
+
+        // The backfill also settles the two closes before these, which is fine
+        // — what is asserted is the pair that share a day, and that `newest` is
+        // the one that just closed.
+        let morning = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-08-01 09:00"), writer: StubWriter(), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
+        XCTAssertEqual(morning?.weekEnding, "2026-08-01-08")
+
+        let afternoon = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-08-01 15:00"), writer: StubWriter(), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
+        XCTAssertEqual(afternoon?.weekEnding, "2026-08-01-14",
+                       "the afternoon close is its own review, not a repeat of the morning's")
+
+        XCTAssertTrue(store.reviews.map(\.weekEnding).contains("2026-08-01-08"))
+        XCTAssertTrue(store.reviews.map(\.weekEnding).contains("2026-08-01-14"))
+    }
+
+    /// And a second run at the same close still writes nothing — the latch is
+    /// unaffected by the finer identity, which is the other half of the same
+    /// property.
+    @MainActor
+    func testTheSameCloseIsStillOnlyWrittenOnce() async throws {
+        pinReviewSchedule(.twiceDaily)
+        let suiteName = "review.schedule.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        ProviderBreaker.reset()
+
+        let ctx = try inMemoryContext()
+        let store = tempStore()
+        let outbox = ReviewOutbox(defaults: defaults)
+        let runLog = ReviewRunLog(defaults: defaults)
+
+        let target = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 0)
+        ctx.insert(target)
+        for i in 1...40 {
+            ctx.insert(Reach(target: target,
+                             at: date("2026-08-01 07:00").addingTimeInterval(-Double(i) * 3_600),
+                             surface: Surface.appIntent.rawValue, intercepted: true))
+        }
+        try ctx.save()
+
+        _ = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-08-01 09:00"), writer: StubWriter(), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
+        let before = store.reviews.count
+
+        let again = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-08-01 10:00"), writer: StubWriter(), store: store,
+            defaults: defaults, consent: TelemetryConsent(defaults: defaults),
+            outbox: outbox, runLog: runLog, announce: false)
+
+        XCTAssertNil(again, "nothing new closed between 09:00 and 10:00")
+        XCTAssertEqual(store.reviews.count, before)
+    }
 
     // MARK: - Helpers
+
+    @MainActor
+    private func tempStore() -> ReviewStore {
+        ReviewStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("review-schedule-\(UUID().uuidString)"))
+    }
+
+    @MainActor
+    private func inMemoryContext() throws -> ModelContext {
+        let schema = Schema(versionedSchema: SchemaV4.self)
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        return ModelContext(container)
+    }
 
     private func date(_ s: String) -> Date {
         let df = DateFormatter()

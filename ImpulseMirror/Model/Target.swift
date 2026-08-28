@@ -56,13 +56,6 @@ final class Target {
     @Relationship(deleteRule: .cascade, inverse: \TrackingPeriod.target)
     var periods: [TrackingPeriod] = []
 
-    /// The week studies bought for this app (0080/0082, v2). One at a time is
-    /// a `StudyStore` rule, never a schema constraint (0065: no uniques); the
-    /// history of past studies accumulates here. Cascade mirrors `reaches` —
-    /// and is equally inert, since nothing hard-deletes a target (0076).
-    @Relationship(deleteRule: .cascade, inverse: \Study.target)
-    var studies: [Study] = []
-
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }
 

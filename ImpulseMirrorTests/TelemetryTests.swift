@@ -401,15 +401,55 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(object["schema"] as? Int, 4)
     }
 
-    // MARK: - The close-out contribution (retired with the weekly review)
-    //
-    // The weekly close was the corpus's only trigger, and it is deleted
-    // (0080 swap): no path calls `ResearchContribution.submitIfConsented`
-    // any more, which is one gate MORE parked than 0066 left it. The two
-    // properties the deleted tests pinned — never contribute a week the user
-    // never saw; never let the corpus cost the user their artifact — must be
-    // re-established around whatever trigger an un-parked corpus gets (the
-    // study path), and the sender-side tests above still pin the payload.
+    // MARK: - The close-out only contributes a week the user actually saw
+
+    /// The corpus must never contain a week the user never got a review for. A
+    /// `.retry` week (transport failure, still inside the deadline) leaves the
+    /// latch untouched and must contribute nothing.
+    @MainActor
+    func testAFailedGenerationContributesNothing() async throws {
+        let ctx = try inMemoryContext()
+        seedReach(in: ctx, at: date("2026-07-15 23:00"))
+        let store = ReviewStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString))
+        let consent = TelemetryConsent(defaults: defaults)
+        consent.set(.research, true)
+
+        let stored = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-19 19:00"),
+            writer: AlwaysThrowingWriter(), store: store,
+            defaults: defaults, consent: consent,
+            outbox: ReviewOutbox(defaults: defaults),
+            runLog: ReviewRunLog(defaults: defaults), announce: false)
+
+        XCTAssertNil(stored, "the writer threw, so nothing was produced")
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
+                     "a week the user never saw must not reach the corpus")
+    }
+
+    /// And the converse: research consent is downstream of the review, never a
+    /// precondition for it. A corpus that is unreachable must not cost the user
+    /// the review they actually asked for.
+    @MainActor
+    func testTheReviewStillGeneratesWhenTheCorpusIsUnreachable() async throws {
+        let ctx = try inMemoryContext()
+        seedReach(in: ctx, at: date("2026-07-15 23:00"))
+        let store = ReviewStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString))
+        let consent = TelemetryConsent(defaults: defaults)
+        consent.set(.research, true)
+        // No CORPUS_BASE_URL override in tests, so the real POST is attempted
+        // against a host that does not resolve — the failure path, for real.
+        let stored = await WeeklyReviewCoordinator.generateIfDue(
+            ctx: ctx, now: date("2026-07-19 19:00"), writer: StubWriter(),
+            store: store, defaults: defaults, consent: consent,
+            outbox: ReviewOutbox(defaults: defaults),
+            runLog: ReviewRunLog(defaults: defaults), announce: false)
+
+        XCTAssertNotNil(stored, "the review is the user's, and it must survive")
+        XCTAssertFalse(ResearchContribution.contributed("2026-W30", defaults),
+                     "the failed contribution is not latched, so a later week retries")
+    }
 
     // MARK: - Errors that leave the device carry no content
 
@@ -477,6 +517,27 @@ final class TelemetryTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Enough reaches to clear `WeeklyDigest.evidenceFloor` (10), so the close-out
+    /// tests exercise the produced path rather than the below-floor one.
+    @MainActor
+    private func seedReach(in ctx: ModelContext, at when: Date) {
+        let app = Target(displayName: "Instagram", urlScheme: "instagram")
+        ctx.insert(app)
+        for i in 0..<(WeeklyDigest.evidenceFloor + 4) {
+            let r = Reach(target: app, at: when.addingTimeInterval(Double(i) * 60),
+                          intercepted: true)
+            ctx.insert(r)
+        }
+        try? ctx.save()
+    }
+
+    private func date(_ s: String) -> Date {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd HH:mm"
+        df.timeZone = .current
+        return df.date(from: s)!
+    }
+
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
         let schema = Schema(versionedSchema: SchemaV4.self)
@@ -484,6 +545,15 @@ final class TelemetryTests: XCTestCase {
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         return ModelContext(container)
+    }
+}
+
+/// A writer that always fails, so `generateIfDue` takes the `.retry` branch.
+private struct AlwaysThrowingWriter: ReviewWriter {
+    var name: String { "always-throwing" }
+    var isAvailable: Bool { true }
+    func write(_ digest: WeeklyDigest) async throws -> WeeklyReview {
+        throw ReviewError.upstream(status: 503, message: nil)
     }
 }
 

@@ -117,14 +117,17 @@ final class ModelChainWriter: ReviewWriter {
 }
 
 /// The deterministic yardstick (0038/0040). Always available, needs no network,
-/// and quotes the digest verbatim.
+/// quotes the digest verbatim, and is the bar every model must beat: it rides
+/// along as an unmarked card in every lab session, and if it ever wins blind,
+/// that is the 0038 "don't ship AI" decision gate firing.
 ///
-/// **Not a shipping writer since 0056**, and since the 0080 swap there is no
-/// weekly generation path left for it to fall back into at all. It survives
-/// for exactly one job: `LiveDeskCanaryTests`' "the model's copy must not be
-/// this" baseline, which is what catches a desk that starts answering with
-/// canned text. (The on-device Review Lab, its other reader, retired with the
-/// deck; the TS bench in `lab/` is the surviving prompt tool.)
+/// **Not a shipping writer since 0056.** It is deliberately unreachable from
+/// `WeeklyReviewCoordinator`: as the past-deadline fallback it made a broken
+/// pipeline indistinguishable from a healthy one — the user got a polished
+/// review either way, and `StoredReview.writer` was the only witness. It stays
+/// here as the lab's baseline and as the canary's "the model's copy must not be
+/// this" assertion, which is the only thing keeping it honest. Nothing in the
+/// generation path may construct one.
 struct TemplateWriter: ReviewWriter {
     var name: String { "template" }
     var isAvailable: Bool { true }
@@ -166,9 +169,88 @@ struct TemplateWriter: ReviewWriter {
 }
 
 extension TemplateWriter {
-    /// The clock derivation, shared with the manifest so the noticing line
-    /// and the document's clock card can never name different hours.
+    /// The deck floor (0045): deterministic copy for every manifested card,
+    /// quoting the digest verbatim so it is deck-lint-clean by construction.
+    /// This is what renders when the model fails, the lint demotes, or a slot
+    /// comes back empty — the carousel never shows a hole.
+    static func deckCopy(for digest: WeeklyDigest,
+                         manifest: [CardManifestEntry]) -> (copy: [CardCopy], archetype: Archetype) {
+        let copy = manifest.map { entry -> CardCopy in
+            switch entry.kind {
+            case .essay:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "Your week",
+                                caption: essay(for: digest))
+            case .topApp:
+                let top = digest.apps[0]
+                // The face already shows the app and the big reach count;
+                // the caption carries the comparison when there is one.
+                let caption = top.comparison.map { "\($0.capitalizedFirst)." }
+                    ?? "Your most-reached app this week."
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "Main character", caption: caption)
+            case .clock:
+                let hour = entry.peakHour ?? 0
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "The witching hour",
+                                caption: "Your reaches peak around \(hour.twelveHourLabel). Every week has a clock. This was yours.")
+            case .ownWords:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: "In your own words",
+                                caption: quotableLine(from: digest)
+                                    ?? "A week of answers, spoken out loud. They are all still yours.")
+            case .archetype:
+                return CardCopy(kind: entry.kind.rawValue,
+                                title: CardComposer.archetype(for: digest).rawValue,
+                                caption: "The week, in one label. Wear it lightly.")
+            }
+        }
+        return (copy, CardComposer.archetype(for: digest))
+    }
+
+    /// The clock card's own derivation, reused verbatim so the review's
+    /// noticing line and the card can never name different hours.
     fileprivate static func busiestHour(_ digest: WeeklyDigest) -> Int? {
         CardComposer.dominantHour(digest.hourHistogram)
+    }
+
+    /// The digest's facts in the essay line protocol (0048): the totals as
+    /// the lede, one plain fact per "- " bullet line. Numbers verbatim,
+    /// comparisons pre-formatted, no adjectives the digest didn't earn —
+    /// and the offline deck preview exercises the structured rendering.
+    private static func essay(for digest: WeeklyDigest) -> String {
+        let appCount = digest.apps.count
+        var lines = ["You reached for \(appCount == 1 ? "an app" : "your apps") \(digest.totalReaches) times this week."]
+        lines += digest.apps.prefix(3).map { app in
+            "- \(app.app): \(app.comparison ?? "\(app.reaches) reaches")."
+        }
+        if digest.firstWeek {
+            lines.append("- Your first week in the mirror. Next week has something to compare to.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The first user line from the reflections that can carry a card on its
+    /// own: short enough, and clean against the copy rules (the fixtures
+    /// include hostile labels on purpose — quoting is not exempt from lint).
+    private static func quotableLine(from digest: WeeklyDigest) -> String? {
+        for answer in digest.quotable {
+            let words = answer.split(whereSeparator: \.isWhitespace)
+            guard (3...28).contains(words.count),
+                  !answer.contains(ReviewLint.emDash),
+                  ReviewLint.bannedPhrases.allSatisfy({ !answer.lowercased().contains($0) }),
+                  ReviewLint.shameVocabulary.allSatisfy({ !answer.lowercased().contains($0) })
+            else { continue }
+            return "\u{201C}\(answer)\u{201D}"
+        }
+        return nil
+    }
+
+}
+
+private extension String {
+    var capitalizedFirst: String {
+        guard let first = first else { return self }
+        return first.uppercased() + dropFirst()
     }
 }

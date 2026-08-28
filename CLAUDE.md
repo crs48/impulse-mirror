@@ -15,118 +15,63 @@ rename) and the Railway-generated desk/corpus hostnames
 (`attention-mirror-*.up.railway.app`), which are service names that survive
 a service rename and move only when custom domains are attached (0074).
 
-## Data model: the study lineage (0080/0082, landed by 0083's waves) — read before touching study or reach data
+## Data model: Reach only (0045, slimmed by 0054) — read before touching reach or reflection data
 
-The app is **study-only** (0082, Chris's call): you are either inside a
-purchased one-week study of one app, or nothing is being recorded. If you are
-about to write code that assumes a persistent set of tracked apps, a
-multi-mirror home, always-on logging, or a weekly review, stop — that is the
-v1 mental model, deleted by the 0080 swap PRs. The current shape
-(`StudySchemaV1`, `Model/StudySchemaHistory.swift`):
+The `Attempt` + `JournalEntry` models are gone (July 2026, doc 0045), and so is
+the `Open` child model (July 2026, doc 0054). If you are about to write code
+that references `Attempt`, `JournalEntry`, `Open`, `opens`, `Outcome`,
+`walkedAway`, `resolvesId`, `canonicalKey`, `reasonLabel`, or
+`secondsToDecide`, stop — you are working from a stale mental model. The
+current shape:
 
-- **`Study`** — one purchased week of one app. State lives IN the row
-  (`purchased → configured → active → closingDue → reportReady → archived`;
-  `StudyState.live` is everything through `closingDue`), which is what makes
-  every lifecycle step survive force-quit: the row is the resume point.
-  Transitions live on `StudyStore` and persist inside the method, never
-  deferred to a caller. Single-active is enforced in `StudyStore.start` —
-  code, never a uniqueness constraint.
-- **`EntrySurvey`** — the three baseline answers (free text, pack-authored
-  questions, 0082 screens 1f/1g). Answered BEFORE purchase; rows sit
-  unattached (`study == nil`) until purchase adopts them, and unattached rows
-  are deletable by the user (Settings → Studies — the 0082 funnel-data door).
-- **`ClosingSurvey`** — the closing flow's write-once-whole record: sort
-  outcomes, ≤3 anomaly answers, intention, the D3 share-card quote pick.
-- **`Reach`** — unchanged from 0045/0054 (one row per distinct attempt,
-  cooldown-bounded, reflection as free text, `intercepted`, `surface`), plus
-  `clusterId: String?` — nil until the desk's validated classify answer
-  writes it, once, at phase A (0080 finding 2).
-- `Target`, `TrackingPeriod`, `WebTarget` carry over as the app-identity
-  layer (UUIDs are forever — Shortcuts pins them). "Tracked apps" as a
-  user-managed list is dead; the funnel's picker mints or reuses a Target per
-  study.
+- **`Reach`** — one row per distinct attempt to use an app, bounded by the
+  cooldown window (a burst of re-opens inside the window is ONE reach, and the
+  re-fires record nothing new). Holds the user's reflection as free text
+  (`reflection` — the *reason*, in their own words), its input method, and
+  `intercepted` (false = slid through while paused). `surface` is a typed
+  vocabulary (the `Surface` enum; stored as its raw string, read via
+  `reach.surfaceKind`).
 
-**The seam rule** (0082 finding 1, unconditional since WP9):
-`StudyStore.seamAdmits(targetId:at:)` is the FIRST question every
-interception seam asks — the App Intent, `DeepLinkRouter`, the Mac observer.
-Only a fire for the active study's app inside its watched week is admitted;
-`.noStudy` / `.otherApp` / `.ended` are record-nothing pass-throughs (0076's
-removed-app shape, deliberately NOT a `SilentOpen` case — outside a study
-nothing may be counted at all). The dead automation firing after day 7 is
-answered by silence plus one in-app study-complete card, never an
-interstitial (0082 finding 2).
+Privacy is FLAT (0054, superseding 0002's per-target `isSensitive`): there is
+no sensitive flag on any model. One Settings switch (`AppLock`) puts the
+mirror, journal, weekly review, and export behind Face ID. Everything is
+on-device regardless; web reaches never enter the corpus.
 
-Still true from 0054/0071: privacy is FLAT (one `AppLock` switch, no
-sensitive flags); "opened" is not a metric and turn-backs are not either
-(gate D2 held the line); guided-button reflections write real sentences to
-`Reach.reflection` tagged `InputMethod.buttons`, and **only `buttons` is
-excluded from anything that quotes verbatim** — the study path enforces this
-BEFORE the wire (`StudyReviewFlow.questionRequest` filters buttons out of the
-quotes question, so the desk never ranks what the report may not print).
-Counting rule unchanged (`MirrorStats.reaches`): every `Reach` counts except
-`manual`-surface ones. The intercept's question is D1's wording — "What
-sensation or thought brought you to {app} right now?" — supplied by the
-pack's `prompt:`, not hardcoded.
+That is the whole model. **We track reaches, reasons (the user's words), and
+times — nothing else.** Whether a reach "opened" is deliberately not a metric
+(Ananta, 0054): the `Open` model and every reader of it are gone — the
+walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
+the digest's opened/outcome vocabulary, the export's `opens` field (the export
+is `schemaVersion` 5 — 4 dropped opens, 5 dropped the sensitivity flag), and
+the corpus `opens` column. Time-on-site went the same
+way (0054): there is no `WebVisit` model and the Safari extension logs no
+duration slices — web targets exist to intercept, not to measure stays.
 
-## The paid loop (0079/0082, WP4/WP5/WP10): two consumables, no subscription
+One caveat to "the user's own words" (0071): a reflection is **usually** their
+prose, but not always. The intercept's guided drawer composes a sentence out of
+button answers and writes it to the same field, tagged
+`InputMethod.buttons` — and `mixed` the moment they type or speak into it. The
+consequence that matters: **only `buttons` is excluded from the weekly review's
+verbatim `ownWords` quote card** (via `WeeklyDigest.quotableAnswers`, supplied
+by `RealWeekDigest` because a digest cannot see how a reflection was entered).
+Guided sentences stay in the reach log, where they belong — they are real
+reasons. Adding a new `InputMethod` case is **not** a schema change;
+`inputMethod` has always been a `String?`.
 
-The subscription is DELETED (WP10, while it had zero subscribers — 0079's
-window). If you are about to reference `Entitlement`, `EntitlementState`,
-`SubscriptionSnapshot`, `PaywallView`, `SubscriptionSettingsSection`,
-`currentEntitlements`, or `WeeklyReviewStatus`, stop — those files are gone.
-The current shape:
+Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
+`manual`-surface ones — a reflection started deliberately from the mirror is
+journaling, never a reach. (The old rule "manual counts if it opened" died
+with opens.)
 
-- **Two consumables** (`com.impulsemirror.app.study.first` $14.99 /
-  `.study.repeat` $9.99; `StudyPurchase.swift`, the app's purchase
-  quarantine). Tier selection is client-side
-  (`StudyPurchase.tier(history:)` over `StudyStore.hasEverProvisionedStudy`
-  — a purchased `Study` row or a vaulted credit; demo/test rows without a
-  `purchaseTxnId` deliberately do NOT flip the tier). Prices are never
-  hardcoded; the paywall renders live `Product.price`.
-- **Purchase-time provisioning** (0079 finding 1): a consumable never
-  appears in `currentEntitlements`, so the JWS goes to
-  `/v1/study/provision` BEFORE `finish()` — provision → record (credit into
-  `StudyCreditVault`, Keychain) → finish. A crash anywhere in that window
-  self-heals through unfinished-transaction redelivery plus the desk's
-  per-transaction idempotency (same JWS, same credit — also the
-  reinstall-restore path, surfaced as "Restore a purchase" in Studies
-  settings and on the locked code-entry section, via
-  `StudyPurchase.restore`; `SKIncludeConsumableInAppPurchaseHistory` in
-  project.yml is what makes finished consumables visible to it, and it must
-  never be dropped once a build has sold anything).
-  `StudyPurchase.resumeUnfinished` is the ONLY finisher of study
-  transactions; `startListening()` skips them on purpose.
-- **The wake runs the study path only, in two phases**
-  (`WeeklyReviewWake.run` → `StudyReviewFlow.run` — still the ONLY place the
-  sequence exists; do not add a copy). **Phase A (prepare)**, at
-  `closingDue`, BEFORE the closing UI: the one desk call
-  (`/v1/study/generate`, vaulted credit, breaker-bounded), validate, merge
-  `clusterId`s, persist pile/quote proposals durably — idempotent, so no
-  wake ever makes a second call. **Phase B (finalize)**, once a
-  `ClosingSurvey` exists: no desk call — render deterministically, lint
-  (log-only on live reports; only user verbatim can violate), write the
-  report JSON, `closingDue → reportReady`, owe the receipt. A degraded week
-  (dead credit, no credit, desk down past retries) still finishes without
-  AI sections; a paid report is never abandoned.
-- The desk makes the model call itself now (`STUDY_INFERENCE_KEY`, a capped
-  inference key — a DEPLOY PREREQUISITE: absent, generate answers 503 and
-  reports ship without AI sections; the canary watches for exactly this).
-  The old weekly key route (`/v1/key`, `ProvisionedKey`,
-  `ReviewWriterResolver`, Pilot Desk) survives as lab machinery only.
+## The Pro beta gate (0075) — payments and the weekly review ship locked
 
-## The Pro beta gate (0075, re-keyed by WP10) — what ships locked, and what does not
-
-`ProBeta` (Core/ProBeta.swift) is a runtime latch, but read this carefully —
-it does NOT gate the purchase flow. The onboarding funnel (picker → live
-demo → baseline → paywall) ships open to every fresh install, and **buying a
-study self-activates the product surfaces**: `isActive` is `isUnlocked` OR
-owned-study (`StudyStore.hasEverProvisionedStudy` — 0075's
-entitlement-overrides-the-lock, reinterpreted for consumables). What a
-locked, unpaid device never sees: the Studies section (a code-entry row with
-a Restore button stands in its place), the browse home's start-a-study card,
-the "Last study report" Diagnostics row — and, the part that is not
-cosmetic, **its wake sources never run the study pipeline and never settle
-transactions**, so it makes no desk call of any kind.
+`ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
+Subscription section (a code-entry row stands in its place in Settings), no
+home invitation, no "Last weekly review" in Diagnostics, and — the part that
+is not cosmetic — **its wake sources never run the review pipeline**, so it
+makes no desk call and records no failed week. Every wake goes through
+`WeeklyReviewWake.run`, which is the ONLY place the sequence
+(provision → generate → receipt → arm) exists; do not add a fourth copy.
 
 Things that will bite if forgotten:
 
@@ -134,169 +79,211 @@ Things that will bite if forgotten:
   (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). Since 2026-08-22 the code is
   committed in PLAIN TEXT in `Signing.xcconfig`, beside its hash — a
   deliberate decision (private repo, developer convenience, only the hash
-  ships), so do not "fix" it by scrubbing the code. A blank hash still means
-  *no code opens the build*, and a stale `PRO_BETA_CODE_HASH` in
-  `Signing.local.xcconfig` wins over the committed one. The salt lives in
-  `ProBeta.salt`; the shasum one-liner is documented in `Signing.xcconfig`.
-- **The Developer rows key on `isUnlocked` alone** — paying does not hand
-  anyone the developer tools. The demo-study row (gate D4: Settings →
-  Studies → "Open the demo study", a `reportReady` Instagram week from the
-  dense fixture) keys on `isUnlocked` too: it is a review/developer door,
-  not a product feature. Pilot Desk and Report Lab stay `#if DEBUG` inside
-  the Developer group; the Review Lab is deleted (0080 swap).
+  ships), so do not "fix" it by scrubbing the code. Every build therefore
+  accepts the committed code. A blank hash still means *no code opens the
+  build*, and a stale `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins
+  over the committed one. The salt lives in `ProBeta.salt`; the shasum
+  one-liner is documented in `Signing.xcconfig`.
+- **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
+  or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
+  Developer section keys on `isUnlocked` alone — paying does not hand anyone
+  the developer tools. Review Lab and Pilot Desk stay `#if DEBUG` inside it.
 - **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
-  state. The **unit-test host launches `-proBetaLocked`**
-  (`ImpulseMirror.xctestplan`) and that is load-bearing: a locked host never
-  runs the wake or settles StoreKit transactions mid-suite against the
-  production desk. One consequence of the owned-study override:
-  `isActive` on the host also consults the host's real store and Keychain
-  vault, so tests that touch `StudyCreditVault` must clear it around
-  themselves (StudyPurchaseTests does) — a leftover credit would activate
-  the host on the next launch.
+  state. The **unit-test host launches `-proBetaLocked`** (in
+  `ImpulseMirror.xctestplan`) and that is load-bearing: an unlocked host runs
+  the launch wake mid-suite and `ProvisionedKey.inFlightGrant` coalesces a
+  test's stubbed provisioning onto the host's production call.
 - `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
-  rules considered: an owned study is store-backed state that opens the
-  product surfaces on its own, and "this device was shown the developer
-  rows" is device state).
+  rules considered: entitlement already opens the product surfaces on every
+  device, and "this device was shown the developer rows" is device state).
 - App Review must be told: the code goes in Notes for Review
-  (`docs/LAUNCH_READINESS_RUNBOOK.md` Pass 3 has the exact text), because
-  guideline 2.3.1 forbids *undisclosed* dormant features — the disclosure
-  is what makes this legal. The disclosed walk is code → demo study →
-  report; the closing flow is not demoable from the demo study (it seeds
-  `reportReady`), a known caveat recorded in the runbook.
+  (`docs/LAUNCH_READINESS_RUNBOOK.md`), because guideline 2.3.1 forbids
+  *undisclosed* dormant features — the disclosure is what makes this legal.
 
 ## Parked for launch (0066) — read before "cleaning up" either of these
 
-Two whole features are **parked**: built, tested, and deliberately
-unreachable in a shipping build. They are NOT dead code, and the no-remnants
-policy does NOT apply to them. Do not delete them in a tidy-up pass.
+Two whole features are **parked**: built, tested, and deliberately unreachable
+in a shipping build. They are NOT dead code, and the no-remnants policy does
+NOT apply to them. Do not delete them in a tidy-up pass.
 
-- **Web / Safari interception, on BOTH platforms.** `project.yml` embeds
-  neither `ImpulseMirrorShare`, `ImpulseMirrorWebExt`, nor the Mac's
-  `ImpulseMirrorWebExtMac` (edges commented out, not removed), and
-  `DeepLinkRouter` no longer handles `?webTarget=`. Everything else stays:
+- **Web / Safari interception, on BOTH platforms.** `project.yml` no longer
+  embeds `ImpulseMirrorShare`, `ImpulseMirrorWebExt`, or the Mac's
+  `ImpulseMirrorWebExtMac` (the edges are commented out, not removed), the
+  Sites and Safari-setup rows are gone from Settings, and `DeepLinkRouter` no
+  longer handles `?webTarget=`. The Mac edge is not optional: that target
+  compiles all of `ImpulseMirror/`, so it inherits the router and Settings
+  changes, and embedding its extension anyway shipped an interstitial whose
+  Reflect button opened the app and did nothing. Everything else stays:
   `ImpulseMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
-  `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests —
-  and **`WebTarget` is still in the live schema** (`StudySchemaV1` carries
-  it forward), so removing it needs a new `VersionedSchema` plus a
-  migration stage, not a deletion. `RealWeekDigest` (dormant since the
-  swap) survives partly because the un-parking list names its target
-  filter. **Un-parking is the edit list in `project.yml`'s comment** (the
-  two edges, the router branch, Settings rows, the digest filter + pinning
-  tests, a screen that can show and delete a web reflection, the `app-ci.yml`
-  path globs — 0068), PLUS the v2 addition 0082 noted: the web seam must
-  learn the study-only rule (`StudyStore.seamAdmits`), because the
-  `isTracked` check it parked with no longer governs the app seams.
-- **The research corpus.** Parked at the **sender**
-  (`ResearchContribution.submitIfConsented` returns immediately under
-  `#if !DEBUG`), with the opt-in UI `#if DEBUG` — and, since the 0080 swap,
-  **parked at the trigger too, structurally**: the weekly close-out that
-  called `contributeIfConsented` is deleted, so NO code path invokes the
-  sender at all (TelemetryTests pins this). Un-parking now means a
-  study-path trigger designed from scratch (which week does a
-  study contribute? consent copy per 0052/0054), not just deleting the
-  DEBUG gates. The payload note below still applies; the server is
-  untouched. `corpusBaseURL` still defaults to the production corpus, so
-  the debug toggle on a real device still writes a real row.
+  `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
+  particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every
+  version before it) — removing it needs a new `VersionedSchema` plus a
+  migration stage, not a deletion. **Un-parking is five edits, and
+  `project.yml`'s comment lists them all**: the two edges, the `?webTarget=`
+  branch in `DeepLinkRouter`, the two Settings rows, the target filter in
+  `RealWeekDigest` plus the tests pinning it, and — the one that is easy to
+  miss — a screen that can show and delete a web reflection, since
+  `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
+  the edges and the extension hands off deep links the app silently drops;
+  `WebContractTests` will not catch that, because it pins the JS side only.
+  0068 added a **sixth** edit to that list: the `ImpulseMirrorShare/**` and
+  `ImpulseMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
+  the edges are commented out nothing compiles either target and a commit to
+  one spun a twelve-minute macOS job that could not observe it.
+- **The research corpus.** Parked at the **sender**:
+  `ResearchContribution.submitIfConsented` returns immediately under
+  `#if !DEBUG`. The opt-in UI (the Research section and
+  `ResearchDisclosureView`) is `#if DEBUG` as well, but that is not what makes
+  it safe — consent is a persisted `UserDefaults` value, so a device opted in
+  under a debug build would otherwise keep contributing with no switch left to
+  withdraw. `WeeklyReviewCoordinator.contributeIfConsented` carries the same
+  `#if !DEBUG` return, so release does not even pay for the fetch. Un-parking
+  means deleting **all three** gates (sender, caller, UI). `ResearchPayload`
+  and every corpus test still run in Debug, and the server is untouched.
+  Note the consequence: Debug is now the only build that can POST, and
+  `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
+  toggle on a real device writes a real row.
 
-Also 0066: the JSON export is `#if DEBUG` (users get no bulk export) and
-`JournalsListView` takes a `Target` — study-scoped since WP9, reachable from
-the study card and the archive's context menu.
+Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
+Journal section is gone from Settings, and `JournalsListView` takes an optional
+`Target` — a mirror shows only its own entries and is the only door.
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
-`ImpulseMirrorMac` schemes, both in Debug (`app-ci.yml`'s `test` and
-`build-mac` jobs). No CI job compiles Release — every `#if DEBUG` gate above
-is unverified by CI — and nothing compiles `ImpulseMirrorShare` at all.
+`ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
+since 0068 (`test` and `build-mac`). So no CI job compiles the Release
+configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
+compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
+path either (0068): the trigger without the build was twelve macOS minutes
+spent on a change nothing could observe.
 
 CI runner caveat (0070): every macOS job except two runs on a SELF-HOSTED
-runner — the dev Mac — with warm everything. A green run there does NOT
-prove a clean-machine build; `clean-build.yml` (weekly, `macos-latest`) is
-the clean-machine truth, and `review-canary.yml` (the study-desk canary
-since WP10 — spend-free refusal probes of `/v1/study/provision` and
-`/v1/study/generate`, the second distinguishing 403 `unknown_credit` from
-the forgotten-`STUDY_INFERENCE_KEY` 503) is the other deliberate hosted
-holdout: it must fire when the dev Mac may be asleep. If the runner is
-offline, macOS jobs queue rather than run — `gh api
+runner — the dev Mac — with a warm Homebrew, warm SPM packages, persistent
+DerivedData, and whatever Xcode the machine has. A green run there does NOT
+prove a clean-machine build; `clean-build.yml` (weekly, `macos-latest`, cold
+everything, newest hosted Xcode) is the clean-machine truth now, and
+`review-canary.yml` is the other deliberate hosted holdout (it must fire when
+the dev Mac may be asleep). Two consequences worth knowing before touching CI:
+the Weekly Review E2E pair is label-gated on PRs (`run-e2e`) and otherwise
+runs only on merge to `main`; and if the runner is offline (lid closed,
+machine away) macOS jobs queue rather than run — `gh api
 repos/{owner}/{repo}/actions/runners` shows its status.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 
-The research payload is wire `schema: 4` (client `ResearchPayload.schema`,
-server `z.literal(4)`). Cells are `app × category × hour × reaches`; dating
-and news bucket to category on-device (0061), though
-`RESEARCH_METHODOLOGY.md` still contradicts itself about a server-side
-exclusion — resolve with Chris before any revival. The three consent copies
-(`privacy.md`, `ResearchDisclosureView`, `RESEARCH_METHODOLOGY.md`) must go
-back into lockstep before it ships again; `ResearchDisclosureView`'s body
-still describes the tally in the present tense (tolerable while DEBUG-only,
-first thing to fix on revival). And per the parked note above: there is no
-trigger any more — reviving the corpus is a design task, not a gate flip.
+The research payload is wire `schema: 4` (the client's `ResearchPayload.schema`
+and the server's `z.literal(4)`; older docs saying "schema 2" are stale). Cells
+are `app × category × hour × reaches`. The 0045-era placeholder dimensions
+(`reason: "none"`, `deliberation: "quick"`) and the `opens` count are gone from
+the client, the zod schema, and the database (server migration 0002; the
+placeholder-grouped publish views are replaced by `publishable_app_by_hour`,
+same k-anonymity gate). Dating and news are bucketed to their category
+**on-device** (0061) as far as the client is concerned, though
+`RESEARCH_METHODOLOGY.md` still describes a server-side publish exclusion and
+contradicts itself about it. Resolve that with Chris before any revival.
 
-## Migration: two lineages, one live
+The three consent/privacy copies — `privacy.md`, `ResearchDisclosureView`,
+`RESEARCH_METHODOLOGY.md` — must go back into lockstep describing the payload
+before it ships again. Right now `privacy.md` and `RESEARCH_METHODOLOGY.md` say
+it is not running; **`ResearchDisclosureView` does not** — its body still
+describes the tally in the present tense, and only its doc comment mentions the
+park. That is tolerable while the view is DEBUG-only, but it is the first thing
+to fix if it ever ships again.
 
-**The live store is `Study.store`** — a FRESH lineage (0080 finding 1), not
-version 5 of the old one. `Model/StudySchemaHistory.swift` holds
-`StudySchemaV1` (current: `Target`, `Reach`, `WebTarget`, `TrackingPeriod`,
-`Study`, `EntrySurvey`, `ClosingSurvey`) and `StudyMigrationPlan` (one
-version, no stages — yet). **Discipline restarted: every future model change
-needs a new `VersionedSchema` there plus a stage in the plan** — an
-undeclared change crashes existing stores instead of migrating them.
+## Migration
 
-**The v1 lineage is frozen and dead.** `Model/LegacySchemaHistory.swift`
-keeps SchemaV1–V4 compiling for `MigrationTests`' history checks only;
-nothing opens `default.store`, and `LegacyCleanup.purgeLegacyLineage`
-deletes it (plus sidecars and `*.broken` quarantine sets) on the first v2
-launch — its *existence* is the "this device ran v1" marker, deliberately
-not a UserDefaults latch. Do not try to freeze the legacy history with
-nested model copies: 19 test files build containers whose relationship
-inference pulls the live entities in (Wave 1 retro; documented in
-`LegacySchemaHistory.swift`).
+There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
+holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
+frozen by 0065), `SchemaV3` (current), and `MirrorMigrationPlan`;
+`AppDatabase` opens with the plan, so an older store migrates in place —
+reaches, reflections, targets, and Shortcuts-facing target IDs all survive.
+The destructive reset survives only as a last resort for stores the plan
+cannot open. **Discipline: every future model change needs a new
+`VersionedSchema` in SchemaHistory plus a stage in the plan** — an undeclared
+change crashes existing stores instead of migrating them. `MigrationTests`
+proves both the V1 → V3 chain and the V2 → V3 step against real on-disk
+stores.
 
-Report artifacts follow the no-remnants policy, not migrate-in-place:
-`ReviewStore.load` still purges pre-0054 card-era files structurally (an
-`opens` key, a `walkedAway` kind — never by scanning user text) and SKIPS
-unreadable files (old *eras* are purged; unreadable *files* are left alone).
-The study era's artifacts live in `StudyReportStore` /
-`StudyProposalsStore` (JSON per study; proposals deliberately outlive their
-report for debuggability).
+### Sync-readiness rules (0065) — read before changing a model
 
-### Sync-readiness rules (0065, carried into the fresh lineage) — read before changing a model
+The store is **CloudKit-legal but not synced**. Sync is not on: there is no
+iCloud container, no entitlement, no `cloudKitDatabase:` argument, and no
+deployed CloudKit schema. What SchemaV3 bought is that turning sync on later
+is a configuration change rather than a schema project. Keeping it that way
+costs nothing if you follow these; breaking one is only discovered at
+sync-enablement time, long after the change lands, so `MigrationTests`
+asserts the structural ones on every run:
 
-The store is **CloudKit-legal but not synced** (no container, no
-entitlement, no `cloudKitDatabase:` argument). The reset bought freedom
-from the past, not the future — the rules carry over unchanged, and
-`MigrationTests` asserts the structural ones on every run:
-
-- **No `@Attribute(.unique)`, ever.** Dedupe by natural key in app code
-  (`Target` → `bundleIdentifier`/`urlScheme`; `WebTarget` →
-  `host`+`matchScope`+`path`). `Reach` never dedupes; **single-active
-  `Study` is code-enforced in `StudyStore.start`**, never a constraint.
+- **No `@Attribute(.unique)`, ever.** CloudKit cannot enforce uniqueness
+  across devices and refuses the whole schema. Dedupe by natural key in app
+  code — which `WebIngest`, `TrackedSitesView`, and `TrackedAppsView` already
+  do, and which is the same key a future sync dedup pass would use:
+  `Target` → `bundleIdentifier` / `urlScheme`; `WebTarget` →
+  `host` + `matchScope` + `path`. **`Reach` never dedupes** — reaches are
+  append-only events, and two devices cannot create "the same" one.
 - **Every attribute optional or defaulted, every relationship optional with
-  an inverse, no `.deny` delete rules.** Schema defaults are not a licence
-  to skip setting the value in `init`.
+  an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
+  defaults are not a licence to skip setting the value in `init`.
 - **UUIDs are forever.** Shortcuts automations pin `Target.id`
-  (`TargetAppEntity`); never recycle one, never delete a row an automation
-  might hold without leaving something that resolves it.
-- **No new per-device latches.** The known deliberate device-local state:
-  cooldown stamps (`RetriggerGuard`, `StampWindow` — a phone reach must not
-  silence the Mac), the ProBeta latch, and the onboarding-completed flag
-  (0082: automations do not sync, so a second device genuinely needs its
-  own walk — signal 3's store check expires at sync, see
-  `OnboardingGate`'s header). Study state syncs by construction (rows, not
-  latches); the in-progress closing draft is a device-local file by design
-  (write-once-whole `ClosingSurvey`).
-- **Prose stays cloud-encrypted**: `Reach.reflection`, every `EntrySurvey`
-  answer, every `ClosingSurvey` free-text field. Encryption status is part
-  of the deployed CloudKit schema and can never be flipped afterwards.
-  Desk-minted credentials (`StudyCreditVault`) live in the Keychain, never
-  the store — they have no business syncing.
-- **The container ID, when finally created, is `iCloud.com.impulsemirror`**
-  (0065, renamed by 0074). Do not create it or add the entitlement before
-  the sync milestone: an unused entitlement is App Review bait, and a
-  CloudKit production schema is append-only forever.
-- **Post-sync, the migration ceiling drops** to lightweight stages only. A
-  re-think as aggressive as the 0080 reset is a pre-sync luxury — and it
-  has now been spent.
+  (`TargetAppEntity`), so a target's UUID is a permanent public identifier:
+  never recycle one, and never delete a row whose id an automation might
+  hold without leaving something that still resolves it.
+- **No new per-device latches.** Anything answering "did X already happen
+  this week?" must live where it can someday sync. The existing offenders
+  are known and deliberate: the weekly-review latch (`weekExists` over
+  `ReviewStore`'s JSON files) and the corpus latch
+  (`research.contributedWeeks` in UserDefaults) both mean *per device*
+  today and would each produce N reviews and N corpus rows for one
+  user-week once devices converge. Adding a third is not free.
+  Cooldown stamps (`RetriggerGuard`, `StampWindow`) are the deliberate
+  counterexample: those SHOULD stay device-local — a reach on the phone must
+  not suppress the reflection screen on the Mac.
+- **`Reach.reflection` stays cloud-encrypted.** Encryption status is part of
+  the deployed CloudKit schema; a field that ever reaches production
+  unencrypted can never be flipped afterwards.
+- **The container ID, when it is finally created, is
+  `iCloud.com.impulsemirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
+  renamed with the app in 0074) so `scripts/gen.sh` and
+  the entitlement templates have one source of truth. Do not create it, and
+  do not add the entitlement, before the sync milestone: an unused
+  entitlement is App Review bait (see the HealthKit note in
+  `ImpulseMirror.entitlements.template`), and a CloudKit production schema
+  is append-only forever.
+- **Post-sync, the migration ceiling drops**: only lightweight stages remain
+  possible, and CloudKit's deployed schema allows no deletes, renames, or
+  retypes. A re-think as aggressive as 0054's purge is a pre-sync luxury.
 
-Full rationale: `docs/explorations/0065_[_]_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md`;
-the reset and swap: 0080; the study-only decision and seam rule: 0082;
-sequencing and the wave retros: 0083.
+Full rationale, phasing, and the corpus consequence:
+`docs/explorations/0065_[_]_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md`.
+
+Weekly-review JSONs follow the no-remnants policy, NOT the store's migrate-in-
+place one: `ReviewStore.load` DELETES any pre-0054 file (detected structurally
+— an `opens` key, or a `walkedAway` card kind — never by scanning user text)
+and unlatches that week so an honest 0054-era review regenerates in its place.
+A file that merely cannot be read or decoded is SKIPPED, never deleted and
+never regenerated over (`weekExists` guards generation). The distinction: old
+*eras* are purged, unreadable *files* are left alone.
+
+Full rationale and design: `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONEST_NAMES.md`
+(0045 has the reach-session concept; its `Open` half is superseded by 0054.
+0044 has the firing-stream concept; its data model section was superseded by
+0045.)
+
+## The v2 study era: built, then reverted (0078–0083, 0085) — do not resurrect it from history
+
+Between 2026-08-26 and 2026-08-28 the repo briefly became a different app:
+paid one-week studies (two consumables replacing the subscription), a fresh
+`Study.store` lineage, a study-only seam rule, a `Packs/` content system,
+and desk routes `/v1/study/provision` + `/v1/study/generate`. All of it was
+**reverted to `120a808f` by exploration 0085** — the code exists only in
+git history (the range `120a808f..764a0a2`, PRs #116–#121). If you grep
+history or old sessions and find `StudyStore`, `StudyPurchase`,
+`StudySchemaV1`, `seamAdmits`, `EntrySurvey`, or pack schemas: that is the
+reverted era, not a feature to restore or a convention to follow. The
+planning record survives on purpose (explorations 0078–0083,
+`docs/design/onboarding-study/`, `docs/design/weekly-report-study/`) and
+each of those docs carries a reverted-status banner. One physical remnant
+is deliberate: `server/drizzle/0007_study_ledger.sql` stays in the journal
+because it was applied to the production desk database (append-only);
+its table is inert. Re-landing v2 someday means reverting the revert
+commit or cherry-picking under new SHAs — the old branches cannot simply
+be re-merged.
