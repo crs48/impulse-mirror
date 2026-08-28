@@ -167,7 +167,7 @@ struct ImpulseMirrorApp: App {
                             await CloseReflectNotice.requestAlertDelivery()
                             let content = UNMutableNotificationContent()
                             content.title = "Reflect on \(first.displayName)"
-                            content.body = "How do you feel about that time?"
+                            content.body = "How do you feel coming out of it?"
                             content.categoryIdentifier = CloseReflectNotice.categoryId
                             content.userInfo = [
                                 CloseReflectNotice.targetKey: first.id.uuidString,

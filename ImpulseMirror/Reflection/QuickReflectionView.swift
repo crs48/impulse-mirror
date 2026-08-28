@@ -315,8 +315,8 @@ struct QuickReflectionView: View {
 
     private var promptBlock: some View {
         Text(reflectionMode == .afterClosing
-             ? "How do you feel about your time on \(target.displayName)?"
-             : "Why are you reaching for \(target.displayName)?")
+             ? "How do you feel coming out of \(target.displayName)?"
+             : "What impulse brought you to \(target.displayName) right now?")
             .font(.amHeadline)
             .tracking(-0.4)
             .lineSpacing(3)

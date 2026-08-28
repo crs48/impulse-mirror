@@ -102,21 +102,23 @@ enum GuidedScript {
     /// questions and the clauses are past tense. Same copy rules, same lints,
     /// same three-beat shape as `standard`.
     static let afterClosing: [GuidedQuestion] = [
-        GuidedQuestion(prompt: "Did you stay on \(appToken) as long as you meant to?", options: [
-            GuidedOption(label: "Yes", clause: "I stayed on \(appToken) about as long as I meant to."),
-            GuidedOption(label: "No", clause: "I stayed on \(appToken) longer than I meant to."),
+        // Recast away from time (Ananta, device test): the probes are the
+        // deeper ones — did the app give you what you came for, was the
+        // break needed, and what state are you leaving in.
+        GuidedQuestion(prompt: "Did \(appToken) give you what you came for?", options: [
+            GuidedOption(label: "Yes", clause: "\(appToken) gave me what I came for."),
+            GuidedOption(label: "No", clause: "\(appToken) didn't give me what I came for."),
+            GuidedOption(label: "Nothing specific", clause: "I didn't come to \(appToken) looking for anything."),
         ]),
-        GuidedQuestion(prompt: "What were you doing in there?", options: [
-            GuidedOption(label: "Research", clause: "I was looking something up."),
-            GuidedOption(label: "A specific task", clause: "I was in the middle of something."),
-            GuidedOption(label: "Relaxing", clause: "I was chilling."),
-            GuidedOption(label: "Killing time", clause: "I was killing time."),
-            GuidedOption(label: "Something else", clause: nil),
+        GuidedQuestion(prompt: "Did you need that break?", options: [
+            GuidedOption(label: "Yes", clause: "I needed that break."),
+            GuidedOption(label: "Not really", clause: "I didn't really need that break."),
         ]),
-        GuidedQuestion(prompt: "How do you feel about that time?", options: [
-            GuidedOption(label: "Good", clause: "I feel good about that time."),
-            GuidedOption(label: "Bad", clause: "I feel bad about that time."),
-            GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
+        GuidedQuestion(prompt: "How are you leaving?", options: [
+            GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),
+            GuidedOption(label: "Wired", clause: "I'm leaving wired."),
+            GuidedOption(label: "Anxious", clause: "I'm leaving anxious."),
+            GuidedOption(label: "About the same", clause: "I'm leaving about the same as I came."),
         ]),
     ]
 }

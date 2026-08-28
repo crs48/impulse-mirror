@@ -67,11 +67,11 @@ final class GuidedReflectionTests: XCTestCase {
     func testTheSessionScriptFlattensIntoOneSentence() {
         var answers = GuidedAnswers(script: GuidedScript.afterClosing)
         answers.choose(1)   // No
-        answers.choose(3)   // Killing time
-        answers.choose(1)   // Bad
+        answers.choose(1)   // Not really
+        answers.choose(2)   // Anxious
         XCTAssertEqual(answers.sentence(appName: "Instagram"),
-                       "I stayed on Instagram longer than I meant to. "
-                       + "I was killing time. I feel bad about that time.")
+                       "Instagram didn't give me what I came for. "
+                       + "I didn't really need that break. I'm leaving anxious.")
     }
 
     /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and

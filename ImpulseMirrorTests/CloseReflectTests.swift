@@ -232,7 +232,7 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertTrue(handled)
 
         let row = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Reach>()).first)
-        XCTAssertEqual(row.reflection, "I stayed on Instagram longer than I meant to.")
+        XCTAssertEqual(row.reflection, "I'm leaving Instagram anxious.")
         XCTAssertEqual(row.inputKind, .buttons)
         XCTAssertFalse(row.reflection?.contains(GuidedScript.appToken) ?? true,
                        "the app token must never survive into the words")
