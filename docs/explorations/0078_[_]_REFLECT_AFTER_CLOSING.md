@@ -22,6 +22,25 @@
 > brought notifications back from the 0054 purge "deliberately, with the
 > permission ask designed in", and this rides that design.
 
+> **Post-device-test amendment (2026-08-28, the appendage redesign):** the
+> owner's final call after the first device sessions reshaped the mode
+> machinery. The shipped design is now: **the original app is untouched** —
+> opens, pause, and the gate behave byte-for-byte as before, whatever the
+> toggle says — and the close question is a self-contained developer
+> appendage: an independent toggle (ignoring pause entirely), its own intent,
+> guard, cooldown, and notification, leaning only on read-only views of the
+> open side's existing stamps (which already anchor the session and absorb
+> the phantom close our own intercept causes). Superseded by this amendment:
+> the "after-mode silences opens" mechanism, the gate's stale-question clear
+> (a question now waits until the next close replaces it, the answer removes
+> it, or the mirror is untracked), and the separate phantom-present stamp.
+> Later sections describing those stand as design history. Device finds also
+> folded in: alert delivery asked for on toggle-on, a `willPresent` branch so
+> a foreground-scene question is never discarded, the tap-through parked
+> until the scene is active (a cover presented mid-activation wedges), a
+> settle-and-recheck against closes that arrive WITH an open, `minSession`
+> at a 5s test value, and a last-fire diagnostics row under the toggle.
+
 ## Problem Statement
 
 The intercept catches the reach. It cannot catch the aftermath. The moment

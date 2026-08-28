@@ -37,11 +37,9 @@ import Foundation
 /// shown and recorded nothing. It is not a fourth case because every case here
 /// is about a target the user still tracks — `.silent(_)` exists to keep
 /// counting while the screen stays quiet, and a removed app must not be counted
-/// at all. It is not folded into `decide` because this gate is synchronous on
-/// all three seams' actors and otherwise reads only UserDefaults, and the
-/// tracked flag lives in the store. (0078 added the gate's one deliberate
-/// impurity — the latch-guarded stale-question clear at the top of `decide`;
-/// it writes nothing the decision reads.) See `ReflectBeforeOpeningIntent.perform()`,
+/// at all. It is not folded into `decide` because this gate is deliberately pure
+/// over UserDefaults and synchronous on all three seams' actors, and the tracked
+/// flag lives in the store. See `ReflectBeforeOpeningIntent.perform()`,
 /// `DeepLinkRouter.handle`, and `MacActivationObserver` (which has always
 /// matched through `TargetStore.tracked(bundleId:)` and so never had the hole).
 enum InterceptionGate {
@@ -64,22 +62,13 @@ enum InterceptionGate {
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
     ///
-    /// One deliberate impurity (0078): an open fire, whatever its outcome,
-    /// supersedes any pending "how was your time" question for this app — the
-    /// user is back in, and last session's homework is stale. It lives here so
-    /// every seam clears consistently; it is fire-and-forget, reads nothing,
-    /// and is latch-guarded so the common case (no question outstanding)
-    /// never touches the notification center on this hot path.
-    ///
-    /// The close question (0078) is otherwise INVISIBLE to this gate: the
-    /// intercept behaves exactly as shipped whether or not the close toggle
-    /// is on. (An earlier draft silenced opens in "after-mode"; the coexist
-    /// design replaced it — the two reflections are independent, and the
-    /// close side's phantom guard is what keeps the pair from feeding back.)
+    /// The close question (0078) is INVISIBLE to this gate, by design: the
+    /// feature is an appendage, and the intercept behaves exactly as shipped
+    /// whether or not the close toggle is on. (Earlier drafts silenced opens
+    /// in "after-mode" and cleared pending questions from here; both were
+    /// removed — the close side leans on the cooldown stamps this gate's
+    /// callers already leave, and touches nothing of theirs.)
     static func decide(targetId: UUID) -> Decision {
-        #if DEBUG && os(iOS)
-        CloseReflectNotice.clearPendingIfAny(targetId: targetId)
-        #endif
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }

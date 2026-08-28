@@ -17,22 +17,12 @@ final class ReflectionRouter {
     /// never passed separately: see `PendingReflection.mode`.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue) {
-        // 0078 — our UI taking the foreground backgrounds the app underneath,
-        // and iOS fires that app's Is Closed automation for it. Stamp every
-        // presentation so the close guard can tell that phantom from a real
-        // departure. Not for the session question's own body-tap: the app it
-        // asks about is already closed, and the stamp would suppress the next
-        // real close for no reason.
-        if surface != Surface.closeIntent.rawValue {
-            InterceptPresentGuard.stamp(targetId, at: startedAt)
-        }
         pending = PendingReflection(kind: .app(targetId), startedAt: startedAt, surface: surface)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
     /// to fix it (no reflection).
     func beginIncompleteSetup(startedAt: Date = Date(), surface: String = "appIntentIncomplete") {
-        InterceptPresentGuard.stampAny(at: startedAt)   // 0078 — see begin
         pending = PendingReflection(kind: .incompleteSetup, startedAt: startedAt, surface: surface)
     }
 

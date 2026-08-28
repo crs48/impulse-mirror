@@ -146,7 +146,6 @@ struct ReflectAfterClosingIntent: AppIntent {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: ReflectionTiming.afterClosingEnabled,
             isTracked: target?.isTracked ?? false,
-            interceptJustPresented: InterceptPresentGuard.justPresented(now: now),
             latestCountedReachAt: latest,
             openSideStamp: RetriggerGuard.lastStamp(targetId),
             closeCooldownClear: CloseRetriggerGuard.shouldAsk(targetId, now: now),

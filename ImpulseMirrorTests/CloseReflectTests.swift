@@ -19,31 +19,16 @@ final class CloseReflectTests: XCTestCase {
     func testTheInterceptsOwnFalseFireIsTooShort() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true,
-            interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-3),
             openSideStamp: now.addingTimeInterval(-2),
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.tooShort))
     }
 
-    /// Our own reflection UI covering the app fires its Is Closed automation
-    /// (the phantom close). The presentation stamp names that case outright,
-    /// so `minSession` no longer has to be sized to eat it.
-    func testOurOwnInterceptsPhantomCloseIsNamed() {
-        let verdict = CloseReflectGuard.decide(
-            afterModeOn: true, isTracked: true,
-            interceptJustPresented: true,
-            latestCountedReachAt: now.addingTimeInterval(-20 * 60),
-            openSideStamp: nil,
-            closeCooldownClear: true, now: now)
-        XCTAssertEqual(verdict, .skip(.ownIntercept))
-    }
-
     func testARealSessionEarnsTheQuestion() {
         let anchor = now.addingTimeInterval(-20 * 60)
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true,
-            interceptJustPresented: false,
             latestCountedReachAt: anchor, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: anchor))
@@ -57,7 +42,6 @@ final class CloseReflectTests: XCTestCase {
         let handOff = now.addingTimeInterval(-10 * 60)
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true,
-            interceptJustPresented: false,
             latestCountedReachAt: reachAt, openSideStamp: handOff,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .post(anchor: handOff))
@@ -68,7 +52,6 @@ final class CloseReflectTests: XCTestCase {
     func testAStaleSwitcherCloseIsSkipped() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true,
-            interceptJustPresented: false,
             latestCountedReachAt: now.addingTimeInterval(-CloseReflectGuard.staleCap - 60),
             openSideStamp: nil,
             closeCooldownClear: true, now: now)
@@ -80,7 +63,6 @@ final class CloseReflectTests: XCTestCase {
     func testNoAnchorMeansNoQuestion() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: true, isTracked: true,
-            interceptJustPresented: false,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: true, now: now)
         XCTAssertEqual(verdict, .skip(.stale))
@@ -91,7 +73,6 @@ final class CloseReflectTests: XCTestCase {
         func decide(mode: Bool = true, tracked: Bool = true,
                     cooldownClear: Bool = true) -> CloseReflectGuard.Verdict {
             CloseReflectGuard.decide(afterModeOn: mode, isTracked: tracked,
-                                     interceptJustPresented: false,
                                      latestCountedReachAt: anchor,
                                      openSideStamp: nil,
                                      closeCooldownClear: cooldownClear, now: now)
@@ -109,7 +90,6 @@ final class CloseReflectTests: XCTestCase {
     func testBeforeModeWinsOverEverything() {
         let verdict = CloseReflectGuard.decide(
             afterModeOn: false, isTracked: false,
-            interceptJustPresented: true,
             latestCountedReachAt: nil, openSideStamp: nil,
             closeCooldownClear: false, now: now)
         XCTAssertEqual(verdict, .skip(.beforeMode))

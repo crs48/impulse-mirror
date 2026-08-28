@@ -74,15 +74,6 @@ enum CloseReflectNotice {
         ])
     }
 
-    /// A cheap "a question may be outstanding for this target" latch, so the
-    /// intercept hot path (`InterceptionGate.decide`) can skip the
-    /// notification-center XPC calls in the common case where nothing was
-    /// ever posted. UserDefaults rather than process state because the close
-    /// intent and the app can run as different processes.
-    private static func pendingKey(for targetId: UUID) -> String {
-        "closeReflect.pending.\(targetId.uuidString)"
-    }
-
     /// The full-delivery ask (0078, device test): provisional's quiet
     /// delivery lands in Notification Center only — no banner, no lock
     /// screen — which for a "how was your time" question is close to
@@ -116,18 +107,8 @@ enum CloseReflectNotice {
                 targetKey: targetId.uuidString,
                 closedAtKey: String(closedAt.timeIntervalSince1970),
             ])
-        UserDefaults.standard.set(true, forKey: pendingKey(for: targetId))
         Log.interception.notice("close question posted")
         return true
-    }
-
-    /// Stale-question hygiene (0078): a new session supersedes the pending
-    /// question about the last one. The latch-guarded form for the intercept
-    /// hot path — when nothing was ever posted for this target, it costs one
-    /// cached UserDefaults read and no XPC.
-    static func clearPendingIfAny(targetId: UUID) {
-        guard UserDefaults.standard.bool(forKey: pendingKey(for: targetId)) else { return }
-        clearPending(targetId: targetId)
     }
 
     /// A body tap waiting for the scene to become active (see the default
@@ -144,15 +125,17 @@ enum CloseReflectNotice {
                                       surface: Surface.closeIntent.rawValue)
     }
 
-    /// The unconditional clear, for `Target.pruneResidue` on untrack — and
-    /// the single home of the delivered+pending sweep (a repost racing a
-    /// removal could leave one pending, so both are swept).
+    /// The clear, for `Target.pruneResidue` on untrack — and the single home
+    /// of the delivered+pending sweep (a repost racing a removal could leave
+    /// one pending, so both are swept). Deliberately NOT called from any open
+    /// path (appendage design, 2026-08-28): an unanswered question simply
+    /// waits until the next close replaces it, answering removes it, or the
+    /// mirror is untracked.
     static func clearPending(targetId: UUID) {
         let id = identifier(for: targetId)
         let center = UNUserNotificationCenter.current()
         center.removeDeliveredNotifications(withIdentifiers: [id])
         center.removePendingNotificationRequests(withIdentifiers: [id])
-        UserDefaults.standard.removeObject(forKey: pendingKey(for: targetId))
     }
 
     /// Act on a response to the question. Factored off the delegate plumbing
