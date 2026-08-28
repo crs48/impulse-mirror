@@ -315,7 +315,7 @@ struct QuickReflectionView: View {
 
     private var promptBlock: some View {
         Text(reflectionMode == .afterClosing
-             ? "What did you notice on \(target.displayName)?"
+             ? "You just left \(target.displayName). What did you notice?"
              : "What impulse brought you to \(target.displayName) right now?")
             .font(.amHeadline)
             .tracking(-0.4)
