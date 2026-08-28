@@ -492,9 +492,12 @@ waiting quietly, which is the correct outcome, not a race).
     describes.
   - Answer action → same row, the action's clause as the sentence,
     `.buttons`.
-  - Default tap (the body) → `ReflectionRouter.begin(targetId:, surface:
-    .closeIntent, mode: .afterClosing)` — the app is foregrounding anyway
-    because the user chose it; nobody needs delivering afterward.
+  - Default tap (the body) → `ReflectionRouter.begin(targetId:,
+    startedAt: closedAt, surface: .closeIntent, mode: .afterClosing)` — the
+    app is foregrounding anyway because the user chose it; nobody needs
+    delivering afterward. Passing `closedAt` as `startedAt` keeps the
+    tapped-through row timestamped to the session end, exactly like an
+    inline reply.
   - Dismiss → nothing.
 - **No row on post.** The row exists only once words exist (reply, tap-answer,
   or save on the tapped-through screen — where `logInterception()` runs on
