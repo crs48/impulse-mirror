@@ -102,13 +102,21 @@ enum GuidedScript {
     /// questions and the clauses are past tense. Same copy rules, same lints,
     /// same three-beat shape as `standard`.
     static let afterClosing: [GuidedQuestion] = [
-        // TWO beats, not three (Ananta, device passes): the conscious check
-        // and the exit state. A middle "what did you find" question was cut
-        // as not worth asking — anything worth saying about the middle goes
-        // in the reply field or the mic.
+        // Three beats (Ananta, device passes): the conscious check, the
+        // session's texture, the exit state. The middle chips each answer
+        // "what kind of session" grammatically — the earlier
+        // hooked/nothing-hooked pair did not and was cut for it. "An endless
+        // scroll" says the doomscroll thing without the word, which
+        // `ReviewLint.shameVocabulary` bans outright.
         GuidedQuestion(prompt: "Did you check \(appToken) consciously?", options: [
             GuidedOption(label: "Yes", clause: "I checked \(appToken) consciously."),
             GuidedOption(label: "No", clause: "I checked \(appToken) unconsciously."),
+        ]),
+        GuidedQuestion(prompt: "What kind of session was that?", options: [
+            GuidedOption(label: "An endless scroll", clause: "It was an endless scroll."),
+            GuidedOption(label: "A useful one", clause: "It was actually useful."),
+            GuidedOption(label: "A rabbit hole", clause: "I got pulled down a rabbit hole."),
+            GuidedOption(label: "Toes in the sand", clause: "I was just kicking my toes in the sand."),
         ]),
         GuidedQuestion(prompt: "How are you leaving?", options: [
             GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),

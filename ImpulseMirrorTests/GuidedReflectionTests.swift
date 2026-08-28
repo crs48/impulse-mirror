@@ -73,9 +73,11 @@ final class GuidedReflectionTests: XCTestCase {
     func testTheSessionScriptFlattensIntoOneSentence() {
         var answers = GuidedAnswers(script: GuidedScript.afterClosing)
         answers.choose(1)   // No
+        answers.choose(0)   // An endless scroll
         answers.choose(2)   // Anxious
         XCTAssertEqual(answers.sentence(appName: "Instagram"),
-                       "I checked Instagram unconsciously. I'm leaving anxious.")
+                       "I checked Instagram unconsciously. It was an endless scroll. "
+                       + "I'm leaving anxious.")
     }
 
     /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and
