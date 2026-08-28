@@ -1,6 +1,7 @@
 #if DEBUG && os(iOS)
 import Foundation
 import SwiftData
+import UIKit
 import UserNotifications
 
 /// The close question's one-tap answers (0078). Three, because a notification
@@ -129,6 +130,20 @@ enum CloseReflectNotice {
         clearPending(targetId: targetId)
     }
 
+    /// A body tap waiting for the scene to become active (see the default
+    /// branch in `handle`). Flushed by `ImpulseMirrorApp`'s scene-phase
+    /// observer; process-local on purpose — an unflushed tap dies with the
+    /// process, which is correct (the question was already consumed).
+    @MainActor static var pendingTap: (targetId: UUID, closedAt: Date)?
+
+    @MainActor
+    static func flushPendingTap() {
+        guard let tap = pendingTap else { return }
+        pendingTap = nil
+        ReflectionRouter.shared.begin(targetId: tap.targetId, startedAt: tap.closedAt,
+                                      surface: Surface.closeIntent.rawValue)
+    }
+
     /// The unconditional clear, for `Target.pruneResidue` on untrack — and
     /// the single home of the delivered+pending sweep (a repost racing a
     /// removal could leave one pending, so both are swept).
@@ -184,15 +199,17 @@ enum CloseReflectNotice {
             // as `startedAt` keeps the tapped-through row timestamped to the
             // session end, exactly like an inline reply.
             //
-            // DEFERRED a beat (device find, 2026-08-28): this delegate runs
-            // while the app is still activating from the tap, and a
-            // `fullScreenCover` presented in that window wedges — the dimming
-            // layer lands, the content never mounts, and the whole screen
-            // freezes under it. Presenting after the scene has settled is
-            // what the open intent gets for free from its escalation dance.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                ReflectionRouter.shared.begin(targetId: targetId, startedAt: closedAt,
-                                              surface: Surface.closeIntent.rawValue)
+            // NOT presented from here (device find, 2026-08-28): this
+            // delegate runs while the app is still activating from the tap,
+            // and a `fullScreenCover` presented before the scene is active
+            // wedges — the dimming layer lands, the content never mounts,
+            // and the whole screen freezes under it. A fixed delay raced the
+            // same window. So the tap is parked, and the scene-phase
+            // observer in `ImpulseMirrorApp` flushes it the moment the scene
+            // is genuinely `.active` (immediately, when it already is).
+            pendingTap = (targetId, closedAt)
+            if UIApplication.shared.applicationState == .active {
+                DispatchQueue.main.async { flushPendingTap() }
             }
             return true
         default:

@@ -177,6 +177,25 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         #endif
     }
 
+    /// Foreground delivery (0078). Without this, a notification firing while
+    /// the app's scene counts as foreground is silently discarded — not
+    /// banner, not Notification Center, nothing. The close question opts into
+    /// presenting anyway: it is posted from a background intent that cannot
+    /// know the app's scene state, and a discarded question is the invisible
+    /// failure the diagnostics row exists to prevent. The review announce
+    /// keeps the default (suppressed): it already guards `!isAppActive()` at
+    /// the post, and a banner over the app you are holding is noise (0056).
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        #if DEBUG
+        if notification.request.content.categoryIdentifier == CloseReflectNotice.categoryId {
+            return [.banner, .list]
+        }
+        #endif
+        return []
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
         #if DEBUG

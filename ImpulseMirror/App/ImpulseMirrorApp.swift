@@ -380,6 +380,13 @@ struct ImpulseMirrorApp: App {
                         // 0033 — fold the extensions' App Group droppings into
                         // SwiftData: share-sheet captures.
                         WebIngest.run()
+                        #if DEBUG
+                        // 0078 — a close-question body tap parked by the
+                        // notification delegate: presenting its cover before
+                        // the scene is active wedges the transition, so the
+                        // tap waits here for the real activation.
+                        CloseReflectNotice.flushPendingTap()
+                        #endif
                     }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
