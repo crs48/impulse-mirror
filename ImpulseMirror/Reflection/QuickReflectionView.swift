@@ -691,6 +691,14 @@ struct QuickReflectionView: View {
 
     /// The primary slot. Every occupant keeps `Tokens.primaryHeight`, so
     /// nothing below the mic reflows when a hold begins.
+    ///
+    /// In after-closing mode the main-state slot is EMPTY, deliberately in
+    /// both the idle and recording branches (0078, Ananta): with no Skip
+    /// there is nothing to hold space for, so the mic row sits down where
+    /// the slot was. Empty in BOTH branches or starting a hold would grow
+    /// the footer and slide the disc out from under the finger — the exact
+    /// reflow this slot's height rule exists to prevent. The Save capsule
+    /// still appears with the field, alongside the keyboard's own arrival.
     private var actionSlot: some View {
         Group {
             if isRecording {
@@ -701,7 +709,7 @@ struct QuickReflectionView: View {
                     PrimaryAction("Save reflection") {}
                         .disabled(true)
                         .opacity(0.4)
-                } else {
+                } else if reflectionMode != .afterClosing {
                     warmingSlot
                 }
             } else if showField {
@@ -710,17 +718,12 @@ struct QuickReflectionView: View {
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
                 PrimaryAction("Save Reflection") { save() }
-            } else if reflectionMode == .afterClosing {
-                // No Skip here (0078, Ananta): the session screen is only
-                // reached by choosing to tap the question, so there is
-                // nothing to opt out of — the header's ✕ is the way back.
-                // The slot keeps its height so the footer's geometry matches
-                // the intercept's.
-                warmingSlot
-            } else {
+            } else if reflectionMode != .afterClosing {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps
                 // that slot's height. Tapping opens the app straight away.
+                // (No Skip in after-closing: the session screen is reached by
+                // choosing to tap the question; the header's ✕ is the way back.)
                 SecondaryAction("Skip & Open \(target.displayName)",
                                       height: Tokens.primaryHeight) { skipAndOpen() }
             }
