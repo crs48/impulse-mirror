@@ -384,8 +384,11 @@ struct ImpulseMirrorApp: App {
                         // 0078 — a close-question body tap parked by the
                         // notification delegate: presenting its cover before
                         // the scene is active wedges the transition, so the
-                        // tap waits here for the real activation.
+                        // tap waits here for the real activation. And the
+                        // lazy expiry sweep: stale questions vanish whenever
+                        // the app comes active.
                         CloseReflectNotice.flushPendingTap()
+                        CloseReflectNotice.expireStaleQuestions()
                         #endif
                     }
                 }

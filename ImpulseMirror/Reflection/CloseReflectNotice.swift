@@ -156,12 +156,35 @@ enum CloseReflectNotice {
         }
     }
 
+    /// How long an unanswered question stays deliverable (0078, Ananta): a
+    /// session note is about "just now", and a card still sitting there an
+    /// hour later reads as stale homework. iOS offers no true TTL on a local
+    /// notification, so expiry is LAZY, swept whenever our code runs — the
+    /// app coming active, or any close intent firing. Until one of those
+    /// happens the card can still sit on the lock screen; that is the
+    /// platform's ceiling, not a choice.
+    static let questionTTL: TimeInterval = 30 * 60
+
+    /// Remove every delivered question older than `questionTTL`. Cheap and
+    /// fire-and-forget; reads only our own category.
+    static func expireStaleQuestions(now: Date = Date()) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let stale = delivered
+                .filter { $0.request.content.categoryIdentifier == categoryId
+                          && now.timeIntervalSince($0.date) > questionTTL }
+                .map(\.request.identifier)
+            guard !stale.isEmpty else { return }
+            center.removeDeliveredNotifications(withIdentifiers: stale)
+        }
+    }
+
     /// The clear, for `Target.pruneResidue` on untrack — and the single home
     /// of the delivered+pending sweep (a repost racing a removal could leave
     /// one pending, so both are swept). Deliberately NOT called from any open
     /// path (appendage design, 2026-08-28): an unanswered question simply
-    /// waits until the next close replaces it, answering removes it, or the
-    /// mirror is untracked.
+    /// waits until the next close replaces it, answering removes it, expiry
+    /// sweeps it, or the mirror is untracked.
     static func clearPending(targetId: UUID) {
         let id = identifier(for: targetId)
         let center = UNUserNotificationCenter.current()

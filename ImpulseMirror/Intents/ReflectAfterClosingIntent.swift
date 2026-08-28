@@ -62,6 +62,11 @@ struct ReflectAfterClosingIntent: AppIntent {
             CloseReflectDiagnostics.record("fired, mode off")
             return .result()
         }
+        #if os(iOS)
+        // Lazy expiry (0078): any close fire, for any app, sweeps questions
+        // that went unanswered past their TTL.
+        CloseReflectNotice.expireStaleQuestions()
+        #endif
         // No app configured → nothing to ask about. Unlike the open intent
         // there is no incomplete-setup screen here: this action never
         // foregrounds, and a misconfigured close automation failing silently
