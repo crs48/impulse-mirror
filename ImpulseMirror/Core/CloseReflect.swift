@@ -62,6 +62,39 @@ final class ReflectionTiming {
     }
 }
 
+// MARK: - Prototype diagnostics
+
+/// Device-test observability (0078): the close automation fires in a
+/// background intent with quiet delivery on the far end, so without this
+/// there is no way to see whether it is wired at all — the open side's
+/// "✓ working" has no close-side sibling. The intent records every fire and
+/// what came of it; the Developer section's toggle caption reads it back.
+/// DEBUG plumbing for the prototype, deliberately not `AutomationVerification`
+/// (that latch feeds the shipping setup UI; this feeds a developer row).
+enum CloseReflectDiagnostics {
+    static let atKey = "closeReflect.lastFireAt"
+    static let outcomeKey = "closeReflect.lastFireOutcome"
+
+    static func record(_ outcome: String, at: Date = Date()) {
+        UserDefaults.standard.set(at.timeIntervalSince1970, forKey: atKey)
+        UserDefaults.standard.set(outcome, forKey: outcomeKey)
+    }
+
+    /// "never fired", or "posted, 2 minutes ago".
+    static func describe(now: Date = Date()) -> String {
+        let stored = UserDefaults.standard.double(forKey: atKey)
+        guard stored > 0,
+              let outcome = UserDefaults.standard.string(forKey: outcomeKey) else {
+            return "never fired"
+        }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        let when = formatter.localizedString(
+            for: Date(timeIntervalSince1970: stored), relativeTo: now)
+        return "\(outcome), \(when)"
+    }
+}
+
 // MARK: - The close-side cooldown
 
 /// The close side's own re-ask window (0078). Its OWN `StampWindow` namespace:
@@ -121,6 +154,19 @@ enum CloseReflectGuard {
 
         enum Reason: Equatable {
             case beforeMode, untracked, paused, tooShort, stale, cooldown
+        }
+
+        /// For `CloseReflectDiagnostics` — what the developer row shows.
+        var brief: String {
+            switch self {
+            case .post:                 return "passed the guard"
+            case .skip(.beforeMode):    return "skipped: mode off"
+            case .skip(.untracked):     return "skipped: not tracked"
+            case .skip(.paused):        return "skipped: paused"
+            case .skip(.tooShort):      return "skipped: session under \(Int(CloseReflectGuard.minSession))s"
+            case .skip(.stale):         return "skipped: no recent session"
+            case .skip(.cooldown):      return "skipped: just asked"
+            }
         }
     }
 

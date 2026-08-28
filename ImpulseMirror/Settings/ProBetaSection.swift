@@ -130,6 +130,13 @@ struct ProBetaDeveloperSection: View {
                          + "and set it to the same app.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    // The close automation's only footprint: background
+                    // intent, quiet delivery — this row is how a device test
+                    // sees that it fired at all. Reread on every render;
+                    // reopening Settings refreshes it.
+                    Text("Close automation: \(CloseReflectDiagnostics.describe()).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 #endif
                 #endif

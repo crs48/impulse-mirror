@@ -49,23 +49,37 @@ struct ReflectAfterClosingIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
+        // Every fire records its outcome for the Developer row
+        // (`CloseReflectDiagnostics`): the whole pipeline is invisible —
+        // background intent, quiet delivery — and "did the automation even
+        // fire" was unanswerable on device without this.
+        //
         // Before-mode is the default state, so it must also be the cheap one
         // (0078 review): one UserDefaults bool, decided before any actor hop
         // or store fetch. The same input still reaches `decide` in `gather`
         // so the pure guard's contract stays whole for the tests.
-        guard ReflectionTiming.afterClosingEnabled else { return .result() }
+        guard ReflectionTiming.afterClosingEnabled else {
+            CloseReflectDiagnostics.record("fired, mode off")
+            return .result()
+        }
         // No app configured → nothing to ask about. Unlike the open intent
         // there is no incomplete-setup screen here: this action never
         // foregrounds, and a misconfigured close automation failing silently
         // costs a question, not an interception.
-        guard let target else { return .result() }
+        guard let target else {
+            CloseReflectDiagnostics.record("fired with no app set")
+            return .result()
+        }
         let targetId = target.id
 
         // One hop: the verdict and the display name resolve against the same
         // read of the store, so the posted question cannot name a target the
         // verdict did not see.
         let (verdict, name) = await MainActor.run { Self.gather(targetId: targetId) }
-        guard case .post = verdict else { return .result() }
+        guard case .post = verdict else {
+            CloseReflectDiagnostics.record(verdict.brief)
+            return .result()
+        }
 
         #if os(iOS)
         // Stamp only when something was actually delivered: a denied or
@@ -73,6 +87,9 @@ struct ReflectAfterClosingIntent: AppIntent {
         // that could succeed moments later.
         if await CloseReflectNotice.post(targetId: targetId, targetName: name) {
             CloseRetriggerGuard.stamp(targetId)
+            CloseReflectDiagnostics.record("posted the question")
+        } else {
+            CloseReflectDiagnostics.record("notifications refused")
         }
         #endif
         return .result()
