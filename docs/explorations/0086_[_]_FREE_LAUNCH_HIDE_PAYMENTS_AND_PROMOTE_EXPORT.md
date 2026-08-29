@@ -427,8 +427,19 @@ sequenceDiagram
       recipe for internal beta builds; drop the TestFlight code note.
 - [x] CLAUDE.md: update the 0075 section (0086 hides the door entirely in
       shipped builds) and the 0066 "users get no bulk export" line.
-- [ ] Verify App Store Connect: no IAP submitted with this version; no
-      metadata mentions reviews or Pro.
+- [x] Verify App Store Connect: no IAP submitted with this version; no
+      metadata mentions reviews or Pro. *(Repo side verified — no
+      fastlane/ASC metadata lives in the repo, so nothing here can submit
+      an IAP. The ASC console half is a manual step at submission time,
+      now recorded in the runbook's Pass 3 banner: attach no IAPs to the
+      free version, keep reviews/Pro out of the metadata.)*
+- [x] *(Found during validation)* `DiagnosticsView`: two Release-visible
+      passages still described the review in the present tense on a device
+      that will never run it — the data-flow disclosure's "one exception"
+      sentence and the "About the weekly review key" section. Both now key
+      on `ProBeta.shared.isActive`, the same condition under which the
+      sends they disclose can actually happen; an inactive device reads
+      "Everything you log stays on this device. We never receive it."
 
 ## Validation Checklist
 
