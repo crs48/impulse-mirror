@@ -417,10 +417,10 @@ sequenceDiagram
       note the internal-build override path
       (`Signing.local.xcconfig`).
 - [x] `ProBetaTests`: `isOffered` false on blank/nil, true on present.
-- [ ] Site `privacy.md`: describe the free app; export exists; remove
+- [x] Site `privacy.md`: describe the free app; export exists; remove
       present-tense AI-provider sentence (or scope it to "if you join the
       weekly-review beta" — pick one story).
-- [ ] Site `terms.md`: subscription section reframed or removed per
+- [x] Site `terms.md`: subscription section reframed or removed per
       Chris's call.
 - [ ] `LAUNCH_READINESS_RUNBOOK.md`: step 15 inverts (no disclosure
       needed while the hash is blank); add the archive-time local-hash

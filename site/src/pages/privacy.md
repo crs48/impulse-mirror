@@ -5,10 +5,10 @@ title: Privacy Policy
 
 # Privacy Policy
 
-<p style="font-size:14px;color:var(--text-faint)">Last updated: August 22, 2026. A plain-language summary, not legal advice.</p>
+<p style="font-size:14px;color:var(--text-faint)">Last updated: August 29, 2026. A plain-language summary, not legal advice.</p>
 
 <div style="background:var(--color-chip);border-radius:18px;padding:20px 24px;margin:28px 0 0">
-  <p style="font-size:16px;line-height:1.6;font-weight:590;margin:0;color:var(--text);text-wrap:pretty">The short version: everything you reflect on and write stays on your phone, and we never receive it. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider — which is required to keep nothing and train on nothing.</p>
+  <p style="font-size:16px;line-height:1.6;font-weight:590;margin:0;color:var(--text);text-wrap:pretty">The short version: everything you reflect on and write stays on your phone, and we never receive it. No exceptions.</p>
 </div>
 
 ## What stays on your device
@@ -31,32 +31,9 @@ text, so a report is structurally incapable of carrying your words. Processed
 by Sentry, in the EU.
 
 **Anonymous usage counts.** Counts of fixed, named events like "finished
-onboarding" or "opened the weekly review" — never free text, never the name of
+onboarding" or "completed a reflection" — never free text, never the name of
 an app you track. No advertising identifier, no cross-app tracking, no personal
 profile.
-
-## The weekly AI review
-
-When the AI writes your weekly review, the app sends that week's counts and
-reasons — in full — to the AI provider. This is the one time your own words
-leave your device. The request goes only to providers that keep nothing
-afterwards and don't train on it; if no such provider is available, the app
-writes the review on your device instead.
-
-## The server
-
-A small server does exactly two things. It checks your subscription receipt, if
-you subscribe, and hands back a usage-capped key so the app can generate weekly
-reviews — it never sees your reviews or reflections. What it stores is one
-opaque number Apple issues for your subscription (not your name, email, or
-Apple Account), so it can hand out one key per week rather than an unlimited
-supply.
-
-It also records whether each week's review was written — one of three words:
-written, nothing-to-say, or failed — so we can tell that everybody who paid
-actually got their review. That record never includes any part of the review
-itself (there's no field for it, on purpose) and is deleted after about three
-months.
 
 ## Reporting a problem
 
@@ -79,9 +56,16 @@ banner.
 
 No advertising. No advertising identifier. No selling or sharing of your data.
 No cross-app or cross-site tracking. No personal profile. No session recording.
-And we never receive the words you write or speak in the app — not on our
-server, not in any log. The one place they go is the AI provider, for your
-weekly review, as described above.
+And we never receive the words you write or speak in the app — not on any
+server, not in any log.
+
+## Exporting your data
+
+**Settings → Export your reflections** hands you a JSON file with every
+reflection you've written — the full text, when it happened, and which app it
+was about — through the standard share sheet, whenever you want. If you've
+turned on the app lock, exporting asks for Face ID first, because the file
+contains everything.
 
 ## Deleting your data
 
