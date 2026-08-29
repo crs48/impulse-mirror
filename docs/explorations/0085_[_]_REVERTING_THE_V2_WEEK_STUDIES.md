@@ -303,15 +303,15 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
       run the v1 test suite.
 - [x] Run `server` typecheck + tests locally (`pnpm typecheck && pnpm test`).
 - [x] Run the two validation expressions (diff-empty and grep-empty).
-- [ ] Commit once; open the PR to `main` with the validation output in the
+- [x] Commit once; open the PR to `main` with the validation output in the
       body; merge on green.
-- [ ] Post-merge: confirm Railway redeployed the desk (Server CI green →
+- [x] Post-merge: confirm Railway redeployed the desk (Server CI green →
       deploy), and that `/v1/key` answers while `/v1/study/*` 404s.
-- [ ] Redeploy `site/` so the subscription-era legal pages are live again.
+- [x] Redeploy `site/` so the subscription-era legal pages are live again.
 - [ ] ASC audit: subscription product present and sellable; study
       consumables have zero sales (gate); optionally remove them from sale.
 - [ ] If v2 reached TestFlight: bump the build number past it.
-- [ ] Optionally remove `STUDY_INFERENCE_KEY` from Railway variables.
+- [x] Optionally remove `STUDY_INFERENCE_KEY` from Railway variables.
 - [ ] Rename this file to `0085_[x]_…` when done
       (`docs(exploration): check off the v2 revert`).
 
@@ -323,10 +323,19 @@ grep -rE 'StudyStore|StudyPurchase|StudySchemaV1|seamAdmits|study/provision|stud
       nothing; `Packs/` does not exist.
 - [x] `docs/explorations/` contains exactly one 0078 (`STUDY_PACKS`, `[x]`)
       and the Shortcuts doc only at 0084.
-- [ ] Full v1 test suite green on the self-hosted runner;
+- [x] Full v1 test suite green on the self-hosted runner;
       `weekly-review-e2e.yml` and `verify-paid-loop.sh` green.
 - [ ] `review-canary.yml` (weekly-key form) green on hosted runner after
       the desk redeploy.
+      **Finding (2026-08-29, dispatched post-revert):** the canary is red,
+      and was red at the revert target too — every scheduled run since
+      2026-08-10 failed (last green 2026-08-03), weeks before v2 landed.
+      Cause: `PILOT_MODE` is off in Railway (no `PILOT_MODE`/`PILOT_TOKEN`
+      variables), so `/v1/pilot` 404s and the pilot-path canary reports
+      "no API key" — exactly the state `env.ts` documents for the day a
+      purchase flow exists. The revert reproduced this faithfully; making
+      the canary green again is a decision (re-enable pilot mode, or
+      re-point the canary at the entitlement path), not a revert task.
 - [ ] A dev device runs the v1 app: multi-mirror home, weekly review, and
       subscription paywall all reachable; no study surface anywhere.
 - [x] `server/drizzle/meta/_journal.json` still lists `0007_study_ledger`;
