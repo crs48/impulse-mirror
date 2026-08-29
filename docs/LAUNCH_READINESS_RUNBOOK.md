@@ -849,34 +849,59 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 
 # PASS 3 — THE PRO BETA (0075): test payments IN production, quietly
 
-The app ships with payments and the weekly review **present but not
-offered** — hidden behind the Pro beta access code (`ProBeta`,
-`docs/explorations/0075`). This pass is how the first *production* week gets
-proven before the gate opens for everyone.
+> **0086 — THE FREE LAUNCH SHIPS WITH THIS PASS PARKED.** The committed
+> `PRO_BETA_CODE_HASH` is now **blank**: the public build is not offered the
+> beta at all — no code-entry row renders (`ProBeta.isOffered`), no code
+> opens it, and the app carries no visible trace of payments or the weekly
+> review. Consequences for this pass:
+>
+> - **Notes for Review need NO disclosure** for the free release. Guideline
+>   2.3.1 targets *undisclosed dormant features a reviewer could activate*;
+>   a blank-hash build has no activation path at all — the paid loop is
+>   compiled-but-unreachable, the same sanctioned shape as the parked
+>   Safari extension (0066). Submit no IAPs with the free version and keep
+>   reviews/Pro out of the metadata.
+> - **Running this pass requires an INTERNAL build**: set
+>   `PRO_BETA_CODE_HASH` in your `Signing.local.xcconfig` (the shared code
+>   and its hash sit in a comment in `Signing.xcconfig`), regenerate, and
+>   archive. Remove it again before any public archive — the local file
+>   wins.
+> - **Re-offering the beta publicly** = restoring the hash on the committed
+>   line, at which point Steps 14–18 below apply exactly as written,
+>   including the Notes-for-Review disclosure.
 
 ## Step 14 — The code, and where it lives
 
-1. The access code is committed in plain text in `Signing.xcconfig`, right
-   next to its hash (`PRO_BETA_CODE_HASH`) — decided 2026-08-22: the repo is
-   private, the code is a developer convenience, and only the hash reaches
-   the built product. To rotate it, replace the code in that comment and
-   regenerate the hash:
+1. The access code lives in plain text in a comment in `Signing.xcconfig`,
+   next to the (blank since 0086) `PRO_BETA_CODE_HASH` — decided 2026-08-22:
+   the repo is private, the code is a developer convenience, and only the
+   hash reaches the built product. To rotate it, replace the code in that
+   comment and regenerate the hash:
 
    ```
    printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
    PRO_BETA_CODE_HASH = <that output>
    ```
 
-   Make sure no stale `PRO_BETA_CODE_HASH` lingers in your
-   `Signing.local.xcconfig` — the local file wins, and a stale hash silently
-   ships a build the committed code will not open.
-2. Regenerate (`./scripts/gen.sh`) before archiving. The archive's Info.plist
-   must carry `ProBetaCodeHash`, or the shipped app is permanently locked.
+   Since 0086 the hash you archive a *beta* with goes in your
+   `Signing.local.xcconfig` (the local file wins); a public archive must
+   carry the committed blank — check for a lingering local hash before any
+   release archive, because it silently ships the code-entry row.
+2. Regenerate (`./scripts/gen.sh`) before archiving. A beta archive's
+   Info.plist must carry `ProBetaCodeHash`, or that build is permanently
+   locked; a free-release archive must carry it blank.
 
 ## Step 15 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
 
-Paste into App Store Connect → version → **Notes for Review**, with the real
-code:
+**While the committed hash is blank (0086): skip this step.** There is
+nothing to disclose — the reviewer's build contains no reachable beta, no
+purchasable product, and no code that opens anything. Disclosure without an
+activation path would only invite questions about a feature the build
+cannot show.
+
+**When the beta is offered again** (hash restored on the committed line),
+paste into App Store Connect → version → **Notes for Review**, with the
+real code:
 
 > Weekly Review (an AI-written summary) and its auto-renewable subscription
 > are in a closed beta behind an access code while we verify the purchase
@@ -886,11 +911,11 @@ code:
 > are live and purchasable in sandbox. All other app functionality is fully
 > available without the code.
 
-Undisclosed dormant features are a 2.3.1 rejection (or a later removal); a
-disclosed gate with working credentials is the sanctioned shape. The code
-(`<CODE>` above, and in Step 18) is the one committed in `Signing.xcconfig`.
-Do not put it anywhere PUBLIC — the private repo, the review notes, and the
-TestFlight tester notes only.
+Undisclosed dormant features *behind a working gate* are a 2.3.1 rejection
+(or a later removal); a disclosed gate with working credentials is the
+sanctioned shape. The code (`<CODE>` above, and in Step 18) is the one in
+`Signing.xcconfig`'s comment. Do not put it anywhere PUBLIC — the private
+repo, the review notes, and the TestFlight tester notes only.
 
 ## Step 16 — The first production purchase, without paying list price
 
@@ -933,9 +958,11 @@ TestFlight "What to Test" copy, when a beta build goes out:
 
 ## ✅ PASS 3 DONE WHEN
 
-- [ ] `PRO_BETA_CODE_HASH` committed in `Signing.xcconfig` (no stale local
-      override), archive carries it
-- [ ] Notes for Review carry the code
+- [ ] The beta archive carries a `ProBetaCodeHash` (0086: set in
+      `Signing.local.xcconfig` for internal builds; the committed line stays
+      blank until the beta is offered publicly)
+- [ ] Notes for Review carry the code (only once the beta is offered — while
+      the committed hash is blank there is nothing to disclose, per Step 15)
 - [ ] One offer-code production purchase → key → model-written week → receipt
 - [ ] One code-less device verified silent
 - [ ] Decision recorded for the open-the-gate release: remove the gate reads,

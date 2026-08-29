@@ -422,7 +422,7 @@ sequenceDiagram
       weekly-review beta" — pick one story).
 - [x] Site `terms.md`: subscription section reframed or removed per
       Chris's call.
-- [ ] `LAUNCH_READINESS_RUNBOOK.md`: step 15 inverts (no disclosure
+- [x] `LAUNCH_READINESS_RUNBOOK.md`: step 15 inverts (no disclosure
       needed while the hash is blank); add the archive-time local-hash
       recipe for internal beta builds; drop the TestFlight code note.
 - [ ] CLAUDE.md: update the 0075 section (0086 hides the door entirely in
