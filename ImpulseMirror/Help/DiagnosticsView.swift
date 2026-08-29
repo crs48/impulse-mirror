@@ -33,9 +33,15 @@ struct DiagnosticsView: View {
             //
             // The AI-review sentence is the app's ONLY disclosure of that send
             // (the consent-gate question is still open with Chris). It does not
-            // leave this screen without a new home.
+            // leave this screen without a new home. 0086 — but only where the
+            // send can happen: on a device the review pipeline never runs for
+            // (`isActive` false — every free-launch device), the "one
+            // exception" would disclose a feature that does not exist, and be
+            // the app's one mention of it.
             Section {
-                Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider.")
+                Text(ProBeta.shared.isActive
+                    ? "Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider."
+                    : "Everything you log stays on this device. We never receive it.")
                     .font(.footnote)
             }
 
@@ -125,13 +131,18 @@ struct DiagnosticsView: View {
             // count of requests must match privacy.md's "two requests and
             // nowhere else" — the earlier wording here said one, which was the
             // narrower claim and therefore the wrong one to make.
-            Section {
-                Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
-                    .font(.footnote)
-            } header: {
-                Text("About the weekly review key")
-            } footer: {
-                Text("That ID goes to two requests and nowhere else: asking for a key, and reporting whether that week's review was written. It is not your name, your email, your Apple ID, or any identifier your device already had.")
+            // 0086 — gated like the sends it describes: a device the pipeline
+            // never runs for (`isActive` false) never asks for a key, so the
+            // section would describe requests that are never made.
+            if ProBeta.shared.isActive {
+                Section {
+                    Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
+                        .font(.footnote)
+                } header: {
+                    Text("About the weekly review key")
+                } footer: {
+                    Text("That ID goes to two requests and nowhere else: asking for a key, and reporting whether that week's review was written. It is not your name, your email, your Apple ID, or any identifier your device already had.")
+                }
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {

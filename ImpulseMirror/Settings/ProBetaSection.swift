@@ -1,19 +1,23 @@
 import SwiftUI
 
-/// The Pro beta gate's two Settings surfaces (0075).
+/// The Pro beta gate's two Settings surfaces (0075, hidden for the free
+/// launch by 0086).
 ///
-/// `ProBetaSection` stands where the Subscription section stood: locked it is
-/// a code-entry row (the app's only visible trace of the beta), active it is
-/// 0069's `SubscriptionSettingsSection`, unchanged. `ProBetaDeveloperSection`
-/// is the Developer group at the bottom of Settings — Release-visible for the
-/// first time, because the whole point of the gate is testing production
-/// builds, and a production build with no build stamp and no export is a
-/// production build that cannot be tested.
+/// `ProBetaSection` stands where the Subscription section stood: active it is
+/// 0069's `SubscriptionSettingsSection`, unchanged; locked *and offered* it is
+/// a code-entry row. Since 0086 a build whose `PRO_BETA_CODE_HASH` is blank is
+/// not offered the beta at all — no code could open it, so no code-entry row
+/// renders, and the free app carries no visible trace of the paid loop.
+/// `ProBetaDeveloperSection` is the Developer group at the bottom of
+/// Settings — Release-visible (0075) because the whole point of the gate is
+/// testing production builds, though with a blank hash no Release device can
+/// ever unlock it.
 ///
 /// Two different reads on purpose (see `ProBeta`): the subscription half keys
 /// on `isActive` — an entitled device must always reach Manage / Cancel /
-/// Restore (3.1.1), code or no code — while the developer half keys on
-/// `isUnlocked`, because paying should not hand anyone the developer tools.
+/// Restore (3.1.1), code or no code, offered or not — while the developer half
+/// keys on `isUnlocked`, because paying should not hand anyone the developer
+/// tools.
 struct ProBetaSection: View {
     @State private var beta = ProBeta.shared
     @State private var code = ""
@@ -22,7 +26,7 @@ struct ProBetaSection: View {
     var body: some View {
         if beta.isActive {
             SubscriptionSettingsSection()
-        } else {
+        } else if ProBeta.isOffered {
             Section {
                 SecureField("Access code", text: $code)
                     .noAutocapitalization()
@@ -35,6 +39,7 @@ struct ProBetaSection: View {
                 Text(footerCopy)
             }
         }
+        // Not offered and not entitled: nothing. The free app has no door.
     }
 
     private func attempt() {
@@ -62,7 +67,6 @@ struct ProBetaDeveloperSection: View {
     @Environment(\.modelContext) private var ctx
 
     @State private var beta = ProBeta.shared
-    @State private var exportItem: ProBetaExportItem?
     @State private var wroteNow = false
 
     // Read back what the "Stamp Git Branch" build phase wrote (Release too,
@@ -123,36 +127,9 @@ struct ProBetaDeveloperSection: View {
                     OnboardingPresenter.shared.present()
                 }
                 #endif
-                // 0066 — a debugging tool, not a user feature: users get no
-                // bulk export and privacy.md no longer offers one. It sits
-                // here rather than under Privacy so the section it lives in
-                // is the thing that gates it, and near the end of the group
-                // (2026-08-07) because it is the only row that leaves the app.
-                // The flat app lock still covers it (0054): the JSON holds
-                // every reflection in full.
-                Button {
-                    Task {
-                        if AppLock.shared.isActive,
-                           !(await BiometricLock.authenticate(reason: "Export your reflections")) {
-                            return
-                        }
-                        if let url = ReflectionsExport.write(ctx: ctx) {
-                            exportItem = ProBetaExportItem(url: url)
-                        }
-                    }
-                } label: {
-                    Label("Export your reflections", systemImage: "square.and.arrow.up")
-                }
-                // On a row, not the Section: modifiers directly on a `Section`
-                // can fall outside what a `Form` recognises as its rows (the
-                // same note as SubscriptionSettingsSection's).
-                .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
-                    ShareLink(item: item.url) {
-                        Label("Share impulse-mirror-export.json", systemImage: "doc.text")
-                    }
-                    .padding()
-                    .compatDetents([.medium])
-                }
+                // 0086 — the export row moved OUT of this group and into the
+                // Privacy section, always visible: a user feature, not a
+                // developer tool. Nothing developer-only replaces it here.
                 // Last on purpose: the door out. Product surfaces stay while a
                 // subscription is entitled (`isActive`); these rows go at once.
                 Button("Lock Pro beta", role: .destructive) {
@@ -163,7 +140,3 @@ struct ProBetaDeveloperSection: View {
     }
 }
 
-private struct ProBetaExportItem: Identifiable {
-    let id = UUID()
-    let url: URL
-}

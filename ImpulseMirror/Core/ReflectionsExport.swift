@@ -2,10 +2,12 @@ import Foundation
 import SwiftData
 
 /// Exports the user's reflections as JSON for the share sheet — local-first: your
-/// data is yours (0009, reworked 0045, slimmed 0054). Reflection-centric: one row per
-/// `Reach` that carries words, read straight off the reach (which app, how it was
-/// triggered). Demo surfaces are never exported. Every reflection exports in full;
-/// when the flat app lock is on, the export button authenticates first (0054).
+/// data is yours (0009, reworked 0045, slimmed 0054). A plain user feature since
+/// 0086: the button lives in Settings' Privacy section, always visible (it spent
+/// 0066–0086 as a developer row). Reflection-centric: one row per `Reach` that
+/// carries words, read straight off the reach (which app, how it was triggered).
+/// Demo surfaces are never exported. Every reflection exports in full; when the
+/// flat app lock is on, the export button authenticates first (0054).
 enum ReflectionsExport {
     struct Reflection: Codable {
         let timestamp: Date        // when the reach happened
@@ -43,9 +45,10 @@ enum ReflectionsExport {
         // string is not an entry there, a quote in the mirror, or a row here.
         // Three predicates over one concept had drifted to two answers.
         // Deliberately NOT filtered to app reaches, unlike the journal and the
-        // digest: this is a DEBUG-only local dump, and its job is to show
-        // everything the store actually holds — including web reflections the
-        // shipping UI can no longer reach.
+        // digest (0086, upholding 0066's reasoning): the export's job is to
+        // hand over everything the store actually holds — including web
+        // reflections the shipping UI can no longer reach, for which this is
+        // the user's only remaining door.
         let reaches = (try? ctx.fetch(FetchDescriptor<Reach>(
             predicate: #Predicate { $0.reflection != nil && $0.reflection != "" },
             sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
