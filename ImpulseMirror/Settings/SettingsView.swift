@@ -100,6 +100,10 @@ struct SettingsView: View {
                     // authenticate() fails open there, which would make the
                     // switch pure decoration (0054 review, pass 2).
                     .disabled(!BiometricLock.isAvailable && !AppLock.shared.enabled)
+                    // 0086 — your data is yours: the export moved here from
+                    // the Developer group, always visible. The app lock still
+                    // gates the tap (the JSON holds every reflection in full).
+                    ExportReflectionsRow()
                     NavigationLink {
                         DiagnosticsView()
                     } label: { Label("Diagnostics & Data", systemImage: "waveform.path.ecg") }

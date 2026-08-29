@@ -407,11 +407,11 @@ sequenceDiagram
       tying it to the blank-hash contract.
 - [x] `ProBetaSection`: render nothing when `!isActive && !isOffered`;
       keep `SubscriptionSettingsSection` for `isActive`.
-- [ ] Extract `ExportReflectionsRow` (button + app-lock gate + share
+- [x] Extract `ExportReflectionsRow` (button + app-lock gate + share
       sheet + `cleanup()` on dismiss) and place it in `SettingsView`'s
       Privacy section; remove the export row from
       `ProBetaDeveloperSection`.
-- [ ] Rewrite `ReflectionsExport` and row doc comments: user feature,
+- [x] Rewrite `ReflectionsExport` and row doc comments: user feature,
       not DEBUG dump; keep demo-surface exclusion and web reflections.
 - [ ] `Signing.xcconfig`: blank `PRO_BETA_CODE_HASH` with a 0086 comment;
       note the internal-build override path
