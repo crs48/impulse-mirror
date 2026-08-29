@@ -10,11 +10,12 @@ import Observation
 /// review pipeline — so it neither calls the desk nor accrues failed weeks.
 /// A `Pro beta` row in Settings is the only trace, and it asks for an access
 /// code. The code itself never ships in the binary: it lives in plain text in
-/// the (private) repo — next to `PRO_BETA_CODE_HASH` in `Signing.xcconfig` —
-/// and only `SHA256(salt+code)` reaches Info.plist. Every build from the repo
-/// therefore accepts the committed code (decided 2026-08-22; the pre-launch
-/// blank default that shipped CI and clean clones locked-for-everyone is
-/// gone, though a blank hash still means "no code opens this build").
+/// the (private) repo — in a comment next to `PRO_BETA_CODE_HASH` in
+/// `Signing.xcconfig` — and only `SHA256(salt+code)` reaches Info.plist.
+/// Since 0086 the committed hash is BLANK: the free launch is not offered the
+/// beta at all (`isOffered` below hides the code-entry row, and no code opens
+/// the build). Internal builds that need the beta set the hash in
+/// `Signing.local.xcconfig`.
 ///
 /// Two deliberate reads, two audiences:
 /// - `isActive` — what the product surfaces and the wake sources check. It is
@@ -109,10 +110,24 @@ final class ProBeta {
     /// evaluated outside the actor — the same note as
     /// `WeeklyReviewStatus.describe`'s).
     nonisolated static var shippedHash: String? {
-        let value = Bundle.main.infoDictionary?[infoPlistKey] as? String
-        guard let value, !value.isEmpty else { return nil }
+        shippedHash(in: Bundle.main.infoDictionary)
+    }
+
+    /// The parse behind `shippedHash`, on an explicit dictionary so the tests
+    /// can pin the blank-and-missing cases without an Info.plist.
+    nonisolated static func shippedHash(in info: [String: Any]?) -> String? {
+        guard let value = info?[infoPlistKey] as? String, !value.isEmpty else { return nil }
         return value
     }
+
+    /// Whether this build offers the Pro beta at all — the visibility half of
+    /// the blank-hash contract (0086). A blank `PRO_BETA_CODE_HASH` always
+    /// meant "no code opens this build"; this completes it: no code-entry row
+    /// renders either, so the free launch ships with no visible trace of the
+    /// paid loop. Deliberately does NOT consult `isActive` — an entitled
+    /// device still reaches its subscription (3.1.1) via `ProBetaSection`'s
+    /// `isActive` branch, offered or not.
+    nonisolated static var isOffered: Bool { shippedHash != nil }
 
     /// Lowercased hex of SHA256(salt + trimmed code) — the exact output of
     /// the one-liner documented next to `PRO_BETA_CODE_HASH` in

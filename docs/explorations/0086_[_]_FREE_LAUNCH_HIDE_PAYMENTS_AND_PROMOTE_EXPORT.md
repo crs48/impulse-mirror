@@ -403,7 +403,7 @@ sequenceDiagram
 
 ## Implementation Checklist
 
-- [ ] Add `ProBeta.isOffered` (`shippedHash != nil`) with doc comment
+- [x] Add `ProBeta.isOffered` (`shippedHash != nil`) with doc comment
       tying it to the blank-hash contract.
 - [ ] `ProBetaSection`: render nothing when `!isActive && !isOffered`;
       keep `SubscriptionSettingsSection` for `isActive`.
