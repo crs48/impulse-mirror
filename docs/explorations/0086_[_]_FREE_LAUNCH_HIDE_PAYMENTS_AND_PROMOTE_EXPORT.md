@@ -413,10 +413,10 @@ sequenceDiagram
       `ProBetaDeveloperSection`.
 - [x] Rewrite `ReflectionsExport` and row doc comments: user feature,
       not DEBUG dump; keep demo-surface exclusion and web reflections.
-- [ ] `Signing.xcconfig`: blank `PRO_BETA_CODE_HASH` with a 0086 comment;
+- [x] `Signing.xcconfig`: blank `PRO_BETA_CODE_HASH` with a 0086 comment;
       note the internal-build override path
       (`Signing.local.xcconfig`).
-- [ ] `ProBetaTests`: `isOffered` false on blank/nil, true on present.
+- [x] `ProBetaTests`: `isOffered` false on blank/nil, true on present.
 - [ ] Site `privacy.md`: describe the free app; export exists; remove
       present-tense AI-provider sentence (or scope it to "if you join the
       weekly-review beta" — pick one story).

@@ -66,9 +66,12 @@ APP_GROUP_ID = group.com.attentionmirror.app
 // server instead of production. Must be an origin only, no path.
 // CORPUS_BASE_URL = http://localhost:3001
 
-// 0075 — the Pro beta access-code hash. You normally need NOTHING here: since
-// 2026-08-22 the committed Signing.xcconfig carries the shared developer code
-// in plain text next to its hash, so every build accepts that code. Override
-// only to use a code of your own (or set it empty to build a locked app):
+// 0075/0086 — the Pro beta access-code hash. The committed default is BLANK
+// (free launch: the beta is not offered — no code-entry row, no code opens the
+// build). Set a hash here to build an INTERNAL beta that accepts a code; the
+// shared developer code and its hash sit in a comment in Signing.xcconfig, or
+// generate your own:
 //   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
+// Remember to remove it before archiving a public release — the local file
+// wins, and a lingering hash quietly ships the code-entry row.
 // PRO_BETA_CODE_HASH = <64 hex chars>
