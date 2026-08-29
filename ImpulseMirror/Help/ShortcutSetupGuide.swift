@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Connect \(app) via Apple Shortcuts" (0084, replacing 0072's three-step
+/// "Connect \(app) via Apple Shortcuts" (0078, replacing 0072's three-step
 /// prose) — the guided walk, and the one place it is written.
 ///
 /// This is the step every app in this category hits and most users fail at:
@@ -61,7 +61,7 @@ struct ShortcutSetupGuide: View {
     /// row to content (Ananta, 2026-08-24). Driven by the scroll offset.
     @State private var scrolledIntoSteps = false
 
-    /// Step 7 (0084): when the test launch left the app, and what came of it.
+    /// Step 7 (0078): when the test launch left the app, and what came of it.
     /// `testStartedAt` non-nil means a verdict is owed the next time the app
     /// is active; both are per-presentation, like the accordion itself.
     @State private var testStartedAt: Date?
@@ -172,7 +172,7 @@ struct ShortcutSetupGuide: View {
                         }
                         .id(Self.stepId(index + 1))
                     }
-                    // Step 7 (0084): the test. Not in `steps` because its
+                    // Step 7 (0078): the test. Not in `steps` because its
                     // drawer is a live thing — a launch button and a verdict —
                     // rather than copy and a drawing.
                     CardDivider(inset: Self.dividerInset)
@@ -242,7 +242,7 @@ struct ShortcutSetupGuide: View {
                 proxy.scrollTo(Self.stepId(step), anchor: .top)
             }
         }
-        // The test's verdict (0084). Delivered when this app comes forward
+        // The test's verdict (0078). Delivered when this app comes forward
         // again after a test launch — which happens twice on success: once
         // when the intercept escalates over the target (the fire is recorded
         // BEFORE escalation, so `working` lands even then), and again when
@@ -496,7 +496,7 @@ private struct GuideScrollOffsetKey: PreferenceKey {
     }
 }
 
-/// The mechanics diagram (0084): what the automation does, drawn before the
+/// The mechanics diagram (0078): what the automation does, drawn before the
 /// steps say how to build it. You reach for the app, the mirror asks why, the
 /// app opens. The tiles are still; the dots carry the only motion — one pulse
 /// traveling left to right, tracing the reach through the mirror. The pulse
@@ -636,7 +636,7 @@ private struct ConnectDiagram: View {
     }
 }
 
-/// One collapsible step (0084). A custom row rather than `DisclosureGroup`:
+/// One collapsible step (0078). A custom row rather than `DisclosureGroup`:
 /// the native control fights non-default styling (bounce on expand, chevron
 /// ownership) and its accessibility label swallows the expanded content. Here
 /// the label sits on the header button, so the detail stays independently

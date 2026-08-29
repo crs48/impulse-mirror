@@ -13,20 +13,6 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
-    /// The funnel's demo configuration (0082 screen 1c; 0083 WP8). Non-nil
-    /// puts the surface in demo mode: the DEMO sticker shows, the prompt is
-    /// the pack's (D1 wording), "Skip demo" replaces the ✕, and the primary
-    /// action becomes "Save & Open {app}" feeding `onSave` — while the mic,
-    /// the keyboard, and the guided drawer stay fully live, because the demo
-    /// IS this surface, not a lookalike.
-    ///
-    /// **Zero persistence.** In demo mode `logInterception` and `saveContent`
-    /// never run: no `Reach` row, no writes of any kind — the quarantine is
-    /// structural (nothing is inserted), not a flag later queries must
-    /// remember to filter (the 0054 lesson, cited by 0082 finding 5). The
-    /// `target` handed in is a transient, never-inserted model the caller
-    /// owns.
-    var demo: ReflectionDemo? = nil
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -158,14 +144,6 @@ struct QuickReflectionView: View {
             Tokens.surface.ignoresSafeArea()   // flat warm off-white, all intercept states
             VStack(alignment: .leading, spacing: 0) {
                 header
-                // The unmissable sticker (1c): the one visual fact that says
-                // none of this is being recorded. Centered and rotated, so it
-                // reads as applied over the screen rather than part of it.
-                if let demo {
-                    DemoSticker(note: demo.stickerNote)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Tokens.Space.l)
-                }
                 if saved {
                     savedConfirmation
                 } else {
@@ -295,32 +273,6 @@ struct QuickReflectionView: View {
         .foregroundStyle(Tokens.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
-            if let demo {
-                // Demo mode: the way out is "Skip demo" (1c), not the ✕ —
-                // there is no mirror to close to and nothing to keep. Hidden
-                // while the mic is open for exactly the ✕'s reasons.
-                Button {
-                    discardLiveRecording()
-                    demo.onSkip()
-                } label: {
-                    Text(FunnelCopy.skipDemo)
-                        .font(.amCaption.weight(.semibold))
-                        .foregroundStyle(Tokens.textSecondary)
-                }
-                .buttonStyle(.plain)
-                .opacity(micIsOpen ? 0 : 1)
-                .allowsHitTesting(!micIsOpen)
-                .accessibilityHidden(micIsOpen)
-                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: micIsOpen)
-            } else {
-                closeButton
-            }
-        }
-        .padding(.horizontal, Tokens.gutter)
-        .padding(.top, 8)
-    }
-
-    private var closeButton: some View {
             Button { closeToMirror() } label: {
                 // interactive:false → the flat resting glass. The .interactive() "lift"
                 // is what casts the pronounced drop shadow that read as a dark halo on
@@ -349,15 +301,15 @@ struct QuickReflectionView: View {
             .allowsHitTesting(!micIsOpen)
             .accessibilityHidden(micIsOpen)
             .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: micIsOpen)
+        }
+        .padding(.horizontal, Tokens.gutter)
+        .padding(.top, 8)
     }
 
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
-        // Demo mode renders the pack's own prompt (D1 wording, noun-filled);
-        // the live intercept keeps its current line until the wording pass
-        // (0083 phase 6b) moves it to the pack too.
-        Text(demo?.prompt ?? "Why are you reaching for \(target.displayName)?")
+        Text("Why are you reaching for \(target.displayName)?")
             .font(.amHeadline)
             .tracking(-0.4)
             .lineSpacing(3)
@@ -725,22 +677,11 @@ struct QuickReflectionView: View {
                 // than vanishing: an empty gap under the row read as something
                 // having broken.
                 if showField {
-                    PrimaryAction(demo != nil ? FunnelCopy.demoSaveCTA(target.displayName)
-                                              : "Save reflection") {}
+                    PrimaryAction("Save reflection") {}
                         .disabled(true)
                         .opacity(0.4)
                 } else {
                     warmingSlot
-                }
-            } else if let demo {
-                // Demo mode (1c): one CTA in every non-recording state — the
-                // design's "Save & Open {app}". It commits whatever is there,
-                // even nothing (an empty tap is the demo's skip-through), and
-                // hands the words to the funnel FROM MEMORY: nothing below
-                // this line touches the store.
-                PrimaryAction(FunnelCopy.demoSaveCTA(target.displayName)) {
-                    discardLiveRecording()
-                    demo.onSave(hasText ? trimmed : nil, inputMethod)
                 }
             } else if showField {
                 // Keyboard raised (or words already present): the full solid ink
@@ -904,12 +845,7 @@ struct QuickReflectionView: View {
     /// Log the interception the moment the screen shows — a reach counts even if the
     /// user taps nothing (locks the phone, swipes home). The reach is the whole
     /// record; what happens after is deliberately not tracked (0054).
-    ///
-    /// **Never in demo mode** (0082 finding 5): the demo's quarantine is that
-    /// no row exists at all — inserting the reach would also drag the
-    /// transient target into the store through the relationship.
     private func logInterception() {
-        guard demo == nil else { return }
         guard loggedReach == nil else { return }
         let r = Reach(target: target, at: startedAt, surface: surface,
                       intercepted: true)
@@ -1015,7 +951,7 @@ struct QuickReflectionView: View {
     /// completion is `false` and the failure path above runs, same as a dead
     /// scheme.
     private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
-        // Extracted to `TargetLauncher` (0084) so the connect guide's test
+        // Extracted to `TargetLauncher` (0078) so the connect guide's test
         // launches through the identical universal-link contract.
         TargetLauncher.open(url, completion: completion)
     }

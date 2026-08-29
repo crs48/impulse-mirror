@@ -16,7 +16,7 @@ import SwiftUI
 /// app this wants to feel like is polished, not eager, and restraint is what
 /// reads as confidence. See also 0005: no copy *or animation* reads as
 /// judgmental. The looping exception lives in `OnboardingMotion`, which names
-/// its own sanctioned callers: onboarding's illustrations, and (0084) the
+/// its own sanctioned callers: onboarding's illustrations, and (0078) the
 /// connect guide's diagram dots.
 enum Motion {
     /// Press states and focus. Below the threshold where it reads as animation.

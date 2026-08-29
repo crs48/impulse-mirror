@@ -23,7 +23,7 @@ import SwiftUI
 struct OnboardingScreenHeader: View {
     let title: String
     /// A `Text`, not a `String`, so a subtitle can carry an inline emphasis
-    /// (0084: "about a minute"). Plain-string callers use the convenience
+    /// (0078: "about a minute"). Plain-string callers use the convenience
     /// init below and notice nothing.
     let subtitle: Text
 

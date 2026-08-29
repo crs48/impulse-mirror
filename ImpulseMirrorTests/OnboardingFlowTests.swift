@@ -18,8 +18,18 @@ final class OnboardingFlowTests: XCTestCase {
         try XCTUnwrap(SchemeRegistry.known.first { $0.name == name })
     }
 
-    // (The picker's featured list is pack data now — its membership, order,
-    // and registry coverage are pinned in `OnboardingFunnelTests`.)
+    // MARK: - The shortlist is real
+
+    /// The picker reads its five out of the catalog rather than hardcoding
+    /// them, so a rename or a scheme fix reaches this screen too. If one of
+    /// these ever leaves `SchemeRegistry`, the row silently disappears from
+    /// the most important screen in the product.
+    func testTheShortlistAppsAllExistInTheCatalog() {
+        for name in ["Reddit", "Instagram", "TikTok", "YouTube", "X"] {
+            XCTAssertNotNil(SchemeRegistry.known.first { $0.name == name },
+                            "\(name) is on the onboarding shortlist but not in the catalog")
+        }
+    }
 
     // MARK: - Creating the first Mirror
 
@@ -401,7 +411,7 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
-    /// The connect story (0084, whimsy pass) plays in order: the first wave
+    /// The connect story (0078, whimsy pass) plays in order: the first wave
     /// travels left to right, the mirror takes its moment, and only then
     /// does the second wave carry on — because a pulse with no direction is
     /// the twinkle 0072 cut, and a moment with no cause would be too.
@@ -872,51 +882,38 @@ final class OnboardingFlowTests: XCTestCase {
     }
     #endif
 
-    // MARK: - The step survives the trips out of the app
+    // MARK: - The step survives the trip to Shortcuts
 
-    /// The whole reason the state is persisted: the purchase step hands off
-    /// to the App Store sheet, the setup step sends the user out to
-    /// Shortcuts, and iOS may kill the app during either. The choice fields
-    /// persist too — before purchase there is no `Target` row to point at,
-    /// so the name + pack id ARE the choice (0082/WP8).
-    func testTheStepTheChoiceAndTheTargetRoundTripThroughDefaults() {
+    /// The whole reason the step is persisted: the setup page sends the user
+    /// out to Shortcuts, and iOS may kill the app while they are gone.
+    func testTheStepAndItsTargetRoundTripThroughDefaults() {
         let progress = OnboardingProgress.shared
         defer { progress.restart() }
 
         let id = UUID()
-        progress.recordChoice(appName: "Instagram", packId: "instagram")
         progress.advance(to: .setup)
         progress.setupTargetId = id
 
         XCTAssertEqual(UserDefaults.standard.string(forKey: "firstRun.step"), "setup")
         XCTAssertEqual(UserDefaults.standard.string(forKey: "firstRun.setupTargetId"),
                        id.uuidString)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: "firstRun.appName"),
-                       "Instagram")
-        XCTAssertEqual(UserDefaults.standard.string(forKey: "firstRun.packId"),
-                       "instagram")
     }
 
     /// `String`-backed on purpose. A raw value that means something cannot be
     /// silently renumbered by inserting a case — which an `Int`-backed enum
-    /// would do, resuming a user at the wrong screen after an update. The
-    /// pre-funnel values (`carousel`, `pickApp`, `setup`) keep their exact
-    /// strings so a device that stored them under 0072 resumes correctly.
+    /// would do, resuming a user at the wrong screen after an update.
     func testStepRawValuesAreExactlyThese() {
         XCTAssertEqual(OnboardingProgress.Step.carousel.rawValue, "carousel")
         XCTAssertEqual(OnboardingProgress.Step.pickApp.rawValue, "pickApp")
-        XCTAssertEqual(OnboardingProgress.Step.demo.rawValue, "demo")
-        XCTAssertEqual(OnboardingProgress.Step.baseline.rawValue, "baseline")
-        XCTAssertEqual(OnboardingProgress.Step.purchase.rawValue, "purchase")
         XCTAssertEqual(OnboardingProgress.Step.setup.rawValue, "setup")
-        XCTAssertEqual(OnboardingProgress.Step.allCases.count, 6)
+        XCTAssertEqual(OnboardingProgress.Step.allCases.count, 3)
     }
 
     /// A value written by a build with a different vocabulary must clamp to
     /// the start rather than trap. `Step.init(rawValue:)` is what the class
     /// uses on load, so this pins the behaviour it depends on.
     func testAnUnknownStoredStepClampsToTheCarousel() {
-        XCTAssertNil(OnboardingProgress.Step(rawValue: "welcome"),
+        XCTAssertNil(OnboardingProgress.Step(rawValue: "demo"),
                      "an unknown raw value must not resolve, so load falls back")
     }
 
@@ -924,15 +921,12 @@ final class OnboardingFlowTests: XCTestCase {
         let progress = OnboardingProgress.shared
         progress.advance(to: .setup)
         progress.setupTargetId = UUID()
-        progress.recordChoice(appName: "Instagram", packId: "instagram")
         progress.completed = true
 
         progress.restart()
 
         XCTAssertEqual(progress.step, .carousel)
         XCTAssertNil(progress.setupTargetId)
-        XCTAssertNil(progress.chosenAppName)
-        XCTAssertNil(progress.chosenPackId)
         XCTAssertFalse(progress.completed)
     }
 }

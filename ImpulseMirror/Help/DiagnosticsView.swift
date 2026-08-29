@@ -22,6 +22,7 @@ struct DiagnosticsView: View {
     @State private var showResearchDetail = false
     #endif
     @State private var diagnosticsFile: DiagnosticsFile?
+    @State private var retried = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -30,35 +31,41 @@ struct DiagnosticsView: View {
             // 2026-08-07) so the hub is a list of doors and the explanation
             // lives behind the one it belongs to.
             //
-            // The report-step sentence is the app's ONLY disclosure of that
-            // send (the consent-gate question is still open with Chris; buying
-            // the study is the consent today). It does not leave this screen
-            // without a new home, and it must keep agreeing with privacy.md's
-            // "one time your words leave your device" section.
+            // The AI-review sentence is the app's ONLY disclosure of that send
+            // (the consent-gate question is still open with Chris). It does not
+            // leave this screen without a new home.
             Section {
-                Text("Nothing is recorded outside a week study, and everything a study records stays on this device. The one exception: at the end of your week, that week's reasons are sent once to build the report you bought, and neither our server nor the AI provider keeps them.")
+                Text("Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider.")
                     .font(.footnote)
             }
 
-            // 0051's question, re-aimed by 0083 WP9: "where's my report?" in
-            // words, before any of the technical rows. 0075 — but only where
-            // the feature exists: on a locked device this would be the app's
-            // one mention of a paid surface it refuses to show, so the
-            // section goes with it. (There is no retry button here: a study
-            // report is never abandoned — every wake retries until it lands,
-            // the StudyReviewFlow posture.)
+            // 0051 — the answer to "where's my weekly review?", in words, before
+            // any of the technical rows. This is the question users actually ask.
+            // 0075 — but only where the feature exists: on a locked device the
+            // non-subscriber copy would be the app's one mention of a
+            // subscription it refuses to show, so the section goes with it.
             if ProBeta.shared.isActive {
                 Section {
-                    Text(StudyReportStatus.describe())
+                    Text(WeeklyReviewStatus.describe())
                         .font(.footnote)
+                    // 0056 — with no template floor, a failed week is genuinely
+                    // absent, so the user needs a way to act once the outage is
+                    // over. Re-opens the week and clears its backoff; the next
+                    // wake does the work.
+                    if let week = WeeklyReviewStatus.failedWeek() {
+                        Button(retried ? "Will try again shortly" : "Try again") {
+                            WeeklyReviewCoordinator.retry(week)
+                            retried = true
+                        }
+                        .disabled(retried)
+                    }
                 } header: {
-                    Text("Last study report")
+                    Text("Last weekly review")
                 }
             }
 
-            // 0056 — the receipts, re-aimed at studies by the 0080 swap.
-            // Every wake attempt and what came of it, which is what turns
-            // "did anything happen at the end of my week?" from a guess into
+            // 0056 — the receipts. Every wake attempt and what came of it, which
+            // is what turns "did anything happen last Sunday?" from a guess into
             // a lookup. Codes and enums only, like the failure ledger below.
             if !runLog.runs.isEmpty {
                 Section {
@@ -75,9 +82,9 @@ struct DiagnosticsView: View {
                         }
                     }
                 } header: {
-                    Text("Report attempts")
+                    Text("Weekly review attempts")
                 } footer: {
-                    Text("Which trigger ran, which week it was for, and how it ended. Never what the report said.")
+                    Text("Which trigger ran, which week it was for, and how it ended. Never what the review said.")
                 }
             }
 
@@ -112,19 +119,19 @@ struct DiagnosticsView: View {
             }
             #endif
 
-            // 0053, relocated here by 0066 and re-aimed at studies by WP10:
-            // the shipping app no longer asks for a weekly review key (the
-            // study path rides per-study credits), but the random ID still
-            // ships — it rides the report receipt — so what it is has to be
-            // said somewhere a user can read it. The request count must match
-            // privacy.md's receipt paragraph.
+            // 0053, relocated here by 0066: this used to live in the research
+            // disclosure sheet, which is now DEBUG only. The pilot key ships,
+            // so what it is has to be said somewhere a user can read it. The
+            // count of requests must match privacy.md's "two requests and
+            // nowhere else" — the earlier wording here said one, which was the
+            // narrower claim and therefore the wrong one to make.
             Section {
-                Text("The app made up a random ID for itself and keeps it in your keychain. It rides along when the app tells our server whether your report was built.")
+                Text("While the app is free to use, it asks our server for a weekly review key using a random ID it made up for itself and keeps in your keychain.")
                     .font(.footnote)
             } header: {
-                Text("About the report receipt")
+                Text("About the weekly review key")
             } footer: {
-                Text("That ID goes to one request and nowhere else: reporting whether your report was built — a date and one word for the outcome, never any content. It is not your name, your email, your Apple ID, or any identifier your device already had.")
+                Text("That ID goes to two requests and nowhere else: asking for a key, and reporting whether that week's review was written. It is not your name, your email, your Apple ID, or any identifier your device already had.")
             }
 
             if let summary = CrashDiagnostics.shared.latestSummary {

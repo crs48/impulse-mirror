@@ -1,5 +1,10 @@
 # V2 Execution Plan: Studies, Surveys, Scrolling Report
 
+> **REVERTED (2026-08-28).** Built in waves 1–4 (PRs #116–#121), then the
+> whole v2 study program was reverted to `120a808f` by 0085. The code
+> exists only in git history; this document is preserved as the planning
+> record.
+
 > **Implemented (2026-08-26).** Built by the v2 program's agent waves
 > (PRs #116–#120), sequenced by 0083 — whose Program Status section
 > lists the small set of items still open for humans.

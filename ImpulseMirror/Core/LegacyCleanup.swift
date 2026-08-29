@@ -5,14 +5,9 @@ import Foundation
 /// 0055 replaced with lists, `SelfOpen`'s window (0059), stale tmp
 /// export/diagnostics files, and journal audio stranded by a crash mid-recording.
 /// Cheap, idempotent, safe to run on every launch.
-///
-/// Since the v2 reset (0080) it also owns the whole v1 *era*: the legacy
-/// SwiftData store and the card-era weekly-review JSONs go, wholesale, on the
-/// first launch that finds them — see `purgeLegacyLineage`.
 @MainActor
 enum LegacyCleanup {
     static func run() {
-        purgeLegacyLineage()
         carryForwardSingularKeys()
 
         for key in ["checkin.enabled", "checkin.cadence", "checkin.paused",
@@ -40,53 +35,6 @@ enum LegacyCleanup {
         ReflectionsExport.cleanup()
         LedgerExport.cleanup()
         JournalRecorder.sweepOrphans()
-    }
-
-    /// The v2 fresh-lineage purge (0080 finding 1): delete the v1 product's
-    /// SwiftData store — `default.store`, its `-wal`/`-shm` sidecars, and any
-    /// `*.broken` quarantine set — plus the card-era weekly-review JSONs.
-    /// Chris's call: no real users, so the old data has no v2 home and is
-    /// deleted, not migrated. `AppDatabase` opens the new lineage at a
-    /// different file (`Study.store`) and never touches the old one, so
-    /// nothing holds these files open when the sweep runs.
-    ///
-    /// **"First v2 launch" is detected by the legacy store file's existence,
-    /// not a UserDefaults latch** (0065: no new per-device latches). Only v1
-    /// builds create `default.store`; once deleted it never comes back, so
-    /// every later launch is a free no-op — and, critically, review JSONs the
-    /// still-alive old review flow writes *after* the upgrade survive, because
-    /// they are only swept while the legacy store is present. A fresh install
-    /// has neither file and skips everything.
-    ///
-    /// Parameterized for tests only; production callers use the defaults.
-    static func purgeLegacyLineage(
-        legacyStoreURL: URL = AppDatabase.legacyStoreURL,
-        reviewsDirectory: URL = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("WeeklyReviews", isDirectory: true)
-    ) {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: legacyStoreURL.path) else { return }
-
-        // The store and everything that shares its name prefix: -wal, -shm,
-        // and the *.broken set a failed open may have quarantined (0054).
-        let dir = legacyStoreURL.deletingLastPathComponent()
-        let name = legacyStoreURL.lastPathComponent
-        let siblings = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        for item in siblings where item.lastPathComponent.hasPrefix(name) {
-            try? fm.removeItem(at: item)
-        }
-
-        // The card-era review JSONs (`ReviewStore`'s files). Wholesale: the
-        // era is dead (0080), and per-file structural detection — the 0054
-        // purge rule in `ReviewStore.load` — is for eras that shared a store
-        // with live data, which this one no longer does. JSONs only; anything
-        // else in the directory is not ours to sweep.
-        let reviews = (try? fm.contentsOfDirectory(at: reviewsDirectory,
-                                                   includingPropertiesForKeys: nil)) ?? []
-        for item in reviews where item.pathExtension == "json" {
-            try? fm.removeItem(at: item)
-        }
     }
 
     /// 0055 turned two singular defaults keys into lists. Dropping the old value
