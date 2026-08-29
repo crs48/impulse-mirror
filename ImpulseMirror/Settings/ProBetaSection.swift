@@ -1,19 +1,23 @@
 import SwiftUI
 
-/// The Pro beta gate's two Settings surfaces (0075).
+/// The Pro beta gate's two Settings surfaces (0075, hidden for the free
+/// launch by 0086).
 ///
-/// `ProBetaSection` stands where the Subscription section stood: locked it is
-/// a code-entry row (the app's only visible trace of the beta), active it is
-/// 0069's `SubscriptionSettingsSection`, unchanged. `ProBetaDeveloperSection`
-/// is the Developer group at the bottom of Settings — Release-visible for the
-/// first time, because the whole point of the gate is testing production
-/// builds, and a production build with no build stamp and no export is a
-/// production build that cannot be tested.
+/// `ProBetaSection` stands where the Subscription section stood: active it is
+/// 0069's `SubscriptionSettingsSection`, unchanged; locked *and offered* it is
+/// a code-entry row. Since 0086 a build whose `PRO_BETA_CODE_HASH` is blank is
+/// not offered the beta at all — no code could open it, so no code-entry row
+/// renders, and the free app carries no visible trace of the paid loop.
+/// `ProBetaDeveloperSection` is the Developer group at the bottom of
+/// Settings — Release-visible (0075) because the whole point of the gate is
+/// testing production builds, though with a blank hash no Release device can
+/// ever unlock it.
 ///
 /// Two different reads on purpose (see `ProBeta`): the subscription half keys
 /// on `isActive` — an entitled device must always reach Manage / Cancel /
-/// Restore (3.1.1), code or no code — while the developer half keys on
-/// `isUnlocked`, because paying should not hand anyone the developer tools.
+/// Restore (3.1.1), code or no code, offered or not — while the developer half
+/// keys on `isUnlocked`, because paying should not hand anyone the developer
+/// tools.
 struct ProBetaSection: View {
     @State private var beta = ProBeta.shared
     @State private var code = ""
@@ -22,7 +26,7 @@ struct ProBetaSection: View {
     var body: some View {
         if beta.isActive {
             SubscriptionSettingsSection()
-        } else {
+        } else if ProBeta.isOffered {
             Section {
                 SecureField("Access code", text: $code)
                     .noAutocapitalization()
@@ -35,6 +39,7 @@ struct ProBetaSection: View {
                 Text(footerCopy)
             }
         }
+        // Not offered and not entitled: nothing. The free app has no door.
     }
 
     private func attempt() {

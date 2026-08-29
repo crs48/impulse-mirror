@@ -405,7 +405,7 @@ sequenceDiagram
 
 - [x] Add `ProBeta.isOffered` (`shippedHash != nil`) with doc comment
       tying it to the blank-hash contract.
-- [ ] `ProBetaSection`: render nothing when `!isActive && !isOffered`;
+- [x] `ProBetaSection`: render nothing when `!isActive && !isOffered`;
       keep `SubscriptionSettingsSection` for `isActive`.
 - [ ] Extract `ExportReflectionsRow` (button + app-lock gate + share
       sheet + `cleanup()` on dismiss) and place it in `SettingsView`'s
