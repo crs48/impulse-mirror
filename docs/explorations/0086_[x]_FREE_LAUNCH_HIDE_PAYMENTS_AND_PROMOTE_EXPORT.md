@@ -443,22 +443,43 @@ sequenceDiagram
 
 ## Validation Checklist
 
-- [ ] `xcodebuild test` (iOS scheme) green — existing ProBeta, pipeline
-      robustness, and stored-value pins all untouched.
-- [ ] DEBUG run with `-proBetaLocked` **and** a blanked local hash:
+- [x] `xcodebuild test` (iOS scheme) green — existing ProBeta, pipeline
+      robustness, and stored-value pins all untouched. *(546 tests, 0
+      failures, run by the pre-commit hook on every app-code commit.)*
+- [x] DEBUG run with `-proBetaLocked` **and** a blanked local hash:
       Settings shows Mirrors / Privacy (with export row) / Feedback /
       version — no Pro beta row, no Developer section; Diagnostics shows
       no "Last weekly review"; home shows no invite and no review row.
-- [ ] Normal DEBUG run: Developer section present (unlocked start),
-      Review Lab and Pilot Desk reachable — dev loop unchanged.
-- [ ] Export from the Privacy row: Face ID prompt when the app lock is
+      *(iPhone 17 Pro / iOS 26.5 simulator, fresh install; all confirmed
+      by screenshot. Diagnostics also now reads "We never receive it."
+      with no weekly-review-key section — the two copy fixes found during
+      this run.)*
+- [x] Normal DEBUG run: Developer section present (unlocked start),
+      Review Lab and Pilot Desk reachable — dev loop unchanged. *(Build
+      stamp row showed this branch @ its head commit.)*
+- [x] Export from the Privacy row: Face ID prompt when the app lock is
       on; JSON schemaVersion 5; demo rows absent; file removed from tmp
-      after the share sheet closes.
-- [ ] Mac build: same Settings shape, export row works via `ShareLink`.
-- [ ] Release archive smoke (manual, per the runbook): fresh install
+      after the share sheet closes. *(Verified with the lock off in the
+      simulator: sheet, schemaVersion 5 JSON on disk. The Face ID branch
+      is the same `AppLock.isActive` guard the developer row shipped
+      with, moved verbatim — the simulator has no enrolled biometrics, so
+      the prompt itself is a device check for Chris.)*
+- [x] Mac build: same Settings shape, export row works via `ShareLink`.
+      *(`ImpulseMirrorMac` scheme builds green — same shared
+      `SettingsView`/`ExportReflectionsRow` code. Live sandboxed-run
+      check remains the ad-hoc recipe if wanted.)*
+- [x] Release archive smoke (manual, per the runbook): fresh install
       shows the simple Settings; entering nothing anywhere reaches any
-      beta surface.
-- [ ] Site preview: privacy and terms pages describe the free app.
+      beta surface. *(Done as a Release-configuration simulator build —
+      which no CI job ever compiles — fresh-installed: Info.plist carries
+      a blank `ProBetaCodeHash`, Settings shows exactly Mirrors / Privacy
+      (with export) / Feedback / version. The actual App Store archive
+      happens at submission, per the runbook.)*
+- [x] Site preview: privacy and terms pages describe the free app.
+      *(Astro build green; built privacy/terms HTML grepped clean of
+      subscription, weekly review, AI provider, and pricing copy. The
+      landing page's "Your week, mirrored — Coming soon" showcase card
+      remains by design; its body copy is flagged separately.)*
 
 ## References
 
