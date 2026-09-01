@@ -130,6 +130,27 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertLessThan(CloseRetriggerGuard.window, CloseReflectGuard.minSession)
     }
 
+    /// The window's complement (0087 review pass 4): the stamp window is
+    /// shorter than the intent's settle sleep, so a double-fire landing in
+    /// the 3-4s gap outlives the cooldown — `beginAsking` is what guards
+    /// that in-between. Second fire stands down while the first is asking;
+    /// the slot reopens once the first ends.
+    @MainActor
+    func testASecondFireStandsDownWhileTheFirstIsStillAsking() {
+        let id = UUID()
+        XCTAssertTrue(CloseRetriggerGuard.beginAsking(id))
+        XCTAssertFalse(CloseRetriggerGuard.beginAsking(id),
+                       "one question per close: the settle-sleep window is guarded")
+        let other = UUID()
+        XCTAssertTrue(CloseRetriggerGuard.beginAsking(other),
+                      "the guard is per-target, not global")
+        CloseRetriggerGuard.endAsking(other)
+        CloseRetriggerGuard.endAsking(id)
+        XCTAssertTrue(CloseRetriggerGuard.beginAsking(id),
+                      "the slot reopens after the ask completes")
+        CloseRetriggerGuard.endAsking(id)
+    }
+
     /// The anchor predicate mirrors the counting boundary (0087 review): a
     /// `manual` journal entry written from the mirror minutes ago must not
     /// anchor (or un-stale) a question about a session that ended hours

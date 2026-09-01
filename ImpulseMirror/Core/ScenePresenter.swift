@@ -27,6 +27,7 @@ enum ScenePresenter {
     static let staleBudget: TimeInterval = 60
 
     static func whenActive(since start: Date = Date(),
+                           everActive: Bool = false,
                            onGiveUp: (@MainActor () -> Void)? = nil,
                            _ present: @escaping @MainActor () -> Void) {
         let elapsed = Date().timeIntervalSince(start)
@@ -45,12 +46,21 @@ enum ScenePresenter {
                 if UIApplication.shared.applicationState == .active {
                     present()
                 } else {
-                    whenActive(since: start, onGiveUp: onGiveUp, present)
+                    whenActive(since: start, everActive: true,
+                               onGiveUp: onGiveUp, present)
                 }
             }
-        } else if elapsed < waitBudget {
+        } else if elapsed < waitBudget || everActive {
+            // `everActive` is the latch (0087 review pass 4): `waitBudget`
+            // bounds the wait for the scene to FIRST become active, per its
+            // own doc — once it has been seen active, a transient
+            // de-activation (notification shade, incoming call) near the
+            // 8s mark must not trigger an instant give-up while most of
+            // `staleBudget` remains. Past the first activation, only the
+            // stale ceiling ends the wait.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                whenActive(since: start, onGiveUp: onGiveUp, present)
+                whenActive(since: start, everActive: everActive,
+                           onGiveUp: onGiveUp, present)
             }
         } else {
             onGiveUp?()

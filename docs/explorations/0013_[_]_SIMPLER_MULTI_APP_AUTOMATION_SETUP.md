@@ -185,7 +185,7 @@ the limited prompt.**
    chooser entirely (one automation, zero extra taps — the ideal).
 5. **Sessions (optional):** offer a second multi-app **Is Closed** automation →
    `LogCloseIntent` that records session end (0004).
-   *(2026-08: the Is Closed idea is picked up by 0078 — Reflect After Closing —
+   *(2026-08: the Is Closed idea is picked up by 0087 — Reflect After Closing —
    as a per-app `ReflectAfterClosingIntent` that asks a question rather than
    recording a duration; 0004's session measurement stays cancelled.)*
 6. **Cooldown guard:** before presenting a reflection, skip if we reflected for

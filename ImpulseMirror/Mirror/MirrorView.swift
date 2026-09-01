@@ -25,6 +25,7 @@ struct MirrorView: View {
     // on the screen you land on, and offer the way back.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
+    @State private var reflectionRouter = ReflectionRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
@@ -388,6 +389,17 @@ struct MirrorView: View {
             if AppLock.shouldRelock(on: phase) { unlocked = false }
             // 0064 — a timed pause can lapse while this screen sits open.
             if phase == .active { pause.refresh(appIds: [target.id]) }
+        }
+        // The stand-down (0087 review pass 4, TargetsListView's pattern): an
+        // externally-fired reflection sweeps presented UI through UIKit,
+        // which never resyncs SwiftUI's bindings — without this reset the
+        // swept sheet still reads as presented and re-asserts itself after
+        // the reflection. A manual reflection keeps its view of the screen.
+        .onChange(of: reflectionRouter.pending) { _, pending in
+            guard pending != nil,
+                  pending?.surface != Surface.manual.rawValue else { return }
+            confirmingRemoval = false
+            showPauseSheet = false
         }
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }

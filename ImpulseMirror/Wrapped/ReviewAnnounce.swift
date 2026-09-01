@@ -218,11 +218,20 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
             // No banner over a live reflection (0087 review): a banner
             // tapped mid-reflection replaces the screen, and a replacement
             // cannot rescue in-flight speech. List-only keeps the question
-            // without offering the tap.
-            let reflectionUp = Thread.isMainThread
-                ? MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil }
-                : false
-            completionHandler(reflectionUp ? [.list] : [.banner, .list])
+            // without offering the tap. Off-main the check HOPS and holds
+            // the completion, like `didReceive` below (0087 review pass 4):
+            // the old fallback assumed no reflection was up, failing open
+            // to a tappable banner in exactly the unrescuable case.
+            let respond: (Bool) -> Void = { up in
+                completionHandler(up ? [.list] : [.banner, .list])
+            }
+            if Thread.isMainThread {
+                respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+            } else {
+                DispatchQueue.main.async {
+                    respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+                }
+            }
             return
         }
         #endif

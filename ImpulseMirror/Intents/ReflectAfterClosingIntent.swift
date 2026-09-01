@@ -94,7 +94,16 @@ struct ReflectAfterClosingIntent: AppIntent {
         // for the trigger double-firing one close seconds apart, and a stamp
         // that lands after a 4s sleep with a 3s window can never catch one.
         // A stamp burned on a fire that then fails to post costs 3 quiet
-        // seconds; a duplicate banner costs trust.
+        // seconds; a duplicate banner costs trust. The stamp window is
+        // shorter than the settle sleep, though, so a double-fire 3-4s out
+        // outlives it — `beginAsking` guards that in-between (0087 review
+        // pass 4): while an earlier fire for this target is still inside
+        // its sleep, this one stands down.
+        guard await CloseRetriggerGuard.beginAsking(targetId) else {
+            CloseReflectDiagnostics.record("skipped: already asking")
+            return .result()
+        }
+        defer { Task { await CloseRetriggerGuard.endAsking(targetId) } }
         CloseRetriggerGuard.stamp(targetId)
 
         // Settle, then look again (device find, 2026-08-28): a close fire can

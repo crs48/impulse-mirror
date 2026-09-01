@@ -46,7 +46,14 @@ final class ReflectionRouter {
             .rootViewController
         if let presented = root?.presentedViewController {
             presented.dismiss(animated: false) { [weak self] in
-                self?.pending = next
+                // Re-checked (0087 review pass 4): a second begin() can land
+                // between this dismissal starting and its completion firing,
+                // and it takes the direct path below (pending still nil, no
+                // presented VC left). Overwriting it here would replace the
+                // NEWER reflection with this older one — so the newest
+                // caller always wins, and this deferred item yields.
+                guard let self, self.pending == nil else { return }
+                self.pending = next
             }
             return
         }

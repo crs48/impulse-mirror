@@ -76,11 +76,26 @@ final class AppDatabase {
         guard FileManager.default.fileExists(atPath: url.path),
               let meta = try? NSPersistentStoreCoordinator.metadataForPersistentStore(
                   type: .sqlite, at: url) else { return }
-        let known = MirrorMigrationPlan.schemas.contains { versioned in
-            NSManagedObjectModel.makeManagedObjectModel(for: versioned.models)?
-                .isConfiguration(withName: nil, compatibleWithStoreMetadata: meta) ?? false
+        // Quarantine only on a POSITIVE verdict (0087 review pass 4): "no
+        // model could be built" and "every model rejected the store" must
+        // not be conflated — if `makeManagedObjectModel` failed across the
+        // board (an OS regression, in-process entity-claiming ambiguity),
+        // moving a healthy store aside here would reset the user's history,
+        // and the NEXT launch's re-quarantine would then overwrite the good
+        // `.broken` copy with the fresh empty store. When nothing can be
+        // judged, leave the file for the normal open below to decide.
+        // Reversed: the live schema is the overwhelmingly common match, so
+        // a healthy launch builds ONE model, not one per plan version.
+        var anyModelBuilt = false
+        for versioned in MirrorMigrationPlan.schemas.reversed() {
+            guard let model = NSManagedObjectModel.makeManagedObjectModel(
+                for: versioned.models) else { continue }
+            anyModelBuilt = true
+            if model.isConfiguration(withName: nil, compatibleWithStoreMetadata: meta) {
+                return                              // known era: the plan's to open
+            }
         }
-        if !known { quarantineStore(at: url) }
+        if anyModelBuilt { quarantineStore(at: url) }
     }
 
     /// Move the SQLite store, its write-ahead sidecars, AND anything a

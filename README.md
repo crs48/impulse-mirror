@@ -6,7 +6,7 @@
 
 ## What it is
 
-When you go to open a tracked app (Instagram, X, YouTube, …) or site, Attention
+When you go to open a tracked app (Instagram, X, YouTube, …) or site, Impulse
 Mirror appears first and asks one question:
 
 > **What impulse brought you to Instagram right now?**

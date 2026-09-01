@@ -441,6 +441,17 @@ struct ImpulseMirrorApp: App {
                 }
                 #endif
                 #if DEBUG
+                // The stand-down for the root's own debug covers (0087
+                // review pass 4): the reflection's UIKit sweep dismisses
+                // them without resyncing these bindings, and nothing else
+                // resets them — SwiftUI would re-present the cover the
+                // moment the reflection ends.
+                .onChange(of: router.pending) { _, pending in
+                    guard pending != nil,
+                          pending?.surface != Surface.manual.rawValue else { return }
+                    debugMirror = false
+                    debugDiagnostics = false
+                }
                 .fullScreenCover(isPresented: $debugMirror) {
                     if let t = TargetStore.shared.all().first {
                         NavigationStack { MirrorView(target: t) }

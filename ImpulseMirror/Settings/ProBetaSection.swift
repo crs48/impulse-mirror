@@ -143,9 +143,12 @@ struct ProBetaDeveloperSection: View {
                             // for banner delivery right here, at most once
                             // ever (the ask-latch), while the user is opting
                             // into a notification feature. Toggling off
-                            // sweeps any stale question left behind.
+                            // clears EVERY outstanding question, whatever
+                            // its age — with the mode off no sweep runs
+                            // again, so anything spared here is immortal
+                            // (0087 review pass 4).
                             if on { Task { await CloseReflectNotice.requestAlertDelivery() } }
-                            else { CloseReflectNotice.expireStaleQuestions() }
+                            else { CloseReflectNotice.clearAllQuestions() }
                         }))
                     Text("In Shortcuts: Automation, New. When the app is closed, "
                          + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "

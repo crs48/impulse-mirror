@@ -72,8 +72,15 @@ enum CloseReflectNotice {
         let status = await center.notificationSettings().authorizationStatus
         guard status == .notDetermined || status == .provisional,
               !UserDefaults.standard.bool(forKey: alertAskedKey) else { return }
-        UserDefaults.standard.set(true, forKey: alertAskedKey)
         _ = try? await center.requestAuthorization(options: [.alert])
+        // Latched AFTER the request resolves (0087 review pass 4): burning
+        // it first meant a process death or thrown request consumed the
+        // once-ever ask with no prompt ever shown, leaving the device
+        // quiet-only forever with nothing explaining why. Two rapid
+        // toggles can now race into two requests; the system coalesces
+        // concurrent authorization asks into one prompt, so "at most once"
+        // still holds where it matters — the user sees one dialog.
+        UserDefaults.standard.set(true, forKey: alertAskedKey)
     }
 
     /// Post the question, via `ensureQuietAuthorization` — the one designed
@@ -130,6 +137,24 @@ enum CloseReflectNotice {
     /// Until one of those happens the card can still sit on the lock screen;
     /// that is the platform's ceiling, not a choice.
     static let questionTTL: TimeInterval = 30
+
+    /// Remove EVERY delivered question, whatever its age (0087 review pass
+    /// 4): the toggle-off path needs this, because `expireStaleQuestions`
+    /// spares anything younger than the TTL, and once the mode is off no
+    /// later sweep runs — a sub-TTL question would sit in Notification
+    /// Center forever, still writing rows if answered. A reply that RACES
+    /// the toggle by milliseconds still lands, deliberately: it describes a
+    /// real session that ended while the feature was on.
+    static func clearAllQuestions() {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let ours = delivered
+                .filter { $0.request.content.categoryIdentifier == categoryId }
+                .map(\.request.identifier)
+            guard !ours.isEmpty else { return }
+            center.removeDeliveredNotifications(withIdentifiers: ours)
+        }
+    }
 
     /// Remove every delivered question older than `questionTTL`. Cheap and
     /// fire-and-forget; reads only our own category.

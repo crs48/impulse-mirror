@@ -144,6 +144,29 @@ enum CloseRetriggerGuard {
 
     static func stamp(_ id: UUID, at: Date = Date()) { stamps.stamp(id, at: at) }
 
+    /// The settle-sleep guard (0087 review pass 4): the stamp window (3s) is
+    /// deliberately SHORTER than the intent's 4s settle sleep, so a trigger
+    /// double-fire landing 3-4s after the first outlived the cooldown and
+    /// re-posted the same question, re-alerting the banner. Widening the
+    /// window instead would reopen the dead zone the window comment above
+    /// describes. So the in-between is guarded in memory: every automation
+    /// fire runs inside this one process (Shortcuts runs intents in-app),
+    /// and a process death mid-sleep never posts, so there is nothing to
+    /// guard across processes.
+    @MainActor private static var asking: Set<UUID> = []
+
+    /// True if this fire may proceed; false while an earlier fire for the
+    /// same target is still inside its settle sleep.
+    @MainActor
+    static func beginAsking(_ id: UUID) -> Bool {
+        guard !asking.contains(id) else { return false }
+        asking.insert(id)
+        return true
+    }
+
+    @MainActor
+    static func endAsking(_ id: UUID) { asking.remove(id) }
+
     /// Housekeeping for an untracked target (`Target.pruneResidue`), same as
     /// the open side's: the key would otherwise sit in UserDefaults forever.
     static func forget(_ id: UUID) { stamps.forget(id) }
