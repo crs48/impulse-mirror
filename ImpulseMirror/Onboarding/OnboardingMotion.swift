@@ -12,6 +12,15 @@ import SwiftUI
 /// `Onboarding/` may call into this file, and no control anywhere animates
 /// itself this way. 0069's list should gain a line saying so.
 ///
+/// 0078 widened the exception by exactly one named caller:
+/// `ShortcutSetupGuide`'s connect diagram (`Help/`, because the screen is
+/// shared with the add-a-mirror sheet) drives its dots and the mirror's
+/// moment from `connectDot`/`connectMoment` — through its own scoped
+/// `TimelineView`s, so only the animating leaves rebuild per frame, not the
+/// whole drawing. It is the screen onboarding ends on, teaching
+/// the same lesson the illustrations do. Anything else that wants in gets
+/// its own doc, not a quiet call site.
+///
 /// **Why functions of time rather than SwiftUI animations.** The spec is CSS
 /// keyframes with per-element delays that desync deliberately — three bubbles
 /// bobbing at 3.4/4.1/3.7s, three pills bursting 2.2s apart inside one 6.6s
@@ -133,6 +142,54 @@ enum OnboardingMotion {
     // drawing read as noise however gently they breathed, and the fault was
     // the dots rather than the curve. Nothing else twinkles, so the curve went
     // with them rather than waiting around for a caller.
+
+    // MARK: The connect diagram (0078)
+
+    /// One cycle of the connect story (whimsy pass, Ananta 2026-08-24): the
+    /// reach travels the first gap, the mirror takes its moment — halo swell,
+    /// two sparks — and only then does the wave continue out the far side,
+    /// then quiet. The pause is the drawing's meaning: the mirror is where
+    /// the reach stops to be asked about.
+    static let connectCycle = 4.2
+
+    // The cycle's beats, in seconds. The first wave's dot pulses centre on
+    // 0.15/0.45/0.75; the mirror holds 0.9-2.05; the second wave centres on
+    // 2.15/2.45/2.75; the rest is quiet.
+    private static let connectDotSpacing = 0.3
+    private static let connectSecondWaveStart = 2.0
+    private static let connectPulseWidth = 0.35
+
+    /// A dot's pulse, 0...1; the call site maps it onto colour. Dots 0..<n/2
+    /// belong to the first gap, the rest to the second, and the second wave
+    /// starts only after the mirror's moment. Still: 0 — the resting dots
+    /// are the mockup's own static frame.
+    static func connectDot(_ elapsed: Double?, index: Int, of count: Int) -> Double {
+        guard let elapsed, count > 0 else { return 0 }
+        let s = phase(elapsed, duration: connectCycle) * connectCycle
+        let half = count / 2
+        let center = index < half
+            ? 0.15 + connectDotSpacing * Double(index)
+            : connectSecondWaveStart + 0.15 + connectDotSpacing * Double(index - half)
+        // Wrap-aware distance, so a pulse near the cycle seam rises and falls
+        // smoothly instead of popping in mid-flank.
+        let raw = abs(s - center)
+        let distance = min(raw, connectCycle - raw)
+        return max(0, 1 - distance / connectPulseWidth)
+    }
+
+    /// The mirror's moment between the two waves is a sheen: light crosses
+    /// the disc once — the gesture that already says "mirror" on the
+    /// onboarding pane and disc, chosen over sparks and a halo swell
+    /// (Ananta, 2026-08-24). Position 0...1 while crossing, nil otherwise —
+    /// and nil always when still, because glass at rest does not shine.
+    static func connectSheen(_ elapsed: Double?) -> CGFloat? {
+        guard let elapsed else { return nil }
+        let s = phase(elapsed, duration: connectCycle) * connectCycle
+        let start = 0.95
+        let sweep = 1.0
+        guard s >= start, s < start + sweep else { return nil }
+        return CGFloat(smoothstep((s - start) / sweep))
+    }
 
     // MARK: The slide-four burst
     //

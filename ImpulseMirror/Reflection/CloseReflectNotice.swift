@@ -4,7 +4,7 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// The quiet session question (0078): posting, hygiene, and what to do with a
+/// The quiet session question (0087): posting, hygiene, and what to do with a
 /// response. The whole reflection can happen here — an inline reply is
 /// written straight to the store in the background, and only a tap on the
 /// body opens the app.
@@ -49,7 +49,7 @@ enum CloseReflectNotice {
         ])
     }
 
-    /// The full-delivery ask (0078, device test): provisional's quiet
+    /// The full-delivery ask (0087, device test): provisional's quiet
     /// delivery lands in Notification Center only — no banner, no lock
     /// screen — which for the session question is close to invisible. The
     /// mode toggle turning ON is the one moment the user has just opted into
@@ -58,7 +58,7 @@ enum CloseReflectNotice {
     /// condition — notifications return deliberately, with the ask designed
     /// in — is met by the ask having exactly this trigger.
     ///
-    /// KNOW THE STAKES (0078 review): authorization is app-wide. Declining
+    /// KNOW THE STAKES (0087 review): authorization is app-wide. Declining
     /// this prompt sets `.denied`, which revokes the provisional delivery
     /// the weekly review's announcements already ride — there is no
     /// "degrade to quiet" on a decline; that is Apple's model, not ours.
@@ -81,7 +81,7 @@ enum CloseReflectNotice {
     /// `ReviewAnnounce.announce`. Returns whether anything was actually
     /// posted, so the caller stamps its debounce only for a delivered
     /// question.
-    /// The question's copy, ONE source (0078 review): the preview affordance
+    /// The question's copy, ONE source (0087 review): the preview affordance
     /// posts through these too, so the headless tap-through always exercises
     /// exactly what production posts. Short on purpose (device test, Ananta):
     /// the full question lives on the tapped-through screen; a notification
@@ -122,7 +122,7 @@ enum CloseReflectNotice {
         center.removePendingNotificationRequests(withIdentifiers: [id])
     }
 
-    /// How long an unanswered question stays deliverable (0078, Ananta): a
+    /// How long an unanswered question stays deliverable (0087, Ananta): a
     /// session note is about "just now", so the moment has passed almost
     /// immediately — answer it off the banner or not at all. iOS offers no
     /// true TTL on a local notification, so expiry is LAZY, swept whenever

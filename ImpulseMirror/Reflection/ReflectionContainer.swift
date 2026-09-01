@@ -76,6 +76,12 @@ struct ReflectionContainer: View {
 
 /// The per-app action fired with no App selected (0031): the setup is incomplete, so
 /// say so and point at the fix. No reflection and no guessing.
+///
+/// Rebuilt on the design system by 0078 (Ananta: the system `List` looked
+/// off-brand, and "tap the action" walked none of the three screens the fix
+/// actually crosses). The steps mirror the connect guide's voice; the copy
+/// cannot name the app, because a nil-target fire is precisely the fire that
+/// does not know its app.
 private struct SetupIncompleteView: View {
     var onClose: () -> Void
 
@@ -83,25 +89,76 @@ private struct SetupIncompleteView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text("This automation's “Reflect Before Opening” action has no app selected, so the reflection can't start.")
-                        .font(.system(.body, design: .rounded))
-                    Text("In Shortcuts, tap the action and select the app this automation opens.")
-                        .font(.system(.body, design: .rounded))
-                    Button {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("An automation just ran Reflect Before Opening "
+                         + "without an app set, so your mirror doesn\u{2019}t "
+                         + "know which app you were opening. Three taps fix it.")
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(alignment: .leading, spacing: Tokens.Space.l) {
+                        step(1, "Find the automation",
+                             "In Shortcuts, go to Automation and open the one "
+                             + "for the app you just tried to open.")
+                        step(2, "Tap \u{201C}Reflect Before Opening\u{201D}",
+                             "It\u{2019}s the card under Do.")
+                        step(3, "Set the app",
+                             "Tap the light blue App field and choose the same "
+                             + "app as the automation\u{2019}s trigger. Tap "
+                             + "\u{2713} to save.")
+                    }
+                    .padding(.top, Tokens.Space.xl)
+                }
+                .padding(.horizontal, Tokens.gutter)
+                .padding(.top, Tokens.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Tokens.surface.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                ActionStack {
+                    PrimaryAction("Open Shortcuts") {
+                        // The Automations tab, not the bare scheme the connect
+                        // guide uses: this user has to FIND an automation, and
+                        // the tab is where the finding happens.
                         if let url = ShortcutsApp.automationsTab { openURL(url) }
-                    } label: {
-                        Label("Open Shortcuts", systemImage: "arrow.up.forward.app")
                     }
                 }
+                .padding(.top, Tokens.Space.s)
+                .background(Tokens.surface.ignoresSafeArea())
             }
-            .utilityGround()   // 0060: same flow, same ground
+            // A problem statement, not an invitation (Ananta, 2026-08-24):
+            // the user did not ask for this screen, and a cheery title over
+            // an interruption hides the one fact it exists to deliver —
+            // something is misconfigured.
             .navigationTitle("Setup Incomplete")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { onClose() } }
             }
         }
+    }
+
+    private func step(_ number: Int, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: Tokens.Space.m) {
+            Text("\(number)")
+                .font(.amLabel)
+                .foregroundStyle(Tokens.onChip)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Tokens.chip))
+            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                Text(title)
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+                Text(detail)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Step \(number). \(title). \(detail)")
     }
 }

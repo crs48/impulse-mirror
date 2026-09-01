@@ -10,7 +10,7 @@ enum MirrorStats {
     /// two non-reach citizens of the table: a `manual` one (a reflection the
     /// user started deliberately from the mirror is journaling, not a reach —
     /// 0054) and a `closeIntent` one (a session note answered after the app
-    /// closed — 0078; the session's reach was already counted at the open).
+    /// closed — 0087; the session's reach was already counted at the open).
     /// One exclusion here keeps both out of the mirror, the weekly digest, and
     /// the research corpus at once, since all three consume this output.
     static let uncounted: Set<String> =

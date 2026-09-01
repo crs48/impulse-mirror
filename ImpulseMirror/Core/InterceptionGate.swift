@@ -62,7 +62,7 @@ enum InterceptionGate {
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
     ///
-    /// The close question (0078) is INVISIBLE to this gate, by design: the
+    /// The close question (0087) is INVISIBLE to this gate, by design: the
     /// feature is an appendage, and the intercept behaves exactly as shipped
     /// whether or not the close toggle is on. (Earlier drafts silenced opens
     /// in "after-mode" and cleared pending questions from here; both were

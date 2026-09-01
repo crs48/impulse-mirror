@@ -170,7 +170,10 @@ private struct MirrorPane: View {
 /// everywhere else is flat fills and hard edges, and softness normally reads as
 /// weakness — but this is a drawing *of* a reflection, and a reflection the
 /// size of the disc cannot have an edge.
-private struct MirrorSheen: View {
+// Internal, not private, since 0078: the connect guide's diagram is the third
+// wearer — same glint, same profile rules, so the app keeps exactly one way
+// of saying "this is glass".
+struct MirrorSheen: View {
     /// How the band falls away at its sides.
     enum Profile { case solid, feathered }
 

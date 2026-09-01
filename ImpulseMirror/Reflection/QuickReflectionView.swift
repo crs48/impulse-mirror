@@ -13,7 +13,7 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
-    /// Which face this screen wears (0078). `.afterClosing` branches these
+    /// Which face this screen wears (0087). `.afterClosing` branches these
     /// members and no others (grep `reflectionMode` before trusting this
     /// list): the prompt, the guided script, the confirmation headline and
     /// primary, the action slot's skip suppression (both idle and recording
@@ -264,7 +264,7 @@ struct QuickReflectionView: View {
             confirmRecording()
         }
         .task { start() }
-        // The save net (0078): a reflection can be REPLACED from outside —
+        // The save net (0087): a reflection can be REPLACED from outside —
         // a close-question tap while this screen is up swaps the cover's
         // item — and an item swap runs none of this screen's exits. Words
         // already typed are real; write them on the way out. Spoken words
@@ -352,7 +352,7 @@ struct QuickReflectionView: View {
     // MARK: Post-save confirmation (replaces the prompt + editor once saved)
 
     private var reachHeadline: String {
-        // The session question's confirmation never counts (0078 review): the
+        // The session question's confirmation never counts (0087 review): the
         // close row itself is uncounted, and a session that straddles
         // midnight would read "0 times today" on the very screen confirming
         // the reflection. Say what happened instead — and only what happened:
@@ -387,7 +387,7 @@ struct QuickReflectionView: View {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
                 if reflectionMode == .afterClosing {
                     // They just left the app, on purpose. The one thing this
-                    // slot must never do here is reopen it (0078).
+                    // slot must never do here is reopen it (0087).
                     PrimaryAction("Done") { finish() }
                 } else if openFailed { openFailedNote } else {
                     PrimaryAction("Open \(target.displayName)") { openTarget() }
@@ -715,7 +715,7 @@ struct QuickReflectionView: View {
     /// nothing below the mic reflows when a hold begins.
     ///
     /// In after-closing mode the main-state slot is EMPTY, deliberately in
-    /// both the idle and recording branches (0078, Ananta): with no Skip
+    /// both the idle and recording branches (0087, Ananta): with no Skip
     /// there is nothing to hold space for, so the mic row sits down where
     /// the slot was. Empty in BOTH branches or starting a hold would grow
     /// the footer and slide the disc out from under the finger — the exact
@@ -1006,24 +1006,9 @@ struct QuickReflectionView: View {
     /// completion is `false` and the failure path above runs, same as a dead
     /// scheme.
     private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
-        guard url.scheme == "https" || url.scheme == "http" else {
-            openURL(url) { completion($0) }
-            return
-        }
-        #if canImport(UIKit)
-        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
-            completion($0)
-        }
-        #else
-        // The Mac compiles this file too (the canImport at the top wraps only
-        // the import). Same contract via AppKit: open only into the app that
-        // claims the domain, report failure otherwise.
-        let config = NSWorkspace.OpenConfiguration()
-        config.requiresUniversalLinks = true
-        NSWorkspace.shared.open(url, configuration: config) { _, error in
-            DispatchQueue.main.async { completion(error == nil) }
-        }
-        #endif
+        // Extracted to `TargetLauncher` (0087) so the connect guide's test
+        // launches through the identical universal-link contract.
+        TargetLauncher.open(url, completion: completion)
     }
 
     /// "See your … mirror": don't open the app — land on *this* app's mirror.
@@ -1037,7 +1022,7 @@ struct QuickReflectionView: View {
     /// they slip into the app moments later anyway, it reads as this same reach
     /// rather than re-prompting.
     ///
-    /// Not in after-closing mode (0078): there is no live reach to shield, and
+    /// Not in after-closing mode (0087): there is no live reach to shield, and
     /// arming the OPEN side's window here would make a re-open within it read
     /// as a cooldown echo — swallowing the reach row that re-open should mint.
     private func closeToMirror() {

@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 #if DEBUG && os(iOS)
-import UserNotifications   // 0078 — the -previewCloseQuestion affordance
+import UserNotifications   // 0087 — the -previewCloseQuestion affordance
 #endif
 
 @main
@@ -57,6 +57,7 @@ struct ImpulseMirrorApp: App {
         // is what makes "present onboarding every launch" mean *the whole
         // flow* rather than "resume at whichever screen was reached last".
         OnboardingGate.rewindIfForced()
+        OnboardingGate.completeIfSetupFinished()
         _showOnboarding = State(initialValue:
             OnboardingGate.shouldPresent(ctx: AppDatabase.shared.context))
         #endif
@@ -154,7 +155,7 @@ struct ImpulseMirrorApp: App {
                         }
                         try? ctx.save()
                     }
-                    // 0078 — schedule the close question 10s out so the
+                    // 0087 — schedule the close question 10s out so the
                     // tap-through can be exercised headlessly (the frozen
                     // tap-through device find, 2026-08-28). A SYSTEM trigger,
                     // not an in-app sleep: the app is homed before it fires
@@ -165,7 +166,7 @@ struct ImpulseMirrorApp: App {
                        let first = TargetStore.shared.all().first {
                         Task {
                             await CloseReflectNotice.requestAlertDelivery()
-                            // The SHARED builders (0078 review): this must
+                            // The SHARED builders (0087 review): this must
                             // exercise exactly what production posts, or the
                             // headless tap-through validates a drifted copy.
                             let content = UNMutableNotificationContent()
@@ -369,6 +370,26 @@ struct ImpulseMirrorApp: App {
                     }
                     #endif
                 }
+                // The arrival shield (0087): while an outside-caused
+                // reflection is pending, plain paper covers the app's own UI
+                // so the cover's slide reveals quiet surface, not a flash of
+                // whatever screen stood beneath. Inserted with the same state
+                // change that presents, and unanimated by default, so it is
+                // up before the first visible frame.
+                .overlay {
+                    if router.shieldsArrival {
+                        Tokens.surface.ignoresSafeArea()
+                            // Failsafe (review, 2026-08-24): the shield keys
+                            // on pending, not on the cover actually
+                            // presenting. If the presentation is ever refused
+                            // the cover's own dismissal can never clear it —
+                            // so a tap on bare shield (only reachable when no
+                            // cover stands over it) clears the pending
+                            // reflection instead of bricking the app.
+                            .contentShape(Rectangle())
+                            .onTapGesture { router.clear() }
+                    }
+                }
                 .fullScreenCover(item: $router.pending) { pending in
                     ReflectionContainer(
                         kind: pending.kind,
@@ -377,15 +398,29 @@ struct ImpulseMirrorApp: App {
                         mode: pending.mode
                     )
                 }
+                // Completion by deed, mid-session (Ananta, 2026-08-24): the
+                // reflection that just ran IS the setup succeeding, and
+                // `showOnboarding` was resolved once at launch — so without
+                // this, "See your mirror" dropped the cover onto the
+                // onboarding guide still standing beneath it. When the cover
+                // comes down and the setup target has fired, onboarding is
+                // over and the app is the thing to land on.
+                .onChange(of: router.pending) { _, pending in
+                    guard pending == nil, showOnboarding else { return }
+                    OnboardingGate.completeIfSetupFinished()
+                    if OnboardingProgress.shared.completed {
+                        withAnimation(Motion.transition) { showOnboarding = false }
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         // 0033 — fold the extensions' App Group droppings into
                         // SwiftData: share-sheet captures.
                         WebIngest.run()
                         #if DEBUG
-                        // 0078 — the lazy expiry sweep: stale questions
+                        // 0087 — the lazy expiry sweep: stale questions
                         // vanish whenever the app comes active. Gated on the
-                        // toggle (0078 review): with the feature off no
+                        // toggle (0087 review): with the feature off no
                         // question can exist, and the sweep is an XPC round
                         // trip this hot path should not pay for nothing —
                         // the toggle-off transition runs one final sweep.

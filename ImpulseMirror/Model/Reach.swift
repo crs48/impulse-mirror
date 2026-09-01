@@ -81,7 +81,7 @@ enum Surface: String, CaseIterable {
     /// journaling, not a reach for the app — never counted (0054). The
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
-    /// The "Reflect After Closing" notification (0078): a session note, not a
+    /// The "Reflect After Closing" notification (0087): a session note, not a
     /// reach. The session's reach was already recorded at the open, so this
     /// row exists to carry the user's words about time already spent, and it
     /// never counts (`MirrorStats.reaches`, same category as `manual`).
@@ -138,7 +138,7 @@ enum InputMethod: String, CaseIterable {
 }
 
 extension Surface {
-    /// The analysis axis (0078): was this an open-side event, a close-side
+    /// The analysis axis (0087): was this an open-side event, a close-side
     /// one, or self-started journaling? Lives beside the vocabulary it
     /// classifies so the export and any future reader (a session view, the
     /// digest) share one mapping rather than re-deriving it.

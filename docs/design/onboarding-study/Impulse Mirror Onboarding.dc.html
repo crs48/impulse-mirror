@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><meta name="design_doc_mode" content="canvas"><style>body{margin:0;background:#f0eee9;font-family:-apple-system,system-ui,sans-serif}a{color:#5b6ee1;text-decoration:none}a:hover{color:#4356c7}.dv-turn{padding:40px 44px 32px;scroll-margin-top:16px;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 20px}.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#1a1a1a;color:#fff;border-radius:4px;text-decoration:none}.dv-tname{font:600 13px/1.2 -apple-system,system-ui,sans-serif;color:#1a1a1a}.dv-opts{display:flex;flex-wrap:nowrap;gap:36px;align-items:flex-start;width:max-content}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px;scroll-margin-top:16px}.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#1a1a1a;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11.5px/1.4 -apple-system,system-ui,sans-serif;color:rgba(0,0,0,.55);max-width:402px;min-height:34px}.dv-opt:target .dv-oid{background:#2a78d6;color:#fff}</style></helmet>
+
+<section class="dv-turn" id="t1" data-screen-label="Onboarding flow">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Onboarding · pick app → all apps → demo mirror → saved → count → tailored survey (two app variants) → purchase</span></div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Step 1 · Pick one app. Top six, plus the door to the full list.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#b3922f">STEP 1 OF 5</div>
+    <div style="font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;margin-top:8px">Pick one app to mirror</div>
+    <div style="font-size:15px;line-height:1.5;color:rgba(60,60,67,0.55);margin-top:8px;text-wrap:pretty">One app, one week. You can mirror more later.</div>
+    <div style="border-radius:24px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,0.05);padding:6px 18px;margin-top:22px">
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(60,60,67,0.08)"><div style="width:38px;height:38px;border-radius:11px;background:#f2d7d2;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">I</div><span style="font-size:17px;font-weight:590;color:#1d1d1f;flex:1">Instagram</span><svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1.5 6.5L5.5 10.5L14.5 1.5" stroke="#1d1d1f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(60,60,67,0.08)"><div style="width:38px;height:38px;border-radius:11px;background:#f0e0a8;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">R</div><span style="font-size:17px;color:#1d1d1f">Reddit</span></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(60,60,67,0.08)"><div style="width:38px;height:38px;border-radius:11px;background:#e7e3da;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">X</div><span style="font-size:17px;color:#1d1d1f">X</span></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(60,60,67,0.08)"><div style="width:38px;height:38px;border-radius:11px;background:#dbe6f3;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">Y</div><span style="font-size:17px;color:#1d1d1f">YouTube</span></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(60,60,67,0.08)"><div style="width:38px;height:38px;border-radius:11px;background:#e6def2;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">T</div><span style="font-size:17px;color:#1d1d1f">TikTok</span></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:13px 0"><div style="width:38px;height:38px;border-radius:11px;background:#dfe9da;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#1d1d1f;flex:none">H</div><span style="font-size:17px;color:#1d1d1f">Hinge</span></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;border-radius:18px;background:rgba(255,255,255,0.6);padding:15px 18px;margin-top:12px">
+      <span style="font-size:15px;font-weight:590;color:#1d1d1f">See all 42 supported apps</span>
+      <svg width="8" height="14" viewBox="0 0 8 14" fill="none"><path d="M1.5 1.5L6.5 7L1.5 12.5" stroke="rgba(60,60,67,0.4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </div>
+    <div style="flex:1"></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Mirror Instagram</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1b">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Step 1 · The full list, as a sheet. Confirms we support their app before anything else.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:rgba(29,29,31,0.25);padding:110px 0 0;box-sizing:border-box">
+    <div style="flex:1;background:#faf9f5;border-radius:34px 34px 0 0;padding:12px 28px 16px;display:flex;flex-direction:column;box-sizing:border-box">
+      <div style="width:38px;height:5px;border-radius:3px;background:rgba(60,60,67,0.2);margin:0 auto"></div>
+      <div style="font-size:24px;font-weight:700;letter-spacing:-0.4px;color:#1d1d1f;margin-top:18px">Every app we support</div>
+      <div style="display:flex;align-items:center;gap:9px;height:42px;border-radius:100px;background:rgba(60,60,67,0.07);padding:0 16px;margin-top:14px"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.6" stroke="rgba(60,60,67,0.45)" stroke-width="1.6"></circle><path d="M9.5 9.5L12.5 12.5" stroke="rgba(60,60,67,0.45)" stroke-width="1.6" stroke-linecap="round"></path></svg><span style="font-size:15px;color:rgba(60,60,67,0.45)">Search apps</span></div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:rgba(60,60,67,0.4);margin-top:20px">SOCIAL</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <div style="padding:8px 14px;border-radius:100px;background:#1d1d1f;color:#fff;font-size:13.5px;font-weight:590">Instagram ✓</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Reddit</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">X</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">TikTok</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Snapchat</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Facebook</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Threads</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">BeReal</div>
+      </div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:rgba(60,60,67,0.4);margin-top:20px">VIDEO &amp; STREAMING</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">YouTube</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Twitch</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Netflix</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Prime Video</div>
+      </div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:rgba(60,60,67,0.4);margin-top:20px">DATING</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Hinge</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Tinder</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Bumble</div>
+      </div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:rgba(60,60,67,0.4);margin-top:20px">AI &amp; WORK</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Claude</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">ChatGPT</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Slack</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">Gmail</div>
+        <div style="padding:8px 14px;border-radius:100px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);font-size:13.5px;color:#1d1d1f">LinkedIn</div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="font-size:13px;color:rgba(60,60,67,0.45);text-align:center;margin-bottom:10px;text-wrap:pretty">Don't see yours? If it opens from your home screen, we can probably mirror it. <span style="font-weight:590;color:#1d1d1f">Request an app</span></div>
+      <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Mirror Instagram</div>
+    </div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1c">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Step 2 · The demo mirror. Fully live — mic, typing, chips all work — with an unmissable demo sticker.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" keyboard="{{ true }}" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 12px;box-sizing:border-box;position:relative;overflow:hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px;font-weight:590;color:rgba(60,60,67,0.45)">Impulse Mirror</span>
+      <span style="font-size:13px;font-weight:590;color:rgba(60,60,67,0.45)">Skip demo</span>
+    </div>
+    <div style="display:flex;justify-content:center;margin-top:22px"><div style="display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:100px;background:#fdf3d3;box-shadow:inset 0 0 0 2px #d9b13b;transform:rotate(-2deg)"><span style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:#8a6d1c">DEMO</span><span style="font-size:12.5px;font-weight:590;color:#8a6d1c">imagine you just tapped Instagram</span></div></div>
+    <div style="font-size:25px;line-height:1.35;font-weight:590;letter-spacing:-0.4px;color:rgba(29,29,31,0.75);margin-top:26px;text-wrap:pretty">Why are you opening Instagram?</div>
+    <div style="font-size:26px;line-height:1.35;font-weight:590;letter-spacing:-0.3px;color:#1d1d1f;margin-top:20px;text-wrap:pretty">try answering like it's real — what would you say right now?<span style="display:inline-block;width:2.5px;height:26px;background:#1d1d1f;vertical-align:-4px;margin-left:2px"></span></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div style="display:flex;gap:18px;font-size:14px;color:rgba(60,60,67,0.5)">
+        <span>I'm waiting for</span><span>I'm looking for</span><span>I'm avoiding</span>
+      </div>
+      <svg width="20" height="22" viewBox="0 0 20 22" fill="none" style="flex:none"><rect x="6.75" y="1" width="6.5" height="11" rx="3.25" stroke="#1d1d1f" stroke-width="1.8"></rect><path d="M3.5 10a6.5 6.5 0 0 0 13 0" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path><path d="M10 16.5V20" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path></svg>
+    </div>
+    <div style="height:50px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Save &amp; Open Instagram</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1d">
+<div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Step 2 · Saved. The whole ritual, shown to take five seconds.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="display:flex;justify-content:center;margin-top:10px"><div style="display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:100px;background:#fdf3d3;box-shadow:inset 0 0 0 2px #d9b13b;transform:rotate(-2deg)"><span style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:#8a6d1c">DEMO</span></div></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;justify-content:center"><div style="width:74px;height:74px;border-radius:50%;background:#e8e1d3;display:flex;align-items:center;justify-content:center"><svg width="30" height="24" viewBox="0 0 16 12" fill="none"><path d="M1.5 6.5L5.5 10.5L14.5 1.5" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div></div>
+    <div style="font-size:28px;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;text-align:center;margin-top:22px">Saved.<br>That's the whole ritual.</div>
+    <div style="border-radius:18px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,0.05);padding:16px;margin-top:22px">
+      <div style="font-size:11.5px;font-weight:590;color:rgba(60,60,67,0.4)">Today 2:47 PM · Instagram</div>
+      <div style="font-size:15px;line-height:1.5;color:#1d1d1f;margin-top:6px">&ldquo;bored on the couch, wondering what everyone's up to&rdquo;</div>
+    </div>
+    <div style="font-size:14px;line-height:1.5;color:rgba(60,60,67,0.55);text-align:center;margin-top:18px;text-wrap:pretty">In real life this takes about five seconds. Speak it or type it, then the app opens like normal.</div>
+    <div style="flex:1"></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Next</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1e">
+<div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>Step 2 · The count screen. Where Instagram would open, the flow continues instead.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="display:flex;justify-content:center;margin-top:10px"><div style="display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:100px;background:#fdf3d3;box-shadow:inset 0 0 0 2px #d9b13b;transform:rotate(-2deg)"><span style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:#8a6d1c">DEMO</span></div></div>
+    <div style="font-size:29px;line-height:1.25;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;margin-top:34px;text-wrap:balance">You'd have reached for Instagram 4 times today.</div>
+    <div style="display:flex;gap:8px;margin-top:22px">
+      <div style="flex:1;border-radius:16px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);padding:12px 0;text-align:center"><div style="font-size:13px;font-weight:700;color:#1d1d1f">8:14 AM</div><div style="font-size:11px;color:rgba(60,60,67,0.45);margin-top:2px">waking up</div></div>
+      <div style="flex:1;border-radius:16px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);padding:12px 0;text-align:center"><div style="font-size:13px;font-weight:700;color:#1d1d1f">12:36 PM</div><div style="font-size:11px;color:rgba(60,60,67,0.45);margin-top:2px">lunch</div></div>
+      <div style="flex:1;border-radius:16px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.05);padding:12px 0;text-align:center"><div style="font-size:13px;font-weight:700;color:#1d1d1f">2:47 PM</div><div style="font-size:11px;color:rgba(60,60,67,0.45);margin-top:2px">just now</div></div>
+      <div style="flex:1;border-radius:16px;background:rgba(255,255,255,0.5);padding:12px 0;text-align:center"><div style="font-size:13px;font-weight:700;color:rgba(60,60,67,0.35)">?</div><div style="font-size:11px;color:rgba(60,60,67,0.35);margin-top:2px">tonight</div></div>
+    </div>
+    <div style="font-size:14px;line-height:1.5;color:rgba(60,60,67,0.55);margin-top:18px;text-wrap:pretty">Each mirror moment adds up to your weekly report. No blocking, no limits — just a count you actually see.</div>
+    <div style="flex:1"></div>
+    <div style="height:52px;border-radius:100px;box-shadow:inset 0 0 0 1.5px rgba(60,60,67,0.25);color:rgba(60,60,67,0.5);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:590">Open Instagram <span style="font-size:12px;margin-left:8px">(this is where it would)</span></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-top:10px;margin-bottom:8px">Continue setup instead</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1f">
+<div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Step 3 · Week 1 survey, tailored to Instagram — emotions, looking, comparison.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#b3922f">STEP 3 OF 5 · BASELINE</div>
+    <div style="font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;margin-top:8px;text-wrap:pretty">Before the mirror goes up</div>
+    <div style="font-size:15px;line-height:1.5;color:rgba(60,60,67,0.55);margin-top:10px;text-wrap:pretty">Three questions about you and Instagram. No right answers — your report will read the week against this.</div>
+    <div style="border-radius:22px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,0.05);padding:18px 18px 16px;margin-top:24px">
+      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:12px;font-weight:700;color:#b3922f">1</span><span style="font-size:16px;font-weight:590;line-height:1.4;color:#1d1d1f;text-wrap:pretty">When you close Instagram, how do you usually feel?</span></div>
+      <div style="font-size:16px;line-height:1.5;color:#1d1d1f;margin-top:12px">honestly a little worse than when I opened it, most of the time<span style="display:inline-block;width:2px;height:17px;background:#1d1d1f;vertical-align:-3px;margin-left:2px"></span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+        <span style="font-size:13px;color:rgba(60,60,67,0.4)">Speak or type</span>
+        <div style="width:38px;height:38px;border-radius:50%;background:#e8e1d3;display:flex;align-items:center;justify-content:center"><svg width="15" height="17" viewBox="0 0 20 22" fill="none"><rect x="6.75" y="1" width="6.5" height="11" rx="3.25" stroke="#1d1d1f" stroke-width="1.8"></rect><path d="M3.5 10a6.5 6.5 0 0 0 13 0" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path><path d="M10 16.5V20" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path></svg></div>
+      </div>
+    </div>
+    <div style="border-radius:22px;background:rgba(255,255,255,0.55);padding:16px 18px;margin-top:12px;display:flex;gap:8px;align-items:baseline"><span style="font-size:12px;font-weight:700;color:rgba(60,60,67,0.35)">2</span><span style="font-size:15px;font-weight:590;color:rgba(60,60,67,0.45);text-wrap:pretty">What do you go there hoping to find — people, escape, inspiration, something else?</span></div>
+    <div style="border-radius:22px;background:rgba(255,255,255,0.55);padding:16px 18px;margin-top:10px;display:flex;gap:8px;align-items:baseline"><span style="font-size:12px;font-weight:700;color:rgba(60,60,67,0.35)">3</span><span style="font-size:15px;font-weight:590;color:rgba(60,60,67,0.45);text-wrap:pretty">If this week changed one thing about you and Instagram, what would you want it to be?</span></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;justify-content:center;gap:6px;margin-bottom:14px"><div style="width:7px;height:7px;border-radius:50%;background:#1d1d1f"></div><div style="width:7px;height:7px;border-radius:50%;background:rgba(60,60,67,0.18)"></div><div style="width:7px;height:7px;border-radius:50%;background:rgba(60,60,67,0.18)"></div></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Continue</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1g">
+<div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>Step 3 variant · same screen when the chosen app is Claude — questions turn toward AI and thinking.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#b3922f">STEP 3 OF 5 · BASELINE</div>
+    <div style="font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;margin-top:8px;text-wrap:pretty">Before the mirror goes up</div>
+    <div style="font-size:15px;line-height:1.5;color:rgba(60,60,67,0.55);margin-top:10px;text-wrap:pretty">Three questions about you and Claude. No right answers — your report will read the week against this.</div>
+    <div style="border-radius:22px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,0.05);padding:18px 18px 16px;margin-top:24px">
+      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:12px;font-weight:700;color:#b3922f">1</span><span style="font-size:16px;font-weight:590;line-height:1.4;color:#1d1d1f;text-wrap:pretty">What do you actually reach for Claude for — work, thinking, company, curiosity?</span></div>
+      <div style="font-size:16px;line-height:1.5;color:#1d1d1f;margin-top:12px">it started as work. now I run half my decisions through it<span style="display:inline-block;width:2px;height:17px;background:#1d1d1f;vertical-align:-3px;margin-left:2px"></span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+        <span style="font-size:13px;color:rgba(60,60,67,0.4)">Speak or type</span>
+        <div style="width:38px;height:38px;border-radius:50%;background:#e8e1d3;display:flex;align-items:center;justify-content:center"><svg width="15" height="17" viewBox="0 0 20 22" fill="none"><rect x="6.75" y="1" width="6.5" height="11" rx="3.25" stroke="#1d1d1f" stroke-width="1.8"></rect><path d="M3.5 10a6.5 6.5 0 0 0 13 0" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path><path d="M10 16.5V20" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"></path></svg></div>
+      </div>
+    </div>
+    <div style="border-radius:22px;background:rgba(255,255,255,0.55);padding:16px 18px;margin-top:12px;display:flex;gap:8px;align-items:baseline"><span style="font-size:12px;font-weight:700;color:rgba(60,60,67,0.35)">2</span><span style="font-size:15px;font-weight:590;color:rgba(60,60,67,0.45);text-wrap:pretty">Do you like how much you use it? Is there anything you've stopped doing in your own head?</span></div>
+    <div style="border-radius:22px;background:rgba(255,255,255,0.55);padding:16px 18px;margin-top:10px;display:flex;gap:8px;align-items:baseline"><span style="font-size:12px;font-weight:700;color:rgba(60,60,67,0.35)">3</span><span style="font-size:15px;font-weight:590;color:rgba(60,60,67,0.45);text-wrap:pretty">What do you hope a week of mirroring shows you?</span></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;justify-content:center;gap:6px;margin-bottom:14px"><div style="width:7px;height:7px;border-radius:50%;background:#1d1d1f"></div><div style="width:7px;height:7px;border-radius:50%;background:rgba(60,60,67,0.18)"></div><div style="width:7px;height:7px;border-radius:50%;background:rgba(60,60,67,0.18)"></div></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590;margin-bottom:8px">Continue</div>
+  </div>
+</x-import>
+</div>
+
+<div class="dv-opt" id="1h">
+<div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>Step 4 · Purchase. One week, one report, nothing recurring — with a peek at the report itself.</div>
+<x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px">
+  <div style="height:100%;display:flex;flex-direction:column;background:#faf9f5;padding:76px 28px 16px;box-sizing:border-box">
+    <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#b3922f">STEP 4 OF 5</div>
+    <div style="font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-0.5px;color:#1d1d1f;margin-top:8px">Start your Week 1 study</div>
+    <div style="font-size:15px;line-height:1.5;color:rgba(60,60,67,0.55);margin-top:8px;text-wrap:pretty">Seven days of mirroring Instagram, ending in a report that's yours to keep.</div>
+    <div style="display:flex;gap:12px;margin-top:22px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:9px">
+        <div style="display:flex;gap:9px;align-items:baseline"><span style="font-size:12px;color:#b3922f;font-weight:700">✓</span><span style="font-size:14px;line-height:1.4;color:#1d1d1f">Every reach counted, every reason kept</span></div>
+        <div style="display:flex;gap:9px;align-items:baseline"><span style="font-size:12px;color:#b3922f;font-weight:700">✓</span><span style="font-size:14px;line-height:1.4;color:#1d1d1f">Your reasons clustered into threads by AI</span></div>
+        <div style="display:flex;gap:9px;align-items:baseline"><span style="font-size:12px;color:#b3922f;font-weight:700">✓</span><span style="font-size:14px;line-height:1.4;color:#1d1d1f">Closing questions only your week could raise</span></div>
+        <div style="display:flex;gap:9px;align-items:baseline"><span style="font-size:12px;color:#b3922f;font-weight:700">✓</span><span style="font-size:14px;line-height:1.4;color:#1d1d1f">A shareable report — patterns, words, reflection</span></div>
+      </div>
+      <div style="width:118px;flex:none;position:relative">
+        <div style="border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.08);padding:10px;transform:rotate(2deg)">
+          <div style="font-size:6px;font-weight:700;letter-spacing:0.8px;color:#b3922f">STUDY REPORT</div>
+          <div style="font-size:11px;font-weight:800;color:#1d1d1f;margin-top:2px">Week 1: Instagram</div>
+          <div style="display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:6px"><div style="flex:1;height:18px;border-radius:2px;background:#1d1d1f"></div><div style="flex:1;height:22px;border-radius:2px;background:#1d1d1f"></div><div style="flex:1;height:8px;border-radius:2px;background:#d9b13b"></div><div style="flex:1;height:24px;border-radius:2px;background:#1d1d1f"></div><div style="flex:1;height:19px;border-radius:2px;background:#1d1d1f"></div><div style="flex:1;height:21px;border-radius:2px;background:#1d1d1f"></div><div style="flex:1;height:23px;border-radius:2px;background:#1d1d1f"></div></div>
+          <div style="height:5px;border-radius:3px;background:#e6def2;margin-top:6px;width:90%"></div>
+          <div style="height:5px;border-radius:3px;background:#f2d7d2;margin-top:3px;width:70%"></div>
+          <div style="height:5px;border-radius:3px;background:#dbe6f3;margin-top:3px;width:52%"></div>
+          <div style="border-radius:8px;background:#1d1d1f;padding:7px 6px;margin-top:7px;text-align:center"><div style="font-size:5px;letter-spacing:0.6px;color:rgba(250,249,245,0.5)">YOUR REFLECTION</div><div style="font-size:8px;font-weight:800;color:#faf9f5;margin-top:2px">The Midnight Correspondent</div></div>
+        </div>
+        <div style="position:absolute;right:-6px;top:-10px;padding:4px 9px;border-radius:100px;background:#fdf3d3;box-shadow:inset 0 0 0 1.5px #d9b13b;transform:rotate(6deg);font-size:9px;font-weight:800;letter-spacing:0.8px;color:#8a6d1c">SAMPLE</div>
+      </div>
+    </div>
+    <div style="border-radius:22px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,0.05);padding:18px;margin-top:22px;display:flex;align-items:center;justify-content:space-between">
+      <div><div style="font-size:16px;font-weight:700;color:#1d1d1f">Week 1 study</div><div style="font-size:13px;color:rgba(60,60,67,0.5);margin-top:3px">One week · one app · one report</div></div>
+      <div style="text-align:right"><div style="font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#1d1d1f">{{ price }}</div><div style="font-size:11.5px;color:rgba(60,60,67,0.45)">one time</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:9px;padding:13px 18px;border-radius:18px;background:rgba(255,255,255,0.55);margin-top:10px"><div style="width:6px;height:6px;border-radius:50%;background:#d9b13b;flex:none"></div><span style="font-size:13px;line-height:1.4;color:rgba(60,60,67,0.6)">Liked it? Future studies are {{ repeatPrice }}. Nothing auto-renews.</span></div>
+    <div style="flex:1"></div>
+    <div style="height:52px;border-radius:100px;background:#1d1d1f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:590">Start Week 1 · {{ price }}</div>
+    <div style="font-size:13px;font-weight:590;color:rgba(60,60,67,0.45);text-align:center;margin-top:12px;margin-bottom:8px">Not yet — keep exploring</div>
+  </div>
+</x-import>
+</div>
+
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;price&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;$14.99&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Pricing&quot;}, &quot;repeatPrice&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;$9.99&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Pricing&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      price: this.props.price ?? '$14.99',
+      repeatPrice: this.props.repeatPrice ?? '$9.99',
+    };
+  }
+}
+</script>
+</body>
+</html>

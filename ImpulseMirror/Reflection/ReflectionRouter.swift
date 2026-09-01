@@ -15,7 +15,7 @@ final class ReflectionRouter {
 
     var pending: PendingReflection?
 
-    /// A reflection OWNS the screen (0078, Ananta): whatever else is
+    /// A reflection OWNS the screen (0087, Ananta): whatever else is
     /// presented — a settings sheet, a pause drawer, the wrapped review, a
     /// stale export share — is dismissed first, so the cover always lands on
     /// home. Router-owned covers are dismissed through their routers (their
@@ -23,12 +23,15 @@ final class ReflectionRouter {
     /// the delegate that syncs SwiftUI state, which is interactive-only);
     /// anonymous view-local sheets get the UIKit sweep as a fallback, with
     /// the presentation deferred into the dismissal's completion so the
-    /// cover never races an in-flight dismissal. Our own cover is NOT
+    /// cover never races an in-flight dismissal. Setting `pending` itself
+    /// stays an ordinary, ANIMATED presentation (0084): an un-animated
+    /// presentation from a view not yet in the window hierarchy is refused
+    /// where an animated one is queued and survives — the arrival flash is
+    /// `shieldsArrival`'s job, never `animated: false`. Our own cover is NOT
     /// dismissed: when `pending` is already set, assigning the new item
     /// swaps the cover's content in place, and the outgoing reflection
     /// saves its unsaved words on the way out (`QuickReflectionView`'s
     /// onDisappear net).
-    @MainActor
     private func present(_ next: PendingReflection) {
         #if canImport(UIKit)
         guard pending == nil else {
@@ -51,8 +54,8 @@ final class ReflectionRouter {
         pending = next
     }
 
-    /// Per-app: the action knew its app.    /// Per-app: the action knew its app. Which face the screen wears — the
-    /// intercept or the session question (0078) — is derived from `surface`,
+    /// Per-app: the action knew its app. Which face the screen wears — the
+    /// intercept or the session question (0087) — is derived from `surface`,
     /// never passed separately: see `PendingReflection.mode`.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue) {
@@ -74,10 +77,23 @@ final class ReflectionRouter {
                                   startedAt: startedAt, surface: surface))
     }
 
+    /// Whether the root should hold plain paper over its content while this
+    /// reflection presents (0087, Ananta): an arrival caused from OUTSIDE the
+    /// app — the intent's escalation, a deep link, the Safari hand-off — used
+    /// to slide up over live UI, flashing whatever stood beneath (during a
+    /// connect test, the very report the reach had just created). The shield
+    /// appears with the state change, instantly, so the slide reveals quiet
+    /// surface instead. A reflection the user starts by hand keeps its view
+    /// of the screen that launched it: that slide answers a tap.
+    var shieldsArrival: Bool {
+        guard let pending else { return false }
+        return pending.surface != Surface.manual.rawValue
+    }
+
     func clear() { pending = nil }
 }
 
-/// Which face the reflection screen wears (0078). Not persisted anywhere —
+/// Which face the reflection screen wears (0087). Not persisted anywhere —
 /// provenance is the `surface` string on the Reach; this only shapes the UI.
 enum ReflectionMode: String, Equatable {
     /// The intercept: "Why are you reaching for X?", asked before the app.
@@ -100,7 +116,7 @@ struct PendingReflection: Identifiable, Equatable {
     let startedAt: Date
     let surface: String
 
-    /// DERIVED from `surface`, never stored (0078 review): the two were one
+    /// DERIVED from `surface`, never stored (0087 review): the two were one
     /// fact expressed twice, and the incoherent combination — a `closeIntent`
     /// reflection wearing the intercept's "Skip & Open" face — was the easy
     /// mistake. Now it is unrepresentable.

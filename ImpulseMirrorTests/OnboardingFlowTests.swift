@@ -411,6 +411,62 @@ final class OnboardingFlowTests: XCTestCase {
                              "the ripple should be absent for a real stretch of the cycle")
     }
 
+    /// The connect story (0078, whimsy pass) plays in order: the first wave
+    /// travels left to right, the mirror takes its moment, and only then
+    /// does the second wave carry on — because a pulse with no direction is
+    /// the twinkle 0072 cut, and a moment with no cause would be too.
+    func testTheConnectStoryPlaysInOrder() {
+        let period = OnboardingMotion.connectCycle
+        let peaks = (0..<6).map { index -> Double in
+            var bestT = 0.0, best = -1.0
+            for step in 0...2400 {
+                let t = Double(step) / 2400 * period
+                let v = OnboardingMotion.connectDot(t, index: index, of: 6)
+                if v > best { best = v; bestT = t }
+            }
+            XCTAssertEqual(best, 1, accuracy: 0.01,
+                           "dot \(index) never reaches full strength")
+            return bestT
+        }
+        for (a, b) in zip(peaks, peaks.dropFirst()) {
+            XCTAssertGreaterThan(b, a, "the wave should move right, dot by dot")
+        }
+        XCTAssertLessThan(peaks[5] - peaks[0], period)
+
+        // The mirror's sheen sits BETWEEN the waves: light starts crossing
+        // after the first wave's last dot and finishes before the second
+        // wave's first, or the pause the choreography is about never reads.
+        let crossing = (0...2400).map { Double($0) / 2400 * period }
+            .filter { OnboardingMotion.connectSheen($0) != nil }
+        XCTAssertFalse(crossing.isEmpty, "the sheen never arrives")
+        XCTAssertGreaterThan(crossing.first ?? 0, peaks[2],
+                             "the sheen jumps the first wave")
+        XCTAssertLessThan(crossing.last ?? .infinity, peaks[3],
+                          "the sheen lags into the second wave")
+    }
+
+    /// Still, the connect diagram is plain — the mockup's own static frame —
+    /// and mid-cycle there is a real stretch with nothing moving at all.
+    func testTheConnectStoryRestsPlainAndFallsSilent() {
+        for index in 0..<6 {
+            XCTAssertEqual(OnboardingMotion.connectDot(nil, index: index, of: 6), 0,
+                           "a still dot carries no pulse")
+        }
+        XCTAssertNil(OnboardingMotion.connectSheen(nil),
+                     "glass at rest does not shine")
+
+        let period = OnboardingMotion.connectCycle
+        let allQuiet = (0...840).map { Double($0) / 840 * period }
+            .filter { t in
+                (0..<6).allSatisfy {
+                    OnboardingMotion.connectDot(t, index: $0, of: 6) == 0
+                } && OnboardingMotion.connectSheen(t) == nil
+            }
+        XCTAssertGreaterThan(Double(allQuiet.count) / 841, 0.05,
+                             "each cycle should end in real silence, not "
+                             + "crossfade into the next")
+    }
+
     /// It starts at the disc's own edge, at full strength, so there is a crisp
     /// line to see before it expands.
     func testTheRippleStartsCrispOnTheEdge() {

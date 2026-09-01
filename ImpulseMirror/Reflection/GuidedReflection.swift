@@ -12,7 +12,7 @@ import Foundation
 /// It is **not** a dialogue engine. 0024 designed a branching per-app tree
 /// with a DSL, a director, and a keyword router, and every line of it was
 /// deleted in the 0045 purge. There are two scripts here — `standard` for the
-/// intercept, `afterClosing` (0078) for the session question — and choosing
+/// intercept, `afterClosing` (0087) for the session question — and choosing
 /// between them is the caller's one-line decision (`QuickReflectionView`
 /// picks by its `mode`). Still values, still no engine.
 
@@ -96,7 +96,7 @@ enum GuidedScript {
         ]),
     ]
 
-    /// The session script (0078) — the second value 0071's header predicted.
+    /// The session script (0087) — the second value 0071's header predicted.
     /// Asked *after* the app closed, from the close notification's tap-through,
     /// so the tense split above collapses: the session is over, and both the
     /// questions and the clauses are past tense. Same copy rules, same lints,

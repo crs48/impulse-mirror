@@ -5,7 +5,6 @@ const reflective = [
   { title: "Your reaches, day by day", body: "A two-week view of how often you reached, and the hours of the day it happens most. Your real rhythm, not a guess." },
   { title: "Your own words, played back", body: "The reasons you gave, in your words, right under the numbers. “I usually reach for Instagram because...” and you finish that sentence." },
   { title: "Voice & text reflections", body: "Speak or write in the moment. Transcribed on-device, audio deleted after, never uploaded." },
-  { title: "Your week, mirrored", badge: "Coming soon", body: "A private weekly review: an essay about your week, your top app, your peak hour, and an archetype, written by AI straight from your device, never through our servers." },
 ];
 ---
 
@@ -25,10 +24,7 @@ const reflective = [
     <div class="mt-9 flex flex-col gap-[26px]">
       {reflective.map((f) => (
         <div>
-          <div class="flex items-center gap-2.5">
-            <div class="text-[16.5px]" style="font-weight:590">{f.title}</div>
-            {f.badge && <span class="badge-soon">{f.badge}</span>}
-          </div>
+          <div class="text-[16.5px]" style="font-weight:590">{f.title}</div>
           <p class="mt-1 text-[14.5px] leading-[1.55]" style="color:var(--text-mute);text-wrap:pretty">{f.body}</p>
         </div>
       ))}

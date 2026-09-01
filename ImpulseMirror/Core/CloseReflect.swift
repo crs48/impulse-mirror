@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The close-side brains of Reflect After Closing (0078), gathered in one
+/// The close-side brains of Reflect After Closing (0087), gathered in one
 /// file: the prototype's mode latch, the close-side cooldown, and the pure
 /// guard that decides whether a close fire earns the session question.
 ///
@@ -14,7 +14,7 @@ import Observation
 
 // MARK: - The mode latch
 
-/// The close-question toggle (0078, coexist design): the intercept always
+/// The close-question toggle (0087, coexist design): the intercept always
 /// behaves exactly as shipped, and this independently turns the after-close
 /// question on. Deliberately UNAFFECTED by pause while the prototype runs
 /// (Ananta, device test): pause silences the intercept; the close question
@@ -67,7 +67,7 @@ final class ReflectionTiming {
 
 // MARK: - Prototype diagnostics
 
-/// Device-test observability (0078): the close automation fires in a
+/// Device-test observability (0087): the close automation fires in a
 /// background intent with quiet delivery on the far end, so without this
 /// there is no way to see whether it is wired at all — the open side's
 /// "✓ working" has no close-side sibling. The intent records every fire and
@@ -75,7 +75,7 @@ final class ReflectionTiming {
 /// DEBUG plumbing for the prototype, deliberately not `AutomationVerification`
 /// (that latch feeds the shipping setup UI; this feeds a developer row).
 enum CloseReflectDiagnostics {
-    // TWO slots (0078 review): fire outcomes and tap lifecycle come from two
+    // TWO slots (0087 review): fire outcomes and tap lifecycle come from two
     // different subsystems, and one slot let a "tap presented" overwrite the
     // last automation-fire verdict — the developer row then misreported the
     // very question it exists to answer.
@@ -122,7 +122,7 @@ enum CloseReflectDiagnostics {
 
 // MARK: - The close-side cooldown
 
-/// The close side's own re-ask window (0078). Its OWN `StampWindow` namespace:
+/// The close side's own re-ask window (0087). Its OWN `StampWindow` namespace:
 /// `"reflectCooldown"` belongs to the open side and means something else
 /// (0044's resolution window), and crossing the two would let a close swallow
 /// an open's echo handling or vice versa.
@@ -151,7 +151,7 @@ enum CloseRetriggerGuard {
 
 // MARK: - The guard
 
-/// Decides whether a close fire earns the session question (0078).
+/// Decides whether a close fire earns the session question (0087).
 ///
 /// Pure: every input is handed in, nothing is read from globals, so the
 /// false-fire cases — our own intercept backgrounding the target, the stale
@@ -169,7 +169,7 @@ enum CloseReflectGuard {
     /// is indistinguishable from a short real session, so it can post
     /// mid-session. The production 45s value closes that window entirely.
     static let minSession: TimeInterval = 5
-    /// A sanity bound, not a freshness promise (0078 review). `elapsed` is
+    /// A sanity bound, not a freshness promise (0087 review). `elapsed` is
     /// measured from the session's START — the only timestamp the device has —
     /// so it cannot distinguish a six-hour session closed just now from a
     /// ten-minute one swiped out of the switcher six hours later. A tight cap

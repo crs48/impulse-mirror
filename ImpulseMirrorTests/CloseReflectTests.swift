@@ -3,7 +3,7 @@ import SwiftData
 import UserNotifications
 @testable import ImpulseMirror
 
-/// The close side of Reflect After Closing (0078): the pure guard, the
+/// The close side of Reflect After Closing (0087): the pure guard, the
 /// notification's quick answers, the background response handling, and the
 /// two promises the spec makes to the rest of the product — close rows never
 /// count, and the export tells opens from closes.
@@ -25,7 +25,7 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertEqual(verdict, .skip(.tooShort))
     }
 
-    /// The intercept's phantom close, named directly (0078 review): our own
+    /// The intercept's phantom close, named directly (0087 review): our own
     /// UI being frontmost at fire time IS the phantom, however late Shortcuts
     /// delivers it — `tooShort` alone cannot cover that at a 5s threshold.
     func testAFireWhileOurScreenIsUpIsSkipped() {
@@ -130,7 +130,7 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertLessThan(CloseRetriggerGuard.window, CloseReflectGuard.minSession)
     }
 
-    /// The anchor predicate mirrors the counting boundary (0078 review): a
+    /// The anchor predicate mirrors the counting boundary (0087 review): a
     /// `manual` journal entry written from the mirror minutes ago must not
     /// anchor (or un-stale) a question about a session that ended hours
     /// earlier — the counted open reach is the anchor.
@@ -291,7 +291,7 @@ final class CloseReflectTests: XCTestCase {
                        "a session note must change nothing in the weekly digest")
     }
 
-    /// The export's analysis axis (0078): `event` on every row, closes read
+    /// The export's analysis axis (0087): `event` on every row, closes read
     /// "close", journaling reads "journal", and the payload is schema 6.
     @MainActor
     func testTheExportTellsOpensFromCloses() throws {

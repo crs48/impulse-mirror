@@ -55,7 +55,7 @@ struct StampWindow {
     func forget(_ id: UUID) { store.removeObject(forKey: key(id)) }
 
     /// When this app's window (or, with nil, the shared any-window) was last
-    /// stamped — the raw timestamp, not the in/out verdict (0078). The close
+    /// stamped — the raw timestamp, not the in/out verdict (0087). The close
     /// side reads the open side's per-app stamp as its session anchor: it is
     /// a record of the last moment the user was handed into the app, which is
     /// exactly what "how long was the session" must measure from.

@@ -15,7 +15,7 @@ final class GuidedReflectionTests: XCTestCase {
 
     private let app = "Twitter"
 
-    /// Both scripts (0078 added the session one). Every copy-rule test below
+    /// Both scripts (0087 added the session one). Every copy-rule test below
     /// walks this list, so a third script joins the lints by joining it.
     private let scripts: [(name: String, script: [GuidedQuestion])] = [
         ("standard", GuidedScript.standard),
@@ -68,7 +68,7 @@ final class GuidedReflectionTests: XCTestCase {
         }
     }
 
-    /// The session script's golden (0078) — the flattened sentence the spec
+    /// The session script's golden (0087) — the flattened sentence the spec
     /// promises, pinned the way the intercept script's is above.
     func testTheSessionScriptFlattensIntoOneSentence() {
         var answers = GuidedAnswers(script: GuidedScript.afterClosing)

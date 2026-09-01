@@ -1,7 +1,7 @@
 #if os(iOS)
 import UIKit
 
-/// Presents UI only once the app is genuinely active (0078). A notification
+/// Presents UI only once the app is genuinely active (0087). A notification
 /// tap delivers its response while the app is still activating, and a
 /// `fullScreenCover` presented in that window wedges: the dimming layer
 /// lands, the content never mounts, the screen freezes. Activation EVENTS
@@ -10,7 +10,7 @@ import UIKit
 /// presenting. One owner for the whole dance; the close question's tap and
 /// the review's tap both route through it.
 ///
-/// Bounds are WALL-CLOCK deadlines, not attempt counts (0078 review): a
+/// Bounds are WALL-CLOCK deadlines, not attempt counts (0087 review): a
 /// suspended `asyncAfter` timer fires whenever the process next runs, which
 /// can be hours after the tap — an attempt counter would happily present a
 /// stale screen then. Past `waitBudget` without ever seeing `.active`, or

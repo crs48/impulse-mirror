@@ -6,7 +6,7 @@ import SwiftData
 import UIKit
 #endif
 
-/// The close-side entry point (0078). A user wires this action into a
+/// The close-side entry point (0087). A user wires this action into a
 /// Shortcuts "Is Closed" automation beside the open automation; when they
 /// leave the target app, the automation runs this intent, which guards and —
 /// when the close earns it — posts the quiet session question. Prototype:
@@ -58,7 +58,7 @@ struct ReflectAfterClosingIntent: AppIntent {
         // fire" was unanswerable on device without this.
         //
         // Before-mode is the default state, so it must also be the cheap one
-        // (0078 review): one UserDefaults bool, decided before any actor hop
+        // (0087 review): one UserDefaults bool, decided before any actor hop
         // or store fetch. The same input still reaches `decide` in `gather`
         // so the pure guard's contract stays whole for the tests.
         guard ReflectionTiming.afterClosingEnabled else {
@@ -66,7 +66,7 @@ struct ReflectAfterClosingIntent: AppIntent {
             return .result()
         }
         #if os(iOS)
-        // Lazy expiry (0078): any close fire, for any app, sweeps questions
+        // Lazy expiry (0087): any close fire, for any app, sweeps questions
         // that went unanswered past their TTL.
         CloseReflectNotice.expireStaleQuestions()
         #endif
@@ -90,7 +90,7 @@ struct ReflectAfterClosingIntent: AppIntent {
             return .result()
         }
 
-        // Stamp NOW, not after the settle (0078 review): the debounce exists
+        // Stamp NOW, not after the settle (0087 review): the debounce exists
         // for the trigger double-firing one close seconds apart, and a stamp
         // that lands after a 4s sleep with a 3s window can never catch one.
         // A stamp burned on a fire that then fails to post costs 3 quiet

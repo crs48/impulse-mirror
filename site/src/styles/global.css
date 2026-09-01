@@ -73,17 +73,6 @@ body { font-family: var(--font-sans); letter-spacing: -0.01em; }
   background: var(--color-chip);
   flex: none;
 }
-.badge-soon {
-  font-size: 11px;
-  font-weight: 590;
-  letter-spacing: 0.02em;
-  color: var(--text-mute);
-  padding: 3px 9px;
-  border-radius: 100px;
-  border: 1px solid rgba(60, 60, 67, 0.25);
-  white-space: nowrap;
-}
-
 /* prose for legal pages */
 .prose { max-width: 42rem; }
 .prose h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 1rem; }

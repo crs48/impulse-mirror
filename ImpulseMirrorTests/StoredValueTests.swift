@@ -42,7 +42,7 @@ final class StoredValueTests: XCTestCase {
         XCTAssertFalse(counted.contains("manual"),
                        "a reflection started from the mirror is journaling, never a reach")
         XCTAssertFalse(counted.contains("closeIntent"),
-                       "a session note answered after closing is not a reach (0078)")
+                       "a session note answered after closing is not a reach (0087)")
         XCTAssertEqual(counted.count, surfaces.count - 2,
                        "every other surface counts, including the demo ones")
     }
@@ -107,7 +107,7 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(ProBeta.infoPlistKey, "ProBetaCodeHash")
     }
 
-    /// The mode button's latch (0078). Rename the key and every prototype
+    /// The mode button's latch (0087). Rename the key and every prototype
     /// device silently reverts to before-mode.
     func testReflectionTimingKeyIsExactlyThis() {
         XCTAssertEqual(ReflectionTiming.storageKey, "reflectAfterClosing.enabled")

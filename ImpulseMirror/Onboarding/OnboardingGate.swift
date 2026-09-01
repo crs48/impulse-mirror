@@ -94,6 +94,24 @@ enum OnboardingGate {
         return !progress.completed && progress.step != .carousel
     }
 
+    /// Completion by deed (0078 review): "Open Shortcuts" no longer finishes
+    /// the flow — the guide has to survive the round trip — so a user who
+    /// built the automation out in Shortcuts and never came back to tap
+    /// "Done" would re-enter the setup step on every launch, forever, over a
+    /// working mirror. A recorded firing for the setup target IS the
+    /// completion; stamp it at launch, before `shouldPresent` reads.
+    ///
+    /// A separate writer, like `rewindIfForced` below and for the same
+    /// reason: `shouldPresent` is a query, and a query that quietly mutates
+    /// the thing it reports on is a trap.
+    static func completeIfSetupFinished() {
+        let progress = OnboardingProgress.shared
+        guard !progress.completed, progress.step == .setup,
+              let id = progress.setupTargetId,
+              AutomationVerification.hasFired(targetId: id) else { return }
+        progress.completed = true
+    }
+
     /// Rewind, if a debug override is what is presenting onboarding.
     ///
     /// Called by the app root at launch, and separate from `shouldPresent`

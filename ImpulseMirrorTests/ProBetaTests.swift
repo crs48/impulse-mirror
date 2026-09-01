@@ -75,6 +75,25 @@ final class ProBetaTests: XCTestCase {
         XCTAssertFalse(beta.isUnlocked)
     }
 
+    // MARK: - Offered (0086)
+
+    /// The blank-hash contract, both halves: a blank or missing
+    /// `ProBetaCodeHash` means no code opens the build (above) AND the beta is
+    /// not offered — no code-entry row renders. Driven through the injectable
+    /// parse so no test reads the host's Info.plist (whose hash depends on the
+    /// build's xcconfig).
+    func testABlankOrMissingHashMeansTheBetaIsNotOffered() {
+        XCTAssertNil(ProBeta.shippedHash(in: nil))
+        XCTAssertNil(ProBeta.shippedHash(in: [:]))
+        XCTAssertNil(ProBeta.shippedHash(in: [ProBeta.infoPlistKey: ""]),
+                     "blank is the committed free-launch default (0086)")
+    }
+
+    func testAPresentHashMeansTheBetaIsOffered() {
+        XCTAssertEqual(ProBeta.shippedHash(in: [ProBeta.infoPlistKey: Self.sesameHash]),
+                       Self.sesameHash)
+    }
+
     // MARK: - Backoff
 
     func testFiveMissesBuyAMinuteOfRefusal() {

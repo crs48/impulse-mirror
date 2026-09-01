@@ -70,11 +70,14 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
 
     func perform() async throws -> some IntentResult {
         // No app configured on the per-app action → incomplete setup (0031): foreground
-        // the screen that says so (any-window guarded so a re-fire doesn't loop). While
-        // paused, present nothing at all — a paused fire is silent, and with no target
-        // there is no Reach to log (the no-target path never logged one).
+        // the screen that says so (any-window guarded so a re-fire doesn't loop).
+        //
+        // Deliberately NOT behind the pause (0078, Ananta): pause silences
+        // reflection asks, and this is not one — it is the only signal that
+        // the setup is broken. A paused nil-app fire used to do nothing at
+        // all: no reach, no record, no screen, so a paused user could never
+        // learn why their mirror stayed silent after the pause ended.
         guard let target else {
-            if InterceptionPause.isPaused() { return .result() }
             guard RetriggerGuard.shouldReflectAny() else { return .result() }
             try await escalateToForeground()
             RetriggerGuard.stampAny()

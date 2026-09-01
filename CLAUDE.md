@@ -43,7 +43,7 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
 is `schemaVersion` 6 — 4 dropped opens, 5 dropped the sensitivity flag, 6
-added the `event` axis: "open" | "close" | "journal", 0078), and
+added the `event` axis: "open" | "close" | "journal", 0087), and
 the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
@@ -62,31 +62,44 @@ reasons. Adding a new `InputMethod` case is **not** a schema change;
 Counting rule (in `MirrorStats.reaches`): every `Reach` counts except the two
 non-reach surfaces in `MirrorStats.uncounted` — `manual` (a reflection started
 deliberately from the mirror is journaling, never a reach) and `closeIntent`
-(0078: a session note answered after the app closed; the session's reach was
+(0087: a session note answered after the app closed; the session's reach was
 already counted at the open). (The old rule "manual counts if it opened" died
 with opens.)
 
-## The Pro beta gate (0075) — payments and the weekly review ship locked
+## The Pro beta gate (0075, hidden for the free launch by 0086)
 
 `ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
-Subscription section (a code-entry row stands in its place in Settings), no
-home invitation, no "Last weekly review" in Diagnostics, and — the part that
-is not cosmetic — **its wake sources never run the review pipeline**, so it
-makes no desk call and records no failed week. Every wake goes through
-`WeeklyReviewWake.run`, which is the ONLY place the sequence
-(provision → generate → receipt → arm) exists; do not add a fourth copy.
+Subscription section, no home invitation, no "Last weekly review" in
+Diagnostics, and — the part that is not cosmetic — **its wake sources never
+run the review pipeline**, so it makes no desk call and records no failed
+week. Every wake goes through `WeeklyReviewWake.run`, which is the ONLY
+place the sequence (provision → generate → receipt → arm) exists; do not add
+a fourth copy.
+
+**0086 — the free launch is not OFFERED the beta.** The committed
+`PRO_BETA_CODE_HASH` is blank, and blank now means two things: no code opens
+the build (as always), and no code-entry row renders (`ProBeta.isOffered`,
+the visibility half). A shipped build therefore has no visible trace of
+payments or the weekly review at all — not even the door. Internal beta
+builds set the hash in `Signing.local.xcconfig` (the local file wins);
+re-offering publicly = restoring the committed line. "Export your
+reflections" is NOT part of the gate any more: 0086 moved it to Settings'
+Privacy section as an always-visible user feature (`ExportReflectionsRow`),
+still behind the flat app lock, and privacy.md offers it again.
 
 Things that will bite if forgotten:
 
 - **The unlock is an access code hashed into Info.plist**
-  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). Since 2026-08-22 the code is
-  committed in PLAIN TEXT in `Signing.xcconfig`, beside its hash — a
-  deliberate decision (private repo, developer convenience, only the hash
-  ships), so do not "fix" it by scrubbing the code. Every build therefore
-  accepts the committed code. A blank hash still means *no code opens the
-  build*, and a stale `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins
-  over the committed one. The salt lives in `ProBeta.salt`; the shasum
-  one-liner is documented in `Signing.xcconfig`.
+  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). The code is committed in
+  PLAIN TEXT in a comment in `Signing.xcconfig`, beside its hash — a
+  deliberate decision from 2026-08-22 (private repo, developer convenience,
+  only the hash ships), so do not "fix" it by scrubbing the code. Since
+  0086 the committed hash VALUE is blank (see above), so a build from a
+  clean clone accepts no code and shows no code-entry row; a
+  `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins over the committed
+  one (which is how internal beta builds are made — and how a forgotten
+  local hash ships the row by accident). The salt lives in `ProBeta.salt`;
+  the shasum one-liner is documented in `Signing.xcconfig`.
 - **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
   or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
   Developer section keys on `isUnlocked` alone — paying does not hand anyone
@@ -147,9 +160,11 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
   toggle on a real device writes a real row.
 
-Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
-Journal section is gone from Settings, and `JournalsListView` takes an optional
-`Target` — a mirror shows only its own entries and is the only door.
+Also 0066: the Journal section is gone from Settings, and `JournalsListView`
+takes an optional `Target` — a mirror shows only its own entries and is the
+only door. (0066 also made the JSON export developer-only with "users get no
+bulk export"; **superseded by 0086** — "Export your reflections" is a plain
+user feature in Settings' Privacy section now, and privacy.md offers it.)
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
 `ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
@@ -270,3 +285,23 @@ Full rationale and design: `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONES
 (0045 has the reach-session concept; its `Open` half is superseded by 0054.
 0044 has the firing-stream concept; its data model section was superseded by
 0045.)
+
+## The v2 study era: built, then reverted (0078–0083, 0085) — do not resurrect it from history
+
+Between 2026-08-26 and 2026-08-28 the repo briefly became a different app:
+paid one-week studies (two consumables replacing the subscription), a fresh
+`Study.store` lineage, a study-only seam rule, a `Packs/` content system,
+and desk routes `/v1/study/provision` + `/v1/study/generate`. All of it was
+**reverted to `120a808f` by exploration 0085** — the code exists only in
+git history (the range `120a808f..764a0a2`, PRs #116–#121). If you grep
+history or old sessions and find `StudyStore`, `StudyPurchase`,
+`StudySchemaV1`, `seamAdmits`, `EntrySurvey`, or pack schemas: that is the
+reverted era, not a feature to restore or a convention to follow. The
+planning record survives on purpose (explorations 0078–0083,
+`docs/design/onboarding-study/`, `docs/design/weekly-report-study/`) and
+each of those docs carries a reverted-status banner. One physical remnant
+is deliberate: `server/drizzle/0007_study_ledger.sql` stays in the journal
+because it was applied to the production desk database (append-only);
+its table is inert. Re-landing v2 someday means reverting the revert
+commit or cherry-picking under new SHAs — the old branches cannot simply
+be re-merged.

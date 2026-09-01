@@ -16,7 +16,7 @@ protocol NotificationScheduling: Sendable {
     /// Returns whether provisional authorization was granted.
     func requestProvisional() async -> Bool
     func post(identifier: String, title: String, body: String, userInfo: [String: String]) async
-    /// 0078 — a categoried post (the close question carries its reply
+    /// 0087 — a categoried post (the close question carries its reply
     /// action). Defaulted below so `ReviewAnnounce`'s call sites and the
     /// existing test doubles stay untouched; a double that asserts on
     /// categories implements this itself.
@@ -35,7 +35,7 @@ extension NotificationScheduling {
     /// The ONE designed permission story (0054's condition for notifications
     /// returning): provisional, asked lazily at the first moment there is
     /// something worth delivering, never a prompt. Both posters — the weekly
-    /// review's announce and the close question (0078) — go through this, so
+    /// review's announce and the close question (0087) — go through this, so
     /// a change to the quiet-authorization rules changes them together.
     func ensureQuietAuthorization() async -> Bool {
         switch await authorizationStatus() {
@@ -170,7 +170,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
     func install() {
         UNUserNotificationCenter.current().delegate = self
         #if DEBUG
-        // 0078 — the close question's reply action. Registered here because
+        // 0087 — the close question's reply action. Registered here because
         // categories, like the delegate, must exist before launch finishes
         // for a response that cold-starts the app to resolve.
         CloseReflectNotice.registerCategory()
@@ -194,7 +194,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
     /// then fails every open and close automation until the app is
     /// force-quit. The classic variants are called on the main thread.
     ///
-    /// Completion timing is per-branch, and the split is load-bearing (0078
+    /// Completion timing is per-branch, and the split is load-bearing (0087
     /// review): the BACKGROUND inline reply wakes the process only until the
     /// completion runs, so its write happens BEFORE the completion or the
     /// system may suspend us mid-save and drop the reflection. A TAP that
@@ -202,7 +202,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
     /// hold the completion (the activation handshake can wait on it), so it
     /// schedules and completes immediately.
     ///
-    /// Foreground delivery (0078): without `willPresent`, a notification
+    /// Foreground delivery (0087): without `willPresent`, a notification
     /// firing while the app's scene counts as foreground is silently
     /// discarded — no banner, not even Notification Center. The close
     /// question opts into presenting anyway (posted from a background intent
@@ -215,7 +215,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
                                     @escaping (UNNotificationPresentationOptions) -> Void) {
         #if DEBUG
         if notification.request.content.categoryIdentifier == CloseReflectNotice.categoryId {
-            // No banner over a live reflection (0078 review): a banner
+            // No banner over a live reflection (0087 review): a banner
             // tapped mid-reflection replaces the screen, and a replacement
             // cannot rescue in-flight speech. List-only keeps the question
             // without offering the tap.
@@ -234,7 +234,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
         #if DEBUG
-        // 0078 — the close question. One delegate per center, so the session
+        // 0087 — the close question. One delegate per center, so the session
         // question's responses arrive here and branch by category.
         if response.notification.request.content.categoryIdentifier
             == CloseReflectNotice.categoryId {
@@ -244,7 +244,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
             // while the system is still holding the process open for us; the
             // body tap's branch inside `handle` only schedules (the
             // presenter fires later), so nothing here blocks activation.
-            // Thread-branched rather than `assumeIsolated` alone (0078
+            // Thread-branched rather than `assumeIsolated` alone (0087
             // review): the classic variants arrive on the main thread
             // empirically, not by documented contract, and a trap here would
             // poison the process every automation intent runs in. Off-main,
@@ -270,7 +270,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         }
         #endif
         // The review tap foregrounds the app, and presenting its cover before
-        // the scene is active wedges the same way the close tap did (0078
+        // the scene is active wedges the same way the close tap did (0087
         // review) — so it gets the same activation gate. On give-up it ROUTES
         // ANYWAY: the wrapped router's presentation is state-driven and can
         // safely wait for the next appearance, and a consumed "Your week is
