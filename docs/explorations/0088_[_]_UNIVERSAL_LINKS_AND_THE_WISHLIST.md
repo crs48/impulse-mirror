@@ -20,8 +20,8 @@ graveyard.
 0061's late addition broke the assumption. Grok ships **no scheme at all** —
 its IPA declares only an associated domain — so it was added as
 `https://grok.com` and opened with `.universalLinksOnly`
-([SchemeRegistry.swift:183](AttentionMirror/Core/SchemeRegistry.swift:183),
-[QuickReflectionView.swift:954](AttentionMirror/Reflection/QuickReflectionView.swift:954)).
+([SchemeRegistry.swift:183](ImpulseMirror/Core/SchemeRegistry.swift:183),
+[QuickReflectionView.swift:1008](ImpulseMirror/Reflection/QuickReflectionView.swift:1008)).
 One app, one exception, treated as a curiosity.
 
 It is not a curiosity. It is a second, **publicly discoverable** address space,
@@ -94,14 +94,14 @@ person does not repeat this pass.
 
 Since 0059 the custom-app form is gone: an app absent from
 `SchemeRegistry.known` cannot be tracked at all
-([SchemeRegistry.swift:9](AttentionMirror/Core/SchemeRegistry.swift:9)). The
+([SchemeRegistry.swift:9](ImpulseMirror/Core/SchemeRegistry.swift:9)). The
 wishlist is therefore not a nice-to-have backlog — it is a list of 76 apps our
 users are told, implicitly, that we do not support.
 
 ### An entry is a promise
 
 Two invariants are enforced by tests in
-[AppSearchTests.swift](AttentionMirrorTests/AppSearchTests.swift):
+[AppSearchTests.swift](ImpulseMirrorTests/AppSearchTests.swift):
 
 - `testNothingShipsWithoutAScheme` — an `Entry` with an empty `scheme` would
   ship an Open button that opens nothing.
@@ -124,7 +124,7 @@ error rather than a no-op.
 ### The launcher already handles https
 
 `launch(_:completion:)` in
-[QuickReflectionView.swift:954](AttentionMirror/Reflection/QuickReflectionView.swift:954)
+[QuickReflectionView.swift:1008](ImpulseMirror/Reflection/QuickReflectionView.swift:1008)
 branches on `url.scheme` and routes https through
 `.universalLinksOnly` on iOS / `requiresUniversalLinks` on macOS. The comment
 there states the contract precisely: without the option a plain open of
@@ -169,7 +169,7 @@ the page is ready for a batch of universal-link entries today. Only the
 ### What a promotion costs, per app
 
 Beyond the `Entry` line, adding an app touches the corpus vocabulary
-([ResearchPayload.swift:13](AttentionMirror/Core/ResearchPayload.swift:13)),
+([ResearchPayload.swift:13](ImpulseMirror/Core/ResearchPayload.swift:13)),
 the server's `APP_CODES` ([server/src/corpus.ts:22](server/src/corpus.ts:22)),
 and the `cells_app_closed` CHECK — Grok needed migration
 `server/drizzle/0005_grok.sql` for exactly this. The corpus is parked at the
@@ -618,7 +618,7 @@ stateDiagram-v2
 The registry change is small, because the launcher already does the work:
 
 ```swift
-// Universal links, promoted from the wishlist (0072). These apps ship no
+// Universal links, promoted from the wishlist (0088). These apps ship no
 // scheme we could find, but they publish an `applinks` claim for their own
 // domain — a public, checkable fact rather than a guess. `launch` routes
 // https through `.universalLinksOnly`, so a missing app fails into the same
@@ -821,7 +821,7 @@ def root_claimed(include, exclude):
 - [ ] `AddScreenRenderTests` still passes with ~240 entries, and its resolved
       symbol count assertion is unchanged.
 - [ ] Snapshot goldens for the add-app picker regenerated on the iOS 26 sim.
-- [ ] Mac build (`AttentionMirrorMac`) compiles — `launch`'s `NSWorkspace`
+- [ ] Mac build (`ImpulseMirrorMac`) compiles — `launch`'s `NSWorkspace`
       branch is the one that is easy to break and CI does not exercise Release.
 - [ ] Re-run `find-universal-links.py` after the batch: every promoted app
       should report Tier A/B against the URL that shipped, and the wishlist
@@ -829,15 +829,15 @@ def root_claimed(include, exclude):
 
 ## References
 
-- `AttentionMirror/Core/SchemeRegistry.swift` — the catalog, the wishlist, and
+- `ImpulseMirror/Core/SchemeRegistry.swift` — the catalog, the wishlist, and
   the Grok universal-link precedent (line 179).
-- `AttentionMirror/Reflection/QuickReflectionView.swift:943` — `launch(_:completion:)`
+- `ImpulseMirror/Reflection/QuickReflectionView.swift:1008` — `launch(_:completion:)`
   and the `.universalLinksOnly` contract on both platforms.
 - `scripts/check-schemes.py` — the device-check page; `WANTED_RE` at line 71,
   the universal-link tap semantics at line 43.
-- `AttentionMirrorTests/AppSearchTests.swift:287` — the wishlist parser that
+- `ImpulseMirrorTests/AppSearchTests.swift:287` — the wishlist parser that
   keeps the comment honest.
-- `AttentionMirror/Core/ResearchPayload.swift:13` and `server/src/corpus.ts:22`
+- `ImpulseMirror/Core/ResearchPayload.swift:13` and `server/src/corpus.ts:22`
   — the two vocabularies a promotion must keep in sync; `server/drizzle/0005_grok.sql`
   is the template migration.
 - `docs/explorations/0061_[x]_RAISING_THE_CATALOG_CEILING.md` — the 33 → 190
