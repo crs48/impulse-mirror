@@ -144,8 +144,9 @@ describe("payload schema", () => {
 
   it("keeps its vocabularies aligned with the client's", () => {
     // The Swift side is the source of truth; this count is the tripwire for
-    // the two drifting apart. 145 SchemeRegistry apps + `other` (0061; was 33).
-    expect(APP_CODES).toHaveLength(146);
+    // the two drifting apart. 185 SchemeRegistry apps + `other`
+    // (0088 universal links; was 145 at 0061, 33 before that).
+    expect(APP_CODES).toHaveLength(186);
     // Nothing is withheld at publish time any more (0061): the sensitive
     // categories bucket on the device, so nothing sensitive arrives.
     expect(WITHHELD_APP_CODES).toHaveLength(0);
