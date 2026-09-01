@@ -1,5 +1,20 @@
 # CLAUDE.md
 
+## The name (0074) — read before grepping for the old one
+
+The app is **Impulse Mirror** (`com.impulsemirror.app`, App Group
+`group.com.impulsemirror`, scheme `impulsemirror://`, site
+`impulsemirror.com`). It was **Attention Mirror** (`app.attentionmirror.app`)
+until August 2026. Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
+prompts `review-prompt-v1…v10.txt`, and commit history say the old name
+because that was its name when they were written — do not "fix" them. The
+only live places the old string may legitimately appear: Ananta's
+per-developer ids in `Signing.local.xcconfig.example` (`com.attentionmirror.app`,
+`group.com.attentionmirror.app` — registered under her team, not ours to
+rename) and the Railway-generated desk/corpus hostnames
+(`attention-mirror-*.up.railway.app`), which are service names that survive
+a service rename and move only when custom domains are attached (0074).
+
 ## Data model: Reach only (0045, slimmed by 0054) — read before touching reach or reflection data
 
 The `Attempt` + `JournalEntry` models are gone (July 2026, doc 0045), and so is
@@ -27,7 +42,8 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 5 — 4 dropped opens, 5 dropped the sensitivity flag), and
+is `schemaVersion` 6 — 4 dropped opens, 5 dropped the sensitivity flag, 6
+added the `event` axis: "open" | "close" | "journal", 0087), and
 the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
@@ -43,10 +59,62 @@ Guided sentences stay in the reach log, where they belong — they are real
 reasons. Adding a new `InputMethod` case is **not** a schema change;
 `inputMethod` has always been a `String?`.
 
-Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
-`manual`-surface ones — a reflection started deliberately from the mirror is
-journaling, never a reach. (The old rule "manual counts if it opened" died
+Counting rule (in `MirrorStats.reaches`): every `Reach` counts except the two
+non-reach surfaces in `MirrorStats.uncounted` — `manual` (a reflection started
+deliberately from the mirror is journaling, never a reach) and `closeIntent`
+(0087: a session note answered after the app closed; the session's reach was
+already counted at the open). (The old rule "manual counts if it opened" died
 with opens.)
+
+## The Pro beta gate (0075, hidden for the free launch by 0086)
+
+`ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
+Subscription section, no home invitation, no "Last weekly review" in
+Diagnostics, and — the part that is not cosmetic — **its wake sources never
+run the review pipeline**, so it makes no desk call and records no failed
+week. Every wake goes through `WeeklyReviewWake.run`, which is the ONLY
+place the sequence (provision → generate → receipt → arm) exists; do not add
+a fourth copy.
+
+**0086 — the free launch is not OFFERED the beta.** The committed
+`PRO_BETA_CODE_HASH` is blank, and blank now means two things: no code opens
+the build (as always), and no code-entry row renders (`ProBeta.isOffered`,
+the visibility half). A shipped build therefore has no visible trace of
+payments or the weekly review at all — not even the door. Internal beta
+builds set the hash in `Signing.local.xcconfig` (the local file wins);
+re-offering publicly = restoring the committed line. "Export your
+reflections" is NOT part of the gate any more: 0086 moved it to Settings'
+Privacy section as an always-visible user feature (`ExportReflectionsRow`),
+still behind the flat app lock, and privacy.md offers it again.
+
+Things that will bite if forgotten:
+
+- **The unlock is an access code hashed into Info.plist**
+  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). The code is committed in
+  PLAIN TEXT in a comment in `Signing.xcconfig`, beside its hash — a
+  deliberate decision from 2026-08-22 (private repo, developer convenience,
+  only the hash ships), so do not "fix" it by scrubbing the code. Since
+  0086 the committed hash VALUE is blank (see above), so a build from a
+  clean clone accepts no code and shows no code-entry row; a
+  `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins over the committed
+  one (which is how internal beta builds are made — and how a forgotten
+  local hash ships the row by accident). The salt lives in `ProBeta.salt`;
+  the shasum one-liner is documented in `Signing.xcconfig`.
+- **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
+  or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
+  Developer section keys on `isUnlocked` alone — paying does not hand anyone
+  the developer tools. Review Lab and Pilot Desk stay `#if DEBUG` inside it.
+- **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
+  state. The **unit-test host launches `-proBetaLocked`** (in
+  `ImpulseMirror.xctestplan`) and that is load-bearing: an unlocked host runs
+  the launch wake mid-suite and `ProvisionedKey.inFlightGrant` coalesces a
+  test's stubbed provisioning onto the host's production call.
+- `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
+  rules considered: entitlement already opens the product surfaces on every
+  device, and "this device was shown the developer rows" is device state).
+- App Review must be told: the code goes in Notes for Review
+  (`docs/LAUNCH_READINESS_RUNBOOK.md`), because guideline 2.3.1 forbids
+  *undisclosed* dormant features — the disclosure is what makes this legal.
 
 ## Parked for launch (0066) — read before "cleaning up" either of these
 
@@ -55,14 +123,14 @@ in a shipping build. They are NOT dead code, and the no-remnants policy does
 NOT apply to them. Do not delete them in a tidy-up pass.
 
 - **Web / Safari interception, on BOTH platforms.** `project.yml` no longer
-  embeds `AttentionMirrorShare`, `AttentionMirrorWebExt`, or the Mac's
-  `AttentionMirrorWebExtMac` (the edges are commented out, not removed), the
+  embeds `ImpulseMirrorShare`, `ImpulseMirrorWebExt`, or the Mac's
+  `ImpulseMirrorWebExtMac` (the edges are commented out, not removed), the
   Sites and Safari-setup rows are gone from Settings, and `DeepLinkRouter` no
   longer handles `?webTarget=`. The Mac edge is not optional: that target
-  compiles all of `AttentionMirror/`, so it inherits the router and Settings
+  compiles all of `ImpulseMirror/`, so it inherits the router and Settings
   changes, and embedding its extension anyway shipped an interstitial whose
   Reflect button opened the app and did nothing. Everything else stays:
-  `AttentionMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
+  `ImpulseMirror/Web/`, `WebReflectionView`, `TrackedSitesView`,
   `SafariSetupView`, `Surface.safariExt`, `WebTarget`, and their tests. In
   particular **`WebTarget` is still in the live schema** (`SchemaV3`, and every
   version before it) — removing it needs a new `VersionedSchema` plus a
@@ -74,8 +142,8 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `JournalsListView` is keyed on a `Target` and nothing else can. Restore only
   the edges and the extension hands off deep links the app silently drops;
   `WebContractTests` will not catch that, because it pins the JS side only.
-  0068 added a **sixth** edit to that list: the `AttentionMirrorShare/**` and
-  `AttentionMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
+  0068 added a **sixth** edit to that list: the `ImpulseMirrorShare/**` and
+  `ImpulseMirrorWebExt/**` path globs in `app-ci.yml`, removed because while
   the edges are commented out nothing compiles either target and a commit to
   one spun a twelve-minute macOS job that could not observe it.
 - **The research corpus.** Parked at the **sender**:
@@ -92,15 +160,17 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
   toggle on a real device writes a real row.
 
-Also 0066: the JSON export is `#if DEBUG` (users get no bulk export), the
-Journal section is gone from Settings, and `JournalsListView` takes an optional
-`Target` — a mirror shows only its own entries and is the only door.
+Also 0066: the Journal section is gone from Settings, and `JournalsListView`
+takes an optional `Target` — a mirror shows only its own entries and is the
+only door. (0066 also made the JSON export developer-only with "users get no
+bulk export"; **superseded by 0086** — "Export your reflections" is a plain
+user feature in Settings' Privacy section now, and privacy.md offers it.)
 
-Build coverage caveat (0066): CI builds only the `AttentionMirror` and
-`AttentionMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
+Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
+`ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
 since 0068 (`test` and `build-mac`). So no CI job compiles the Release
 configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
-compiles `AttentionMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
+compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
 
@@ -189,11 +259,12 @@ asserts the structural ones on every run:
   the deployed CloudKit schema; a field that ever reaches production
   unencrypted can never be flipped afterwards.
 - **The container ID, when it is finally created, is
-  `iCloud.app.attentionmirror`** — decided in 0065 so `scripts/gen.sh` and
+  `iCloud.com.impulsemirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
+  renamed with the app in 0074) so `scripts/gen.sh` and
   the entitlement templates have one source of truth. Do not create it, and
   do not add the entitlement, before the sync milestone: an unused
   entitlement is App Review bait (see the HealthKit note in
-  `AttentionMirror.entitlements.template`), and a CloudKit production schema
+  `ImpulseMirror.entitlements.template`), and a CloudKit production schema
   is append-only forever.
 - **Post-sync, the migration ceiling drops**: only lightweight stages remain
   possible, and CloudKit's deployed schema allows no deletes, renames, or
@@ -214,3 +285,23 @@ Full rationale and design: `docs/explorations/0054_[_]_DEAD_DATA_PURGE_AND_HONES
 (0045 has the reach-session concept; its `Open` half is superseded by 0054.
 0044 has the firing-stream concept; its data model section was superseded by
 0045.)
+
+## The v2 study era: built, then reverted (0078–0083, 0085) — do not resurrect it from history
+
+Between 2026-08-26 and 2026-08-28 the repo briefly became a different app:
+paid one-week studies (two consumables replacing the subscription), a fresh
+`Study.store` lineage, a study-only seam rule, a `Packs/` content system,
+and desk routes `/v1/study/provision` + `/v1/study/generate`. All of it was
+**reverted to `120a808f` by exploration 0085** — the code exists only in
+git history (the range `120a808f..764a0a2`, PRs #116–#121). If you grep
+history or old sessions and find `StudyStore`, `StudyPurchase`,
+`StudySchemaV1`, `seamAdmits`, `EntrySurvey`, or pack schemas: that is the
+reverted era, not a feature to restore or a convention to follow. The
+planning record survives on purpose (explorations 0078–0083,
+`docs/design/onboarding-study/`, `docs/design/weekly-report-study/`) and
+each of those docs carries a reverted-status banner. One physical remnant
+is deliberate: `server/drizzle/0007_study_ledger.sql` stays in the journal
+because it was applied to the production desk database (append-only);
+its table is inert. Re-landing v2 someday means reverting the revert
+commit or cherry-picking under new SHAs — the old branches cannot simply
+be re-merged.

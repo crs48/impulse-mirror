@@ -13,8 +13,8 @@ import { loadEnv } from "../src/env.js";
 const base = {
   DATABASE_URL: "postgres://user:pw@localhost:5432/db",
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
-  BUNDLE_ID: "app.attentionmirror.app",
-  PRODUCT_ID: "app.attentionmirror.app.pro.monthly",
+  BUNDLE_ID: "com.impulsemirror.app",
+  PRODUCT_ID: "com.impulsemirror.app.pro.monthly",
   REVIEW_MODEL: "z-ai/glm-5.2",
   INTERNAL_TOKEN: "internal",
 };
@@ -72,10 +72,10 @@ describe("PRODUCT_IDS", () => {
   it("parses the comma-separated list, tolerating whitespace", () => {
     expect(loadEnv({
       ...sandbox,
-      PRODUCT_IDS: "app.attentionmirror.app.pro.monthly, app.attentionmirror.app.pro.yearly",
+      PRODUCT_IDS: "com.impulsemirror.app.pro.monthly, com.impulsemirror.app.pro.yearly",
     }).PRODUCT_IDS).toEqual([
-      "app.attentionmirror.app.pro.monthly",
-      "app.attentionmirror.app.pro.yearly",
+      "com.impulsemirror.app.pro.monthly",
+      "com.impulsemirror.app.pro.yearly",
     ]);
   });
 
@@ -83,14 +83,14 @@ describe("PRODUCT_IDS", () => {
     // `base` carries only PRODUCT_ID, which is exactly the deployed state
     // before the yearly product exists.
     expect(loadEnv(sandbox).PRODUCT_IDS)
-      .toEqual(["app.attentionmirror.app.pro.monthly"]);
+      .toEqual(["com.impulsemirror.app.pro.monthly"]);
   });
 
   it("prefers the list when both are set", () => {
     expect(loadEnv({
       ...sandbox,
-      PRODUCT_IDS: "app.attentionmirror.app.pro.yearly",
-    }).PRODUCT_IDS).toEqual(["app.attentionmirror.app.pro.yearly"]);
+      PRODUCT_IDS: "com.impulsemirror.app.pro.yearly",
+    }).PRODUCT_IDS).toEqual(["com.impulsemirror.app.pro.yearly"]);
   });
 
   it("refuses to boot with neither, naming both spellings", () => {

@@ -1,5 +1,5 @@
 {
-  "name": "attention-mirror-review-bench",
+  "name": "impulse-mirror-review-bench",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.11.1",

@@ -1,6 +1,6 @@
 # Entitlement desk + research corpus
 
-Attention Mirror's server does exactly two things (the same two privacy.md
+Impulse Mirror's server does exactly two things (the same two privacy.md
 promises). One: verify a StoreKit 2 subscription proof and mint a per-install
 OpenRouter key capped at pennies per week; the weekly review then flows
 **device → OpenRouter directly**, so this server never sees review content.
@@ -223,7 +223,7 @@ Two things about the wiring that are easy to get wrong:
 
 ## Which workspace do minted keys land in?
 
-Set `OPENROUTER_WORKSPACE_ID` to the **attention-mirror** workspace's uuid. Absent,
+Set `OPENROUTER_WORKSPACE_ID` to the **impulse-mirror** workspace's uuid. Absent,
 OpenRouter puts every minted key in the account's *default* workspace, where this
 product's budget, guardrails and usage are mixed in with everything else.
 

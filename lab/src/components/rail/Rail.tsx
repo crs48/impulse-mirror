@@ -207,7 +207,7 @@ function PromptPanel() {
   const [status, setStatus] = useStatus();
 
   const save = async () => {
-    const path = `AttentionMirror/Review/Prompts/review-prompt-${s.version}.txt`;
+    const path = `ImpulseMirror/Review/Prompts/review-prompt-${s.version}.txt`;
     const result = await writeToRepo(path, s.text);
     if (result.ok) {
       const store = useBench.getState();

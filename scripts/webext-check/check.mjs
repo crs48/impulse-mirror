@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const RESOURCES = join(root, "AttentionMirrorWebExt", "Resources");
+const RESOURCES = join(root, "ImpulseMirrorWebExt", "Resources");
 const SAFARI_SRC = join(RESOURCES, "content.js");
 const MANIFEST = join(RESOURCES, "manifest.json");
 const CHROME_SRC = join(root, "dist", "webext-chrome", "content.js");

@@ -1,38 +1,27 @@
 @import "tailwindcss";
 
-/* iOS / Apple-native aesthetic (0005 + 0010): SF system type, soft grouped
-   surfaces, generous spacing. Inter is kept as a self-hosted fallback so the
+/* Warm-cream redesign (Claude Design "Impulse Mirror Site" mockups): a single
+   committed light look — cream page, white cards, #ece5d8 chip accents, and
+   near-black ink. SF system type; Inter stays as a self-hosted fallback so the
    site still has no third-party CDN calls. */
 @theme {
   --color-ink: #1d1d1f;        /* Apple near-black */
-  --color-mute: #6e6e73;       /* Apple secondary gray */
-  --color-faint: #86868b;
-  --color-paper: #ffffff;
-  --color-soft: #f5f5f7;       /* Apple section gray */
-  --color-line: #d2d2d7;
-  --color-accent: #0071e3;     /* Apple/iOS blue */
+  --color-cream: #fbfaf7;      /* page background */
+  --color-chip: #ece5d8;       /* warm accent surface */
+  --color-chip-deep: #e3dac9;  /* chip hover */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
                "Inter Variable", system-ui, sans-serif;
 }
 
 :root {
-  --bg-page: var(--color-paper);
-  --bg-soft: var(--color-soft);
+  --bg-page: var(--color-cream);
   --text: var(--color-ink);
-  --text-mute: var(--color-mute);
+  --text-soft: rgba(60, 60, 67, 0.65);
+  --text-mute: rgba(60, 60, 67, 0.6);
+  --text-faint: rgba(60, 60, 67, 0.5);
+  --hairline: rgba(60, 60, 67, 0.12);
   --card: #ffffff;
-  --hairline: var(--color-line);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-page: #000000;
-    --bg-soft: #1d1d1f;
-    --text: #f5f5f7;
-    --text-mute: #a1a1a6;
-    --card: #1d1d1f;
-    --hairline: #2a2a2c;
-  }
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
 html {
@@ -44,34 +33,59 @@ html {
 }
 body { font-family: var(--font-sans); letter-spacing: -0.01em; }
 
-:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 
-/* iOS-style pieces */
-.ios-card {
+/* Shared pieces */
+.card {
   background: var(--card);
-  border-radius: 20px;
-  border: 0.5px solid var(--hairline);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
 }
-.pill {
-  border-radius: 980px;
-  font-weight: 500;
-  transition: transform 0.12s ease, opacity 0.12s ease;
+.pill-dark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 100px;
+  background: var(--color-ink);
+  color: var(--color-cream);
+  font-weight: 590;
+  transition: background 0.15s ease;
 }
-.pill:active { transform: scale(0.97); }
-
-/* dark/light image swap (native touch) */
-.only-light { display: block; }
-.only-dark { display: none; }
-@media (prefers-color-scheme: dark) {
-  .only-light { display: none; }
-  .only-dark { display: block; }
+.pill-dark:hover { background: #3a3a3d; color: var(--color-cream); }
+.pill-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 100px;
+  background: var(--color-chip);
+  color: var(--color-ink);
+  font-weight: 590;
+  transition: background 0.15s ease;
 }
-
+.pill-soft:hover { background: var(--color-chip-deep); }
+.icon-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-chip);
+  flex: none;
+}
 /* prose for legal pages */
 .prose { max-width: 42rem; }
-.prose h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 1rem; }
-.prose h2 { font-size: 1.25rem; font-weight: 600; margin-top: 2rem; margin-bottom: 0.5rem; }
-.prose p, .prose li { color: var(--text-mute); line-height: 1.7; margin-bottom: 0.75rem; }
+.prose h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 1rem; }
+.prose h2 { font-size: 1.25rem; font-weight: 590; margin-top: 2rem; margin-bottom: 0.5rem; }
+.prose p, .prose li { color: var(--text-soft); line-height: 1.7; margin-bottom: 0.75rem; }
 .prose ul { list-style: disc; padding-left: 1.25rem; }
-.prose a { color: var(--color-accent); text-decoration: none; }
-.prose strong { color: var(--text); font-weight: 600; }
+.prose a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgba(60, 60, 67, 0.35);
+  text-underline-offset: 3px;
+}
+.prose a:hover { color: #4a4a4d; }
+.prose a.pill-dark { color: var(--color-cream); text-decoration: none; }
+.prose a.pill-dark:hover { color: var(--color-cream); }
+.prose strong { color: var(--text); font-weight: 590; }

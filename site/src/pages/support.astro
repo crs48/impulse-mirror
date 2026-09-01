@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import { supportEmail } from "../consts";
+const href = (p: string) => `${import.meta.env.BASE_URL}/${p}`.replace(/\/{2,}/g, "/");
+const troubleshooting = [
+  { lead: "Check the automation is on.", body: "In Shortcuts, open the Automation tab and confirm the automation for that app exists and runs immediately." },
+  { lead: "Check you're not paused.", body: "If you paused reflections for an hour or a day, the mirror stays quiet until the pause ends. Reaches still count." },
+  { lead: "Re-run the setup.", body: "Open the mirror for that app and tap Fix setup. It re-checks each step and shows you the one that needs attention." },
+];
+---
+
+<Base title="Help & Support — Impulse Mirror" chrome="sub">
+  <article class="mx-auto max-w-[680px] px-5 pb-10 pt-12 sm:px-8 sm:pt-16 prose">
+    <h1>Help &amp; Support</h1>
+    <p class="text-[16px]">
+      Most questions are answered in the <a href={href("#faq")}>FAQ</a>. For
+      everything else, here's what usually helps.
+    </p>
+
+    <h2>Setting up a mirror</h2>
+    <p>
+      Each mirror needs a personal automation in Apple's Shortcuts app. Impulse
+      Mirror walks you through it step by step, with a picture of every tap.
+      Open the app, tap Add a Mirror, pick the app you want to notice, and
+      follow along.
+    </p>
+
+    <h2>The reflection isn't appearing</h2>
+    <div class="mt-3 flex flex-col gap-3">
+      {troubleshooting.map((t) => (
+        <div class="rounded-2xl px-5 py-4" style="background:var(--card);box-shadow:var(--card-shadow)">
+          <p class="!mb-0 text-[15px] leading-[1.6]" style="text-wrap:pretty">
+            <span style="font-weight:590;color:var(--text)">{t.lead}</span> {t.body}
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <h2>Voice notes</h2>
+    <p>
+      Transcription happens on your device and needs microphone and speech
+      recognition permissions. If the mic button does nothing, check
+      Settings → Impulse Mirror and turn both on.
+    </p>
+
+    <h2>Contact us</h2>
+    <p>
+      Found a bug, or stuck on something this page doesn't cover? Write to us
+      and a human will answer.
+    </p>
+    <a href={`mailto:${supportEmail}`} class="pill-dark mt-1 h-12 px-[26px] text-[15px]">{supportEmail}</a>
+  </article>
+</Base>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The JavaScript half of the bench's drift ratchet (0057; TypeScript in 0058).
 //
-// AttentionMirrorTests/DocumentGoldenTests.swift writes lab/goldens/ from the
+// ImpulseMirrorTests/DocumentGoldenTests.swift writes lab/goldens/ from the
 // Swift originals. This asserts the port in src/core/ reproduces them: every
 // fixture's document byte for byte, the request body structurally (the two JSON
 // serializers pretty-print differently; what must match is the object), and
@@ -37,14 +37,14 @@ import {
 import type { WeeklyDigest } from "../src/core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const FIXTURES = join(ROOT, "AttentionMirror/Review/Fixtures");
-const PROMPTS = join(ROOT, "AttentionMirror/Review/Prompts");
+const FIXTURES = join(ROOT, "ImpulseMirror/Review/Fixtures");
+const PROMPTS = join(ROOT, "ImpulseMirror/Review/Prompts");
 const GOLDENS = join(ROOT, "lab/goldens");
 
 // Must match DocumentGoldenTests.bodyFixture and friends.
 const BODY_FIXTURE = "freeform-week";
 const BODY_MODEL = "openai/gpt-5.4-mini";
-const BODY_PROMPT_VERSION = "v10";
+const BODY_PROMPT_VERSION = "v11";
 const BODY_TEMPERATURE = 0.6;
 
 export interface Failure { label: string; detail: string }

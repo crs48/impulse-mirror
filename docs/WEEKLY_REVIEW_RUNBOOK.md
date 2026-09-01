@@ -207,20 +207,20 @@ The Simulator cannot schedule `BGTaskScheduler` at all (`submit()` throws
 like). On a device, pause in the debugger and:
 
 ```
-e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"app.attentionmirror.review.weekly.processing"]
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.impulsemirror.review.weekly.processing"]
 ```
 
 and, to check that an expired task leaves the week retryable rather than
 settled:
 
 ```
-e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTaskWithIdentifier:@"app.attentionmirror.review.weekly.processing"]
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTaskWithIdentifier:@"com.impulsemirror.review.weekly.processing"]
 ```
 
 Watch it with:
 
 ```bash
-log stream --predicate 'subsystem == "app.attentionmirror.app" AND category == "review"' --level info
+log stream --predicate 'subsystem == "com.impulsemirror.app" AND category == "review"' --level info
 ```
 
 ### On a user's device

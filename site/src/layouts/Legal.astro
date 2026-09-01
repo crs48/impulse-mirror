@@ -3,8 +3,8 @@ import Base from "./Base.astro";
 const { frontmatter } = Astro.props;
 ---
 
-<Base title={`${frontmatter.title} — Attention Mirror`}>
-  <article class="mx-auto max-w-2xl px-6 py-16 prose">
+<Base title={`${frontmatter.title} — Impulse Mirror`} chrome="sub">
+  <article class="mx-auto max-w-[680px] px-5 pb-10 pt-12 sm:px-8 sm:pt-16 prose">
     <slot />
   </article>
 </Base>
