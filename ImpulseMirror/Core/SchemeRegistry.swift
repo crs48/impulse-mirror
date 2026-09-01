@@ -127,6 +127,7 @@ enum SchemeRegistry {
         Entry(name: "RedNote", scheme: "xhsdiscover://", verifiedOn: "2026-08-05", symbol: "book.closed", category: .social),
         Entry(name: "Bluesky", scheme: "bluesky://", verifiedOn: "2026-08-05", symbol: "cloud", category: .social),
         Entry(name: "Mastodon", scheme: "mastodon://", verifiedOn: "2026-08-05", symbol: "network", category: .social),
+        Entry(name: "Skool", scheme: "https://www.skool.com/", verifiedOn: "2026-08-17", symbol: "graduationcap", category: .social),
         // Video & streaming
         Entry(name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video),
         Entry(name: "Netflix", scheme: "nflx://", verifiedOn: "2026-08-05", symbol: "film.fill", category: .video),
@@ -166,6 +167,7 @@ enum SchemeRegistry {
         Entry(name: "Teams", scheme: "msteams://", verifiedOn: "2026-08-05", symbol: "person.3", category: .messaging),
         Entry(name: "WeChat", scheme: "weixin://", verifiedOn: "2026-08-05", symbol: "message.circle", category: .messaging),
         Entry(name: "GroupMe", scheme: "groupme://", verifiedOn: "2026-08-05", symbol: "person.2.circle", category: .messaging),
+        Entry(name: "LINE", scheme: "https://line.me/R/nv/chat", verifiedOn: "2026-08-17", symbol: "phone.bubble.fill", category: .messaging),
         // Mail
         Entry(name: "Gmail", scheme: "googlegmail://", verifiedOn: "2026-08-05", symbol: "envelope", category: .mail),
         Entry(name: "Outlook", scheme: "ms-outlook://", verifiedOn: "2026-08-05", symbol: "envelope.badge", category: .mail),
@@ -216,6 +218,9 @@ enum SchemeRegistry {
         Entry(name: "Ground News", scheme: "https://ground.news/top", verifiedOn: "2026-08-17", symbol: "globe.americas", category: .news),
         Entry(name: "Newsmax", scheme: "https://www.newsmaxtv.com/", verifiedOn: "2026-08-17", symbol: "n.circle", category: .news),
         Entry(name: "Libby", scheme: "https://libbyapp.com/", verifiedOn: "2026-08-17", symbol: "books.vertical", category: .news),
+        Entry(name: "Fox News", scheme: "https://www.foxnews.com/", verifiedOn: "2026-08-17", symbol: "f.circle", category: .news),
+        Entry(name: "NPR", scheme: "https://www.npr.org/sections/news", verifiedOn: "2026-08-17", symbol: "radio.fill", category: .news),
+        Entry(name: "CNBC", scheme: "https://www.cnbc.com/apps/news/", verifiedOn: "2026-08-17", symbol: "banknote", category: .news),
         // Games
         Entry(name: "Clash of Clans", scheme: "clashofclans://", verifiedOn: "2026-08-05", symbol: "shield.fill", category: .games),
         Entry(name: "Roblox", scheme: "roblox://", verifiedOn: "2026-08-05", symbol: "cube.fill", category: .games),
@@ -256,6 +261,8 @@ enum SchemeRegistry {
         Entry(name: "H&M", scheme: "https://www2.hm.com/", verifiedOn: "2026-08-17", symbol: "h.square", category: .shopping),
         Entry(name: "Sephora", scheme: "https://www.sephora.com/", verifiedOn: "2026-08-17", symbol: "paintbrush.pointed", category: .shopping),
         Entry(name: "Wayfair", scheme: "https://www.wayfair.com/", verifiedOn: "2026-08-17", symbol: "sofa", category: .shopping),
+        Entry(name: "Best Buy", scheme: "https://www.bestbuy.com/", verifiedOn: "2026-08-17", symbol: "cart.circle.fill", category: .shopping),
+        Entry(name: "ASOS", scheme: "https://www.asos.com/search/", verifiedOn: "2026-08-17", symbol: "a.square", category: .shopping),
         // Finance & trading
         Entry(name: "Venmo", scheme: "venmo://", verifiedOn: "2026-08-05", symbol: "arrow.left.arrow.right.circle", category: .finance),
         Entry(name: "PayPal", scheme: "paypal://", verifiedOn: "2026-08-05", symbol: "creditcard", category: .finance),
@@ -335,8 +342,7 @@ enum SchemeRegistry {
     // their schemes private.
     //
     // Messaging
-    //   LINE                       tried: line://
-    //   KakaoTalk                  tried: kakaotalk://
+    //   KakaoTalk                  tried: kakaotalk://,kakaolink://,kakaoplus://
     //
     // Mail
     //   Fastmail                   tried: fastmail://
@@ -344,8 +350,6 @@ enum SchemeRegistry {
     // News & reading
     //   Pocket                     tried: pocket://
     //   BBC News                   tried: bbcnews://
-    //   NPR                        tried: npr://
-    //   Fox News                   tried: foxnews://
     //   MSNBC                      tried: msnbc://
     //   Politico                   tried: politico://
     //   The Hill                   tried: thehill://
@@ -364,8 +368,6 @@ enum SchemeRegistry {
     // Shopping
     //   Temu                       tried: temu://
     //   Shein                      tried: shein://
-    //   ASOS                       tried: asos://
-    //   Best Buy                   tried: bestbuy://
     //
     // Finance & trading
     //   Binance                    tried: binance://

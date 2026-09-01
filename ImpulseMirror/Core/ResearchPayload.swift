@@ -36,6 +36,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case rednote
     case bluesky
     case mastodon
+    case skool
     // Video & streaming
     case youtube
     case netflix
@@ -75,6 +76,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case teams
     case wechat
     case groupme
+    case line
     // Mail
     case gmail
     case outlook
@@ -121,6 +123,9 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case groundnews
     case newsmax
     case libby
+    case foxnews
+    case npr
+    case cnbc
     // Games
     case clashofclans
     case roblox
@@ -161,6 +166,8 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case hm
     case sephora
     case wayfair
+    case bestbuy
+    case asos
     // Finance & trading
     case venmo
     case paypal
