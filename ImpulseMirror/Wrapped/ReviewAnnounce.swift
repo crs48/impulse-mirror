@@ -16,6 +16,37 @@ protocol NotificationScheduling: Sendable {
     /// Returns whether provisional authorization was granted.
     func requestProvisional() async -> Bool
     func post(identifier: String, title: String, body: String, userInfo: [String: String]) async
+    /// 0087 — a categoried post (the close question carries its reply
+    /// action). Defaulted below so `ReviewAnnounce`'s call sites and the
+    /// existing test doubles stay untouched; a double that asserts on
+    /// categories implements this itself.
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async
+}
+
+extension NotificationScheduling {
+    /// Legacy conformers drop the category — acceptable only because none of
+    /// them posts a categoried notification.
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async {
+        await post(identifier: identifier, title: title, body: body, userInfo: userInfo)
+    }
+
+    /// The ONE designed permission story (0054's condition for notifications
+    /// returning): provisional, asked lazily at the first moment there is
+    /// something worth delivering, never a prompt. Both posters — the weekly
+    /// review's announce and the close question (0087) — go through this, so
+    /// a change to the quiet-authorization rules changes them together.
+    func ensureQuietAuthorization() async -> Bool {
+        switch await authorizationStatus() {
+        case .notDetermined:
+            return await requestProvisional()
+        case .denied:
+            return false                        // asked and answered
+        default:
+            return true
+        }
+    }
 }
 
 /// The real one.
@@ -31,10 +62,17 @@ struct SystemNotificationCenter: NotificationScheduling {
 
     func post(identifier: String, title: String, body: String,
               userInfo: [String: String]) async {
+        await post(identifier: identifier, title: title, body: body,
+                   category: "", userInfo: userInfo)
+    }
+
+    func post(identifier: String, title: String, body: String,
+              category: String, userInfo: [String: String]) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.userInfo = userInfo
+        if !category.isEmpty { content.categoryIdentifier = category }
         do {
             try await UNUserNotificationCenter.current().add(
                 UNNotificationRequest(identifier: identifier, content: content,
@@ -45,6 +83,7 @@ struct SystemNotificationCenter: NotificationScheduling {
             Log.review.error("announce failed: \(String(describing: error), privacy: .public)")
         }
     }
+
 }
 
 /// "Your week is ready", posted from the generation that produced it (0056).
@@ -105,17 +144,7 @@ enum ReviewAnnounce {
         // there, and a banner over the screen you are holding is noise.
         guard !isAppActive() else { return }
 
-        switch await center.authorizationStatus() {
-        case .notDetermined:
-            // Lazily, at the first moment there is something worth announcing —
-            // never at launch, where the ask would arrive before the feature has
-            // shown its worth.
-            guard await center.requestProvisional() else { return }
-        case .denied:
-            return                                  // asked and answered
-        default:
-            break
-        }
+        guard await center.ensureQuietAuthorization() else { return }
 
         await center.post(
             // Idempotent per week: a second announce for the same week replaces
@@ -140,13 +169,129 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
+        #if DEBUG
+        // 0087 — the close question's reply action. Registered here because
+        // categories, like the delegate, must exist before launch finishes
+        // for a response that cold-starts the app to resolve.
+        CloseReflectNotice.registerCategory()
+        #else
+        // Categories persist on-device across installs, and the beta
+        // workflow flips one device between Debug and Release builds. A
+        // leftover Debug-registered CLOSE_REFLECT category would keep a live
+        // reply field on old questions that THIS build's delegate cannot
+        // handle — a typed reflection would fall through to the review route
+        // and vanish. Clearing degrades those to a harmless body tap.
+        UNUserNotificationCenter.current().setNotificationCategories([])
+        #endif
+    }
+
+    /// The COMPLETION-HANDLER delegate variants, deliberately (device find,
+    /// 2026-08-28): the async variants are invoked by the runtime on a
+    /// background thread, and `UNNotificationResponse` asserts main-thread
+    /// access from there — an NSException ("Call must be made on main
+    /// thread") in the middle of response handling. Because Shortcuts runs
+    /// every automation intent inside this same process, that one exception
+    /// then fails every open and close automation until the app is
+    /// force-quit. The classic variants are called on the main thread.
+    ///
+    /// Completion timing is per-branch, and the split is load-bearing (0087
+    /// review): the BACKGROUND inline reply wakes the process only until the
+    /// completion runs, so its write happens BEFORE the completion or the
+    /// system may suspend us mid-save and drop the reflection. A TAP that
+    /// foregrounds the app is the opposite case — its presentation must NOT
+    /// hold the completion (the activation handshake can wait on it), so it
+    /// schedules and completes immediately.
+    ///
+    /// Foreground delivery (0087): without `willPresent`, a notification
+    /// firing while the app's scene counts as foreground is silently
+    /// discarded — no banner, not even Notification Center. The close
+    /// question opts into presenting anyway (posted from a background intent
+    /// that cannot know the scene state); the review announce keeps the
+    /// suppressed default — it already guards `!isAppActive()` at the post,
+    /// and a banner over the app you are holding is noise (0056).
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler:
+                                    @escaping (UNNotificationPresentationOptions) -> Void) {
+        #if DEBUG
+        if notification.request.content.categoryIdentifier == CloseReflectNotice.categoryId {
+            // No banner over a live reflection (0087 review): a banner
+            // tapped mid-reflection replaces the screen, and a replacement
+            // cannot rescue in-flight speech. List-only keeps the question
+            // without offering the tap. Off-main the check HOPS and holds
+            // the completion, like `didReceive` below (0087 review pass 4):
+            // the old fallback assumed no reflection was up, failing open
+            // to a tappable banner in exactly the unrescuable case.
+            let respond: (Bool) -> Void = { up in
+                completionHandler(up ? [.list] : [.banner, .list])
+            }
+            if Thread.isMainThread {
+                respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+            } else {
+                DispatchQueue.main.async {
+                    respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+                }
+            }
+            return
+        }
+        #endif
+        completionHandler([])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse) async {
-        await MainActor.run {
-            Self.route(response.notification.request.content.userInfo)
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let userInfo = response.notification.request.content.userInfo
+        #if DEBUG
+        // 0087 — the close question. One delegate per center, so the session
+        // question's responses arrive here and branch by category.
+        if response.notification.request.content.categoryIdentifier
+            == CloseReflectNotice.categoryId {
+            let text = (response as? UNTextInputNotificationResponse)?.userText
+            let action = response.actionIdentifier
+            // The write for a background reply lands BEFORE the completion,
+            // while the system is still holding the process open for us; the
+            // body tap's branch inside `handle` only schedules (the
+            // presenter fires later), so nothing here blocks activation.
+            // Thread-branched rather than `assumeIsolated` alone (0087
+            // review): the classic variants arrive on the main thread
+            // empirically, not by documented contract, and a trap here would
+            // poison the process every automation intent runs in. Off-main,
+            // the work hops to main and the completion is held until it
+            // lands — safe, because we are then not blocking the delivering
+            // thread's actor.
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    _ = CloseReflectNotice.handle(actionIdentifier: action,
+                                                  userText: text, userInfo: userInfo)
+                }
+                completionHandler()
+            } else {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        _ = CloseReflectNotice.handle(actionIdentifier: action,
+                                                      userText: text, userInfo: userInfo)
+                    }
+                    completionHandler()
+                }
+            }
+            return
         }
+        #endif
+        // The review tap foregrounds the app, and presenting its cover before
+        // the scene is active wedges the same way the close tap did (0087
+        // review) — so it gets the same activation gate. On give-up it ROUTES
+        // ANYWAY: the wrapped router's presentation is state-driven and can
+        // safely wait for the next appearance, and a consumed "Your week is
+        // ready" tap must never be lost (the pre-gate behavior).
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                ScenePresenter.whenActive(onGiveUp: { Self.route(userInfo) }) {
+                    Self.route(userInfo)
+                }
+            }
+        }
+        completionHandler()
     }
 
     /// Factored out of the delegate plumbing so the routing rule — *that* week,

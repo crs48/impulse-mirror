@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if DEBUG && os(iOS)
+import UserNotifications   // 0087 — the -previewCloseQuestion affordance
+#endif
 
 @main
 struct ImpulseMirrorApp: App {
@@ -126,7 +129,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview", "-previewCloseQuestion"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -151,6 +154,36 @@ struct ImpulseMirrorApp: App {
                             }
                         }
                         try? ctx.save()
+                    }
+                    // 0087 — schedule the close question 10s out so the
+                    // tap-through can be exercised headlessly (the frozen
+                    // tap-through device find, 2026-08-28). A SYSTEM trigger,
+                    // not an in-app sleep: the app is homed before it fires
+                    // and a suspended Task never posts. Alert delivery is
+                    // requested first so the Simulator shows a tappable
+                    // banner; content mirrors `CloseReflectNotice.post`.
+                    if ProcessInfo.processInfo.arguments.contains("-previewCloseQuestion"),
+                       let first = TargetStore.shared.all().first {
+                        Task {
+                            await CloseReflectNotice.requestAlertDelivery()
+                            // The SHARED builders (0087 review): this must
+                            // exercise exactly what production posts, or the
+                            // headless tap-through validates a drifted copy.
+                            let content = UNMutableNotificationContent()
+                            content.title = CloseReflectNotice.questionTitle(
+                                targetName: first.displayName)
+                            content.body = CloseReflectNotice.questionBody
+                            content.categoryIdentifier = CloseReflectNotice.categoryId
+                            content.userInfo = CloseReflectNotice.questionUserInfo(
+                                targetId: first.id,
+                                closedAt: Date(timeIntervalSinceNow: -900))
+                            try? await UNUserNotificationCenter.current().add(
+                                UNNotificationRequest(
+                                    identifier: CloseReflectNotice.identifier(for: first.id),
+                                    content: content,
+                                    trigger: UNTimeIntervalNotificationTrigger(
+                                        timeInterval: 10, repeats: false)))
+                        }
                     }
                     // Test affordance: auto-open the reflection for the first
                     // target so the UI can be validated headlessly in the Simulator.
@@ -337,7 +370,7 @@ struct ImpulseMirrorApp: App {
                     }
                     #endif
                 }
-                // The arrival shield (0078): while an outside-caused
+                // The arrival shield (0087): while an outside-caused
                 // reflection is pending, plain paper covers the app's own UI
                 // so the cover's slide reveals quiet surface, not a flash of
                 // whatever screen stood beneath. Inserted with the same state
@@ -361,7 +394,8 @@ struct ImpulseMirrorApp: App {
                     ReflectionContainer(
                         kind: pending.kind,
                         startedAt: pending.startedAt,
-                        surface: pending.surface
+                        surface: pending.surface,
+                        mode: pending.mode
                     )
                 }
                 // Completion by deed, mid-session (Ananta, 2026-08-24): the
@@ -383,6 +417,17 @@ struct ImpulseMirrorApp: App {
                         // 0033 — fold the extensions' App Group droppings into
                         // SwiftData: share-sheet captures.
                         WebIngest.run()
+                        #if DEBUG
+                        // 0087 — the lazy expiry sweep: stale questions
+                        // vanish whenever the app comes active. Gated on the
+                        // toggle (0087 review): with the feature off no
+                        // question can exist, and the sweep is an XPC round
+                        // trip this hot path should not pay for nothing —
+                        // the toggle-off transition runs one final sweep.
+                        if ReflectionTiming.afterClosingEnabled {
+                            CloseReflectNotice.expireStaleQuestions()
+                        }
+                        #endif
                     }
                 }
                 .onOpenURL { url in DeepLinkRouter.handle(url) }
@@ -396,6 +441,17 @@ struct ImpulseMirrorApp: App {
                 }
                 #endif
                 #if DEBUG
+                // The stand-down for the root's own debug covers (0087
+                // review pass 4): the reflection's UIKit sweep dismisses
+                // them without resyncing these bindings, and nothing else
+                // resets them — SwiftUI would re-present the cover the
+                // moment the reflection ends.
+                .onChange(of: router.pending) { _, pending in
+                    guard pending != nil,
+                          pending?.surface != Surface.manual.rawValue else { return }
+                    debugMirror = false
+                    debugDiagnostics = false
+                }
                 .fullScreenCover(isPresented: $debugMirror) {
                     if let t = TargetStore.shared.all().first {
                         NavigationStack { MirrorView(target: t) }

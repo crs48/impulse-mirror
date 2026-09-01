@@ -13,6 +13,14 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
+    /// Which face this screen wears (0087). `.afterClosing` branches these
+    /// members and no others (grep `reflectionMode` before trusting this
+    /// list): the prompt, the guided script, the confirmation headline and
+    /// primary, the action slot's skip suppression (both idle and recording
+    /// branches), and `closeToMirror`'s open-side cooldown stamp, which is
+    /// suppressed because there is no live reach to shield after a close.
+    /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
+    var reflectionMode: ReflectionMode = .beforeOpening
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -256,6 +264,25 @@ struct QuickReflectionView: View {
             confirmRecording()
         }
         .task { start() }
+        // The save net (0087): a reflection can be REPLACED from outside —
+        // a close-question tap while this screen is up swaps the cover's
+        // item — and an item swap runs none of this screen's exits. Words
+        // already typed are real; write them on the way out. Spoken words
+        // are the honest limitation: an in-flight recording or transcription
+        // cannot be rescued into a dying view, so the hardware is stopped,
+        // the mode neutralized (a still-warming start reads it and cleans
+        // itself up instead of installing an ownerless recording), and the
+        // recorder released rather than left claimed. `willPresent`
+        // suppresses close-question banners while a reflection is up, which
+        // keeps this window rare. Inert on every ordinary exit (`finish`
+        // sets `dismissed` first).
+        .onDisappear {
+            guard !dismissed else { return }
+            mode = .none
+            discardLiveRecording()
+            saveContent()
+            recorder.release()
+        }
     }
 
     // MARK: Header
@@ -309,7 +336,9 @@ struct QuickReflectionView: View {
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
-        Text("Why are you reaching for \(target.displayName)?")
+        Text(reflectionMode == .afterClosing
+             ? "You just left \(target.displayName). What did you notice?"
+             : "What impulse brought you to \(target.displayName) right now?")
             .font(.amHeadline)
             .tracking(-0.4)
             .lineSpacing(3)
@@ -323,6 +352,16 @@ struct QuickReflectionView: View {
     // MARK: Post-save confirmation (replaces the prompt + editor once saved)
 
     private var reachHeadline: String {
+        // The session question's confirmation never counts (0087 review): the
+        // close row itself is uncounted, and a session that straddles
+        // midnight would read "0 times today" on the very screen confirming
+        // the reflection. Say what happened instead — and only what happened:
+        // an empty save reaches this screen too, and it saved nothing.
+        if reflectionMode == .afterClosing {
+            return loggedReach?.reflection == nil
+                ? "All done."
+                : "Saved to your \(target.displayName) mirror."
+        }
         let n = reachCountToday
         return "You've reached for \(target.displayName) \(n) time\(n == 1 ? "" : "s") today."
     }
@@ -346,7 +385,11 @@ struct QuickReflectionView: View {
             // reflection" did on the screen before.
             ActionStack {
                 SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                if openFailed { openFailedNote } else {
+                if reflectionMode == .afterClosing {
+                    // They just left the app, on purpose. The one thing this
+                    // slot must never do here is reopen it (0087).
+                    PrimaryAction("Done") { finish() }
+                } else if openFailed { openFailedNote } else {
                     PrimaryAction("Open \(target.displayName)") { openTarget() }
                 }
             }
@@ -670,6 +713,14 @@ struct QuickReflectionView: View {
 
     /// The primary slot. Every occupant keeps `Tokens.primaryHeight`, so
     /// nothing below the mic reflows when a hold begins.
+    ///
+    /// In after-closing mode the main-state slot is EMPTY, deliberately in
+    /// both the idle and recording branches (0087, Ananta): with no Skip
+    /// there is nothing to hold space for, so the mic row sits down where
+    /// the slot was. Empty in BOTH branches or starting a hold would grow
+    /// the footer and slide the disc out from under the finger — the exact
+    /// reflow this slot's height rule exists to prevent. The Save capsule
+    /// still appears with the field, alongside the keyboard's own arrival.
     private var actionSlot: some View {
         Group {
             if isRecording {
@@ -680,7 +731,7 @@ struct QuickReflectionView: View {
                     PrimaryAction("Save reflection") {}
                         .disabled(true)
                         .opacity(0.4)
-                } else {
+                } else if reflectionMode != .afterClosing {
                     warmingSlot
                 }
             } else if showField {
@@ -689,10 +740,12 @@ struct QuickReflectionView: View {
                 // it commits whatever's there, even nothing, and shows the
                 // reached-count confirmation with the mirror option.
                 PrimaryAction("Save Reflection") { save() }
-            } else {
+            } else if reflectionMode != .afterClosing {
                 // Audio-first main state: the Skip ghost, muted grey. It occupies
                 // the primary slot (it morphs into Save in place), so it keeps
                 // that slot's height. Tapping opens the app straight away.
+                // (No Skip in after-closing: the session screen is reached by
+                // choosing to tap the question; the header's ✕ is the way back.)
                 SecondaryAction("Skip & Open \(target.displayName)",
                                       height: Tokens.primaryHeight) { skipAndOpen() }
             }
@@ -770,7 +823,9 @@ struct QuickReflectionView: View {
         fieldFocused = false
         typing = false
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-            guided = GuidedAnswers()
+            guided = GuidedAnswers(script: reflectionMode == .afterClosing
+                                   ? GuidedScript.afterClosing
+                                   : GuidedScript.standard)
         }
     }
 
@@ -951,7 +1006,7 @@ struct QuickReflectionView: View {
     /// completion is `false` and the failure path above runs, same as a dead
     /// scheme.
     private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
-        // Extracted to `TargetLauncher` (0078) so the connect guide's test
+        // Extracted to `TargetLauncher` (0087) so the connect guide's test
         // launches through the identical universal-link contract.
         TargetLauncher.open(url, completion: completion)
     }
@@ -966,10 +1021,14 @@ struct QuickReflectionView: View {
     /// The header ✕ / put-down: keep the words, don't open. Arm the window so if
     /// they slip into the app moments later anyway, it reads as this same reach
     /// rather than re-prompting.
+    ///
+    /// Not in after-closing mode (0087): there is no live reach to shield, and
+    /// arming the OPEN side's window here would make a re-open within it read
+    /// as a cooldown echo — swallowing the reach row that re-open should mint.
     private func closeToMirror() {
         discardLiveRecording()
         saveContent()
-        RetriggerGuard.stamp(target.id)
+        if reflectionMode != .afterClosing { RetriggerGuard.stamp(target.id) }
         finish()
     }
 

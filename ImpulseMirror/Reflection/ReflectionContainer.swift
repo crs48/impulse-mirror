@@ -10,6 +10,7 @@ struct ReflectionContainer: View {
     let kind: PendingReflection.Kind
     let startedAt: Date
     var surface: String = "appIntent"
+    var mode: ReflectionMode = .beforeOpening
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
@@ -41,7 +42,8 @@ struct ReflectionContainer: View {
     /// and classic surfaces were retired once this became the committed direction).
     @ViewBuilder
     private func reflection(for target: Target) -> some View {
-        QuickReflectionView(target: target, startedAt: startedAt, surface: surface) { finish() }
+        QuickReflectionView(target: target, startedAt: startedAt, surface: surface,
+                            reflectionMode: mode) { finish() }
     }
 
     private var resolvedTarget: Target? {

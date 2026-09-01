@@ -6,13 +6,19 @@ import SwiftData
 /// very same code.
 enum MirrorStats {
 
-    /// **The one counting boundary.** Every `Reach` row is a reach — except a `manual`
-    /// one: a reflection the user started deliberately from the mirror is journaling,
-    /// not a reach for the app, so it never counts (0054; the old rule leaned on
-    /// opens, a metric this product no longer tracks).
+    /// **The one counting boundary.** Every `Reach` row is a reach — except the
+    /// two non-reach citizens of the table: a `manual` one (a reflection the
+    /// user started deliberately from the mirror is journaling, not a reach —
+    /// 0054) and a `closeIntent` one (a session note answered after the app
+    /// closed — 0087; the session's reach was already counted at the open).
+    /// One exclusion here keeps both out of the mirror, the weekly digest, and
+    /// the research corpus at once, since all three consume this output.
+    static let uncounted: Set<String> =
+        [Surface.manual.rawValue, Surface.closeIntent.rawValue]
+
     @MainActor
     static func reaches(_ all: [Reach]) -> [Reach] {
-        all.filter { $0.surface != Surface.manual.rawValue }
+        all.filter { !uncounted.contains($0.surface) }
     }
 
     // MARK: - Shapes

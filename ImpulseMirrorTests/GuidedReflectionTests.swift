@@ -15,6 +15,13 @@ final class GuidedReflectionTests: XCTestCase {
 
     private let app = "Twitter"
 
+    /// Both scripts (0087 added the session one). Every copy-rule test below
+    /// walks this list, so a third script joins the lints by joining it.
+    private let scripts: [(name: String, script: [GuidedQuestion])] = [
+        ("standard", GuidedScript.standard),
+        ("afterClosing", GuidedScript.afterClosing),
+    ]
+
     // MARK: - The sentence
 
     func testTheThreeAnswersFlattenIntoOneSentence() {
@@ -27,30 +34,50 @@ final class GuidedReflectionTests: XCTestCase {
                        + "Right now I am killing time. I feel bad about this reach.")
     }
 
-    /// Every reachable combination, not a sampled few: the script is small
-    /// enough to walk exhaustively, and the thing this is really guarding is
-    /// that no pairing of clauses produces a sentence that trips the checks
-    /// further down this file.
+    /// Every reachable combination of every script, not a sampled few: the
+    /// scripts are small enough to walk exhaustively (an odometer over the
+    /// option counts, so a script of any length joins the walk), and the
+    /// thing this is really guarding is that no pairing of clauses produces
+    /// a sentence that trips the checks further down this file.
     func testEveryCombinationComposesCleanly() {
-        let script = GuidedScript.standard
-        for first in script[0].options.indices {
-            for second in script[1].options.indices {
-                for third in script[2].options.indices {
-                    var answers = GuidedAnswers()
-                    answers.choose(first)
-                    answers.choose(second)
-                    answers.choose(third)
-                    let sentence = answers.sentence(appName: app)
-                    XCTAssertNotNil(sentence, "\(first)/\(second)/\(third)")
-                    guard let sentence else { continue }
+        for (name, script) in scripts {
+            var picks = Array(repeating: 0, count: script.count)
+            while true {
+                var answers = GuidedAnswers(script: script)
+                picks.forEach { answers.choose($0) }
+                let context = "\(name) \(picks.map(String.init).joined(separator: "/"))"
+                let sentence = answers.sentence(appName: app)
+                XCTAssertNotNil(sentence, context)
+                if let sentence {
                     XCTAssertFalse(sentence.contains(GuidedScript.appToken),
                                    "the app-name token must never survive into the words")
                     XCTAssertTrue(sentence.contains(app),
-                                  "the first clause always names the app")
-                    assertLintClean(sentence, context: "\(first)/\(second)/\(third)")
+                                  "the first clause always names the app (\(context))")
+                    assertLintClean(sentence, context: context)
                 }
+                // Advance the odometer; done when it wraps.
+                var digit = script.count - 1
+                while digit >= 0 {
+                    picks[digit] += 1
+                    if picks[digit] < script[digit].options.count { break }
+                    picks[digit] = 0
+                    digit -= 1
+                }
+                if digit < 0 { break }
             }
         }
+    }
+
+    /// The session script's golden (0087) — the flattened sentence the spec
+    /// promises, pinned the way the intercept script's is above.
+    func testTheSessionScriptFlattensIntoOneSentence() {
+        var answers = GuidedAnswers(script: GuidedScript.afterClosing)
+        answers.choose(1)   // No
+        answers.choose(0)   // An endless scroll
+        answers.choose(2)   // Anxious
+        XCTAssertEqual(answers.sentence(appName: "Instagram"),
+                       "I checked Instagram unconsciously. It was an endless scroll. "
+                       + "I'm leaving anxious.")
     }
 
     /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and
@@ -143,13 +170,15 @@ final class GuidedReflectionTests: XCTestCase {
     /// corrupt the parse — silently, a week later, in a document only a model
     /// ever reads.
     func testNoClauseCanBreakTheDigestTable() {
-        for question in GuidedScript.standard {
-            XCTAssertFalse(question.prompt.contains(" | "), question.prompt)
-            for option in question.options {
-                guard let clause = option.clause else { continue }
-                XCTAssertFalse(clause.contains(" | "), clause)
-                XCTAssertFalse(clause.contains("\n"), clause)
-                XCTAssertFalse(clause.contains("|"), "not even a bare pipe: \(clause)")
+        for (name, script) in scripts {
+            for question in script {
+                XCTAssertFalse(question.prompt.contains(" | "), "\(name): \(question.prompt)")
+                for option in question.options {
+                    guard let clause = option.clause else { continue }
+                    XCTAssertFalse(clause.contains(" | "), "\(name): \(clause)")
+                    XCTAssertFalse(clause.contains("\n"), "\(name): \(clause)")
+                    XCTAssertFalse(clause.contains("|"), "\(name): not even a bare pipe: \(clause)")
+                }
             }
         }
     }
@@ -158,11 +187,15 @@ final class GuidedReflectionTests: XCTestCase {
     /// other copy. The app failing its own lint with words the app wrote is
     /// the specific embarrassment this prevents.
     func testEveryClauseIsLintClean() {
-        for question in GuidedScript.standard {
-            assertLintClean(question.prompt, context: "prompt")
-            for option in question.options {
-                assertLintClean(option.label, context: "label")
-                if let clause = option.clause { assertLintClean(clause, context: "clause") }
+        for (name, script) in scripts {
+            for question in script {
+                assertLintClean(question.prompt, context: "\(name) prompt")
+                for option in question.options {
+                    assertLintClean(option.label, context: "\(name) label")
+                    if let clause = option.clause {
+                        assertLintClean(clause, context: "\(name) clause")
+                    }
+                }
             }
         }
     }
@@ -170,9 +203,11 @@ final class GuidedReflectionTests: XCTestCase {
     /// Chips have to be scannable at arm's length and the drawer is a fixed
     /// height, so a label that wraps is a design bug rather than a taste one.
     func testChipLabelsStayShort() {
-        for question in GuidedScript.standard {
-            for option in question.options {
-                XCTAssertLessThanOrEqual(option.label.count, 16, option.label)
+        for (name, script) in scripts {
+            for question in script {
+                for option in question.options {
+                    XCTAssertLessThanOrEqual(option.label.count, 16, "\(name): \(option.label)")
+                }
             }
         }
     }

@@ -11,9 +11,10 @@ import Foundation
 ///
 /// It is **not** a dialogue engine. 0024 designed a branching per-app tree
 /// with a DSL, a director, and a keyword router, and every line of it was
-/// deleted in the 0045 purge. There is one script here. A second script would
-/// be a second value; choosing between them is a later problem, and until
-/// someone actually needs it there is nothing here to select over.
+/// deleted in the 0045 purge. There are two scripts here — `standard` for the
+/// intercept, `afterClosing` (0087) for the session question — and choosing
+/// between them is the caller's one-line decision (`QuickReflectionView`
+/// picks by its `mode`). Still values, still no engine.
 
 /// One answer chip.
 ///
@@ -92,6 +93,36 @@ enum GuidedScript {
             GuidedOption(label: "Good", clause: "I feel good about this reach."),
             GuidedOption(label: "Bad", clause: "I feel bad about this reach."),
             GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
+        ]),
+    ]
+
+    /// The session script (0087) — the second value 0071's header predicted.
+    /// Asked *after* the app closed, from the close notification's tap-through,
+    /// so the tense split above collapses: the session is over, and both the
+    /// questions and the clauses are past tense. Same copy rules, same lints,
+    /// same three-beat shape as `standard`.
+    static let afterClosing: [GuidedQuestion] = [
+        // Three beats (Ananta, device passes): the conscious check, the
+        // session's texture, the exit state. The middle chips each answer
+        // "what kind of session" grammatically — the earlier
+        // hooked/nothing-hooked pair did not and was cut for it. "An endless
+        // scroll" says the doomscroll thing without the word, which
+        // `ReviewLint.shameVocabulary` bans outright.
+        GuidedQuestion(prompt: "Did you check \(appToken) consciously?", options: [
+            GuidedOption(label: "Yes", clause: "I checked \(appToken) consciously."),
+            GuidedOption(label: "No", clause: "I checked \(appToken) unconsciously."),
+        ]),
+        GuidedQuestion(prompt: "What kind of session was that?", options: [
+            GuidedOption(label: "Endless scroll", clause: "It was an endless scroll."),
+            GuidedOption(label: "A useful one", clause: "It was actually useful."),
+            GuidedOption(label: "A rabbit hole", clause: "I got pulled down a rabbit hole."),
+            GuidedOption(label: "Toes in the sand", clause: "I was just kicking my toes in the sand."),
+        ]),
+        GuidedQuestion(prompt: "How are you leaving?", options: [
+            GuidedOption(label: "Uplifted", clause: "I'm leaving uplifted."),
+            GuidedOption(label: "Wired", clause: "I'm leaving wired."),
+            GuidedOption(label: "Anxious", clause: "I'm leaving anxious."),
+            GuidedOption(label: "About the same", clause: "I'm leaving about the same as I came."),
         ]),
     ]
 }

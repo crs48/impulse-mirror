@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UserNotifications
+#endif
 
 /// The Pro beta gate's two Settings surfaces (0075, hidden for the free
 /// launch by 0086).
@@ -68,6 +71,15 @@ struct ProBetaDeveloperSection: View {
 
     @State private var beta = ProBeta.shared
     @State private var wroteNow = false
+    #if DEBUG
+    @State private var timing = ReflectionTiming.shared   // 0087 — the mode button
+    #if os(iOS)
+    /// Whether notifications are denied app-wide — the one state where the
+    /// close toggle is a silent dead end, so the caption says so (0087
+    /// review). Read once per appearance of the section.
+    @State private var notificationsDenied = false
+    #endif
+    #endif
 
     // Read back what the "Stamp Git Branch" build phase wrote (Release too,
     // since 0075 — the production verification reads this row). A build made
@@ -113,6 +125,60 @@ struct ProBetaDeveloperSection: View {
                 // 0053 — the end-to-end pilot run: desk key → real digest →
                 // OpenRouter → the deck, with the writer name surfaced.
                 NavigationLink("Pilot Desk") { PilotDeskView() }
+                // 0087 — the close-question toggle, a pure appendage: the
+                // intercept behaves exactly as shipped either way, and this
+                // adds a notification question after the app closes. Needs
+                // the second automation, which the caption teaches. iOS only:
+                // the Mac has no Is Closed automation and no close-side
+                // delivery, so the toggle would promise something that can
+                // never arrive (`afterClosingEnabled` is hard-false off iOS
+                // for the same reason).
+                #if os(iOS)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Reflect after closing (prototype)", isOn: Binding(
+                        get: { timing.afterClosing },
+                        set: { on in
+                            timing.afterClosing = on
+                            // Turning the mode on IS the consent moment: ask
+                            // for banner delivery right here, at most once
+                            // ever (the ask-latch), while the user is opting
+                            // into a notification feature. Toggling off
+                            // clears EVERY outstanding question, whatever
+                            // its age — with the mode off no sweep runs
+                            // again, so anything spared here is immortal
+                            // (0087 review pass 4).
+                            if on { Task { await CloseReflectNotice.requestAlertDelivery() } }
+                            else { CloseReflectNotice.clearAllQuestions() }
+                        }))
+                    Text("In Shortcuts: Automation, New. When the app is closed, "
+                         + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
+                         + "and set it to the same app.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    // The close automation's only footprint: background
+                    // intent, quiet delivery — this row is how a device test
+                    // sees that it fired at all. Reread on every render;
+                    // reopening Settings refreshes it.
+                    Text("Close automation: \(CloseReflectDiagnostics.describe()).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let tap = CloseReflectDiagnostics.describeTap() {
+                        Text("Last tap: \(tap).")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    if notificationsDenied {
+                        Text("Notifications are off for Impulse Mirror in "
+                             + "iOS Settings, so questions cannot arrive.")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .task {
+                    notificationsDenied = await UNUserNotificationCenter.current()
+                        .notificationSettings().authorizationStatus == .denied
+                }
+                #endif
                 #endif
                 #if os(iOS)
                 // 0072 — replay first-run onboarding on demand. The gate is

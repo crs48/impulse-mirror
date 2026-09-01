@@ -25,10 +25,11 @@ struct MirrorView: View {
     // on the screen you land on, and offer the way back.
     @State private var pause = PauseState.shared
     @State private var showPauseSheet = false
+    @State private var reflectionRouter = ReflectionRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
-    /// The reconnect banner's push into the connect guide (0078 review).
+    /// The reconnect banner's push into the connect guide (0087 review).
     @State private var showingSetupGuide = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the
@@ -194,11 +195,59 @@ struct MirrorView: View {
 
     /// The user's own diary lines for this app, newest first. The reflection lives on
     /// the reach itself now (0045), so this is just the reaches that carry words.
-    private var recentWords: [Reach] {
+    /// Close reflections are NOT here (0087): a session note answers a different
+    /// question than "why you reach", so it gets its own section below.
+    private func computeRecentWords() -> [Reach] {
         Array(allReaches
-            .filter { !($0.reflection ?? "").isEmpty }
+            .filter { !($0.reflection ?? "").isEmpty
+                      && $0.surface != Surface.closeIntent.rawValue }
             .sorted { $0.at > $1.at }
             .prefix(3))
+    }
+
+    /// The close-question answers (0087), newest first — what the time felt
+    /// like, said after leaving. Separate from `recentWords` on the owner's
+    /// call: reach reasons and session notes read wrong interleaved.
+    private func computeRecentCloseWords() -> [Reach] {
+        Array(allReaches
+            .filter { !($0.reflection ?? "").isEmpty
+                      && $0.surface == Surface.closeIntent.rawValue }
+            .sorted { $0.at > $1.at }
+            .prefix(3))
+    }
+
+    /// One quote row, shared by the reach-words and close-words cards (0087
+    /// review): two hand-copied row bodies had already shipped, and a styling
+    /// change landing in one would put two different quote treatments on the
+    /// same screen.
+    @ViewBuilder
+    private func quoteRow(_ reach: Reach) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
+                .font(.amBody)
+                .foregroundStyle(Tokens.textPrimary)
+                .lineLimit(3)
+            Text(reach.at.formatted(.relative(presentation: .named)))
+                .font(.amCaption)
+                .foregroundStyle(Tokens.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.Space.m)
+        .padding(.vertical, 12)
+    }
+
+    /// The one way into the journal (0066). Rendered in the reach-words card
+    /// when it exists, else in the close-words card.
+    private var journalDoor: some View {
+        Button { showingJournal = true } label: {
+            Text("See all entries for \(target.displayName)")
+                .font(.amBody)
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Space.m)
+                .padding(.vertical, 12)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: removal (0076)
@@ -341,6 +390,17 @@ struct MirrorView: View {
             // 0064 — a timed pause can lapse while this screen sits open.
             if phase == .active { pause.refresh(appIds: [target.id]) }
         }
+        // The stand-down (0087 review pass 4, TargetsListView's pattern): an
+        // externally-fired reflection sweeps presented UI through UIKit,
+        // which never resyncs SwiftUI's bindings — without this reset the
+        // swept sheet still reads as presented and re-asserts itself after
+        // the reflection. A manual reflection keeps its view of the screen.
+        .onChange(of: reflectionRouter.pending) { _, pending in
+            guard pending != nil,
+                  pending?.surface != Surface.manual.rawValue else { return }
+            confirmingRemoval = false
+            showPauseSheet = false
+        }
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }
         .sheet(isPresented: $showPauseSheet) {
@@ -377,6 +437,13 @@ struct MirrorView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Filtered+sorted ONCE per body pass (0087 review): as
+                // computed properties these ran a full sort of `allReaches`
+                // on every one of their ~13 reads below, per render of a
+                // screen that re-renders on each keystroke-adjacent change
+                // to the live @Query.
+                let recentWords = computeRecentWords()
+                let recentCloseWords = computeRecentCloseWords()
                 // 0064 — the same banner the home uses for the global pause,
                 // scoped to
                 // this mirror. A paused app must carry its own way back: the row's
@@ -523,29 +590,37 @@ struct MirrorView: View {
                         .padding(.top, Tokens.Space.xl)
                     Card {
                         ForEach(recentWords, id: \.id) { reach in
-                            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                                Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                                    .font(.amBody)
-                                    .foregroundStyle(Tokens.textPrimary)
-                                    .lineLimit(3)
-                                Text(reach.at.formatted(.relative(presentation: .named)))
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Tokens.Space.m)
-                            .padding(.vertical, 12)
+                            quoteRow(reach)
                             CardDivider()
                         }
-                        Button { showingJournal = true } label: {
-                            Text("See all entries for \(target.displayName)")
-                                .font(.amBody)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, Tokens.Space.m)
-                                .padding(.vertical, 12)
+                        journalDoor
+                    }
+                    .padding(.top, 12)
+                }
+
+                // 0087 — the close question's answers, in their own section,
+                // gone entirely when there are none (the same 0067 rule as
+                // the reach words above). Separated on the owner's call:
+                // "why you reach" and "how the time felt" are different
+                // registers and read wrong interleaved.
+                if !recentCloseWords.isEmpty {
+                    SectionLabel("What you noticed after \(target.displayName)", tone: .strong)
+                        .padding(.top, Tokens.Space.xl)
+                    Card {
+                        ForEach(recentCloseWords, id: \.id) { reach in
+                            quoteRow(reach)
+                            // The journal door lives in the reach card when
+                            // that card exists; when close words are the ONLY
+                            // words, it lives here instead — the journal must
+                            // always have a door (0066: entries the user can
+                            // neither see nor remove are the forbidden
+                            // state), and it was gated on reach words alone
+                            // (0087 review).
+                            if reach.id != recentCloseWords.last?.id || recentWords.isEmpty {
+                                CardDivider()
+                            }
                         }
-                        .buttonStyle(.plain)
+                        if recentWords.isEmpty { journalDoor }
                     }
                     .padding(.top, 12)
                 }
@@ -564,7 +639,8 @@ struct MirrorView: View {
                     ReflectionRouter.shared.begin(targetId: target.id,
                                                   surface: Surface.manual.rawValue)
                 }
-                .padding(.top, recentWords.isEmpty ? Tokens.Space.xl : Tokens.Space.m)
+                .padding(.top, recentWords.isEmpty && recentCloseWords.isEmpty
+                         ? Tokens.Space.xl : Tokens.Space.m)
 
                 // 0076 — the way out, at the end of the report rather than in
                 // the toolbar: removing a mirror should cost a scroll past

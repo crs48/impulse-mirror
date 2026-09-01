@@ -436,4 +436,72 @@ final class MigrationTests: XCTestCase {
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),
                       "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V4")
     }
+
+    // MARK: - Unknown-era quarantine (0087 device find)
+
+    /// A store no schema in the plan knows (here: a throwaway "Relic" model)
+    /// is quarantined BEFORE the first open — the device find behind this:
+    /// opening it first poisons CoreData's per-URL metadata cache, so the
+    /// old open-then-quarantine-then-retry order failed identically on the
+    /// retry and crash-looped launch until the app was deleted.
+    func testAnUnknownEraStoreIsQuarantinedUnopenedAndTheLiveStoreCreates() throws {
+        let url = try makeStoreURL()
+        try autoreleasepool {
+            let relicSchema = Schema(versionedSchema: RelicSchema.self)
+            let relic = try ModelContainer(
+                for: relicSchema,
+                configurations: [ModelConfiguration(schema: relicSchema, url: url)])
+            let ctx = ModelContext(relic)
+            ctx.insert(RelicSchema.Relic(name: "june prototype"))
+            try ctx.save()
+        }
+
+        AppDatabase.quarantineUnknownEraStore(at: url)
+
+        let fm = FileManager.default
+        XCTAssertFalse(fm.fileExists(atPath: url.path),
+                       "the alien store is moved aside, not left to poison the open")
+        XCTAssertTrue(fm.fileExists(atPath: url.path + ".broken"),
+                      "the bytes survive as .broken for manual recovery")
+        let live = try openLive(at: url)
+        XCTAssertEqual(try live.fetchCount(FetchDescriptor<Target>()), 0,
+                       "a fresh, empty live store stands in its place")
+    }
+
+    /// The check must recognize EVERY plan version, not just the live one: a
+    /// V1 store is incompatible with V4's model but the plan migrates it, so
+    /// quarantining it would destroy exactly what the plan exists to save.
+    func testAKnownOldStoreIsNotQuarantined() throws {
+        let url = try makeStoreURL()
+        try autoreleasepool {
+            let v1Schema = Schema(versionedSchema: SchemaV1.self)
+            let v1 = try ModelContainer(
+                for: v1Schema,
+                configurations: [ModelConfiguration(schema: v1Schema, url: url)])
+            let ctx = ModelContext(v1)
+            ctx.insert(SchemaV1.Target(displayName: "Instagram", urlScheme: "instagram://",
+                                       isSensitive: false, isPro: false, sortOrder: 0))
+            try ctx.save()
+        }
+
+        AppDatabase.quarantineUnknownEraStore(at: url)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path),
+                      "a V1 store is the migration plan's to open, never quarantine's")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path + ".broken"))
+    }
+}
+
+/// A schema NO version of the app ever had — the stand-in for the pre-V1
+/// fossil found on a real device (2026-08-28, an Attempt/ChatMessage-era
+/// store that crash-looped launch).
+private enum RelicSchema: VersionedSchema {
+    static let versionIdentifier = SwiftData.Schema.Version(0, 0, 1)
+    static var models: [any PersistentModel.Type] { [Relic.self] }
+
+    @Model
+    final class Relic {
+        var name: String = ""
+        init(name: String) { self.name = name }
+    }
 }

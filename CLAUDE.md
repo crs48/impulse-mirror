@@ -42,7 +42,8 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 5 — 4 dropped opens, 5 dropped the sensitivity flag), and
+is `schemaVersion` 6 — 4 dropped opens, 5 dropped the sensitivity flag, 6
+added the `event` axis: "open" | "close" | "journal", 0087), and
 the corpus `opens` column. Time-on-site went the same
 way (0054): there is no `WebVisit` model and the Safari extension logs no
 duration slices — web targets exist to intercept, not to measure stays.
@@ -58,9 +59,11 @@ Guided sentences stay in the reach log, where they belong — they are real
 reasons. Adding a new `InputMethod` case is **not** a schema change;
 `inputMethod` has always been a `String?`.
 
-Counting rule (in `MirrorStats.reaches`): every `Reach` counts except
-`manual`-surface ones — a reflection started deliberately from the mirror is
-journaling, never a reach. (The old rule "manual counts if it opened" died
+Counting rule (in `MirrorStats.reaches`): every `Reach` counts except the two
+non-reach surfaces in `MirrorStats.uncounted` — `manual` (a reflection started
+deliberately from the mirror is journaling, never a reach) and `closeIntent`
+(0087: a session note answered after the app closed; the session's reach was
+already counted at the open). (The old rule "manual counts if it opened" died
 with opens.)
 
 ## The Pro beta gate (0075, hidden for the free launch by 0086)

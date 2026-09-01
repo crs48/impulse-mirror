@@ -61,6 +61,13 @@ enum InterceptionGate {
     }
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
+    ///
+    /// The close question (0087) is INVISIBLE to this gate, by design: the
+    /// feature is an appendage, and the intercept behaves exactly as shipped
+    /// whether or not the close toggle is on. (Earlier drafts silenced opens
+    /// in "after-mode" and cleared pending questions from here; both were
+    /// removed — the close side leans on the cooldown stamps this gate's
+    /// callers already leave, and touches nothing of theirs.)
     static func decide(targetId: UUID) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }

@@ -10,7 +10,11 @@ import SwiftData
 /// flat app lock is on, the export button authenticates first (0054).
 enum ReflectionsExport {
     struct Reflection: Codable {
-        let timestamp: Date        // when the reach happened
+        /// When the event happened. For an "after closing" row this is when
+        /// the SESSION ENDED (the close fire carried in the notification),
+        /// not when the user got around to replying — so the journal order is
+        /// the order of the sessions the words describe (0087).
+        let timestamp: Date
         let app: String
         let text: String?          // the words; null when the reflection was empty
         // 0071 added "buttons" (the guided drawer composed the sentence and it
@@ -19,6 +23,10 @@ enum ReflectionsExport {
         let inputMethod: String?   // "typed" | "spoken" | "buttons" | "mixed" | null
         let wordCount: Int
         let trigger: String        // human-readable provenance (see triggerName)
+        /// The machine axis for analysis (0087): "open" | "close" | "journal",
+        /// from `Surface.eventClass`. An unknown surface from an older store
+        /// exports "open", matching how every reader degrades.
+        let event: String
         let id: String             // stable across exports (the reach id)
     }
 
@@ -68,13 +76,16 @@ enum ReflectionsExport {
                 inputMethod: r.inputMethod,
                 wordCount: words.isEmpty ? 0 : words.split(whereSeparator: \.isWhitespace).count,
                 trigger: triggerName(r.surface),
+                event: Surface(rawValue: r.surface)?.eventClass ?? "open",
                 id: r.id.uuidString)
         }
 
-        // schemaVersion 5 (0054): `opens` is gone (not a metric we track), and so
-        // is `isSensitive` — sensitivity went flat, so rows carry full text and the
-        // share action itself sits behind the app lock.
-        let payload = Payload(schemaVersion: 5, exportedAt: Date(), reflections: rows)
+        // schemaVersion 6 (0087): rows gained `event` — a new field is a shape
+        // change, unlike 0071's new inputMethod *value*, which bumped nothing.
+        // (5, from 0054: `opens` is gone — not a metric we track — and so is
+        // `isSensitive`; sensitivity went flat, so rows carry full text and the
+        // share action itself sits behind the app lock.)
+        let payload = Payload(schemaVersion: 6, exportedAt: Date(), reflections: rows)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -94,6 +105,7 @@ enum ReflectionsExport {
         switch kind {
         case .appIntent:                    return "reached for app"
         case .manual:                       return "self-started"
+        case .closeIntent:                  return "after closing"
         case .deepLink:                     return "deep link"
         case .safariExt:                    return "website"
         case .macAppOpen:                   return "app open"
