@@ -131,10 +131,14 @@ final class OnboardingArtTests: XCTestCase {
         XCTAssertEqual(OnboardingArt.tiles.count, 9)
     }
 
-    /// The gold exists twice: as this token, which strokes the insight pill,
-    /// and baked into `PatternGraph`'s two SVGs, which draw the lens and the
-    /// caught dots directly above that pill. They are inches apart on one
-    /// screen, and nothing but a `sed` in a comment keeps them equal.
+    /// The gold exists twice: as this token and baked into `PatternGraph`'s
+    /// two SVGs, which draw the lens and the caught dots. They are inches
+    /// apart on one screen, and nothing but a `sed` in a comment keeps them
+    /// equal.
+    ///
+    /// It no longer strokes the insight pill: that pill became a page 2 quote
+    /// capsule and lost its outline, so nothing on the patterns page is gold
+    /// except the asset. This test is now about the asset and the token alone.
     ///
     /// So: render the asset and look for the token's own colour in it. Change
     /// one without the other — the likely edit, since the token is what a
