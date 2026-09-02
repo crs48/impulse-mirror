@@ -19,7 +19,7 @@ Two deliberate changes of substance, both from the audit:
 import json, re, os
 from collections import Counter
 
-D = "AttentionMirror/Review/Fixtures/"
+D = "ImpulseMirror/Review/Fixtures/"
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 # A tiny deterministic PRNG so reruns are byte-identical.

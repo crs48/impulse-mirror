@@ -87,9 +87,9 @@ jobs:
       - name: Live end-to-end against the production desk
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:AttentionMirrorTests/LiveDeskCanaryTests \
+            -only-testing:ImpulseMirrorTests/LiveDeskCanaryTests \
             CODE_SIGNING_ALLOWED=NO test | tee /tmp/canary.log
 
       # ...and a skipped canary is a FAILED canary. Without this the silent skip

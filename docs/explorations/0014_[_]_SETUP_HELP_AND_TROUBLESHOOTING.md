@@ -30,9 +30,9 @@ The decisive constraint: **iCloud links share *shortcuts* (action sequences), no
 actually hard. And our "action" is already a **single App Intent** that
 auto-appears in Shortcuts (0009), so there's almost nothing to share anyway.
 
-> **2026-08 note:** 0069 is the mechanism deep-dive behind this verdict — the
+> **2026-08 note:** 0088 is the mechanism deep-dive behind this verdict — the
 > CloudKit record format, the signing pipeline, the per-app-link variant, and
-> the final closure (links ditched; the salvageable kernel became 0070).
+> the final closure (links ditched; the salvageable kernel became 0089).
 
 ## Executive Summary
 

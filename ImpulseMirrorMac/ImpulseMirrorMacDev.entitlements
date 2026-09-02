@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Local ad-hoc-signed development/validation builds (0034): the App Group
+	     entitlement is provisioning-profile-gated on macOS, and headless builds
+	     have no Xcode account session — so this variant drops it (AppGroup.defaults
+	     falls back to .standard, same-process behavior) while keeping the sandbox
+	     the product design is validated against. Release/MAS builds use
+	     ImpulseMirrorMac.entitlements via the project setting.
+	     Build with: xcodebuild ... CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+	       DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+	       CODE_SIGN_ENTITLEMENTS=ImpulseMirrorMac/ImpulseMirrorMacDev.entitlements -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

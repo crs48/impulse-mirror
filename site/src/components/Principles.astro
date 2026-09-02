@@ -1,25 +1,24 @@
 ---
 const principles = [
-  { title: "Non-blocking", body: "No timers, no lockouts, no friction-for-friction's-sake. You always get to do what you came to do." },
+  { title: "Non-blocking", body: "No timers, no lockouts, no friction for friction's sake. You always get to do what you came to do." },
   { title: "Non-judgmental", body: "There's no goal to get you off your phone. The only goal is awareness of what you're actually doing." },
-  // Deliberately says where your words LIVE, not that they never move: the AI
-  // weekly review sends that week's reasons to the provider, which privacy.md
-  // spells out. "Stays on your device" is the storage claim (there is no
-  // account and no copy on our side); it is not a claim that nothing is ever
-  // transmitted. Keep this tile and privacy.md agreeing on that distinction.
-  // (The research tally that used to be the other caveat is parked — 0066.)
-  { title: "Private", body: "What you write stays on your device. No account, no profile, no selling your data, nothing that tracks you across the web. Your attention is nobody's business but yours." },
+  // "Stays on your device" is now unqualified — the free launch (0086) parked
+  // the weekly AI review, so nothing the user writes is ever transmitted and
+  // privacy.md says "No exceptions". If the review (or the parked research
+  // tally, 0066) ever ships, this tile and privacy.md must regain the
+  // storage-vs-transmission distinction together.
+  { title: "Private", body: "What you write stays on your device. No account, no profile, nothing that tracks you across the web. Your attention is nobody's business but yours." },
 ];
 ---
 
-<section id="principles" style="background:#000;color:#f5f5f7">
-  <div class="mx-auto max-w-5xl px-6 py-20">
-    <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl text-center">Three promises</h2>
-    <div class="mt-12 grid gap-10 sm:grid-cols-3">
+<section id="principles" class="mt-[120px]" style="background:var(--color-chip)">
+  <div class="mx-auto max-w-[1120px] px-5 py-16 sm:px-8 sm:py-[88px]">
+    <h2 class="text-center text-[clamp(29px,3.4vw,38px)] font-bold" style="letter-spacing:-1px">Three promises</h2>
+    <div class="mt-[52px] grid gap-8 sm:gap-12" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
       {principles.map((p) => (
-        <div class="text-center sm:text-left">
-          <h3 class="text-xl font-semibold">{p.title}</h3>
-          <p class="mt-2" style="color:#a1a1a6">{p.body}</p>
+        <div class="text-center">
+          <div class="text-[18px]" style="font-weight:590">{p.title}</div>
+          <p class="mt-2.5 text-[15px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">{p.body}</p>
         </div>
       ))}
     </div>

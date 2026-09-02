@@ -1,39 +1,49 @@
 ---
-import DeviceFrame from "./DeviceFrame.astro";
-const repo = "https://github.com/crs48/attention-mirror";
+import Mark from "./Mark.astro";
+import AppleLogo from "./AppleLogo.astro";
+import PhoneFrame from "./PhoneFrame.astro";
+import ReflectScreen from "./screens/ReflectScreen.astro";
+import SavedScreen from "./screens/SavedScreen.astro";
+import { appStoreUrl, showComingSoon } from "../consts";
 ---
 
-<section class="px-6 pt-16 pb-12 sm:pt-24 text-center">
-  <div class="mx-auto max-w-3xl">
-    <p class="text-sm font-medium tracking-wide" style="color:var(--color-accent)">A mirror for your attention</p>
-    <h1 class="mt-3 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-7xl">
-      See <span style="font-style:italic">why</span> you open your apps.
-    </h1>
-    <p class="mt-6 mx-auto max-w-xl text-xl" style="color:var(--text-mute)">
-      Before you open Instagram, X, or YouTube, Attention Mirror asks why. It never
-      blocks you and never judges — it just helps you notice, then shows your
+<section id="top" class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-center gap-10 px-5 pb-10 pt-12 sm:gap-14 sm:px-8 sm:pt-20">
+  <div class="min-w-[min(340px,100%)] max-w-[520px] flex-[1_1_420px]">
+    <div class="pill-soft px-[15px] py-[7px] text-[13px]">
+      <Mark width={9} strokeWidth={1.6} />
+      A mirror for your attention
+    </div>
+    <h1 class="mt-[22px] text-[clamp(42px,4.6vw,62px)] font-bold leading-[1.06]" style="letter-spacing:-2.2px;text-wrap:balance">See why you open your apps.</h1>
+    <p class="mt-6 text-[18px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">
+      Before you open Instagram, X, or YouTube, Impulse Mirror asks why. It never
+      blocks you and never judges. It just helps you notice, then shows your
       patterns back to you.
     </p>
-    <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
-      <a href={repo} class="pill px-7 py-3.5 text-[15px] font-medium text-white" style="background:var(--color-accent)">
-        View on GitHub
+    <div class="mt-[34px] flex flex-wrap items-center gap-3">
+      <a href={appStoreUrl} class="pill-dark h-[52px] px-[30px] text-[16px]">
+        <AppleLogo width={16} />Download on the App Store
       </a>
-      <a href="#features" class="pill px-7 py-3.5 text-[15px] font-medium"
-         style="border:1px solid var(--hairline);color:var(--text)">
-        Take a look ↓
+      <a href="#features" class="pill-soft h-[52px] px-[26px] text-[16px]">
+        Take a look <span class="text-[15px]">↓</span>
       </a>
     </div>
-    <p class="mt-4 text-[13px]" style="color:var(--text-mute)">Coming soon to the App Store · on-device, no account.</p>
+    {showComingSoon && (
+      <p class="mt-[22px] text-[13.5px]" style="color:var(--text-faint)">Coming soon to the App Store · on-device, no account.</p>
+    )}
   </div>
 
-  <div class="mt-14 flex flex-wrap items-end justify-center gap-8 sm:gap-12">
-    <figure class="text-center">
-      <DeviceFrame name="reflect" alt="The Attention Mirror reflection screen" width={224} />
-      <figcaption class="mt-4 text-[13px] font-medium" style="color:var(--text-mute)">Ask <em>why</em>, in the moment</figcaption>
+  <div class="mx-auto flex flex-wrap items-start justify-center gap-9 px-2 py-3">
+    <figure class="flex flex-col items-center gap-4">
+      <PhoneFrame width={250}>
+        <ReflectScreen />
+      </PhoneFrame>
+      <figcaption class="text-[12.5px] italic" style="color:var(--text-faint)">Ask why, in the moment</figcaption>
     </figure>
-    <figure class="text-center">
-      <DeviceFrame name="mirror" alt="The mirror: daily reach bars and the hours you reach most" width={224} />
-      <figcaption class="mt-4 text-[13px] font-medium" style="color:var(--text-mute)">See your patterns reflected back</figcaption>
+    <figure class="flex flex-col items-center gap-4">
+      <PhoneFrame width={250}>
+        <SavedScreen />
+      </PhoneFrame>
+      <figcaption class="text-[12.5px] italic" style="color:var(--text-faint)">Then carry on. Never a gate</figcaption>
     </figure>
   </div>
 </section>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Chromium build of the shared WebExtension (0034). One source of truth —
-// AttentionMirrorWebExt/Resources/ (the Safari bundle) — emitted with the two
+// ImpulseMirrorWebExt/Resources/ (the Safari bundle) — emitted with the two
 // Chromium divergences applied:
 //
 //   1. Manifest: Chrome MV3 rejects the event-page `"background.scripts"` form
@@ -15,7 +15,7 @@
 //
 // Usage:  node scripts/webext-build/build.mjs        → dist/webext-chrome/
 //         (load unpacked via chrome://extensions, or zip for the Web Store:
-//          cd dist/webext-chrome && zip -r ../attention-mirror-chrome.zip .)
+//          cd dist/webext-chrome && zip -r ../impulse-mirror-chrome.zip .)
 //
 // Zero dependencies; safe to re-run (clean rebuild each time).
 
@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const src = join(root, "AttentionMirrorWebExt", "Resources");
+const src = join(root, "ImpulseMirrorWebExt", "Resources");
 const out = join(root, "dist", "webext-chrome");
 
 const SHIM = 'globalThis.browser ??= globalThis.chrome;\n';
