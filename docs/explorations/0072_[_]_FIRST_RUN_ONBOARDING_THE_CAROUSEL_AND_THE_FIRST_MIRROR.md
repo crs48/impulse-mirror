@@ -972,6 +972,37 @@ be re-argued from the source.
 
 ### The copy
 
+> **Three of these four lines were replaced on 2026-09-02**, along with the
+> patterns page's insight pill. This section is the August record and is left
+> as written; the live strings are in `OnboardingPage.headline` and
+> `PatternsArt.insight`, each carrying its own rationale. What changed and why:
+>
+> | | August 2026 | Now |
+> |---|---|---|
+> | 1 | Put a mirror / in front of any app. | *unchanged* |
+> | 2 | Reflect for a moment / each time you open it. | Reflect on your impulse / each time you open it. |
+> | 3 | Find your patterns. / Even the sneaky ones ;) | Find your / unconscious patterns. |
+> | 4 | Your apps. / On your terms. | Keep your apps. / Break your loops. |
+>
+> The through-line is that the app was simplified to observation only, and the
+> deck was still selling the version that reported to you. Page 3's pill said
+> "you check the chat 10× more since muting it" — a computed insight this
+> product does not produce, since the mirror hands back your own words and
+> *you* find the pattern. Page 4's "On your terms" implied control the app
+> never offers: nothing is blocked, which a user discovers at their first
+> intercept. And four screens introducing Impulse Mirror never said *impulse*,
+> so page 2 now names the act the intercept actually asks about.
+>
+> Page 4's illustration keeps its mechanic and two of its three words:
+> `doomscroll` and `dopamine addiction` stay, and `brain rot` became
+> `brain fog` — same slot in the escalation, same "brain ___" shape, a phrase
+> people use rather than one that dates. The new headline is what repairs the
+> drawing's promise: pills bursting on the mirror read as *the app repels threats* under "On
+> your terms" and as *your loops breaking* under "Break your loops", so the
+> drawing needed a different caption rather than different words. Those three
+> also escalate (behavior, mechanism, consequence), which is why they read as
+> a set and why replacing them with tidier synonyms made them worse.
+
 Four headlines, two lines each, breaking on the phrase rather than where the
 line ran out, all ending in a full stop:
 
