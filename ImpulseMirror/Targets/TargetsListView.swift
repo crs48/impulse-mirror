@@ -3,11 +3,19 @@ import SwiftData
 
 /// Home screen (0060 mockup): date line, greeting, the day's reach sentence,
 /// a dot plot of when, and the "Your mirrors" card of tracked apps. Tap a row
-/// to open its mirror; add or manage apps in Settings → "Apps you track" (the
-/// home carries no + : adding an app is a rare setup act, not a top-level
-/// action). The empty state still offers the way in, since a first-run user
-/// has nothing else to go on. Untracked apps are hidden here but their data
-/// is kept in the store (0016).
+/// to open its mirror; the card's last row adds a new one (0088), and Settings
+/// → "Add a Mirror" opens the same catalog. Untracked apps are hidden here but
+/// their data is kept in the store (0016).
+///
+/// 0060 left the home without a `+` — "adding an app is a rare setup act, not
+/// a top-level action" — and relied on the empty state to carry the
+/// invitation. That held until 0072 shipped onboarding with no Skip and a
+/// picker that creates a `Target` mid-flow: every user now reaches this screen
+/// with a mirror already made, so the empty state is reachable only by
+/// removing every one you have, and onboarding's closing "you can add more
+/// anytime" was answered nowhere here. 0088 puts the way in at the bottom of
+/// the card it extends rather than in the toolbar, which is still reserved for
+/// acts on the whole screen (the pause) or the whole app (settings).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
@@ -154,7 +162,10 @@ struct TargetsListView: View {
                 NavigationStack { MacAppPicker() }
                     .frame(minWidth: 440, minHeight: 480)
                 #else
-                NavigationStack { TrackedAppsView() }
+                // 0088 — from the home, finishing the setup walk should land
+                // back on the home. Settings keeps the default: it pushes the
+                // catalog, so the catalog is the destination there.
+                NavigationStack { TrackedAppsView(dismissesAfterSetup: true) }
                 #endif
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
@@ -387,6 +398,7 @@ struct TargetsListView: View {
             onInvite: { showPaywall = true },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
+            onAdd: { showingAdd = true },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
@@ -436,7 +448,10 @@ struct TargetsListView: View {
             // said the opposite of what this screen means.
             Text("Add the apps you want to reflect on before opening.")
         } actions: {
-            Button("Add an app") { showingAdd = true }
+            // 0088 — the same words as the card's row and the Settings
+            // door. "App" predates the 2026-08-04 rename to "Add a Mirror",
+            // and the section above this card is called "Your mirrors".
+            Button("Add a mirror") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -488,6 +503,9 @@ struct HomeScroll: View {
     /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
+    /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
+    /// snapshot goldens construct `HomeScroll` unchanged.
+    var onAdd: () -> Void = {}
     let rows: [Row]
 
     var body: some View {
@@ -544,10 +562,18 @@ struct HomeScroll: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }
-                        if index < rows.count - 1 {
-                            CardDivider(inset: Tokens.rowDividerInset)
-                        }
+                        // 0088 — unconditional now. The add row always
+                        // follows, so the last mirror is no longer the last
+                        // thing in the card and the `index < count - 1` guard
+                        // it needed goes with it.
+                        CardDivider(inset: Tokens.rowDividerInset)
                     }
+                    // 0088 — the way to a second mirror, in the group it
+                    // extends. Shown on past pages too, unlike "Paused": that
+                    // is a claim about now (0073) and this is a standing
+                    // capability, and a control that vanishes when you swipe
+                    // back is worse than one that is briefly beside the point.
+                    AddMirrorRow(action: onAdd)
                 }
                 .padding(.top, 12)
                 // Gives the counts a transaction to roll in. Without it the

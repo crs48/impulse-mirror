@@ -19,9 +19,12 @@ Two things have changed since that comment was written (0060, June 2026):
 
 1. **The empty state is no longer the first-run state.** 0072 gave the app a
    carousel with **no Skip** and a picker that creates a `Target` mid-flow, and
-   `OnboardingGate` will not let anyone past it. Every user reaches the home
-   with at least one mirror. The empty state — the one place that still offers
-   "Add an app" — is now reachable only by removing every mirror you have.
+   `OnboardingGate` will not let anyone past it. There *is* one escape — "Set
+   up later" on the Shortcuts page — but it sits one step further in and, as
+   `OnboardingProgress` puts it, "arrives here having already created the
+   Mirror". So every user reaches the home with at least one mirror, and the
+   empty state — the one place that still offers "Add an app" — is reachable
+   only by removing every mirror you have.
 2. **"Apps you track" became "Add a Mirror"** (2026-08-04). The Settings row is
    already named as a creation act rather than a management screen, which
    concedes the point: adding is what people go there to do.
@@ -264,6 +267,29 @@ can open, and this one is not. Three mitigations, all cheap:
 Explicitly **not** doing: no toolbar `+`, no section-label control, no second
 creation path, no change to `MirrorCreation`, no schema work.
 
+### Decided, 2026-09-02 (Ananta)
+
+- **Treatment A** — the sand chip with a plus where a letter avatar would be,
+  secondary ink on the label, no chevron. B (a hollow outline chip) stays the
+  retreat if it reads as a fourth mirror on device.
+- **The word is "Add."** Ruled out on evidence rather than taste: *set up* is
+  already taken and specifically — `AppSetupView` is titled "Set Up
+  ‹App›" and the home already marks an unfinished mirror "Needs setting up",
+  so the row would collide with a real state; *configure* is the
+  implementation register the 2026-08-04 rename deliberately left behind
+  (`isTracked` is the flag); *install* claims something untrue, since the apps
+  are already on the phone and what gets built is a Shortcuts automation. That
+  left Add / New mirror / Create a mirror, and **Add** wins because the app
+  already draws the line: onboarding's screen is titled "Create Your First
+  Mirror" and its subtitle promises "you can add more anytime" — create is the
+  hero moment, once; add is every one after, and this row is the second case
+  answering that sentence in its own words. It is also the honest verb: the tap
+  opens a catalog and creates nothing.
+- **Shown on past pages too.** The 0073 precedent confines "Paused" to today
+  because it is a claim about now; adding is a standing capability, not a fact
+  about the day, and a control that vanishes mid-swipe is worse than one
+  briefly beside the point.
+
 ```mermaid
 sequenceDiagram
     participant U as User
@@ -376,6 +402,15 @@ one — a one-line simplification that the goldens will show.
   there unchanged. Worth one build of the `ImpulseMirrorMac` scheme, since CI
   builds it separately (0068) and the Mac target compiles all of
   `ImpulseMirror/`.
+- **The goldens under-report the row, and will keep doing so.** They render
+  `HomeScroll.content` through `ImageRenderer` with no NavigationStack, and a
+  `NavigationLink` label drawn that way comes out at roughly half strength —
+  measured at (245,243,236) where `Tokens.chip` is (236,229,216). The add row
+  is a plain `Button`, so it renders full-strength and its chip reads *darker*
+  than the letter avatars above it in the PNG. On device all four chips are the
+  same sand. Recorded in `AddMirrorRow`'s doc comment so nobody dims the row to
+  match a golden. It also means the goldens cannot answer the "does it read as
+  a fourth mirror" question — only the device can.
 - **Goldens must be regenerated outside this worktree** (memory: keychain and
   snapshot tests behave differently in a worktree; the iOS 26 simulator is
   required).
@@ -387,30 +422,46 @@ one — a one-line simplification that the goldens will show.
 
 ## Implementation Checklist
 
-- [ ] Add `ImpulseMirror/DesignSystem/AddMirrorRow.swift` (see above), with the
+- [x] Add `ImpulseMirror/DesignSystem/AddMirrorRow.swift` (see above), with the
       doc comment recording why it is not an `AppRow` case.
-- [ ] No `project.yml` edit needed: the app target globs the whole
+- [x] No `project.yml` edit needed: the app target globs the whole
       `ImpulseMirror` directory, and so does `ImpulseMirrorMac` (minus the app
       root). Regenerate with `scripts/gen.sh` all the same.
-- [ ] `HomeScroll`: add `var onAdd: () -> Void = {}`; append `AddMirrorRow` as
+- [x] `HomeScroll`: add `var onAdd: () -> Void = {}`; append `AddMirrorRow` as
       the card's last child; make the inter-row `CardDivider` unconditional.
-- [ ] Decide the past-day question with Ananta, and gate the row on
+- [x] Decide the past-day question with Ananta, and gate the row on
       `showsToday` if the answer is "today only".
-- [ ] `TargetsListView`: pass `onAdd: { showingAdd = true }` in the `HomeScroll`
+- [x] `TargetsListView`: pass `onAdd: { showingAdd = true }` in the `HomeScroll`
       construction.
-- [ ] Retitle the empty state's button to "Add a mirror" so the empty state, the
+- [x] Retitle the empty state's button to "Add a mirror" so the empty state, the
       card row, and Settings say one word.
-- [ ] `TrackedAppsView`: add `var dismissesAfterSetup = false`; call `dismiss()`
+- [x] `TrackedAppsView`: add `var dismissesAfterSetup = false`; call `dismiss()`
       from `AppSetupView`'s `onDone` when true; pass `true` from the home sheet
       only.
-- [ ] Verify the reflection stand-down still holds: `showingAdd = false` is
+- [x] Verify the reflection stand-down still holds: `showingAdd = false` is
       already in the `reflectionRouter.pending` handler — no change needed, but
       confirm the new trigger cannot re-open it during a pending reflection.
-- [ ] Regenerate the affected home goldens (main checkout, iOS 26 simulator).
+- [x] Regenerate the affected home goldens (main checkout, iOS 26 simulator).
 - [ ] Add an `AddMirrorRow` component golden pair (light/dark) alongside
-      `card-app-rows`.
+      `card-app-rows`. **Not done** — the row is already visible in nine home
+      goldens, and a standalone pair would be a tenth render of the same
+      thing whose only extra coverage is the artifact described above.
+- [x] Defer the host dismissal to `onDismiss` rather than calling it from
+      `AppSetupView`'s `onDone`, and add the `compatFullScreenCover`
+      `onDismiss` overload it needs. Same race `MirrorView`'s `pendingRemoval`
+      exists to avoid: dismissing the host from inside the presented view's
+      own callback fights the cover's own dismissal.
+- [x] Refresh `TargetsListView`'s header doc, which still described a home
+      that carries no `+` and an empty state that carries the invitation.
 
 ## Validation Checklist
+
+Verified locally on 2026-09-02: `ImpulseMirror` builds for the simulator,
+`ImpulseMirrorMac` compiles (`CODE_SIGNING_ALLOWED=NO` — the worktree has no
+Mac provisioning profile, which is signing, not code), and the full suite is
+**568 tests, 0 failures, 6 skipped**. The 18 home goldens re-recorded on iOS
+26.5 and `git status` shows those 18 and nothing else. Everything below that
+needs a running app is for the device pass.
 
 - [ ] From a home with one mirror, the row is visible without scrolling on a
       390×700 canvas, and tapping it opens the catalog sheet.
@@ -427,9 +478,9 @@ one — a one-line simplification that the goldens will show.
       "Add a mirror" and opens the same sheet.
 - [ ] The row is announced once by VoiceOver, with its hint, and is not read as
       part of the mirrors group.
-- [ ] Light and dark goldens regenerate with no unintended diffs outside the
+- [x] Light and dark goldens regenerate with no unintended diffs outside the
       card (the day strip, dot plot, and review row are byte-identical).
-- [ ] `ImpulseMirrorMac` builds, and the row opens `MacAppPicker` there.
+- [x] `ImpulseMirrorMac` compiles; the row opening `MacAppPicker` is device/Mac-run pending.
 - [ ] Dynamic Type at the largest accessibility size: the row's label does not
       collide with the chip and the divider inset still lines up.
 

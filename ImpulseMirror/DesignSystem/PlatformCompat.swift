@@ -31,6 +31,22 @@ extension View {
         #endif
     }
 
+    /// The `onDismiss` overload (0088). Needed for the same reason
+    /// `MirrorView`'s removal drawer needs it: an act that dismisses the
+    /// *host* must wait until the presented cover has finished going away, or
+    /// the two dismissals race.
+    func compatFullScreenCover<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        onDismiss: @escaping () -> Void,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        #if os(iOS)
+        return fullScreenCover(item: item, onDismiss: onDismiss, content: content)
+        #else
+        return sheet(item: item, onDismiss: onDismiss, content: content)
+        #endif
+    }
+
     func compatFullScreenCover<Content: View>(
         isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content
     ) -> some View {

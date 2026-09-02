@@ -42,6 +42,20 @@ struct TrackedAppsView: View {
     /// nothing to remove yet, and the row read as an exit from a task barely
     /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
     @State private var setupShowsUntrack = false
+    /// 0088 — a finished setup walk asked this screen to close behind it. Held
+    /// rather than acted on so the dismissal happens in `onDismiss`, after the
+    /// cover has gone: same reason as `MirrorView`'s `pendingRemoval`, where
+    /// dismissing the host from inside the presented view's own callback
+    /// raced the drawer's dismissal.
+    @State private var pendingDismiss = false
+
+    /// 0088 — close this screen once a setup walk finishes, rather than
+    /// returning to the catalog behind it. True only from the home's add
+    /// sheet, where the user came to make one mirror and is done: leaving them
+    /// standing in a 220-app list cost two dismissals to get back. Settings
+    /// keeps the default — it *pushes* this view, so the catalog is the
+    /// destination there and popping it would be a surprise.
+    var dismissesAfterSetup = false
 
     @State private var query = ""
 
@@ -152,10 +166,18 @@ struct TrackedAppsView: View {
                     manageTarget = nil
                 }
             }
-            .compatFullScreenCover(item: $setupTarget) { target in
+            .compatFullScreenCover(item: $setupTarget) {
+            if pendingDismiss {
+                pendingDismiss = false
+                dismiss()
+            }
+        } content: { target in
                 NavigationStack {
                     AppSetupView(target: target,
-                                 onDone: { setupTarget = nil },
+                                 onDone: {
+                                     pendingDismiss = dismissesAfterSetup
+                                     setupTarget = nil
+                                 },
                                  onUntrack: setupShowsUntrack ? {
                                      untrackFromSetup(target)
                                      setupTarget = nil
