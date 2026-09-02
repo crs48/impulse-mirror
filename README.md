@@ -130,8 +130,7 @@ The paid AI review writer is **not** parked: `PaywallView` ships a real
 StoreKit 2 purchase, opened from the home-screen invitation whenever
 `entitlement.isSubscribed == false`, and the entitlement desk in `server/`
 serves it. Deliberately parked: web/Safari interception and the research corpus
-(both 0066, see `CLAUDE.md`), and onboarding (built, currently disabled at the
-entry point).
+(both 0066, see `CLAUDE.md`).
 
 ## How it works
 
@@ -297,7 +296,7 @@ ImpulseMirror/
   Review/        # weekly digest, template writer, card composer, lint, DEBUG lab
   Wrapped/       # the weekly review UI (cards, store, coordinator)
   Web/           # App Group bridge shared with the Safari extension
-  Onboarding/    # built, currently disabled at the entry point
+  Onboarding/    # first-run carousel, picker, Shortcuts walk (0072)
   Help/          # setup guides, diagnostics & consent
   DesignSystem/  # GlassControl (glass↔material), platform shims
 ImpulseMirrorMac/      # macOS entry point, activation observer, panel
