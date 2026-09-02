@@ -57,6 +57,31 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1)
     }
 
+    /// An app that changed address (0088: Apple News died as `applenews://`
+    /// and returned as a universal link) must adopt the user's existing row —
+    /// same UUID, address healed forward — never mint a second Target beside
+    /// it. `formerSchemes` is the bridge; a Shortcuts automation pins the
+    /// original UUID forever (0065).
+    func testTrackingARekeyedAppAdoptsTheOldRowAndHealsItsAddress() throws {
+        let ctx = try makeContext()
+        let appleNews = try entry("Apple News")
+        let old = try XCTUnwrap(appleNews.formerSchemes.first)
+        let veteran = Target(displayName: "Apple News", urlScheme: old)
+        veteran.isTracked = false
+        ctx.insert(veteran)
+        try ctx.save()
+        let id = veteran.id
+
+        let adopted = MirrorCreation.track(appleNews, in: ctx)
+
+        XCTAssertEqual(adopted.id, id, "a rekey must not orphan the pinned UUID")
+        XCTAssertEqual(adopted.urlScheme, appleNews.scheme,
+                       "the dead address should be healed to the live one")
+        XCTAssertTrue(adopted.isTracked)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1,
+                       "a second Apple News was created beside the user's own")
+    }
+
     /// A pre-0059 custom app may carry a catalog app's *name* while having its
     /// own scheme — the catalog list grandfathers it by scheme, so it gets its
     /// own row. Tapping that row must revive that target, not mint a fresh one

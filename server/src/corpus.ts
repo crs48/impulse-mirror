@@ -15,7 +15,7 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 145 shipped apps plus `other` (0061; was 33).
+/// Mirrors `AppCode` — the 192 shipped apps plus `other` (0088; 145 at 0061, 33 before that).
 /// One code per app, no buckets: see ResearchPayload.swift for why, and
 /// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
 /// popular head of the catalog, not everything tracked).

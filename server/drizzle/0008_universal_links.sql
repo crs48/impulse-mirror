@@ -3,7 +3,7 @@
 -- The corpus does not care how an app opens -- a cell is app x hour x reaches
 -- either way -- but the closed vocabulary does.
 --
--- Same rebuild as 0005, forty codes longer. NULL still passes (bucketed cells).
+-- Same rebuild as 0005, forty-seven codes longer. NULL still passes (bucketed cells).
 ALTER TABLE "cells" DROP CONSTRAINT IF EXISTS "cells_app_closed";
 --> statement-breakpoint
 ALTER TABLE "cells" ADD CONSTRAINT "cells_app_closed" CHECK ("cells"."app_code" IN (

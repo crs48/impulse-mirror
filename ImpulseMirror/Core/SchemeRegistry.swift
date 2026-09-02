@@ -11,22 +11,28 @@ import UIKit
 /// are grandfathered, but no new ones can be made). Adding an app is a code change,
 /// and a scheme that drifts is our bug rather than the user's workaround.
 ///
-/// 0061 grew it from 33 apps to ~190 across 16 categories. Two rules came with
-/// that size:
+/// 0061 grew it from 33 apps to ~190 across 16 categories, and 0088 to ~240 by
+/// adding **universal links**: an entry's address may be a custom scheme or an
+/// https URL, and `Entry.isUniversalLink` is how consumers tell. Two rules came
+/// with that size:
 ///
-/// 1. **Every scheme is confirmed on a device before it ships.** Schemes are
-///    undocumented by nature and drift between app versions, so a catalog this
-///    size cannot be assembled from community lists and trusted. Those lists are
-///    where candidates come from; the device is what makes them entries.
-/// 2. **`target.open_failed` is how we hear about drift afterwards.** A scheme
-///    that stops working is recorded in the failure ledger and shows up as a rate
-///    in the weekly runbook. Nothing here promises a scheme still works — only
-///    that it did when it was added.
+/// 1. **Every address is confirmed on a device before it ships** — scheme and
+///    universal link alike. Schemes are undocumented by nature and drift
+///    between app versions; a universal link is at least published (the app's
+///    AASA file names it), but whether the app actually opens is still only
+///    knowable by tapping with the app installed. Community lists and AASA
+///    probes are where candidates come from; the device is what makes them
+///    entries.
+/// 2. **`target.open_failed` and `target.ul_open_failed` are how we hear about
+///    drift afterwards.** An address that stops working is recorded in the
+///    failure ledger and shows up as a rate in the weekly runbook. Nothing here
+///    promises an address still works — only that it did when it was added.
 ///
 /// Every app carries its **own** SF Symbol, chosen for the app rather than its
-/// category (0061, second pass — symbols are the design). All 190 are distinct
-/// and every name was validated against the installed SF Symbols catalog at
-/// authoring time.
+/// category (0061, second pass — symbols are the design). Symbols are distinct
+/// across the whole catalog — `testEverySymbolIsDistinct` enforces it, so the
+/// claim cannot rot the way a counted one would — and every name was validated
+/// against the installed SF Symbols catalog at authoring time.
 ///
 /// What that validation cannot prove is the *availability floor*: Apple ships
 /// no offline per-version data, so a symbol added after iOS 17 would validate
@@ -87,9 +93,19 @@ enum SchemeRegistry {
     struct Entry: Identifiable, Hashable {
         var id: String { scheme.isEmpty ? name : scheme }
         let name: String
-        /// The custom scheme. Never empty: an app whose scheme nobody has
-        /// confirmed is not an entry, it is a line in the wishlist below.
-        /// A catalog entry is a promise that tapping "Open" opens something.
+        /// The app's launch address — a custom scheme (`reddit://`) or, since
+        /// 0088, a universal link (`https://apnews.com/`). Never empty: an app
+        /// whose address nobody has confirmed is not an entry, it is a line in
+        /// the wishlist below. A catalog entry is a promise that tapping
+        /// "Open" opens something.
+        ///
+        /// The two kinds launch differently and the launcher branches on this
+        /// (`TargetLauncher`): an https address must go through
+        /// `.universalLinksOnly`, because a plain open with the app missing
+        /// would bounce to Safari and report *success* — stranding the user on
+        /// a website and silencing the failure ledger. An entry is one or the
+        /// other; `isUniversalLink` is the shared answer, so consumers never
+        /// re-derive it by prefix.
         let scheme: String
         /// The date this scheme was last seen to actually open its app on a
         /// device, or empty if it never has been.
@@ -102,12 +118,32 @@ enum SchemeRegistry {
         let verifiedOn: String
         let symbol: String
         let category: Category
+        /// Addresses this app used to ship under, kept so a rekey does not
+        /// orphan anyone's data. `Target.urlScheme` is the join key between a
+        /// user's rows and the catalog; when an entry's address changes (Apple
+        /// News died as `applenews://` and returned as a universal link), a
+        /// target created under the old address would otherwise stop matching
+        /// — the picker would show two rows, tracking would mint a second
+        /// UUID, and the Shortcuts automation pinned to the first one (0065:
+        /// UUIDs are forever) would point at an orphan. `MirrorCreation.track`
+        /// and the picker both consult this list; `track` also heals the
+        /// stored address forward, since the old one is dead by definition.
+        var formerSchemes: [String] = []
+
+        /// Whether `scheme` is a universal link rather than a custom scheme.
+        /// The one place prefix knowledge lives (0088) — the field name is
+        /// 0061's, kept because renaming it would touch every entry to say
+        /// nothing new.
+        var isUniversalLink: Bool {
+            scheme.hasPrefix("https://") || scheme.hasPrefix("http://")
+        }
     }
 
-    /// Well-known custom URL schemes for common apps (0001, expanded 0061).
-    /// These aren't published by Apple and can drift between app versions —
-    /// `openURL` reports the failure, which becomes a `target.open_failed`
-    /// ledger row rather than a silently dead button.
+    /// Well-known launch addresses for common apps (0001, expanded 0061,
+    /// universal links in 0088). Neither kind is guaranteed to keep working —
+    /// schemes drift with app updates, vendors reshuffle their AASA claims —
+    /// and the failed open becomes a `target.open_failed` /
+    /// `target.ul_open_failed` ledger row rather than a silently dead button.
     /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
@@ -181,10 +217,9 @@ enum SchemeRegistry {
         Entry(name: "ChatGPT", scheme: "chatgpt://", verifiedOn: "2026-08-05", symbol: "sparkles", category: .ai),
         Entry(name: "Claude", scheme: "claude://", verifiedOn: "2026-08-05", symbol: "sparkle", category: .ai),
         Entry(name: "DeepSeek", scheme: "deepseek://", verifiedOn: "2026-08-05", symbol: "magnifyingglass.circle", category: .ai),
-        // Universal link, not a scheme: the IPA (ai.x.GrokApp) declares no
-        // CFBundleURLSchemes, only an associated domain. The reflection view
-        // opens https entries with `.universalLinksOnly`, so a missing app
-        // fails into the same "we couldn't open" path as a dead scheme.
+        // The first universal-link entry (0061 late addition): the IPA
+        // (ai.x.GrokApp) declares no CFBundleURLSchemes, only an associated
+        // domain. The general mechanics live on `Entry.scheme`'s doc.
         Entry(name: "Grok", scheme: "https://grok.com", verifiedOn: "2026-08-06", symbol: "atom", category: .ai),
         Entry(name: "Gemini", scheme: "https://gemini.google.com/app/download/mobile", verifiedOn: "2026-08-17", symbol: "wand.and.stars", category: .ai),
         Entry(name: "Perplexity", scheme: "https://www.perplexity.ai/search", verifiedOn: "2026-08-17", symbol: "magnifyingglass", category: .ai),
@@ -208,7 +243,7 @@ enum SchemeRegistry {
         Entry(name: "Sky News", scheme: "skynews://", verifiedOn: "2026-08-05", symbol: "cloud.sun", category: .news),
         Entry(name: "SmartNews", scheme: "smartnews://", verifiedOn: "2026-08-05", symbol: "rectangle.3.group", category: .news),
         Entry(name: "News Break", scheme: "newsbreak://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.up.forward", category: .news),
-        Entry(name: "Apple News", scheme: "https://news.apple.com/", verifiedOn: "2026-08-17", symbol: "apple.logo", category: .news),
+        Entry(name: "Apple News", scheme: "https://news.apple.com/", verifiedOn: "2026-08-17", symbol: "apple.logo", category: .news, formerSchemes: ["applenews://"]),
         Entry(name: "AP News", scheme: "https://apnews.com/", verifiedOn: "2026-08-17", symbol: "a.circle", category: .news),
         Entry(name: "Reuters", scheme: "https://www.reuters.com/", verifiedOn: "2026-08-17", symbol: "globe", category: .news),
         Entry(name: "Washington Post", scheme: "https://www.washingtonpost.com/", verifiedOn: "2026-08-17", symbol: "building.columns", category: .news),
@@ -332,23 +367,30 @@ enum SchemeRegistry {
     // "Open" opens something, and an entry with no scheme quietly is not.
     //
     // The scheme beside each name is the candidate that was TRIED AND FAILED,
-    // recorded so nobody spends the same guess twice. To promote one: find the
-    // real scheme (Apple Configurator downloads the IPA to a Mac; unzip it and
-    // read CFBundleURLSchemes out of Info.plist), confirm it opens the app,
-    // then move the line up with today's date on it.
+    // recorded so nobody spends the same guess twice. Two promotion routes
+    // (0088): check the app's AASA for a universal link first (Apple's mirror
+    // at app-site-association.cdn-apple.com/a/v1/<domain> is the copy iOS
+    // reads, and it ignores the vendor's bot walls), and only then the IPA
+    // route for a scheme (Apple Configurator downloads it to a Mac; read
+    // CFBundleURLSchemes out of Info.plist). Either way, confirm it opens the
+    // app on a device, then move the line up with today's date on it.
     //
-    // Whole categories are absent for a reason rather than an oversight: nearly
-    // every sportsbook, most AI assistants, and most partisan news apps keep
-    // their schemes private.
+    // What remains here after 0088's sweep is here for a reason rather than an
+    // oversight: mobile games route deep links through attribution SDKs
+    // (Branch, AppsFlyer) instead of first-party AASA, so a game with no
+    // scheme and no AASA claim is closed, not pending; and the rest publish
+    // either nothing or only share/auth-token links a bare "open the app" tap
+    // cannot use.
     //
     // Messaging
-    //   KakaoTalk                  tried: kakaotalk://,kakaolink://,kakaoplus://
+    //   KakaoTalk                  tried: kakaotalk://
+    //     (also dead on device 2026-08-17: kakaolink:// and kakaoplus://,
+    //     from the Kakao SDK docs. kakaokompassauth:// remains unguessed.)
     //
     // Mail
     //   Fastmail                   tried: fastmail://
     //
     // News & reading
-    //   Pocket                     tried: pocket://
     //   BBC News                   tried: bbcnews://
     //   MSNBC                      tried: msnbc://
     //   Politico                   tried: politico://
@@ -390,7 +432,6 @@ enum SchemeRegistry {
     //   Coffee Meets Bagel         tried: coffeemeetsbagel://
     //   Scruff                     tried: scruff://
     //
-    // Browsing & lurking
 
     /// Known apps grouped by category, in category order — for the add-app picker.
     static var grouped: [(category: Category, entries: [Entry])] {

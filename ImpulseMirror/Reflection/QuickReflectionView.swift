@@ -970,7 +970,12 @@ struct QuickReflectionView: View {
             guard opened else {
                 // The app is on the device's side of this record: `app:` is
                 // written to the local ledger only, never transmitted.
-                FailureLog.shared.record(.targetOpenFailed,
+                // Universal links get their own code (0088): their refusal can
+                // mean "user disabled links for this domain", which is not
+                // drift and must not pollute the drift rate.
+                let code: FailureCode = target.urlScheme.hasPrefix("http")
+                    ? .universalLinkOpenFailed : .targetOpenFailed
+                FailureLog.shared.record(code,
                                          app: AppCode(displayName: target.displayName))
                 // Deliberately NOT finish(). Dismissing after a failed open
                 // drops the user somewhere with no explanation, which is the

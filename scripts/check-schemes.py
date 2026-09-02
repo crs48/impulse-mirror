@@ -67,7 +67,7 @@ ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
     r'symbol: "[^"]*", category: \.(\w+)\)'
 )
-# Wishlist lines look like:  //   Max                        tried: hbomax://
+# Wishlist lines look like:  //   Temu                       tried: temu://
 WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
 
 

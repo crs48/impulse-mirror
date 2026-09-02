@@ -38,6 +38,18 @@ enum MirrorCreation {
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
             target = found
+        } else if let rekeyed = existing.first(where: { entry.formerSchemes.contains($0.urlScheme) }) {
+            // The app changed address (0088: Apple News died as `applenews://`
+            // and returned as a universal link). Adopt the user's existing row
+            // — their history and, above all, their UUID (0065: Shortcuts pins
+            // it forever) — and heal its address forward: the old one is on
+            // `formerSchemes` precisely because it no longer opens anything.
+            // Matching by former address, never by name: a pre-0059 custom app
+            // may share a catalog name, but an address the catalog itself once
+            // shipped identifies the same app (see `retrack` below).
+            rekeyed.urlScheme = scheme
+            if !rekeyed.isTracked { rekeyed.isTracked = true }
+            target = rekeyed
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, sortOrder: existing.count)

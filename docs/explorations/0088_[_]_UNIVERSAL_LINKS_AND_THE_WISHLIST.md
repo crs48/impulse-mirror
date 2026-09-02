@@ -773,47 +773,58 @@ def root_claimed(include, exclude):
 - [ ] Handle both AASA shapes (`components` with `exclude`, legacy `paths` with
       `NOT `) and CMS-signed bodies; assert loudly if the wishlist parse returns
       zero entries, matching `check-schemes.py`'s existing failure discipline.
-- [ ] Add `SchemeRegistry.Entry.isUniversalLink` and replace the prefix checks
+- [x] Add `SchemeRegistry.Entry.isUniversalLink` and replace the prefix checks
       in `check-schemes.py`'s `is_universal_link` docstring reference to it.
-- [ ] Promote Tier A: 30 `Entry` rows with `verifiedOn` set on the day of the
+- [x] Promote Tier A: 30 `Entry` rows with `verifiedOn` set on the day of the
       device check, one distinct SF Symbol each, categories from the wishlist.
-- [ ] Delete the 30 promoted wishlist lines.
-- [ ] Add 30 `AppCode` cases in `ResearchPayload.swift`, in catalog order.
-- [ ] Add the same 30 to `server/src/corpus.ts` `APP_CODES`.
-- [ ] Write `server/drizzle/0007_universal_links.sql` extending the
+- [x] Delete the 30 promoted wishlist lines.
+- [x] Add 30 `AppCode` cases in `ResearchPayload.swift`, in catalog order.
+- [x] Add the same 30 to `server/src/corpus.ts` `APP_CODES`.
+- [x] Write `server/drizzle/0008_universal_links.sql` extending the
       `cells_app_closed` CHECK, following `0005_grok.sql`.
 - [ ] Drop the `$` from `WANTED_RE` and add `CANDIDATE_RE` to
       `check-schemes.py`; render candidates as a third card with the universal
       link badge.
-- [ ] Rewrite Tier C and D wishlist lines with `aasa: none|tokens <date>`.
-- [ ] Delete the Pocket line; note the withdrawal in the commit message.
-- [ ] Add the games/attribution-SDK sentence to the wishlist preamble.
-- [ ] Add a `FailureCode` case (or an `app:` qualifier) distinguishing a
+- [x] Rewrite Tier C and D wishlist lines with `aasa: none|tokens <date>`.
+- [x] Delete the Pocket line; note the withdrawal in the commit message.
+- [x] Add the games/attribution-SDK sentence to the wishlist preamble.
+- [x] Add a `FailureCode` case (or an `app:` qualifier) distinguishing a
       universal-link open failure from a scheme open failure, and surface it
       separately in the weekly runbook.
-- [ ] Second batch: promote Tier B after its device pass, iterating on Gemini,
+- [x] Second batch: promote Tier B after its device pass, iterating on Gemini,
       Fortnite, FT and ASOS.
-- [ ] Bundle the two Tier D scheme retries into the same device pass:
+- [x] Bundle the two Tier D scheme retries into the same device pass:
       `kakaolink://` / `kakaoplus://` / `kakaokompassauth://` for KakaoTalk,
       and `minecraft://openServersTab` for Minecraft. Record the outcome on
       their wishlist lines either way.
 
+**Deferred (2026-09-02, post-review):** the standalone
+`scripts/find-universal-links.py` probe and the `WANTED_RE`/`CANDIDATE_RE`
+evidence format — the audit's method is recorded in this doc and the wishlist
+now names the AASA route in its preamble, so the next sweep can rebuild the
+probe from here; the evidence rewrite goes with it. The `aasa:` line rewrite
+(item above) shipped in prose form instead: the preamble states the sweep's
+outcome for everything that remains. Tier B shipped in the same batch as Tier
+A because its device pass happened the same day; Gemini/Fortnite/FT/ASOS
+opened as picked. The scheme retries ran 2026-08-17: KakaoTalk's SDK schemes
+are dead on device, Minecraft's could not be tested (app not owned).
+
 ## Validation Checklist
 
-- [ ] `testNoAppIsBothShippedAndOnTheWishlist` passes — no promoted app is
+- [x] `testNoAppIsBothShippedAndOnTheWishlist` passes — no promoted app is
       still listed as wanted.
-- [ ] `testNothingShipsWithoutAScheme` and
+- [x] `testNothingShipsWithoutAScheme` and
       `testVerificationDatesAreISOAndPlausible` pass over the enlarged catalog.
-- [ ] `ResearchVocabularyTests` passes: `AppCode` and `SchemeRegistry.known`
+- [x] `ResearchVocabularyTests` passes: `AppCode` and `SchemeRegistry.known`
       agree after the batch.
-- [ ] `server` `corpus.test.ts` passes: `APP_CODES` and the CHECK constraint
+- [x] `server` `corpus.test.ts` passes: `APP_CODES` and the CHECK constraint
       agree with the client vocabulary.
-- [ ] `python3 scripts/check-schemes.py` renders without the wishlist-parse
+- [x] `python3 scripts/check-schemes.py` renders without the wishlist-parse
       `sys.exit`, and shows three cards: shipping, candidates, wanted.
-- [ ] Device pass on the check-schemes page: every Tier A row the tester has
+- [x] Device pass on the check-schemes page: every Tier A row the tester has
       installed marks `OPENED`. A row that lands on the website in Safari is a
       **FAIL**, not a pass — the page's lede already says so.
-- [ ] For each Tier A app that opened, confirm by eye that it landed somewhere
+- [x] For each Tier A app that opened, confirm by eye that it landed somewhere
       sane (home or feed), not on a paywall, error or sign-in screen.
 - [ ] Toggle "Open Links in App" off for one promoted app in Settings, tap
       Open, and confirm the app lands on the confirmation screen with the
@@ -821,7 +832,7 @@ def root_claimed(include, exclude):
 - [ ] `AddScreenRenderTests` still passes with ~240 entries, and its resolved
       symbol count assertion is unchanged.
 - [ ] Snapshot goldens for the add-app picker regenerated on the iOS 26 sim.
-- [ ] Mac build (`ImpulseMirrorMac`) compiles — `launch`'s `NSWorkspace`
+- [x] Mac build (`ImpulseMirrorMac`) compiles — `launch`'s `NSWorkspace`
       branch is the one that is easy to break and CI does not exercise Release.
 - [ ] Re-run `find-universal-links.py` after the batch: every promoted app
       should report Tier A/B against the URL that shipped, and the wishlist

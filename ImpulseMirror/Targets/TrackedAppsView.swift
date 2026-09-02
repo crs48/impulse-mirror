@@ -291,7 +291,16 @@ struct TrackedAppsView: View {
         for entry in SchemeRegistry.known {
             let scheme = SchemeRegistry.normalize(entry.scheme)
             seen.insert(scheme)
-            let t = byScheme[scheme]
+            // A target created under an address the app has since left behind
+            // (0088: Apple News's dead `applenews://`) is still this app's
+            // row. Claim it here or it renders twice — this catalog row,
+            // unchecked, plus a grandfathered duplicate from the loop below.
+            // `MirrorCreation.track` heals the stored address on the next tap.
+            var t = byScheme[scheme]
+            for old in entry.formerSchemes {
+                seen.insert(old)
+                if t == nil { t = byScheme[old] }
+            }
             result.append(Row(id: entry.name, name: entry.name,
                               symbol: entry.symbol,
                               fallbackSymbol: entry.category.fallbackSymbol,
