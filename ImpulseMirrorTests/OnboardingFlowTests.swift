@@ -806,6 +806,16 @@ final class OnboardingFlowTests: XCTestCase {
     /// while the drawing padded by `14` a side, so the one edit this test
     /// cannot afford to miss — a change to the padding — left the pinned
     /// widths wrong and this assertion green.
+    /// VoiceOver hears the pills that are actually drawn. This label was
+    /// hand-typed and named "brain rot" and "doomscrolling" — one word that
+    /// had been replaced and one that was never on the pill.
+    func testTheTermsSpokenDescriptionNamesEveryHabit() {
+        for habit in OnYourTermsArt.habits {
+            XCTAssertTrue(OnYourTermsArt.spokenDescription.contains(habit.text),
+                          "VoiceOver never says \(habit.text)")
+        }
+    }
+
     func testThePinnedHabitWidthsMatchTheFont() {
         let font = roundedFont(12, .semibold)
         for habit in OnYourTermsArt.habits {
@@ -821,21 +831,28 @@ final class OnboardingFlowTests: XCTestCase {
     // MARK: - The headlines break where the mockups break
 
     /// Every headline is two authored lines, and the break is part of the
-    /// copy: "Find your patterns." and its punchline belong on separate lines,
-    /// and "Your apps," reads as a different sentence if it runs on. Pinned
+    /// copy: the act and its object belong on separate lines, and page 4's two
+    /// imperatives are a pair rather than one sentence that runs on. Pinned
     /// verbatim so a reflow or an edit has to come here and be argued with.
     ///
     /// The first one no longer matches its mockup, deliberately: it breaks on
     /// the phrase rather than where the mockup's line ran out.
+    ///
+    /// Page 3's break is load-bearing beyond taste. "Find your unconscious
+    /// patterns." is ~330pt at `.amHeadline`, wider than a 375pt phone's
+    /// gutter-to-gutter — and the headline is `.lineLimit(2)`, so unbroken it
+    /// would wrap on a mini and not on a Pro, letting the device author the
+    /// copy. `testEveryHeadlineLineFitsTheNarrowestPhone` is the arithmetic;
+    /// this is the string.
     func testHeadlinesBreakExactlyAsDrawn() {
         XCTAssertEqual(OnboardingPage.mirror.headline,
                        "Put a mirror\nin front of any app.")
         XCTAssertEqual(OnboardingPage.reflect.headline,
-                       "Reflect for a moment\neach time you open it.")
+                       "Reflect on your impulse\neach time you open it.")
         XCTAssertEqual(OnboardingPage.patterns.headline,
-                       "Find your patterns.\nEven the sneaky ones ;)")
+                       "Find your\nunconscious patterns.")
         XCTAssertEqual(OnboardingPage.terms.headline,
-                       "Your apps.\nOn your terms.")
+                       "Keep your apps.\nBreak your loops.")
     }
 
     /// Two lines each, never three: the layout reserves room for two, and a
@@ -921,12 +938,48 @@ final class OnboardingFlowTests: XCTestCase {
         }
     }
 
+    /// The insight is two lines now, so the pill is as wide as its **widest**
+    /// line rather than as its whole string. Measuring the joined text would
+    /// pass a box that is far too small, since nothing ever renders on one
+    /// line — and measuring only the first would miss a longer second one.
     func testTheInsightPillFitsThePatternsPageBox() {
         let box = OnboardingPage.patterns.artDesignSize.width
-        let pill = (PatternsArt.insight as NSString)
-            .size(withAttributes: [.font: roundedFont(12, .semibold)]).width
-            + PatternsArt.pillInset * 2
+        let widest = PatternsArt.insightLines
+            .map { ($0 as NSString)
+                .size(withAttributes: [.font: roundedFont(12, .semibold)]).width }
+            .max() ?? 0
+        let pill = widest + PatternsArt.pillInset * 2
         XCTAssertLessThanOrEqual(pill, box, "the insight needs \(pill)pt in a \(box)pt box")
+    }
+
+    /// The authored break is the copy, not a convenience: the setup and the
+    /// reversal are one line each, and a single-line insight would be the
+    /// metric-voiced sentence this replaced. Pinning the count keeps
+    /// `pillHeight` (sized for exactly two) honest as well.
+    func testTheInsightIsTwoAuthoredLines() {
+        XCTAssertEqual(PatternsArt.insightLines.count, 2)
+    }
+
+    /// The pill is a **fixed** `frame(height:)`, so unlike the width — which
+    /// the design box merely has to accommodate — text taller than
+    /// `pillHeight` is clipped outright rather than overflowing visibly. The
+    /// width guard below would not catch it: the sentence could fit side to
+    /// side and still lose its descenders.
+    func testTheInsightFitsThePillHeight() {
+        let line = roundedFont(12, .semibold).lineHeight
+        let needed = line * CGFloat(PatternsArt.insightLines.count)
+        XCTAssertLessThanOrEqual(needed, PatternsArt.pillHeight,
+                                 "two lines need \(needed)pt in a "
+                                 + "\(PatternsArt.pillHeight)pt pill")
+    }
+
+    /// VoiceOver hears the sentence without the authored break as a pause, and
+    /// hears whatever `insight` currently says — this label was hand-typed and
+    /// had already gone stale once.
+    func testTheInsightSpokenDescriptionTracksTheCopy() {
+        XCTAssertTrue(PatternsArt.spokenDescription.hasSuffix(
+            "I muted the group chat to focus. Now I check it ten times more."))
+        XCTAssertFalse(PatternsArt.spokenDescription.contains("\n"))
     }
 
     /// The reference box has to cover the widest illustration, or that one is
