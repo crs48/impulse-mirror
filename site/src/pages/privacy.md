@@ -46,12 +46,10 @@ support inbox and are never public.
 version, OS major version, crash summaries), never the apps you track or
 anything you wrote or spoke.
 
-**Request an app.** If an app you want isn't in the list, you can ask us to
-support it. The prefilled part contains only the app name you typed, your
-platform, and the app version. Nothing is sent unless you type a name and send
-the email yourself — and if the app you name is one we already support, or one
-already on our list, the app tells you then and there without composing
-anything.
+**Request an app.** If you search for an app we don't support yet, you can ask
+us to add it. The prefilled part contains only the app name you searched for,
+your platform, and the app version. Nothing is sent unless you send the email
+yourself.
 
 ## This website
 

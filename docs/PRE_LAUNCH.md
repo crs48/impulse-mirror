@@ -39,21 +39,17 @@ The feature itself. Full detail, options and reasoning in
 [0065](explorations/0065_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md); this is
 the launch-relevant subset.
 
-### Ship with the feature
+### Shipped
 
-Revised September 2026: the request travels as a **prefilled email**, not a
-server call (Ananta — "complicated for beta launch"). That deletes the desk
-half and, with it, every disclosure obligation.
+Cut back to the minimum in September 2026 (Ananta — *"this is such a simple
+feature"*). The whole feature is a row under a search that opens a prefilled
+email.
 
-- [x] `AppRequest.swift` — normalize, the catalog → wishlist → unknown ladder, the latch.
-- [x] The request button at the bottom of every list in `TrackedAppsView`, pre-filled from the query.
-- [x] **Aliases in the catalog.** `Entry.aliases` populated and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse order and the letter rail stay on the name. Worth more than the request feature on its own.
-- [x] **The wishlist as data**, so a request can be answered specifically. Never rendered as catalog rows.
-- [x] **The arrival notice, on the home screen.** A row in Your mirrors, matched from the local latch.
-- [x] **Switch the transport to `mailto:`** — `AppRequest.mailURL`, modelled on `BugReport.mailURL`, same `support@impulsemirror.com`. Latch on composer open; handle `openURL` returning false (no mail client) instead of tapping into nothing.
-- [x] **Delete the desk half:** `requests.ts`, its test, migration `0008`, the `/v1/app-request` route and limiter, `requestsToday`, and `name` from `REDACT_PATHS` (checked first that it protected nothing else logged).
-- [x] Sheet copy: drop the "thank you" screen (Mail takes over), move the home-screen promise into the body, add the wishlist branch's `Send anyway`.
-- [x] ~~`privacy.md` gains a fourth stream~~ — **no longer needed.** The app transmits nothing, so there is nothing to disclose: no fourth stream, no narrowed sentence, no App Store privacy-label question at all. Done: `privacy.md`'s "Reporting a problem" is now **"Getting in touch"** and covers both senders, with a paragraph each.
+- [x] `AppRequest.swift` — `normalize` and `mailURL`. 86 lines, no state, no server.
+- [x] The `Request "<query>"` row at the bottom of an active search in `TrackedAppsView`, opening the draft with `openURL`, with an alert when no mail client exists.
+- [x] `privacy.md`'s "Getting in touch" covers both prefilled-email senders. **No new stream and no App Store privacy-label entry** — the app transmits nothing, so there is nothing to disclose.
+- [x] **Aliases in the catalog** (separable, shipped alongside): `Entry.aliases` read by `AppSearch`, so searching "Twitter" finds X instead of nothing. Browse order and the letter rail stay on the name.
+- [x] ~~Desk endpoint, request sheet, home-screen arrival notice, wishlist-as-data~~ — all built and deleted. We have their email address, so we reply by email.
 
 ### Follow-ups, in order
 

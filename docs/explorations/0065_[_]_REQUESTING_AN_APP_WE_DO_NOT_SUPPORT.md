@@ -1,21 +1,37 @@
 # Requesting An App We Do Not Support
 
-> **Revised for the beta launch (September 2026): the request is a prefilled
-> email, not a server call.** The desk endpoint described below was built,
-> tested and then declined — Ananta: *"I feel like the way we designed this is
-> complicated for beta launch. Could we do prefilled email like we did for
-> report a problem?"* The answer turned out to be yes and cheaper than expected,
-> because `main` had meanwhile converted **Report a problem** itself from a
-> GitHub issue to a `mailto:`, and `privacy.md` already documents that
-> mechanism. See "The pivot to a prefilled email". Everything else in this doc
-> stands: the placement, the copy, the wishlist, the aliases and the arrival
-> notice are all transport-independent.
+> **What shipped is much smaller than most of this document.** Ananta, after
+> reading the design below: *"this is such a simple feature… I literally want to
+> simplify to just the email request. I do however want the button in search."*
 >
-> **Numbering and naming.** Drafted while 0061 ("Raising The Catalog Ceiling")
-> was unmerged, so the original text described a 33-app catalog and the old
-> `TrackedAppsView`; it was 0061, then 0062, now 0065. The app is now **Impulse
-> Mirror**; paths have been updated, and any `Attention Mirror` left in prose
-> below is the old product name in a quotation.
+> **The shipped feature, in full:** when a search in "Add a mirror" doesn't turn
+> up the app you meant, a row at the bottom of the results reads
+> `Request "<what you typed>"`. Tapping it opens a prefilled email to
+> `support@impulsemirror.com`. That is everything. No form, no sheet, no server,
+> no notification, no state.
+>
+> Three designs were built and reversed to get there, and the sections below are
+> the record of them rather than a description of the app:
+>
+> 1. **A desk endpoint** (`POST /v1/app-request`, a table, a rate limiter, a
+>    migration, redaction). Built, tested, deleted — see "The pivot to a
+>    prefilled email" for why the disclosure cost sank it.
+> 2. **A request sheet** with a text field, a three-way answer ladder
+>    (already-shipped / on-the-wishlist / new) and a state machine. Deleted:
+>    with the button living in search, the query *is* the request, so there was
+>    nothing left to collect.
+> 3. **A home-screen arrival notice** telling requesters when their app landed,
+>    plus the on-device latch and name matcher that fed it. Deleted as too large
+>    a feature for a beta — and unnecessary, because emailing us means **we can
+>    just email back**.
+>
+> One thing survives from the wreckage and is worth keeping in view because it
+> is not really part of this feature: **aliases**. `Entry.aliases`, read by
+> `AppSearch`, fixes a live bug where searching "Twitter" returned nothing at
+> all, the entry being named X. It is separable and would stand on its own.
+>
+> **Naming.** The app is **Impulse Mirror**; this doc was written when it was
+> Attention Mirror, and was numbered 0061, then 0062, before landing at 0065.
 
 ## Problem Statement
 
@@ -1047,57 +1063,37 @@ stateDiagram-v2
 
 ## Implementation Checklist
 
-**Already built and kept** — transport-independent, all green:
+**Shipped:**
 
-- [x] `ImpulseMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, the catalog → wishlist → unknown ladder, and the latch.
-- [x] `AnalyticsEvent.appRequested` and `FailureCode.appRequestFailed`.
-- [x] The request button at the bottom of every list in [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift), labelled `Request "<query>"` and pre-filling the sheet when a search is active.
-- [x] The request sheet, one field, Send disabled until `normalize` succeeds.
-- [x] The wishlist promoted from comment to a `wishlist: [Wish]` array, with `check-schemes.py`'s `WANTED_RE` moved in the same commit.
-- [x] One name matcher (`AppNameMatch`) with three callers.
-- [x] `aliases` on `Entry` and `Wish`, populated, with [`AppSearch`](../../ImpulseMirror/Targets/AppSearch.swift) filtering and ranking on them while browse order stays on the name.
-- [x] The arrival notice as a row in "Your mirrors" in [`TargetsListView`](../../ImpulseMirror/Targets/TargetsListView.swift).
-- [x] `AppRequestTests` and the alias/wishlist tests in `AppSearchTests`.
-- [x] `SchemeRegistry`'s header comment and the supersession note on [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md).
+- [x] `ImpulseMirror/Help/AppRequest.swift` — `normalize`, `mailURL`, and two one-line recorders. 86 lines, no state.
+- [x] The `Request "<query>"` row at the bottom of any active search in [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift), opening the draft with `openURL`.
+- [x] An alert when `openURL` reports failure, so a device with no mail account does not get a button that silently does nothing.
+- [x] `AnalyticsEvent.appRequested` and `FailureCode.appRequestFailed` (detail `no_mail_client`).
+- [x] `AppRequestTests` — the draft's address, subject and body, and that it carries no identifier.
+- [x] `privacy.md`: "Reporting a problem" became **"Getting in touch"**, a paragraph per sender. No new stream, because there is no collection to disclose.
+- [x] Supersession note on [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md).
 
-**The pivot** — replace the transport:
+**Separable, and shipped alongside:**
 
-- [ ] `AppRequest.mailURL(for:)`, modelled on [`BugReport.mailURL`](../../ImpulseMirror/Help/BugReport.swift): subject carries the app name, body carries platform and app version and nothing else. Same address, `BugReport.supportAddress`.
-- [ ] `AppRequest.submit` loses its `send` closure and its `post`. It resolves the answer, and for wishlist/unknown hands back a URL for the view to open with `openURL`. Latch on composer open, not on delivery.
-- [ ] Handle `openURL`'s completion: `false` means no mail client. Record `appRequestFailed` with detail `no_mail_client` and keep the sheet open with a plain line.
-- [ ] Sheet: drop the Sending and Failed phases and the "thank you" screen. Move the home-screen promise into the body copy, add the wishlist branch's `Send anyway` / `Done`.
-- [ ] Copy: the revised table above, and `Impulse Mirror` rather than `Attention Mirror`.
-- [ ] Tests: replace the `send`-closure assertions with `mailURL` ones — the subject carries the name, the body carries no identifier, and an unsendable name yields no URL. Keep every ladder, latch and arrival test as-is.
+- [x] `Entry.aliases`, read by `AppSearch` for filtering and ranking while browse order and the letter rail stay on the name. Fixes searching "Twitter" returning nothing. Would stand alone as its own change.
 
-**The pivot** — delete the desk half:
+**Built and deleted** — recorded so nobody rebuilds them by reading the design sections below as current:
 
-- [ ] `server/src/requests.ts`, `server/test/requests.test.ts`, `server/drizzle/0008_app_requests.sql` and its `_journal.json` entry.
-- [ ] The `POST /v1/app-request` route, `requestLimiter`, `requestsToday` and its daily-summary field in [`index.ts`](../../server/src/index.ts).
-- [ ] `name` and `*.name` from [`REDACT_PATHS`](../../server/src/log.ts) — and check nothing else logs a `name` that wanted covering. (This is the one deletion that *removes* a protection, so it is worth a second look rather than a sed.)
-- [ ] The `no_mail_client` code aside, `FailureCode.appRequestFailed` keeps its meaning.
-
-**No longer needed, and that is the point:**
-
-- [x] ~~`privacy.md` gains a fourth stream~~ — it stays at two. `main`'s free-launch rewrite already describes the `mailto:` mechanism under "Reporting a problem"; **verify that section's wording covers a second sender before shipping**, and extend it by a clause if it reads as bug-reports-only.
-- [x] ~~Record Apple's optional-feedback-form reasoning on `AppRequest`~~ — replace it with the simpler fact: the app transmits nothing, so there is nothing to disclose. Keep the note about what an in-app field *would* have cost, so the next person does not re-derive it.
-- [x] ~~Verify the CHECK constraints against a real Postgres~~ — no table.
+- [x] ~~`POST /v1/app-request`, `requests.ts`, migration, rate limiter, `REDACT_PATHS` entry~~. The server is untouched by this feature.
+- [x] ~~`AppRequestSheet`~~ — the query is the request, so there is no form.
+- [x] ~~`AppArrival`, the home-screen row, the `appRequest.sent` latch, `AppNameMatch`~~ — we have their email address, so we can reply.
+- [x] ~~The wishlist as a `[Wish]` array~~ — reverted to the comment it was, since nothing reads it now. `check-schemes.py` and its test went back with it.
 
 ## Validation Checklist
 
-- [ ] The request row appears at the bottom of the browse list in Settings → Add a mirror, and at the bottom of any search's results.
-- [ ] With a search active the button reads `Request "<query>"` and the sheet opens with that text already in the field.
-- [ ] Requesting an app already in the catalog (try `Twitter`) answers in-sheet and opens **no** mail composer.
-- [ ] Requesting a wishlist app (try `Fastmail`) says so, and `Send anyway` opens the composer.
-- [ ] Requesting an unknown app opens the composer with the name in the subject, the app version in the body, and nothing else. Read the whole draft before sending — that is the property the design rests on.
-- [ ] Send it for real. It arrives at `support@impulsemirror.com`, from the tester's own address, and is legible without opening the app.
-- [ ] Empty and 65-character names cannot be sent; `hello@example.com` is refused as a name.
-- [ ] On a device (or simulator) with no mail account, the button does not silently do nothing: the sheet says so and a `no_mail_client` row lands in Diagnostics.
-- [ ] The arrival notice: with a requested name latched, a build whose catalog contains it shows the "New" row in Your mirrors, and tapping it lands in setup and does not come back next launch.
-- [ ] **Deferred until onboarding is re-enabled:** the request button reads correctly inside "Connect your first app". `OnboardingFlow` still has no callers.
-- [ ] `app.requested` fires once per composer opened. Not device-observable while `TELEMETRYDECK_APP_ID` is empty in `Signing.xcconfig`, so verify by inspection.
-- [ ] `privacy.md` is unchanged by this feature, and still true after it: read "Reporting a problem" and "What we never do" against the shipped sheet.
+- [ ] Search "Add a mirror" for something not in the catalog. A `Request "<query>"` row appears at the bottom of the results.
+- [ ] The row does **not** appear while browsing with no search active — there is no name to request.
+- [ ] Tapping it opens a mail draft addressed to `support@impulsemirror.com`, subject `App request: <name>`, body naming the app, platform and version. **Read the whole draft before sending** — the user seeing everything we send is the property this design rests on.
+- [ ] Send one for real and confirm it arrives, legible without opening the app.
+- [ ] Search "Twitter". X appears, with `Twitter` shown beneath the name — the alias fix, and the reason that search no longer produces a pointless request.
+- [ ] On a device with no mail account, the button raises the alert rather than doing nothing, and `app_request.failed` appears in Diagnostics.
+- [ ] `privacy.md` still says "two things the app can send", and "Getting in touch" describes both buttons accurately.
 - [ ] The App Store privacy label is unchanged from the previous submission.
-- [ ] Full app suite and `server-ci` green after the desk half is removed.
 
 ## References
 

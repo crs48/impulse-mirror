@@ -44,8 +44,10 @@ struct TrackedAppsView: View {
     @State private var setupShowsUntrack = false
 
     @State private var query = ""
-    /// 0065 — the app request sheet.
-    @State private var requesting = false
+    /// 0065 — set when a mail draft could not be opened, which is the one way
+    /// requesting an app can fail.
+    @State private var noMailClient = false
+    @Environment(\.openURL) private var openURL
 
     /// Anchor for the scroll reset below.
     private enum Anchor { static let top = "top" }
@@ -114,18 +116,13 @@ struct TrackedAppsView: View {
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
                         }
-                        // 0065 — the request valve, at the bottom of EVERY
-                        // list: the failed search, the search that returned
-                        // three apps that were not the one meant, and the full
-                        // browse. One placement rule rather than an affordance
-                        // that appears only on zero results, because "these are
-                        // not it" is as common a dead end as "there are none".
-                        //
-                        // 0059 declined a request surface and 0061 re-declined
-                        // it at 145 apps. This reverses both (Ananta, 0065).
-                        // The catalog is still the ceiling; what changed is
-                        // that we now hear which apps are outside it, and the
-                        // wishlist gives those requests somewhere to land.
+                        // 0065 — the request valve, at the bottom of any
+                        // search: the one that found nothing, and the one that
+                        // found three apps that were not the one meant. 0059
+                        // declined a request surface and 0061 re-declined it at
+                        // 145 apps; this reverses both (Ananta, 0065). The
+                        // catalog is still the ceiling. What changed is that we
+                        // hear which apps sit outside it, and can write back.
                         requestRow
                     }
                     .padding(.bottom, Tokens.Space.l)
@@ -182,11 +179,12 @@ struct TrackedAppsView: View {
                         }
                 }
             }
-            // 0065 — pre-filled from the search that failed, so the common
-            // case is a confirmation rather than a second round of typing.
-            .sheet(isPresented: $requesting) {
-                AppRequestSheet(initialName: trimmedQuery) { requesting = false }
-                    .compatDetents([.medium])
+            // 0065 — the one way requesting can fail. Without this the button
+            // would simply do nothing on a device with no mail account.
+            .alert("No mail account", isPresented: $noMailClient) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("This device can't open a mail draft. You can email us at \(BugReport.supportAddress).")
             }
             // A working mirror gets the short manage sheet instead: one fact,
             // one act, no instructions. Medium detent — it is a glance, and
@@ -209,34 +207,56 @@ struct TrackedAppsView: View {
         }
     }
 
-    /// The request affordance (0065). Labelled with the query when there is
-    /// one, so it reads as an answer to what the user just typed rather than a
-    /// generic row, and the sheet opens with that text already in the field.
+    /// The request affordance (0065): **only while searching**, because the
+    /// query is the request.
+    ///
+    /// A search that found nothing you meant is the exact moment the catalog
+    /// ceiling is discovered, and the app's name is already typed — so there is
+    /// nothing to ask for and no form to show. Tapping opens a prefilled email
+    /// and the user takes it from there.
+    ///
+    /// Browsing has no equivalent button on purpose. Without a query there is
+    /// no name, so a row there would need a text field, a sheet and a state
+    /// machine to collect one — which is the version of this feature that got
+    /// built first and was too much for what it does.
+    @ViewBuilder
     private var requestRow: some View {
-        Button { requesting = true } label: {
-            HStack(spacing: Tokens.Space.m) {
-                Image(systemName: "plus.bubble")
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(Tokens.textSecondary)
-                Text(trimmedQuery.isEmpty
-                     ? "Request an app"
-                     : "Request \u{201C}\(trimmedQuery)\u{201D}")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textPrimary)
-                Spacer(minLength: Tokens.Space.s)
+        if !trimmedQuery.isEmpty {
+            Button { requestApp() } label: {
+                HStack(spacing: Tokens.Space.m) {
+                    Image(systemName: "envelope")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Tokens.textSecondary)
+                    Text("Request \u{201C}\(trimmedQuery)\u{201D}")
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textPrimary)
+                    Spacer(minLength: Tokens.Space.s)
+                }
+                .padding(.leading, Tokens.gutter)
+                .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+                .frame(minHeight: Tokens.rowHeight)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, Tokens.gutter)
-            .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-            .frame(minHeight: Tokens.rowHeight)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .padding(.top, Tokens.Space.l)
         }
-        .buttonStyle(.plain)
-        .padding(.top, Tokens.Space.l)
     }
 
     private var trimmedQuery: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func requestApp() {
+        guard let mail = AppRequest.mailURL(for: trimmedQuery) else { return }
+        openURL(mail) { opened in
+            if opened {
+                AppRequest.didOpenComposer()
+            } else {
+                AppRequest.recordNoMailClient()
+                noMailClient = true
+            }
+        }
     }
 
     /// One catalog row. Keeps the SF Symbol (0061: iconography is design's

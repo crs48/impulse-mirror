@@ -488,11 +488,6 @@ struct HomeScroll: View {
     /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
-    /// 0065 — an app this device asked for that has since joined the catalog.
-    /// The request confirmation promised "we will let you know on the home
-    /// screen", and this is that promise being kept.
-    var arrival: (requested: String, entry: SchemeRegistry.Entry)?
-    var onArrival: (String, SchemeRegistry.Entry) -> Void = { _, _ in }
     let rows: [Row]
 
     var body: some View {
@@ -529,19 +524,6 @@ struct HomeScroll: View {
                     .padding(.top, Tokens.Space.xl)
 
                 Card {
-                    // 0065 — the arrival notice, first in the card because it
-                    // is the only news here. A row rather than a banner above
-                    // the page: that slot belongs to PausedBanner, and a second
-                    // banner stacked on it is furniture. It lands where mirrors
-                    // already live and taps straight into setup, which is the
-                    // thing the requester actually wanted.
-                    if let arrival {
-                        Button { onArrival(arrival.requested, arrival.entry) } label: {
-                            AppRow(name: arrival.entry.name, detail: "New")
-                        }
-                        .buttonStyle(.plain)
-                        if !rows.isEmpty { CardDivider(inset: Tokens.rowDividerInset) }
-                    }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: row.id) {
                             // A paused row says one word and nothing else
