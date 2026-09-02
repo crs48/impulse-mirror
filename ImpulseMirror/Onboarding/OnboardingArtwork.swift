@@ -482,23 +482,69 @@ struct PatternsArt: View {
     /// than the band it sits in.
     private static let graph = CGSize(width: 276 * 1.15, height: 144 * 1.15)
 
-    /// The sentence the lens found. Internal so the tests can check it fits
-    /// its pill — the same guard the quote bubbles have.
-    static let insight = "you check the chat 10\u{00D7} more since muting it"
+    /// The pattern the lens found, **in the user's own voice** (Ananta,
+    /// 2026-09-02).
+    ///
+    /// It was "you check the chat 10× more since muting it" — the app talking
+    /// at you in metrics, which promised a computation this product does not
+    /// do. Nothing here analyses anything: the mirror gives you your reasons
+    /// back grouped under "Why you reach for Reddit", and *you* are the one
+    /// who spots the pattern. A slide claiming otherwise sets up a
+    /// disappointment nothing later in the app can repair.
+    ///
+    /// Two lines, because **the irony is the pattern**. The intention and the
+    /// contradiction are both load-bearing: "I check it ten times more" alone
+    /// is a fact about yourself, and only "to focus" makes it the
+    /// self-defeating loop you would never have caught unaided. That clause
+    /// does not fit on one line, which is the whole reason this is two.
+    ///
+    /// "to focus", not the first draft's "to avoid drama": it moves the irony
+    /// from social to attentional, which is the thing this app is actually
+    /// about. And "ten times", not "10×" — the glyph was the last residue of
+    /// the metric era, notation in a sentence that has to sound noticed
+    /// rather than computed.
+    ///
+    /// The break is authored, like the carousel headlines': one sentence per
+    /// line, setup then reversal. Internal so the tests can check the widest
+    /// line fits the pill — the same guard the quote bubbles have.
+    static let insight = "I muted the group chat to focus.\nNow I check it ten times more."
+
+    /// The authored lines, split. The pill has to be as wide as the **widest**
+    /// of these, not as the whole string — so the box test measures each one
+    /// and takes the maximum, and an edit to `insight` cannot leave it sizing
+    /// against a line that is no longer the longest.
+    static var insightLines: [String] { insight.components(separatedBy: "\n") }
+
+    /// What VoiceOver hears instead of the drawing. Derived from `insight`,
+    /// with the authored break flattened so it is not announced as a pause
+    /// mid-sentence — the same fix `OnboardingPage.spokenHeadline` makes.
+    static var spokenDescription: String {
+        "A lens over a scatter of reaches, finding: "
+            + insight.replacingOccurrences(of: "\n", with: " ")
+    }
+
     /// Padding either side of the sentence, inside the pill.
     static let pillInset: CGFloat = 18
-    static let pillHeight: CGFloat = 38
+    /// Two lines now, so this is roughly double the old 38: ~29pt of text at
+    /// `pillFont` plus the 12pt above and below it that the one-line pill had.
+    /// The shape stays a `Capsule`, which at this height is a lozenge rather
+    /// than a stadium — still the same object, just holding two lines.
+    static let pillHeight: CGFloat = 54
     private static let stackSpacing: CGFloat = 16
 
     /// The page's design box, height derived from the three things stacked in
     /// it rather than written down beside them.
     ///
     /// The **width** cannot be: it is the pill's, and the pill is as wide as
-    /// `insight` renders in SF Rounded, which only UIKit can measure and only
-    /// at runtime. So it stays a measured constant, guarded by
-    /// `testTheInsightPillFitsThePatternsPageBox` — which is the arrangement
-    /// this number has always had, now with the two derivable dimensions
-    /// actually derived.
+    /// the longest line of `insight` renders in SF Rounded, which only UIKit
+    /// can measure and only at runtime. So it stays a measured constant,
+    /// guarded by `testTheInsightPillFitsThePatternsPageBox` — which is the
+    /// arrangement this number has always had, now with the two derivable
+    /// dimensions actually derived.
+    ///
+    /// 327 survived the two-line rewrite untouched, and that is not luck:
+    /// splitting the sentence made the widest line *shorter* than the single
+    /// line it replaced, so the box had room already.
     static var designSize: CGSize {
         CGSize(width: 327, height: graph.height + stackSpacing + pillHeight)
     }
@@ -512,34 +558,69 @@ struct PatternsArt: View {
 
             Text(Self.insight)
                 .font(OnboardingArt.pillFont)
-                .foregroundStyle(Tokens.textPrimary)
-                .lineLimit(1)
+                // `onChip`, as the quote capsules have — this wears a pinned
+                // tint now, and the rule for anything wearing one is dark ink
+                // on it in both appearances, never `textPrimary`. Bone text
+                // would vanish on pale butter at night.
+                .foregroundStyle(Tokens.onChip)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .fixedSize()
                 .padding(.horizontal, Self.pillInset)
                 .frame(height: Self.pillHeight)
-                .background(Capsule().fill(OnboardingArt.insightFill))
-                // 2.5, which is the lens arc's `stroke-width` in the SVG right
-                // above it — the two are the same gold drawn the same way, and
-                // now at the same weight (Ananta, 2026-08-16: the outline did
-                // not look like the drawing).
+                // **The quote capsules' butter, deliberately** (Ananta,
+                // 2026-09-02) — the same material as page 2, because the
+                // sentence is now the same kind of thing: the user's own
+                // words. It is literally one of your reflections, one level
+                // up.
                 //
-                // It was 1.5, and thinness is half of why. A hairline
-                // antialiases into what is behind it from both sides, leaving a
-                // core barely half a point wide at full strength, while the
-                // caught dots are solid discs. The other half was the fill it
-                // blended with; see `OnboardingArt.insightFill`. Both halves
-                // are about weight and ground, so anything that ever "fixes"
-                // this by picking a lighter gold has misdiagnosed it, and will
-                // put a third yellow on a page built around having one.
-                .overlay(Capsule().strokeBorder(OnboardingArt.gold, lineWidth: 2.5))
+                // This reverses 2026-08-16, which tried butter here and cut
+                // it as too loud, and the reversal is honest rather than
+                // forgetful: back then the pill said "you check the chat 10×
+                // more since muting it" in the app's voice, so dressing an
+                // app-authored metric as a user quote was a costume. Now the
+                // sentence really is yours, and the material is just telling
+                // the truth about it. What was true then is still true —
+                // butter is heavy — which is why the shadow below is halved
+                // exactly as page 2's is, and why the type stays `pillFont`
+                // rather than growing to the capsules' 17pt.
+                .background(
+                    Capsule().fill(OnboardingArt.Tint.yellow)
+                        .shadow(color: Tokens.cardShadow,
+                                radius: Tokens.cardShadowRadius / 2, y: 2)
+                )
+                // **No stroke** (Ananta, 2026-09-02) — this is a page 2
+                // capsule, exactly, and page 2's capsules are a fill and its
+                // ink and nothing else.
+                //
+                // There was a 2.5pt gold outline here for as long as the pill
+                // was a distinct object. It went with the fill it was drawn
+                // against: gold varies by appearance and the old `insightFill`
+                // varied with it, dark-on-pale by day and pale-on-dark at
+                // night. Pinning the fill to butter broke that pairing on one
+                // side only — a 77% night gold on 86% butter is nine points of
+                // lightness, which is a smudge, not a line — and the fix for
+                // *that* was a second pinned gold token, which left a dark
+                // ring inches under the pale lens arcs and put a second yellow
+                // on a page built around having one.
+                //
+                // Removing the stroke dissolves the whole chain. What said
+                // *found* is not a ring: it is the lens and the scatter
+                // directly above, the two lines against page 2's one, and the
+                // fact that this one sits level and centred while those tilt
+                // and swing. That was always enough.
         }
         .accessibilityElement()
-        .accessibilityLabel("A lens over a scatter of reaches, finding: you check the chat "
-                            + "ten times more since muting it")
+        // Built from `insight`, never restated — the arrangement page 2's
+        // `spokenDescription` already has, and the bug it was written to
+        // prevent. This label was typed out by hand and had drifted: it still
+        // read "you check the chat ten times more since muting it", narrating
+        // a sentence that is no longer on the screen.
+        .accessibilityLabel(Self.spokenDescription)
     }
 }
 
-// MARK: - Page 4 — your apps, on your terms
+// MARK: - Page 4 — keep your apps, break your loops
 
 /// The grid again, smaller, held inside the mirror — and the habits that come
 /// at it breaking up on contact. Design box 268 × 272.

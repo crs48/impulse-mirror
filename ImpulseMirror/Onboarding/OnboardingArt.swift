@@ -25,7 +25,8 @@ import SwiftUI
 /// objects on a real home screen at night too.
 ///
 /// The surfaces behind and around them do darken, because they are surfaces:
-/// the mirror disc, the insight pill, and the ghost pill each carry a pair.
+/// the mirror disc and the ghost pill each carry a pair. The insight pill used
+/// to; it wears the pinned tile yellow now, being a page 2 quote capsule.
 /// So does the gold, for a different reason — it has to stay recognisably the
 /// tile yellow in both appearances, which is a matter of lightness rather than
 /// hue. See `gold`.
@@ -110,8 +111,14 @@ enum OnboardingArt {
 
     // MARK: Marks
 
-    /// The pattern-finding gold: the lens, the dots it catches, the insight
-    /// pill's stroke.
+    /// The pattern-finding gold: the lens, the dots it catches, and the
+    /// particles that fly off a bursting pill on the closing page.
+    ///
+    /// It stroked the insight pill too, until that pill became a page 2 quote
+    /// capsule and lost its outline entirely (2026-09-02). Nothing on the
+    /// patterns page is gold now except the drawing itself, which is the
+    /// arrangement `gold`'s night value was tuned for anyway — it is measured
+    /// against the bone field dots, not against anything the pill wears.
     ///
     /// **It is the tile yellow, carried through.** The chosen app is yellow on
     /// the opening page, its reflections are yellow capsules on the next, and
@@ -141,27 +148,6 @@ enum OnboardingArt {
     static let gold = Color(light: 0xC9A227, dark: 0xEDD79A)
 
     // MARK: Surfaces
-
-    /// The insight pill on the patterns page. Pale yellow by day; by night the
-    /// plain raised-card tone, so it separates from the ground the way a card
-    /// does. Its text is `Tokens.textPrimary` and inverts with everything else.
-    ///
-    /// The night value was `0x2A2418`, an amber-tinted dark, and the tint was
-    /// leaking: at 27% saturation it is a brown plate, and the gold outline
-    /// antialiases into it from both sides, so the line's edge pixels blend
-    /// brown and the whole outline reads orange beside the caught dots it is
-    /// supposed to match (Ananta, 2026-08-16). `0x211F1C` is `Tokens`' own
-    /// `night800` — deliberately the same value, not a coincidence: at night
-    /// this is simply a card, and the warmth on this page belongs to the gold.
-    /// A fill that competes for it makes the one mark that matters look wrong.
-    ///
-    /// This was briefly filled with the quote capsules' butter, to tie the
-    /// pages together by making it the same object as a quote. It tied them and
-    /// it was too loud (Ananta, 2026-08-16): a solid butter block under the
-    /// drawing takes the page, and the pill is a caption, not the subject. The
-    /// tie belongs in the gold instead, where it is a shift in tone rather than
-    /// a slab — see `gold`. Keep this one a surface.
-    static let insightFill = Color(light: 0xFDF6E3, dark: 0x211F1C)
 
     /// The big disc the grid sits inside on the closing page — the mirror
     /// itself. A paler sand than the chip by day; by night the raised tone,

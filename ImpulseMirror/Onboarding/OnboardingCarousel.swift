@@ -10,8 +10,8 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
 
     /// The headline under the art. Two short lines each, centred, and the
-    /// break is authored rather than left to the layout: "Find your patterns."
-    /// and its punchline belong on separate lines.
+    /// break is authored rather than left to the layout: each page breaks
+    /// where its sentence turns, not where the line happened to run out.
     var headline: String {
         switch self {
         // The break is on the phrase, not where the line happened to run out
@@ -23,11 +23,58 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // nobody names but everybody notices. They are statements, so they
         // punctuate like statements.
         case .mirror:   "Put a mirror\nin front of any app."
-        case .reflect:  "Reflect for a moment\neach time you open it."
-        case .patterns: "Find your patterns.\nEven the sneaky ones ;)"
+        // "Name the impulse", not "Reflect for a moment" (Ananta,
+        // 2026-09-02). Two things were wrong with the old line: "reflect" is
+        // the app's own jargon for the act rather than the act itself, and
+        // four screens introducing Impulse Mirror never once said *impulse* —
+        // so the name and the thing it names never met. This is also what the
+        // intercept actually asks ("What impulse brought you to Reddit right
+        // now?"), which makes the first real one a recognition instead of a
+        // surprise.
+        case .reflect:  "Name the impulse\neach time you open it."
+        // Was "Find your patterns. / Even the sneaky ones ;)" (Ananta,
+        // 2026-09-02). Two lines saying one thing: the first made the claim
+        // and the second only restated what kind, so naming the kind outright
+        // buys the slide a whole line back.
+        //
+        // It must stay **two authored lines**, and not for the obvious reason:
+        // set as one line this is 320pt at `.amHeadline` against the 343 a
+        // 375-wide phone has between gutters, so it does fit sitting still.
+        // The 23pt of margin is what kills it. `.amHeadline` is
+        // `Font.system(.title2)` — a Dynamic Type style — and at the largest
+        // non-accessibility size it grows about 18%, to ~378pt, past the 343.
+        // With `.lineLimit(2)` that wraps rather than truncates, so the device
+        // would author the break, and it would do it on some phones and type
+        // sizes and not others. Broken here the long line is 223pt, which has
+        // the headroom to grow.
+        //
+        // The wink went with it, and the warmth it carried did not leave the
+        // page: it moved into the pill, which is rueful and funny in a way a
+        // computed metric never was. One warm thing per slide, and it is now
+        // the one in the user's own voice.
+        case .patterns: "Find your\nunconscious patterns."
         // Two sentences rather than a comma splice: the second half is the
         // claim, and a full stop lets it land as one.
-        case .terms:    "Your apps.\nOn your terms."
+        //
+        // Was "Your apps. / On your terms." (Ananta, 2026-09-02), which kept
+        // the shape and made no claim inside it — and worse, "on your terms"
+        // implied control the app does not offer. Nothing here blocks
+        // anything, so the closing slide was promising the one thing a user
+        // would discover to be untrue at their very first intercept.
+        //
+        // The replacement keeps that skeleton exactly (possessive, two beats,
+        // two full stops) and fills it: what stays, then what goes. The order
+        // is the argument — "Keep your apps" disarms the blocker fear first,
+        // so "Break your loops" is heard as a payoff rather than a demand.
+        // Reversed, it reads as a demand followed by a concession.
+        //
+        // Both halves are imperatives addressed to the user, which is what
+        // keeps it honest: breaking the loops is *their* job, and the app's
+        // whole claim is that a pattern you can see stops being automatic.
+        // It also aims at the machinery rather than the person, which is the
+        // line this app does not cross anywhere else — nothing is scored, no
+        // reflection is ever labelled bad.
+        case .terms:    "Keep your apps.\nBreak your loops."
         }
     }
 
