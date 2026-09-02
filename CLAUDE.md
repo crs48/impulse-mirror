@@ -236,7 +236,11 @@ asserts the structural ones on every run:
   code — which `WebIngest`, `TrackedSitesView`, and `TrackedAppsView` already
   do, and which is the same key a future sync dedup pass would use:
   `Target` → `bundleIdentifier` / `urlScheme`; `WebTarget` →
-  `host` + `matchScope` + `path`. **`Reach` never dedupes** — reaches are
+  `host` + `matchScope` + `path`. One 0088 wrinkle: a rekeyed catalog app
+  (`Entry.formerSchemes`) heals `Target.urlScheme` forward on tap, so two
+  devices can transiently hold different keys for the same app — the future
+  dedupe pass must canonicalize through `SchemeRegistry.liveAddress(for:)`
+  before comparing. **`Reach` never dedupes** — reaches are
   append-only events, and two devices cannot create "the same" one.
 - **Every attribute optional or defaulted, every relationship optional with
   an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema

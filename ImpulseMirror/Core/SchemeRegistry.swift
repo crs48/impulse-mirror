@@ -11,8 +11,8 @@ import UIKit
 /// are grandfathered, but no new ones can be made). Adding an app is a code change,
 /// and a scheme that drifts is our bug rather than the user's workaround.
 ///
-/// 0061 grew it from 33 apps to ~190 across 16 categories, and 0088 to ~240 by
-/// adding **universal links**: an entry's address may be a custom scheme or an
+/// 0061 grew it from 33 apps to ~190 across 16 categories, and 0088 added 47
+/// **universal-link** entries: an entry's address may be a custom scheme or an
 /// https URL, and `Entry.isUniversalLink` is how consumers tell. Two rules came
 /// with that size:
 ///
@@ -30,9 +30,9 @@ import UIKit
 ///
 /// Every app carries its **own** SF Symbol, chosen for the app rather than its
 /// category (0061, second pass — symbols are the design). Symbols are distinct
-/// across the whole catalog — `testEverySymbolIsDistinct` enforces it, so the
-/// claim cannot rot the way a counted one would — and every name was validated
-/// against the installed SF Symbols catalog at authoring time.
+/// across the whole catalog — `testEveryEntryHasItsOwnSymbol` enforces it, so
+/// the claim cannot rot the way a counted one would — and every name was
+/// validated against the installed SF Symbols catalog at authoring time.
 ///
 /// What that validation cannot prove is the *availability floor*: Apple ships
 /// no offline per-version data, so a symbol added after iOS 17 would validate
@@ -127,17 +127,50 @@ enum SchemeRegistry {
         /// UUID, and the Shortcuts automation pinned to the first one (0065:
         /// UUIDs are forever) would point at an orphan. `MirrorCreation.track`
         /// and the picker both consult this list; `track` also heals the
-        /// stored address forward, since the old one is dead by definition.
+        /// stored address forward, since the old one is dead by definition —
+        /// and a future CloudKit dedupe pass must canonicalize through this
+        /// list too, since a healed device and an unhealed one hold different
+        /// keys for the same app until both have tapped (see CLAUDE.md's
+        /// sync-readiness rules).
         var formerSchemes: [String] = []
 
-        /// Whether `scheme` is a universal link rather than a custom scheme.
-        /// The one place prefix knowledge lives (0088) — the field name is
-        /// 0061's, kept because renaming it would touch every entry to say
-        /// nothing new.
-        var isUniversalLink: Bool {
-            scheme.hasPrefix("https://") || scheme.hasPrefix("http://")
-        }
+        /// Whether `scheme` is a universal link rather than a custom scheme —
+        /// the field name is 0061's, kept because renaming it would touch
+        /// every entry to say nothing new.
+        var isUniversalLink: Bool { SchemeRegistry.isUniversalLink(scheme) }
     }
+
+    /// Whether `address` is a universal link. The one place prefix knowledge
+    /// lives (0088): `Entry.isUniversalLink`, the launcher, and the failure
+    /// ledger all answer through here. Case-insensitive, because RFC 3986
+    /// schemes compare case-insensitively and a grandfathered pre-0059 row can
+    /// hold anything its user once typed.
+    static func isUniversalLink(_ address: String) -> Bool {
+        let lower = address.lowercased()
+        return lower.hasPrefix("https://") || lower.hasPrefix("http://")
+    }
+
+    /// The live address for a stored one: the address itself for current
+    /// entries, the healed replacement when `stored` is an address the catalog
+    /// has since rekeyed (0088). This is what makes a rekey safe for a user
+    /// who never re-taps the row: `TargetLauncher` resolves through here on
+    /// every launch, so a Target still storing Apple News's dead
+    /// `applenews://` opens the live universal link anyway.
+    static func liveAddress(for stored: String) -> String {
+        rekeyedAddresses[stored] ?? stored
+    }
+
+    /// Former address → live address, both normalized. Built once: the catalog
+    /// cannot change while the process runs.
+    private static let rekeyedAddresses: [String: String] = {
+        var map: [String: String] = [:]
+        for entry in known {
+            for old in entry.formerSchemes {
+                map[normalize(old)] = normalize(entry.scheme)
+            }
+        }
+        return map
+    }()
 
     /// Well-known launch addresses for common apps (0001, expanded 0061,
     /// universal links in 0088). Neither kind is guaranteed to keep working —
@@ -384,8 +417,10 @@ enum SchemeRegistry {
     //
     // Messaging
     //   KakaoTalk                  tried: kakaotalk://
-    //     (also dead on device 2026-08-17: kakaolink:// and kakaoplus://,
-    //     from the Kakao SDK docs. kakaokompassauth:// remains unguessed.)
+    //     (kakaolink:// and kakaoplus://, from the Kakao SDK docs, failed
+    //     the 2026-08-17 device pass; install state was not recorded, so
+    //     they are unconfirmed rather than dead. kakaokompassauth:// remains
+    //     unguessed.)
     //
     // Mail
     //   Fastmail                   tried: fastmail://
@@ -399,6 +434,8 @@ enum SchemeRegistry {
     // Games
     //   Words with Friends         tried: WordsWithFriends3://
     //   Minecraft                  tried: minecraft://
+    //     (minecraft://openServersTab, from Microsoft's Bedrock deep-link
+    //     docs, remains unattempted on a device: the app is paid and unowned.)
     //   Gardenscapes               tried: gardenscapes://
     //   Genshin Impact             tried: genshinimpact://
     //   Dice Dreams                tried: dicedreams://

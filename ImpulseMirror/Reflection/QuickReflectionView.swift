@@ -959,7 +959,8 @@ struct QuickReflectionView: View {
     private func openTarget() {
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
-        guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
+        let address = SchemeRegistry.liveAddress(for: target.urlScheme)
+        guard target.canDeepLink, let url = URL(string: address) else {
             // No scheme (or the Mac): nothing to launch, and nothing failed —
             // we never attempted it, so this is not a `targetOpenFailed`. The
             // reach stands on its own (0054: whether it opened is not tracked).
@@ -972,8 +973,10 @@ struct QuickReflectionView: View {
                 // written to the local ledger only, never transmitted.
                 // Universal links get their own code (0088): their refusal can
                 // mean "user disabled links for this domain", which is not
-                // drift and must not pollute the drift rate.
-                let code: FailureCode = target.urlScheme.hasPrefix("http")
+                // drift and must not pollute the drift rate. Classified from
+                // the resolved address that actually launched, through the
+                // same predicate the launcher used.
+                let code: FailureCode = SchemeRegistry.isUniversalLink(address)
                     ? .universalLinkOpenFailed : .targetOpenFailed
                 FailureLog.shared.record(code,
                                          app: AppCode(displayName: target.displayName))
@@ -999,17 +1002,10 @@ struct QuickReflectionView: View {
         }
     }
 
-    /// One launcher, two kinds of claim. A custom scheme goes through the
-    /// ordinary `openURL`. An `https` entry is a **universal link** (0061 late
-    /// addition, 2026-08-06: Grok ships no scheme at all — its IPA declares
-    /// only an associated domain), and those must go through
-    /// `.universalLinksOnly`: a plain open of `https://grok.com` with the app
-    /// missing would bounce to Safari and report *success*, which both
-    /// strands the user on a website they did not ask for and silences the
-    /// `targetOpenFailed` hook. With the option set, iOS opens the URL only by
-    /// handing it to the installed app that claims the domain; otherwise the
-    /// completion is `false` and the failure path above runs, same as a dead
-    /// scheme.
+    /// Delegates to `TargetLauncher`, which owns the two-kinds-of-claim story
+    /// (custom scheme vs universal link) and the universal-links-only option.
+    /// A `false` completion lands in `openTarget`'s failure path above, coded
+    /// `target.open_failed` or `target.ul_open_failed` by address kind.
     private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
         // Extracted to `TargetLauncher` (0087) so the connect guide's test
         // launches through the identical universal-link contract.

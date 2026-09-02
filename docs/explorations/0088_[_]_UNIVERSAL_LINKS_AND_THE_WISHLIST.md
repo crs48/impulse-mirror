@@ -592,7 +592,7 @@ stateDiagram-v2
    rows with `scheme: "https://…"`, today's `verifiedOn`, a per-app SF Symbol,
    and their existing wishlist category. Delete their wishlist lines. One
    `AppCode` block, one server `APP_CODES` block, one migration
-   (`0007_universal_links.sql`).
+   (`0008_universal_links.sql`).
 
 3. **Promote Tier B (20 apps) in a second batch**, expecting to iterate on the
    path for Gemini, Fortnite, FT and ASOS.
@@ -773,8 +773,10 @@ def root_claimed(include, exclude):
 - [ ] Handle both AASA shapes (`components` with `exclude`, legacy `paths` with
       `NOT `) and CMS-signed bodies; assert loudly if the wishlist parse returns
       zero entries, matching `check-schemes.py`'s existing failure discipline.
-- [x] Add `SchemeRegistry.Entry.isUniversalLink` and replace the prefix checks
-      in `check-schemes.py`'s `is_universal_link` docstring reference to it.
+- [x] Add `SchemeRegistry.Entry.isUniversalLink` (and the string-level
+      `SchemeRegistry.isUniversalLink(_:)` the launcher and ledger share);
+      `check-schemes.py` keeps its own predicate by necessity — Python
+      cannot call a Swift property.
 - [x] Promote Tier A: 30 `Entry` rows with `verifiedOn` set on the day of the
       device check, one distinct SF Symbol each, categories from the wishlist.
 - [x] Delete the 30 promoted wishlist lines.
@@ -806,8 +808,11 @@ probe from here; the evidence rewrite goes with it. The `aasa:` line rewrite
 (item above) shipped in prose form instead: the preamble states the sweep's
 outcome for everything that remains. Tier B shipped in the same batch as Tier
 A because its device pass happened the same day; Gemini/Fortnite/FT/ASOS
-opened as picked. The scheme retries ran 2026-08-17: KakaoTalk's SDK schemes
-are dead on device, Minecraft's could not be tested (app not owned).
+opened as picked. The scheme retries ran 2026-08-17: `kakaolink://` and
+`kakaoplus://` failed on that device pass, but install state went unrecorded,
+so they are unconfirmed rather than dead; `kakaokompassauth://` was never
+tried; and Minecraft's `openServersTab` could not be tested at all (app not
+owned). Both wishlist lines carry this.
 
 ## Validation Checklist
 

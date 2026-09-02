@@ -295,11 +295,18 @@ struct TrackedAppsView: View {
             // (0088: Apple News's dead `applenews://`) is still this app's
             // row. Claim it here or it renders twice — this catalog row,
             // unchecked, plus a grandfathered duplicate from the loop below.
-            // `MirrorCreation.track` heals the stored address on the next tap.
+            // `retrack` heals the stored address on the next tap, and
+            // `TargetLauncher` resolves it at launch either way. Claimed
+            // rows ONLY: a legacy row that loses the claim (a duplicate from
+            // an earlier build already holds the live address) must stay
+            // visible below, or it becomes untrackable and unremovable while
+            // still intercepting.
             var t = byScheme[scheme]
             for old in entry.formerSchemes {
-                seen.insert(old)
-                if t == nil { t = byScheme[old] }
+                let former = SchemeRegistry.normalize(old)
+                guard t == nil, let legacy = byScheme[former] else { continue }
+                t = legacy
+                seen.insert(former)
             }
             result.append(Row(id: entry.name, name: entry.name,
                               symbol: entry.symbol,

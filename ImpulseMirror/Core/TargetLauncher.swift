@@ -26,7 +26,11 @@ enum TargetLauncher {
     /// scheme, the scheme has no handler, or no installed app claims the
     /// universal link.
     static func open(_ target: Target, completion: @escaping (Bool) -> Void) {
-        guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
+        // Resolve before launching (0088): a row created under an address the
+        // catalog has since rekeyed still opens the live one, whether or not
+        // the stored value has been healed yet.
+        let address = SchemeRegistry.liveAddress(for: target.urlScheme)
+        guard target.canDeepLink, let url = URL(string: address) else {
             completion(false)
             return
         }
@@ -34,7 +38,7 @@ enum TargetLauncher {
     }
 
     static func open(_ url: URL, completion: @escaping (Bool) -> Void) {
-        guard url.scheme == "https" || url.scheme == "http" else {
+        guard SchemeRegistry.isUniversalLink(url.absoluteString) else {
             #if canImport(UIKit)
             UIApplication.shared.open(url) { completion($0) }
             #else

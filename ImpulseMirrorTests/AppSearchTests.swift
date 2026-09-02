@@ -260,20 +260,6 @@ final class SchemeVerificationTests: XCTestCase {
         XCTAssertTrue(orphaned.isEmpty, "verified, but shipping no scheme: \(orphaned)")
     }
 
-    /// "Symbols are the design" (0061) and every entry has its own — the file
-    /// header used to claim "all N are distinct" with a count that went stale
-    /// the moment the catalog grew. The claim belongs here, uncounted.
-    @MainActor
-    func testEverySymbolIsDistinct() {
-        var seen: [String: String] = [:]
-        for entry in SchemeRegistry.known {
-            if let holder = seen[entry.symbol] {
-                XCTFail("\(entry.name) and \(holder) share the symbol \(entry.symbol)")
-            }
-            seen[entry.symbol] = entry.name
-        }
-    }
-
     /// Every address is fully qualified. `SchemeRegistry.normalize` appends
     /// "://" to anything lacking it, so a bare-host entry ("news.apple.com")
     /// would be corrupted into a legal-but-dead custom scheme
@@ -286,7 +272,29 @@ final class SchemeVerificationTests: XCTestCase {
                           "\(entry.name): '\(entry.scheme)' would be corrupted by normalize()")
             XCTAssertEqual(entry.scheme, SchemeRegistry.normalize(entry.scheme),
                            "\(entry.name): normalize() must be a no-op on catalog entries")
+            // Former addresses too: both matchers compare them against stored
+            // schemes that went through normalize, so a bare-host former
+            // address ("applenews") would silently never adopt — the same
+            // trap as above, one field over (0088 review).
+            for old in entry.formerSchemes {
+                XCTAssertEqual(old, SchemeRegistry.normalize(old),
+                               "\(entry.name): former address '\(old)' is not fully qualified")
+            }
         }
+    }
+
+    /// The rekey resolution used at every launch (0088): a stored dead
+    /// address resolves to the entry's live one, everything else passes
+    /// through untouched.
+    @MainActor
+    func testLiveAddressResolvesFormerSchemesAndNothingElse() throws {
+        let rekeyed = try XCTUnwrap(SchemeRegistry.known.first { !$0.formerSchemes.isEmpty })
+        for old in rekeyed.formerSchemes {
+            XCTAssertEqual(SchemeRegistry.liveAddress(for: old), rekeyed.scheme)
+        }
+        XCTAssertEqual(SchemeRegistry.liveAddress(for: rekeyed.scheme), rekeyed.scheme)
+        XCTAssertEqual(SchemeRegistry.liveAddress(for: "myreddit://"), "myreddit://",
+                       "a grandfathered custom address must pass through untouched")
     }
 
     /// A former address identifies its app for adoption (0088), which only

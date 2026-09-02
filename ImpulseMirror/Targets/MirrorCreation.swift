@@ -31,6 +31,7 @@ enum MirrorCreation {
     @discardableResult
     static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
+        let formers = entry.formerSchemes.map(SchemeRegistry.normalize)
         let existing = allTargets(in: ctx)
         let isFirst = existing.isEmpty
 
@@ -38,7 +39,7 @@ enum MirrorCreation {
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
             target = found
-        } else if let rekeyed = existing.first(where: { entry.formerSchemes.contains($0.urlScheme) }) {
+        } else if let rekeyed = existing.first(where: { formers.contains($0.urlScheme) }) {
             // The app changed address (0088: Apple News died as `applenews://`
             // and returned as a universal link). Adopt the user's existing row
             // — their history and, above all, their UUID (0065: Shortcuts pins
@@ -77,6 +78,12 @@ enum MirrorCreation {
     /// Sends no event: this is not a first Mirror by definition, since the
     /// store already held this row.
     static func retrack(_ target: Target, in ctx: ModelContext) {
+        // 0088 — the heal for a rekeyed app lives HERE, because this is the
+        // tap path such a row actually takes: the catalog list claims it via
+        // `formerSchemes`, so `row.target` is non-nil and `track` never runs.
+        // Keyed by former address, never by name (see the doc above).
+        let healed = SchemeRegistry.liveAddress(for: target.urlScheme)
+        if healed != target.urlScheme { target.urlScheme = healed }
         if !target.isTracked { target.isTracked = true }
         // 0077 — see `track`. A re-tracked app opens a fresh window rather than
         // extending its last one, so the removal gap survives in the record.

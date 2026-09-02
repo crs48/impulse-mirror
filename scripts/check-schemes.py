@@ -65,7 +65,10 @@ REGISTRY = Path(__file__).resolve().parent.parent / "ImpulseMirror/Core/SchemeRe
 
 ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
-    r'symbol: "[^"]*", category: \.(\w+)\)'
+    # `formerSchemes:` is optional (0088): a rekeyed app carries its dead
+    # addresses after the category, and the entry that changed address is
+    # the one this page most needs to keep showing.
+    r'symbol: "[^"]*", category: \.(\w+)(?:, formerSchemes: \[[^\]]*\])?\)'
 )
 # Wishlist lines look like:  //   Temu                       tried: temu://
 WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
@@ -84,9 +87,13 @@ def read_catalog(source: str):
     # `scheme` and `symbol` silently reset 33 symbols in the generator that fed
     # this file. Here the same drift would render a blank page, which reads as
     # "nothing to check" rather than "the parser is broken". Fail loudly.
-    if len(verified) < 100:
-        sys.exit(f"parsed only {len(verified)} entries from SchemeRegistry.swift — "
-                 f"the Entry format has probably changed and ENTRY_RE with it")
+    expected = source.count("Entry(name:")
+    if len(verified) != expected:
+        sys.exit(f"parsed {len(verified)} of {expected} Entry lines from "
+                 f"SchemeRegistry.swift — the Entry format has drifted from "
+                 f"ENTRY_RE (a one-row loss is silent to any looser check: "
+                 f"0088's formerSchemes argument dropped exactly one entry, "
+                 f"Apple News, the single row that most needed re-checking)")
     if not wanted:
         sys.exit("parsed no wishlist entries — the comment format has probably "
                  "changed and WANTED_RE with it (if the wishlist is genuinely "
