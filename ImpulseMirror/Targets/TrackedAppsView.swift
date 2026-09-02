@@ -42,19 +42,30 @@ struct TrackedAppsView: View {
     /// nothing to remove yet, and the row read as an exit from a task barely
     /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
     @State private var setupShowsUntrack = false
-    /// 0088 — a finished setup walk asked this screen to close behind it. Held
-    /// rather than acted on so the dismissal happens in `onDismiss`, after the
-    /// cover has gone: same reason as `MirrorView`'s `pendingRemoval`, where
-    /// dismissing the host from inside the presented view's own callback
-    /// raced the drawer's dismissal.
+    /// 0088 — the setup cover was closed and this screen should go with it.
+    /// Held rather than acted on so the dismissal happens in `onDismiss`,
+    /// after the cover has gone: same reason as `MirrorView`'s
+    /// `pendingRemoval`, where dismissing the host from inside the presented
+    /// view's own callback raced the drawer's dismissal.
     @State private var pendingDismiss = false
 
-    /// 0088 — close this screen once a setup walk finishes, rather than
+    /// 0088 — close this screen when the setup cover closes, rather than
     /// returning to the catalog behind it. True only from the home's add
-    /// sheet, where the user came to make one mirror and is done: leaving them
-    /// standing in a 220-app list cost two dismissals to get back. Settings
-    /// keeps the default — it *pushes* this view, so the catalog is the
-    /// destination there and popping it would be a surprise.
+    /// sheet, where the user came to make one mirror: leaving them standing in
+    /// a 220-app list cost two dismissals to get back. Settings keeps the
+    /// default — it *pushes* this view, so the catalog is the destination
+    /// there and popping it would be a surprise.
+    ///
+    /// **Keyed on Close, not on finishing**, and that is forced rather than
+    /// chosen. `AppSetupView` fixes the guide's chrome to
+    /// `.underNavigationBar`, and the guide's only caller of `onDone` is a
+    /// footer button that renders solely under `.standalone` — the onboarding
+    /// shape. So no "the walk finished" signal reaches this screen at all, and
+    /// Close is the cover's one exit. The consequence is honest enough to
+    /// keep: the mirror is created at tap time either way, so someone who
+    /// backs out half-built still added what they came for and still wants the
+    /// home. The first cut of this hung off `onDone` and therefore did
+    /// nothing.
     var dismissesAfterSetup = false
 
     @State private var query = ""
@@ -173,11 +184,12 @@ struct TrackedAppsView: View {
             }
         } content: { target in
                 NavigationStack {
+                    // `onDone` cannot fire from this host — see
+                    // `dismissesAfterSetup`. Kept because the parameter is
+                    // required, and left doing the obvious thing so it stays
+                    // correct if the guide ever gains a finish action here.
                     AppSetupView(target: target,
-                                 onDone: {
-                                     pendingDismiss = dismissesAfterSetup
-                                     setupTarget = nil
-                                 },
+                                 onDone: { setupTarget = nil },
                                  onUntrack: setupShowsUntrack ? {
                                      untrackFromSetup(target)
                                      setupTarget = nil
@@ -185,7 +197,14 @@ struct TrackedAppsView: View {
                         .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+                            // 0088 — the cover's only exit, so this is where
+                            // the home's sheet learns it is done.
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") {
+                                    pendingDismiss = dismissesAfterSetup
+                                    setupTarget = nil
+                                }
+                            }
                         }
                 }
             }

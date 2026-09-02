@@ -257,9 +257,11 @@ can open, and this one is not. Three mitigations, all cheap:
 3. The empty state's button becomes **"Add a mirror"** to match, and the row and
    the Settings label converge on the same noun.
 4. `TrackedAppsView` gains `var dismissesAfterSetup = false`; the home's sheet
-   passes `true` so finishing the Shortcuts walk returns the user to the home
+   passes `true` so leaving the setup cover returns the user to the home
    instead of the catalog. Settings keeps `false` (it is a push, and the
-   catalog is the destination there).
+   catalog is the destination there). **Keyed on the cover's Close button, not
+   on finishing the walk** — see the finding below; there is no
+   finished-the-walk signal on this path.
 5. Regenerate the 18 home goldens in the main checkout on the iOS 26 simulator,
    and add a `home-add-row` golden only if the row is not already visible in
    `home-normal` (it will be — no new golden needed).
@@ -402,6 +404,19 @@ one — a one-line simplification that the goldens will show.
   there unchanged. Worth one build of the `ImpulseMirrorMac` scheme, since CI
   builds it separately (0068) and the Mac target compiles all of
   `ImpulseMirror/`.
+- **There is no "the setup walk finished" signal on the catalog path, and the
+  first implementation assumed there was.** `AppSetupView` fixes the guide's
+  chrome to `.underNavigationBar`, and `ShortcutSetupGuide`'s only caller of
+  `onDone` is a footer button gated on `chrome == .standalone` — the
+  onboarding shape. So `AppSetupView.onDone` has been unreachable from
+  `TrackedAppsView` since 0072 split the chrome, and the `dismissesAfterSetup`
+  wiring hung off it did nothing at all; a code-review pass caught it after the
+  first commit. It is driven by the cover's Close button now, which is that
+  screen's only exit. The semantic widens slightly and acceptably: someone who
+  backs out of a half-built walk also gets returned to the home, which is
+  right, because the mirror is created at tap time either way. If the guide
+  ever gains a real finish action under a navigation bar, this should move back
+  onto it.
 - **The goldens under-report the row, and will keep doing so.** They render
   `HomeScroll.content` through `ImageRenderer` with no NavigationStack, and a
   `NavigationLink` label drawn that way comes out at roughly half strength —
@@ -435,9 +450,10 @@ one — a one-line simplification that the goldens will show.
       construction.
 - [x] Retitle the empty state's button to "Add a mirror" so the empty state, the
       card row, and Settings say one word.
-- [x] `TrackedAppsView`: add `var dismissesAfterSetup = false`; call `dismiss()`
-      from `AppSetupView`'s `onDone` when true; pass `true` from the home sheet
-      only.
+- [x] `TrackedAppsView`: add `var dismissesAfterSetup = false`; pass `true`
+      from the home sheet only. Driven by the setup cover's **Close** button,
+      not `AppSetupView`'s `onDone`, which cannot fire under this host's
+      chrome.
 - [x] Verify the reflection stand-down still holds: `showingAdd = false` is
       already in the `reflectionRouter.pending` handler — no change needed, but
       confirm the new trigger cannot re-open it during a pending reflection.
@@ -459,14 +475,17 @@ one — a one-line simplification that the goldens will show.
 Verified locally on 2026-09-02: `ImpulseMirror` builds for the simulator,
 `ImpulseMirrorMac` compiles (`CODE_SIGNING_ALLOWED=NO` — the worktree has no
 Mac provisioning profile, which is signing, not code), and the full suite is
-**568 tests, 0 failures, 6 skipped**. The 18 home goldens re-recorded on iOS
+**568 tests, 0 failures, 6 skipped**. Note what that did *not* catch: nothing
+covers the add-sheet dismissal, which is why the dead `onDone` wiring passed
+the suite and the goldens both. The 18 home goldens re-recorded on iOS
 26.5 and `git status` shows those 18 and nothing else. Everything below that
 needs a running app is for the device pass.
 
 - [ ] From a home with one mirror, the row is visible without scrolling on a
       390×700 canvas, and tapping it opens the catalog sheet.
-- [ ] Adding a second app from that sheet returns the user to the **home** after
-      the setup walk, not to the catalog.
+- [ ] Adding a second app from that sheet returns the user to the **home** on
+      closing the setup cover, not to the catalog. Check both exits: after
+      completing the walk, and after backing out of it half-built.
 - [ ] The new mirror appears in the card above the add row, with the
       dashed-circle setup glyph until its automation fires (0078).
 - [ ] `firstTargetAdded` does **not** fire for that second mirror; it still
