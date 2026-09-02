@@ -374,6 +374,40 @@ final class MigrationTests: XCTestCase {
                        "reach→target relationship survives and sees the backfilled key")
     }
 
+    // MARK: - The catalog-key reconcile (0089)
+
+    /// The reconcile enforces one row per key and never flaps: a duplicate
+    /// carrier loses its key to the tracked row, and once placed, a key stays
+    /// put across re-runs even as tracking states change.
+    func testCatalogKeyReconcileClearsDuplicatesAndDoesNotFlap() throws {
+        let schema = Schema(versionedSchema: SchemaV5.self)
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let ctx = ModelContext(container)
+
+        // A store stamped by the pre-reconcile build: the untracked tombstone
+        // carries the key, the real tracked row is keyless.
+        let tombstone = Target(displayName: "Old X", urlScheme: "twitter://",
+                               catalogKey: "x", isTracked: false, sortOrder: 0)
+        ctx.insert(tombstone)
+        let real = Target(displayName: "X", urlScheme: "twitter://",
+                          isTracked: true, sortOrder: 1)
+        ctx.insert(real)
+        try ctx.save()
+
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "test")
+        XCTAssertEqual(real.catalogKey, "x", "the tracked row wins the key")
+        XCTAssertNil(tombstone.catalogKey, "the duplicate carrier is cleared, not papered over")
+
+        // Stability: the user removes the real mirror. Re-running must NOT
+        // migrate the key back to the tombstone — the carrier keeps it.
+        real.isTracked = false
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "test")
+        XCTAssertEqual(real.catalogKey, "x", "a placed key does not flap when tracking flips")
+        XCTAssertNil(tombstone.catalogKey)
+    }
+
     // MARK: - The live schema stays CloudKit-legal
 
     /// CloudKit's admission requirements, asserted rather than remembered

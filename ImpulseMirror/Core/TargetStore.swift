@@ -36,13 +36,16 @@ final class TargetStore {
 
     /// The one wire-id dispatch (0089): a UUID string is a pre-0089 binding or a
     /// grandfathered custom target, resolved by row id; anything else is a frozen
-    /// catalog key. Key lookup prefers a tracked row — a pre-0059 store can hold
-    /// two rows with one scheme, so the V4 → V5 backfill's era could leave a
-    /// duplicate key, and the binding must land on the live row, not the
-    /// tombstone. Every reader of a wire id goes through here (`TargetAppQuery`
-    /// included, via `among:` so a batch of identifiers costs one fetch); a
-    /// second copy of this branching is how the picker and the intents drift
-    /// apart about what a binding names.
+    /// catalog key. Key lookup prefers a tracked row: `CatalogKeyBackfill`
+    /// reconciles duplicates at every container creation, but a store can carry
+    /// two rows with one key *between* reconciles — a revive through
+    /// `MirrorCreation.track` stamps its row immediately, and a store migrated
+    /// before the reconcile existed keeps its duplicates until the next launch —
+    /// so the preference here is the read-time half of the same invariant, not
+    /// dead belt-and-braces. Every reader of a wire id goes through here
+    /// (`TargetAppQuery` included, via `among:` so a batch of identifiers costs
+    /// one fetch); a second copy of this branching is how the picker and the
+    /// intents drift apart about what a binding names.
     func target(entityId: String, among rows: [Target]? = nil) -> Target? {
         let rows = rows ?? all()
         if let uuid = UUID(uuidString: entityId) { return rows.first { $0.id == uuid } }
@@ -58,19 +61,37 @@ final class TargetStore {
     }
 
     /// `resolve(entityId:)`, plus the open intent's first-fire creation: a known
-    /// catalog key with no row yet is created — through `MirrorCreation.track`,
-    /// the one creation seam (0072), so the first-fire row gets its observation
-    /// window (0077), the funnel event, and the same scheme-dedupe as every
-    /// other path. An automation firing to *open* an app is an unambiguous
-    /// statement the user wants it intercepted, so created means tracked.
-    /// Returns `isTracked` beside the id so the intent's 0076 pre-gate needs no
-    /// second store read.
+    /// catalog key with no row for ANY spelling of this app is created — through
+    /// `MirrorCreation.track`, the one creation seam (0072), so the first-fire
+    /// row gets its observation window (0077) like every other path. Returns
+    /// `isTracked` beside the id so the intent's 0076 pre-gate needs no second
+    /// store read.
+    ///
+    /// The scheme fallback between the two is load-bearing (0076): on a store
+    /// whose key stamp was swallowed and not yet reconciled, this app's row
+    /// exists but carries no key. That row must RESOLVE — stamped, tracked or
+    /// tombstone as it stands — never fall into creation, where `track`'s
+    /// scheme-dedupe would flip a removed mirror back on. Removed stays
+    /// removed; the pre-gate reads the returned `isTracked` and stays silent.
     func resolveOrCreate(entityId: String) -> (id: UUID, isTracked: Bool)? {
-        if let existing = target(entityId: entityId) {
+        let rows = all()
+        if let existing = target(entityId: entityId, among: rows) {
             return (existing.id, existing.isTracked)
         }
         guard let entry = SchemeRegistry.entry(forKey: entityId) else { return nil }
-        let created = MirrorCreation.track(entry, in: ctx)
+        let scheme = SchemeRegistry.normalize(entry.scheme)
+        if let existing = rows.first(where: { $0.urlScheme == scheme && $0.isTracked })
+            ?? rows.first(where: { $0.urlScheme == scheme }) {
+            // Stamping is safe here: no row carries this key, or the dispatch
+            // above would have matched it.
+            existing.catalogKey = entry.key
+            ctx.saveRecordingFailure()
+            return (existing.id, existing.isTracked)
+        }
+        // No first-fire funnel event: a background intent can outrun analytics
+        // initialization, and the onboarding funnel's conversion is the picker,
+        // not an automation (MirrorCreation's "one emitter" story holds).
+        let created = MirrorCreation.track(entry, in: ctx, sendingFunnelEvent: false)
         return (created.id, created.isTracked)
     }
 

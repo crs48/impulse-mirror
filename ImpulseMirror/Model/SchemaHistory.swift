@@ -575,11 +575,11 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
         ]
     }
 
-    /// The V4 → V5 stamp, shared with `CatalogKeyBackfill.heal()` — the
-    /// launch-time retry that keeps a swallowed save failure here from being
-    /// permanent (this stage runs once; without the retry, a disk-full during
-    /// migration would leave every catalog row keyless forever, silently
-    /// reverting all new bindings to UUID strings).
+    /// The V4 → V5 stamp. `AppDatabase` re-runs the same reconcile after every
+    /// container creation — the retry that keeps a swallowed save failure here
+    /// from being permanent (this stage runs once; without the retry, a
+    /// disk-full during migration would leave every catalog row keyless
+    /// forever, silently reverting all new bindings to UUID strings).
     ///
     /// Non-throwing for the same reason as `backfillObservationWindows`: a
     /// throw here reads as "store cannot be opened" and costs the user their
@@ -587,14 +587,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     /// (an unkeyed catalog target still binds by UUID string).
     @Sendable
     private static func backfillCatalogKeys(_ ctx: ModelContext) {
-        do {
-            try CatalogKeyBackfill.run(in: ctx)
-        } catch {
-            // Hopped rather than awaited — same isolation reasoning as above.
-            Task { @MainActor in
-                FailureLog.shared.record(.dataSaveThrew, detail: "0089 catalog-key backfill")
-            }
-        }
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "0089 catalog-key backfill")
     }
 
     /// Reconstruct observation windows for a store that predates them (0077).
@@ -658,44 +651,65 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     }
 }
 
-// MARK: - The catalog-key stamp (0089)
+// MARK: - The catalog-key reconcile (0089)
 
-/// Stamps `Target.catalogKey` from the registry by stored scheme — the one
-/// field old rows carry verbatim. Grandfathered customs match nothing and stay
-/// keyless. **At most one row per key, preferring the tracked row**: the
-/// pre-0059 custom-app form did a bare insert with no scheme dedupe, so a real
-/// store can hold two rows with one scheme, and a key stamped onto the
-/// untracked duplicate would make its binding silently inert (the 0076
-/// pre-gate) while the visibly tracked row never received the fires.
+/// Reconciles `Target.catalogKey` against the registry by stored scheme — the
+/// one field old rows carry verbatim. Grandfathered customs match nothing and
+/// stay keyless. The reconcile enforces **exactly one row per key**:
 ///
-/// Called from two places: the V4 → V5 migration stage (once, per store), and
-/// `heal()` at launch — the idempotent retry that keeps the stage's swallowed
-/// save failure from being permanent. Re-running never changes a correctly
-/// stamped store, so the launch call is a no-op save in the common case.
+/// - The winner is the tracked row; among equals, a row already carrying the
+///   key wins, so re-running never migrates a key between rows (no flapping),
+///   and among *those* the lowest sortOrder wins.
+/// - Every other row carrying that key is CLEARED — a store stamped by an
+///   earlier both-rows build, or a revive that stamped a second carrier, is
+///   repaired rather than papered over. A duplicate key on the untracked
+///   tombstone would otherwise resolve bindings to a row that never held the
+///   history (the pre-0059 custom-app form's bare inserts are how one store
+///   holds two rows with one scheme).
+/// - A key no current scheme derives (a registry scheme corrected after rows
+///   were stamped) is left alone: the frozen key IS the binding's identity,
+///   and clearing it for scheme drift would break exactly what it protects.
+///
+/// Called from the V4 → V5 migration stage (once, per store) and from
+/// `AppDatabase` after every container creation — the idempotent retry that
+/// keeps the stage's swallowed save failure from being permanent, on every
+/// platform and entry point. Saves only when it changed something, so it
+/// never commits someone else's pending work on a shared context.
+///
+/// Non-throwing (the migration-stage rationale in `backfillCatalogKeys`);
+/// failure stays a `FailureLog` row and the next run retries.
 enum CatalogKeyBackfill {
-    static func run(in ctx: ModelContext) throws {
-        let targets = try ctx.fetch(
-            FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
-        var winners: [String: Target] = [:]
-        for target in targets {
-            guard let key = SchemeRegistry.key(forScheme: target.urlScheme) else { continue }
-            if let current = winners[key], current.isTracked || !target.isTracked { continue }
-            winners[key] = target
-        }
-        for (key, target) in winners where target.catalogKey != key {
-            target.catalogKey = key
-        }
-        if ctx.hasChanges { try ctx.save() }
-    }
-
-    /// The launch-time retry (see above). Failure stays a `FailureLog` row, not
-    /// a crash: the next launch retries again.
-    @MainActor
-    static func heal() {
+    static func run(in ctx: ModelContext, failureDetail: String) {
         do {
-            try run(in: AppDatabase.shared.context)
+            let targets = try ctx.fetch(
+                FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
+            var winners: [String: Target] = [:]
+            for target in targets {
+                guard let key = SchemeRegistry.key(forScheme: target.urlScheme) else { continue }
+                func rank(_ t: Target) -> Int {
+                    (t.isTracked ? 2 : 0) + (t.catalogKey == key ? 1 : 0)
+                }
+                if let current = winners[key], rank(target) <= rank(current) { continue }
+                winners[key] = target
+            }
+            var changed = 0
+            for (key, winner) in winners {
+                for loser in targets where loser !== winner && loser.catalogKey == key {
+                    loser.catalogKey = nil
+                    changed += 1
+                }
+                if winner.catalogKey != key {
+                    winner.catalogKey = key
+                    changed += 1
+                }
+            }
+            if changed > 0 { try ctx.save() }
         } catch {
-            FailureLog.shared.record(.dataSaveThrew, detail: "0089 catalog-key heal")
+            // Hopped rather than awaited — this can run inside container
+            // creation, already on main; blocking there deadlocks a migration.
+            Task { @MainActor in
+                FailureLog.shared.record(.dataSaveThrew, detail: failureDetail)
+            }
         }
     }
 }

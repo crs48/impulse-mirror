@@ -36,11 +36,11 @@ The change is four moves:
    unit test hardcodes the full key list so changing one fails CI instead of
    silently breaking users' automations.
 2. **Store**: `Target` gains `catalogKey: String?` (nil for grandfathered
-   pre-0059 custom targets). Model change ⇒ **SchemaV4** + a migration stage
+   pre-0059 custom targets). Model change ⇒ **SchemaV5** + a migration stage
    that back-fills keys by matching `urlScheme` against the registry. Since
    `SchemaV3` (0065's CloudKit-legal shape) was the live models, V3 gets
    frozen as copies (the 0054 pattern) and V4 becomes the live shape.
-   `MigrationTests` extends to V3 → V4.
+   `MigrationTests` extends to V4 → V5.
 3. **Wire**: `TargetAppEntity.id` becomes `String` — `catalogKey ??
    uuidString`. `TargetAppQuery` resolves catalog keys against the store
    (falling back to the registry for keys with no row yet, without creating
@@ -73,7 +73,7 @@ The change is four moves:
   mutable `displayName`/`urlScheme`, `isTracked` soft-untrack, cascade
   relationship to `Reach`.
 - `AttentionMirror/Model/SchemaHistory.swift` — `SchemaV1`/`SchemaV2`/`SchemaV3`
-  (frozen copies, the last frozen by this change), `SchemaV4` (the live
+  (frozen copies, plus `SchemaV4`, the last frozen by this change), `SchemaV5` (the live
   models), `MirrorMigrationPlan` with
   one lightweight stage. The V3 work must freeze V2 first.
 - `MigrationTests` — proves V1 → V2 against a real on-disk store; the
@@ -156,7 +156,7 @@ erDiagram
     Target ||--o{ Reach : "untouched cascade"
 ```
 
-SchemaV4 stage: custom stage (`didMigrate`) back-filling
+SchemaV5 stage: custom stage (`didMigrate`) back-filling
 `target.catalogKey` where `urlScheme` matches a registry entry's scheme;
 customs stay nil. Everything else carries over untouched. The one data-loss
 hazard is procedural, not design: shipping the column **without** declaring
@@ -191,7 +191,7 @@ into the existing `SetupIncompleteView` repair screen.
       `Entry.id` becomes `key`; write-once comment on the field.
 - [x] Freeze test hardcoding the exact key list + uniqueness (new test
       file, e.g. `SchemeRegistryFreezeTests`).
-- [x] `SchemaHistory`: freeze SchemaV3 as copies (the 0065 CloudKit-legal shape); add `SchemaV4` (live models) and the V3 → V4 stage
+- [x] `SchemaHistory`: freeze the prior live shape as copies (V3, then 0077's V4 on reconcile); add `SchemaV5` (live models) and the V4 → V5 stage
       with `catalogKey` backfill by scheme match.
 - [x] `Target` (live model) gains `catalogKey: String?`; set at creation
       for catalog adds (`TrackedAppsView` path).
@@ -201,7 +201,7 @@ into the existing `SetupIncompleteView` repair screen.
 - [x] `ReflectBeforeOpeningIntent.perform()` maps string ID → `Target` row
       (find-or-create tracked for known keys), then proceeds with the
       existing UUID-keyed internals unchanged.
-- [x] Extend `MigrationTests` with V3 → V4: on-disk V3 store with targets
+- [x] Extend `MigrationTests` with V4 → V5: on-disk V4 store with targets
       (catalog + custom) and reaches → migrates, backfills keys, keeps
       reaches and custom targets' nil key.
 - [x] 0088 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
@@ -211,7 +211,7 @@ into the existing `SetupIncompleteView` repair screen.
 
 ## Validation Checklist
 
-- [x] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3→V4).
+- [x] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3→V4→V5).
 - [x] App and Mac targets build.
 - [ ] Device (Ananta): update over an existing store → history and targets
       intact; automations either still fire or are re-bound in one tap — and

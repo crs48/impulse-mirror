@@ -87,12 +87,13 @@ struct ReflectAfterClosingIntent: AppIntent {
             TargetStore.shared.resolve(entityId: target.id)
         }) else {
             // Two different silences, told apart for the Developer row: a known
-            // catalog key with no row yet is a valid binding waiting for its
-            // first OPEN fire to mint the target (this action never mints, by
-            // design); a foreign identifier is a binding that needs re-picking.
+            // catalog key that resolves to nothing is a valid binding — either
+            // no row exists yet (this action never mints, by design; the first
+            // OPEN fire does) or the row's key stamp hasn't reconciled — while
+            // a foreign identifier is a binding that needs re-picking.
             let knownKey = SchemeRegistry.entry(forKey: target.id) != nil
             CloseReflectDiagnostics.record(knownKey
-                ? "fired for an app with no mirror yet"
+                ? "fired before this app's mirror exists (or its key is unstamped)"
                 : "fired with an unresolvable app binding")
             return .result()
         }

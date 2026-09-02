@@ -28,8 +28,16 @@ enum MirrorCreation {
     /// existing row: untracking is soft (0016), so its history and — more
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
+    ///
+    /// `sendingFunnelEvent` exists for the one caller that is not a picker:
+    /// the open intent's first-fire creation (0089) passes false, because a
+    /// background intent can outrun analytics initialization and an automation
+    /// fire is not the onboarding conversion this event measures. Every
+    /// user-facing picker leaves it true, keeping this the funnel's one
+    /// emitter.
     @discardableResult
-    static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext) -> Target {
+    static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext,
+                      sendingFunnelEvent: Bool = true) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         let existing = allTargets(in: ctx)
         let isFirst = existing.isEmpty
@@ -37,8 +45,11 @@ enum MirrorCreation {
         let target: Target
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
-            // A pre-0089 row revived through the catalog gets its key stamped
-            // here, in case the store predates the V4 → V5 backfill somehow.
+            // A keyless row revived through the catalog (a store whose V4 → V5
+            // stamp was swallowed) gets its key immediately; if another row
+            // still carries it, `CatalogKeyBackfill`'s reconcile clears the
+            // loser at the next container creation, and read-time resolution
+            // prefers this tracked row in the meantime.
             if found.catalogKey == nil { found.catalogKey = entry.key }
             target = found
         } else {
@@ -53,7 +64,7 @@ enum MirrorCreation {
         // somehow already open does not stack a second.
         target.beginObserving(in: ctx)
         ctx.saveRecordingFailure()
-        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
+        if isFirst && sendingFunnelEvent { UsageAnalytics.shared.send(.firstTargetAdded) }
         return target
     }
 

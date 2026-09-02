@@ -413,10 +413,14 @@ enum SchemeRegistry {
     }
 
     /// The frozen key for a stored scheme, used to backfill and stamp
-    /// `Target.catalogKey`. Matches the normalized scheme exactly; a target whose
+    /// `Target.catalogKey`. Matches the stored scheme exactly; a target whose
     /// scheme matches no entry (a grandfathered pre-0059 custom app) has no key.
+    /// The empty string never matches: Mac bundle-id targets store an empty
+    /// scheme, and a future schemeless catalog entry must not stamp its key
+    /// onto (or dedupe into) an arbitrary Mac row.
     static func key(forScheme scheme: String) -> String? {
-        known.first { $0.scheme == scheme }?.key
+        guard !scheme.isEmpty else { return nil }
+        return known.first { $0.scheme == scheme }?.key
     }
 
     /// Known apps grouped by category, in category order — for the add-app picker.

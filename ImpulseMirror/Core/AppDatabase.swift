@@ -64,6 +64,16 @@ final class AppDatabase {
                 fatalError("Failed to create ModelContainer after store reset: \(error)")
             }
         }
+        // 0089 — re-run the catalog-key reconcile on every container creation.
+        // The V4 → V5 stage swallows a failed save (a throw would quarantine
+        // the store), so this is the retry that makes that failure heal instead
+        // of lasting forever — and it lives HERE, not at a launch site, so
+        // every entry point on every platform gets it (the Mac app has its own
+        // bootstrap, and a future extension would too). Idempotent: it saves
+        // only when it changed something. Uses the local container, not
+        // `shared` — `shared` is what is being initialized right now.
+        CatalogKeyBackfill.run(in: container.mainContext,
+                               failureDetail: "0089 catalog-key heal")
     }
 
     /// Quarantine a store whose model version matches NO schema the
