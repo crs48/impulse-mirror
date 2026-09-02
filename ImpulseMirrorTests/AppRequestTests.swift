@@ -75,78 +75,96 @@ final class AppRequestTests: XCTestCase {
         XCTAssertEqual(AppRequest.answer(for: "Some App Nobody Has"), .received)
     }
 
-    // MARK: submit
+    // MARK: resolve and the mail draft
+
+    /// An app we already ship is answered in-app and never becomes an email.
+    /// A request for something already in the catalog is noise in the inbox.
+    @MainActor
+    func testACatalogHitProducesNoMailDraft() {
+        let resolved = AppRequest.resolve("Twitter")
+        XCTAssertEqual(resolved?.outcome, .inCatalog(name: "X"))
+        XCTAssertNil(resolved?.mail)
+    }
 
     @MainActor
-    func testSubmitSendsOnceAndLatchesTheName() async {
-        let defaults = freshDefaults()
-        var sent: [AppRequest.Body] = []
-        let outcome = await AppRequest.submit("Fastmail", defaults: defaults) { sent.append($0) }
+    func testAWishlistHitStillOffersADraft() {
+        // Saying "we already know" must not swallow the request: a wishlist
+        // vote is the most useful thing this feature collects.
+        let resolved = AppRequest.resolve("Fastmail")
+        XCTAssertEqual(resolved?.outcome, .onWishlist(name: "Fastmail"))
+        XCTAssertNotNil(resolved?.mail)
+    }
 
-        XCTAssertEqual(outcome, .onWishlist(name: "Fastmail"))
-        XCTAssertEqual(sent.count, 1)
-        XCTAssertEqual(sent.first?.name, "Fastmail")
+    @MainActor
+    func testAnUnknownAppProducesADraft() {
+        let resolved = AppRequest.resolve("Some App Nobody Has")
+        XCTAssertEqual(resolved?.outcome, .received)
+        XCTAssertNotNil(resolved?.mail)
+    }
+
+    @MainActor
+    func testAnUnsendableNameResolvesToNothing() {
+        XCTAssertNil(AppRequest.resolve("  "))
+        XCTAssertNil(AppRequest.resolve("someone@example.com"))
+    }
+
+    /// The draft goes to the same support address as Report a problem, carries
+    /// the app name where an inbox can sort on it, and says which build asked.
+    @MainActor
+    func testTheDraftIsAddressedAndSubjectedForTriage() throws {
+        let url = try XCTUnwrap(AppRequest.mailURL(for: "Duolingo"))
+        let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.scheme, "mailto")
+        XCTAssertEqual(parts.path, BugReport.supportAddress)
+        let subject = parts.queryItems?.first { $0.name == "subject" }?.value
+        XCTAssertEqual(subject, "App request: Duolingo")
+        let body = try XCTUnwrap(parts.queryItems?.first { $0.name == "body" }?.value)
+        XCTAssertTrue(body.contains("Duolingo"))
+        XCTAssertTrue(body.contains(AppRequest.platform))
+    }
+
+    /// The prefilled text is the whole payload and the user reads it before
+    /// sending, so it must carry nothing they would not want to send.
+    @MainActor
+    func testTheDraftCarriesNoIdentifier() throws {
+        let url = try XCTUnwrap(AppRequest.mailURL(for: "Duolingo"))
+        let body = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "body" }?.value)
+        for forbidden in ["@", "uuid", "token", "id="] {
+            XCTAssertFalse(body.lowercased().contains(forbidden),
+                           "the draft body must not carry \(forbidden)")
+        }
+    }
+
+    // MARK: the latch
+
+    /// Latching happens when the composer opens, not when a request lands —
+    /// with a mail hand-off we cannot know the user pressed send. Optimistic on
+    /// purpose: the cost is telling somebody their app arrived when they never
+    /// asked, which is harmless; the alternative is never telling a real
+    /// requester at all.
+    @MainActor
+    func testOpeningTheComposerLatchesTheName() {
+        let defaults = freshDefaults()
+        XCTAssertFalse(AppRequest.alreadySent("Fastmail", defaults))
+        AppRequest.didOpenComposer(for: "Fastmail", defaults: defaults)
         XCTAssertTrue(AppRequest.alreadySent("Fastmail", defaults))
     }
 
-    /// The latch governs the SEND. It does not govern what we say — a repeat
-    /// request for a wishlist app still gets the wishlist answer, which is the
-    /// 0065 split between "what we know about the app" and "whether we send".
+    /// Matching is case- and punctuation-insensitive, so a second spelling of
+    /// the same app does not produce a second thing to watch for.
     @MainActor
-    func testDuplicateSendsNothingButAnswersTheSame() async {
+    func testTheLatchIsCaseAndPunctuationInsensitive() {
         let defaults = freshDefaults()
-        var sent: [AppRequest.Body] = []
-        let first = await AppRequest.submit("Fastmail", defaults: defaults) { sent.append($0) }
-        let second = await AppRequest.submit("Fastmail", defaults: defaults) { sent.append($0) }
-
-        XCTAssertEqual(sent.count, 1, "the second request must not reach the desk")
-        XCTAssertEqual(first, second, "and must still get the same answer")
-    }
-
-    /// Matching is case- and punctuation-insensitive, so "fast mail" cannot
-    /// sneak a second vote past the latch.
-    @MainActor
-    func testDuplicateIsCaseAndPunctuationInsensitive() async {
-        let defaults = freshDefaults()
-        var sent: [AppRequest.Body] = []
-        await AppRequest.submit("Disney+", defaults: defaults) { sent.append($0) }
-        await AppRequest.submit("disney +", defaults: defaults) { sent.append($0) }
-        XCTAssertEqual(sent.count, 1)
+        AppRequest.didOpenComposer(for: "Disney+", defaults: defaults)
+        XCTAssertTrue(AppRequest.alreadySent("disney +", defaults))
     }
 
     @MainActor
-    func testFailedSendDoesNotLatchSoItCanBeRetried() async {
-        struct Boom: Error {}
+    func testAnUnsendableNameIsNeverLatched() {
         let defaults = freshDefaults()
-        let outcome = await AppRequest.submit("Fastmail", defaults: defaults) { _ in throw Boom() }
-
-        XCTAssertEqual(outcome, .failed)
-        XCTAssertFalse(AppRequest.alreadySent("Fastmail", defaults),
-                       "a request that did not land must be retryable")
-    }
-
-    @MainActor
-    func testUnsendableNameReturnsNilAndSendsNothing() async {
-        let defaults = freshDefaults()
-        var sent: [AppRequest.Body] = []
-        let outcome = await AppRequest.submit("  ", defaults: defaults) { sent.append($0) }
-        XCTAssertNil(outcome)
-        XCTAssertTrue(sent.isEmpty)
-    }
-
-    @MainActor
-    func testBodyCarriesNoIdentifier() async throws {
-        let defaults = freshDefaults()
-        var sent: [AppRequest.Body] = []
-        await AppRequest.submit("Fastmail", defaults: defaults) { sent.append($0) }
-
-        let json = try XCTUnwrap(String(data: JSONEncoder().encode(sent.first), encoding: .utf8))
-        // Whatever else changes, the body stays four fields wide. An email, a
-        // device id or an install uuid appearing here is the failure this test
-        // exists to catch.
-        let body = try XCTUnwrap(
-            try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        XCTAssertEqual(Set(body.keys), ["schema", "name", "platform", "appVersion"])
+        AppRequest.didOpenComposer(for: "   ", defaults: defaults)
+        XCTAssertTrue(AppRequest.sentNames(defaults).isEmpty)
     }
 
     // MARK: the arrival notice

@@ -50,10 +50,10 @@ half and, with it, every disclosure obligation.
 - [x] **Aliases in the catalog.** `Entry.aliases` populated and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse order and the letter rail stay on the name. Worth more than the request feature on its own.
 - [x] **The wishlist as data**, so a request can be answered specifically. Never rendered as catalog rows.
 - [x] **The arrival notice, on the home screen.** A row in Your mirrors, matched from the local latch.
-- [ ] **Switch the transport to `mailto:`** — `AppRequest.mailURL`, modelled on `BugReport.mailURL`, same `support@impulsemirror.com`. Latch on composer open; handle `openURL` returning false (no mail client) instead of tapping into nothing.
-- [ ] **Delete the desk half:** `requests.ts`, its test, migration `0008`, the `/v1/app-request` route and limiter, `requestsToday`, and `name` from `REDACT_PATHS`.
-- [ ] Sheet copy: drop the "thank you" screen (Mail takes over), move the home-screen promise into the body, add the wishlist branch's `Send anyway`.
-- [x] ~~`privacy.md` gains a fourth stream~~ — **no longer needed.** The app transmits nothing, so there is nothing to disclose: no fourth stream, no narrowed sentence, no App Store privacy-label question at all. Verify only that "Reporting a problem" reads as covering a second sender.
+- [x] **Switch the transport to `mailto:`** — `AppRequest.mailURL`, modelled on `BugReport.mailURL`, same `support@impulsemirror.com`. Latch on composer open; handle `openURL` returning false (no mail client) instead of tapping into nothing.
+- [x] **Delete the desk half:** `requests.ts`, its test, migration `0008`, the `/v1/app-request` route and limiter, `requestsToday`, and `name` from `REDACT_PATHS` (checked first that it protected nothing else logged).
+- [x] Sheet copy: drop the "thank you" screen (Mail takes over), move the home-screen promise into the body, add the wishlist branch's `Send anyway`.
+- [x] ~~`privacy.md` gains a fourth stream~~ — **no longer needed.** The app transmits nothing, so there is nothing to disclose: no fourth stream, no narrowed sentence, no App Store privacy-label question at all. Done: `privacy.md`'s "Reporting a problem" is now **"Getting in touch"** and covers both senders, with a paragraph each.
 
 ### Follow-ups, in order
 

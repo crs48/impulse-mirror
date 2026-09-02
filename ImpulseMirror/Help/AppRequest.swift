@@ -10,38 +10,30 @@ import Foundation
 /// blocked on somebody finding a URL scheme by hand, and the count of requests
 /// per name is what decides which of those hunts is worth an afternoon.
 ///
-/// **This is the only thing a user types that reaches our server.** Everything
-/// about this type exists to keep that sentence narrow and true:
+/// **The app transmits nothing.** Like [`BugReport`](BugReport.swift), this
+/// composes a `mailto:` URL; the user's own mail client sends it, from their own
+/// address, after they have read and can edit every word. That is not a detail
+/// of the implementation, it is the whole privacy design:
 ///
-/// - **One field.** No email, no name, no free-form note. Apple's privacy-label
-///   exemption for optional feedback forms covers a free-form field and stops
-///   covering it the moment we *ask* for a specific data type. Adding an email
-///   field is what would put Contact Info on the App Store label, so it is not
-///   an oversight that there isn't one.
-/// - **Capped and charset-limited here, and again as a CHECK constraint in the
-///   database.** Same bet as the corpus vocabularies: a property worth having
-///   is a property worth enforcing twice.
-/// - **No identifier, no auth header, no retry queue.** A dropped request is an
-///   acceptable loss; a pseudonym is not.
-/// - **The name is never logged.** It goes to the request body and nowhere
-///   else — not to `Log`, not into `FailureLog`'s detail, not into an analytics
-///   event (`AnalyticsEvent` structurally cannot carry it).
+/// - **Nothing to disclose to Apple.** No collection happens in the app, so
+///   there is no privacy-label entry and no exemption to maintain. An earlier
+///   version of this feature POSTed to our desk, which was defensible only
+///   under Apple's optional-feedback-form carve-out — four conditions that hold
+///   *while the sheet stays exactly one field wide*. A `mailto:` has no
+///   conditions attached, which is why it is the stronger answer rather than
+///   merely the cheaper one.
+/// - **`privacy.md` stays at two things the app can send**, and its
+///   "we never receive the words you write or speak in the app" sentence stays
+///   literally true, because we do not receive them: the user sends them.
+/// - **The prefilled text must never contain anything they would not want to
+///   send.** `BugReport`'s rule, transferred unchanged. Here that is easy: an
+///   app name they typed, the platform, and the app version.
 ///
-/// **Why this ships with no App Store privacy-label entry, and what would change
-/// that.** Apple's App Privacy Details make optional feedback disclosure-free
-/// when four things hold: the data is not used for tracking, not used for
-/// advertising, collected infrequently and outside the app's primary function,
-/// and provided by the user who affirmatively chooses to send it each time. All
-/// four hold here. The same page then draws the line: *"if you ask a user to
-/// input a specific data type into a text field, such as their name or email …
-/// then you'll need to disclose the specific type of data."*
-///
-/// So the exemption survives exactly as long as this stays **one free-form
-/// field**. Adding an optional email is the change that ends it — it would put
-/// **Contact Info** on the label, realistically under *Data Linked to You*, a
-/// category this app currently has nothing in at all, and it would bring a
-/// lawful basis, a retention period, a deletion path and an email vendor with
-/// it. That is a deliberate decision to take, not a field to add in passing.
+/// What this costs, recorded honestly: we lose the per-app request *count* that
+/// a server row gave us, which was the argument for prioritising one wishlist
+/// scheme hunt over another. An inbox does not group itself. And `mailto:`
+/// no-ops on a device with no mail client, which `submit` turns into a visible
+/// failure rather than a dead tap.
 enum AppRequest {
     /// Names already sent, so the same ask is never sent twice.
     ///
@@ -70,10 +62,12 @@ enum AppRequest {
         case inCatalog(name: String)
         /// We want it too and have not found a working link.
         case onWishlist(name: String)
-        /// New to us.
+        /// New to us — nothing more to say in-app, so the mail composer opens
+        /// and its own send confirmation is the feedback.
         case received
-        /// The POST did not land. Nothing was latched, so it can be retried.
-        case failed
+        /// The composer could not be opened: no mail client on this device.
+        /// Distinct from "we failed to send", because we never send.
+        case noMailClient
     }
 
     /// Trim, bound, and screen the characters. `nil` means "do not send this".
@@ -108,36 +102,72 @@ enum AppRequest {
         return .received
     }
 
-    /// Send one request, unless this device has already sent it.
+    /// The prefilled email for a request. `nil` only if URL construction fails.
+    ///
+    /// The subject carries the app name so the support inbox is sortable
+    /// without opening anything. The body carries the two facts that make a
+    /// request actionable — which platform, which build — and nothing else: no
+    /// identifier, no reflections, no list of the apps they track.
+    @MainActor
+    static func mailURL(for name: String) -> URL? {
+        let body = """
+        Please add this app to Impulse Mirror:
+
+        \(name)
+
+        ---
+        Filled in automatically. Edit or delete any of it before you send.
+
+        - Platform: \(platform)
+        - App version: \(BugReport.version())
+        """
+        var components = URLComponents(string: "mailto:\(BugReport.supportAddress)")
+        components?.queryItems = [
+            URLQueryItem(name: "subject", value: "App request: \(name)"),
+            URLQueryItem(name: "body", value: body),
+        ]
+        return components?.url
+    }
+
+    /// Resolve a typed name to what we say and, when there is something to
+    /// tell us, the mail draft to open.
     ///
     /// Returns `nil` only when the name fails `normalize` — a caller that
     /// disables its Send button until `normalize` succeeds will never see it.
+    ///
+    /// **Nothing is sent here.** The view opens the returned URL, and calls
+    /// `didOpenComposer` once the system confirms it did.
     @MainActor
-    @discardableResult
-    static func submit(_ raw: String,
-                       defaults: UserDefaults = .standard,
-                       send: (Body) async throws -> Void = Self.post) async -> Outcome? {
+    static func resolve(_ raw: String) -> (outcome: Outcome, mail: URL?)? {
         guard let name = normalize(raw) else { return nil }
         let outcome = answer(for: name)
+        // An app we already ship needs no email: the user has their answer, and
+        // a request for something already in the catalog is noise in the inbox.
+        if case .inCatalog = outcome { return (outcome, nil) }
+        return (outcome, mailURL(for: name))
+    }
 
-        // Already asked from this device: say the same thing, send nothing. The
-        // per-name count is the prioritisation signal and one keen user should
-        // not be able to inflate it.
-        guard !alreadySent(name, defaults) else { return outcome }
-
-        do {
-            try await send(Body(name: name, platform: platform, appVersion: BugReport.version()))
-        } catch {
-            // A status code or `transport`, never the error's description —
-            // that can carry provider text and name a host.
-            let code = (error as? ReviewError)?.telemetryCode ?? "transport"
-            FailureLog.shared.record(.appRequestFailed, detail: code)
-            return .failed
-        }
-
+    /// Record that the mail composer opened for this name.
+    ///
+    /// **Optimistic, and deliberately so.** We know the draft was handed to
+    /// Mail; we cannot know the user pressed send. Latching on intent means the
+    /// home-screen arrival notice may fire for somebody who abandoned the
+    /// draft, which is harmless — it is good news about an app they
+    /// demonstrably wanted — and it beats the alternative of never being able
+    /// to tell a real requester their app arrived.
+    @MainActor
+    static func didOpenComposer(for raw: String, defaults: UserDefaults = .standard) {
+        guard let name = normalize(raw) else { return }
         remember(name, defaults)
         UsageAnalytics.shared.send(.appRequested)   // the count, never the name
-        return outcome
+    }
+
+    /// No mail client on this device: `openURL` reported the draft could not be
+    /// opened. Recorded so a dark path is visible in Diagnostics rather than
+    /// presenting as a button that does nothing.
+    @MainActor
+    static func recordNoMailClient() {
+        FailureLog.shared.record(.appRequestFailed, detail: "no_mail_client")
     }
 
     /// Record a name as sent, keeping the list bounded.
@@ -164,31 +194,4 @@ enum AppRequest {
         #endif
     }
 
-    struct Body: Encodable, Equatable {
-        let schema = 1
-        let name: String
-        let platform: String
-        let appVersion: String
-    }
-
-    /// The transport. No `Authorization`, no cookie, no custom header that
-    /// could become an identifier by accident.
-    ///
-    /// Shares `ProvisionedKey.deskBaseURL` rather than declaring its own, which
-    /// inherits that property's rule: a Release build is not steerable to
-    /// another server by anything, including itself. The corpus host is
-    /// deliberately not used — it is not running at launch, and pointing a
-    /// shipping feature at a service we do not operate is a dead endpoint on
-    /// day one.
-    private static func post(_ body: Body) async throws {
-        var req = URLRequest(url: ProvisionedKey.deskBaseURL.appendingPathComponent("v1/app-request"))
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONEncoder().encode(body)
-        let (_, resp) = try await URLSession.shared.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
-        guard (200..<300).contains(status) else {
-            throw ReviewError.upstream(status: status, message: "app-request")
-        }
-    }
 }
