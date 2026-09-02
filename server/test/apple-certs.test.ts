@@ -40,7 +40,7 @@ describe("Apple root CAs", () => {
 /// desk refuses it, and a LocalTesting desk refuses a real Sandbox transaction.
 /// `scripts/verify-paid-loop.sh` mints exactly the payload asserted here.
 describe("LocalTesting verification", () => {
-  const BUNDLE_ID = "app.attentionmirror.app";
+  const BUNDLE_ID = "com.impulsemirror.app";
   const seg = (o: unknown) =>
     Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -48,7 +48,7 @@ describe("LocalTesting verification", () => {
     const payload = {
       originalTransactionId: "2000000999000111",
       transactionId: "2000000999000111",
-      productId: "app.attentionmirror.app.pro.monthly",
+      productId: "com.impulsemirror.app.pro.monthly",
       bundleId: BUNDLE_ID,
       type: "Auto-Renewable Subscription",
       environment,

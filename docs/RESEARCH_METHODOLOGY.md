@@ -1,16 +1,23 @@
 # Research Methodology and Selection Bias
 
-_Standing statement for anything we publish from the Attention Mirror corpus
+> **Not running as of the launch build (0066).** The corpus is parked: the
+> opt-in lives behind `#if DEBUG`, consent defaults off, and no shipping build
+> can contribute. No data is being collected, so nothing described here is
+> being published. This page is kept as the design record and as the standard
+> any revival has to meet — if the corpus comes back, this is the document that
+> has to be true again first, alongside `privacy.md` and the in-app disclosure.
+
+_Standing statement for anything we publish from the Impulse Mirror corpus
 (0052, serving [0008](explorations/0008_[_]_RESEARCH_BLOG_AND_DATA_JOURNALISM.md))._
 
-_Last updated: July 28, 2026._
+_Last updated: August 6, 2026._
 
 Every post drawing on the corpus links here. If a claim in a post cannot be
 traced to something on this page, treat the claim as unsupported.
 
 ## Where the data comes from
 
-Attention Mirror asks people, at the moment they reach for an app, why they are
+Impulse Mirror asks people, at the moment they reach for an app, why they are
 reaching for it — in their own words. Those words are never part of the research
 tally, and we never receive them. If — and
 only if — a user explicitly turns on **Contribute to research** in Settings →
@@ -99,7 +106,7 @@ answerable. It stays out.
 
 ## Who is in it — the selection bias, named
 
-The population is not "phone users". It is not even "Attention Mirror users". It
+The population is not "phone users". It is not even "Impulse Mirror users". It
 is:
 
 > people who **heard about** an attention-reflection app, **installed** it,
@@ -164,10 +171,10 @@ special-category data**, on the ICO's intent-based test. Consequences, all
 enforced in code:
 
 - Consent is **explicit, separate, and never bundled** with the crash or usage
-  toggles ([`TelemetryScope`](../AttentionMirror/Core/TelemetryConsent.swift)).
+  toggles ([`TelemetryScope`](../ImpulseMirror/Core/TelemetryConsent.swift)).
 - It is **off until turned on**. No pre-ticked box.
 - The user sees the **field-by-field disclosure** before opting in
-  ([`ResearchDisclosureView`](../AttentionMirror/Help/DiagnosticsView.swift)).
+  ([`ResearchDisclosureView`](../ImpulseMirror/Help/DiagnosticsView.swift)).
 - Withdrawal is immediate, and we state plainly that it **cannot mean erasure**,
   because holding an identifier to enable erasure would defeat the anonymity.
 

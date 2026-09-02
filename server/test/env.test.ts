@@ -13,8 +13,8 @@ import { loadEnv } from "../src/env.js";
 const base = {
   DATABASE_URL: "postgres://user:pw@localhost:5432/db",
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
-  BUNDLE_ID: "app.attentionmirror.app",
-  PRODUCT_ID: "app.attentionmirror.app.pro.monthly",
+  BUNDLE_ID: "com.impulsemirror.app",
+  PRODUCT_ID: "com.impulsemirror.app.pro.monthly",
   REVIEW_MODEL: "z-ai/glm-5.2",
   INTERNAL_TOKEN: "internal",
 };
@@ -60,5 +60,41 @@ describe("APPLE_ENVIRONMENT", () => {
     // A typo must not become a default. `Local` is the plausible one, and it
     // would be a silent Production desk if the enum were loose.
     expect(() => loadEnv({ ...base, APPLE_ENVIRONMENT: "Local" })).toThrow();
+  });
+});
+
+/// Launch runbook 3b — two products, one desk. `PRODUCT_IDS` is the list the
+/// desk reads; `PRODUCT_ID` is the pre-yearly spelling and keeps working so
+/// neither Railway environment breaks on the deploy that lands this.
+describe("PRODUCT_IDS", () => {
+  const sandbox = { ...base, APPLE_ENVIRONMENT: "Sandbox" };
+
+  it("parses the comma-separated list, tolerating whitespace", () => {
+    expect(loadEnv({
+      ...sandbox,
+      PRODUCT_IDS: "com.impulsemirror.app.pro.monthly, com.impulsemirror.app.pro.yearly",
+    }).PRODUCT_IDS).toEqual([
+      "com.impulsemirror.app.pro.monthly",
+      "com.impulsemirror.app.pro.yearly",
+    ]);
+  });
+
+  it("falls back to the single-value PRODUCT_ID", () => {
+    // `base` carries only PRODUCT_ID, which is exactly the deployed state
+    // before the yearly product exists.
+    expect(loadEnv(sandbox).PRODUCT_IDS)
+      .toEqual(["com.impulsemirror.app.pro.monthly"]);
+  });
+
+  it("prefers the list when both are set", () => {
+    expect(loadEnv({
+      ...sandbox,
+      PRODUCT_IDS: "com.impulsemirror.app.pro.yearly",
+    }).PRODUCT_IDS).toEqual(["com.impulsemirror.app.pro.yearly"]);
+  });
+
+  it("refuses to boot with neither, naming both spellings", () => {
+    const { PRODUCT_ID: _, ...bare } = sandbox as Record<string, string>;
+    expect(() => loadEnv(bare)).toThrow(/PRODUCT_IDS.*PRODUCT_ID/s);
   });
 });

@@ -3,50 +3,66 @@ import { Accordion } from "@base-ui-components/react/accordion";
 const items = [
   {
     q: "Does it block my apps?",
-    a: "No. Attention Mirror never blocks and never adds a timer. It asks why you're opening an app, then lets you continue immediately — or back out, if you'd rather.",
+    a: "No. Nothing is ever locked or delayed. The reflection screen appears, you answer or skip, and you go straight into the app you reached for. Skip is always one tap.",
   },
   {
     q: "Where does my data go?",
-    a: "What you write stays on your device. There's no account, and we never upload what you reflect on — not the apps you track, not your reasons, not a word of your journal. You can export it all as JSON anytime. There is a small server, but it only does two things: check a subscription receipt if you subscribe, and receive an anonymous weekly count if you turn that on.",
+    a: "What you write goes nowhere. Every reach, reflection, and transcript lives on your phone, and nothing you write or say is ever transmitted — there is no account and no server holding a copy. Voice notes are transcribed on-device and the audio is deleted after. iCloud sync is in the works, so your mirror will follow you across your Apple devices, still with no account and still unreadable to us.",
   },
   {
     q: "Do you track me or use analytics?",
-    a: "We never build a profile of you and never track you across apps or the web — there's no advertising ID and nothing is sold. What we do collect: crash reports and anonymous counts of which screens get used, so the app actually works. You can turn both off. Separately, and only if you explicitly opt in, the app can contribute an anonymous weekly tally — which app, which hour, how many reaches, no names and no identifier — to the research we publish. The full details are in our Privacy Policy.",
+    a: "No analytics and no advertising identifiers. The one exception: anonymous crash reports go to Sentry so we can fix bugs. A crash report never includes your reflections, your reaches, or anything you wrote or said.",
   },
   {
     q: "How does it pop up before I open an app?",
-    a: "You create a one-time Shortcuts automation (\"when Instagram opens, run Attention Mirror\"). The app walks you through it during onboarding. Apple has no way to do this automatically — but it only takes about a minute per app.",
+    a: "A personal automation in Apple's Shortcuts app opens Impulse Mirror the moment you open a chosen app. Impulse Mirror walks you through setting it up, one step at a time, with a picture of every tap.",
   },
   {
     q: "Is it trying to make me use my phone less?",
-    a: "Not exactly. The goal is awareness, not abstinence. If you notice you're doomscrolling and decide to keep going — that's fine. Now you know.",
+    a: "No. The only goal is awareness. It counts your reaches and plays your own reasons back to you. What you do with that is entirely up to you.",
   },
 ];
 
 export default function Faq() {
   return (
     <Accordion.Root
-      className="border-y"
-      style={{ borderColor: "var(--hairline)" }}
+      multiple={false}
+      defaultValue={[0]}
+      className="flex flex-col gap-2.5"
     >
-      {items.map((it) => (
+      {items.map((it, i) => (
         <Accordion.Item
           key={it.q}
-          className="py-1"
-          style={{ borderTop: "0.5px solid var(--hairline)" }}
+          value={i}
+          className="overflow-hidden rounded-[18px]"
+          style={{ background: "var(--card)", boxShadow: "var(--card-shadow)" }}
         >
           <Accordion.Header>
-            <Accordion.Trigger className="group flex w-full items-center justify-between py-5 text-left text-lg font-medium">
-              <span>{it.q}</span>
-              <span
-                className="ml-4 transition-transform group-data-[panel-open]:rotate-45"
-                style={{ color: "var(--text-mute)" }}
-              >
-                +
+            <Accordion.Trigger className="group flex w-full cursor-pointer items-center justify-between gap-4 px-[22px] py-[18px] text-left hover:bg-[rgba(60,60,67,0.03)]">
+              <span className="text-[16px]" style={{ fontWeight: 590 }}>
+                {it.q}
               </span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                className="flex-none transition-transform group-data-[panel-open]:rotate-45 group-data-[panel-open]:[&>path]:stroke-[#1d1d1f]"
+              >
+                <path
+                  d="M6 1v10M1 6h10"
+                  stroke="rgba(60,60,67,0.5)"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              </svg>
             </Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Panel className="pb-5" style={{ color: "var(--text-mute)" }}>
+          <Accordion.Panel
+            className="px-[22px] pb-5 text-[15px] leading-[1.6]"
+            style={{ color: "var(--text-soft)", textWrap: "pretty" }}
+          >
             {it.a}
           </Accordion.Panel>
         </Accordion.Item>

@@ -8,36 +8,43 @@ name: App CI
 # SwiftData model, a Sentry API that moved in 9.x, and a migration missing from the
 # drizzle journal. This workflow is the thing that would have caught them.
 #
-# It is also the only place the **packaged** build gets verified: Sentry Cocoa ships
-# its framework as binary xcframework artifacts, and some developer machines cannot
-# fetch them (see 0052's build caveat). A clean runner can, so CI is the source of
-# truth for "does it compile with the SDKs in".
+# The macOS jobs run on a SELF-HOSTED runner since 0070 — the dev Mac,
+# registered against this repo — because hosted macOS minutes bill at 10x and
+# were ~$190/month. The clean-machine role this workflow used to play ("does it
+# compile with the SDKs in, on a machine with no state" — Sentry Cocoa ships
+# binary xcframeworks some dev machines cannot fetch, see 0052) now lives in
+# clean-build.yml, weekly on macos-latest. Enrolling a replacement runner:
+# Settings > Actions > Runners > New self-hosted runner; the default labels
+# (self-hosted, macOS, ARM64) are exactly what these jobs target.
 
 # Paths are duplicated rather than shared with a YAML anchor: GitHub Actions does
 # not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
 # would run a 20-minute macOS job on every docs commit.
+#
+# `ImpulseMirrorShare/**` and `ImpulseMirrorWebExt/**` are deliberately NOT
+# here (0068). Web interception is parked (0066): project.yml embeds neither
+# target, so nothing in this workflow — or any other — compiles them, and a
+# commit to either used to spin a twelve-minute macOS job that could not
+# observe the change. RESTORING THESE TWO GLOBS IS PART OF UN-PARKING; see the
+# list in project.yml, which now names them.
 on:
   push:
     branches: [main]
     paths:
-      - "AttentionMirror/**"
-      - "AttentionMirrorMac/**"
-      - "AttentionMirrorShare/**"
-      - "AttentionMirrorWebExt/**"
+      - "ImpulseMirror/**"
+      - "ImpulseMirrorMac/**"
       - "HarnessWidget/**"
-      - "AttentionMirrorTests/**"
+      - "ImpulseMirrorTests/**"
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
       - ".github/workflows/app-ci.yml"
   pull_request:
     paths:
-      - "AttentionMirror/**"
-      - "AttentionMirrorMac/**"
-      - "AttentionMirrorShare/**"
-      - "AttentionMirrorWebExt/**"
+      - "ImpulseMirror/**"
+      - "ImpulseMirrorMac/**"
       - "HarnessWidget/**"
-      - "AttentionMirrorTests/**"
+      - "ImpulseMirrorTests/**"
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
@@ -58,7 +65,7 @@ jobs:
   # lab/test/boundary.test.ts is what keeps it that way.
   #
   # It has to live in THIS workflow rather than its own: the thing being checked
-  # is that lab/ and AttentionMirror/Review/ still agree, and a change to either
+  # is that lab/ and ImpulseMirror/Review/ still agree, and a change to either
   # side alone is exactly when they stop agreeing. `lab/**` is in the path
   # filters above for the same reason — a lab-only push does spin the macOS job
   # too, which is a real cost knowingly accepted, because the goldens are the
@@ -113,23 +120,21 @@ jobs:
           retention-days: 5
 
   test:
-    runs-on: macos-latest
+    # Self-hosted (0070): the dev Mac, registered as a repo runner. Warm SPM
+    # packages and warm DerivedData live on its disk, so there are no cache
+    # steps and no Xcode selection here — the machine's Xcode is the
+    # toolchain, and clean-build.yml's weekly macos-latest run is the pin
+    # against toolchain drift and the packaged-SDK truth App CI's header
+    # promises.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
 
-      # Pin to the newest installed Xcode rather than the runner image default,
-      # which lags. The app uses iOS 26 APIs behind availability guards, and a
-      # guarded call still needs the symbol to exist at compile time.
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          echo "Using $latest"
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
-
-      # Installed explicitly rather than relying on the runner image: both are
-      # sometimes present, and a missing one fails late and cryptically.
+      # Idempotent no-ops on the standing machine, kept so the job still
+      # passes on a freshly enrolled one.
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify
 
@@ -139,17 +144,8 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
-      # Cached separately from the build so a red test run doesn't re-download
-      # Sentry's xcframeworks next time.
-      - name: Cache SPM packages
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
-          restore-keys: spm-${{ runner.os }}-
-
       - name: Resolve packages
-        run: xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror -resolvePackageDependencies
+        run: xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror -resolvePackageDependencies
 
       - name: Pick a simulator
         id: sim
@@ -165,23 +161,60 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           echo "Using simulator $udid"
 
+      # 0068 — COMPILER_INDEX_STORE_ENABLE=NO skips index-while-building, which
+      # measured as by far the largest single win in this document: this step
+      # went from 9m24s to 4m43s. Nothing in CI consumes an index store (no
+      # Periphery, no index-import), and Xcode Cloud sets the same flag on its
+      # own build-for-testing.
+      #
+      # `-showBuildTimingSummary` is deliberately NOT here. It was, briefly, to
+      # answer 0068's Phase 4 question — and it produced nothing, because
+      # xcbeautify swallows the summary on its way through the pipe. The
+      # measurement was taken locally instead and is written up in the doc; a
+      # flag that silently emits nothing is worse than no flag, because the next
+      # person reads it as evidence the number is being watched.
       - name: Test (iOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO test | xcbeautify || {
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test | xcbeautify || {
               echo "::error::iOS tests failed"; exit 1;
             }
 
-      # The Mac app shares ~all of AttentionMirror/ but compiles under a different
-      # module name and platform, which has broken things the iOS build could not
-      # see (0034). Build only — the test bundle is iOS.
+  # The Mac app shares ~all of ImpulseMirror/ but compiles under a different
+  # module name and platform, which has broken things the iOS build could not
+  # see (0034) — and did again in 0066's review, where the Mac target's copy of
+  # DeepLinkRouter was the thing that shipped broken. Build only; the test
+  # bundle is iOS.
+  #
+  # Its own job since 0068. It is 1m13s that used to sit serialized behind a
+  # nine-minute test step for no reason: nothing in it depends on the iOS build,
+  # so as a separate job it costs the same runner minutes and no wall clock, and
+  # a Mac-only regression gets its own red box rather than hiding inside `test`.
+  # (The same argument weekly-review-e2e.yml already makes for splitting
+  # paid-loop out of e2e.)
+  build-mac:
+    # Self-hosted (0070), same shape as `test` above: no Xcode selection, no
+    # SPM cache — the runner's disk is the cache.
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen and xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      - name: Generate the project
+        run: ./scripts/gen.sh
+
       - name: Build (macOS)
         run: |
           set -o pipefail
-          xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirrorMac \
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirrorMac \
             -destination 'platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO build | xcbeautify || {
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify || {
               echo "::error::macOS build failed"; exit 1;
             }

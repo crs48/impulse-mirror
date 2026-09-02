@@ -79,7 +79,7 @@ async function alert(message: string) {
   await fetch(env.ALERT_WEBHOOK, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ content: `[attention-mirror desk] ${message}` }),
+    body: JSON.stringify({ content: `[impulse-mirror desk] ${message}` }),
   }).catch((e) => log.error({ err: String(e) }, "alert webhook failed"));
 }
 

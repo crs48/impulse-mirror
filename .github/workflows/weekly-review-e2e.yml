@@ -11,13 +11,21 @@ name: Weekly Review E2E
 #
 # Path-filtered on both sides deliberately — a change to either half can break
 # the contract, and a docs commit should not spend ten macOS-runner minutes.
+#
+# PR runs are OPT-IN via the `run-e2e` label (0070). This pair fired on every
+# push to any PR touching these paths — 47 runs in one 12-day window, ~16
+# macOS-minutes each, 59% of the whole CI bill — for a contract check whose
+# pre-merge signal is rarely needed push-by-push. A merge to main always runs
+# it; a PR runs it only when the label asks. A contract break merged unlabeled
+# goes red on main one merge later, which solo is the same person fixing
+# forward. Label a PR when it touches the contract on purpose.
 
 on:
   push:
     branches: [main]
     paths:
-      - "AttentionMirror/Review/**"
-      - "AttentionMirror/Wrapped/**"
+      - "ImpulseMirror/Review/**"
+      - "ImpulseMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
       - "scripts/verify-paid-loop.sh"
@@ -25,15 +33,19 @@ on:
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
   pull_request:
+    # `labeled` is not in the default set: applying `run-e2e` must itself
+    # trigger the run, or the label would only take effect on the next push.
+    types: [opened, synchronize, reopened, labeled]
     paths:
-      - "AttentionMirror/Review/**"
-      - "AttentionMirror/Wrapped/**"
+      - "ImpulseMirror/Review/**"
+      - "ImpulseMirror/Wrapped/**"
       - "server/**"
       - "scripts/verify-weekly-review.sh"
       - "scripts/verify-paid-loop.sh"
       - "scripts/lib/harness.sh"
       - "scripts/read-outbox-state.py"
       - ".github/workflows/weekly-review-e2e.yml"
+  workflow_dispatch:
 
 concurrency:
   group: weekly-review-e2e-${{ github.ref }}
@@ -41,22 +53,34 @@ concurrency:
 
 jobs:
   e2e:
-    runs-on: macos-latest
+    # Self-hosted (0070): the dev Mac, registered as a repo runner. The Xcode
+    # is the machine's own — the weekly clean-build workflow on macos-latest is
+    # now the pin against toolchain drift, not anything here.
+    runs-on: [self-hosted, macOS, ARM64]
+    # On PRs, only when asked (0070). A push to main always runs; the label is
+    # the opt-in for pre-merge signal on contract-touching PRs.
+    if: >
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-e2e')
     timeout-minutes: 45
+    # 0068 — a FIXED DerivedData path. The harness defaults to a PID-suffixed
+    # directory, which is right locally (two runs never collide) and useless
+    # here, because a cache cannot restore into a path nobody can predict.
+    # On a self-hosted runner the workspace persists between runs, so this
+    # doubles as a warm incremental build for free.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
-
+      # Idempotent no-ops on the standing machine, kept so the job still
+      # passes on a freshly enrolled one.
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      # The runner image ships Postgres binaries but not a running server; the
-      # harness spins its own throwaway cluster, so only the binaries matter.
+      # The harness spins its own throwaway cluster, so only the binaries
+      # matter.
       - name: Install Postgres binaries
         run: brew install postgresql@14
 
@@ -74,18 +98,26 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
+      # No SPM cache steps (0070): the packages persist on the runner's own
+      # disk between runs, which is the thing the cache was simulating.
+
       - name: Verify the weekly review loop end to end
         run: |
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-weekly-review.sh
 
+      # Only on failure (0068). These logs exist to explain a red run; a green one
+      # has nothing to explain, and the upload is not free on a macOS runner —
+      # it was measured at 3m35s. The size is the other half of that fix: the
+      # harness used to put DerivedData under $LOGS, so this step was uploading
+      # a 1.17 GB build directory rather than the five files below it.
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/e2e-logs
           cp -R "${TMPDIR:-/tmp}"/am-weekly-logs-* /tmp/e2e-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: weekly-review-e2e-logs
           path: /tmp/e2e-logs
@@ -96,19 +128,22 @@ jobs:
   # than one; they also cannot share a Postgres or a port.
   #
   # Covers every link from a verified subscription proof onward. The purchase
-  # itself is AttentionMirrorTests/PaidLoopTests, which needs a local StoreKit
+  # itself is ImpulseMirrorTests/PaidLoopTests, which needs a local StoreKit
   # store and therefore Xcode — see the script's header.
   paid-loop:
-    runs-on: macos-latest
+    # Self-hosted and label-gated like the e2e job above, for the same reasons
+    # (0070).
+    runs-on: [self-hosted, macOS, ARM64]
+    if: >
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-e2e')
     timeout-minutes: 45
+    # Same fixed DerivedData path as the e2e job, and for the same reason.
+    env:
+      DERIVED: ${{ github.workspace }}/.derived
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select the newest Xcode
-        run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$latest/Contents/Developer"
-          xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -130,18 +165,21 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
+      # No SPM cache steps (0070) — same reason as the e2e job.
+
       - name: Verify the paid loop end to end
         run: |
           export PGBIN="$(brew --prefix postgresql@14)/bin"
           ./scripts/verify-paid-loop.sh
 
+      # Failure only, and for the same two reasons as the e2e job above (0068).
       - name: Keep the harness logs
-        if: always()
+        if: failure()
         run: |
           mkdir -p /tmp/paid-logs
           cp -R "${TMPDIR:-/tmp}"/am-paid-logs-* /tmp/paid-logs/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: paid-loop-e2e-logs
           path: /tmp/paid-logs

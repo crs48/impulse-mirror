@@ -17,7 +17,7 @@
 # command line, and SKTestSession does not rescue it.
 #
 # So the split is: this script proves every link from a verified proof onward,
-# headlessly and in CI; AttentionMirrorTests/PaidLoopTests covers the purchase
+# headlessly and in CI; ImpulseMirrorTests/PaidLoopTests covers the purchase
 # itself, from Xcode, where a purchase can actually happen.
 #
 # The proof this script mints is NOT a skeleton key. A LocalTesting desk decodes
@@ -63,16 +63,24 @@ echo "▸ starting the desk on :$DESK_PORT (paid gate only, LocalTesting)"
 harness_start_desk --pilot-mode false --apple-env LocalTesting
 pass "desk healthy on :$DESK_PORT"
 
-harness_boot_simulator
+harness_ensure_project
+
+# Starts the boot and returns; the build below does not need a booted device.
+harness_start_simulator
 
 # ---------------------------------------------------------------- 1 & 2
 
 echo "▸ building the app"
-xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
-	CODE_SIGNING_ALLOWED=NO build >"$LOGS/build.log" 2>&1 \
+	CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build >"$LOGS/build.log" 2>&1 \
 	|| fail "the app did not build — see $LOGS/build.log"
-APP="$(find "$DERIVED/Build/Products" -name "AttentionMirror.app" -maxdepth 3 | head -1)"
+
+# ...and here is where a booted device starts to matter: the first install is in
+# run_app below.
+harness_await_simulator
+
+APP="$(find "$DERIVED/Build/Products" -name "ImpulseMirror.app" -maxdepth 3 | head -1)"
 [ -n "$APP" ] || fail "no built .app found"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 
@@ -92,8 +100,8 @@ def seg(obj):
 payload = {
     "originalTransactionId": os.environ["ORIGINAL_TXN"],
     "transactionId": os.environ["ORIGINAL_TXN"],
-    "productId": "app.attentionmirror.app.pro.monthly",
-    "bundleId": "app.attentionmirror.app",
+    "productId": "com.impulsemirror.app.pro.monthly",
+    "bundleId": "com.impulsemirror.app",
     "type": "Auto-Renewable Subscription",
     "environment": "LocalTesting",
     "purchaseDate": int(time.time() * 1000),

@@ -87,8 +87,8 @@ function headers(apiKey: string): Record<string, string> {
     "Content-Type": "application/json",
     // Attribution headers OpenRouter shows on its dashboards. Harmless, useful,
     // and explicitly allowlisted by its CORS preflight.
-    "HTTP-Referer": "https://crs48.github.io/attention-mirror/",
-    "X-Title": "Attention Mirror Review Bench",
+    "HTTP-Referer": "https://crs48.github.io/impulse-mirror/",
+    "X-Title": "Impulse Mirror Review Bench",
   };
 }
 

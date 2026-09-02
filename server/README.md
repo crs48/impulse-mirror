@@ -1,6 +1,6 @@
 # Entitlement desk + research corpus
 
-Attention Mirror's server does exactly two things (the same two privacy.md
+Impulse Mirror's server does exactly two things (the same two privacy.md
 promises). One: verify a StoreKit 2 subscription proof and mint a per-install
 OpenRouter key capped at pennies per week; the weekly review then flows
 **device → OpenRouter directly**, so this server never sees review content.
@@ -223,7 +223,7 @@ Two things about the wiring that are easy to get wrong:
 
 ## Which workspace do minted keys land in?
 
-Set `OPENROUTER_WORKSPACE_ID` to the **attention-mirror** workspace's uuid. Absent,
+Set `OPENROUTER_WORKSPACE_ID` to the **impulse-mirror** workspace's uuid. Absent,
 OpenRouter puts every minted key in the account's *default* workspace, where this
 product's budget, guardrails and usage are mixed in with everything else.
 
@@ -334,8 +334,10 @@ still-unchecked items in
    > end to end. `env.ts` only checks the variable is non-empty, so the
    > `.env.example` placeholder boots a desk that looks entirely healthy. The
    > boot-time probe (below) now says so in the first seconds of every deploy.
-2. **Apple**: define the subscription product in App Store Connect; create a
-   sandbox tester. Note the product id → `PRODUCT_ID`.
+2. **Apple**: define the subscription products in App Store Connect (one
+   group, monthly + yearly at the same level); create a sandbox tester. Note
+   the product ids → `PRODUCT_IDS` (comma-separated; the single-value
+   `PRODUCT_ID` still works as a fallback).
 3. **Railway**: new project, two environments (`staging`, `production`). Each:
    attach Postgres, set the `.env.example` variables (staging →
    `APPLE_ENVIRONMENT=Sandbox`), service **root directory** `server/`, **watch

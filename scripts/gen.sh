@@ -14,6 +14,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+# Wire up the committed hooks (0070): pre-commit runs the tests for whatever
+# areas a commit touches. Done here because gen.sh is the one script every
+# developer must run before building, so the hooks self-install with no extra
+# setup step. Harmless outside a work tree (CI checkouts included).
+git config core.hooksPath .githooks 2>/dev/null || true
+
 # resolve KEY — echo "<file>|<value>": the effective value of an xcconfig key
 # and which file it came from. A key set in the git-ignored local override wins
 # over the committed default (mirrors xcconfig "last assignment wins", since
@@ -96,11 +102,11 @@ fi
 
 # The 5 entitlements wired via CODE_SIGN_ENTITLEMENTS in project.yml.
 for t in \
-	AttentionMirror/AttentionMirror \
-	AttentionMirrorShare/Share \
-	AttentionMirrorWebExt/WebExt \
-	AttentionMirrorWebExt/WebExtMac \
-	AttentionMirrorMac/AttentionMirrorMac; do
+	ImpulseMirror/ImpulseMirror \
+	ImpulseMirrorShare/Share \
+	ImpulseMirrorWebExt/WebExt \
+	ImpulseMirrorWebExt/WebExtMac \
+	ImpulseMirrorMac/ImpulseMirrorMac; do
 	tmpl="${t}.entitlements.template"
 	if [ ! -f "$tmpl" ]; then
 		echo "gen.sh: missing template $tmpl" >&2
@@ -119,9 +125,9 @@ python3 - <<'PY' || exit 1
 import re, sys, pathlib
 
 current = re.search(r'static let current = "(v\d+)"',
-                    pathlib.Path('AttentionMirror/Review/ReviewPrompt.swift').read_text()).group(1)
+                    pathlib.Path('ImpulseMirror/Review/ReviewPrompt.swift').read_text()).group(1)
 on_disk = {p.stem.removeprefix('review-prompt-')
-           for p in pathlib.Path('AttentionMirror/Review/Prompts').glob('review-prompt-*.txt')}
+           for p in pathlib.Path('ImpulseMirror/Review/Prompts').glob('review-prompt-*.txt')}
 # Comment lines are stripped first: the block right above the list explains
 # which version ships by naming it, and a regex over the raw file would read
 # that prose as an exclusion.

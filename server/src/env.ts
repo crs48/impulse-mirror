@@ -51,7 +51,17 @@ const schema = z.object({
   // it in — and it demands it at construction, so the failure is a desk that
   // does not boot rather than a request that does not verify (0061).
   APP_APPLE_ID: z.coerce.number().int().positive().optional(),
-  PRODUCT_ID: z.string().min(1),
+  // The auto-renewable products the desk will mint for — one service at two
+  // durations (monthly and yearly, one subscription group; launch runbook
+  // step 3b). Comma-separated. `PRODUCT_ID` is the pre-yearly single-value
+  // spelling and still works as a fallback, so both Railway environments keep
+  // booting across the cutover; the resolved list the desk reads is
+  // `PRODUCT_IDS`, below the schema. At least one of the two must be set.
+  PRODUCT_ID: z.string().min(1).optional(),
+  PRODUCT_IDS: z
+    .string()
+    .default("")
+    .transform((s) => s.split(",").map((p) => p.trim()).filter(Boolean)),
   REVIEW_MODEL: z.string().min(1),
   // 0056 — models to try after `REVIEW_MODEL`, in order, comma-separated. The
   // grant carries the whole list and the writer walks it, so a retired model id
@@ -130,6 +140,18 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment:\n${issues}`);
+  }
+  // Resolve the product list: `PRODUCT_IDS` wins when set, `PRODUCT_ID` fills
+  // it otherwise. Done here rather than in the schema so a desk configured with
+  // neither fails with a sentence naming both spellings, not a zod path.
+  if (parsed.data.PRODUCT_IDS.length === 0) {
+    if (parsed.data.PRODUCT_ID == null) {
+      throw new Error(
+        "Invalid environment:\n  PRODUCT_IDS: set PRODUCT_IDS "
+        + "(comma-separated) or the single-value PRODUCT_ID",
+      );
+    }
+    parsed.data.PRODUCT_IDS = [parsed.data.PRODUCT_ID];
   }
   // 0061 — the one thing worth refusing to boot over. Everything else in this
   // file fails soft on purpose (a missing pilot token must not take down

@@ -1,15 +1,15 @@
-# Attention Mirror
+# Impulse Mirror
 
-> Working title. An iOS (and macOS) app that interposes a moment of reflection
+> An iOS (and macOS) app that interposes a moment of reflection
 > between you and the apps you open on autopilot — and then mirrors your own
 > attention back to you.
 
 ## What it is
 
-When you go to open a tracked app (Instagram, X, YouTube, …) or site, Attention
+When you go to open a tracked app (Instagram, X, YouTube, …) or site, Impulse
 Mirror appears first and asks one question:
 
-> **Why are you reaching for Instagram?**
+> **What impulse brought you to Instagram right now?**
 
 You answer in your own words — type, or hold to speak (transcribed on-device,
 audio deleted after) — or you skip. Then you carry on. It is **deliberately
@@ -30,9 +30,10 @@ which "reason category" you fit — deliberately not measured (doc 0054).
 
 **Prototype v0**, two developers, on-device first. The core loop works end to
 end on a device: add target apps → a Shortcuts automation fires when one opens
-→ reflect (or skip) → carry on → see your mirror. Safari sites intercept via a
-Web Extension; the Mac variant intercepts via an activation observer with a
-floating panel.
+→ reflect (or skip) → carry on → see your mirror. The Mac variant intercepts via
+an activation observer with a floating panel. Safari site interception is built
+and tested but **parked for launch** (0066): the targets still build, the
+shipping app embeds neither of them.
 
 **Needs a physical device**: the Shortcuts automation loop can't run in the
 Simulator. Install on an iPhone, then for each app follow the in-app setup
@@ -48,8 +49,8 @@ The Xcode project is generated from [`project.yml`](project.yml) with
 
 ```sh
 brew install xcodegen        # if needed
-./scripts/gen.sh             # renders entitlements + writes AttentionMirror.xcodeproj
-open AttentionMirror.xcodeproj
+./scripts/gen.sh             # renders entitlements + writes ImpulseMirror.xcodeproj
+open ImpulseMirror.xcodeproj
 ```
 
 Use **`scripts/gen.sh`, not bare `xcodegen generate`** — it also renders the
@@ -81,7 +82,7 @@ her the copy is the whole setup. Anyone else replaces them with their own.
 - **`BUNDLE_ID_BASE`** — your app's **full** bundle id, not a prefix: the
   extensions hang off it as `.Share` and `.WebExtension`, and nothing is
   appended to the app itself. Yours must be globally unique, so it can't be
-  `app.attentionmirror.app` (Chris's, the ship identity) or `com.attentionmirror.app`
+  `com.impulsemirror.app` (Chris's, the ship identity) or `com.attentionmirror.app`
   (Ananta's). If you already have registered App IDs, spell the base so it
   reproduces them exactly — that's why Ananta's keeps its `.app` tail.
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
@@ -99,14 +100,14 @@ each other. Full rationale:
 
 ```sh
 # quit Xcode first
-rm -rf ~/Library/Developer/Xcode/DerivedData/AttentionMirror-*
+rm -rf ~/Library/Developer/Xcode/DerivedData/ImpulseMirror-*
 ./scripts/gen.sh
 ```
 
 Or build from the CLI:
 
 ```sh
-xcodebuild -project AttentionMirror.xcodeproj -scheme AttentionMirror \
+xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
 ```
 
@@ -121,13 +122,16 @@ Three pillars, and nothing outside them (doc 0054):
 
 | Pillar | What's there |
 |---|---|
-| **Interception** | Per-app and all-apps Shortcuts automations → the audio-first reflection screen; Safari Web Extension interstitial for tracked sites (+ share-sheet "Track in Attention Mirror"); macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt |
-| **Reporting** | Per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal (browse/delete your reflections); the weekly wrapped review (five cards, generated fully on-device, with background pre-warm and an unviewed dot on the home row); share-card PNG; full JSON export |
-| **Settings** | Tracked apps and sites; setup guides; one flat privacy switch (**Lock with Face ID** gates mirrors, journal, review, and export); Diagnostics & Data consent toggles; bug reporting |
+| **Interception** | Per-app Shortcuts automations → the audio-first reflection screen; macOS activation observer + floating panel; a global Pause; a 20-second cooldown so continuing to the app doesn't re-prompt. *(Parked for launch, 0066: the Safari interstitial for tracked sites and the share-sheet "Track in Impulse Mirror".)* |
+| **Reporting** | The home's day axis (0073): a dot per reach by hour, swipeable back through the last 14 days, with the sentence and the per-app counts following the day on screen; per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, written by the AI when a desk key is available and on-device otherwise, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0066) |
+| **Settings** | Add a Mirror; Pause; one flat privacy switch (**Require Face ID to view your reflections**, gating mirrors, journal, and review); Diagnostics & Data consent toggles; a Feedback mailto; bug reporting |
 
-Deliberately parked, with the seams in place: the paid AI review writer (the
-entitlement desk in `server/` is built and tested but has no purchase flow),
-and onboarding (built, currently disabled at the entry point).
+The paid AI review writer is **not** parked: `PaywallView` ships a real
+StoreKit 2 purchase, opened from the home-screen invitation whenever
+`entitlement.isSubscribed == false`, and the entitlement desk in `server/`
+serves it. Deliberately parked: web/Safari interception and the research corpus
+(both 0066, see `CLAUDE.md`), and onboarding (built, currently disabled at the
+entry point).
 
 ## How it works
 
@@ -136,8 +140,8 @@ interception uses **Shortcuts automations + App Intents** — the same approach 
 [one sec](https://one-sec.app):
 
 1. A per-app Shortcuts automation (_"When Instagram opens"_) runs the
-   `ReflectBeforeOpeningIntent` App Intent, which foregrounds Attention Mirror.
-2. Attention Mirror asks why, in your own words — type or speak, or skip.
+   `ReflectBeforeOpeningIntent` App Intent, which foregrounds Impulse Mirror.
+2. Impulse Mirror asks why, in your own words — type or speak, or skip.
 3. On **Open**, it deep-links you back to the target app; on **put it down**, it
    doesn't. Either way the *reach* is logged on-device — what you did after is
    yours, not data.
@@ -169,38 +173,39 @@ store upgrades in place.
 - **SwiftData** — on-device, local-first storage (no account), versioned migrations
 - **App Intents** — the Shortcuts-driven interception entry point
 - **Swift Charts** — the mirror's reach charts
-- **Safari Web Extension** — the site interstitial (shared JS with the Mac's Chromium bridge)
+- **Safari Web Extension** — the site interstitial (shared JS with the Mac's Chromium bridge); parked for launch, still built and tested (0066)
 - **XcodeGen** — project generated from `project.yml`
 - iOS 17.0+ / macOS 14.0+ (Liquid Glass on 26 via a material-fallback `GlassControl`)
 
 ## Privacy
 
-Local-first by design: **what you write stays on your device** — no account,
-and your reflections are never transmitted. Export everything as JSON from the
-home screen's **Export data** button (behind Face ID when the lock is on).
+Local-first by design: **what you write stays on your device** — no account, and
+no copy on our side. The one exception is the AI weekly review, which sends that
+week's reasons to the provider; `privacy.md` spells that out and the app says it
+at the top of **Settings → Diagnostics & Data**. The JSON export is DEBUG-only as
+of 0066: users get no bulk export, and the privacy policy no longer offers one.
 
-Three things the app *can* send, each with its own switch in **Settings →
+Two things the shipping app *can* send, each with its own switch in **Settings →
 Diagnostics & Data** (0052):
 
 | Stream | Default | What it sends |
 |---|---|---|
 | Crash and error reports | on | What broke and where, plus a fixed list of internal failure codes |
 | Anonymous usage counts | on | Counts of fixed event names — never free text |
-| Research tally | **off** | One weekly tally: app code × hour × reach count, with **no identifier at all** |
+| ~~Research tally~~ | **parked (0066)** | Gated at the sender under `#if !DEBUG`, so a release build cannot contribute whatever the persisted consent says |
 
-None of them ever carries a word you wrote. Full detail — including what
-withdrawing consent can and cannot do — is in
-[`site/src/pages/privacy.md`](site/src/pages/privacy.md), and the research
+Neither shipping stream ever carries a word you wrote. Full detail is in
+[`site/src/pages/privacy.md`](site/src/pages/privacy.md); the parked research
 stream's methodology and publication gate are in
 [`docs/RESEARCH_METHODOLOGY.md`](docs/RESEARCH_METHODOLOGY.md).
 
 ## Debugging and bug tracking
 
-**Read the logs live.** Every seam logs through `Log` (`AttentionMirror/Core/Log.swift`)
+**Read the logs live.** Every seam logs through `Log` (`ImpulseMirror/Core/Log.swift`)
 over one subsystem, one category per seam:
 
 ```bash
-log stream --predicate 'subsystem BEGINSWITH "app.attentionmirror"' --style compact
+log stream --predicate 'subsystem BEGINSWITH "com.impulsemirror"' --style compact
 ```
 
 Interpolated values default to **private** in `os.Logger` — so forgetting an
@@ -213,7 +218,7 @@ and in full only under a debugger.
 
 **Silent failures.** Anything that fails without crashing is recorded as a
 `FailureCode` in a durable on-device ledger
-(`AttentionMirror/Core/FailureLog.swift`), visible in **Settings → Diagnostics &
+(`ImpulseMirror/Core/FailureLog.swift`), visible in **Settings → Diagnostics &
 Data**. This exists because `OSLogStore` from a sandboxed app can only read the
 *current* launch — a review that failed on Sunday is unreadable by Monday, so
 anything that must survive a relaunch has to be written by us. Use
@@ -232,9 +237,9 @@ matter.
   the xcconfig — those values reach build logs). `scripts/upload-dsyms.sh` runs as
   a post-build phase and no-ops without dSYMs, the CLI, or a token, so debug
   builds and fresh clones are unaffected. Override `SENTRY_ORG`/`SENTRY_PROJECT`
-  if yours differ from `attention-mirror`/`apple-ios`.
+  if yours differ from `impulse-mirror`/`apple-ios`.
 
-Do **not** run `sentry-wizard` here. It edits `AttentionMirror.xcodeproj`, which
+Do **not** run `sentry-wizard` here. It edits `ImpulseMirror.xcodeproj`, which
 is git-ignored and regenerated by `scripts/gen.sh`, so its changes vanish — and it
 injects a bare `SentrySDK.start(…)` that bypasses `CrashReporter.startIfConsented()`
 and the consent `privacy.md` promises. Everything it would add is already here.
@@ -252,7 +257,7 @@ signal → GitHub issue → reproduce → fix → regression test → app-ci.yml
   Issues are for **defects**; ideas go through `docs/explorations/`, which is a
   plan tracker with a different lifecycle.
 - **Fix**: the commit says `Fixes #N`, so the defect and the change are linked.
-- **Regression test**: in `AttentionMirrorTests/`, re-run forever by
+- **Regression test**: in `ImpulseMirrorTests/`, re-run forever by
   [`app-ci.yml`](.github/workflows/app-ci.yml) — which is also the only place the
   build gets verified with the Sentry/TelemetryDeck packages resolved.
 
@@ -265,13 +270,13 @@ Tailwind v4 + a Base UI island), auto-deployed to **GitHub Pages** on push to
 ```sh
 cd site
 npm install
-npm run dev        # http://localhost:4321/attention-mirror/
+npm run dev        # http://localhost:4321/
 npm run build      # → site/dist
-npm run preview    # serve the build under the /attention-mirror/ base path
+npm run preview    # serve the build
 ```
 
-It's a **project page**, so it serves under `/attention-mirror/`
-(`base` is set in [`site/astro.config.mjs`](site/astro.config.mjs)); the site
+It serves at the apex of the custom domain (`site` in
+[`site/astro.config.mjs`](site/astro.config.mjs), `site/public/CNAME`); the site
 uses no analytics, trackers, or third-party CDNs (fonts are self-hosted).
 
 > **One-time setup (can't be committed):** in the repo's **Settings → Pages**, set
@@ -280,13 +285,13 @@ uses no analytics, trackers, or third-party CDNs (fonts are self-hosted).
 ## Repository layout
 
 ```
-AttentionMirror/
+ImpulseMirror/
   App/           # @main, deep-link router
   Model/         # SwiftData: Reach, Target, WebTarget + SchemaHistory (migrations)
   Core/          # shared container, gate/guards, app lock, export, telemetry consent
   Intents/       # App Intents + entity/query (Shortcuts interception)
   Reflection/    # the intercept screens (app + web) + routers
-  Targets/       # home list, tracked apps/sites, pause
+  Targets/       # home list, tracked apps/sites (sites parked, 0066), pause
   Mirror/        # per-app charts + the counting rule (MirrorStats)
   Journal/       # reflections list, audio recorder, transcriber
   Review/        # weekly digest, template writer, card composer, lint, DEBUG lab
@@ -295,10 +300,10 @@ AttentionMirror/
   Onboarding/    # built, currently disabled at the entry point
   Help/          # setup guides, diagnostics & consent
   DesignSystem/  # GlassControl (glass↔material), platform shims
-AttentionMirrorMac/      # macOS entry point, activation observer, panel
-AttentionMirrorShare/    # share-sheet "Track in Attention Mirror"
-AttentionMirrorWebExt/   # Safari Web Extension (interstitial, rules sync)
-server/          # entitlement desk (parked) + research corpus intake
+ImpulseMirrorMac/      # macOS entry point, activation observer, panel
+ImpulseMirrorShare/    # share-sheet "Track in Impulse Mirror" (not embedded, 0066)
+ImpulseMirrorWebExt/   # Safari Web Extension (interstitial, rules sync; not embedded, 0066)
+server/          # entitlement desk (parked) + research corpus intake (parked, 0066)
 project.yml      # XcodeGen project definition
 site/            # Astro landing page (deploys to GitHub Pages)
 docs/explorations/   # numbered, status-tracked design explorations

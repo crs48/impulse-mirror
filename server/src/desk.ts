@@ -57,7 +57,8 @@ export async function issueKey(deps: Deps, jws: string): Promise<IssueResult> {
 
   const entitled =
     txn != null &&
-    txn.productId === deps.env.PRODUCT_ID &&
+    typeof txn.productId === "string" &&
+    deps.env.PRODUCT_IDS.includes(txn.productId) &&
     typeof txn.expiresDate === "number" &&
     txn.expiresDate > now.getTime() &&
     typeof txn.originalTransactionId === "string";
@@ -360,7 +361,8 @@ export async function recordReceipt(
   let id: string;
   if (claim.jws != null) {
     const txn = await deps.apple.verify(claim.jws);
-    if (txn?.originalTransactionId == null || txn.productId !== deps.env.PRODUCT_ID) {
+    if (txn?.originalTransactionId == null || txn.productId == null
+        || !deps.env.PRODUCT_IDS.includes(txn.productId)) {
       return { ok: false, reason: "not_entitled" };
     }
     // Note what is NOT checked: `expiresDate`. A subscription that lapsed on

@@ -1,0 +1,30 @@
+{
+  "configurations" : [
+    {
+      "id" : "5B1E0C74-9F3A-4D28-8C61-7A0E2F45D913",
+      "name" : "Default",
+      "options" : {
+        "storeKitConfigurationFileReference" : {
+          "identifier" : "ImpulseMirror\/Testing\/Products.storekit"
+        }
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "-proBetaLocked"
+      }
+    ]
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:ImpulseMirror.xcodeproj",
+        "identifier" : "59B85127FF1804D15F3AA1FD",
+        "name" : "ImpulseMirrorTests"
+      }
+    }
+  ],
+  "version" : 1
+}
