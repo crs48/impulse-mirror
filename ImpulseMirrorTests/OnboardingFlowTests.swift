@@ -747,6 +747,16 @@ final class OnboardingFlowTests: XCTestCase {
     /// while the drawing padded by `14` a side, so the one edit this test
     /// cannot afford to miss — a change to the padding — left the pinned
     /// widths wrong and this assertion green.
+    /// VoiceOver hears the pills that are actually drawn. This label was
+    /// hand-typed and named "brain rot" and "doomscrolling" — one word that
+    /// had been replaced and one that was never on the pill.
+    func testTheTermsSpokenDescriptionNamesEveryHabit() {
+        for habit in OnYourTermsArt.habits {
+            XCTAssertTrue(OnYourTermsArt.spokenDescription.contains(habit.text),
+                          "VoiceOver never says \(habit.text)")
+        }
+    }
+
     func testThePinnedHabitWidthsMatchTheFont() {
         let font = roundedFont(12, .semibold)
         for habit in OnYourTermsArt.habits {
@@ -779,7 +789,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(OnboardingPage.mirror.headline,
                        "Put a mirror\nin front of any app.")
         XCTAssertEqual(OnboardingPage.reflect.headline,
-                       "Name the impulse\neach time you open it.")
+                       "Reflect on your impulse\neach time you open it.")
         XCTAssertEqual(OnboardingPage.patterns.headline,
                        "Find your\nunconscious patterns.")
         XCTAssertEqual(OnboardingPage.terms.headline,

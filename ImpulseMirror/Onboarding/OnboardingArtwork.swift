@@ -698,9 +698,26 @@ struct OnYourTermsArt: View {
               approach: 14),
         Habit(text: "dopamine addiction", width: 142.5, angle: 90,    tilt: 5,
               approach: 16),
-        Habit(text: "brain rot",          width: 76.6,  angle: -142,  tilt: -6,
+        // "brain fog", not "brain rot" (Ananta, 2026-09-02). Same slot in the
+        // escalation — doomscroll is the behaviour, dopamine addiction the
+        // mechanism, this the consequence — and the same "brain ___" shape, so
+        // the set still reads as a set. It is a real phrase people use rather
+        // than a coinage, which is the property that makes the other two work.
+        // The width moved 76.6 -> 79.4 with the letters;
+        // `testThePinnedHabitWidthsMatchTheFont` is what holds the two together.
+        Habit(text: "brain fog",          width: 79.4,  angle: -142,  tilt: -6,
               approach: 12),
     ]
+
+    /// What VoiceOver hears instead of the drawing. Derived from `habits`, so
+    /// renaming one renames it here too.
+    static var spokenDescription: String {
+        let words = habits.map(\.text)
+        let listed = words.count > 1
+            ? words.dropLast().joined(separator: ", ") + " and " + words[words.count - 1]
+            : words.joined()
+        return "Your apps held inside the mirror, with \(listed) breaking up against it"
+    }
 
     /// How far a pill's centre sits from the disc centre at the moment it
     /// bursts: exactly far enough that its **nearest edge** grazes the circle.
@@ -726,7 +743,7 @@ struct OnYourTermsArt: View {
     ///   is the middle of a long edge. "dopamine addiction" comes in almost
     ///   broadside and meets the circle this way.
     /// - The foot falls **past the end**, so the nearest point is an end cap.
-    ///   "doomscroll" and "brain rot" arrive at enough of an angle for that.
+    ///   "doomscroll" and "brain fog" arrive at enough of an angle for that.
     static func contactDistance(_ habit: Habit, radius: CGFloat = disc / 2) -> CGFloat {
         let b = pillHeight / 2
         let half = habit.width / 2 - b          // half the spine
@@ -842,8 +859,12 @@ struct OnYourTermsArt: View {
             .frame(width: Self.designSize.width, height: Self.designSize.height)
         }
         .accessibilityElement()
-        .accessibilityLabel("Your apps held inside the mirror, with doomscrolling, dopamine "
-                            + "addiction and brain rot breaking up against it")
+        // Built from `habits`, never restated — the arrangement `ReflectArt`
+        // and `PatternsArt` both have, and the bug it exists to stop. Typed
+        // out by hand this said "brain rot" the moment that pill became
+        // "brain fog", narrating a word no longer on the screen. It also said
+        // "doomscrolling" for a pill that has always read "doomscroll".
+        .accessibilityLabel(Self.spokenDescription)
     }
 
     @ViewBuilder

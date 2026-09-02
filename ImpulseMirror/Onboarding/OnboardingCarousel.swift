@@ -23,15 +23,19 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // nobody names but everybody notices. They are statements, so they
         // punctuate like statements.
         case .mirror:   "Put a mirror\nin front of any app."
-        // "Name the impulse", not "Reflect for a moment" (Ananta,
-        // 2026-09-02). Two things were wrong with the old line: "reflect" is
-        // the app's own jargon for the act rather than the act itself, and
-        // four screens introducing Impulse Mirror never once said *impulse* —
-        // so the name and the thing it names never met. This is also what the
-        // intercept actually asks ("What impulse brought you to Reddit right
-        // now?"), which makes the first real one a recognition instead of a
-        // surprise.
-        case .reflect:  "Name the impulse\neach time you open it."
+        // "Reflect on your impulse", not the old "Reflect for a moment"
+        // (Ananta, 2026-09-02). What was wrong was never the verb: it was that
+        // four screens introducing Impulse Mirror never once said *impulse*,
+        // so the name and the thing it names never met, and "for a moment"
+        // described the duration of the act rather than its object. This says
+        // what the intercept actually asks ("What impulse brought you to
+        // Reddit right now?"), so the first real one is a recognition rather
+        // than a surprise.
+        //
+        // It went through "Name the impulse" on the way, which is shorter and
+        // says less: naming is one thing you might do with an impulse, and
+        // reflecting is the thing this app is for.
+        case .reflect:  "Reflect on your impulse\neach time you open it."
         // Was "Find your patterns. / Even the sneaky ones ;)" (Ananta,
         // 2026-09-02). Two lines saying one thing: the first made the claim
         // and the second only restated what kind, so naming the kind outright

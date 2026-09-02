@@ -980,7 +980,7 @@ be re-argued from the source.
 > | | August 2026 | Now |
 > |---|---|---|
 > | 1 | Put a mirror / in front of any app. | *unchanged* |
-> | 2 | Reflect for a moment / each time you open it. | Name the impulse / each time you open it. |
+> | 2 | Reflect for a moment / each time you open it. | Reflect on your impulse / each time you open it. |
 > | 3 | Find your patterns. / Even the sneaky ones ;) | Find your / unconscious patterns. |
 > | 4 | Your apps. / On your terms. | Keep your apps. / Break your loops. |
 >
@@ -993,9 +993,11 @@ be re-argued from the source.
 > intercept. And four screens introducing Impulse Mirror never said *impulse*,
 > so page 2 now names the act the intercept actually asks about.
 >
-> Page 4's illustration is deliberately **unchanged** — `doomscroll`,
-> `dopamine addiction`, `brain rot` all stay. The new headline is what repairs
-> it: pills bursting on the mirror read as *the app repels threats* under "On
+> Page 4's illustration keeps its mechanic and two of its three words:
+> `doomscroll` and `dopamine addiction` stay, and `brain rot` became
+> `brain fog` — same slot in the escalation, same "brain ___" shape, a phrase
+> people use rather than one that dates. The new headline is what repairs the
+> drawing's promise: pills bursting on the mirror read as *the app repels threats* under "On
 > your terms" and as *your loops breaking* under "Break your loops", so the
 > drawing needed a different caption rather than different words. Those three
 > also escalate (behavior, mechanism, consequence), which is why they read as
