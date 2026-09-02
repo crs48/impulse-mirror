@@ -27,10 +27,10 @@ enum AnalyticsEvent: String, CaseIterable, Sendable {
     case weeklyReviewCardShared = "review.card_shared"
     case researchOptedIn       = "research.opted_in"
     case researchOptedOut      = "research.opted_out"
-    // 0065 — a user asked for an app the catalog does not have. The count, not
-    // the name: this enum carries no associated values by design, and the name
-    // travels its own way (to the desk, then to a webhook) where it is governed
-    // by the request feature's own disclosure rather than by telemetry consent.
+    // 0065 — a user opened a mail draft asking for an app the catalog does not
+    // have. The count, not the name: this enum carries no associated values by
+    // design, and the name never reaches us through the app at all — it travels
+    // in an email the user sends themselves.
     case appRequested          = "app.requested"
 }
 
