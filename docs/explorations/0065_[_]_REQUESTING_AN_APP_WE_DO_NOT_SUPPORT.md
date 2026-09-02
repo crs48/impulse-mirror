@@ -1,17 +1,27 @@
 # Requesting An App We Do Not Support
 
-> **Written against a pre-0061 tree, renumbered twice.** This doc was drafted while 0061
-> ("Raising The Catalog Ceiling") was still unmerged, so its original numbers
-> and file references described a 33-app catalog and the old `TrackedAppsView`.
-> Corrected below after merging `main`. The design is unchanged; what changed is
-> the size of the problem it solves and one explicit disagreement — see
-> "Reconciling with 0061". It was 0061, then 0062, and is now 0065: main landed a paid loop, a cron exploration, a delivery ledger and an icons decision while this branch was in review. The icons doc concluded *against* real app icons, so the picker rows it touches are unchanged here.
+> **Revised for the beta launch (September 2026): the request is a prefilled
+> email, not a server call.** The desk endpoint described below was built,
+> tested and then declined — Ananta: *"I feel like the way we designed this is
+> complicated for beta launch. Could we do prefilled email like we did for
+> report a problem?"* The answer turned out to be yes and cheaper than expected,
+> because `main` had meanwhile converted **Report a problem** itself from a
+> GitHub issue to a `mailto:`, and `privacy.md` already documents that
+> mechanism. See "The pivot to a prefilled email". Everything else in this doc
+> stands: the placement, the copy, the wishlist, the aliases and the arrival
+> notice are all transport-independent.
+>
+> **Numbering and naming.** Drafted while 0061 ("Raising The Catalog Ceiling")
+> was unmerged, so the original text described a 33-app catalog and the old
+> `TrackedAppsView`; it was 0061, then 0062, now 0065. The app is now **Impulse
+> Mirror**; paths have been updated, and any `Attention Mirror` left in prose
+> below is the old product name in a quotation.
 
 ## Problem Statement
 
 Since [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md) the shipped catalog is the
 ceiling: the custom-app form is deleted, and an app not in
-[`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift) cannot
+[`SchemeRegistry.known`](../../ImpulseMirror/Core/SchemeRegistry.swift) cannot
 be tracked at all. [0061](0061_%5Bx%5D_RAISING_THE_CATALOG_CEILING.md) raised
 that ceiling hard — **145 entries across 16 categories**, up from 33 across 6,
 every scheme hand-verified with a date, plus a
@@ -28,7 +38,7 @@ screen as search-first and renamed it "Add a mirror".
 
 (That comment lived in `TrackedAppsView`; 0061's rebuild of the file removed it.
 The sibling comment in
-[`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190)
+[`OnboardingFlow.swift:190`](../../ImpulseMirror/Onboarding/OnboardingFlow.swift:190)
 survives.)
 
 Later is now. Ananta:
@@ -87,18 +97,108 @@ requests a month as at a thousand.
 | | |
 |---|---|
 | **The ask** | A button and a field, in the app, that tells us which app is missing |
-| **Already built** | The notification channel. [`alert()`](../../server/src/index.ts:56) POSTs to `ALERT_WEBHOOK` today; "notifies us" costs one call |
-| **Already built** | The whole transport shape. [`ResearchContribution.post`](../../AttentionMirror/Core/ResearchContribution.swift:107) is an unauthenticated, header-free POST to a Railway desk with a rate limiter and a zod-validated body. Copy it |
-| **The real cost** | Copy, not code. `privacy.md` gains a fourth thing the app can send, and its "we never receive the words you write" sentence has to be narrowed to reflections |
-| **The trap** | An optional email field. Apple says a free-form field needs no privacy label, but a field you *ask* to hold an email does. One text field, no email, is the difference between zero label changes and two |
-| **The other half** | A request we cannot fulfil for months is a worse experience than a silent ceiling. The supply side matters as much as the signal, and 0061 has just done most of it |
-| **Good news on supply** | The app calls `openURL` and **never** `canOpenURL` — verified, zero hits, and 0061 deleted `LSApplicationQueriesSchemes` on the strength of it. A remotely-fetched catalog is technically open to us |
-| **Recommended** | A request button at the bottom of every list in `TrackedAppsView` (search results and full browse), pre-filled from the query when there is one → one capped name field → `POST /v1/app-request` on the production desk → webhook alert. No email, no reply promise, no third party |
+| **How it sends** | A **prefilled `mailto:`**, exactly like [`BugReport`](../../ImpulseMirror/Help/BugReport.swift). The app transmits nothing; the user's own mail client does, from their own address, after they read it |
+| **What that buys** | **No App Store disclosure of any kind**, and no amendment to `privacy.md`. Not the optional-feedback-form exemption — no collection at all, so nothing to exempt |
+| **What it costs** | The per-name count, which was the prioritisation signal. An inbox counted by hand replaces it. Plus a silent no-op on a device with no mail account — an exposure "Report a problem" already carries |
+| **Unexpected bonus** | We see their address, so we *can* reply. Three rounds of this doc were spent designing around not having a reply channel |
+| **Still built, still valuable** | Aliases in search, the wishlist as data, the local latch, and the home-screen arrival notice. All independent of how the request travels |
+| **Declined, after being built** | `POST /v1/app-request` on the desk, its table, migration, rate limiter and redaction. Working and tested; see "The pivot" for what to delete |
 
-Not recommended: `mailto:` (publishes an address, dies on devices with no mail
-account, gives us unstructured text), a hosted board (Canny/Featurebase at
-$29/seat/month, a third party between the user and us), or `MFMailComposeViewController`
-(Apple Mail only since iOS 14's default-mail-app setting).
+## The pivot to a prefilled email
+
+The design below reached the desk endpoint by elimination: `mailto:` was ranked
+worst of five options because it "publishes an address, dies on devices with no
+mail account, gives us unstructured text". Two of those three objections have
+since expired, and the third turned out to be a feature.
+
+**The address is already published, and the mechanism is already documented.**
+While this branch was in review, `main` converted **Report a problem** from a
+prefilled GitHub issue to a prefilled email at `support@impulsemirror.com`
+([`BugReport.mailURL`](../../ImpulseMirror/Help/BugReport.swift)), and rewrote
+`privacy.md` around it:
+
+> The **Report a problem** button opens a prefilled email in your own mail app —
+> the app sends nothing itself. You can read, edit, or delete every part before
+> sending. […] Sending it shows us your email address; reports go to our support
+> inbox and are never public.
+
+So the cost this doc priced — publishing an address and amending the Contact
+copy in two documents — has already been paid by another feature, for the same
+reason, and the sentence describing it is already live. A second `mailto:` is
+one more call to a path the product already has.
+
+**The disclosure argument inverts completely.** The desk design needed:
+
+- a fourth entry in `privacy.md`'s "things the app can send" list,
+- the bold *"we never receive the words you write"* sentence narrowed to
+  reflections,
+- a doc comment carrying Apple's optional-feedback-form reasoning, and a
+  standing rule that the sheet stay exactly one field wide or the App Store
+  privacy label changes.
+
+A `mailto:` needs **none of it**, and not because an exemption applies — because
+there is no collection to disclose. The app composes a URL; the user's mail
+client sends it. That is strictly stronger than the exemption: an exemption is a
+set of four conditions that a future field could quietly break, and this is a
+mechanism with no conditions attached.
+
+`privacy.md` therefore stays at *"The two things the app can send"*, and
+*"we never receive the words you write or speak in the app"* stays literally
+true as published — which the desk design forced us to qualify.
+
+**What we lose, honestly.** The per-name count. `POST /v1/app-request` grouped
+requests by name, and that count was the whole prioritisation argument: it
+decided which of the wishlist's ~76 scheme hunts was worth an afternoon. An
+inbox does not group itself. At beta volume that is a spreadsheet at worst, and
+the loss is real rather than notional — it is the thing to revisit first if
+requests ever arrive faster than they can be read.
+
+**What we gain that the desk could not.** A reply channel. Sections above spend
+three passes designing around the fact that we could not write back, and reject
+an optional email field because it would be "not one text field, it is a mailing
+list" — a privacy-label category, a lawful basis, a retention policy and an
+email vendor. A `mailto:` produces the same reply channel with none of that,
+because the address arrives as a property of the medium rather than as data we
+asked for and now hold.
+
+**The one real risk, unchanged.** `mailto:` no-ops silently on a device with no
+mail account configured. The user taps and nothing happens. This is not a new
+exposure — "Report a problem" has carried it since `main` made the same
+switch — but it is worth knowing that both of the product's contact paths share
+a single point of failure.
+
+### What the flow becomes
+
+Two mechanisms, three copy variants. The local checks stay, because they are
+already written, already tested, and stop the most obviously useless email
+("please add Instagram") from ever being composed.
+
+```mermaid
+flowchart TD
+    S([User types a name, taps Send]) --> C{"Matches SchemeRegistry.known?<br/>(often via an alias)"}
+    C -->|yes| A["'Already in the app as X'<br/><b>no email</b>"]
+    C -->|no| W{"On the wishlist?"}
+    W -->|yes| B["'On our wishlist too'<br/>+ Send anyway"]
+    W -->|no| M[["Open prefilled mailto:"]]
+    B -->|"Send anyway"| M
+    M --> L["latch the name<br/>(optimistically)"]
+
+    style A fill:#334,color:#fff
+    style M fill:#2a4,color:#fff
+```
+
+**Why the wishlist branch still offers to send.** A wishlist hit is the most
+useful request we get — a vote on a queue that already exists — so swallowing it
+would discard the signal we most want. But the user has just been told we
+already know, so sending is theirs to choose rather than automatic.
+
+**The latch is now optimistic.** With a desk POST we knew the request landed.
+With `mailto:` we know only that the composer opened; the user may never press
+send. So `appRequest.sent` records intent rather than delivery, which has one
+consequence worth stating: the home-screen arrival notice may fire for somebody
+who never actually told us. That is harmless — it is good news about an app they
+demonstrably wanted — and it is the correct trade against nagging a real
+requester forever because we could not confirm a send.
 
 ## Current State In The Repository
 
@@ -127,13 +227,13 @@ doc originally assumed did not.
 ### What already exists that this can reuse
 
 **A one-way egress path with no identity.**
-[`ResearchContribution`](../../AttentionMirror/Core/ResearchContribution.swift)
+[`ResearchContribution`](../../ImpulseMirror/Core/ResearchContribution.swift)
 is the template in full: an `Info.plist`-overridable base URL
-([:34](../../AttentionMirror/Core/ResearchContribution.swift:34)), a POST with
+([:34](../../ImpulseMirror/Core/ResearchContribution.swift:34)), a POST with
 "no `Authorization`, no cookie, no custom header that could become an identifier
-by accident" ([:107](../../AttentionMirror/Core/ResearchContribution.swift:107)),
+by accident" ([:107](../../ImpulseMirror/Core/ResearchContribution.swift:107)),
 and a `UserDefaults` latch so the same thing is never sent twice
-([:24](../../AttentionMirror/Core/ResearchContribution.swift:24)).
+([:24](../../ImpulseMirror/Core/ResearchContribution.swift:24)).
 
 **A server that already refuses, counts, and shouts.**
 [`index.ts`](../../server/src/index.ts) has the three pieces a new ingest route
@@ -154,7 +254,7 @@ needs and none of them need writing:
 can prove redaction bites. A request's text field belongs on it.
 
 **A GitHub issue path that deliberately transmits nothing.**
-[`BugReport.issueURL`](../../AttentionMirror/Help/BugReport.swift:26) composes a
+[`BugReport.issueURL`](../../ImpulseMirror/Help/BugReport.swift:26) composes a
 prefilled issue that the user submits themselves, in their own browser. Its doc
 comment is the clearest statement of the property this feature is about to
 spend:
@@ -164,7 +264,7 @@ spend:
 > submit themselves.
 
 **A share extension that already accepts a web URL.**
-[`ShareViewController`](../../AttentionMirrorShare/ShareViewController.swift)
+[`ShareViewController`](../../ImpulseMirrorShare/ShareViewController.swift)
 activates on `NSExtensionActivationSupportsWebURLWithMaxCount: 1`
 ([project.yml:225](../../project.yml:225)). An App Store link *is* a web URL, so
 sharing an app from the App Store into Attention Mirror today lands in the
@@ -293,14 +393,14 @@ in-app copy must therefore promise that we *read* requests, never that we will
 add the app.
 
 **7. Tracked sites are an existing partial workaround.**
-[`TrackedSitesView`](../../AttentionMirror/Targets/TrackedSitesView.swift) still
+[`TrackedSitesView`](../../ImpulseMirror/Targets/TrackedSitesView.swift) still
 accepts an arbitrary domain. For a requested app with a real website, "you can
 track the site today" is a true and useful thing to say in the same sheet, and
 it costs one sentence.
 
 **8. `AnalyticsEvent` can count this without naming it.** The enum is closed and
 carries no associated values by design
-([UsageAnalytics.swift:16](../../AttentionMirror/Core/UsageAnalytics.swift:16)).
+([UsageAnalytics.swift:16](../../ImpulseMirror/Core/UsageAnalytics.swift:16)).
 A new `case appRequested = "app.requested"` gives the funnel number 0059's
 "count the tap" option wanted, and now it is complementary to the name rather
 than a substitute for it.
@@ -327,8 +427,8 @@ flowchart LR
 | | Option | Build cost | What we learn | What it costs us elsewhere |
 |---|---|---|---|---|
 | **A** | Prefilled GitHub issue, like `BugReport` | ~2 h | The app name, from technical users only | Nothing. The app still transmits nothing |
-| **B** | `mailto:` with prefilled subject | ~2 h | Unstructured text, from users with mail configured | An address in `privacy.md` + `terms.md`; spam; silent failure with no mail account |
-| **C** | `POST /v1/app-request` on the desk + webhook alert | ~1–2 d | A structured row, from everyone | A fourth stream in `privacy.md`; an unauthenticated free-text endpoint to defend |
+| **B** | `mailto:` with prefilled subject — **shipped** | ~2 h | Unstructured text, from users with mail configured, **plus a reply address** | Silent failure with no mail account. The address and its `privacy.md` sentence are already published for Report a problem |
+| **C** | `POST /v1/app-request` on the desk + webhook alert — **built, then declined** | ~1–2 d | A structured row **and a per-name count**, from everyone | A fourth stream in `privacy.md`; a standing one-field rule; an unauthenticated free-text endpoint to defend |
 | **D** | Canny / Featurebase / self-hosted Fider | ~1 d + $ or ops | Names, votes, and a public board | A third party between user and us; moderation; monthly cost |
 | **E** | Share an App Store link into the app | ~1 d | An exact App Store id, zero free text | A branch in the share extension; more taps; App Store detour |
 
@@ -339,17 +439,22 @@ technical; it is not defensible for "please add Duolingo", where the requester i
 an ordinary user who bounces — costing us exactly the signal the feature exists
 to collect. Nothing has changed since 0059 wrote that.
 
-**B is the literal reading of the ask and the worst of the five.** It publishes
-an address (permanently, in two legal documents), it produces free-text email
-that nobody triages, it fails silently on a device with no mail account, and it
-still needs an inbox that someone reads. Its one virtue — the app transmits
-nothing — is real and is the reason it is not last.
+**B is what shipped, and this ranking is why it took a detour.** Read the row
+again with September's facts: the address is already published (Report a
+problem uses it), so it costs no legal-document edit; the inbox already exists
+and is already read; and "unstructured text" is one line per request in a
+support inbox, not a corpus. Only the silent failure survives, and it is shared
+with a path the product already depends on. The virtue this doc granted it in
+passing — *"the app transmits nothing"* — turned out to be the whole argument
+rather than a consolation, because it is what removes the entire disclosure
+chain. See "The pivot to a prefilled email".
 
-**C is the recommendation.** Every piece exists: the transport shape, the rate
-limiter, the alert webhook, the Postgres, the CI. What it costs is honesty work:
-a fourth entry in the "things the app can send" list and the narrowing of one
-bold sentence. That work is a feature, not a tax — it forces the design to stay
-one field wide, because every field added has to be written down.
+**C was the recommendation, was built, and was declined.** Every piece did
+exist and the code works — the route, the table, the rate limiter, the
+redaction, 100 passing server tests. What sank it was the cost this table
+records as a virtue: *"a fourth stream in `privacy.md`"* is honesty work that
+never ends, because the exemption it relies on holds only while nobody adds a
+second field. B pays that cost once, by not incurring it.
 
 **D solves a problem we do not have.** A public board is for prioritising among
 many requests from many users with votes. We have a 33-app catalog and no
@@ -456,25 +561,18 @@ The shape, stated as rules:
    a sheet whose whole virtue is having one), and no caveat about apps we cannot
    support. Body, field, button.
 
-**Which host.** The **production desk**
-(`attention-mirror-production.up.railway.app`), not the corpus host. The earlier
-lean was the corpus, on the grounds that anonymous traffic should sit away from
-entitlement traffic — that is settled the other way now that the corpus is not
-running at launch (Ananta, this pass). Pointing a launch feature at a service we
-do not intend to operate would be a dead endpoint on day one. The desk is the
-one that is up.
+**Where it goes.** `mailto:support@impulsemirror.com`, the address
+[`BugReport.supportAddress`](../../ImpulseMirror/Help/BugReport.swift:20)
+already publishes. No host to choose, no service to operate, and nothing to
+keep running after launch — which was the other half of the desk design's cost,
+next to the disclosure.
 
-**Where the alert lands.** One `alert()` per accepted request, to the existing
-`ALERT_WEBHOOK`, plus a `requestsToday` **count** in the daily summary. Note the
-asymmetry, because it is easy to get backwards: the daily summary
-([index.ts:284](../../server/src/index.ts:284)) is a `log.info` line, and names
-must never reach a log — so the summary carries the number and the webhook
-carries the names. That does mean user requests share a channel with issuance
-alerts and workspace mismatches, which is the wrong long-term home for them.
-Accepted for now, recorded as a `TODO` at the call site rather than solved: at
-this volume the mixing is a mild annoyance, and the right fix (a second webhook,
-or a daily digest POST that reads the day's rows back out of the table) is worth
-choosing once we know the volume.
+The subject carries the app name so the inbox is sortable without opening
+anything; the body carries the platform and app version, the same two facts the
+desk payload had, and nothing else. **The user reads all of it before sending**,
+which is the property that makes "the app transmits nothing" literally true and
+is why the prefilled text must never contain anything they would not want to
+send. That rule is `BugReport`'s and it transfers unchanged.
 
 **Explicitly not in this pass:** an optional email field, a public board,
 anything more precise than a typed name, macOS (`MacAppPicker` is a separate
@@ -577,7 +675,7 @@ rather than discovered later.
 base-URL override and the defaults latch.
 
 ```swift
-// AttentionMirror/Help/AppRequest.swift
+// ImpulseMirror/Help/AppRequest.swift
 
 import Foundation
 
@@ -650,39 +748,51 @@ enum AppRequest {
 }
 ```
 
-**The copy**, signed off by Ananta this pass. Every string, so the promises are
-visible in one place:
+**The copy.** Every string, so the promises are visible in one place. Revised
+for the email transport: the app no longer knows whether a request was sent, so
+the line that used to confirm one now sets the expectation *before* handing off
+to Mail.
 
 | Where | String |
 |---|---|
 | Button, no search | `Request an app` |
 | Button, after a search | `Request "<query>"` |
-| Sheet body | `Tell us which app you'd like Attention Mirror to support.` |
+| Sheet body | `Tell us which app you'd like Impulse Mirror to support. We'll let you know on the home screen when it's available.` |
 | Field placeholder | `App name` |
-| Unknown app | `Thank you for your request. We will let you know on the home screen when this app is available.` |
-| On the wishlist | `<App> is on our wishlist too. We haven't found a working link for it yet. We'll let you know on the home screen if that changes.` |
+| Send button | `Send` |
 | Already in the catalog | `Good news. That one's already in the app as <name>.` |
-| Failed | `Couldn't send that. Try again.` |
+| On the wishlist | `<App> is on our wishlist too. We haven't found a working link for it yet.` — with `Send anyway` and `Done` |
+| Unknown app | *(no message — Mail opens, and its own send confirmation is the feedback)* |
 
-**Three confirmations, not four.** An earlier draft had a fourth for the repeat
-case ("You've already asked for this one"), then softened it, and Ananta's read
-is that it should simply match the unknown-app line. Following that through
-gives a better rule than a merged string:
+**Where the promise moved, and why.** With a desk POST, "we will let you know on
+the home screen when this app is available" was a *confirmation*: we knew the
+request had landed, so we could promise on the strength of it. With `mailto:` we
+know only that the composer opened. Promising afterwards would be claiming
+knowledge we do not have — and promising in a screen the user never returns to,
+since Mail has taken over. So it moves into the sheet body, where it reads as
+what it now is: what happens **if** you send this.
+
+**"Couldn't send that" is gone**, because we are no longer the thing that sends.
+The failure that replaces it is the silent one — `openURL` on a `mailto:` with
+no mail account configured returns `false`, and that is worth catching rather
+than leaving as a dead tap. Recommended: record `FailureCode.appRequestFailed`
+with detail `no_mail_client` and leave the sheet open with a plain line, so the
+user learns the tap did something and we learn the path is dark on that device.
+
+**Three answers, two mechanisms.** The rule the desk design arrived at survives
+the transport change intact:
 
 > **What we say depends on the app. Whether we send depends on the latch.**
 
-Those were always two concerns wearing one state. Resolve the message from
-catalog → wishlist → generic, and let the latch decide only whether a POST goes
-out. A repeat request for a wishlist app then gets the *wishlist* answer, which
-is more useful than either version of the scolding line, and the sheet loses a
-branch.
+Resolve the message from catalog → wishlist → unknown, and let the latch decide
+only whether the composer opens. A repeat request for a wishlist app still gets
+the wishlist answer rather than a scolding, and a repeat for an unknown app
+opens Mail again — which is now the *right* behaviour rather than a duplicate
+vote, because the user may well have abandoned the first draft.
 
-Nothing said this way is untrue. The user's request **is** on record, from the
-first time; the home-screen promise still holds; the only thing not surfaced is
-that this particular tap sent no packet, which is an implementation detail they
-have no stake in. The latch still suppresses the duplicate, because the per-name
-count is the prioritisation signal and one keen user tapping five times would
-inflate it — that reasoning was never about the copy.
+That last point is the one thing the pivot genuinely simplifies: with no server
+row to double-count, the latch's job shrinks from protecting a signal to
+remembering what to watch for on the home screen.
 
 ### The wishlist as data (Ananta, this pass)
 
@@ -732,7 +842,7 @@ outside the sheet than inside it, so it goes on the data instead: `Entry` gains
 `aliases: [String]`, and **search reads them** (Ananta, this pass).
 
 Today searching "Twitter" returns nothing at all. The entry is named X, and
-[`AppSearch.matches`](../../AttentionMirror/Targets/AppSearch.swift:31) tests the
+[`AppSearch.matches`](../../ImpulseMirror/Targets/AppSearch.swift:31) tests the
 display name and only the display name — so the app looks like it does not
 support Twitter, which is the single most likely search a new user runs. Every
 rename has this shape: Max was HBO Max, Threads' own scheme is `barcelona://`,
@@ -877,6 +987,11 @@ stateDiagram-v2
 
 ## Risks And Open Questions
 
+- **Superseded by the pivot: the endpoint risks are gone with the endpoint.**
+  The three bullets that follow describe the desk design and are kept as the
+  record of what it cost to defend. In their place the email transport has
+  exactly one risk of its own — a silent no-op where no mail client exists —
+  and one loss, the per-name count.
 - **An unauthenticated free-text endpoint is a place to put text.** The
   length cap, the charset CHECK and the rate limiter make it a poor one, but not
   a zero. The residual risk is 64 alphanumeric characters at 5/hour/IP landing in
@@ -916,7 +1031,7 @@ stateDiagram-v2
   answered by the empty state only appearing once a search has failed, though it
   is still the first thing to suspect if onboarding completion moves.
 - **macOS is untouched and its ceiling is different.**
-  [`MacAppPicker`](../../AttentionMirrorMac/MacAppPicker.swift) enumerates
+  [`MacAppPicker`](../../ImpulseMirrorMac/MacAppPicker.swift) enumerates
   installed apps and has no catalog ceiling at all, so the row would be
   meaningless there. Named so the asymmetry is a decision.
 - **The name we receive may not identify an app.** "Twitter" versus "X", a
@@ -927,54 +1042,62 @@ stateDiagram-v2
 - **`.other` in the corpus is about to get a second meaning.** Post-0059 it
   meant "grandfathered custom app". If the catalog starts growing between
   releases it will also mean "an app newer than this build's `AppCode`". The doc
-  comment at [`ResearchPayload.swift:19`](../../AttentionMirror/Core/ResearchPayload.swift:19)
+  comment at [`ResearchPayload.swift:19`](../../ImpulseMirror/Core/ResearchPayload.swift:19)
   should absorb that when, and only when, a remote catalog ships.
 
 ## Implementation Checklist
 
-- [x] Add `AttentionMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, `submit`, `post`, and the `Body` shape. Base URL from an `Info.plist` override with a compiled default of the **production desk**, mirroring the override shape of [`ResearchContribution.corpusBaseURL`](../../AttentionMirror/Core/ResearchContribution.swift:34) but not its host.
-- [x] Add `case appRequested = "app.requested"` to [`AnalyticsEvent`](../../AttentionMirror/Core/UsageAnalytics.swift:8), and `appRequestFailed` to the `FailureLog` code list.
-- [x] Add the request button at the bottom of every list in [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift) — search results, the empty state, and the full browse list alike. With a search active, label it `Request "<query>"` and pre-fill the sheet from `query`. Comment it with 0065's reasoning: 0059 declined a request surface and 0061 re-declined it, and this reverses both at Ananta's instruction.
-- [x] Update the surviving 0059 tombstone comment in [`OnboardingFlow.swift:190`](../../AttentionMirror/Onboarding/OnboardingFlow.swift:190) so it no longer says nothing replaced the deleted form. No new onboarding surface is needed — that step embeds `TrackedAppsView`. Note that `OnboardingFlow` currently has **no callers** (the app root drops straight onto `TargetsListView`), so this is an edit to code that does not run and cannot be checked on device until onboarding is re-enabled before launch.
-- [x] Build the request sheet: one `TextField`, a live character count, Send disabled until `normalize` succeeds, and the Composing / Sending / Thanked / Failed states. The Thanked message is chosen by the catalog → wishlist → generic ladder, independently of whether a POST went out.
-- [x] Copy: the signed-off strings verbatim, from the table in Example Code, including the three distinct "sent" variants (unknown, on the wishlist, already in the catalog). No tracked-sites hint, no caveat about unsupportable apps, no "we'll add it". No em dashes.
-- [x] Promote the wishlist comment in [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift) to a `wishlist: [Wish]` array (name, category, tried scheme). Data only, never rendered as catalog rows. Update `WANTED_RE` in [`scripts/check-schemes.py`](../../scripts/check-schemes.py) in the same commit, or its zero-entries guard fires.
-- [x] One name matcher (case- and whitespace-insensitive, punctuation stripped) with three callers: the catalog check, the wishlist check, and the arrival notice. Written and tested once.
-- [x] Add `aliases: [String]` to `SchemeRegistry.Entry` and `Wish`, and populate the obvious ones (Twitter, HBO Max, Insta, Snap, and every rename the catalog has absorbed).
-- [x] Teach [`AppSearch`](../../AttentionMirror/Targets/AppSearch.swift) to filter and rank on name **plus** aliases, leaving `indexLetter` and the browse sort on the name alone. Show the matched alias under the row name so an alias hit is legible.
-- [x] **The arrival notice, in this PR** (promoted from follow-up by the "sent" copy): on launch, match `appRequest.sent` against `SchemeRegistry.known`, and drop the matched name from the latch once shown. It renders as **a row in the "Your mirrors" list** in [`TargetsListView`](../../AttentionMirror/Targets/TargetsListView.swift:301), styled like an app row, tapping straight into setup (Ananta, this pass). Not a top banner — that space already belongs to `PausedBanner` ([:279](../../AttentionMirror/Targets/TargetsListView.swift:279)) and a second one stacked above the mirrors is furniture. Not a launch sheet either: it would fight `ReflectionContainer`'s `fullScreenCover` for presentation, and SwiftUI is unreliable about stacking those.
-- [x] Server: `server/src/requests.ts` with the `app_requests` table, both CHECK constraints, `requestSchema`, and `makeRequests(db).record`.
-- [x] Server: a drizzle migration (`0007_app_requests.sql` — 0003 to 0005 landed with the catalog expansion, 0006 with the delivery ledger) and a snapshot refresh.
-- [x] Server: the `POST /v1/app-request` route in [`index.ts`](../../server/src/index.ts), with its own `makeRateLimiter` at 5/hour, a 2 KiB body cap, paths-only rejection logging, and the `alert()` call.
-- [x] Server: add `requestsToday` (a **count**, never names — the summary is a log line) to the daily summary cron, plus a `TODO` at the `alert()` call recording that user requests are sharing an operations webhook and what the better homes are.
-- [x] Server: add `name` and `*.name` to [`REDACT_PATHS`](../../server/src/log.ts:7) so a future careless `log.info({ …parsed.data })` cannot leak the field.
-- [x] Tests (server): `requests.test.ts` — schema accepts a good name, rejects over-64, rejects an unknown key (`strict()`), rejects a name with a newline or an `@`, and the limiter refuses the sixth call in a window.
-- [x] Tests (server): extend `log.test.ts` to assert `name` is redacted.
-- [x] Tests (app): `AppRequestTests` — `normalize` accepts `Disney+` and `Yahoo! Finance`, rejects empty / 65 chars / a newline / an email address; `submit` returns `nil` and sends nothing on a duplicate; a failing `send` records a failure code and does not latch.
-- [ ] Verify the CHECK constraints against a real Postgres in `scripts/verify-corpus.sh`'s style (SQL semantics are not something a mock attests to — [corpus.test.ts:7](../../server/test/corpus.test.ts)).
-- [x] `privacy.md`: retitle "The three things the app can send" to four, add section 4 describing exactly this payload (name, platform, app version; no identifier; not gated on a consent toggle because it is user-initiated each time), and narrow the bold sentence at [:191](../../site/src/pages/privacy.md:191) to reflections, journal entries and transcripts.
-- [x] Confirm no App Store privacy-label change is needed, and record the reasoning (Apple's optional-feedback-form exemption) as a doc comment on `AppRequest` so the next person adding a field knows what it would cost. Name the email field specifically: it is the one addition that flips the label.
-- [x] Update the [`SchemeRegistry`](../../AttentionMirror/Core/SchemeRegistry.swift:38) header comment: the ceiling now has a pressure valve, and requests are the input to growing it.
-- [x] Supersession note on [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md): its "no replacement surface of any kind" recommendation and its Option B analysis are superseded here.
-- [x] Merge order: the site deploys from `main` on push, so land the `privacy.md` change in the same PR as the code, never after.
+**Already built and kept** — transport-independent, all green:
+
+- [x] `ImpulseMirror/Help/AppRequest.swift` — `normalize`, `alreadySent`, the catalog → wishlist → unknown ladder, and the latch.
+- [x] `AnalyticsEvent.appRequested` and `FailureCode.appRequestFailed`.
+- [x] The request button at the bottom of every list in [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift), labelled `Request "<query>"` and pre-filling the sheet when a search is active.
+- [x] The request sheet, one field, Send disabled until `normalize` succeeds.
+- [x] The wishlist promoted from comment to a `wishlist: [Wish]` array, with `check-schemes.py`'s `WANTED_RE` moved in the same commit.
+- [x] One name matcher (`AppNameMatch`) with three callers.
+- [x] `aliases` on `Entry` and `Wish`, populated, with [`AppSearch`](../../ImpulseMirror/Targets/AppSearch.swift) filtering and ranking on them while browse order stays on the name.
+- [x] The arrival notice as a row in "Your mirrors" in [`TargetsListView`](../../ImpulseMirror/Targets/TargetsListView.swift).
+- [x] `AppRequestTests` and the alias/wishlist tests in `AppSearchTests`.
+- [x] `SchemeRegistry`'s header comment and the supersession note on [0059](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md).
+
+**The pivot** — replace the transport:
+
+- [ ] `AppRequest.mailURL(for:)`, modelled on [`BugReport.mailURL`](../../ImpulseMirror/Help/BugReport.swift): subject carries the app name, body carries platform and app version and nothing else. Same address, `BugReport.supportAddress`.
+- [ ] `AppRequest.submit` loses its `send` closure and its `post`. It resolves the answer, and for wishlist/unknown hands back a URL for the view to open with `openURL`. Latch on composer open, not on delivery.
+- [ ] Handle `openURL`'s completion: `false` means no mail client. Record `appRequestFailed` with detail `no_mail_client` and keep the sheet open with a plain line.
+- [ ] Sheet: drop the Sending and Failed phases and the "thank you" screen. Move the home-screen promise into the body copy, add the wishlist branch's `Send anyway` / `Done`.
+- [ ] Copy: the revised table above, and `Impulse Mirror` rather than `Attention Mirror`.
+- [ ] Tests: replace the `send`-closure assertions with `mailURL` ones — the subject carries the name, the body carries no identifier, and an unsendable name yields no URL. Keep every ladder, latch and arrival test as-is.
+
+**The pivot** — delete the desk half:
+
+- [ ] `server/src/requests.ts`, `server/test/requests.test.ts`, `server/drizzle/0008_app_requests.sql` and its `_journal.json` entry.
+- [ ] The `POST /v1/app-request` route, `requestLimiter`, `requestsToday` and its daily-summary field in [`index.ts`](../../server/src/index.ts).
+- [ ] `name` and `*.name` from [`REDACT_PATHS`](../../server/src/log.ts) — and check nothing else logs a `name` that wanted covering. (This is the one deletion that *removes* a protection, so it is worth a second look rather than a sed.)
+- [ ] The `no_mail_client` code aside, `FailureCode.appRequestFailed` keeps its meaning.
+
+**No longer needed, and that is the point:**
+
+- [x] ~~`privacy.md` gains a fourth stream~~ — it stays at two. `main`'s free-launch rewrite already describes the `mailto:` mechanism under "Reporting a problem"; **verify that section's wording covers a second sender before shipping**, and extend it by a clause if it reads as bug-reports-only.
+- [x] ~~Record Apple's optional-feedback-form reasoning on `AppRequest`~~ — replace it with the simpler fact: the app transmits nothing, so there is nothing to disclose. Keep the note about what an in-app field *would* have cost, so the next person does not re-derive it.
+- [x] ~~Verify the CHECK constraints against a real Postgres~~ — no table.
 
 ## Validation Checklist
 
-- [ ] The end-of-list row appears in Settings → Add a mirror and opens the sheet with an empty field.
-- [ ] Searching for an app that is not in the catalog shows the empty state with a request button, and the sheet opens with the search text already in the field.
-- [ ] **Deferred until onboarding is re-enabled:** the request button reads correctly inside "Connect your first app", and that step still reads as one clear instruction. `OnboardingFlow` has no callers today, so this cannot be run now.
-- [ ] Send with an empty field is impossible; 65 characters is refused with a visible reason; `hello@example.com` is refused.
-- [ ] A real request lands: the row appears in `app_requests` with today's `received_on`, and the webhook fires with the name.
-- [ ] The desk's log for that request contains **no** name. `grep` the deploy log for the submitted string and find nothing.
-- [ ] A duplicate request for the same name sends nothing (check the desk) and shows the user the same confirmation as the first time.
-- [ ] The sixth request within an hour from one device returns 429 and the sheet shows a plain failure, not a crash.
-- [ ] Airplane mode: Send fails, the sheet offers "Try again", and nothing is latched — the same name can still be sent once connectivity returns.
-- [ ] `app.requested` fires once per accepted request and never on a duplicate or a failure. Not device-observable while `TELEMETRYDECK_APP_ID` is empty in `Signing.xcconfig`, so verify by inspection like 0059 did.
-- [ ] A forged request with a 500-character name is rejected by the route; if it were not, the CHECK constraint rejects it at the database. Verify the second half by hand against Postgres, with the zod layer bypassed.
-- [ ] `privacy.md` on the deployed site lists four things the app can send, and the "words you write" sentence names reflections rather than everything.
-- [ ] The App Store privacy label is unchanged from the previous submission. Re-read the four optional-disclosure criteria against the shipped sheet before submitting.
-- [ ] Full app suite and `server-ci` both green, including the new redaction assertion.
-- [ ] On device: the sheet reads as complete, the confirmation does not imply a reply, and the tracked-sites sentence is discoverable rather than buried.
+- [ ] The request row appears at the bottom of the browse list in Settings → Add a mirror, and at the bottom of any search's results.
+- [ ] With a search active the button reads `Request "<query>"` and the sheet opens with that text already in the field.
+- [ ] Requesting an app already in the catalog (try `Twitter`) answers in-sheet and opens **no** mail composer.
+- [ ] Requesting a wishlist app (try `Fastmail`) says so, and `Send anyway` opens the composer.
+- [ ] Requesting an unknown app opens the composer with the name in the subject, the app version in the body, and nothing else. Read the whole draft before sending — that is the property the design rests on.
+- [ ] Send it for real. It arrives at `support@impulsemirror.com`, from the tester's own address, and is legible without opening the app.
+- [ ] Empty and 65-character names cannot be sent; `hello@example.com` is refused as a name.
+- [ ] On a device (or simulator) with no mail account, the button does not silently do nothing: the sheet says so and a `no_mail_client` row lands in Diagnostics.
+- [ ] The arrival notice: with a requested name latched, a build whose catalog contains it shows the "New" row in Your mirrors, and tapping it lands in setup and does not come back next launch.
+- [ ] **Deferred until onboarding is re-enabled:** the request button reads correctly inside "Connect your first app". `OnboardingFlow` still has no callers.
+- [ ] `app.requested` fires once per composer opened. Not device-observable while `TELEMETRYDECK_APP_ID` is empty in `Signing.xcconfig`, so verify by inspection.
+- [ ] `privacy.md` is unchanged by this feature, and still true after it: read "Reporting a problem" and "What we never do" against the shipped sheet.
+- [ ] The App Store privacy label is unchanged from the previous submission.
+- [ ] Full app suite and `server-ci` green after the desk half is removed.
 
 ## References
 
@@ -983,10 +1106,10 @@ stateDiagram-v2
 - [0059 — Catalog Only App Tracking](0059_%5B_%5D_CATALOG_ONLY_APP_TRACKING.md), whose Option B this reverses
 - [0052 — Anonymous Telemetry And The Attention Corpus](0052_%5B_%5D_ANONYMOUS_TELEMETRY_AND_THE_ATTENTION_CORPUS.md), the three-stream consent model this adds a fourth item to
 - [0051 — Bug Tracking, Crash And Failure Logging](0051_%5B_%5D_BUG_TRACKING_CRASH_AND_FAILURE_LOGGING.md), which built the "Report a problem" path
-- [`TrackedAppsView`](../../AttentionMirror/Targets/TrackedAppsView.swift) — "Add a mirror", rebuilt search-first by 0061
-- [`SchemeRegistry.known`](../../AttentionMirror/Core/SchemeRegistry.swift) — the 145-app ceiling, and the ~75-app wishlist below it
-- [`ResearchContribution.swift`](../../AttentionMirror/Core/ResearchContribution.swift) — the transport to copy
-- [`BugReport.swift`](../../AttentionMirror/Help/BugReport.swift) — the "we transmit nothing" precedent
+- [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift) — "Add a mirror", rebuilt search-first by 0061
+- [`SchemeRegistry.known`](../../ImpulseMirror/Core/SchemeRegistry.swift) — the 145-app ceiling, and the ~75-app wishlist below it
+- [`ResearchContribution.swift`](../../ImpulseMirror/Core/ResearchContribution.swift) — the transport to copy
+- [`BugReport.swift`](../../ImpulseMirror/Help/BugReport.swift) — the "we transmit nothing" precedent
 - [`server/src/index.ts`](../../server/src/index.ts) — `/v1/contribute`'s handler discipline and `alert()`
 - [`server/src/corpus.ts`](../../server/src/corpus.ts) — enforce-it-twice via CHECK constraints
 - [`server/src/ratelimit.ts`](../../server/src/ratelimit.ts) — salted, unlogged, per-boot IP buckets

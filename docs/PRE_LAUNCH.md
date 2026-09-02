@@ -12,17 +12,17 @@ list by being done or by being explicitly declined with a line saying so.
 
 ## Blockers
 
-Verified in the repo as of August 2026. Each one is a live state, not a
-suspicion.
+Verified in the repo, re-checked against `main` on 2 September 2026. Each one is
+a live state, not a suspicion.
 
 - [ ] **`TELEMETRYDECK_APP_ID` is empty** ([`Signing.xcconfig:34`](../Signing.xcconfig)). `UsageAnalytics.send` returns before it signals *or* logs, so every funnel event — `onboarding.completed`, `target.first_added`, `review.generated` — is inert. Launching like this means the first cohort is unmeasurable and `privacy.md` §2 describes a stream that does not run.
 - [ ] **`SENTRY_DSN` is empty** ([`Signing.xcconfig:33`](../Signing.xcconfig)). Same shape: `privacy.md` §1 promises crash reports we would not receive. Decide whether the app ships with crash reporting live or with §1 rewritten.
 - [ ] **`PILOT_MODE` defaults to on** ([`server/src/env.ts`](../server/src/env.ts)), which leaves `/v1/pilot-key` minting OpenRouter keys with `PILOT_TOKEN` optional. The variable's own comment says to flip it "the day a purchase flow exists". Either a purchase flow exists at launch, or the pilot route is closed, or the daily cap is the only thing standing between a public app and the OpenRouter balance.
-- [ ] **"Attention Mirror · prototype v0" ships in Settings** ([`SettingsView.swift:123`](../AttentionMirror/Settings/SettingsView.swift:123)). Replace with the real version string.
+- [ ] **"Attention Mirror · prototype v0" ships in Settings** ([`SettingsView.swift:133`](../ImpulseMirror/Settings/SettingsView.swift:133)). Replace with the real version string.
 - [ ] **Expand the catalog: find URL schemes for the wishlist.** [0061](explorations/0061_%5Bx%5D_RAISING_THE_CATALOG_CEILING.md) took the catalog to 145 hand-verified entries and left roughly 75 apps parked as a commented wishlist inside [`SchemeRegistry`](../AttentionMirror/Core/SchemeRegistry.swift), each with the candidate scheme that was tried and failed so nobody repeats the guess. Promoting one is a three-line change once someone finds the real scheme and confirms it on a device — which is the whole job, since schemes are unpublished and `openURL` no-ops silently on a wrong one. Two things to carry: [`scripts/check-schemes.py`](../scripts/check-schemes.py) is the tool for the device pass (it found three dead schemes among the original 33), and every promoted app needs a matching `AppCode` case plus the server's `APP_CODES` CHECK ([`corpus.ts`](../server/src/corpus.ts)) or it reports as `.other` in the corpus.
-- [ ] **The research corpus is not running at launch** (Ananta, August 2026), but the app still ships its consent toggle and [`privacy.md` §3](../site/src/pages/privacy.md) still describes the tally in detail. A user who opts in would get silent `contributeFailed` entries and nothing else. Pick one before launch: bring the corpus host up, hide the research toggle, or rewrite §3 to say the stream is not live yet. Same class of problem as the two empty credentials above — published copy describing a stream that does not run. (The client plumbing stays either way; it is built and tested.)
-- [ ] **Onboarding is disabled and must come back.** `OnboardingFlow` has no callers; the app root drops straight onto `TargetsListView`, so a new user's first run is an empty home screen. Ananta confirms onboarding ships before launch. When it is re-enabled, check that the inherited `TrackedAppsView` request button reads right during a step whose job is one tap.
-- [ ] **A contact channel that is not GitHub.** [`privacy.md:203`](../site/src/pages/privacy.md:203) and [`terms.md:44`](../site/src/pages/terms.md:44) both say "open an issue", which requires an account. That is defensible for a technical pilot and thin for a public launch, and App Store Connect needs a support URL regardless.
+- [x] ~~**The research corpus is not running at launch**~~ — settled by 0066 while this branch was in review: the research toggle is now `#if DEBUG` only, and `main`'s free-launch rewrite of `privacy.md` cut the tally section with it. Nothing published describes a stream that does not run.
+- [ ] **Onboarding is disabled and must come back.** `OnboardingFlow` still has no callers; the app root drops straight onto `TargetsListView`, so a new user's first run is an empty home screen. Ananta confirms onboarding ships before launch. When it is re-enabled, check that the inherited `TrackedAppsView` request button reads right during a step whose job is one tap.
+- [x] ~~**A contact channel that is not GitHub.**~~ — done on `main`: **Report a problem** is now a prefilled email to `support@impulsemirror.com`, and `privacy.md` describes it. This is also the transport 0065 now uses.
 - [ ] **Settle the weekly review's consent posture.** The AI writer sends that week's verbatim reflections to OpenRouter. It is disclosed in `privacy.md`, but it is not behind its own opt-in the way the research tally is. Open with Chris. Whatever the answer, it should be an answer rather than the current default.
 
 ## Device passes
@@ -41,21 +41,25 @@ the launch-relevant subset.
 
 ### Ship with the feature
 
-- [x] `AppRequest.swift` — normalize, latch, submit. One field, 64 chars, charset-limited, no email. Points at the **production desk**, not the corpus host, which is not running at launch.
-- [x] The request button at the bottom of every list in `TrackedAppsView` — search results and the full browse list alike — pre-filled from the query when there is one. Onboarding embeds the same view, so nothing separate is needed there.
-- [x] **Aliases in the catalog.** `Entry.aliases` populated (Twitter, HBO Max, Insta, Snap, every absorbed rename) and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse sorting and the letter rail stay on the name. Worth more than the request feature on its own.
-- [x] **The wishlist as data.** Promote `SchemeRegistry`'s commented wishlist to a `wishlist: [Wish]` array so a request can be answered specifically ("already on our list, no working link yet"). Never rendered as catalog rows. `check-schemes.py`'s `WANTED_RE` moves with it.
-- [x] **The arrival notice, on the home screen.** Promoted out of the follow-ups: the confirmation copy says "we will let you know on the home screen when this app is available", so shipping without it would be a false promise. Match the `appRequest.sent` latch against `SchemeRegistry.known` on launch, offer setup, drop the matched name.
-- [x] `POST /v1/app-request` on the desk: rate limiter, body cap, strict zod, CHECK constraints, `alert()` to the webhook, count in the daily summary. Migration is `0007` — 0006 went to the delivery ledger.
-- [x] `name` added to `REDACT_PATHS`, with a test asserting it.
-- [x] **`privacy.md` in the same PR, not after.** "The three things the app can send" becomes four, and the bold "we never receive the words you write" sentence narrows to reflections, journal entries and transcripts. The site deploys from `main` on push, and the policy's own Changes section promises the page is updated *before* the collection starts.
-- [x] Confirm the App Store privacy label is unchanged, and write the reasoning down where the next person will find it.
+Revised September 2026: the request travels as a **prefilled email**, not a
+server call (Ananta — "complicated for beta launch"). That deletes the desk
+half and, with it, every disclosure obligation.
+
+- [x] `AppRequest.swift` — normalize, the catalog → wishlist → unknown ladder, the latch.
+- [x] The request button at the bottom of every list in `TrackedAppsView`, pre-filled from the query.
+- [x] **Aliases in the catalog.** `Entry.aliases` populated and `AppSearch` filtering and ranking on them, so searching "Twitter" finds X. Browse order and the letter rail stay on the name. Worth more than the request feature on its own.
+- [x] **The wishlist as data**, so a request can be answered specifically. Never rendered as catalog rows.
+- [x] **The arrival notice, on the home screen.** A row in Your mirrors, matched from the local latch.
+- [ ] **Switch the transport to `mailto:`** — `AppRequest.mailURL`, modelled on `BugReport.mailURL`, same `support@impulsemirror.com`. Latch on composer open; handle `openURL` returning false (no mail client) instead of tapping into nothing.
+- [ ] **Delete the desk half:** `requests.ts`, its test, migration `0008`, the `/v1/app-request` route and limiter, `requestsToday`, and `name` from `REDACT_PATHS`.
+- [ ] Sheet copy: drop the "thank you" screen (Mail takes over), move the home-screen promise into the body, add the wishlist branch's `Send anyway`.
+- [x] ~~`privacy.md` gains a fourth stream~~ — **no longer needed.** The app transmits nothing, so there is nothing to disclose: no fourth stream, no narrowed sentence, no App Store privacy-label question at all. Verify only that "Reporting a problem" reads as covering a second sender.
 
 ### Follow-ups, in order
 
 - [ ] **A better home for request alerts.** They currently share the operations webhook with issuance alerts. The daily summary is a log line and can carry the count but never the names, so the real fix is a second webhook or a digest POST that reads the day's rows back out of the table.
 - [ ] **A remote catalog (`GET /v1/catalog`).** The supply half. Nothing calls `canOpenURL`, so adding apps without an App Store release is technically open to us; `/v1/config` is the shape to copy. The caveat to handle: a remotely-added app reports as `.other` in the corpus until `AppCode` and the server CHECK both ship it.
-- [ ] **Fix the share extension's App Store blind spot.** It activates on any web URL, so sharing an App Store page to Attention Mirror offers to track `apps.apple.com` as a *site*. Small, unrelated to the request feature, found while exploring it.
+- [ ] **Fix the share extension's App Store blind spot.** It activates on any web URL, so sharing an App Store page to Impulse Mirror offers to track `apps.apple.com` as a *site*. Small, unrelated to the request feature, found while exploring it.
 
 ## Decided, not deferred
 
