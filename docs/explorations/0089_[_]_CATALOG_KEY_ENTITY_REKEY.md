@@ -214,7 +214,10 @@ into the existing `SetupIncompleteView` repair screen.
 - [x] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3→V4).
 - [x] App and Mac targets build.
 - [ ] Device (Ananta): update over an existing store → history and targets
-      intact; automations either still fire or are re-bound in one tap;
+      intact; automations either still fire or are re-bound in one tap — and
+      the test MUST include at least one automation built on a pre-0089
+      build, since AppIntents delivering the old UUID-typed identifier into
+      the String-typed parameter is the migration's load-bearing assumption;
       new automation binds via picker; firing records a reach and flips
       the ✓ Working chip. **No merge to main before this passes.**
 - [x] Device, best-effort only (not gating): the first-fire creation path —

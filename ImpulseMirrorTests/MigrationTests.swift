@@ -325,6 +325,14 @@ final class MigrationTests: XCTestCase {
             let custom = SchemaV4.Target(displayName: "My Custom App",
                                          urlScheme: "customapp://", sortOrder: 1)
             ctx.insert(custom)
+            // The pre-0059 custom-app form did a bare insert with no scheme
+            // dedupe, so a real store can hold a second row with a catalog
+            // scheme. The stamp must land on the tracked row only — a key on
+            // this tombstone would make the binding silently inert (0076).
+            let duplicate = SchemaV4.Target(displayName: "Old Custom Twitter",
+                                            urlScheme: "twitter://",
+                                            isTracked: false, sortOrder: 2)
+            ctx.insert(duplicate)
 
             // Insert before wiring, every time — see the seeding rule above.
             let catalogReach = SchemaV4.Reach(at: Date(timeIntervalSince1970: 1_710_000_000),
@@ -348,13 +356,16 @@ final class MigrationTests: XCTestCase {
         let ctx = try openLive(at: url)
 
         let targets = try ctx.fetch(FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
-        XCTAssertEqual(targets.count, 2)
-        XCTAssertEqual(targets.first?.catalogKey, "x",
+        XCTAssertEqual(targets.count, 3)
+        XCTAssertEqual(targets[0].catalogKey, "x",
                        "the scheme 'twitter://' backfills the frozen key 'x' — the key " +
                        "is the historical token, whatever the app is displayed as")
-        XCTAssertNil(targets.last?.catalogKey,
+        XCTAssertNil(targets[1].catalogKey,
                      "a grandfathered custom target has no catalog entry and stays " +
                      "keyless (it keeps binding by UUID string)")
+        XCTAssertNil(targets[2].catalogKey,
+                     "one key, one row: the untracked duplicate-scheme tombstone is " +
+                     "not stamped, so a binding on 'x' can never resolve to it")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
         XCTAssertEqual(reaches.count, 2, "every reach survives the stage")

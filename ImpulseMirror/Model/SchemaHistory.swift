@@ -575,9 +575,11 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
         ]
     }
 
-    /// Stamp each catalog-created target with its frozen key (0089), matching
-    /// the stored scheme against the registry — the one field old rows carry
-    /// verbatim. Grandfathered customs match nothing and stay keyless.
+    /// The V4 → V5 stamp, shared with `CatalogKeyBackfill.heal()` — the
+    /// launch-time retry that keeps a swallowed save failure here from being
+    /// permanent (this stage runs once; without the retry, a disk-full during
+    /// migration would leave every catalog row keyless forever, silently
+    /// reverting all new bindings to UUID strings).
     ///
     /// Non-throwing for the same reason as `backfillObservationWindows`: a
     /// throw here reads as "store cannot be opened" and costs the user their
@@ -586,11 +588,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     @Sendable
     private static func backfillCatalogKeys(_ ctx: ModelContext) {
         do {
-            let targets = try ctx.fetch(FetchDescriptor<Target>())
-            for target in targets {
-                target.catalogKey = SchemeRegistry.key(forScheme: target.urlScheme)
-            }
-            try ctx.save()
+            try CatalogKeyBackfill.run(in: ctx)
         } catch {
             // Hopped rather than awaited — same isolation reasoning as above.
             Task { @MainActor in
@@ -656,6 +654,48 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             Task { @MainActor in
                 FailureLog.shared.record(.dataSaveThrew, detail: "0077 window backfill")
             }
+        }
+    }
+}
+
+// MARK: - The catalog-key stamp (0089)
+
+/// Stamps `Target.catalogKey` from the registry by stored scheme — the one
+/// field old rows carry verbatim. Grandfathered customs match nothing and stay
+/// keyless. **At most one row per key, preferring the tracked row**: the
+/// pre-0059 custom-app form did a bare insert with no scheme dedupe, so a real
+/// store can hold two rows with one scheme, and a key stamped onto the
+/// untracked duplicate would make its binding silently inert (the 0076
+/// pre-gate) while the visibly tracked row never received the fires.
+///
+/// Called from two places: the V4 → V5 migration stage (once, per store), and
+/// `heal()` at launch — the idempotent retry that keeps the stage's swallowed
+/// save failure from being permanent. Re-running never changes a correctly
+/// stamped store, so the launch call is a no-op save in the common case.
+enum CatalogKeyBackfill {
+    static func run(in ctx: ModelContext) throws {
+        let targets = try ctx.fetch(
+            FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
+        var winners: [String: Target] = [:]
+        for target in targets {
+            guard let key = SchemeRegistry.key(forScheme: target.urlScheme) else { continue }
+            if let current = winners[key], current.isTracked || !target.isTracked { continue }
+            winners[key] = target
+        }
+        for (key, target) in winners where target.catalogKey != key {
+            target.catalogKey = key
+        }
+        if ctx.hasChanges { try ctx.save() }
+    }
+
+    /// The launch-time retry (see above). Failure stays a `FailureLog` row, not
+    /// a crash: the next launch retries again.
+    @MainActor
+    static func heal() {
+        do {
+            try run(in: AppDatabase.shared.context)
+        } catch {
+            FailureLog.shared.record(.dataSaveThrew, detail: "0089 catalog-key heal")
         }
     }
 }

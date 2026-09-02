@@ -41,15 +41,14 @@ struct TargetAppEntity: AppEntity, Identifiable {
 struct TargetAppQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [String]) async throws -> [TargetAppEntity] {
-        identifiers.compactMap { identifier in
-            // Legacy branch: pre-0089 automations and grandfathered customs bind
-            // UUID strings. Resolve under the *requested* id, so an old binding
-            // stays stable instead of being half-rewritten to a catalog key.
-            if let uuid = UUID(uuidString: identifier) {
-                return TargetStore.shared.target(id: uuid)
-                    .map { TargetAppEntity(id: identifier, displayName: $0.displayName) }
-            }
-            if let target = TargetStore.shared.target(catalogKey: identifier) {
+        // One fetch for the whole batch; the dispatch itself lives in
+        // `TargetStore.target(entityId:among:)` so the picker and the intents
+        // can never disagree about what a binding names. Store rows resolve
+        // under the *requested* id, so a pre-0089 UUID binding stays stable
+        // instead of being half-rewritten to a catalog key.
+        let rows = TargetStore.shared.all()
+        return identifiers.compactMap { identifier in
+            if let target = TargetStore.shared.target(entityId: identifier, among: rows) {
                 return TargetAppEntity(id: identifier, displayName: target.displayName)
             }
             // A known catalog app with no row yet (fresh install, binding made

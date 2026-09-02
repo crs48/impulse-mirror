@@ -140,7 +140,7 @@ final class CatalogIdentityTests: XCTestCase {
     @MainActor
     func testNothingBreaksWhenAnEntryHasNoScheme() {
         let entries = SchemeRegistry.known
-        // Entry.id is the frozen key (0068), so schemeless entries are
+        // Entry.id is the frozen key (0089), so schemeless entries are
         // distinguishable by construction; keys are unique by the freeze test.
         let a = SchemeRegistry.Entry(key: "a", name: "A", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
         let b = SchemeRegistry.Entry(key: "b", name: "B", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)

@@ -83,17 +83,20 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         }
         // 0089 — the entity's id is a wire token (catalog key, or a UUID string from a
         // pre-0089 binding / grandfathered custom target), not the row's UUID. Map it
-        // to the store here; a known catalog key with no row yet is created tracked on
-        // this first fire. Everything below keys on the row UUID, exactly as before.
-        guard let targetId = await MainActor.run(body: {
+        // to the store in ONE hop; a known catalog key with no row yet is created on
+        // this first fire, through `MirrorCreation.track` so it opens its observation
+        // window (0077) like every other creation path. Everything below keys on the
+        // row UUID, exactly as before. A nil here means the binding names nothing in
+        // this install (a foreign UUID after a reinstall, a deleted custom target):
+        // the same repair screen as an unset field, whose steps — find the automation,
+        // re-pick the App — fix both.
+        guard let resolved = await MainActor.run(body: {
             TargetStore.shared.resolveOrCreate(entityId: target.id)
         }) else {
-            // A binding that resolves to nothing — an identifier from a store this
-            // install never had (deleted custom target, foreign UUID). The unset-field
-            // repair screen is the honest surface: the automation needs its App re-picked.
             try await presentIncompleteSetup()
             return .result()
         }
+        let targetId = resolved.id
         // 0076 — a removed mirror does not intercept, and does not count. The
         // automation the user built during setup goes on firing after they
         // remove the app, because deleting it is not something an app can do
@@ -103,18 +106,14 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // hands off to `SilentOpen`, which mints a reach for the paused case on
         // purpose, and a removed app must record nothing at all. Nor can it live
         // in the gate itself, which is deliberately pure over UserDefaults and
-        // synchronous on every seam's actor; reading the store needs this hop.
+        // synchronous on every seam's actor; reading the store needed a hop, so
+        // `isTracked` rides back with the id from the resolve above.
         //
         // Note this is the tombstone paying off: resolution keeps returning the
         // row (it reads `all()`, not `tracked()`), precisely so it is still here
-        // to be found and read as "removed" — a nil target means "the App field
-        // was never set" and an unresolvable binding means "re-pick the App",
-        // which are different screens (above). A target `resolveOrCreate` just
+        // to be found and read as "removed". A target `resolveOrCreate` just
         // created on first fire is tracked by construction and passes.
-        let stillTracked = await MainActor.run {
-            TargetStore.shared.target(id: targetId)?.isTracked ?? false
-        }
-        guard stillTracked else { return .result() }
+        guard resolved.isTracked else { return .result() }
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen

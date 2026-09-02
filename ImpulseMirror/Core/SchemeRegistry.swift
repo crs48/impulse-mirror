@@ -428,7 +428,7 @@ enum SchemeRegistry {
     }
 
     /// The entry's symbol, or its category's if that name is unavailable on
-    /// this OS version (0068). SF Symbol names are strings, so an unavailable
+    /// this OS version (0061). SF Symbol names are strings, so an unavailable
     /// one fails silently at render time — this turns that into a visible,
     /// sensible glyph instead of a hole in the list.
     /// Display resolution for one symbol name, memoized.

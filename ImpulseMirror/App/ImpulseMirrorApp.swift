@@ -117,6 +117,7 @@ struct ImpulseMirrorApp: App {
             root
                 .task {
                     LegacyCleanup.run()                          // 0054 — pre-0054 residue sweep
+                    CatalogKeyBackfill.heal()                    // 0089 — retry a swallowed V4→V5 stamp
                     WebIngest.run()                              // 0033 — captures, fresh rules
                     // On-device crash/hang awareness (0015) — no network, no
                     // third party; shared only if the user opts in when reporting.
