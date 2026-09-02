@@ -53,9 +53,9 @@ screen as search-first and renamed it "Add a mirror".
 > later.
 
 (That comment lived in `TrackedAppsView`; 0061's rebuild of the file removed it.
-The sibling comment in
-[`OnboardingFlow.swift:190`](../../ImpulseMirror/Onboarding/OnboardingFlow.swift:190)
-survives.)
+A sibling lived in `OnboardingFlow`, which 0072 deleted outright when it rebuilt
+onboarding as a carousel plus a five-app shortlist — so onboarding never shows
+the catalog, and the request button does not reach it.)
 
 Later is now. Ananta:
 
