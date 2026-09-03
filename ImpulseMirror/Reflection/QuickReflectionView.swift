@@ -797,6 +797,16 @@ struct QuickReflectionView: View {
         guard !micIsOpen, guided == nil else { return }
         fieldFocused = false
         typing = false
+        // An emptied field is a blank page (device find, 2026-09-03). The
+        // provenance latches outlive the words they described: speak, delete
+        // everything, open Quick Reflect, and `writeGuidedDraft`'s stand-down
+        // guard still saw `usedVoice` (and `usedKeyboard` — deleting counts
+        // as typing), so the chips advanced and wrote nothing. With no words
+        // left to protect there is nothing for the stand-down rule to
+        // defend; provenance restarts with the field, which also keeps the
+        // saved `inputMethod` honest — a purely guided sentence is
+        // `buttons`, not `mixed` with words that no longer exist.
+        if trimmed.isEmpty { usedKeyboard = false; usedVoice = false }
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
             guided = GuidedAnswers(script: reflectionMode == .afterClosing
                                    ? GuidedScript.afterClosing
@@ -1186,8 +1196,15 @@ struct RecordingTrace: View {
     ///
     /// Rising faster than falling, so a word arrives promptly and the gap after
     /// it decays rather than dropping out.
-    private static let attack: CGFloat = 0.35
-    private static let release: CGFloat = 0.12
+    ///
+    /// Retuned 2026-09-03 (Ananta): 0.35/0.12 over-corrected the judder and
+    /// the meter fell behind the voice — the slow release meant a word still
+    /// hung on screen ~0.6s after it ended. At 30Hz these reach 90% of a rise
+    /// in ~three frames and let a word go in ~a third of a second; the
+    /// fractional per-segment lighting below is what keeps that from
+    /// juddering, not the filter alone.
+    private static let attack: CGFloat = 0.55
+    private static let release: CGFloat = 0.22
 
     var body: some View {
         Canvas { ctx, size in draw(ctx, size) }
