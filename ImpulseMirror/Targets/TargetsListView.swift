@@ -248,9 +248,18 @@ struct TargetsListView: View {
             // for the CPU; `CatalogPrewarm` is a one-shot, so a slow launch
             // that cancels this before it fires just tries again next time
             // the home appears.
+            //
+            // Review pass — guarded against the fast-tap collision: without
+            // this, someone opening "Add a mirror" within that first second
+            // has the hidden warm-up land its own layout pass on the main
+            // thread at the same moment as the real screen's, doubling
+            // contention on exactly the screen this exists to keep smooth.
+            // A genuine presentation warms the type on its own regardless, so
+            // skipping here costs nothing.
             .task {
                 try? await Task.sleep(for: .seconds(1))
-                CatalogPrewarm.run(container: ctx.container)
+                guard !showingAdd, !showingSettings else { return }
+                CatalogPrewarm.run()
             }
         }
         // The reflection asked to land on an app's mirror: push it once the reflection

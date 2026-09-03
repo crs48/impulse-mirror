@@ -1,8 +1,5 @@
 import SwiftUI
 import SwiftData
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// Pays the add-a-mirror screen's one-time cost before the user asks for it
 /// (0088), instead of trying to make the screen itself faster.
@@ -23,15 +20,16 @@ import UIKit
 ///
 /// That cost is paid exactly once, by whoever presents the view first. So
 /// rather than shrink it, this pays it quietly while the user is looking at
-/// the home, off-screen, so the real tap lands on the ~60ms instance instead
-/// of the ~500ms one.
+/// the home, off-screen (`OffscreenHost`), so the real tap lands on the
+/// ~60ms instance instead of the ~500ms one.
 ///
-/// The technique mirrors what `AddScreenRenderTests.layoutOnce` already
-/// measures with: a real `UIHostingController`, given a real device-sized
-/// frame, laid out inside a real (but sceneless, so never actually visible)
-/// `UIWindow`. Not `.hidden()` or a zero-size frame — it is not known
-/// whether SwiftUI skips layout work for either, and skipped work is a cost
-/// not yet paid.
+/// **Runs against a disposable in-memory store, not the app's real one**
+/// (review pass, 0088). The type-metadata cost is process-wide and has
+/// nothing to do with which store backs the `@Query` — confirmed by
+/// experiment earlier in the same investigation: a raw fetch against the
+/// live container costs 0.1ms and warms nothing on its own, so the store was
+/// never where the cost lived. Paying an extra real disk read at launch to
+/// warm something store-independent was waste with no upside.
 @MainActor
 enum CatalogPrewarm {
     private static var done = false
@@ -39,24 +37,16 @@ enum CatalogPrewarm {
     /// Idempotent — only the first call in the process does anything — and
     /// safe to call from anywhere. iOS only: `MacAppPicker` is a much
     /// smaller view tree and has not shown this cost.
-    static func run(container: ModelContainer) {
-        #if canImport(UIKit)
+    static func run() {
         guard !done else { return }
         done = true
 
-        let host = UIHostingController(
-            rootView: NavigationStack { TrackedAppsView() }
-                .modelContainer(container))
-        host.view.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
-        // No `windowScene` is ever assigned, which is what keeps this window
-        // from ever reaching the screen — not `isHidden`, which only governs
-        // whether an on-screen window draws.
-        let window = UIWindow(frame: host.view.bounds)
-        window.rootViewController = host
-        window.isHidden = false
-        window.layoutIfNeeded()
-        window.isHidden = true
-        window.rootViewController = nil
-        #endif
+        guard let container = try? ModelContainer(
+            for: Schema(versionedSchema: SchemaV4.self),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        ) else { return }
+
+        OffscreenHost.layoutOnce(
+            NavigationStack { TrackedAppsView() }.modelContainer(container))
     }
 }

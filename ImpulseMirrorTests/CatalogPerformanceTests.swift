@@ -178,19 +178,14 @@ final class AddScreenRenderTests: XCTestCase {
     }
 
     /// Present a view in a real window at iPhone size and time its layout.
+    ///
+    /// Delegates to `OffscreenHost` (review pass, 0088) rather than keeping
+    /// its own copy of the UIKit dance: this file and `CatalogPrewarm` had
+    /// already drifted once (production omitted the `setNeedsLayout()` +
+    /// second `layoutIfNeeded()` pass below) before anyone noticed. One
+    /// implementation now, so the two literally cannot diverge again.
     private func layoutOnce<V: View>(_ view: V) -> TimeInterval {
-        let host = UIHostingController(rootView: view)
-        host.view.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
-        let window = UIWindow(frame: host.view.bounds)
-        window.rootViewController = host
-        window.isHidden = false
-        let start = Date()
-        window.layoutIfNeeded()
-        host.view.setNeedsLayout()
-        host.view.layoutIfNeeded()
-        let took = Date().timeIntervalSince(start)
-        window.isHidden = true; window.rootViewController = nil
-        return took
+        OffscreenHost.layoutOnce(view)
     }
 
     /// Everything the app has already paid for by the time you reach this
@@ -300,7 +295,13 @@ final class AddScreenRenderTests: XCTestCase {
         // runs) — only a true cold start could, and that slot belongs to
         // `cold`. What this catches is the entry point breaking, crashing, or
         // silently building the wrong view.
-        CatalogPrewarm.run(container: container)
+        //
+        // Takes no container of its own since review pass 0088: it warms
+        // against a disposable in-memory store, not this test's `container`
+        // — and `afterPrewarm` below is measured against `container` anyway,
+        // so this also stands as evidence the warm-up is store-independent,
+        // which is the whole premise `CatalogPrewarm`'s doc comment rests on.
+        CatalogPrewarm.run()
         let afterPrewarm = layoutOnce(NavigationStack { TrackedAppsView() }.modelContainer(container))
         print("add screen, after CatalogPrewarm.run: \(String(format: "%.1f", afterPrewarm * 1000))ms")
 

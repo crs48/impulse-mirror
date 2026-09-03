@@ -94,8 +94,20 @@ struct TrackedAppsView: View {
     /// targets are a handful of rows, not the catalog — and it changes exactly
     /// when a row's appearance here would: tracked or not, and which scheme it
     /// claims. `targets` itself is a SwiftData array whose identity churns.
-    private var targetsSignature: [String] {
-        targets.map { "\($0.id.uuidString):\($0.isTracked):\($0.urlScheme)" }
+    ///
+    /// A hash, not a `[String]` (review pass, 0088): SwiftUI reads this every
+    /// body evaluation to feed `onChange`'s equality check, and the original
+    /// per-target string interpolation allocated a `String` per tracked app,
+    /// every render, only to be thrown away as soon as the comparison
+    /// finished. `Hasher` combines the same three fields without allocating.
+    private var targetsSignature: Int {
+        var hasher = Hasher()
+        for t in targets {
+            hasher.combine(t.id)
+            hasher.combine(t.isTracked)
+            hasher.combine(t.urlScheme)
+        }
+        return hasher.finalize()
     }
 
     private func rebuildCatalog() {
