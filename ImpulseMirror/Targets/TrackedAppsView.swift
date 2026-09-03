@@ -29,6 +29,10 @@ import SwiftData
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    #if DEBUG
+    // THROWAWAY (search-slowness investigation) — remove with SearchDiag.swift.
+    @Environment(\.isSearching) private var isSearching
+    #endif
     @Query(sort: \Target.sortOrder) private var targets: [Target]
     @State private var setupTarget: Target?
     @State private var manageTarget: Target?
@@ -130,10 +134,21 @@ struct TrackedAppsView: View {
     private static let indexWidth: CGFloat = 22
 
     var body: some View {
+        #if DEBUG
+        // THROWAWAY (search-slowness investigation) — remove with SearchDiag.swift.
+        // `let _ =` is load-bearing: a bare void-returning call at the top
+        // level of a @ViewBuilder body gets swept into the builder itself.
+        let bodyDiagStart = CFAbsoluteTimeGetCurrent()
+        let _ = SearchDiag.log("body evaluation START")
+        #endif
         // Hoisted above the ZStack so the scroll and the rail share one
         // evaluation. `groups` sorts and buckets all 220 rows; asking for it
         // in both places walked the catalog twice per keystroke.
         let sections = groups
+        #if DEBUG
+        let _ = SearchDiag.log(String(format: "body: `groups` returned, %.1fms into this body evaluation",
+                                      (CFAbsoluteTimeGetCurrent() - bodyDiagStart) * 1000))
+        #endif
         ScrollViewReader { proxy in
             ZStack(alignment: .trailing) {
                 ScrollView {
@@ -198,12 +213,25 @@ struct TrackedAppsView: View {
             }
             .background(Tokens.surface.ignoresSafeArea())
             .searchable(text: $query, prompt: "Search apps")
+            #if DEBUG
+            // THROWAWAY (search-slowness investigation) — remove with SearchDiag.swift.
+            .onChange(of: isSearching) { _, active in
+                SearchDiag.log(active ? "isSearching → true (tapped into search)"
+                                      : "isSearching → false (left search)")
+            }
+            #endif
             // Reset to the top whenever the results change. Without this the
             // scroll offset survives the query: search from halfway down a
             // 220-app list and the matching rows render above the viewport, so
             // a working search looks like it found nothing.
-            .onChange(of: query) { _, _ in
+            .onChange(of: query) { _, newValue in
+                #if DEBUG
+                SearchDiag.log("onChange(of: query) fired, now \"\(newValue)\"")
+                #endif
                 proxy.scrollTo(Anchor.top, anchor: .top)
+                #if DEBUG
+                SearchDiag.log("proxy.scrollTo returned")
+                #endif
             }
             .navigationTitle("Add a Mirror")
             .inlineNavigationTitle()
@@ -341,6 +369,15 @@ struct TrackedAppsView: View {
     /// Alphabetical sections, or one ranked list while searching. The logic
     /// is `AppSearch.sections` so it can be tested without SwiftData.
     private var groups: [(title: String, rows: [Row])] {
+        #if DEBUG
+        // THROWAWAY (search-slowness investigation) — remove with SearchDiag.swift.
+        let diagStart = CFAbsoluteTimeGetCurrent()
+        defer {
+            let ms = (CFAbsoluteTimeGetCurrent() - diagStart) * 1000
+            SearchDiag.log(String(format: "groups computed in %.1fms (showsIndex=%@, catalogRows.isEmpty=%@)",
+                                  ms, String(showsIndex), String(catalogRows.isEmpty)))
+        }
+        #endif
         // The very first body evaluation runs before `onChange(initial:)`, so
         // the caches are still empty there. Build directly rather than render
         // an empty catalog for a frame — which reads as "No apps match" on a
