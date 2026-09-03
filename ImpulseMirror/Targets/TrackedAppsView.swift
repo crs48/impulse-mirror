@@ -238,6 +238,12 @@ struct TrackedAppsView: View {
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
                                  onUntrack: setupShowsUntrack ? {
+                                     // 0088 review — this is an exit from the
+                                     // cover exactly like Close below, and
+                                     // must be wired the same way: untracking
+                                     // from the home's add sheet is "done"
+                                     // too, not just closing without acting.
+                                     pendingDismiss = dismissesAfterSetup
                                      untrackFromSetup(target)
                                      setupTarget = nil
                                  } : nil)
@@ -258,17 +264,36 @@ struct TrackedAppsView: View {
             // A working mirror gets the short manage sheet instead: one fact,
             // one act, no instructions. Medium detent — it is a glance, and
             // the catalog staying visible behind it says "nothing left to do".
-            .sheet(item: $manageTarget) { target in
+            //
+            // 0088 review — this whole sheet had no `pendingDismiss` wiring at
+            // all: re-picking an app that's already tracked and already
+            // verified routes here (`open()`), not to the setup cover, so the
+            // Close-button fix above never covered it. `onDismiss` is native
+            // `.sheet` API here (unlike the cover, this isn't a
+            // `fullScreenCover`/`compatFullScreenCover`), so no PlatformCompat
+            // change is needed — only the same pendingDismiss pattern.
+            .sheet(item: $manageTarget) {
+                if pendingDismiss {
+                    pendingDismiss = false
+                    dismiss()
+                }
+            } content: { target in
                 NavigationStack {
                     MirrorManageView(target: target,
                                      onUntrack: {
+                                         pendingDismiss = dismissesAfterSetup
                                          untrackFromSetup(target)
                                          manageTarget = nil
                                      })
                         .navigationTitle(target.displayName)
                         .inlineNavigationTitle()
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Close") { manageTarget = nil } }
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") {
+                                    pendingDismiss = dismissesAfterSetup
+                                    manageTarget = nil
+                                }
+                            }
                         }
                 }
                 .compatDetents([.medium])
