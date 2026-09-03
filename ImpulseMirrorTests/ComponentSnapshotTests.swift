@@ -421,6 +421,17 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The same disc at the compose row's 44pt. The stop glyph is sized by a
+    /// rule (0.90 of glyphSize), not a pin, so the small size gets its own
+    /// golden: at 18pt the rule lands on 16.2, and only pixels can say
+    /// whether that still reads smaller than the mic it replaces.
+    func testSmallMicRecording() throws {
+        try snapshot("tap-mic-small-recording", width: 140) {
+            TapToSpeakMic(diameter: 44, glyphSize: 18, isRecording: true)
+                .padding(30)
+        }
+    }
+
     /// The meter, at the level the goldens pin. Its shape is the whole point —
     /// a pyramid that keeps a circle at each end however loud it gets — so a
     /// golden that loses the taper or the round ends is a real regression.
