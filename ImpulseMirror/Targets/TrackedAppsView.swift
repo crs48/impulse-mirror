@@ -70,6 +70,39 @@ struct TrackedAppsView: View {
 
     @State private var query = ""
 
+    /// 0088 — the catalog, built once instead of on every body evaluation.
+    ///
+    /// `rows` used to be a computed property, so each pass rebuilt all ~145
+    /// rows: a `normalize` call and a `Row` allocation per catalog entry, plus
+    /// the dictionary of tracked targets. SwiftUI evaluates `body` on every
+    /// keystroke, so that whole walk ran per typed character, and
+    /// `AppSearch.sections` then sorted and bucketed the result on top of it.
+    /// Measured at 3.68x a shape-matched catalog-free screen where it had been
+    /// ~2.3x when the guard was written (`AddScreenRenderTests`).
+    ///
+    /// None of it depends on the query — only on `targets` — so it is rebuilt
+    /// when the tracked set changes and read the rest of the time. Searching
+    /// now costs one ranking pass over an array that already exists.
+    @State private var catalogRows: [Row] = []
+
+    /// The A-Z sectioning of `catalogRows`, cached for the same reason: while
+    /// browsing (the common case, and every scroll) the grouping is invariant,
+    /// so re-sorting 145 rows per body bought nothing.
+    @State private var browseSections: [(title: String, rows: [Row])] = []
+
+    /// What a rebuild keys on. Cheap to compute per body — the user's tracked
+    /// targets are a handful of rows, not the catalog — and it changes exactly
+    /// when a row's appearance here would: tracked or not, and which scheme it
+    /// claims. `targets` itself is a SwiftData array whose identity churns.
+    private var targetsSignature: [String] {
+        targets.map { "\($0.id.uuidString):\($0.isTracked):\($0.urlScheme)" }
+    }
+
+    private func rebuildCatalog() {
+        catalogRows = buildRows()
+        browseSections = AppSearch.sections(catalogRows, name: \.name, query: "")
+    }
+
     /// Anchor for the scroll reset below.
     private enum Anchor { static let top = "top" }
 
@@ -165,6 +198,20 @@ struct TrackedAppsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            // 0088 — the only thing that rebuilds the catalog. `initial: true`
+            // seeds it, so there is no separate seeding path to keep in step.
+            //
+            // This does mean the genuine first pass builds the rows twice: the
+            // `groups` fallback builds them to avoid an empty frame, and this
+            // fires immediately after. One extra build per screen open is a
+            // few milliseconds and buys a much simpler invalidation story.
+            // Note it also makes `AddScreenRenderTests`'s steady-state ratio
+            // read WORSE than before this optimisation (4.05 vs 3.68): that
+            // harness builds a fresh view for every sample, so every sample is
+            // a first pass and none of them can ever see the cache. The cache
+            // is for a live screen being typed into, which that test does not
+            // model.
+            .onChange(of: targetsSignature, initial: true) { _, _ in rebuildCatalog() }
             // A full-screen cover, not a sheet (0078 device feedback,
             // 2026-08-24): the accordion is a screen the user flips open and
             // returns to while building the automation, and doing that inside
@@ -257,7 +304,17 @@ struct TrackedAppsView: View {
     /// Alphabetical sections, or one ranked list while searching. The logic
     /// is `AppSearch.sections` so it can be tested without SwiftData.
     private var groups: [(title: String, rows: [Row])] {
-        AppSearch.sections(rows, name: \.name, query: query)
+        // The very first body evaluation runs before `onChange(initial:)`, so
+        // the caches are still empty there. Build directly rather than render
+        // an empty catalog for a frame — which reads as "No apps match" on a
+        // screen that has 145 of them.
+        guard !catalogRows.isEmpty else {
+            return AppSearch.sections(buildRows(), name: \.name, query: query)
+        }
+        // Browsing reuses the cached grouping; searching ranks the cached rows.
+        // Either way nothing walks `SchemeRegistry.known` here any more.
+        return showsIndex ? browseSections
+                          : AppSearch.sections(catalogRows, name: \.name, query: query)
     }
 
     private func rank(_ rows: [Row], for query: String) -> [Row] {
@@ -321,7 +378,7 @@ struct TrackedAppsView: View {
         static let grandfatheredFallback = "app"
     }
 
-    private var rows: [Row] {
+    private func buildRows() -> [Row] {
         var byScheme: [String: Target] = [:]
         for t in targets where !t.urlScheme.isEmpty { byScheme[t.urlScheme] = t }
 
