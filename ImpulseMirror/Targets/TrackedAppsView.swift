@@ -317,10 +317,13 @@ struct TrackedAppsView: View {
     /// call, later) and the existing status chip; only the container changed.
     private func appRow(_ row: Row) -> some View {
         HStack(spacing: Tokens.Space.m) {
-            // Resolved here, not in `rows`: this runs for the rows actually
-            // drawn, where building the Row list runs for all 220.
-            Image(systemName: SchemeRegistry.displaySymbol(row.symbol,
-                                                           fallback: row.fallbackSymbol))
+            // EXPERIMENT (search-slowness verification) — every row draws
+            // the same fixed symbol, skipping SchemeRegistry.displaySymbol's
+            // per-row lookup entirely. Temporary: if search still lags on
+            // device with this in place, icons are not the cause and this
+            // reverts. If it does help, `displaySymbol`'s cache itself is
+            // the next thing to look at, not this line.
+            Image(systemName: "app")
                 .font(.title3)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
