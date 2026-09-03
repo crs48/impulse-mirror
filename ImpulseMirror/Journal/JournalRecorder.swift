@@ -52,12 +52,11 @@ final class JournalRecorder {
 
     /// Do we already hold the mic permission, answered *synchronously* (0068).
     ///
-    /// Hold-to-speak has to know this before the finger lands. Asking through
-    /// `requestPermission()` raises the system alert, and the alert steals the
-    /// touch: the finger comes up behind it, `onEnded` never fires, and a press
-    /// that only dismissed a dialog is indistinguishable from a cancelled hold.
-    /// So an ungranted press falls back to the tap path, which survives the
-    /// round trip, and only a granted one arms a hold.
+    /// `requestPermission()` is an async round trip through a framework whose
+    /// first touch is itself slow, and it raises the system alert when the
+    /// answer is no. This property answers the granted case — every recording
+    /// after the first — for free, so `start()` only pays for the alert when
+    /// the alert is genuinely needed.
     nonisolated var permissionGranted: Bool {
         #if os(iOS)
         AVAudioApplication.shared.recordPermission == .granted
@@ -135,16 +134,16 @@ final class JournalRecorder {
     /// this one and broke the first press instead — see `prepareForUse()`.
     ///
     /// So the cost is moved rather than avoided. The caller flips its own state
-    /// and paints the hold instantly; this hops to a background executor for
-    /// the session and the recorder, then comes back to install them. The press
-    /// is immediate and audio begins a beat later — a beat during which nobody
-    /// has started talking yet, because people do not speak on the same
+    /// and paints the recording instantly; this hops to a background executor
+    /// for the session and the recorder, then comes back to install them. The
+    /// tap is immediate and audio begins a beat later — a beat during which
+    /// nobody has started talking yet, because people do not speak on the same
     /// millisecond their thumb lands.
     func start() async -> String? {
-        // Asked here, not by the caller. Gating the press on a permission read
-        // meant a press before that read finished got no haptic and no hold at
-        // all — the feature's own feedback waiting on a question nobody needed
-        // answered yet. Granted is the overwhelmingly common case and returns
+        // Asked here, not by the caller. Gating the tap on a permission read
+        // meant a tap before that read finished got no haptic and no recording
+        // at all — the feature's own feedback waiting on a question nobody
+        // needed answered yet. Granted is the overwhelmingly common case and returns
         // immediately; the first run pays for its alert here, where the cost
         // belongs.
         // Only ASK when we do not already have it. `requestRecordPermission()`

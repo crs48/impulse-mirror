@@ -405,34 +405,29 @@ final class ComponentSnapshotTests: XCTestCase {
 
     // MARK: - The intercept mic and its meter (0068)
 
-    /// The disc in each of its three states. It reads no level of its own —
+    /// The disc at rest and recording. It reads no level of its own —
     /// the meter beside it carries all of that — so these need nothing pinned.
     func testHeroMicAtRest() throws {
-        try snapshot("hold-mic-rest", width: 200) {
-            HoldToSpeakMic().padding(30)
+        try snapshot("tap-mic-rest", width: 200) {
+            TapToSpeakMic().padding(30)
         }
     }
 
-    func testHeroMicHolding() throws {
-        try snapshot("hold-mic-holding", width: 200) {
-            HoldToSpeakMic(phase: .holding).padding(30)
-        }
-    }
-
-    /// Hands free lives on the same disc: a stop button, rather than the
+    /// Recording lives on the same disc: a stop button, rather than the
     /// waveform and pair of discs this used to swap the screen out for.
-    func testHeroMicHandsFree() throws {
-        try snapshot("hold-mic-hands-free", width: 200) {
-            HoldToSpeakMic(phase: .handsFree).padding(30)
+    func testHeroMicRecording() throws {
+        try snapshot("tap-mic-recording", width: 200) {
+            TapToSpeakMic(isRecording: true).padding(30)
         }
     }
 
-    /// The accessory mic is the same component at 44pt, with the compose bar's
-    /// own send glyph rather than the default.
-    func testSmallMicHolding() throws {
-        try snapshot("hold-mic-small-holding", width: 140) {
-            HoldToSpeakMic(diameter: 44, glyphSize: 18, phase: .holding,
-                           heldGlyph: "arrow.up")
+    /// The same disc at the compose row's 44pt. The stop glyph is sized by a
+    /// rule (0.90 of glyphSize), not a pin, so the small size gets its own
+    /// golden: at 18pt the rule lands on 16.2, and only pixels can say
+    /// whether that still reads smaller than the mic it replaces.
+    func testSmallMicRecording() throws {
+        try snapshot("tap-mic-small-recording", width: 140) {
+            TapToSpeakMic(diameter: 44, glyphSize: 18, isRecording: true)
                 .padding(30)
         }
     }

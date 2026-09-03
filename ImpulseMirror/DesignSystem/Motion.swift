@@ -51,23 +51,24 @@ enum Motion {
 /// shows something ongoing. Users read them identically in every Apple app,
 /// which makes correct use free nativeness and incorrect use worse than none.
 ///
-/// 0069 audited this app for every verb and found **no honest site**. The app
-/// uses none of them, on purpose:
+/// 0069 audited this app for every verb and sanctioned exactly **one site**:
 ///
-/// - **`.bounce`** wants a glyph that persists through the moment it confirms.
-///   The obvious candidate was the intercept's hero mic at record-start, and it
-///   was shipped for exactly one review cycle before the review caught that it
-///   cannot work: `heroMic` renders only while `isMain`, and `isMain` is false
-///   the instant `isRecording` is true, so the effect fired on a view being
-///   removed in the same update. The screen's shape is what rules it out, not
-///   taste. Bouncing the small mic instead would decorate the arrival of a
-///   transcript the user can already read.
 /// - **`.replace`** needs one `Image` whose symbol name changes at runtime.
-///   There is no such glyph in the app. The paused banner's `zzz` and `play`
-///   are two separate always-present symbols, not a swap; the unviewed-review
-///   dot appears and disappears rather than becoming another symbol; and
-///   `TrackedSitesView`'s `doc.text`/`globe` is fixed when a site is added and
-///   never editable afterwards.
+///   The mic disc is that glyph — `TapToSpeakMic` swaps `mic` for `stop` as a
+///   recording opens, a genuine state toggle on a persisting image — and it is
+///   the app's one use. Nothing else qualifies: the paused banner's `zzz` and
+///   `play` are two separate always-present symbols, not a swap; the
+///   unviewed-review dot appears and disappears rather than becoming another
+///   symbol; and `TrackedSitesView`'s `doc.text`/`globe` is fixed when a site
+///   is added and never editable afterwards.
+/// - **`.bounce`** wants a glyph that persists through the moment it confirms.
+///   The obvious candidate was the mic at record-start, and it was shipped for
+///   exactly one review cycle before the review caught that it could not work
+///   on that era's screen: the hero mic then unmounted the instant a recording
+///   began, so the effect fired on a view being removed in the same update.
+///   The mic persists through recording now, but the bounce stays out — the
+///   replace transition and the disc's 1.04 scale already answer record-start,
+///   and a third effect on the same state change is decoration.
 /// - **`.pulse` and `.variableColor`** would both be decoration here: nothing
 ///   in this app is continuously live except the recording waveform, which is
 ///   already driven by the real mic level.
