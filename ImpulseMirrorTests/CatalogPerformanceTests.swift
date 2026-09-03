@@ -282,6 +282,35 @@ final class AddScreenRenderTests: XCTestCase {
         XCTAssertLessThan(resolved, 60,
                           "opening the add screen resolved \(resolved) of \(catalog) symbols; "
                           + "is per-catalog work back on the load path?")
+
+        // The mechanism `CatalogPrewarm` (0088) exists to exploit: a fresh
+        // presentation of the same view type, once one has already run, is
+        // dramatically cheaper — Swift/SwiftUI has already paid the one-time
+        // cost of realizing its type metadata. `cold` above already spent
+        // that cost, which is what this asserts against: if a THIRD
+        // presentation were still expensive, the type would not actually be
+        // staying warm, and prewarming at launch would buy nothing.
+        //
+        // Through the production entry point, not a raw duplicate
+        // construction — `CatalogPrewarm.run` is a fire-and-forget, idempotent
+        // function with no reset hook, so this is the only place in the suite
+        // that can call it and see it do real work rather than hit its own
+        // `done` guard immediately. It cannot isolate "CatalogPrewarm alone
+        // caused the drop" (`cold` already paid the tax by the time this
+        // runs) — only a true cold start could, and that slot belongs to
+        // `cold`. What this catches is the entry point breaking, crashing, or
+        // silently building the wrong view.
+        CatalogPrewarm.run(container: container)
+        let afterPrewarm = layoutOnce(NavigationStack { TrackedAppsView() }.modelContainer(container))
+        print("add screen, after CatalogPrewarm.run: \(String(format: "%.1f", afterPrewarm * 1000))ms")
+
+        XCTAssertGreaterThan(cold, afterPrewarm * 2,
+                            "a fresh presentation (\(String(format: "%.1f", afterPrewarm * 1000))ms) "
+                            + "is no longer much cheaper than the first "
+                            + "(\(String(format: "%.1f", cold * 1000))ms); the one-time cost "
+                            + "CatalogPrewarm exists to absorb may be gone (nothing to fix, delete "
+                            + "CatalogPrewarm), or CatalogPrewarm is not warming the real view type "
+                            + "any more (something to fix)")
     }
 
     /// The timing half, kept honest by measuring **relatively**.

@@ -241,6 +241,17 @@ struct TargetsListView: View {
                 // arm), behind the gate: a locked device runs none of it.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
             }
+            // 0088 — a second, independent `.task`, not appended to the one
+            // above: that one already awaits the weekly review network wake,
+            // which can run for seconds, and this must not queue behind it.
+            // Delayed so it does not compete with the home's own first frame
+            // for the CPU; `CatalogPrewarm` is a one-shot, so a slow launch
+            // that cancels this before it fires just tries again next time
+            // the home appears.
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                CatalogPrewarm.run(container: ctx.container)
+            }
         }
         // The reflection asked to land on an app's mirror: push it once the reflection
         // cover has dismissed and the home stack is back in view.
