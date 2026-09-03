@@ -27,6 +27,11 @@ struct TargetsListView: View {
     @State private var showingAdd = false
     @State private var showingSettings = false
     @State private var path = NavigationPath()
+    // 0088 review — inserts `KeyboardPrewarm` into the real view hierarchy
+    // once, from the same idle window as `CatalogPrewarm`. A plain Bool, not
+    // reused across launches: this is about the keyboard subsystem's
+    // process-wide one-time cost, so once per process is the whole job.
+    @State private var shouldWarmKeyboard = false
     // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
     // 0060 — the reflection cover is presented at the app root, so its
@@ -102,6 +107,18 @@ struct TargetsListView: View {
                 }
             }
             .background(Tokens.surface.ignoresSafeArea())
+            #if canImport(UIKit)
+            // 0088 review — must live in the real window hierarchy, not a
+            // detached one, to actually warm the OS's keyboard subsystem.
+            // Zero size, hidden, non-interactive: nothing about this is
+            // visible or touchable, so its presence changes nothing on
+            // screen while it does its job.
+            .background {
+                if shouldWarmKeyboard {
+                    KeyboardPrewarm().frame(width: 0, height: 0)
+                }
+            }
+            #endif
             .navigationTitle("")
             .inlineNavigationTitle()
             // One bar. The export moved to Settings → Privacy, which is where
@@ -255,11 +272,16 @@ struct TargetsListView: View {
             // thread at the same moment as the real screen's, doubling
             // contention on exactly the screen this exists to keep smooth.
             // A genuine presentation warms the type on its own regardless, so
-            // skipping here costs nothing.
+            // skipping here costs nothing. Same reasoning covers
+            // `shouldWarmKeyboard`: a search field genuinely in use should
+            // not have its focus contested by a hidden one warming up.
             .task {
                 try? await Task.sleep(for: .seconds(1))
                 guard !showingAdd, !showingSettings else { return }
                 CatalogPrewarm.run()
+                #if canImport(UIKit)
+                shouldWarmKeyboard = true
+                #endif
             }
         }
         // The reflection asked to land on an app's mirror: push it once the reflection
