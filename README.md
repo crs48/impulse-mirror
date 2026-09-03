@@ -11,7 +11,7 @@ Mirror appears first and asks one question:
 
 > **What impulse brought you to Instagram right now?**
 
-You answer in your own words — type, or hold to speak (transcribed on-device,
+You answer in your own words — type, or tap to speak (transcribed on-device,
 audio deleted after) — or you skip. Then you carry on. It is **deliberately
 non-blocking**: no countdown timers, no lockouts, nothing that delays you from
 doing what you want. The only intervention is the question.

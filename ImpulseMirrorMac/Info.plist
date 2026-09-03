@@ -40,7 +40,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Impulse Mirror records optional audio diary entries — only on your device.</string>
+	<string>Impulse Mirror records your spoken reflections. The audio is transcribed on-device and deleted after transcription.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.</string>
 	<key>ProBetaCodeHash</key>
