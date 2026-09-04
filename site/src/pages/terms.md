@@ -21,14 +21,14 @@ create.
 
 Impulse Mirror is free. Tracking, reflecting, your mirrors, and your journal
 run entirely on your device, and there is nothing to buy in the app. If a paid
-feature is ever offered, these terms will describe it — what it costs, how
-billing works, and how to cancel — before you can buy it.
+feature is ever offered, these terms will describe it before you can buy it:
+what it costs, how billing works, and how to cancel.
 
 ## Your data is yours
 
-Everything you write and reflect on stays on your device — we never receive
-it. You can export all of your reflections as a file at any time from Settings.
-Because your data lives on your device, a device backup is the only copy — we
+Everything you write and reflect on stays on your device. We never receive it.
+You can export all of your reflections as a file at any time from Settings.
+Because your data lives on your device, a device backup is the only copy. We
 cannot recover anything for you if you delete the app. The
 [Privacy Policy](/privacy) is the authoritative account.
 
