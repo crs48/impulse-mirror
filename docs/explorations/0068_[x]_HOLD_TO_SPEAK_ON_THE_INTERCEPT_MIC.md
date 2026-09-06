@@ -1,5 +1,17 @@
 # Hold To Speak On The Intercept Mic
 
+> **PARTIALLY REVERTED (2026-09-02).** The hold grammar — record on touch
+> down, classify tap vs hold at release against the 0.5s threshold — was
+> removed after device testing: the threshold misread real thumbs in both
+> directions, and the custom `DragGesture` could be cancelled without
+> `onEnded` (the first-run permission alert does exactly that), wedging the
+> screen mid-hold. The mic is a plain tap-toggle button again
+> (`TapToSpeakMic`, whose header carries the condensed rationale). The rest
+> of this document's decisions survive it: the stop-on-the-same-disc
+> hands-free flow, no cancel gesture, record-before-classify's successor
+> (state before the slow `start()`), the warming dots, the three-beat
+> haptics, and the segment meter.
+
 ## Problem Statement
 
 The intercept's hero mic is a **tap** control today. Tap it and the screen

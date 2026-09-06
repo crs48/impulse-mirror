@@ -1,49 +1,47 @@
 ---
-import Mark from "./Mark.astro";
 import AppleLogo from "./AppleLogo.astro";
 import PhoneFrame from "./PhoneFrame.astro";
 import ReflectScreen from "./screens/ReflectScreen.astro";
-import SavedScreen from "./screens/SavedScreen.astro";
 import { appStoreUrl, showComingSoon } from "../consts";
 ---
 
-<section id="top" class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-center gap-10 px-5 pb-10 pt-12 sm:gap-14 sm:px-8 sm:pt-20">
+<section id="top" class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-center gap-10 overflow-hidden px-5 pb-10 pt-12 sm:gap-14 sm:px-8 sm:pb-0 sm:pt-20">
   <div class="min-w-[min(340px,100%)] max-w-[520px] flex-[1_1_420px]">
-    <div class="pill-soft px-[15px] py-[7px] text-[13px]">
-      <Mark width={9} strokeWidth={1.6} />
-      A mirror for your attention
-    </div>
-    <h1 class="mt-[22px] text-[clamp(42px,4.6vw,62px)] font-bold leading-[1.06]" style="letter-spacing:-2.2px;text-wrap:balance">See why you open your apps.</h1>
+    <h1 class="text-[clamp(42px,4.6vw,62px)] font-bold leading-[1.06]" style="letter-spacing:-2.2px;text-wrap:balance">Find your unconscious loops.</h1>
     <p class="mt-6 text-[18px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">
-      Before you open Instagram, X, or YouTube, Impulse Mirror asks why. It never
-      blocks you and never judges. It just helps you notice, then shows your
-      patterns back to you.
+      Your apps unlock connection, creativity, serendipity, and livelihood. But
+      they're also built to addict you and siphon your attention.
+    </p>
+    <p class="mt-4 text-[18px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">
+      Impulse Mirror helps you stay in charge.
     </p>
     <div class="mt-[34px] flex flex-wrap items-center gap-3">
-      <a href={appStoreUrl} class="pill-dark h-[52px] px-[30px] text-[16px]">
-        <AppleLogo width={16} />Download on the App Store
-      </a>
+      {/* Pre-launch the pill states the truth instead of linking nowhere: a
+          dark "Download" button pointing at "#" promises something the small
+          print then retracts. Flipping showComingSoon in consts.ts turns it
+          back into the real link. */}
+      {showComingSoon ? (
+        <div class="pill-dark h-[52px] px-[26px] text-[16px]" style="cursor:default">
+          <AppleLogo width={16} />Coming soon
+        </div>
+      ) : (
+        <a href={appStoreUrl} class="pill-dark h-[52px] px-[26px] text-[16px]">
+          <AppleLogo width={16} />Download on the App Store
+        </a>
+      )}
       <a href="#features" class="pill-soft h-[52px] px-[26px] text-[16px]">
         Take a look <span class="text-[15px]">↓</span>
       </a>
     </div>
-    {showComingSoon && (
-      <p class="mt-[22px] text-[13.5px]" style="color:var(--text-faint)">Coming soon to the App Store · on-device, no account.</p>
-    )}
   </div>
 
-  <div class="mx-auto flex flex-wrap items-start justify-center gap-9 px-2 py-3">
-    <figure class="flex flex-col items-center gap-4">
-      <PhoneFrame width={250}>
-        <ReflectScreen />
-      </PhoneFrame>
-      <figcaption class="text-[12.5px] italic" style="color:var(--text-faint)">Ask why, in the moment</figcaption>
-    </figure>
-    <figure class="flex flex-col items-center gap-4">
-      <PhoneFrame width={250}>
-        <SavedScreen />
-      </PhoneFrame>
-      <figcaption class="text-[12.5px] italic" style="color:var(--text-faint)">Then carry on. Never a gate</figcaption>
-    </figure>
+  {/* The phone bleeds off the section's bottom edge: a whole device floating in
+      cream reads as an unmoored object, and cropping it lets it be large without
+      the 605-vs-366 height fight with the text column. Hard cut, no fade. The
+      crop is set to land below the mic so the controls survive. */}
+  <div class="mx-auto px-2 pt-3 sm:-mb-[84px] sm:translate-y-[56px]">
+    <PhoneFrame width={340}>
+      <ReflectScreen />
+    </PhoneFrame>
   </div>
 </section>

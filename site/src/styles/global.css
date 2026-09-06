@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 /* Warm-cream redesign (Claude Design "Impulse Mirror Site" mockups): a single
-   committed light look — cream page, white cards, #ece5d8 chip accents, and
+   committed light look: cream page, white cards, #ece5d8 chip accents, and
    near-black ink. SF system type; Inter stays as a self-hosted fallback so the
    site still has no third-party CDN calls. */
 @theme {
   --color-ink: #1d1d1f;        /* Apple near-black */
   --color-cream: #fbfaf7;      /* page background */
   --color-chip: #ece5d8;       /* warm accent surface */
+  --color-band: #f4f1ea;       /* a half step off the page, for section bands */
   --color-chip-deep: #e3dac9;  /* chip hover */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
                "Inter Variable", system-ui, sans-serif;
