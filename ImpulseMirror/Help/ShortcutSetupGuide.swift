@@ -574,7 +574,7 @@ private struct ConnectDiagram: View {
     ///
     /// The mirror as the round mic disc (Ananta, 2026-08-24, third pass —
     /// after a generic phone and then a rimmed pane both missed): "your
-    /// mirror asks why" is a voice-first ask, and the hold-to-speak disc
+    /// mirror asks why" is a voice-first ask, and the tap-to-speak disc
     /// with its mic is the exact control the user meets when the mirror
     /// first fires. Mockup 38a's halo, no outline, and the sheen still
     /// crosses on the wave's arrival.

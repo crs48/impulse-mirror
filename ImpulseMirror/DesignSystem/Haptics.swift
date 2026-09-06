@@ -4,8 +4,8 @@ import UIKit
 
 /// Taptic feedback, in one place (0068).
 ///
-/// Hold-to-speak spreads three beats across the second or so it takes to open a
-/// microphone — the press landing, the microphone going live, the release —
+/// Tap-to-speak spreads three beats across the second or so it takes to open a
+/// microphone — the tap landing, the microphone going live, the stop —
 /// during which the user is looking at the mic and not at the screen. The
 /// haptics carry state the eyes are not collecting. Rather than scatter
 /// `#if os(iOS)` through the view, every call goes through here and the Mac
@@ -15,7 +15,7 @@ import UIKit
 /// taptic engine on the instance it is called on, so a fresh generator per beat
 /// would throw that warm-up away and land the tick late enough to feel like a
 /// different event. That matters most for the middle beat, which fires a full
-/// second after the press that prepared it.
+/// second after the tap that prepared it.
 @MainActor
 enum Haptics {
 
@@ -28,8 +28,8 @@ enum Haptics {
     private static let notifier = UINotificationFeedbackGenerator()
     #endif
 
-    /// Call as a press begins: everything the gesture can fire is warmed here,
-    /// while there is still time for the engine to spin up.
+    /// Call while the screen is appearing: every beat the flow can fire is
+    /// warmed here, while there is still time for the engine to spin up.
     static func prepare() {
         #if os(iOS)
         rigid.prepare()

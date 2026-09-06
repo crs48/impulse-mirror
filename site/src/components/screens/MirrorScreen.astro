@@ -1,0 +1,87 @@
+---
+// A single app's mirror, cropped to the two blocks this section argues about:
+// the fortnight of daily reaches, and the reflections underneath.
+// Authored at 402×874 for PhoneFrame, but NOT at the app's point sizes: the
+// frame renders at 280px, a 0.697 scale, so anything set at a real iOS size
+// lands under 10px on screen. Type here runs larger than the app's on purpose.
+//
+// This is a marketing mockup, not a screenshot. It takes MirrorView's structure
+// and vocabulary but simplifies: the app draws this series as BarMark and keeps
+// its only LineMark for the 24h chart. Bars were tried here and read as mud at
+// this scale; the line is the deliberate divergence. Section titles are shortened too, since
+// the screen names the app once at the top ("<App> Mirror", MirrorView's own
+// title format) and the app name in every heading under it is noise here.
+//
+// Omitted deliberately, since they sit above and below this crop: today's
+// StatHeadline and DotPlot, the 24h line, and "What you noticed after".
+//
+// Nothing on this screen is a card. The chart sits on the ground and the
+// reflections are plain rows on hairlines, so the ink is what carries it.
+//
+// Two things are kept faithfully because they carry meaning:
+//
+// The trend sentence is the headline above the card rather than a caption
+// inside it, following the app's StatHeadline idiom of leading with the claim.
+// Worded "reached for" rather than MirrorStats' own "tried to open", to match
+// the verb the rest of the site uses.
+//
+// 1. The compared weeks are drawn in different ink (chartPrimary #1D1D1F
+//    against chartMuted ink600 at 30%), so the caption's claim is visible in
+//    the line rather than being an assertion the eye cannot check. The legend
+//    exists so that shading is legible to someone who has never seen the app.
+// 2. The two weeks really do total 119 each: 16+20+13+18+17+19+16 and
+//    17+14+21+15+19+18+15.
+// Reflections are curly-quoted, as MirrorView quotes them: they are the one
+// thing on the screen the user wrote, so they are set apart as speech.
+import Mark from "../Mark.astro";
+const ink55 = "rgba(60,60,67,0.55)";
+const days = [16, 20, 13, 18, 17, 19, 16, 17, 14, 21, 15, 19, 18, 15];
+const yMax = 22;
+// Plot geometry in the screen's authored 402pt space, inside the 24pt gutters.
+const W = 354, H = 178;
+const pt = (n, i) => [(i / (days.length - 1)) * W, H - (n / yMax) * H];
+const path = (from, to) => days.slice(from, to)
+  .map((n, k) => pt(n, from + k))
+  .map(([x, y], k) => `${k === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+const title = "font-size:18px;font-weight:590;letter-spacing:-0.2px;color:#1d1d1f";
+const reasons = [
+  { text: "Vibe coding, just fired off a request for a big feature so waiting for it to complete." },
+  { text: "Listening to a video in the background, want something to do with my thumbs." },
+  { text: "Bored. Killing time at the dentist's office." },
+];
+---
+
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:76px 24px 12px;box-sizing:border-box">
+  <div style="display:flex;align-items:center;gap:6px">
+    <Mark width={11} color={ink55} />
+    <span style={`font-size:13px;font-weight:590;letter-spacing:0.01em;color:${ink55}`}>Reddit Mirror</span>
+  </div>
+
+  <div style="font-size:21px;line-height:1.35;font-weight:590;letter-spacing:-0.3px;color:rgba(29,29,31,0.82);margin-top:26px;text-wrap:pretty">
+    You reached for Reddit <span style="font-weight:700;color:#1d1d1f">119 times</span> this week, the same as the week before.
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;margin-top:36px;font-size:16px;font-weight:590;color:rgba(60,60,67,0.62)">
+    <span style="display:flex;align-items:center;gap:5px">
+      <span style="width:18px;height:2.25px;border-radius:2px;background:rgba(60,60,67,0.40)"></span>Last week
+    </span>
+    <span style="display:flex;align-items:center;gap:5px">
+      <span style="width:18px;height:3.25px;border-radius:2px;background:#1d1d1f"></span>This week
+    </span>
+  </div>
+  <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;overflow:visible;margin-top:18px">
+    <path d={path(0, 8)} fill="none" stroke="rgba(60,60,67,0.40)" stroke-width="2.25"
+          stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d={path(7, 14)} fill="none" stroke="#1d1d1f" stroke-width="3.25"
+          stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+
+  <div style={`${title};margin-top:28px;margin-bottom:10px`}>Why you reach</div>
+  <div>
+    {reasons.map((r, i) => (
+      <div style={`padding:13px 0;${i > 0 ? "border-top:0.5px solid rgba(60,60,67,0.12)" : ""}`}>
+        <div style="font-size:17px;line-height:1.45;color:#1d1d1f;text-wrap:pretty">“{r.text}”</div>
+      </div>
+    ))}
+  </div>
+  <div style={`font-size:17px;font-weight:590;color:${ink55};margin-top:14px`}>See all reflections ›</div>
+</div>
