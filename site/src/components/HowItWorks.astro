@@ -1,14 +1,13 @@
 ---
 const steps = [
-  { n: 1, title: "Pause", body: "You go to open an app. A Shortcuts automation quietly launches Impulse Mirror first. No banner, no delay." },
-  { n: 2, title: "Reflect", body: "It asks a single question: why are you reaching for this? Say it in your own words, or skip. Then carry on. You're never blocked." },
-  { n: 3, title: "Mirror", body: "Every reach is counted on your device and reflected back as trends, so you can see your real patterns over time." },
+  { n: 1, title: "Reach", body: "You tap one of your apps. The Shortcuts automation opens Impulse Mirror first." },
+  { n: 2, title: "Reflect", body: "Impulse Mirror prompts you to reflect on what impulse brought you there. Speak it, type it, or skip." },
+  { n: 3, title: "Carry on", body: "The app opens. Nothing is blocked, and your answer is saved to its mirror." },
 ];
 ---
 
 <section id="how" class="mx-auto max-w-[1120px] px-5 pt-20 sm:px-8 sm:pt-28" style="scroll-margin-top:80px">
   <h2 class="text-[clamp(29px,3.4vw,38px)] font-bold" style="letter-spacing:-1px">How it works</h2>
-  <p class="mt-3 text-[17px]" style="color:var(--text-mute)">Three steps. The whole loop takes a few seconds and gets out of your way.</p>
   <div class="mt-11 grid gap-[18px]" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
     {steps.map((s) => (
       <div class="card px-7 py-[26px]">

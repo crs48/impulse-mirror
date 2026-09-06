@@ -14,8 +14,8 @@ interface Props {
 }
 
 const {
-  title = "Impulse Mirror — see why you open your apps",
-  description = "A mirror for your attention. Before you open an app, Impulse Mirror asks why — it never blocks, never judges, and keeps everything on your device.",
+  title = "Impulse Mirror · find your unconscious loops",
+  description = "Your apps unlock connection, creativity, and livelihood. They're also built to addict you and siphon your attention. Impulse Mirror helps you stay in charge.",
   chrome = "full",
 } = Astro.props;
 
@@ -47,13 +47,20 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#fbfaf7" />
-    <link rel="icon" href={href("favicon.svg")} />
+    {/* The app icon itself (Assets.xcassets/AppIcon.appiconset), cropped tighter
+        than the iOS icon so the sphere still reads at 16px in a tab. The
+        apple-touch-icon keeps the icon's own margin, because iOS masks it to a
+        rounded rect and adds no padding of its own. Regenerate with
+        scripts/gen-favicons.py if the app icon changes. */}
+    <link rel="icon" type="image/png" sizes="32x32" href={href("favicon-32.png")} />
+    <link rel="icon" type="image/png" sizes="192x192" href={href("favicon-192.png")} />
+    <link rel="apple-touch-icon" href={href("apple-touch-icon.png")} />
 
-    {/* Cookieless, privacy-first analytics — no cookies, no profile, IP never stored. */}
+    {/* Cookieless, privacy-first analytics: no cookies, no profile, IP never stored. */}
     {enableAnalytics && (
       <script defer data-domain={plausibleDomain} src="https://plausible.io/js/script.js"></script>
     )}
-    {/* Sentry: client error reporting only — no Session Replay, no PII, no cookies.
+    {/* Sentry: client error reporting only. No Session Replay, no PII, no cookies.
         Dynamic import + env guard means Sentry is not bundled or loaded unless a
         DSN is configured for a production build. */}
     <script>
