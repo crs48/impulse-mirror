@@ -102,9 +102,10 @@ final class TelemetryTests: XCTestCase {
     /// survive normalisation into a code.
     ///
     /// "Apple News" has now been every kind of example this test can hold:
-    /// shipped with a scheme, off the catalog when that scheme died
-    /// (2026-08-05, collapsing to `.other`), and back as a universal link
-    /// (2026-08-17, 0088) with its code restored.
+    /// shipped with a scheme, off the catalog when the 2026-08-05 audit
+    /// reported that scheme dead, back as a universal link (2026-08-17,
+    /// 0088), and back on its scheme once the death proved to be the check
+    /// page's false negative (2026-09-06).
     func testAppCodeNormalizesTheRegistrysDisplayNames() {
         XCTAssertEqual(AppCode(displayName: "Apple Music"), .applemusic)
         XCTAssertEqual(AppCode(displayName: "Disney+"), .disney)

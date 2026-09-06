@@ -6,10 +6,13 @@ Impulse Mirror silently does nothing. `openURL` reports the failure and
 `FailureCode.targetOpenFailed` records it, but that only surfaces drift *after*
 a user has hit it. This is how you find it first.
 
-The August 2026 audit is what the tool is for. Of the 33 schemes shipping at the
-time, **three were already dead** — Apple News, Temu and Shein — and nobody had
-touched them; the apps had. That is what a catalog with no re-checking looks
-like after a year.
+The August 2026 audit is what the tool is for. Of the 33 schemes shipping at
+the time, it reported **three dead** — Apple News, Temu and Shein — and nobody
+had touched them; the apps had. That is what a catalog with no re-checking
+looks like after a year. One correction since (2026-09-06): `applenews://` was
+alive all along — a false FAILED from this very page (the 2500ms timer fires
+on a slow open; see the marking caveats below) — so a reported death deserves
+one manual re-tap before anyone acts on it.
 
 WHAT IT READS
 
@@ -65,10 +68,7 @@ REGISTRY = Path(__file__).resolve().parent.parent / "ImpulseMirror/Core/SchemeRe
 
 ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
-    # `formerSchemes:` is optional (0088): a rekeyed app carries its dead
-    # addresses after the category, and the entry that changed address is
-    # the one this page most needs to keep showing.
-    r'symbol: "[^"]*", category: \.(\w+)(?:, formerSchemes: \[[^\]]*\])?\)'
+    r'symbol: "[^"]*", category: \.(\w+)\)'
 )
 # Wishlist lines look like:  //   Temu                       tried: temu://
 WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
@@ -91,9 +91,9 @@ def read_catalog(source: str):
     if len(verified) != expected:
         sys.exit(f"parsed {len(verified)} of {expected} Entry lines from "
                  f"SchemeRegistry.swift — the Entry format has drifted from "
-                 f"ENTRY_RE (a one-row loss is silent to any looser check: "
-                 f"0088's formerSchemes argument dropped exactly one entry, "
-                 f"Apple News, the single row that most needed re-checking)")
+                 f"ENTRY_RE. Exact, not a threshold: a one-row loss is silent "
+                 f"to any looser check, and it has happened (0088 review: an "
+                 f"extra Entry argument silently dropped a single row).")
     if not wanted:
         sys.exit("parsed no wishlist entries — the comment format has probably "
                  "changed and WANTED_RE with it (if the wishlist is genuinely "

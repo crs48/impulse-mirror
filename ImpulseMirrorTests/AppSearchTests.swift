@@ -272,42 +272,6 @@ final class SchemeVerificationTests: XCTestCase {
                           "\(entry.name): '\(entry.scheme)' would be corrupted by normalize()")
             XCTAssertEqual(entry.scheme, SchemeRegistry.normalize(entry.scheme),
                            "\(entry.name): normalize() must be a no-op on catalog entries")
-            // Former addresses too: both matchers compare them against stored
-            // schemes that went through normalize, so a bare-host former
-            // address ("applenews") would silently never adopt — the same
-            // trap as above, one field over (0088 review).
-            for old in entry.formerSchemes {
-                XCTAssertEqual(old, SchemeRegistry.normalize(old),
-                               "\(entry.name): former address '\(old)' is not fully qualified")
-            }
-        }
-    }
-
-    /// The rekey resolution used at every launch (0088): a stored dead
-    /// address resolves to the entry's live one, everything else passes
-    /// through untouched.
-    @MainActor
-    func testLiveAddressResolvesFormerSchemesAndNothingElse() throws {
-        let rekeyed = try XCTUnwrap(SchemeRegistry.known.first { !$0.formerSchemes.isEmpty })
-        for old in rekeyed.formerSchemes {
-            XCTAssertEqual(SchemeRegistry.liveAddress(for: old), rekeyed.scheme)
-        }
-        XCTAssertEqual(SchemeRegistry.liveAddress(for: rekeyed.scheme), rekeyed.scheme)
-        XCTAssertEqual(SchemeRegistry.liveAddress(for: "myreddit://"), "myreddit://",
-                       "a grandfathered custom address must pass through untouched")
-    }
-
-    /// A former address identifies its app for adoption (0088), which only
-    /// works while no *live* entry uses it — and a former address is a dead
-    /// one by definition, so it may never reappear as anyone's current scheme.
-    @MainActor
-    func testFormerSchemesNeverCollideWithLiveOnes() {
-        let live = Set(SchemeRegistry.known.map(\.scheme))
-        for entry in SchemeRegistry.known {
-            for old in entry.formerSchemes {
-                XCTAssertFalse(live.contains(old),
-                               "\(entry.name)'s former address \(old) is another entry's live scheme")
-            }
         }
     }
 

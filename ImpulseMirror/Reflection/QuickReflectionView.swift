@@ -944,8 +944,7 @@ struct QuickReflectionView: View {
     private func openTarget() {
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
-        let address = SchemeRegistry.liveAddress(for: target.urlScheme)
-        guard target.canDeepLink, let url = URL(string: address) else {
+        guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
             // No scheme (or the Mac): nothing to launch, and nothing failed —
             // we never attempted it, so this is not a `targetOpenFailed`. The
             // reach stands on its own (0054: whether it opened is not tracked).
@@ -958,10 +957,9 @@ struct QuickReflectionView: View {
                 // written to the local ledger only, never transmitted.
                 // Universal links get their own code (0088): their refusal can
                 // mean "user disabled links for this domain", which is not
-                // drift and must not pollute the drift rate. Classified from
-                // the resolved address that actually launched, through the
-                // same predicate the launcher used.
-                let code: FailureCode = SchemeRegistry.isUniversalLink(address)
+                // drift and must not pollute the drift rate. Classified
+                // through the same predicate the launcher branches on.
+                let code: FailureCode = SchemeRegistry.isUniversalLink(target.urlScheme)
                     ? .universalLinkOpenFailed : .targetOpenFailed
                 FailureLog.shared.record(code,
                                          app: AppCode(displayName: target.displayName))

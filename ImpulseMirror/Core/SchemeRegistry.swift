@@ -111,29 +111,16 @@ enum SchemeRegistry {
         /// device, or empty if it never has been.
         ///
         /// Schemes are undocumented and drift with app updates, so "we checked"
-        /// is worthless without "when". The August 2026 audit found three of
-        /// the thirty-three originally shipped schemes had already died —
-        /// Apple News, Temu and Shein — which is what a catalog with no
-        /// verification dates looks like after a year.
+        /// is worthless without "when". The August 2026 audit reported three
+        /// of the thirty-three originally shipped schemes dead — Apple News,
+        /// Temu and Shein — which is what a catalog with no verification
+        /// dates looks like after a year. One correction since (2026-09-06):
+        /// `applenews://` turned out to be alive — the check page can mark a
+        /// row FAILED on a slow tap — so treat that audit's other two deaths
+        /// as worth a re-tap too before anyone re-guesses their schemes.
         let verifiedOn: String
         let symbol: String
         let category: Category
-        /// Addresses this app used to ship under, kept so a rekey does not
-        /// orphan anyone's data. `Target.urlScheme` is the join key between a
-        /// user's rows and the catalog; when an entry's address changes (Apple
-        /// News died as `applenews://` and returned as a universal link), a
-        /// target created under the old address would otherwise stop matching
-        /// — the picker would show two rows, tracking would mint a second
-        /// UUID, and the Shortcuts automation pinned to the first one (0065:
-        /// UUIDs are forever) would point at an orphan. `MirrorCreation.track`
-        /// and the picker both consult this list; `track` also heals the
-        /// stored address forward, since the old one is dead by definition —
-        /// and a future CloudKit dedupe pass must canonicalize through this
-        /// list too, since a healed device and an unhealed one hold different
-        /// keys for the same app until both have tapped (see CLAUDE.md's
-        /// sync-readiness rules).
-        var formerSchemes: [String] = []
-
         /// Whether `scheme` is a universal link rather than a custom scheme —
         /// the field name is 0061's, kept because renaming it would touch
         /// every entry to say nothing new.
@@ -150,27 +137,6 @@ enum SchemeRegistry {
         return lower.hasPrefix("https://") || lower.hasPrefix("http://")
     }
 
-    /// The live address for a stored one: the address itself for current
-    /// entries, the healed replacement when `stored` is an address the catalog
-    /// has since rekeyed (0088). This is what makes a rekey safe for a user
-    /// who never re-taps the row: `TargetLauncher` resolves through here on
-    /// every launch, so a Target still storing Apple News's dead
-    /// `applenews://` opens the live universal link anyway.
-    static func liveAddress(for stored: String) -> String {
-        rekeyedAddresses[stored] ?? stored
-    }
-
-    /// Former address → live address, both normalized. Built once: the catalog
-    /// cannot change while the process runs.
-    private static let rekeyedAddresses: [String: String] = {
-        var map: [String: String] = [:]
-        for entry in known {
-            for old in entry.formerSchemes {
-                map[normalize(old)] = normalize(entry.scheme)
-            }
-        }
-        return map
-    }()
 
     /// Well-known launch addresses for common apps (0001, expanded 0061,
     /// universal links in 0088). Neither kind is guaranteed to keep working —
@@ -276,7 +242,7 @@ enum SchemeRegistry {
         Entry(name: "Sky News", scheme: "skynews://", verifiedOn: "2026-08-05", symbol: "cloud.sun", category: .news),
         Entry(name: "SmartNews", scheme: "smartnews://", verifiedOn: "2026-08-05", symbol: "rectangle.3.group", category: .news),
         Entry(name: "News Break", scheme: "newsbreak://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.up.forward", category: .news),
-        Entry(name: "Apple News", scheme: "https://news.apple.com/", verifiedOn: "2026-08-17", symbol: "apple.logo", category: .news, formerSchemes: ["applenews://"]),
+        Entry(name: "Apple News", scheme: "applenews://", verifiedOn: "2026-09-06", symbol: "apple.logo", category: .news),
         Entry(name: "AP News", scheme: "https://apnews.com/", verifiedOn: "2026-08-17", symbol: "a.circle", category: .news),
         Entry(name: "Reuters", scheme: "https://www.reuters.com/", verifiedOn: "2026-08-17", symbol: "globe", category: .news),
         Entry(name: "Washington Post", scheme: "https://www.washingtonpost.com/", verifiedOn: "2026-08-17", symbol: "building.columns", category: .news),

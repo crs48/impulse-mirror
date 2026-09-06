@@ -814,6 +814,17 @@ so they are unconfirmed rather than dead; `kakaokompassauth://` was never
 tried; and Minecraft's `openServersTab` could not be tested at all (app not
 owned). Both wishlist lines carry this.
 
+**Postscript (2026-09-06):** `applenews://` is alive — re-verified by hand on
+device. The August audit's FAILED was a false negative from the check page's
+timing quirks (the same class of flaw this doc's review found). Apple News
+therefore ships as a scheme entry again, and the `formerSchemes` rekey
+machinery built to bridge its address change was reverted wholesale — no
+shipped app has ever changed address, so the mechanism guarded a case that
+does not exist yet. If a real rekey ever happens, the design (and its review:
+resolve at launch, heal on the retrack path, claim only when adopted) is
+recorded in this doc's history. Temu and Shein's reported deaths, from the
+same audit, deserve a re-tap before anyone re-guesses their schemes.
+
 ## Validation Checklist
 
 - [x] `testNoAppIsBothShippedAndOnTheWishlist` passes — no promoted app is

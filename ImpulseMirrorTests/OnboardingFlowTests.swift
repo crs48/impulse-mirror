@@ -57,65 +57,6 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1)
     }
 
-    /// An app that changed address (0088: Apple News died as `applenews://`
-    /// and returned as a universal link) must adopt the user's existing row —
-    /// same UUID, address healed forward — never mint a second Target beside
-    /// it. `formerSchemes` is the bridge; a Shortcuts automation pins the
-    /// original UUID forever (0065).
-    func testTrackingARekeyedAppAdoptsTheOldRowAndHealsItsAddress() throws {
-        let ctx = try makeContext()
-        let appleNews = try entry("Apple News")
-        let old = try XCTUnwrap(appleNews.formerSchemes.first)
-        let veteran = Target(displayName: "Apple News", urlScheme: old)
-        veteran.isTracked = false
-        ctx.insert(veteran)
-        try ctx.save()
-        let id = veteran.id
-
-        let adopted = MirrorCreation.track(appleNews, in: ctx)
-
-        XCTAssertEqual(adopted.id, id, "a rekey must not orphan the pinned UUID")
-        XCTAssertEqual(adopted.urlScheme, appleNews.scheme,
-                       "the dead address should be healed to the live one")
-        XCTAssertTrue(adopted.isTracked)
-        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Target>()), 1,
-                       "a second Apple News was created beside the user's own")
-    }
-
-    /// The tap path a rekeyed row actually takes (0088 review): the catalog
-    /// list claims it, so the tap goes through `retrack`, never `track` — the
-    /// heal has to live there too.
-    func testRetrackingARekeyedRowHealsItsAddress() throws {
-        let ctx = try makeContext()
-        let appleNews = try entry("Apple News")
-        let veteran = Target(displayName: "Apple News",
-                             urlScheme: try XCTUnwrap(appleNews.formerSchemes.first))
-        veteran.isTracked = false
-        ctx.insert(veteran)
-        try ctx.save()
-        let id = veteran.id
-
-        MirrorCreation.retrack(veteran, in: ctx)
-
-        XCTAssertEqual(veteran.id, id)
-        XCTAssertEqual(veteran.urlScheme, appleNews.scheme,
-                       "retrack must heal a rekeyed address; it is the only tap path such a row takes")
-        XCTAssertTrue(veteran.isTracked)
-    }
-
-    /// And a grandfathered custom row keeps its own address through `retrack`
-    /// — healing keys on the catalog's former addresses, never on names.
-    func testRetrackingACustomRowLeavesItsAddressAlone() throws {
-        let ctx = try makeContext()
-        let custom = Target(displayName: "Apple News", urlScheme: "mynews://")
-        ctx.insert(custom)
-        try ctx.save()
-
-        MirrorCreation.retrack(custom, in: ctx)
-
-        XCTAssertEqual(custom.urlScheme, "mynews://")
-    }
-
     /// A pre-0059 custom app may carry a catalog app's *name* while having its
     /// own scheme — the catalog list grandfathers it by scheme, so it gets its
     /// own row. Tapping that row must revive that target, not mint a fresh one
