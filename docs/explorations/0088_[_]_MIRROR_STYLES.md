@@ -608,12 +608,16 @@ The three cards:
 | Style | Card |
 |---|---|
 | **Standard** | "The reflection screen opens before Instagram does. You can write something, or skip straight through." |
-| **Minimal** | "Instagram opens straight away. A notification shows up a moment later, and you can answer it there or leave it." <br> Second line, before the tap: "You'll need to allow notifications." |
-| **Silent** | "Nothing comes up when you open Instagram. Your mirror still counts it." |
+| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Answer it there, tap it to open the reflection screen, or leave it." <br> Second line, before the tap: "You'll need to allow notifications." |
+| **Silent** | "No reflections. Your mirror just counts every time you open Instagram." |
 
-Silent's second sentence is `PausePhrase.stillCountedNote`'s ending word for
-word, which is deliberate: the promise is the same promise, so it is the same
-sentence.
+Three things these carry on purpose. **"Push notification", not
+"notification"** (Ananta, 2026-09-07): a notification could be anything the
+app sends, and this one is the thing that arrives on your phone as you open
+the app. **"Reflect" / "reflections"** runs through all three, which is the
+same word the pause copy uses, so the two controls describe one thing between
+them. And **Silent leads with what is gone**: "No reflections" is the answer
+to the question someone actually has about that option.
 
 The notification:
 
@@ -637,7 +641,7 @@ The rest:
 - Settings panel footer: **"Pausing stops every mirror from asking, whatever
   its style. They all keep counting."**
 - Connect guide, step 7's verdict: **"we showed you the reflection screen"** /
-  **"we sent you a notification"** / **"we counted it"**.
+  **"we sent you a push notification"** / **"we counted it"**.
 
 Changed strings (the owner's copy ask):
 
@@ -695,17 +699,17 @@ enum MirrorStyle: String, CaseIterable {
 
     /// Says what happens, in the order it happens. Not what the mirror
     /// "asks": that is the product's word for itself, and the user's words
-    /// are that a screen comes up, a notification shows up, or nothing does.
+    /// are that a screen comes up, a push notification arrives, or nothing
+    /// does. "Push notification" in full (Ananta, 2026-09-07) because a bare
+    /// "notification" could be anything the app sends.
     func blurb(app: String) -> String {
         switch self {
         case .screen:
             return "The reflection screen opens before \(app) does. You can write something, or skip straight through."
         case .notification:
-            return "\(app) opens straight away. A notification shows up a moment later, and you can answer it there or leave it."
+            return "A push notification prompts you to reflect every time you open \(app). Answer it there, tap it to open the reflection screen, or leave it."
         case .count:
-            // The second sentence is `PausePhrase.stillCountedNote`'s ending,
-            // word for word: same promise, same words.
-            return "Nothing comes up when you open \(app). Your mirror still counts it."
+            return "No reflections. Your mirror just counts every time you open \(app)."
         }
     }
 
