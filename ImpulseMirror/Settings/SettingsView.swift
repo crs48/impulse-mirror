@@ -34,7 +34,7 @@ struct SettingsView: View {
                     // 0090 — every mirror and how it asks, in one list.
                     NavigationLink {
                         MirrorStylesView()
-                    } label: { Label("Mirror styles", systemImage: "slider.horizontal.3") }
+                    } label: { Label("Mirror styles", systemImage: "dial.medium") }
 
                     // 0035 — pause interceptions globally; same presets as the
                     // home toolbar.
