@@ -579,7 +579,7 @@ settled at merge time against 0089's `SchemaV5`.
 |---|---|
 | Onboarding | A new `.pickStyle` step between `.pickApp` and `.setup`, three cards, `.screen` preselected |
 | Add a mirror (`AppSetupView`) | A "Mirror style" row above the connect steps, opening the same picker |
-| Mirror screen (`MirrorView`) | The same row near the end, above "Remove Mirror"; **minus** `pausedNote` |
+| Mirror screen (`MirrorView`) | A "This mirror" section closing the report, with the style row in it, and the two acts after it: Write a Reflection, then Remove Mirror; **minus** `pausedNote` |
 | Settings → Mirrors | A new "Mirror styles" panel: one row per tracked mirror, value = its style, tap to change |
 | Connect guide step 7 | Its verdict copy adapts: "we counted it" / "we sent you a question" / "we asked you why" |
 
@@ -980,6 +980,11 @@ Folded in during implementation, from the first run on Ananta's phone
 - **The permission sentence moved onto its own line.** As the fourth clause of
   a paragraph, the one sentence that is about to cost the user a system prompt
   was the easiest one to skim past.
+- **The mirror screen's tail was in the wrong order.** The style row sat
+  between the two acts, which left "Write a Reflection" directly under "When
+  you reach for Reddit" on a mirror with no words yet — and a capsule under a
+  section label reads as that section's button. The settings row ends the
+  report now and both acts follow it.
 - **The chips were left-aligned under a centred drawing**, which read as
   lopsided; they are centred as a group, still sized to their labels.
 - **The drawing and the description cross-fade** when the pick changes. The

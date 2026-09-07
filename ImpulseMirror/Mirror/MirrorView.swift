@@ -623,27 +623,12 @@ struct MirrorView: View {
                     .padding(.top, 12)
                 }
 
-                // Unconditional (0067, Ananta): an empty mirror is exactly where
-                // writing matters most, so this is the one thing that never
-                // depends on there already being words. The design system's ink
-                // capsule rather than a system-tinted button, carrying the
-                // compose glyph the toolbar gave up — two icons up there read as
-                // a single control.
-                //
-                // Same session the toolbar button opened: Surface.manual, which
-                // is journaling and never counted as a reach (the manual rule
-                // in MirrorStats.reaches, 0054).
-                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {
-                    ReflectionRouter.shared.begin(targetId: target.id,
-                                                  surface: Surface.manual.rawValue)
-                }
-                .padding(.top, recentWords.isEmpty && recentCloseWords.isEmpty
-                         ? Tokens.Space.xl : Tokens.Space.m)
-
-                // 0088 — how this mirror asks. A report's settings go where
-                // its other acts already are: past everything the mirror has
-                // to say, and above the way out. No caption above the charts
-                // saying the same thing: this row is the explanation.
+                // 0088 — how this mirror asks. The settings row ENDS the
+                // report and the two acts follow it, which is the order the
+                // screen reads in (Ananta, 2026-09-07). The other way round,
+                // "Write a Reflection" landed directly under "When you reach
+                // for Reddit" on a mirror with no words yet, and a capsule
+                // under a section label reads as that section's button.
                 SectionLabel("This mirror", tone: .strong)
                     .padding(.top, Tokens.Space.xl)
                 Card { MirrorStyleRow(target: target) }
@@ -657,6 +642,25 @@ struct MirrorView: View {
                         .padding(.top, Tokens.Space.s)
                 }
 
+                // The two acts, together and last. Unconditional (0067,
+                // Ananta): an empty mirror is exactly where writing matters
+                // most, so this is the one thing that never depends on there
+                // already being words. The design system's ink capsule rather
+                // than a system-tinted button, carrying the compose glyph the
+                // toolbar gave up — two icons up there read as a single
+                // control.
+                //
+                // Same session the toolbar button opened: Surface.manual,
+                // which is journaling and never counted as a reach (the
+                // manual rule in MirrorStats.reaches, 0054).
+                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {
+                    ReflectionRouter.shared.begin(targetId: target.id,
+                                                  surface: Surface.manual.rawValue)
+                }
+                // A fixed gap now, not one that depended on whether words were
+                // above: what is above is always the style card.
+                .padding(.top, Tokens.Space.xl)
+
                 // 0076 — the way out, at the end of the report rather than in
                 // the toolbar: removing a mirror should cost a scroll past
                 // everything the mirror has to say. Below the primary, never
@@ -664,7 +668,7 @@ struct MirrorView: View {
                 // primary, so the capsule lands on identical pixels) is about
                 // action screens; this is a report with one capsule in it.
                 DestructiveAction("Remove Mirror") { confirmingRemoval = true }
-                    .padding(.top, Tokens.Space.xl)
+                    .padding(.top, Tokens.Space.m)
                     .accessibilityHint("Stops asking before \(target.displayName) opens")
             }
             .padding(.horizontal, Tokens.gutter)
