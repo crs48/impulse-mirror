@@ -140,8 +140,16 @@ final class AddScreenRenderTests: XCTestCase {
     #if canImport(UIKit)
 
     /// The add screen's structure with none of its catalog: ScrollViewReader /
-    /// ZStack / ScrollView / LazyVStack, sections with `.id()` headers, a
-    /// symbol and a label per row.
+    /// ZStack / `List` / plain-row headers, a label per row.
+    ///
+    /// `List`, not `ScrollView`/`LazyVStack` (0088 review, the List
+    /// migration) — this has to keep matching the real screen's actual
+    /// container or the "ratio against a shape-matched control" comparison
+    /// below stops meaning anything, comparing two different construction
+    /// costs rather than the same one with and without a catalog. No
+    /// `Section` here either, matching the real screen's own reason for
+    /// skipping it: `List` pins `Section` headers, and this app's headers
+    /// are meant to scroll, not pin.
     ///
     /// The phantom `Tag` is load-bearing. It makes each instantiation a
     /// *distinct SwiftUI view type*, so laying one out to warm the process
@@ -152,22 +160,24 @@ final class AddScreenRenderTests: XCTestCase {
         var body: some View {
             ScrollViewReader { _ in
                 ZStack(alignment: .trailing) {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(0..<rows, id: \.self) { i in
-                                Section {
-                                    HStack {
-                                        Image(systemName: "app").frame(width: 44, height: 44)
-                                        Text("Row \(i)")
-                                        Spacer()
-                                    }
-                                    .frame(minHeight: 56)
-                                } header: {
-                                    Text("Row \(i)").id(i)
-                                }
+                    List {
+                        ForEach(0..<rows, id: \.self) { i in
+                            Text("Row \(i)")
+                                .id(i)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                            HStack {
+                                Image(systemName: "app").frame(width: 44, height: 44)
+                                Text("Row \(i)")
+                                Spacer()
                             }
+                            .frame(minHeight: 56)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
                         }
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
         }
@@ -326,6 +336,15 @@ final class AddScreenRenderTests: XCTestCase {
         // milliseconds it is made of moved and the ratio did not. The ceiling
         // is roughly double the observed value: loose enough that drift never
         // trips it, tight enough that a second walk of the catalog does.
+        //
+        // Re-baselined at 2.94 (0088, the List migration): `ReplicaScreen`
+        // moved from `ScrollView`/`LazyVStack` to `List` alongside the real
+        // screen, so this is still comparing like construction costs against
+        // like — a `List`'s own setup (diffable data source, collection view
+        // layout) costs more up front than a bare `LazyVStack`'s (25.2ms vs
+        // 12ms for the control alone in one run), which is exactly what the
+        // ratio is supposed to divide back out. The ceiling did not need to
+        // move.
         XCTAssertLessThan(ratio, 6.0,
                           "the add screen now costs \(String(format: "%.1f", ratio))x a "
                           + "catalog-free screen of the same shape and row count "
@@ -334,9 +353,11 @@ final class AddScreenRenderTests: XCTestCase {
 
     // MARK: Instrumentation — printed, not asserted
 
-    /// Is the `LazyVStack` virtualizing? The add screen's exact structure with
-    /// synthetic rows, laid out at three sizes. If first layout scales with the
-    /// row count, the list is building rows nobody can see.
+    /// Is `List` virtualizing? (0088 — was the same question about
+    /// `LazyVStack` before the List migration.) The add screen's exact
+    /// structure with synthetic rows, laid out at three sizes. If first
+    /// layout scales with the row count, the list is building rows nobody
+    /// can see.
     func testLayoutCostScalesOrDoesNotWithRowCount() {
         for name in ["circle", "square", "gear"] { _ = UIImage(systemName: name) }
 
