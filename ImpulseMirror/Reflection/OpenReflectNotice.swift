@@ -52,7 +52,7 @@ enum OpenReflectNotice {
             title: "Reflect",
             options: [],                       // background — never foregrounds
             textInputButtonTitle: "Save",
-            textInputPlaceholder: QuickReflectionCopy.placeholder)
+            textInputPlaceholder: QuickReflectionCopy.replyPlaceholder)
         return UNNotificationCategory(identifier: categoryId,
                                       actions: [reply],
                                       intentIdentifiers: [])

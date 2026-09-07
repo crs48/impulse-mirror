@@ -25,7 +25,17 @@ enum QuickReflectionCopy {
         "You just left \(app). What did you notice?"
     }
 
-    /// The field's placeholder, and the notification reply field's, which
-    /// should feel like the same invitation because it is the same one.
-    static let placeholder = "say it however it comes out"
+    /// The field's placeholder on the reflection screen, where a mic sits
+    /// beside the keyboard and both are ways of answering.
+    ///
+    /// Was "say it however it comes out" until 2026-09-07 (Ananta: "I
+    /// strongly dislike that phrase"). It performed permission, which is the
+    /// voice this app keeps out of everything else it says, and a placeholder
+    /// has one job: say what the empty box takes.
+    static let placeholder = "Type or speak"
+
+    /// The notification reply field's placeholder. Not the same string,
+    /// because there is no mic in a notification and an instruction that
+    /// offers one is a small lie.
+    static let replyPlaceholder = "Type your answer"
 }

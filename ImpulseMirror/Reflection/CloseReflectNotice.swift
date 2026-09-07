@@ -43,7 +43,7 @@ enum CloseReflectNotice {
             title: "Reflect",
             options: [],                       // background — never foregrounds
             textInputButtonTitle: "Save",
-            textInputPlaceholder: "say it however it comes out")
+            textInputPlaceholder: QuickReflectionCopy.replyPlaceholder)
         return [UNNotificationCategory(identifier: categoryId,
                                        actions: [reply],
                                        intentIdentifiers: [])]
