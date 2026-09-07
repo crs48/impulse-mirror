@@ -1,24 +1,42 @@
 # Reflection Flows: How Each Mirror Asks
 
-> **Status:** Exploration, first draft. Spec plus mockups, written before any
+> **Status:** Exploration, second draft. Spec plus mockups, written before any
 > code. The ask, in the owner's words: a user picks, **per app**, whether a
-> mirror interrupts with the reflection screen (**standard**), whispers
-> through a notification (**minimal**), or says nothing at all
-> (**tracking only**). The pause button stays, and **overrides whatever a
-> mirror is set to while it is armed**. The choice is offered when a mirror is
-> made (onboarding and the add-a-mirror flow), edited per mirror afterwards,
-> and surveyable for every mirror at once from Settings. And the pause copy
-> should everywhere say that what pauses is **reflections**, not the app and
-> not the counting.
+> mirror interrupts with the reflection screen (**standard**), asks in a push
+> notification (**minimal**), or says nothing at all (**tracking only**). The
+> pause button stays, and **overrides whatever a mirror is set to while it is
+> armed**. The choice is offered when a mirror is made (onboarding and the
+> add-a-mirror flow), edited per mirror afterwards, and surveyable for every
+> mirror at once from Settings. And the pause copy should everywhere say that
+> what pauses is **reflections**, not the app and not the counting.
+>
+> **All three flows are about the OPEN.** The push notification exists today
+> only on the close, as 0087's experiment; this brings that delivery over to
+> the open side. Tapping the notification opens **our normal takeover** for
+> an open, not 0087's after-closing face.
+>
+> **Owner rulings folded into this draft (2026-09-07), superseding the first:**
+>
+> 1. The middle flow's card must say it uses **notifications**. The first
+>    draft's "Quiet question" was read as something other than the push
+>    option, by the owner, on first read.
+> 2. Global pause copy is **"Pause all reflections"**, not "Pause reflections".
+> 3. `MirrorView.pausedNote` ("N of these slid by while reflections were
+>    paused") is **deleted**. It does not matter to the user. That removes the
+>    only reader of `Reach.intercepted`, and with it the first draft's whole
+>    proposal to replace that field.
+> 4. **Selecting the notification flow fires the permission prompt on the
+>    tap**, and the card says so before they tap it. A decline means the
+>    selection does not take, in onboarding and everywhere else.
+> 5. **Permission revoked later falls back to silent** — the mirror behaves as
+>    counting-only until permission returns. The stored flow is not rewritten.
 >
 > This is the feature [0087](0087_%5B_%5D_REFLECT_AFTER_CLOSING.md) named and
-> deferred: *"D3. Per-app reflection policy (real feature) — `TargetPause`
-> grows into Before / After / Both / Paused-until … deserves its own
+> deferred: *"D3. Per-app reflection policy (real feature) … deserves its own
 > exploration; the policy-should-sync vs pause-should-not tension (0065) lives
-> there."* This is that exploration, with one substitution: the axis the owner
-> asked for is **intensity** (screen / notification / nothing), not **timing**
-> (before / after). Timing folds in later as a sub-option of the notification
-> flow.
+> there."* This is that exploration, with one substitution: the axis is
+> **intensity** (screen / notification / nothing), not **timing** (before /
+> after). Timing folds in later as a sub-option of the notification flow.
 >
 > Mockups: `docs/design/reflection-flows/mockups.html`.
 
@@ -38,8 +56,8 @@ Three real situations the current app cannot express:
    about this one" and there is nowhere to say it.
 2. **The app where the full screen is too much but silence is too little.**
    The screen is a gate: it interposes, it wants words, it hands you onward.
-   For a second-tier app a whisper you can ignore is the right dose, and
-   0087 built the delivery for exactly that whisper.
+   For a second-tier app a notification you can ignore is the right dose, and
+   0087 built the delivery for exactly that notification.
 3. **The new mirror you are not ready to be asked about yet.** Track it for a
    week, look at the shape, then turn the asking on.
 
@@ -55,7 +73,7 @@ the whole feature rests on.
 ## Executive Summary
 
 - **One new stored fact: `Target.flow`.** A `ReflectionFlow` with three cases
-  — `.screen` (today's intercept), `.notification` (a quiet question,
+  — `.screen` (today's intercept), `.notification` (a push notification,
   answerable inline), `.count` (recorded, never asked). Stored on the
   `Target`, not in UserDefaults: this is standing policy, it should survive a
   restore, and it should sync when iCloud does. Pause stays in UserDefaults
@@ -63,37 +81,35 @@ the whole feature rests on.
 - **The gate grows a third decision, and the flow is passed in.** Order stays
   cooldown → pause → *then* the flow. `InterceptionGate.decide` takes the
   flow as a parameter and stays pure; the three seams already resolve the
-  `Target` on the main actor before they call it (the `isTracked` check
-  0076 added), so nothing new is read on the hot path.
+  `Target` on the main actor before they call it (the `isTracked` check 0076
+  added), so nothing new is read on the hot path.
 - **Pause outranks the flow, always.** A paused mirror is silent whatever it
   is set to. This is not an implementation detail — it is the sentence the
   copy has to carry: *pause is a temporary override of a standing choice.*
-- **"Minimal" is the notification fired by the automation you already have.**
-  The single highest-value design call in this document: minimal mode posts
-  its question **on the open**, through the existing
+- **The notification is fired by the automation people already have.** The
+  single highest-value design call in this document: the notification flow
+  posts its question **on the open**, through the existing
   `ReflectBeforeOpeningIntent` and the existing "Is Opened" automation, so
-  **changing a mirror's flow never sends anyone back to Shortcuts**. Reading
-  it as 0087's after-close question instead would make minimal mode the only
-  flow requiring a second automation, and a picker whose middle option costs
-  a six-step detour is not a picker.
+  **changing a mirror's flow never sends anyone back to Shortcuts**. A tap on
+  the notification opens the ordinary intercept screen for that same reach.
 - **A silent reach is still a reach, and it still means the same thing.**
   `.count` and `.notification` fires arm the cooldown exactly as an intercept
   does, so a mirror's numbers are comparable across flows and across a flow
   change. (Pause remains the documented exception that does not stamp.)
 - **A new screen, reused four times.** `FlowPickerView` — three cards, a
-  sentence each — is the onboarding step, the add-a-mirror step, the row on
+  sentence each — is the onboarding step, the add-a-mirror row, the row on
   the mirror screen, and the leaf of a new Settings panel listing every
   mirror and how it asks.
-- **Notification permission is the sharp edge.** Provisional authorization
-  delivers to Notification Center only: no banner, which for a question about
-  right now is the same as nothing. Minimal mode therefore needs a real alert
-  ask, a decline is app-wide and permanent, and a mirror set to minimal on a
-  device that refuses must **say** it is only counting rather than quietly
-  becoming a `.count` mirror.
-- **Schema cost: one new attribute, one migration stage, and a numbering
-  negotiation.** `SchemaV4` is live; a `SchemaV5` already exists on the
-  catalog-key re-key branch (0089). This is `V5` or `V6` depending on merge
-  order, and the number has to be settled at merge time, not now.
+- **Permission is gated at the tap, and the fallback is silence.** The
+  notification card says it needs notifications; tapping it asks; a decline
+  means the selection does not take. Permission revoked later drops that
+  mirror to counting-only behaviour without rewriting its stored flow, so
+  granting again restores it.
+- **Schema cost: one optional attribute and one lightweight stage.** Ruling 3
+  deleted the caption that would have needed a per-reach record, so
+  `Target.flow` is the whole change. The version number is still a
+  negotiation: `SchemaV4` is live and a `SchemaV5` exists on the catalog-key
+  re-key branch (0089), so this is V5 or V6 depending on merge order.
 
 ## Current State In The Repository
 
@@ -135,20 +151,31 @@ The strings, audited:
 
 | String | Where | Verdict |
 |---|---|---|
-| `"Pause Reflections"` (sheet title) | `PausePhrase.globalSheetTitle` | Correct |
-| `"Pause \(app) Reflections"` | `PausePhrase.appSheetTitle` | Correct |
-| `"While paused, apps open without prompting for reflection. Your mirror still counts them."` | `PausePhrase.stillCountedNote` | Correct |
+| `"While paused, apps open without prompting for reflection. Your mirror still counts them."` | `PausePhrase.stillCountedNote` | Correct, and it becomes the sentence this whole feature rests on |
+| `"Pause \(app) Reflections"` (sheet title) | `PausePhrase.appSheetTitle` | Correct |
 | `"Resume reflections"` | `PausedBanner`, `SettingsView`, row menu | Correct |
-| `"Pause Impulse Mirror"` | `SettingsView` row label **and** the home toolbar's accessibility label | **Wrong.** Reads as pausing the product |
-| `"Pause \(app)"` | `MirrorView` toolbar accessibility label | **Wrong** by the same 0067 reasoning that renamed the sheet |
 | `"Paused"` (row detail) | `PausePhrase.pausedRowDetail` | Correct, and stays |
+| `"Pause Impulse Mirror"` | `SettingsView` row label **and** the home toolbar's accessibility label | **Wrong.** Reads as pausing the product → **"Pause all reflections"** |
+| `"Pause \(app)"` | `MirrorView` toolbar accessibility label | **Wrong** by the same 0067 reasoning that renamed the sheet → **"Pause \(app) reflections"** |
+| `"Pause Reflections"` (global sheet title) | `PausePhrase.globalSheetTitle` | Right today, but its per-app sibling names its scope and this one does not. **Proposed: "Pause All Reflections"**, for Ananta's nod |
 
-Two labels and one accessibility string. Small, and it is the copy half of
-the owner's ask.
+### The caption that goes away
+
+[`MirrorView.pausedNote`](../../ImpulseMirror/Mirror/MirrorView.swift) says
+"N of these slid by while reflections were paused" for every reach with
+`intercepted == false`. Ruling 3 deletes it: it does not matter to the user,
+and a counting-only mirror would have produced it by the dozen with a
+different meaning. Deleting it removes the **only live reader** of
+`Reach.intercepted` — the export does not carry the field, and nothing in the
+digest or the corpus reads it.
+
+That is the whole reason this feature's schema change is one attribute
+instead of three plus a backfill. What to do with the now-unread
+`intercepted` field is a separate question, parked in Risks.
 
 ### The notification machinery, already built and parked
 
-0087 shipped, DEBUG-only, everything minimal mode needs:
+0087 shipped, DEBUG-only, everything the notification flow needs:
 
 - [`CloseReflectNotice`](../../ImpulseMirror/Reflection/CloseReflectNotice.swift)
   — category registration, a `UNTextInputNotificationAction` reply, the
@@ -236,7 +263,7 @@ Three things to take from the prior art, and one to leave:
   in). Ours are about **attention** (how loudly do we ask). We are not
   building a blocker, and the copy must not borrow blocker vocabulary.
 
-On the notification mechanics, the platform facts that shape minimal mode:
+On the notification mechanics, the platform facts that shape the middle flow:
 
 - `UNTextInputNotificationAction` packages the reply in a
   `UNTextInputNotificationResponse` handled by the delegate; the app is woken
@@ -246,8 +273,8 @@ On the notification mechanics, the platform facts that shape minimal mode:
   network work in that window, which we do none of.
 - Provisional authorization is quiet by definition: delivery to Notification
   Center, no banner, no sound. 0087 already discovered that this is "close to
-  invisible" for a question about right now, and added a one-time full-alert
-  ask.
+  invisible" for a question about right now, which is why this flow asks for
+  real alert delivery at the moment it is chosen.
 
 ## Key Findings
 
@@ -255,68 +282,63 @@ On the notification mechanics, the platform facts that shape minimal mode:
    the `Target` before calling the gate (0076). Storage on the model costs no
    new hot-path work, so the 0035 reasoning that put pause in `UserDefaults`
    does not transfer.
-2. **Minimal must ride the automation people already built.** Everything else
-   about this feature is in-app and instant; a flow that requires a second
-   Shortcuts automation would be the one option users cannot actually switch
-   to on a whim, and switching on a whim is the point.
-3. **Pause and flow are different kinds of fact.** Pause is temporary, device-
-   local, and should die with the device. Flow is standing, should survive a
-   restore, and should sync. They must not share a storage mechanism, and the
-   UI must not present them as two settings of the same kind.
+2. **The notification flow must ride the automation people already built.**
+   Everything else about this feature is in-app and instant; a flow that
+   required a second Shortcuts automation would be the one option users
+   cannot actually switch to on a whim, and switching on a whim is the point.
+3. **Pause and flow are different kinds of fact.** Pause is temporary,
+   device-local, and should die with the device. Flow is standing, should
+   survive a restore, and should sync. They must not share a storage
+   mechanism, and the UI must not present them as two settings of the same
+   kind.
 4. **The count has to mean the same thing in all three flows**, or the mirror
    becomes uncomparable to itself across a flow change. That forces `.count`
    and `.notification` fires to arm the cooldown, which is a deliberate
    departure from the paused branch (0054's "a paused burst records a reach
    each").
-5. **`MirrorView.pausedNote` becomes a lie the day `.count` ships.** It
-   captions every `intercepted == false` row as "slid by while reflections
-   were paused", and `.count` will produce those rows by the dozen. The
-   caption needs to know *why* no surface appeared, which is a per-reach fact
-   the store does not currently hold.
-6. **A refused notification permission must be visible.** Otherwise a mirror
-   set to minimal is indistinguishable from one set to counting, and the app
-   is quietly not doing the thing the user asked for. This is the same class
-   of failure the connect guide's step 7 exists to prevent.
+5. **The middle option's name has to say "notification".** The first draft
+   called it "Quiet question", and the owner — who specified the feature —
+   read it as something other than the push option. If the name fails there,
+   it fails on a first-run screen. The card must name the mechanism, because
+   the mechanism is the choice: this is the one flow that depends on a system
+   permission.
+6. **Permission is a gate at selection, not a state to caption afterwards.**
+   Asking at the tap, and refusing the selection on a decline, means a mirror
+   set to `.notification` is one whose device said yes. The only remaining
+   bad state is permission revoked later, and that falls back to silence.
 7. **The escalation disappears in two of three flows.** Neither `.count` nor
    `.notification` foregrounds Impulse Mirror, so for those mirrors the app
-   never takes over the screen. That is a real product gain worth saying out
-   loud in the picker copy.
+   never takes over the screen unless the user taps the notification. That is
+   a real product gain worth saying out loud in the picker copy.
 8. **Nothing about observation windows changes.** A `.count` mirror is being
    watched. `TrackingPeriod` opens on track and closes on removal, and the
-   flow never touches it — a fact worth a test, because "tracking only" sounds
-   like it should mean something to a type called `TrackingPeriod` and does
-   not.
+   flow never touches it — a fact worth a test, because "tracking only"
+   sounds like it should mean something to a type called `TrackingPeriod` and
+   does not.
 
 ## Options And Tradeoffs
 
-### A. What "minimal" actually is
+### A. Where the notification fires
 
-The prompt says *"minimal, which is based on push notifications, which is
-like what we were experimenting with for reflect after opening"* — and the
-thing we experimented with (0087) fires **after closing**. Both readings are
-live, and they are materially different features.
+Settled by the owner: **on the open**. Recorded here because the alternative
+was live in the first draft and is the shape of the later upgrade.
 
-| Option | Trigger | Automations needed | Question | Verdict |
-|---|---|---|---|---|
-| **A1. Notification on open** | The existing "Is Opened" automation, via `ReflectBeforeOpeningIntent` | **One** (already built) | "What impulse brought you to Instagram just now?" | **Recommended.** Same moment as the intercept, same question, a whisper instead of a gate. Flow switching stays in-app. |
-| A2. Notification on close | A second "Is Closed" automation, via 0087's intent | **Two** | "You just left Instagram. What did you notice?" | The better *question* (more information in the moment), the worse *feature* (a six-step Shortcuts detour to change a setting). Ship it later as a sub-option. |
-| A3. Both | Both | Two | Both | Rejected for v1 as the noise 0087 already named. |
+| Option | Trigger | Automations needed | Verdict |
+|---|---|---|---|
+| **A1. Notification on open** | The existing "Is Opened" automation, via `ReflectBeforeOpeningIntent` | **One** (already built) | **Chosen.** Same moment as the intercept, same question. A tap opens the ordinary takeover. Flow switching stays in-app. |
+| A2. Notification on close | A second "Is Closed" automation, via 0087's intent | **Two** | The better *question* (more information in the moment), the worse *feature* (a six-step Shortcuts detour to change a setting). Later, as "Ask after I close instead", a row inside the notification flow. |
+| A3. Both | Both | Two | Rejected for v1 as the noise 0087 already named. |
 
 A1 also inherits 0087's whole delivery design without inheriting its guard:
 there is no phantom-close problem on the open side, no `minSession`, no
 staleness cap. The close-side guard exists because a close is ambiguous; an
 open is not.
 
-**Recommendation: A1 now, A2 later as "Ask after I close instead", a second
-row inside the notification flow's own settings.** That is the point at which
-0087 graduates from a DEBUG appendage into a shipped option, and it is a
-strictly additive change to this design.
-
 ### B. Where the flow is stored
 
 | Option | Shape | Verdict |
 |---|---|---|
-| **B1. `Target.flow: String?`** | New optional attribute; nil reads as `.screen` | **Recommended.** Standing policy, survives restore, syncs under 0065, one writer at creation, one editor. Costs a migration stage. |
+| **B1. `Target.flow: String?`** | New optional attribute; nil reads as `.screen` | **Recommended.** Standing policy, survives restore, syncs under 0065, one writer at creation, one editor. Costs one lightweight migration stage. |
 | B2. UserDefaults, keyed by target id (the `TargetPause` shape) | No migration, gate reads it synchronously | Rejected. It would die with the device, would not sync, and would make "how my mirrors ask" un-restorable — the pause reasoning inverted. |
 | B3. Both: model as truth, UserDefaults as a read cache | Belt and braces for the hot path | Rejected as unnecessary (see Finding 1) and as a second source of truth to drift. |
 
@@ -324,23 +346,22 @@ strictly additive change to this design.
 
 | Option | Shape | Verdict |
 |---|---|---|
-| **C1. `decide(targetId:flow:)`, new `.notify` decision** | Flow passed in; gate stays pure and synchronous | **Recommended.** The seams already hold the `Target`; the gate stays testable without a store. |
-| C2. Gate reads the store itself | One call site change | Rejected: breaks the purity that lets `PauseTests` drive it, and puts a fetch inside a function documented as `UserDefaults`-only. |
+| **C1. `decide(targetId:flow:notificationsAllowed:)`, new `.notify` decision** | Both inputs passed in; gate stays pure and synchronous | **Recommended.** The seams already hold the `Target`; the authorization read is a cached bool, refreshed on activation. The gate stays testable without a store or a notification centre. |
+| C2. Gate reads the store and `UNUserNotificationCenter` itself | One call site change | Rejected: authorization is async, and this breaks the purity that lets `PauseTests` drive the gate. |
 | C3. Each seam branches on flow after the gate | No gate change at all | Rejected: three copies of an ordering rule, which is the exact drift `InterceptionGate` was extracted (0035) to prevent. |
 
-### D. What a silent reach records, and the `pausedNote` problem
+### D. What a silent reach records
 
-Finding 5 needs a per-reach answer to "how was this handled".
+**Resolved by ruling 3, in the cheap direction.** The first draft proposed
+replacing `Reach.intercepted` with an `ask` field (`screen` / `notification`
+/ `paused` / `counted`) so `MirrorView.pausedNote` could caption a
+counting-only mirror honestly. With that caption deleted, nothing reads the
+distinction, and the feature needs no new per-reach fact at all.
 
-| Option | Shape | Verdict |
-|---|---|---|
-| D1. Nothing; caption from the mirror's *current* flow | Zero schema | Rejected. Flow changes; history does not. A mirror switched from `.count` to `.screen` would recaption its whole past. |
-| D2. Add `Reach.ask: String?`, keep `intercepted` | Additive, lightweight | The safe fallback. Two fields covering one fact is what 0054 spent a document purging. |
-| **D3. Add `Reach.ask`, backfill from `intercepted`, drop `intercepted`** | One custom migration stage, on the V3→V4 backfill precedent | **Recommended.** `intercepted` has exactly one live reader (`MirrorView.pausedNote`) and is not exported, so the purge is cheap and it is the honest-names move. |
-
-`Ask` values: `screen`, `notification`, `paused`, `counted`. Backfill:
-`intercepted == true → screen`, `false → paused` (historically true — pause
-was the only producer of a silent reach).
+What still gets written, unchanged: `intercepted: true` when a surface
+appeared (the screen, or the notification), `false` when the reach was
+recorded silently. It simply has no reader now. See Risks for the one-line
+decision that leaves.
 
 ### E. Where the choice is offered at creation
 
@@ -360,20 +381,19 @@ through a screen to express it.
 Storage names and display names should not be the same strings — copy will
 move, raw values must not. Raw values: `screen`, `notification`, `count`.
 
-Display candidates for Ananta to pick:
+Display, after ruling 1:
 
-| Flow | Candidate A | Candidate B | Candidate C (the owner's words) |
+| Flow | **Recommended** | First draft (failed) | The owner's shorthand |
 |---|---|---|---|
-| `.screen` | Full reflection | Ask before I open | Standard |
-| `.notification` | Quiet question | Ask in a notification | Minimal |
-| `.count` | Counting only | Count, don't ask | Tracking only |
+| `.screen` | Full reflection | Full reflection | Standard |
+| `.notification` | **Notification only** | ~~Quiet question~~ | Minimal |
+| `.count` | Counting only | Counting only | Tracking only |
 
-**Recommendation: Candidate A.** They are noun phrases, they fit a card
-title, and they say what happens rather than what the setting is called.
-Candidate C is the owner's shorthand and reads as jargon on a first-run
-screen ("Standard" answers "compared to what?"). Candidate B is honest but
-sits badly as a title above its own explanatory sentence, which begins the
-same way.
+**"Full reflection / Notification only / Counting only."** The two "only"s
+are parallel and each names what the mirror is limited to; the middle one
+names the mechanism, which is the thing the first draft hid. The owner's
+shorthand stays the internal vocabulary and reads as jargon on a first-run
+screen ("Standard" answers "compared to what?").
 
 ## Recommendation
 
@@ -391,17 +411,20 @@ flowchart TD
     B -- yes --> C{Inside the cooldown window?}
     C -- yes --> Z2[Silent, nothing recorded: the same reach's echo]
     C -- no --> D{Paused, globally or this app?}
-    D -- yes --> E[Silent reach, ask = paused, NO cooldown stamp]
+    D -- yes --> E[Silent reach, NO cooldown stamp]
     D -- no --> F{Target.flow}
-    F -- screen --> G[Escalate, present the reflection screen<br/>ask = screen, stamp cooldown]
-    F -- notification --> H[Post the quiet question<br/>reach now, ask = notification, stamp cooldown]
-    F -- count --> I[Silent reach, ask = counted, stamp cooldown]
+    F -- screen --> G[Escalate, present the reflection screen<br/>stamp cooldown]
+    F -- count --> I[Silent reach, stamp cooldown]
+    F -- notification --> H{Notifications authorized?}
+    H -- yes --> J[Post the question, reach recorded now<br/>stamp cooldown, never escalate]
+    H -- no --> I
 ```
 
-The two things to read off that diagram: **pause sits above flow** (a paused
-`.screen` mirror and a paused `.count` mirror behave identically), and
-**three of the four leaves stamp the cooldown** — pause is the lone exception,
-preserved from 0054.
+Three things to read off that diagram: **pause sits above flow** (a paused
+`.screen` mirror and a paused `.count` mirror behave identically), **three of
+the four live leaves stamp the cooldown** (pause is the lone exception,
+preserved from 0054), and **a revoked permission lands a `.notification`
+mirror on the counting-only leaf** without touching its stored flow.
 
 ### Flow and pause are different axes
 
@@ -410,9 +433,9 @@ stateDiagram-v2
     direction LR
     [*] --> Screen
     Screen: Full reflection
-    Notification: Quiet question
+    Notification: Notification only
     Count: Counting only
-    Screen --> Notification: picker
+    Screen --> Notification: picker, permission granted
     Notification --> Count: picker
     Count --> Screen: picker
     Screen --> Paused: pause armed
@@ -427,7 +450,36 @@ stateDiagram-v2
     end note
 ```
 
-### The minimal flow, end to end
+### Choosing the notification flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant P as FlowPickerView
+    participant S as System
+
+    Note over P: The card reads "Needs permission to send you notifications."
+    U->>P: Taps "Notification only"
+    P->>S: requestAuthorization([.alert])
+    alt Granted
+        S-->>P: true
+        P->>P: Selection takes, Target.flow = .notification
+    else Declined
+        S-->>P: false
+        P->>P: Selection does NOT take, previous choice stands
+        Note over P: The card explains, with a button into iOS Settings
+    end
+```
+
+Two consequences to hold onto. First, the prompt fires **in onboarding too**
+(ruling 4) — the first draft argued for deferring it, and the owner's answer
+is that a user who taps an option labelled "needs permission" has asked for
+the prompt. Second, the stake stays real and is worth one line in the code:
+a decline sets `.denied` app-wide, which also revokes the provisional
+delivery `ReviewAnnounce` rides. That is Apple's model, not ours, and it is
+why the prompt is shown at most once ever.
+
+### The notification flow, end to end
 
 ```mermaid
 sequenceDiagram
@@ -439,8 +491,8 @@ sequenceDiagram
 
     U->>S: Opens Instagram
     S->>I: Runs the action (background)
-    I->>I: gate: not cooled down, not paused, flow = .notification
-    I->>D: Insert Reach (ask = notification, no words yet)
+    I->>I: gate: not cooled down, not paused, flow = .notification, authorized
+    I->>D: Insert Reach (no words yet)
     I->>N: Post "Why Instagram, just now?" (category, reply action)
     Note over I: never escalates: the user stays in Instagram
     alt Answers inline
@@ -448,16 +500,18 @@ sequenceDiagram
         N->>D: Write the words onto that same Reach
     else Taps the banner
         U->>N: Tap
-        N->>I: Foreground, present the reflection screen on that Reach
+        N->>I: Foreground, present the ORDINARY takeover on that Reach
     else Ignores it
         Note over N: swept after its TTL; the reach still counts
     end
 ```
 
-The single implementation subtlety: the reach is minted **at post time**, so
+Two implementation subtleties. The reach is minted **at post time**, so
 counting never depends on answering, and the notification's `userInfo`
 carries that reach's id so both the inline reply and the tap-through write to
-it instead of minting a second one.
+it instead of minting a second one. And the tap-through wears
+`ReflectionMode.beforeOpening` — the ordinary intercept face, with its
+"Open Instagram" hand-off intact — not 0087's after-closing face.
 
 ### The schema
 
@@ -477,15 +531,14 @@ erDiagram
         UUID id
         Date at
         String surface
-        String ask "NEW, replaces intercepted"
+        Bool intercepted "unchanged, now unread"
         String reflection "cloud-encrypted"
         String inputMethod
     }
 ```
 
-One new attribute on each of two models, one attribute dropped, one custom
-migration stage to backfill. Version number settled at merge time against
-0089's `SchemaV5`.
+One optional attribute, one lightweight stage, no backfill. Version number
+settled at merge time against 0089's `SchemaV5`.
 
 ### The surfaces
 
@@ -493,7 +546,7 @@ migration stage to backfill. Version number settled at merge time against
 |---|---|
 | Onboarding | A new `.pickFlow` step between `.pickApp` and `.setup`, three cards, `.screen` preselected |
 | Add a mirror (`AppSetupView`) | A "How this mirror asks" row above the connect steps, opening the same picker |
-| Mirror screen (`MirrorView`) | The same row near the end, above "Remove Mirror"; plus a one-line caption when the flow is not `.screen` |
+| Mirror screen (`MirrorView`) | The same row near the end, above "Remove Mirror"; plus a one-line caption when the flow is not `.screen`; **minus** `pausedNote` |
 | Settings → Mirrors | A new "How your mirrors ask" panel: one row per tracked mirror, value = its flow, tap to change |
 | Connect guide step 7 | Its verdict copy adapts: "we counted it" / "we sent you a question" / "we asked you why" |
 
@@ -512,29 +565,33 @@ New strings, in the app's voice, no em dashes:
 - Picker title (elsewhere): **"How this mirror asks"**
 - Full reflection: **"The reflection screen opens before Instagram does. You
   say why, then continue."**
-- Quiet question: **"A notification asks why. Answer it there, or leave it.
-  Instagram opens either way."**
+- Notification only: **"A notification asks why. Answer it right there, or
+  leave it. Instagram opens either way."** Plus the permission line, on the
+  card, before the tap: **"Needs permission to send you notifications."**
 - Counting only: **"No question. Your mirror still counts every time you
   reach for Instagram."**
 - Mirror screen caption, `.count`: **"This mirror counts without asking."**
 - Mirror screen caption, `.notification`: **"This mirror asks in a
   notification."**
-- Notifications refused, on a `.notification` mirror: **"Notifications are
-  off, so this mirror is only counting. Turn them on in Settings."** with a
-  button to `UIApplication.openSettingsURLString`.
+- Declined at the tap: **"Notifications are off, so this mirror can't ask in
+  one."** with a button to `UIApplication.openSettingsURLString`.
+- Revoked later, shown only where the flow is displayed: **"Notifications are
+  off. This mirror is counting until you turn them back on."**
 - Settings panel footer: **"Pausing silences every mirror while it is on,
   whatever each one is set to. Your mirrors keep counting."**
 
 Changed strings (the owner's copy ask):
 
-- `SettingsView`: `"Pause Impulse Mirror"` → **"Pause reflections"**
+- `SettingsView` row: `"Pause Impulse Mirror"` → **"Pause all reflections"**
 - `TargetsListView` toolbar accessibility: `"Pause Impulse Mirror"` →
-  **"Pause reflections"**
+  **"Pause all reflections"**
 - `MirrorView` toolbar accessibility: `"Pause \(app)"` → **"Pause \(app)
   reflections"**
+- `PausePhrase.globalSheetTitle`: `"Pause Reflections"` → **"Pause All
+  Reflections"** *(proposed, for consistency with the entry points and with
+  the per-app title that already names its scope)*
 
-`PausePhrase.stillCountedNote` needs no change; it was right all along, and
-it becomes the sentence this whole feature is built around.
+Deleted: `MirrorView.pausedNote` and its string.
 
 ## Example Code
 
@@ -552,7 +609,8 @@ enum ReflectionFlow: String, CaseIterable {
     /// The intercept: the screen opens before the app does. The shipped
     /// behaviour, and what a nil `Target.flow` reads as.
     case screen
-    /// A quiet question, posted by the same automation, answerable inline.
+    /// A notification, posted by the same automation, answerable inline.
+    /// The only flow that depends on a system permission.
     case notification
     /// Counted, never asked. Not a pause: it does not expire.
     case count
@@ -562,7 +620,7 @@ enum ReflectionFlow: String, CaseIterable {
     var label: String {
         switch self {
         case .screen:       return "Full reflection"
-        case .notification: return "Quiet question"
+        case .notification: return "Notification only"
         case .count:        return "Counting only"
         }
     }
@@ -572,10 +630,16 @@ enum ReflectionFlow: String, CaseIterable {
         case .screen:
             return "The reflection screen opens before \(app) does. You say why, then continue."
         case .notification:
-            return "A notification asks why. Answer it there, or leave it. \(app) opens either way."
+            return "A notification asks why. Answer it right there, or leave it. \(app) opens either way."
         case .count:
             return "No question. Your mirror still counts every time you reach for \(app)."
         }
+    }
+
+    /// Said on the card BEFORE the tap (Ananta, ruling 4): the permission
+    /// prompt must never be the first the user hears of it.
+    var permissionNote: String? {
+        self == .notification ? "Needs permission to send you notifications." : nil
     }
 }
 
@@ -589,37 +653,43 @@ extension Target {
 }
 ```
 
-The gate, with the flow passed in:
+The gate, with the flow and the authorization handed in:
 
 ```swift
 enum InterceptionGate {
     enum Reason: Equatable {
         case cooldown
         case paused
-        /// 0088 — this mirror counts without asking. Distinct from `.paused`
-        /// because it is standing rather than temporary, because it stamps
-        /// the cooldown, and because the mirror captions the two differently.
+        /// 0088 — this mirror counts without asking. Standing rather than
+        /// temporary, and unlike `.paused` it stamps the cooldown.
+        /// Also where a `.notification` mirror lands when notifications have
+        /// been turned off since it was chosen (Ananta: "fall back to
+        /// silent"). The stored flow is NOT rewritten, so granting
+        /// permission again restores the question with no user action.
         case countingOnly
     }
 
     enum Decision: Equatable {
         case present
-        case notify              // 0088 — post the quiet question
+        case notify              // 0088 — post the question
         case silent(Reason)
     }
 
-    /// `flow` is handed in rather than read: every seam already holds the
-    /// `Target` (the 0076 `isTracked` check), and this function stays pure
-    /// over its arguments plus UserDefaults so `PauseTests` can drive it
-    /// without a store.
-    static func decide(targetId: UUID, flow: ReflectionFlow) -> Decision {
+    /// Both extra inputs are handed in rather than read: every seam already
+    /// holds the `Target` (the 0076 `isTracked` check), and authorization is
+    /// async, so it is read once on activation and cached. This function
+    /// stays pure over its arguments plus UserDefaults, which is what lets
+    /// `PauseTests` drive it without a store.
+    static func decide(targetId: UUID,
+                       flow: ReflectionFlow,
+                       notificationsAllowed: Bool) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
         switch flow {
         case .screen:       return .present
-        case .notification: return .notify
         case .count:        return .silent(.countingOnly)
+        case .notification: return notificationsAllowed ? .notify : .silent(.countingOnly)
         }
     }
 }
@@ -629,7 +699,8 @@ The intent's new branches (the deep-link and Mac seams take the same shape,
 with the one documented divergence below):
 
 ```swift
-switch InterceptionGate.decide(targetId: target.id, flow: flow) {
+switch InterceptionGate.decide(targetId: target.id, flow: flow,
+                               notificationsAllowed: NotificationAccess.allowed) {
 case .silent(let reason):
     AutomationVerification.recordFired(targetId: target.id)
     // 0088 — a counting-only fire arms the window, so one burst is one
@@ -666,61 +737,76 @@ The one divergence, worth a comment in the code because it looks like a bug:
 // than the screen it was standing in for.
 ```
 
+The picker's selection, where the permission gate lives:
+
+```swift
+/// Ruling 4: the tap asks, and a decline does not take. `flow` is only
+/// written on success, so a mirror set to `.notification` is always one
+/// whose device said yes at some point.
+private func choose(_ candidate: ReflectionFlow) async {
+    guard candidate == .notification else { select(candidate); return }
+    if await NotificationAccess.requestAlertDelivery() {
+        select(candidate)
+    } else {
+        declined = true      // renders the note and the Settings button
+    }
+}
+```
+
 The migration stage:
 
 ```swift
-// 0088 — `Target.flow` and `Reach.ask` arrive together, and `intercepted`
-// leaves. Additions and a removal would be lightweight, but the removal
-// carries the only record of why a silent reach was silent, so the values
-// are backfilled first: intercepted rows are `screen`, silent ones are
-// `paused` (historically the only producer of a silent reach).
-.custom(fromVersion: SchemaV4.self, toVersion: SchemaV5.self,
-        willMigrate: captureAskFromIntercepted,
-        didMigrate: writeAskValues),
+// 0088 — `Target.flow` arrives, defaulted-optional, and nil reads as the
+// shipped behaviour. Nothing is renamed, retyped or backfilled, so
+// lightweight is sufficient (the V1→V2 precedent, not V3→V4's).
+.lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
 ```
 
 ## Risks And Open Questions
 
-1. **Notification permission is app-wide and one-way.** A decline sets
-   `.denied`, which also revokes the provisional delivery `ReviewAnnounce`
-   rides. Choosing minimal mode during **onboarding** would fire that prompt
-   before the user has seen the product work. *Proposal: in onboarding, do
-   not ask at the picker. Ask at the first moment the mirror actually has a
-   question to deliver, which is the first open, exactly as
-   `ensureQuietAuthorization` already does lazily.* Outside onboarding, ask at
-   the picker, where the user has just opted into a notification feature.
-   Needs Ananta's call.
-2. **Does minimal mode's banner arrive in time to matter?** The automation
-   runs at open; the notification lands a beat later, over the app the user
-   just entered. If iOS defers or coalesces it, the question arrives after
-   the scroll has started. Device test, and the fallback is A2 (ask on
-   close instead), which the design keeps available.
-3. **Two mirrors, two flows, one screen-share.** Pause was designed for the
+1. **Does the notification arrive in time to matter?** The automation runs at
+   open; the notification lands a beat later, over the app the user just
+   entered. If iOS defers or coalesces it, the question arrives after the
+   scroll has started. Device test, and the fallback is A2 (ask on close
+   instead), which the design keeps available.
+2. **The permission prompt is app-wide and one-way.** Following ruling 4 we
+   fire it from the picker, including in onboarding. A decline sets `.denied`,
+   which also revokes the provisional delivery `ReviewAnnounce` rides, so the
+   weekly review's announcements go quiet for that device. This is disclosed
+   here rather than argued: the prompt is shown at most once ever, and the
+   card warns before the tap.
+3. **`Reach.intercepted` now has no readers.** Ruling 3 deleted the only one.
+   One line for Ananta: leave it dormant (it was dormant from 0054 to 0064
+   once already, and it is the only per-reach record of whether any surface
+   appeared), or drop it in this migration under the no-remnants policy.
+   *Proposal: leave it, write it honestly, and revisit if it is still unread
+   when sync lands* — dropping it turns a lightweight stage into a custom one
+   for no user-visible gain.
+4. **Two mirrors, two flows, one screen-share.** Pause was designed for the
    "screen is being shared" case and stays the right tool. No change, but the
    Settings footer has to say it, because a user who has set everything to
    counting-only may reasonably think pause no longer applies to them.
-4. **The weekly review's voice on a counting-only week.** `RealWeekDigest`
+5. **The weekly review's voice on a counting-only week.** `RealWeekDigest`
    builds cards from reflections; a `.count` week has counts and no words.
    The digest must not read as though the user refused to reflect. Needs a
-   pass over `WeeklyDigest.quotableAnswers` and the card composer, and
-   possibly a "this mirror was counting only" input to the writer. Out of
+   pass over `WeeklyDigest.quotableAnswers` and the card composer. Out of
    scope for phase 1, listed so it is not discovered in a review.
-5. **Schema numbering.** `SchemaV5` exists on 0089's branch. Settle the
+6. **Schema numbering.** `SchemaV5` exists on 0089's branch. Settle the
    number at merge time; the risk is silent, and it surfaces on a real
    device's store.
-6. **Flow on the Mac.** The Mac's `ReflectionPanel` is already non-activating,
+7. **Flow on the Mac.** The Mac's `ReflectionPanel` is already non-activating,
    so `.screen` there is much gentler than on iOS, and `.notification` is a
    near-duplicate of it. *Proposal for v1: the Mac honours `.screen` and
    `.count`, and treats `.notification` as `.screen` in the panel, with the
    Mac picker saying so on the card.* Phase 2 posts a real `UNNotification`
    with a text input action (supported on macOS) and removes the divergence.
-7. **Is "counting only" a mirror at all?** It shows no screen, sends nothing,
+8. **Is "counting only" a mirror at all?** It shows no screen, sends nothing,
    and produces numbers. Worth checking against the product thesis: awareness
    is the point, and a week of honest counts is awareness. But if a user sets
    every mirror to counting, the app is a screen-time tracker, which is the
    thing this product is deliberately not. No mechanism proposed; flagged
    because it is the kind of thing worth watching in beta.
-8. **Should the flow picker also expose pause?** They are adjacent in the
+9. **Should the flow picker also expose pause?** They are adjacent in the
    user's head and different in kind. *Proposal: no.* The picker is standing
    policy; pause has its own drawer and its own entry points, and putting a
    temporary control in a permanent list is how "paused until last Tuesday"
@@ -731,16 +817,16 @@ The migration stage:
 ### Phase 1: the model and the gate
 
 - [ ] Add `ReflectionFlow` (raw values `screen` / `notification` / `count`),
-      with `label` and `blurb(app:)`, in `ImpulseMirror/Model/`.
+      with `label`, `blurb(app:)` and `permissionNote`.
 - [ ] Add `Target.flow: String?` plus the `reflectionFlow` computed accessor.
-- [ ] Add `Reach.ask: String?` with an `Ask` enum (`screen`, `notification`,
-      `paused`, `counted`); remove `intercepted` and its one reader.
 - [ ] New `VersionedSchema` (number settled with Ananta against 0089) plus a
-      custom stage backfilling `ask` from `intercepted`.
-- [ ] `InterceptionGate.decide(targetId:flow:)`, `.notify` decision,
-      `.countingOnly` reason.
-- [ ] `SilentOpen.record` writes the right `ask`; add `recordAsked` returning
-      the new reach's id for the notify path.
+      lightweight stage.
+- [ ] `InterceptionGate.decide(targetId:flow:notificationsAllowed:)`, the
+      `.notify` decision, the `.countingOnly` reason.
+- [ ] `NotificationAccess`: the cached authorization read, refreshed on scene
+      activation, plus the alert request used by the picker.
+- [ ] `SilentOpen.recordAsked` returning the new reach's id for the notify
+      path.
 - [ ] Wire all three seams: intent, `DeepLinkRouter`, `MacActivationObserver`,
       including the "already foregrounded seams present instead of notify"
       rule.
@@ -756,37 +842,38 @@ The migration stage:
 - [ ] `PendingReflection` gains an optional `reachId` so the tap-through
       screen adopts the existing reach instead of minting one
       (`QuickReflectionView.logInterception` is already id-guarded).
-- [ ] Alert-delivery ask, once ever, with 0087's latch-after-resolve fix.
-- [ ] The refused-permission state: detection, the honest caption, the button
-      into iOS Settings.
+- [ ] The tap-through wears `ReflectionMode.beforeOpening`, hand-off intact.
 - [ ] Register the category at delegate install, beside the existing ones.
 
 ### Phase 3: the surfaces
 
-- [ ] `FlowPickerView`: three cards, selection, `.screen` preselected.
+- [ ] `FlowPickerView`: three cards, the permission note on the middle one,
+      selection gated on the ask, the declined state with its Settings
+      button.
 - [ ] Onboarding: `OnboardingProgress.Step.pickFlow` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
 - [ ] `AppSetupView`: a "How this mirror asks" row above the steps.
-- [ ] `MirrorView`: the same row near the end, plus the non-`.screen`
-      caption; rewrite `pausedNote` to key off `ask`.
+- [ ] `MirrorView`: the same row near the end, the non-`.screen` caption, the
+      revoked-permission line, and **delete `pausedNote`**.
 - [ ] `ReflectionFlowsView` (Settings → Mirrors → "How your mirrors ask"):
       one row per tracked mirror, value + chevron, footer about pause.
 - [ ] `ShortcutSetupGuide` step 7 verdict copy per flow.
 
 ### Phase 4: the copy
 
-- [ ] `SettingsView` pause row → "Pause reflections".
-- [ ] `TargetsListView` toolbar accessibility label → "Pause reflections".
+- [ ] `SettingsView` pause row → "Pause all reflections".
+- [ ] `TargetsListView` toolbar accessibility label → "Pause all reflections".
 - [ ] `MirrorView` toolbar accessibility label → "Pause \(app) reflections".
+- [ ] `PausePhrase.globalSheetTitle` → "Pause All Reflections" (on Ananta's
+      nod).
 - [ ] Settings panel footer, and the pause-outranks-flow sentence.
 - [ ] Sweep for any remaining "Pause Impulse Mirror" phrasing.
 
 ## Validation Checklist
 
-- [ ] `StoredValueTests` pins `ReflectionFlow` raw values and `Ask` raw
-      values as literal strings, with the "renaming a case silently
-      recategorises every stored row" note.
+- [ ] `StoredValueTests` pins `ReflectionFlow` raw values as literal strings,
+      with the "renaming a case silently recategorises every mirror" note.
 - [ ] `PauseTests` (or a new `FlowGateTests`) covers the full ordering
       matrix: cooldown beats pause beats flow, for each of the three flows.
 - [ ] A paused `.count` mirror and a paused `.screen` mirror produce
@@ -794,43 +881,44 @@ The migration stage:
 - [ ] `.count` and `.notify` fires arm the cooldown; a paused fire still does
       not (the 0054 exception, re-pinned).
 - [ ] A burst of opens produces exactly one reach in every flow except paused.
-- [ ] `MigrationTests`: V4 → new version against a real on-disk store;
-      `ask` backfilled correctly for both intercepted and silent historical
-      rows; flow reads as `.screen` for every pre-existing target.
+- [ ] A `.notification` mirror with notifications off decides
+      `.silent(.countingOnly)` and **does not** rewrite `Target.flow`;
+      granting permission restores the question with no user action.
+- [ ] Declining at the picker leaves the previous flow selected and stored.
+- [ ] `MigrationTests`: V4 → new version against a real on-disk store; every
+      pre-existing target reads as `.screen`.
 - [ ] A notify reach exists before any answer, and an inline reply writes
       onto that same row (one reach, not two).
-- [ ] A tap-through after an inline reply does not double-write.
-- [ ] Denied notification permission on a `.notification` mirror surfaces the
-      caption and never silently degrades to counting.
+- [ ] A tap-through after an inline reply does not double-write, and shows
+      the before-opening face with its hand-off.
 - [ ] `TrackingPeriod` coverage is unaffected by every flow change.
 - [ ] `MirrorStats.reaches` counts `.count` and `.notification` reaches and
       still excludes `manual` and `closeIntent`.
-- [ ] Export round-trips the new `ask` field; `schemaVersion` bumped.
-- [ ] Snapshot goldens: the flow picker (all three selected states, light and
-      dark), the Settings panel, the mirror-screen row and captions.
+- [ ] Snapshot goldens: the flow picker (three selected states plus the
+      declined state, light and dark), the Settings panel, the mirror-screen
+      row and captions.
 - [ ] `OnboardingFlowTests`: the new step persists and resumes; an unknown
       persisted step still clamps to `.carousel`.
 - [ ] Device test (Ananta): one mirror per flow, on one device, for a day.
-      The question to answer is Risk 2 — does the quiet question arrive while
+      The question to answer is Risk 1 — does the notification arrive while
       it still means anything?
 
 ## References
 
 - [0087 — Reflect After Closing](0087_%5B_%5D_REFLECT_AFTER_CLOSING.md), which
   named this feature as D3 and built the notification delivery it reuses.
-- [0067 — Per-app pause](0067_%5B_%5D_PER_APP_PAUSE.md)
-  for `TargetPause`, the scoped `PausePhrase` copy, and the "pause silences
-  the asking, never the counting" ruling.
+- [0067 — Per-app pause](0067_%5B_%5D_PER_APP_PAUSE.md) for `TargetPause`, the
+  scoped `PausePhrase` copy, and the "pause silences the asking, never the
+  counting" ruling.
 - [0072 — First-run onboarding](0072_%5B_%5D_FIRST_RUN_ONBOARDING_THE_CAROUSEL_AND_THE_FIRST_MIRROR.md)
   for the step machinery and the "one screen asks one thing" finding.
 - [0065 — iCloud sync readiness](0065_%5B_%5D_ICLOUD_SYNC_ONE_MIRROR_ACROSS_DEVICES.md)
-  for the model rules the new attributes obey and the per-device-latch rule
+  for the model rules the new attribute obeys and the per-device-latch rule
   that keeps pause where it is.
 - [0054 — Dead data purge and honest names](0054_%5B_%5D_DEAD_DATA_PURGE_AND_HONEST_NAMES.md)
-  for the counting rule, the pause-does-not-stamp exception, and the
-  one-fact-one-field discipline behind dropping `intercepted`.
+  for the counting rule and the pause-does-not-stamp exception.
 - [0077 — Observation windows](0077_%5B_%5D_OBSERVATION_WINDOWS_WHEN_WERE_WE_WATCHING.md)
-  for the custom-migration precedent this feature copies.
+  for the migration precedent, and for why the flow leaves periods alone.
 - one sec, [Immediate vs. Delayed vs. Always Ask](https://tutorials.one-sec.app/en/articles/3974530)
   and [Customize the Intervention](https://tutorials.one-sec.app/en/articles/3310978).
 - ScreenZen, per-app intervention levels:

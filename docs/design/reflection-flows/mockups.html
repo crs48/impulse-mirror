@@ -510,8 +510,8 @@
       <code>ReflectionFlow.screen</code>
     </div>
     <div>
-      <h3>Quiet question</h3>
-      <p>A notification, posted by the automation you already built. Answer it inline, or leave it.</p>
+      <h3>Notification only</h3>
+      <p>A push notification, posted by the automation you already built. Answer it inline, or leave it. Needs permission.</p>
       <code>ReflectionFlow.notification</code>
     </div>
     <div>
@@ -551,8 +551,9 @@
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Quiet question</div>
-                  <div class="opt-b">A notification asks why. Answer it there, or leave it. Reddit opens either way.</div>
+                  <div class="opt-t">Notification only</div>
+                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. Reddit opens either way.</div>
+                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
                 </div>
               </div>
               <div class="opt">
@@ -576,13 +577,15 @@
         <ul>
           <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
           <li>The same slide transition as the other steps. No cross-fade.</li>
-          <li><b>No permission prompt here.</b> Picking the quiet question in onboarding must not fire the notification ask before the product has ever worked; the ask happens lazily at the first question worth delivering.</li>
+          <li><b>The tap asks.</b> Selecting "Notification only" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Full reflection stands.</li>
+          <li>The card says so <b>before</b> the tap, so the prompt is never the first the user hears of it.</li>
         </ul>
         <h4>Copy on this screen</h4>
         <ul>
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
           <li>Blurbs name the app, the way the connect guide already does.</li>
+          <li>Permission line: <b>Needs permission to send you notifications.</b></li>
         </ul>
       </div>
     </div>
@@ -640,8 +643,9 @@
         </ul>
         <h4>The sharp edge</h4>
         <ul>
-          <li>Provisional delivery is Notification Center only, which for this question is close to invisible. Minimal mode needs a real alert ask, and a decline is app-wide and permanent.</li>
-          <li>A refused device must <b>say</b> it is only counting. See screen 5.</li>
+          <li>Provisional delivery is Notification Center only, which for this question is close to invisible. This flow needs a real alert ask, which is why it is asked for at the moment the flow is chosen.</li>
+          <li>A decline is app-wide and permanent: it also revokes the quiet delivery the weekly review rides. Shown at most once, ever.</li>
+          <li>Permission revoked later? The mirror <b>falls back to silent</b> and keeps counting. Its stored setting is untouched, so granting again restores the question with no user action.</li>
         </ul>
       </div>
     </div>
@@ -668,8 +672,8 @@
             <div class="card" style="margin-top:12px">
               <div class="row"><div class="glyph">◍</div><div class="name">Reddit</div><div class="val">Full reflection</div><div class="chev">›</div></div>
               <div class="row"><div class="glyph">◍</div><div class="name">Instagram</div><div class="val">Full reflection</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">TikTok</div><div class="val">Quiet question</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">YouTube</div><div class="val">Quiet question</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">TikTok</div><div class="val">Notification only</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">YouTube</div><div class="val">Notification only</div><div class="chev">›</div></div>
               <div class="row"><div class="glyph">◍</div><div class="name">Slack</div><div class="val">Counting only</div><div class="chev">›</div></div>
             </div>
             <p class="footnote">
@@ -686,6 +690,7 @@
         <ul>
           <li>Settings' Mirrors section gains a third row, under "Add a Mirror" and above the pause row: <b>How your mirrors ask</b>.</li>
           <li>Tracked mirrors only. A removed mirror keeps its row and its UUID in the store, but it asks nothing and belongs on no list.</li>
+          <li>A mirror set to notifications on a device that has since turned them off reads <b>Counting only</b> here, with a line saying why. The stored setting is unchanged.</li>
         </ul>
         <h4>The footer is load-bearing</h4>
         <ul>
@@ -752,10 +757,10 @@
           <li><code>.notification</code> — <b>This mirror asks in a notification.</b></li>
           <li><code>.count</code> — <b>This mirror counts without asking.</b></li>
         </ul>
-        <h4>The caption this breaks</h4>
+        <h4>One caption leaves</h4>
         <ul>
-          <li><code>MirrorView.pausedNote</code> captions every silent reach as "slid by while reflections were paused". A counting-only mirror produces those by the dozen, and the sentence becomes a lie the day this ships.</li>
-          <li>Fix: the reach records <b>how it was handled</b> (<code>screen</code> / <code>notification</code> / <code>paused</code> / <code>counted</code>), and the caption reads that instead of the mirror's current flow. History does not change when the setting does.</li>
+          <li><code>MirrorView.pausedNote</code> ("N of these slid by while reflections were paused") is <b>deleted</b>. It does not matter to the user, and a counting-only mirror would have produced it by the dozen meaning something else.</li>
+          <li>That is why this feature's schema change is one optional attribute and no backfill: the deleted caption was the only reader of <code>Reach.intercepted</code>.</li>
         </ul>
       </div>
     </div>
@@ -765,11 +770,12 @@
   <section>
     <div class="sec-head">
       <div class="eyebrow">Screen 5 · The picker again, and the state nobody wants</div>
-      <h2>Changing a mirror, and being honest when we cannot</h2>
+      <h2>Changing a mirror, and the tap that asks</h2>
       <p>
-        The same three cards, reached from a mirror or from the Settings panel. The right
-        frame is the failure state that matters: notifications refused, on a mirror set to
-        ask in one. It must never quietly behave like counting-only.
+        The same three cards, reached from a mirror or from the Settings panel. Tapping
+        "Notification only" fires the permission prompt on the spot. The right frame is
+        what a decline looks like: the selection does not take, and the previous choice
+        stands.
       </p>
     </div>
 
@@ -790,8 +796,9 @@
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
-                  <div class="opt-t">Quiet question</div>
-                  <div class="opt-b">A notification asks why. Answer it there, or leave it. TikTok opens either way.</div>
+                  <div class="opt-t">Notification only</div>
+                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
+                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
                 </div>
               </div>
               <div class="opt">
@@ -814,38 +821,38 @@
           <div class="body">
             <div class="card" style="margin-top:14px">
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="tick">✓</div>
                 <div>
                   <div class="opt-t">Full reflection</div>
                   <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
                 </div>
               </div>
               <div class="opt">
-                <div class="tick">✓</div>
+                <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Quiet question</div>
-                  <div class="opt-b">A notification asks why. Answer it there, or leave it. TikTok opens either way.</div>
+                  <div class="opt-t">Notification only</div>
+                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
                 </div>
               </div>
             </div>
             <div class="warn">
-              <div class="t">Notifications are off</div>
-              <div class="b">This mirror is only counting until you turn them on.</div>
+              <div class="t">Notifications are off, so this mirror can't ask in one.</div>
               <div class="banner" style="background:transparent;padding:0;margin:9px 0 0">
                 <span class="btn">Open Settings</span>
               </div>
             </div>
           </div>
         </div>
-        <div class="cap">the refused state, never silent</div>
+        <div class="cap">after a declined prompt: the tick never moved</div>
       </div>
 
       <div class="notes">
         <h4>Rules</h4>
         <ul>
           <li>The picker is <b>standing policy only</b>. Pause is not one of the cards: a temporary control in a permanent list is how "paused until last Tuesday" becomes a support email.</li>
-          <li>Selecting the quiet question outside onboarding is the one moment the user has opted into a notification feature, so that is where the alert ask belongs.</li>
+          <li>Tapping the notification card <b>is</b> the opt-in, so that is where the alert prompt fires. Decline and the selection does not take.</li>
           <li>The ask is shown <b>at most once, ever</b>. A decline revokes the provisional delivery the weekly review already rides.</li>
+          <li>Only this flow is gated. Full reflection and Counting only need no permission and select instantly.</li>
         </ul>
         <h4>Reached from</h4>
         <ul>
@@ -916,12 +923,12 @@
           <tr>
             <td class="p">SettingsView, Mirrors section</td>
             <td><span class="strike">Pause Impulse Mirror</span></td>
-            <td><b>Pause reflections</b></td>
+            <td><b>Pause all reflections</b></td>
           </tr>
           <tr>
             <td class="p">TargetsListView, toolbar a11y label</td>
             <td><span class="strike">Pause Impulse Mirror</span></td>
-            <td><b>Pause reflections</b></td>
+            <td><b>Pause all reflections</b></td>
           </tr>
           <tr>
             <td class="p">MirrorView, toolbar a11y label</td>
@@ -929,14 +936,24 @@
             <td><b>Pause Reddit reflections</b></td>
           </tr>
           <tr>
-            <td class="p">PausePhrase.sheetTitle</td>
+            <td class="p">PausePhrase.appSheetTitle</td>
             <td>Pause Reddit Reflections</td>
             <td>unchanged, already right</td>
+          </tr>
+          <tr>
+            <td class="p">PausePhrase.globalSheetTitle</td>
+            <td>Pause Reflections</td>
+            <td><b>Pause All Reflections</b>, proposed: its per-app sibling names its scope and this one does not</td>
           </tr>
           <tr>
             <td class="p">PausePhrase.stillCountedNote</td>
             <td>While paused, Reddit opens without prompting for reflection. Your mirror still counts it.</td>
             <td>unchanged, and it becomes the sentence the whole feature rests on</td>
+          </tr>
+          <tr>
+            <td class="p">MirrorView.pausedNote</td>
+            <td><span class="strike">N of these slid by while reflections were paused.</span></td>
+            <td><b>Deleted.</b> It does not matter to the user</td>
           </tr>
           <tr>
             <td class="p">ReflectionFlowsView footer</td>
