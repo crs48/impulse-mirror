@@ -1,4 +1,4 @@
-<title>Reflection Flows</title>
+<title>Mirror Styles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Nunito:wght@400;600;700&display=swap">
@@ -108,7 +108,7 @@
   }
   .meta b { color: var(--text-2); font-weight: 500; }
 
-  /* ── The three flows, as a key ────────────────────────────────────── */
+  /* ── The three styles, as a key ────────────────────────────────────── */
   .key {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -489,7 +489,7 @@
 
   <header class="masthead">
     <div class="eyebrow">Exploration 0088 · mockups</div>
-    <h1>Reflection Flows</h1>
+    <h1>Mirror Styles</h1>
     <p class="standfirst">
       Every mirror asks the same way today, and pause is the only control over it.
       These screens give each mirror a standing choice of how loudly it asks, and
@@ -499,25 +499,25 @@
       <span><b>Status</b> pre-implementation</span>
       <span><b>Screens</b> six</span>
       <span><b>Palette</b> Tokens.swift, light</span>
-      <span><b>Doc</b> 0088_[_]_REFLECTION_FLOWS_HOW_EACH_MIRROR_ASKS.md</span>
+      <span><b>Doc</b> 0088_[_]_MIRROR_STYLES.md</span>
     </div>
   </header>
 
   <div class="key">
     <div>
-      <h3>Full reflection</h3>
+      <h3>Standard</h3>
       <p>The screen opens before the app does. Today's behaviour, and what every existing mirror keeps.</p>
-      <code>ReflectionFlow.screen</code>
+      <code>MirrorStyle.screen</code>
     </div>
     <div>
-      <h3>Notification only</h3>
+      <h3>Minimal</h3>
       <p>A push notification, posted by the automation you already built. Answer it inline, or leave it. Needs permission.</p>
-      <code>ReflectionFlow.notification</code>
+      <code>MirrorStyle.notification</code>
     </div>
     <div>
-      <h3>Counting only</h3>
-      <p>No question, ever. The mirror still counts every reach and still draws its charts.</p>
-      <code>ReflectionFlow.count</code>
+      <h3>Silent <span style="font-weight:400;color:var(--text-3)">(name open)</span></h3>
+      <p>No question, ever. The mirror still counts every reach and still draws its charts. Alternatives on the table: Counting only, Tracking only.</p>
+      <code>MirrorStyle.count</code>
     </div>
   </div>
 
@@ -525,11 +525,11 @@
   <section>
     <div class="sec-head">
       <div class="eyebrow">Screen 1 · Onboarding, new step between picking the app and connecting it</div>
-      <h2>How should this mirror ask?</h2>
+      <h2>Choose a Mirror Style</h2>
       <p>
         Three cards, one sentence each, written about the app the user just picked.
-        Full reflection is preselected, so a user who taps straight through gets
-        exactly today's product.
+        Standard is preselected, so a user who taps straight through gets exactly
+        today's product.
       </p>
     </div>
 
@@ -538,20 +538,20 @@
         <div class="phone">
           <div class="status"><span>9:41</span><span>▮▮▮</span></div>
           <div class="body">
-            <p class="h-title">How should this mirror ask?</p>
+            <p class="h-title">Choose a Mirror Style</p>
             <p class="h-sub">You can change this any time.</p>
             <div class="card" style="margin-top:22px">
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
-                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before Reddit does. You say why, then continue.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Notification only</div>
+                  <div class="opt-t">Minimal</div>
                   <div class="opt-b">A notification asks why. Answer it right there, or leave it. Reddit opens either way.</div>
                   <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
                 </div>
@@ -559,7 +559,7 @@
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Counting only</div>
+                  <div class="opt-t">Silent</div>
                   <div class="opt-b">No question. Your mirror still counts every time you reach for Reddit.</div>
                 </div>
               </div>
@@ -569,7 +569,7 @@
             </div>
           </div>
         </div>
-        <div class="cap">OnboardingProgress.Step.pickFlow → FlowPickerView</div>
+        <div class="cap">OnboardingProgress.Step.pickStyle → StylePickerView</div>
       </div>
 
       <div class="notes">
@@ -577,7 +577,7 @@
         <ul>
           <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
           <li>The same slide transition as the other steps. No cross-fade.</li>
-          <li><b>The tap asks.</b> Selecting "Notification only" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Full reflection stands.</li>
+          <li><b>The tap asks.</b> Selecting "Minimal" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Standard stands.</li>
           <li>The card says so <b>before</b> the tap, so the prompt is never the first the user hears of it.</li>
         </ul>
         <h4>Copy on this screen</h4>
@@ -636,14 +636,14 @@
       <div class="notes">
         <h4>Mechanics</h4>
         <ul>
-          <li>The intent <b>never escalates</b> in this flow. The user stays in Reddit.</li>
+          <li>The intent <b>never escalates</b> in this style. The user stays in Reddit.</li>
           <li>The reach is minted <b>at post time</b>, so counting never depends on an answer, and its id rides in <code>userInfo</code>.</li>
           <li>Ignoring it is free: the card is swept after its TTL and the reach still counts.</li>
           <li>A tap on the body opens the reflection screen on that same reach, with the hand-off back to Reddit intact.</li>
         </ul>
         <h4>The sharp edge</h4>
         <ul>
-          <li>Provisional delivery is Notification Center only, which for this question is close to invisible. This flow needs a real alert ask, which is why it is asked for at the moment the flow is chosen.</li>
+          <li>Provisional delivery is Notification Center only, which for this question is close to invisible. This style needs a real alert ask, which is why it is asked for at the moment the style is chosen.</li>
           <li>A decline is app-wide and permanent: it also revokes the quiet delivery the weekly review rides. Shown at most once, ever.</li>
           <li>Permission revoked later? The mirror <b>falls back to silent</b> and keeps counting. Its stored setting is untouched, so granting again restores the question with no user action.</li>
         </ul>
@@ -655,9 +655,9 @@
   <section>
     <div class="sec-head">
       <div class="eyebrow">Screen 3 · Settings → Mirrors → the panel for all your mirrors</div>
-      <h2>How your mirrors ask</h2>
+      <h2>Every mirror, and its style</h2>
       <p>
-        One row per mirror, its flow as the trailing value, tap to change. A list, not a
+        One row per mirror, its style as the trailing value, tap to change. A list, not a
         matrix, and no "set all to" action: with five mirrors it saves nothing and it is
         the kind of control that produces an unrecoverable oops.
       </p>
@@ -667,14 +667,14 @@
       <div class="stage-col">
         <div class="phone">
           <div class="status"><span>9:41</span><span>▮▮▮</span></div>
-          <div class="navbar"><span class="back">‹ Settings</span>How your mirrors ask</div>
+          <div class="navbar"><span class="back">‹ Settings</span>Mirror Styles</div>
           <div class="body">
             <div class="card" style="margin-top:12px">
-              <div class="row"><div class="glyph">◍</div><div class="name">Reddit</div><div class="val">Full reflection</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">Instagram</div><div class="val">Full reflection</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">TikTok</div><div class="val">Notification only</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">YouTube</div><div class="val">Notification only</div><div class="chev">›</div></div>
-              <div class="row"><div class="glyph">◍</div><div class="name">Slack</div><div class="val">Counting only</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Reddit</div><div class="val">Standard</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Instagram</div><div class="val">Standard</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">TikTok</div><div class="val">Minimal</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">YouTube</div><div class="val">Minimal</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Slack</div><div class="val">Silent</div><div class="chev">›</div></div>
             </div>
             <p class="footnote">
               Pausing silences every mirror while it is on, whatever each one is set to.
@@ -682,15 +682,15 @@
             </p>
           </div>
         </div>
-        <div class="cap">ReflectionFlowsView, under the existing Mirrors section</div>
+        <div class="cap">MirrorStylesView, under the existing Mirrors section</div>
       </div>
 
       <div class="notes">
         <h4>Where it sits</h4>
         <ul>
-          <li>Settings' Mirrors section gains a third row, under "Add a Mirror" and above the pause row: <b>How your mirrors ask</b>.</li>
+          <li>Settings' Mirrors section gains a third row, under "Add a Mirror" and above the pause row: <b>Mirror styles</b>.</li>
           <li>Tracked mirrors only. A removed mirror keeps its row and its UUID in the store, but it asks nothing and belongs on no list.</li>
-          <li>A mirror set to notifications on a device that has since turned them off reads <b>Counting only</b> here, with a line saying why. The stored setting is unchanged.</li>
+          <li>A mirror set to notifications on a device that has since turned them off reads <b>Silent</b> here, with a line saying why. The stored setting is unchanged.</li>
         </ul>
         <h4>The footer is load-bearing</h4>
         <ul>
@@ -708,7 +708,7 @@
       <h2>One row, near the end</h2>
       <p>
         The mirror screen is a report, so the setting goes where the other acts already
-        are: past everything the mirror has to say, above Remove Mirror. When the flow is
+        are: past everything the mirror has to say, above Remove Mirror. When the style is
         not the full reflection, a single caption says so under the day's headline, so the
         numbers are never quietly unexplained.
       </p>
@@ -740,7 +740,7 @@
 
             <div class="seclabel">This mirror</div>
             <div class="card">
-              <div class="row"><div class="glyph">◑</div><div class="name">How this mirror asks</div><div class="val">Counting only</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◑</div><div class="name">Mirror style</div><div class="val">Silent</div><div class="chev">›</div></div>
             </div>
             <div class="bottom">
               <div class="capsule">Write a Reflection</div>
@@ -751,11 +751,11 @@
       </div>
 
       <div class="notes">
-        <h4>Captions, by flow</h4>
+        <h4>Captions, by style</h4>
         <ul>
-          <li><code>.screen</code> — no caption. Nothing to explain.</li>
-          <li><code>.notification</code> — <b>This mirror asks in a notification.</b></li>
-          <li><code>.count</code> — <b>This mirror counts without asking.</b></li>
+          <li><code>.screen</code> (Standard) — no caption. Nothing to explain.</li>
+          <li><code>.notification</code> (Minimal) — <b>This mirror asks in a notification.</b></li>
+          <li><code>.count</code> (Silent) — <b>This mirror counts without asking.</b></li>
         </ul>
         <h4>One caption leaves</h4>
         <ul>
@@ -773,7 +773,7 @@
       <h2>Changing a mirror, and the tap that asks</h2>
       <p>
         The same three cards, reached from a mirror or from the Settings panel. Tapping
-        "Notification only" fires the permission prompt on the spot. The right frame is
+        "Minimal" fires the permission prompt on the spot. The right frame is
         what a decline looks like: the selection does not take, and the previous choice
         stands.
       </p>
@@ -783,20 +783,20 @@
       <div class="stage-col">
         <div class="phone short">
           <div class="status"><span>9:41</span><span>▮▮▮</span></div>
-          <div class="navbar"><span class="back">‹ TikTok</span>How this mirror asks</div>
+          <div class="navbar"><span class="back">‹ TikTok</span>Mirror Style</div>
           <div class="body">
             <div class="card" style="margin-top:14px">
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
-                  <div class="opt-t">Notification only</div>
+                  <div class="opt-t">Minimal</div>
                   <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
                   <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
                 </div>
@@ -804,33 +804,33 @@
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Counting only</div>
+                  <div class="opt-t">Silent</div>
                   <div class="opt-b">No question. Your mirror still counts every time you reach for TikTok.</div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="cap">FlowPickerView, pushed from a mirror</div>
+        <div class="cap">StylePickerView, pushed from a mirror</div>
       </div>
 
       <div class="stage-col">
         <div class="phone short">
           <div class="status"><span>9:41</span><span>▮▮▮</span></div>
-          <div class="navbar"><span class="back">‹ TikTok</span>How this mirror asks</div>
+          <div class="navbar"><span class="back">‹ TikTok</span>Mirror Style</div>
           <div class="body">
             <div class="card" style="margin-top:14px">
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
-                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
-                  <div class="opt-t">Notification only</div>
+                  <div class="opt-t">Minimal</div>
                   <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
                 </div>
               </div>
@@ -852,7 +852,7 @@
           <li>The picker is <b>standing policy only</b>. Pause is not one of the cards: a temporary control in a permanent list is how "paused until last Tuesday" becomes a support email.</li>
           <li>Tapping the notification card <b>is</b> the opt-in, so that is where the alert prompt fires. Decline and the selection does not take.</li>
           <li>The ask is shown <b>at most once, ever</b>. A decline revokes the provisional delivery the weekly review already rides.</li>
-          <li>Only this flow is gated. Full reflection and Counting only need no permission and select instantly.</li>
+          <li>Only this style is gated. Standard and Silent need no permission and select instantly.</li>
         </ul>
         <h4>Reached from</h4>
         <ul>
@@ -908,8 +908,8 @@
       <div class="notes">
         <h4>Behaviour</h4>
         <ul>
-          <li>Pause sits <b>above</b> flow in the gate. A paused mirror is silent whatever it is set to, and resuming restores the standing choice.</li>
-          <li>Pause never writes the flow, and the flow never expires. They are different kinds of fact and they keep different homes: the flow on the model, pause in UserDefaults where it dies with the device.</li>
+          <li>Pause sits <b>above</b> style in the gate. A paused mirror is silent whatever it is set to, and resuming restores the standing choice.</li>
+          <li>Pause never writes the style, and the style never expires. They are different kinds of fact and they keep different homes: the style on the model, pause in UserDefaults where it dies with the device.</li>
         </ul>
       </div>
     </div>
@@ -956,7 +956,7 @@
             <td><b>Deleted.</b> It does not matter to the user</td>
           </tr>
           <tr>
-            <td class="p">ReflectionFlowsView footer</td>
+            <td class="p">MirrorStylesView footer</td>
             <td>—</td>
             <td><b>Pausing silences every mirror while it is on, whatever each one is set to. Your mirrors keep counting.</b></td>
           </tr>
