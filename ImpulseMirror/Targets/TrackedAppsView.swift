@@ -161,7 +161,11 @@ struct TrackedAppsView: View {
                                     Button { open(row) } label: { appRow(row) }
                                         .buttonStyle(.plain)
                                     if index < section.rows.count - 1 {
-                                        CardDivider(inset: Tokens.rowDividerInset)
+                                        // 0088 review — no leading chip to
+                                        // clear any more; the inset now just
+                                        // lines up with the row's own text,
+                                        // same as the section header above it.
+                                        CardDivider(inset: Tokens.gutter)
                                             .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                     }
                                 }
@@ -313,27 +317,12 @@ struct TrackedAppsView: View {
         }
     }
 
-    /// One catalog row. Keeps the SF Symbol (0061: iconography is design's
-    /// call, later) and the existing status chip; only the container changed.
+    /// One catalog row (0088 review): `CatalogRow`, not `AppRow` — see that
+    /// type's doc for why this list dropped its icon. The status chip is the
+    /// only thing that varies per row here now.
     private func appRow(_ row: Row) -> some View {
-        HStack(spacing: Tokens.Space.m) {
-            // Resolved here, not in `rows`: this runs for the rows actually
-            // drawn, where building the Row list runs for all 220.
-            Image(systemName: SchemeRegistry.displaySymbol(row.symbol,
-                                                           fallback: row.fallbackSymbol))
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
-            Text(row.name)
-                .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
-            Spacer(minLength: Tokens.Space.s)
-            status(row)
-        }
-        .padding(.leading, Tokens.gutter)
-        .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-        .frame(minHeight: Tokens.rowHeight)
-        .contentShape(Rectangle())
+        CatalogRow(name: row.name) { status(row) }
+            .padding(.trailing, showsIndex ? Self.indexWidth : 0)
     }
 
     // MARK: Grouping and search
@@ -400,19 +389,9 @@ struct TrackedAppsView: View {
         /// use a UUID instead.
         let id: String
         let name: String
-        /// The **authored** symbol, not the resolved one. Resolution is a
-        /// display concern (`SchemeRegistry.displaySymbol`) and depends on the
-        /// running OS; persisting its result would freeze a degraded icon into
-        /// the target forever, on a phone that may later be updated.
-        let symbol: String
-        let fallbackSymbol: String
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
-
-        /// A grandfathered target's symbol was chosen by the user in a form
-        /// that no longer exists, so there is no category to fall back to.
-        static let grandfatheredFallback = "app"
     }
 
     private func buildRows() -> [Row] {
@@ -428,8 +407,6 @@ struct TrackedAppsView: View {
             seen.insert(scheme)
             let t = byScheme[scheme]
             result.append(Row(id: entry.name, name: entry.name,
-                              symbol: entry.symbol,
-                              fallbackSymbol: entry.category.fallbackSymbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
@@ -443,8 +420,7 @@ struct TrackedAppsView: View {
         // SwiftUI dropping one.
         for t in targets where !seen.contains(t.urlScheme) {
             result.append(Row(id: t.id.uuidString,
-                              name: t.displayName, symbol: t.sfSymbol,
-                              fallbackSymbol: Row.grandfatheredFallback,
+                              name: t.displayName,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }
         return result

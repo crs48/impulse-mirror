@@ -40,9 +40,12 @@ final class CatalogPerformanceTests: XCTestCase {
         // is the only way a warm pass reaches 10ms.
         //
         // The cache's real value is on the cold path — 145 first-time-per-name
-        // resolutions cost 17ms warm-simulator and 160ms cold — and that is
-        // guarded by counting, not timing, in
-        // `AddScreenRenderTests.testAddScreenPresentationResolvesOnlyTheRowsOnScreen`.
+        // resolutions cost 17ms warm-simulator and 160ms cold — and that used
+        // to be guarded by counting, not timing, in
+        // `AddScreenRenderTests.testAddScreenPresentationResolvesNoSymbols`.
+        // 0088's review pass removed the add screen's per-app icon entirely,
+        // so that test now asserts the plainer thing: presenting the screen
+        // resolves none at all.
         XCTAssertLessThan(perPass, 0.010,
                           "symbol resolution regressed to \(perPass * 1000)ms per warm pass; "
                           + "is resolution doing real work per call now?")
@@ -115,11 +118,13 @@ final class CatalogPerformanceTests: XCTestCase {
 /// count is stable to zero percent. So the guard was split in two and neither
 /// half is a stopwatch pointed at a cold path:
 ///
-/// - `testAddScreenPresentationResolvesOnlyTheRowsOnScreen` asks the original
+/// - `testAddScreenPresentationResolvesNoSymbols` asked the original
 ///   question — is whole-catalog work back on the load path? — by **counting**
-///   resolutions rather than timing them. It is exact on any machine, and it
-///   is strictly more sensitive than the stopwatch was: it fails even on a
-///   simulator warm enough for the regression to cost 0.2ms.
+///   resolutions rather than timing them, back when the add screen drew a
+///   per-app icon at all. 0088's review pass removed that icon, so the same
+///   test now asks the plainer, ordering-independent question this file's
+///   own doc comment above it explains: does presenting the screen move the
+///   count by anything but zero?
 /// - `testSteadyStateLayoutAgainstACatalogFreeReplica` keeps a timing signal,
 ///   **relative** to a structurally identical replica with no catalog in it,
 ///   measured in the same process. Runner speed divides out.
@@ -205,78 +210,39 @@ final class AddScreenRenderTests: XCTestCase {
 
     // MARK: The guard
 
-    /// **The guard the timing assertion used to be.** Opening the add screen
-    /// must resolve the symbols for the rows on screen, not for the catalog.
-    ///
-    /// This is the regression that was found and fixed on 2026-08-05:
-    /// resolution ran for every entry at once, in a lazy static built on the
-    /// first body evaluation, to answer a question about the dozen rows
-    /// visible. It cost a median 322ms against 191ms on the real screen.
-    ///
-    /// Asked as a count it needs no budget, no headroom and no tolerance for a
-    /// busy runner — and it catches the regression even in the conditions that
-    /// hid it from the stopwatch, on a simulator warm enough that resolving
-    /// all 145 names costs a fifth of a millisecond.
-    ///
-    /// **The name is load-bearing.** The regression is once-per-process work,
-    /// so it is only visible to whoever presents the add screen first, and
-    /// XCTest runs a class's tests alphabetically — `testAdd…` sorts ahead of
-    /// the rest of this class. The first draft was called
-    /// `testFirstPresentation…`, which sorted *after* a test that had already
-    /// presented the screen and built the lazy static; with the regression
-    /// deliberately reintroduced, it stayed green. Hence both the name and the
-    /// precondition below, so the next person gets a failure rather than a
-    /// false pass.
-    func testAddScreenPresentationResolvesOnlyTheRowsOnScreen() throws {
-        // Nothing may have resolved a catalog symbol yet — not in this class
-        // and not in another one. `AppSearchTests` resolves the whole catalog
-        // and sorts after this file by a single letter; if that ever stops
-        // being true, this fails loudly rather than measuring an already-warm
-        // cache and reporting a clean bill of health.
-        XCTAssertEqual(SchemeRegistry.resolvedSymbolCount, 0,
-                       "something resolved catalog symbols before this test ran, so a "
-                       + "once-per-process regression is no longer observable. This test has "
-                       + "to be the first thing in the bundle to present the add screen.")
-
+    /// **What this used to guard, and what it guards now.** Until 0088's
+    /// review pass, opening the add screen was expected to resolve the
+    /// symbols for the ~24 rows on screen, never the whole catalog — a real
+    /// regression, found and fixed 2026-08-05, cost a median 322ms against
+    /// 191ms by resolving every entry at once. That whole class of bug is
+    /// gone now for a bigger reason than a fix: `TrackedAppsView` draws no
+    /// per-app icon at all any more (`CatalogRow`, not the old
+    /// `SchemeRegistry.displaySymbol`-backed row — an alphabetically
+    /// sectioned catalog does not need a letter to repeat what its own
+    /// section header already said). So the question this asks changed from
+    /// "how many, and is that too many?" to the simpler "does presenting
+    /// this screen resolve any catalog symbols at all?" — the answer must
+    /// always be no, and a delta rather than an absolute count is what makes
+    /// that true regardless of what any other test in the bundle has already
+    /// done: no ordering precondition needed, unlike the guard this replaces.
+    func testAddScreenPresentationResolvesNoSymbols() throws {
         let container = try container()
         warmTheProcess(container)
 
-        // The one genuine first presentation in the process belongs to this
-        // test, so this is also the only place the cold number can honestly be
-        // printed. Printed, not asserted — it is the number someone
-        // investigating this screen wants to read, and the number nothing
-        // should ever be judged on. (A second test used to present the screen
-        // and print this under the heading "first ever presentation". Once the
-        // count test sorted ahead of it, it was reporting a warm layout under
-        // a cold label.)
+        // Delta, not an absolute count: some other test elsewhere in the
+        // bundle may already have resolved every catalog symbol by the time
+        // this runs, and that is fine — the claim here is narrower than "the
+        // count is zero," it is "presenting this screen did not move it."
+        let before = SchemeRegistry.resolvedSymbolCount
         let cold = layoutOnce(NavigationStack { TrackedAppsView() }.modelContainer(container))
+        let after = SchemeRegistry.resolvedSymbolCount
 
-        let resolved = SchemeRegistry.resolvedSymbolCount
-        let catalog = SchemeRegistry.known.count
         print("add screen, first ever presentation: \(String(format: "%.1f", cold * 1000))ms")
-        print("add screen resolved \(resolved) of \(catalog) catalog symbols on presentation")
 
-        // A lower bound too, or the guard passes for the wrong reason: a
-        // change that stopped rows rendering at all under this harness would
-        // otherwise read as a perfect result.
-        XCTAssertGreaterThan(resolved, 0,
-                             "no symbols resolved at all — the harness stopped rendering rows, "
-                             + "so the upper bound below is not measuring anything")
-
-        // And a sanity check on the other side: the bound below only
-        // discriminates while the catalog is much larger than a screenful.
-        XCTAssertGreaterThan(catalog, 120,
-                             "the catalog shrank to \(catalog); the bound below no longer "
-                             + "separates a screenful of rows from all of them")
-
-        // 852pt of screen over 56pt rows is ~15 rows, and SwiftUI builds a
-        // screen or so beyond the viewport: 24 in practice. The bound is
-        // generous against that — it is a count, so it does not drift with
-        // runner load, and the failure being guarded resolves every entry in
-        // the catalog rather than sixty of them.
-        XCTAssertLessThan(resolved, 60,
-                          "opening the add screen resolved \(resolved) of \(catalog) symbols; "
-                          + "is per-catalog work back on the load path?")
+        XCTAssertEqual(after, before,
+                       "presenting the add screen resolved \(after - before) catalog symbol(s); "
+                       + "it draws no per-app icon any more (CatalogRow), so nothing here should "
+                       + "ever call SchemeRegistry.displaySymbol — is a per-row icon back?")
 
         // The mechanism `CatalogPrewarm` (0088) exists to exploit: a fresh
         // presentation of the same view type, once one has already run, is

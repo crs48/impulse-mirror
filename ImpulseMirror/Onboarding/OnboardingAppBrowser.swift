@@ -54,11 +54,17 @@ struct OnboardingAppBrowser: View {
                                             onSelect(entry)
                                             dismiss()
                                         } label: {
-                                            AppRow(name: entry.name, accessory: .none)
+                                            // 0088 review — `CatalogRow`, not
+                                            // `AppRow`: see that type's doc
+                                            // for why an alphabetically
+                                            // sectioned catalog drops the
+                                            // letter avatar `AppRow` always
+                                            // draws.
+                                            CatalogRow(name: entry.name)
                                         }
                                         .buttonStyle(.plain)
                                         if index < section.rows.count - 1 {
-                                            CardDivider(inset: Tokens.rowDividerInset)
+                                            CardDivider(inset: Tokens.gutter)
                                                 .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                         }
                                     }
