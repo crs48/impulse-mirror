@@ -42,7 +42,10 @@ struct MirrorStylesView: View {
                                 stylePicker(for: target)
                             } label: {
                                 AppRow(name: target.displayName,
-                                       detail: detail(for: target))
+                                       detail: target.mirrorStyle.label,
+                                       flagSymbol: needsAttention(target)
+                                           ? "exclamationmark.circle" : nil,
+                                       flagLabel: "Notifications are off")
                             }
                             .buttonStyle(.plain)
                             if index < targets.count - 1 {
@@ -84,21 +87,18 @@ struct MirrorStylesView: View {
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
-    /// off is *behaving* as Silent. The row keeps saying **Minimal** and flags
-    /// it (Ananta, 2026-09-07): an earlier version substituted "Silent", which
-    /// meant the list and the picker it opened disagreed about what the mirror
-    /// was set to.
+    /// off is *behaving* as Silent, but it IS set to Minimal, so the row keeps
+    /// saying so and carries a mark instead (Ananta, 2026-09-07). An earlier
+    /// version substituted "Silent", which left the list and the picker it
+    /// opened disagreeing about what the mirror was set to.
     ///
-    /// The ⚠️ is the same universal misconfigured sign the Shortcuts action's
-    /// title carries, and it means the same thing here: this is set to
-    /// something the device is not currently doing. The explanation lives on
-    /// the mirror's own screen, which is where the sentence for it already is.
-    private func detail(for target: Target) -> String {
-        let style = target.mirrorStyle
-        if style == .notification && !NotificationAccess.allowed {
-            return "\(style.label) ⚠️"
-        }
-        return style.label
+    /// The mark is `exclamationmark.circle`, the same one the home shows on a
+    /// mirror whose automation is not built yet, and it is the same kind of
+    /// statement: this is set up to do something it is not currently doing.
+    /// The explanation lives on the mirror's own screen, which is where the
+    /// sentence for it already is.
+    private func needsAttention(_ target: Target) -> Bool {
+        target.mirrorStyle == .notification && !NotificationAccess.allowed
     }
 
     @ViewBuilder

@@ -27,6 +27,18 @@ struct AppRow: View {
     /// nothing on its own.
     var detailSymbol: String?
     var detailSymbolLabel: String?
+    /// A mark AFTER the detail, rather than instead of it (0090). For a row
+    /// whose value is set but not currently in effect: the styles panel's
+    /// Minimal mirror on a device with notifications off, which has to keep
+    /// saying Minimal (it IS set to Minimal) while showing that the phone is
+    /// not doing it.
+    ///
+    /// Not a re-opening of 0067, which cut a state glyph from beside the
+    /// home's detail: there the glyph repeated what the word already said
+    /// ("Paused", with a zzz beside it). Here the word and the mark say
+    /// different things, and dropping either loses one of them.
+    var flagSymbol: String?
+    var flagLabel: String?
     var accessory: Accessory = .chevron
 
     var body: some View {
@@ -57,6 +69,12 @@ struct AppRow: View {
                     // it glyph-rolled the app name too. Inert on rows whose
                     // detail never changes (the picker).
                     .contentTransition(.numericText())
+            }
+            if let flagSymbol {
+                Image(systemName: flagSymbol)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .accessibilityLabel(flagLabel ?? "")
             }
             switch accessory {
             case .chevron:
