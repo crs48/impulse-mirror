@@ -25,17 +25,23 @@ enum QuickReflectionCopy {
         "You just left \(app). What did you notice?"
     }
 
-    /// The field's placeholder on the reflection screen, where a mic sits
-    /// beside the keyboard and both are ways of answering.
+    /// The empty field's invitation, on the reflection screen and in the
+    /// notification's reply box.
     ///
-    /// Was "say it however it comes out" until 2026-09-07 (Ananta: "I
-    /// strongly dislike that phrase"). It performed permission, which is the
-    /// voice this app keeps out of everything else it says, and a placeholder
-    /// has one job: say what the empty box takes.
-    static let placeholder = "Type or speak"
-
-    /// The notification reply field's placeholder. Not the same string,
-    /// because there is no mic in a notification and an instruction that
-    /// offers one is a small lie.
-    static let replyPlaceholder = "Type your answer"
+    /// Two rewrites to get here. "Say it however it comes out" was the
+    /// original and Ananta strongly disliked it; "Type or speak" replaced it
+    /// and was worse for a reason worth keeping written down — it described
+    /// the input method for a box that only takes typing, and it threw away
+    /// the thing the original was actually for. **The invitation is to write
+    /// without composing.** That is the whole point of the field: a reach is
+    /// a half-formed thing, and a field that reads as a form gets answered
+    /// like one.
+    ///
+    /// Ananta's wording, 2026-09-07. The second clause is not comfort: these
+    /// words never leave the device, and someone deciding how honest to be
+    /// deserves to know that at the moment they decide.
+    ///
+    /// Lowercase on purpose, as the original was: a placeholder that
+    /// sentence-cases itself reads as an instruction.
+    static let placeholder = "type freely, this is just for you"
 }
