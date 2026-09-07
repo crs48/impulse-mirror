@@ -597,9 +597,7 @@ would use out loud. Two rules the first two drafts broke:
 The picker:
 
 - Title (onboarding): **"Choose a Mirror Style"**.
-  Subtitle: **"Pick how this one works. You can change it any time."**
-  (parallel to the app-picker screen before it, which says "Pick one app to
-  start. You can add more anytime.")
+  Subtitle: **"You can change it any time."**
 - Nav title elsewhere: **"Mirror Style"**. The row that opens it reads
   **"Mirror style"**, with the current style as its value.
 
@@ -608,10 +606,13 @@ The three cards:
 | Style | Card |
 |---|---|
 | **Standard** | "The reflection screen opens before Instagram does. You can write something, or skip straight through." |
-| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Answer it there, tap it to open the reflection screen, or leave it." <br> Second line, before the tap: "You'll need to allow notifications." |
+| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it." <br> Third line, before the tap: "You'll need to allow notifications." |
 | **Silent** | "No reflections. Your mirror just counts every time you open Instagram." |
 
-Three things these carry on purpose. **"Push notification", not
+The gesture words are load-bearing: **press and hold** reveals the reply
+field on the notification itself, **tap** opens the full screen, and
+**standard** is the same word as the Standard style, because it is the same
+screen. Three things these carry on purpose. **"Push notification", not
 "notification"** (Ananta, 2026-09-07): a notification could be anything the
 app sends, and this one is the thing that arrives on your phone as you open
 the app. **"Reflect" / "reflections"** runs through all three, which is the
@@ -707,7 +708,11 @@ enum MirrorStyle: String, CaseIterable {
         case .screen:
             return "The reflection screen opens before \(app) does. You can write something, or skip straight through."
         case .notification:
-            return "A push notification prompts you to reflect every time you open \(app). Answer it there, tap it to open the reflection screen, or leave it."
+            // "Press and hold", not "hard press" (Ananta asked for the
+            // latter): hard-pressing is 3D Touch, which no iPhone shipped
+            // since the XR has. The gesture that reveals the reply field on
+            // a current device is a press and hold.
+            return "A push notification prompts you to reflect every time you open \(app). Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it."
         case .count:
             return "No reflections. Your mirror just counts every time you open \(app)."
         }
