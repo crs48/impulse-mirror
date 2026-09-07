@@ -25,18 +25,6 @@ import SwiftData
 /// nothing else (0059) — plus whatever custom targets a pre-0059 build already created,
 /// which are grandfathered (see `rows`).
 ///
-/// **0088 — back on `List`, for a different reason than 0061 left it.** A
-/// `LazyVStack` never reuses a row once built; every name search brings newly
-/// into view is a fresh SwiftUI view from nothing, which is where a real
-/// device traced this screen's search lag to. `List` is SwiftUI's own
-/// wrapper around a real `UITableView`/`UICollectionView` and gets that reuse
-/// for free. The row swipe stays gone regardless — that was never about
-/// which container this screen used, it was `AppSetupView`'s untrack row
-/// being the more discoverable home, and nothing here reopens `.swipeActions`.
-/// `Section(header:)` stays unused too, on purpose: `List` pins section
-/// headers, and this screen's headers are meant to scroll past like every
-/// other row (see `body`'s own comment on this).
-///
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
@@ -141,17 +129,6 @@ struct TrackedAppsView: View {
     /// underneath the letters.
     private static let indexWidth: CGFloat = 22
 
-    /// One row's List chrome stripped to nothing, so it reads exactly like
-    /// the flat, hairline-divided rows this screen always drew (0088 review —
-    /// the List migration). Applied to every row-shaped thing in the list:
-    /// the scroll-to-top anchor, headers, app rows, dividers, the empty state.
-    private func plainRow<V: View>(_ content: V) -> some View {
-        content
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Tokens.surface)
-    }
-
     var body: some View {
         // Hoisted above the ZStack so the scroll and the rail share one
         // evaluation. `groups` sorts and buckets all 220 rows; asking for it
@@ -159,73 +136,59 @@ struct TrackedAppsView: View {
         let sections = groups
         ScrollViewReader { proxy in
             ZStack(alignment: .trailing) {
-                // `List`, not `ScrollView` + `LazyVStack` (0088 review): a
-                // `LazyVStack` never reuses a row once built, so a search
-                // that brings 24 never-before-seen names on screen builds 24
-                // new SwiftUI views from nothing; `List` is SwiftUI's own
-                // wrapper around a real `UITableView`/`UICollectionView` and
-                // gets that reuse for free.
-                //
-                // Deliberately NOT `Section(header:)`, even though these are
-                // sections. A `List` pins section headers — the exact thing
-                // the comment this replaced spent a paragraph avoiding
-                // ("pinning needs an opaque background to stop rows showing
-                // through the sticky strip... each section swap flickers at
-                // the seam"). Headers are plain rows instead, interleaved
-                // with their own section's app rows inside one flat
-                // `ForEach`, so they scroll like every other row and never
-                // pin. Nothing about `List`'s reuse benefit needs `Section`
-                // grouping — it virtualizes per row regardless.
-                List {
-                    plainRow(Color.clear.frame(height: 0))
-                        .id(Anchor.top)
-                    ForEach(sections, id: \.title) { section in
-                        plainRow(
-                            SectionLabel(section.title, tone: .strong)
-                                .padding(.top, Tokens.Space.l)
-                                .padding(.bottom, Tokens.Space.xs)
-                                .padding(.leading, Tokens.gutter)
-                                .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-                        )
-                        .id(section.title)
-                        ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-                            plainRow(
-                                Button { open(row) } label: { appRow(row) }
-                                    .buttonStyle(.plain)
-                            )
-                            if index < section.rows.count - 1 {
-                                // 0088 review — no leading chip to clear any
-                                // more; the inset lines up with the row's own
-                                // text, which is exactly what
-                                // `catalogRowInset` is.
-                                plainRow(
-                                    CardDivider(inset: Tokens.catalogRowInset)
-                                        .padding(.trailing, showsIndex ? Self.indexWidth : 0)
-                                )
+                ScrollView {
+                    // Headers scroll rather than pin. Pinning needs an opaque
+                    // background to stop rows showing through the sticky strip,
+                    // and that strip then sits directly under a *translucent*
+                    // navigation bar — so content stays visible above the
+                    // header while being hidden behind it, and each section
+                    // swap flickers at the seam. The letter rail is what pinned
+                    // headers were there for anyway: it answers "where am I"
+                    // without a strip that has to be painted over the scroll.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id(Anchor.top)
+                        ForEach(sections, id: \.title) { section in
+                            Section {
+                                // No Card. A card earns its keep on the home
+                                // screen, where three rows are one group worth
+                                // drawing a box around. Here there are 220 rows
+                                // in 27 groups, and the boxes become a drumbeat:
+                                // two corner radii and 12pt of padding per
+                                // section, which is most of the air between the
+                                // letters and the apps. A plain list with
+                                // hairlines is what a long index wants.
+                                ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
+                                    Button { open(row) } label: { appRow(row) }
+                                        .buttonStyle(.plain)
+                                    if index < section.rows.count - 1 {
+                                        // 0088 review — no leading chip to
+                                        // clear any more; the inset lines up
+                                        // with the row's own text, which is
+                                        // exactly what `catalogRowInset` is.
+                                        CardDivider(inset: Tokens.catalogRowInset)
+                                            .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+                                    }
+                                }
+                            } header: {
+                                SectionLabel(section.title, tone: .strong)
+                                    .padding(.top, Tokens.Space.l)
+                                    .padding(.bottom, Tokens.Space.xs)
+                                    .padding(.leading, Tokens.gutter)
+                                    .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+                                    .id(section.title)
                             }
                         }
-                    }
-                    if sections.isEmpty {
-                        plainRow(
+                        if sections.isEmpty {
                             Text("No apps match \u{201C}\(query)\u{201D}.")
                                 .font(.amBody)
                                 .foregroundStyle(Tokens.textSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
-                        )
+                        }
                     }
-                    // The old ScrollView's trailing `.padding(.bottom,
-                    // Tokens.Space.l)`, now a spacer row: List's own bottom
-                    // inset doesn't match this screen's own spacing scale.
-                    plainRow(Color.clear.frame(height: Tokens.Space.l))
+                    .padding(.bottom, Tokens.Space.l)
                 }
-                .listStyle(.plain)
-                // The List's own chrome, not a per-row one: without this the
-                // system list background shows through everywhere `plainRow`
-                // didn't already paint over it (the very top and bottom
-                // insets List still reserves for itself).
-                .scrollContentBackground(.hidden)
 
                 // Hidden while searching: the results are one short list, and
                 // an A-Z rail over three rows is furniture pretending to be a
