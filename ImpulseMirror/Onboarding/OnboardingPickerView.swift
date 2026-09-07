@@ -25,9 +25,13 @@ struct OnboardingPickerView: View {
 
     @State private var selected: String?
     /// 0088 — the way to the other ~140 apps. Presents `OnboardingAppBrowser`;
-    /// a pick there calls `select(_:)` below, the exact function the
-    /// shortlist's own rows call, so a first mirror made this way is
-    /// indistinguishable from one made off the shortlist.
+    /// a pick there calls `onContinue` directly (below, in the sheet), the
+    /// same call the shortlist's own "Continue" button makes, so a first
+    /// mirror made this way is indistinguishable from one made off the
+    /// shortlist. Deliberately not the shortlist's own select-then-Continue
+    /// two-step: searching the catalog and tapping a result already is the
+    /// deliberate choice that confirmation exists to guard against a bare
+    /// tap on the five-row grid.
     @State private var showingBrowser = false
 
     /// The shortlist, in the mockups' order. Deliberately the apps people

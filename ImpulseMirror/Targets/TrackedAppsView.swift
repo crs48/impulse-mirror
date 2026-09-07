@@ -42,30 +42,29 @@ struct TrackedAppsView: View {
     /// nothing to remove yet, and the row read as an exit from a task barely
     /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
     @State private var setupShowsUntrack = false
-    /// 0088 — the setup cover was closed and this screen should go with it.
-    /// Held rather than acted on so the dismissal happens in `onDismiss`,
-    /// after the cover has gone: same reason as `MirrorView`'s
-    /// `pendingRemoval`, where dismissing the host from inside the presented
-    /// view's own callback raced the drawer's dismissal.
-    @State private var pendingDismiss = false
 
-    /// 0088 — close this screen when the setup cover closes, rather than
-    /// returning to the catalog behind it. True only from the home's add
-    /// sheet, where the user came to make one mirror: leaving them standing in
-    /// a 220-app list cost two dismissals to get back. Settings keeps the
-    /// default — it *pushes* this view, so the catalog is the destination
-    /// there and popping it would be a surprise.
+    /// 0088 — close this screen whenever the setup cover or the manage sheet
+    /// closes, rather than returning to the catalog behind it. True only from
+    /// the home's add sheet, where the user came to make one mirror: leaving
+    /// them standing in a 220-app list cost two dismissals to get back.
+    /// Settings keeps the default — it *pushes* this view, so the catalog is
+    /// the destination there and popping it would be a surprise.
     ///
-    /// **Keyed on Close, not on finishing**, and that is forced rather than
-    /// chosen. `AppSetupView` fixes the guide's chrome to
-    /// `.underNavigationBar`, and the guide's only caller of `onDone` is a
-    /// footer button that renders solely under `.standalone` — the onboarding
-    /// shape. So no "the walk finished" signal reaches this screen at all, and
-    /// Close is the cover's one exit. The consequence is honest enough to
-    /// keep: the mirror is created at tap time either way, so someone who
-    /// backs out half-built still added what they came for and still wants the
-    /// home. The first cut of this hung off `onDone` and therefore did
-    /// nothing.
+    /// **Read directly from each surface's `onDismiss`, not from a flag any
+    /// button sets** (review pass, 0088 — see git history on this file for
+    /// the version that did it the other way, and the bug that came from it).
+    /// `onDismiss` fires no matter how the presentation ends — a button tap,
+    /// or an interactive swipe on the manage sheet's medium detent, which a
+    /// button-driven flag missed entirely: nothing set it on that path, so
+    /// swiping away silently stranded the user in the catalog. Checking this
+    /// property directly in `onDismiss` is correct by construction for every
+    /// exit, present or future, with nothing left for a new button to forget
+    /// to wire up.
+    ///
+    /// The consequence is honest enough to keep either way: the mirror is
+    /// created at tap time regardless of how setup ends, so someone who backs
+    /// out half-built, or simply swipes away, still added what they came for
+    /// and still wants the home.
     var dismissesAfterSetup = false
 
     @State private var query = ""
@@ -241,11 +240,12 @@ struct TrackedAppsView: View {
                 }
             }
             .compatFullScreenCover(item: $setupTarget) {
-            if pendingDismiss {
-                pendingDismiss = false
-                dismiss()
-            }
-        } content: { target in
+                // 0088 review — fires no matter how the cover closed. See
+                // `dismissesAfterSetup`'s own doc for why this checks the
+                // property directly instead of a flag each exit had to
+                // remember to set.
+                if dismissesAfterSetup { dismiss() }
+            } content: { target in
                 NavigationStack {
                     // `onDone` cannot fire from this host — see
                     // `dismissesAfterSetup`. Kept because the parameter is
@@ -254,25 +254,14 @@ struct TrackedAppsView: View {
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
                                  onUntrack: setupShowsUntrack ? {
-                                     // 0088 review — this is an exit from the
-                                     // cover exactly like Close below, and
-                                     // must be wired the same way: untracking
-                                     // from the home's add sheet is "done"
-                                     // too, not just closing without acting.
-                                     pendingDismiss = dismissesAfterSetup
                                      untrackFromSetup(target)
                                      setupTarget = nil
                                  } : nil)
                         .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
-                            // 0088 — the cover's only exit, so this is where
-                            // the home's sheet learns it is done.
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Close") {
-                                    pendingDismiss = dismissesAfterSetup
-                                    setupTarget = nil
-                                }
+                                Button("Close") { setupTarget = nil }
                             }
                         }
                 }
@@ -281,23 +270,23 @@ struct TrackedAppsView: View {
             // one act, no instructions. Medium detent — it is a glance, and
             // the catalog staying visible behind it says "nothing left to do".
             //
-            // 0088 review — this whole sheet had no `pendingDismiss` wiring at
-            // all: re-picking an app that's already tracked and already
-            // verified routes here (`open()`), not to the setup cover, so the
-            // Close-button fix above never covered it. `onDismiss` is native
-            // `.sheet` API here (unlike the cover, this isn't a
-            // `fullScreenCover`/`compatFullScreenCover`), so no PlatformCompat
-            // change is needed — only the same pendingDismiss pattern.
+            // 0088 review — re-picking an app that's already tracked and
+            // already verified routes here (`open()`), not to the setup
+            // cover, so this needs the same `dismissesAfterSetup` check as
+            // that one, not a second copy of it. A first version of this fix
+            // used a button-set flag instead of reading the property directly
+            // in `onDismiss`, and missed this sheet's own swipe-to-dismiss
+            // gesture entirely — nothing sets a flag on a swipe, so it left
+            // the user stranded in the catalog on a gesture more natural than
+            // finding the Close button. `onDismiss` firing unconditionally,
+            // regardless of how the sheet closed, is what a flag can't give
+            // you and a direct property read can.
             .sheet(item: $manageTarget) {
-                if pendingDismiss {
-                    pendingDismiss = false
-                    dismiss()
-                }
+                if dismissesAfterSetup { dismiss() }
             } content: { target in
                 NavigationStack {
                     MirrorManageView(target: target,
                                      onUntrack: {
-                                         pendingDismiss = dismissesAfterSetup
                                          untrackFromSetup(target)
                                          manageTarget = nil
                                      })
@@ -305,10 +294,7 @@ struct TrackedAppsView: View {
                         .inlineNavigationTitle()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Close") {
-                                    pendingDismiss = dismissesAfterSetup
-                                    manageTarget = nil
-                                }
+                                Button("Close") { manageTarget = nil }
                             }
                         }
                 }
@@ -377,10 +363,6 @@ struct TrackedAppsView: View {
         // Either way nothing walks `SchemeRegistry.known` here any more.
         return showsIndex ? browseSections
                           : AppSearch.sections(catalogRows, name: \.name, query: query)
-    }
-
-    private func rank(_ rows: [Row], for query: String) -> [Row] {
-        AppSearch.rank(rows, key: \.name, for: query)
     }
 
     /// A row's status, as data rather than a view (0088 review). Exists so
@@ -515,13 +497,4 @@ struct TrackedAppsView: View {
         ctx.saveRecordingFailure()
     }
 
-    /// Soft untrack — keeps the row + history, drops the app from the picker (and from
-    /// the action's App-field suggestions).
-    private func untrack(_ row: Row) {
-        guard let t = row.target else { return }
-        t.isTracked = false
-        t.endObserving()
-        Target.pruneResidue(for: t.id)
-        ctx.saveRecordingFailure()
-    }
 }
