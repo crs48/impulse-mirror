@@ -61,7 +61,7 @@ struct OnboardingHost: View {
             }
             .transition(Self.step)
         case .pickStyle:
-            // 0088 — the style is chosen here and written straight onto the
+            // 0090 — the style is chosen here and written straight onto the
             // Mirror the previous step made. If that row went missing between
             // steps (a store reset, a relaunch after a delete) the recovery is
             // the picker's, below: there is nothing to set a style on.

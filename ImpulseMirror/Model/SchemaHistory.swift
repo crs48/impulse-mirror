@@ -396,10 +396,10 @@ enum SchemaV3: VersionedSchema {
     }
 }
 
-// MARK: - V4 — observation windows (frozen by 0088)
+// MARK: - V4 — observation windows (frozen by 0090)
 
 /// The 0077 shape: the first version with `TrackingPeriod`, and the last
-/// without `Target.style`. Frozen by 0088 exactly as V3 was frozen by 0077 —
+/// without `Target.style`. Frozen by 0090 exactly as V3 was frozen by 0077 —
 /// these are never instantiated by app code, they exist so SwiftData can read
 /// a V4 store and migrate it forward.
 ///
@@ -529,7 +529,7 @@ enum SchemaV4: VersionedSchema {
     }
 }
 
-// MARK: - V5 — mirror styles (current, 0088)
+// MARK: - V5 — mirror styles (current, 0090)
 
 /// The live models. `AppDatabase` builds its container from this version.
 ///
@@ -586,7 +586,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // impossible, since a reach is itself proof that we were watching.
             .custom(fromVersion: SchemaV3.self, toVersion: SchemaV4.self,
                     willMigrate: nil, didMigrate: backfillObservationWindows),
-            // 0088 — one new optional attribute (`Target.style`) and nothing
+            // 0090 — one new optional attribute (`Target.style`) and nothing
             // else. There is deliberately no backfill: nil IS the value for
             // every existing mirror, and `Target.mirrorStyle` reads it as
             // `.screen`, which is the behaviour those mirrors already had.
@@ -629,7 +629,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     @Sendable
     private static func backfillObservationWindows(_ ctx: ModelContext) {
         do {
-            // The V4 types, explicitly (0088). This stage runs with the store
+            // The V4 types, explicitly (0090). This stage runs with the store
             // AT V4, so the context hands back `SchemaV4.Target` rows —
             // fetching the live `Target` here traps with "failed to cast
             // model", which is what freezing V4 turned this line into. It

@@ -11,7 +11,7 @@ import Foundation
 ///     prior interception left is the echo of that same reach: silent, and
 ///     nothing new is recorded. This beats pause, so "reflected, hit pause, then
 ///     continued" stays one reach, not a new paused one.
-///  2. **Pause outranks the style (0088)** — otherwise, a paused fire is silent but still a reach
+///  2. **Pause outranks the style (0090)** — otherwise, a paused fire is silent but still a reach
 ///     (`intercepted == false`), so a screen-share stays clean and honest.
 ///     Two scopes arm this same condition: the global pause (0035) and this
 ///     app's own pause (0067). They are disjunctive and never write each
@@ -19,7 +19,7 @@ import Foundation
 ///     app-paused, and each resume affordance clears only the scope it names.
 ///     The two checks are indistinguishable in outcome, so their order inside
 ///     this rule is prose, not policy.
-///  3. **The mirror's style (0088)** — otherwise this is a fire we intend to
+///  3. **The mirror's style (0090)** — otherwise this is a fire we intend to
 ///     act on, and the style says how loudly: `.screen` presents,
 ///     `.notification` posts a push notification, `.count` records and says
 ///     nothing. Pause sitting above this is the whole mental model of the
@@ -33,7 +33,7 @@ import Foundation
 /// So a run of opens while paused records a reach each; that is the intended
 /// reading, not a missing stamp.
 ///
-/// **Every other live decision DOES arm it (0088), including the silent one.**
+/// **Every other live decision DOES arm it (0090), including the silent one.**
 /// `.notify` and `.silent(.countingOnly)` stamp exactly as `.present` does,
 /// because a mirror's numbers have to mean the same thing in all three styles
 /// and across a change between them: one burst is one reach whatever the
@@ -65,7 +65,7 @@ enum InterceptionGate {
         /// for no behavioural difference. It can become an associated value if
         /// a reader ever needs to tell them apart.
         case paused
-        /// 0088 — this mirror counts without asking (`MirrorStyle.count`).
+        /// 0090 — this mirror counts without asking (`MirrorStyle.count`).
         /// Distinct from `.paused` because it is standing rather than
         /// temporary, and because it stamps the cooldown where pause does
         /// not. Also where a `.notification` mirror lands on a device that
@@ -77,7 +77,7 @@ enum InterceptionGate {
 
     enum Decision: Equatable {
         case present            // show the reflection surface (an interception)
-        /// 0088 — post the quiet question instead of foregrounding. The seam
+        /// 0090 — post the quiet question instead of foregrounding. The seam
         /// records the reach itself (before delivery, so counting never
         /// depends on an answer) and never escalates.
         case notify

@@ -30,7 +30,7 @@ final class OnboardingProgress {
     enum Step: String, CaseIterable {
         case carousel      // the four value pages
         case pickApp       // "Create Your First Mirror"
-        /// 0088 — "Choose a Mirror Style". Between picking the app and
+        /// 0090 — "Choose a Mirror Style". Between picking the app and
         /// connecting it: the choice is about the mirror, and the Shortcuts
         /// walk that follows is the same six steps whichever style is
         /// picked. A new raw value inserted into a String-backed enum, which

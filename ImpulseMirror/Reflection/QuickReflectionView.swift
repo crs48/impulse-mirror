@@ -21,7 +21,7 @@ struct QuickReflectionView: View {
     /// suppressed because there is no live reach to shield after a close.
     /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
     var reflectionMode: ReflectionMode = .beforeOpening
-    /// An existing `Reach` to write onto (0088), rather than one to mint.
+    /// An existing `Reach` to write onto (0090), rather than one to mint.
     /// Set on the Minimal style's tap-through: that open's row was written
     /// when the notification was posted, and a second row here would count
     /// the same open twice.
@@ -332,7 +332,7 @@ struct QuickReflectionView: View {
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
-        // 0088 — one source (`QuickReflectionCopy`): the Minimal style's
+        // 0090 — one source (`QuickReflectionCopy`): the Minimal style's
         // notification asks this same question, and two copies of a question
         // is how a product ends up with two questions.
         Text(reflectionMode == .afterClosing
@@ -894,7 +894,7 @@ struct QuickReflectionView: View {
     /// user taps nothing (locks the phone, swipes home). The reach is the whole
     /// record; what happens after is deliberately not tracked (0054).
     ///
-    /// 0088 — unless this screen was handed one. The Minimal style writes its
+    /// 0090 — unless this screen was handed one. The Minimal style writes its
     /// reach when it posts the notification, so a tap-through adopts that row
     /// and writes its words onto it; minting here would count one open twice.
     /// A row that has since vanished (the mirror was removed while the

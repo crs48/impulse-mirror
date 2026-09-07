@@ -11,7 +11,7 @@ struct ReflectionContainer: View {
     let startedAt: Date
     var surface: String = "appIntent"
     var mode: ReflectionMode = .beforeOpening
-    /// 0088 — a reach the Minimal style already wrote, adopted instead of
+    /// 0090 — a reach the Minimal style already wrote, adopted instead of
     /// minting a second one for the same open.
     var adoptedReachId: UUID? = nil
 

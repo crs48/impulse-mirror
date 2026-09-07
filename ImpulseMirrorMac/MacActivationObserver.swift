@@ -46,7 +46,7 @@ final class MacActivationObserver {
         // 0035 — the shared decision (pause, then the re-trigger guard, else present),
         // identical to the iOS seams. A silent activation is counted, never shown, so
         // the panel never appears during a paused screen-share.
-        // 0088 — the Mac collapses `.notification` onto the panel. macOS can
+        // 0090 — the Mac collapses `.notification` onto the panel. macOS can
         // post a real UNNotification with a text-input action, so this is a
         // cost decision and not a platform limit: the Mac is not an active
         // product today (Ananta, 2026-09-07). REVISIT BEFORE ANY MAC LAUNCH —

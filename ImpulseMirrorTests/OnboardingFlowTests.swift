@@ -24,7 +24,7 @@ final class OnboardingFlowTests: XCTestCase {
     /// them, so a rename or a scheme fix reaches this screen too. If one of
     /// these ever leaves `SchemeRegistry`, the row silently disappears from
     /// the most important screen in the product.
-    // MARK: - The style step (0088)
+    // MARK: - The style step (0090)
 
     /// The flow is carousel → pick the app → pick the style → connect it. The
     /// style step sits before the Shortcuts walk because the choice is about
@@ -993,7 +993,7 @@ final class OnboardingFlowTests: XCTestCase {
     func testStepRawValuesAreExactlyThese() {
         XCTAssertEqual(OnboardingProgress.Step.carousel.rawValue, "carousel")
         XCTAssertEqual(OnboardingProgress.Step.pickApp.rawValue, "pickApp")
-        // 0088 inserted this one into the middle of the flow, which is the
+        // 0090 inserted this one into the middle of the flow, which is the
         // insertion this test's whole reason for existing was written about.
         XCTAssertEqual(OnboardingProgress.Step.pickStyle.rawValue, "pickStyle")
         XCTAssertEqual(OnboardingProgress.Step.setup.rawValue, "setup")

@@ -28,7 +28,7 @@ enum CloseReflectNotice {
     }
 
     /// This prototype's categories, for the ONE registration call at delegate
-    /// install (0088 made it one: `setNotificationCategories` replaces the
+    /// install (0090 made it one: `setNotificationCategories` replaces the
     /// whole set, so two callers unregister each other). Registration must
     /// still happen before launch finishes — a response that cold-starts the
     /// app resolves its category from what is already registered.

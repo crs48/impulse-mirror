@@ -1,6 +1,6 @@
 import Foundation
 
-/// A mirror's style (0088): how loudly it asks. Standing policy, per app,
+/// A mirror's style (0090): how loudly it asks. Standing policy, per app,
 /// chosen when the mirror is made and editable forever after.
 ///
 /// **Not a mode of the reflection screen.** `ReflectionMode` (0087) is which

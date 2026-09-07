@@ -28,7 +28,7 @@ enum MirrorCreation {
     /// existing row: untracking is soft (0016), so its history and — more
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
-    /// `style` (0088) is chosen on the picker step before this runs. It is
+    /// `style` (0090) is chosen on the picker step before this runs. It is
     /// applied on re-tracking too: the user has just answered the question
     /// for this mirror, and a revived row that kept a year-old style would
     /// ignore them.

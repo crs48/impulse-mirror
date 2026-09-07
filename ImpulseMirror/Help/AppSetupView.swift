@@ -29,7 +29,7 @@ struct AppSetupView: View {
         // This host sits inside a NavigationStack whose bar already says
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
-        // 0088 — the style, as a row rather than as a step. The user adding
+        // 0090 — the style, as a row rather than as a step. The user adding
         // their eighth mirror has an opinion already and should not be walked
         // through a screen to express it; onboarding, where nobody has one
         // yet, gets the screen.
@@ -116,7 +116,7 @@ struct MirrorManageView: View {
                     .foregroundStyle(Tokens.textPrimary)
             }
             .accessibilityElement(children: .combine)
-            // 0088 — was "Your mirror asks why each time you reach for X",
+            // 0090 — was "Your mirror asks why each time you reach for X",
             // which is where the app picked up a phrasing nobody says, and
             // which stopped being true the day a mirror could be Silent.
             Text("This mirror is working. It follows whatever style you set.")

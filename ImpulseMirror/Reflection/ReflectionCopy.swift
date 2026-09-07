@@ -1,6 +1,6 @@
 import Foundation
 
-/// The reflection screen's own words, in one place (0088).
+/// The reflection screen's own words, in one place (0090).
 ///
 /// Extracted the moment a second surface needed to ask the same thing: the
 /// Minimal style's push notification carries the question in its body, and an
@@ -13,7 +13,7 @@ import Foundation
 /// wording never is.
 enum QuickReflectionCopy {
     /// The intercept's question, last reworded 2026-09-06. Asked by the
-    /// reflection screen and, since 0088, by the notification that stands in
+    /// reflection screen and, since 0090, by the notification that stands in
     /// for it.
     static func prompt(app: String) -> String {
         "What impulse brought you to \(app) just now?"

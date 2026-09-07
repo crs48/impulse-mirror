@@ -42,7 +42,7 @@ final class Target {
     /// `createdAt` so pipelines and analysis read it unambiguously; the
     /// original name maps V1 stores' values through the migration.
     @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
-    /// How this mirror asks (0088) — the raw value of a `MirrorStyle`, read
+    /// How this mirror asks (0090) — the raw value of a `MirrorStyle`, read
     /// through `mirrorStyle` below. Optional, and **nil reads as `.screen`**,
     /// so every mirror written before this feature keeps the shipped
     /// behaviour with nothing to backfill.
@@ -73,7 +73,7 @@ final class Target {
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }
 
-    /// The stored string, read as a style (0088). Unknown values degrade to
+    /// The stored string, read as a style (0090). Unknown values degrade to
     /// the default rather than trapping — the `Reach.surfaceKind` rule: a
     /// store written by a build with a different vocabulary must still open.
     var mirrorStyle: MirrorStyle {
@@ -94,7 +94,7 @@ final class Target {
         #if DEBUG && os(iOS)
         CloseReflectNotice.clearPending(targetId: id)
         #endif
-        // 0088 — and the open question, for the same reason: a card left in
+        // 0090 — and the open question, for the same reason: a card left in
         // Notification Center for a removed mirror is still answerable, and
         // its reply would write words for a mirror the user has removed.
         #if os(iOS)

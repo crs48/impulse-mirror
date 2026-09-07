@@ -3,7 +3,7 @@ import Foundation
 import UserNotifications
 #endif
 
-/// Whether this device will actually deliver a push notification (0088), and
+/// Whether this device will actually deliver a push notification (0090), and
 /// the one place that asks it to.
 ///
 /// **Why a cache and not a live read.** `InterceptionGate.decide` is pure,

@@ -110,7 +110,7 @@ struct MirrorView: View {
     /// declining to let a silence pass for a finding: a bar chart cannot say
     /// why it is empty.
     ///
-    /// It had a sibling until 0088 — "N of these slid by while reflections
+    /// It had a sibling until 0090 — "N of these slid by while reflections
     /// were paused" — cut on the owner's call ("that doesn't really matter to
     /// the user"), and cut in good time: a Silent mirror would have produced
     /// that line by the dozen, meaning something else entirely. Its removal
@@ -161,7 +161,7 @@ struct MirrorView: View {
         count == 1 ? "once" : "\(count) times"
     }
 
-    /// The one thing the style row cannot say for itself (0088): a mirror set
+    /// The one thing the style row cannot say for itself (0090): a mirror set
     /// to Minimal on a device that has since turned notifications off is
     /// behaving as Silent, and saying nothing here would leave the user
     /// looking at a setting the phone is quietly ignoring. Nothing is
@@ -623,7 +623,7 @@ struct MirrorView: View {
                     .padding(.top, 12)
                 }
 
-                // 0088 — how this mirror asks. The settings row ENDS the
+                // 0090 — how this mirror asks. The settings row ENDS the
                 // report and the two acts follow it, which is the order the
                 // screen reads in (Ananta, 2026-09-07). The other way round,
                 // "Write a Reflection" landed directly under "When you reach

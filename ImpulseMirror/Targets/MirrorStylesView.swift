@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Settings → Mirrors → **Mirror styles** (0088): every mirror, and how each
+/// Settings → Mirrors → **Mirror styles** (0090): every mirror, and how each
 /// one asks.
 ///
 /// A list, not a matrix. One row per tracked mirror with its style as the
@@ -104,7 +104,7 @@ struct MirrorStylesView: View {
     }
 }
 
-/// Writing a style, in one place (0088) — because it is never only a field.
+/// Writing a style, in one place (0090) — because it is never only a field.
 ///
 /// Moving a mirror OFF Minimal has to sweep any question already delivered
 /// for it: a card sitting in Notification Center is still answerable, and its

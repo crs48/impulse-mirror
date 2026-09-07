@@ -2,7 +2,7 @@ import XCTest
 import SwiftData
 @testable import ImpulseMirror
 
-/// Mirror styles (0088): the gate's ordering, what each style records, and the
+/// Mirror styles (0090): the gate's ordering, what each style records, and the
 /// copy rules the picker leans on.
 ///
 /// The gate half is deliberately here rather than in `PauseTests`: those tests
@@ -363,7 +363,7 @@ final class MirrorStyleTests: XCTestCase {
         XCTAssertEqual(target.mirrorStyle, .count)
     }
 
-    /// One question, not two (0088). The notification's body is the screen's
+    /// One question, not two (0090). The notification's body is the screen's
     /// own sentence, and an early draft of this feature had it asking a
     /// second, slightly different one.
     func testTheNotificationAsksTheScreensQuestion() {

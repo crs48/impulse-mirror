@@ -51,7 +51,7 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// The style picker's three drawings (0088). A golden apiece, because the
+    /// The style picker's three drawings (0090). A golden apiece, because the
     /// whole job of these is to be told apart at a glance: the point of the
     /// set is the contrast between them, and a change that quietly made two
     /// of them look alike would pass every other test in this suite.

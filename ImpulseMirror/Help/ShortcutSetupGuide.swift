@@ -42,7 +42,7 @@ struct ShortcutSetupGuide: View {
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
     var chrome: Chrome = .standalone
-    /// 0088 — the add-a-mirror sheet offers the style here, as a row rather
+    /// 0090 — the add-a-mirror sheet offers the style here, as a row rather
     /// than as a screen: the user adding their eighth mirror has an opinion
     /// already. Onboarding, where nobody has one yet, gets its own step and
     /// passes false.
@@ -287,7 +287,7 @@ struct ShortcutSetupGuide: View {
     /// the automation's echo is swallowed, and here the echo is the test.
     @ViewBuilder
     private var testDrawer: some View {
-        // 0088 — what "working" looks like depends on the style, and a test
+        // 0090 — what "working" looks like depends on the style, and a test
         // that promises a screen to a Silent mirror reads as a broken mirror.
         drawerText(testInvitation)
         if let testResult {
@@ -327,7 +327,7 @@ struct ShortcutSetupGuide: View {
         }
     }
 
-    /// The invitation, per style (0088). All three styles need this same
+    /// The invitation, per style (0090). All three styles need this same
     /// automation — it is the automation that counts — so all three are
     /// tested here; only the promise differs.
     private var testInvitation: String {

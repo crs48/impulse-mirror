@@ -183,7 +183,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         // reflection would fall through to the review route and vanish.
         var categories: Set<UNNotificationCategory> = []
         #if os(iOS)
-        // 0088 — the Minimal style's question, and the one category here that
+        // 0090 — the Minimal style's question, and the one category here that
         // ships.
         categories.insert(OpenReflectNotice.category())
         #endif
@@ -244,7 +244,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         }
         #endif
         #if os(iOS)
-        // 0088 — the open question, delivered while our own scene is
+        // 0090 — the open question, delivered while our own scene is
         // foreground. Without this it is silently discarded: no banner, not
         // even Notification Center. It is posted from a background intent
         // that cannot know the scene state, so it opts in — but never as a
@@ -273,7 +273,7 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
         #if os(iOS)
-        // 0088 — the Minimal style's question. Same shape as the close
+        // 0090 — the Minimal style's question. Same shape as the close
         // question below, and for the same reasons: the background reply's
         // write lands BEFORE the completion (the system holds the process
         // open only that long), the body tap only schedules, and the work

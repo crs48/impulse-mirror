@@ -67,12 +67,12 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(MirrorStyle.screen.rawValue, "screen")
         XCTAssertEqual(MirrorStyle.notification.rawValue, "notification")
         XCTAssertEqual(MirrorStyle.count.rawValue, "count")
-        XCTAssertEqual(MirrorStyle.allCases.count, 3, "three styles (0088)")
+        XCTAssertEqual(MirrorStyle.allCases.count, 3, "three styles (0090)")
         XCTAssertEqual(MirrorStyle.default, .screen,
                        "a nil style must read as the shipped behaviour")
     }
 
-    /// The onboarding step is persisted by raw value, and 0088 inserted one
+    /// The onboarding step is persisted by raw value, and 0090 inserted one
     /// into the middle of the flow. String-backed precisely so an insertion
     /// cannot renumber the others.
     func testOnboardingStepRawValuesAreExactlyThese() {

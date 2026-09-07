@@ -4,7 +4,7 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// The Minimal style's push notification (0088): posting, hygiene, and what to
+/// The Minimal style's push notification (0090): posting, hygiene, and what to
 /// do with a response.
 ///
 /// The whole reflection can happen here. A press-and-hold reveals an inline

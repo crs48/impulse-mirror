@@ -775,7 +775,7 @@ captions the earlier drafts proposed.
 The vocabulary, beside `Target`:
 
 ```swift
-/// A mirror's style (0088). Standing policy, per app, chosen when the
+/// A mirror's style (0090). Standing policy, per app, chosen when the
 /// mirror is made and editable forever after. NOT a mode of the reflection
 /// screen: `ReflectionMode` (0087) is which face that screen wears, and the
 /// two names must not be confused.
@@ -855,7 +855,7 @@ enum InterceptionGate {
     enum Reason: Equatable {
         case cooldown
         case paused
-        /// 0088 — this mirror counts without asking. Standing rather than
+        /// 0090 — this mirror counts without asking. Standing rather than
         /// temporary, and unlike `.paused` it stamps the cooldown.
         /// Also where a `.notification` mirror lands when notifications have
         /// been turned off since it was chosen (Ananta: "fall back to
@@ -866,7 +866,7 @@ enum InterceptionGate {
 
     enum Decision: Equatable {
         case present
-        case notify              // 0088 — post the question
+        case notify              // 0090 — post the question
         case silent(Reason)
     }
 
@@ -898,7 +898,7 @@ switch InterceptionGate.decide(targetId: target.id, style: style,
                                notificationsAllowed: NotificationAccess.allowed) {
 case .silent(let reason):
     AutomationVerification.recordFired(targetId: target.id)
-    // 0088 — a counting-only fire arms the window, so one burst is one
+    // 0090 — a counting-only fire arms the window, so one burst is one
     // reach exactly as it would be under an intercept. The paused branch
     // still does not (0054): that exception is about pause, not silence.
     if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
@@ -926,7 +926,7 @@ case .present:
 The one divergence, worth a comment in the code because it looks like a bug:
 
 ```swift
-// DeepLinkRouter, macOS panel — 0088. A `.notify` decision on a seam that
+// DeepLinkRouter, macOS panel — 0090. A `.notify` decision on a seam that
 // has ALREADY brought us forward presents the screen instead. A notification
 // exists to avoid foregrounding; once we are foreground it is strictly worse
 // than the screen it was standing in for.
@@ -951,7 +951,7 @@ private func choose(_ candidate: MirrorStyle) async {
 The migration stage:
 
 ```swift
-// 0088 — `Target.style` arrives, defaulted-optional, and nil reads as the
+// 0090 — `Target.style` arrives, defaulted-optional, and nil reads as the
 // shipped behaviour. Nothing is renamed, retyped or backfilled, so
 // lightweight is sufficient (the V1→V2 precedent, not V3→V4's).
 .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
@@ -1036,7 +1036,7 @@ Folded in during implementation, from the first run on Ananta's phone
    the ruling:
 
    ```swift
-   // 0088 — the Mac collapses `.notification` onto the panel. macOS can post
+   // 0090 — the Mac collapses `.notification` onto the panel. macOS can post
    // a real UNNotification with a text-input action, so this is a cost
    // decision and not a platform limit: the Mac is not an active product
    // today. REVISIT BEFORE ANY MAC LAUNCH — a mirror set to Minimal on the

@@ -8,7 +8,7 @@ import SwiftData
 ///   reach; nothing new to record ("did it open" is not a metric we track — 0054).
 /// - **`.paused`** — the app opened while globally paused, no interception: a new
 ///   `Reach` with `intercepted == false`.
-/// - **`.countingOnly` (0088)** — the mirror's style is Silent, or it is
+/// - **`.countingOnly` (0090)** — the mirror's style is Silent, or it is
 ///   Minimal on a device that has not allowed notifications. Same row as a
 ///   paused fire: a reach with no surface. What differs is upstream, in the
 ///   gate, where this branch arms the cooldown and the paused one does not.
@@ -32,7 +32,7 @@ enum SilentOpen {
         }
     }
 
-    /// The notify path's row (0088): minted BEFORE the notification is
+    /// The notify path's row (0090): minted BEFORE the notification is
     /// posted, so counting never depends on an answer, and returned so its id
     /// can ride in the notification's `userInfo` — an inline reply and a
     /// tap-through both write their words onto this row rather than minting a

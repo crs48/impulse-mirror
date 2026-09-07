@@ -31,7 +31,7 @@ struct SettingsView: View {
                         TrackedAppsView()
                     } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
 
-                    // 0088 — every mirror and how it asks, in one list.
+                    // 0090 — every mirror and how it asks, in one list.
                     NavigationLink {
                         MirrorStylesView()
                     } label: { Label("Mirror styles", systemImage: "slider.horizontal.3") }
@@ -47,7 +47,7 @@ struct SettingsView: View {
                         // The entry point keeps the app's name; the sheet it
                         // opens is titled "Pause Reflections" and carries the
                         // what-it-does sentence, so this row does not repeat it.
-                        // 0088 — "Pause all reflections", not "Pause Impulse
+                        // 0090 — "Pause all reflections", not "Pause Impulse
                         // Mirror": what pauses is the asking, and with three
                         // styles in play that distinction is the mental model
                         // the whole feature rests on. "All" because this is

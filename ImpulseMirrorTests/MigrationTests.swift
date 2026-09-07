@@ -391,7 +391,7 @@ final class MigrationTests: XCTestCase {
         }
     }
 
-    // MARK: - V4 → V5 (0088, mirror styles)
+    // MARK: - V4 → V5 (0090, mirror styles)
 
     /// The stage that adds `Target.style`. Two things to prove and they pull
     /// in opposite directions: nothing is lost, and nothing is invented.
@@ -448,7 +448,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(reddit.reaches.count, 1, "reaches survive the stage")
         XCTAssertEqual(reddit.reaches.first?.reflection, "bored, waiting for the kettle",
                        "and so do the user's words")
-        XCTAssertEqual(reddit.periods.count, 1, "0077's windows are untouched by 0088")
+        XCTAssertEqual(reddit.periods.count, 1, "0077's windows are untouched by 0090")
     }
 
     /// A style written after the migration round-trips through the same store.

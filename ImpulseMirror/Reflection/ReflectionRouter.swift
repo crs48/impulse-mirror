@@ -64,7 +64,7 @@ final class ReflectionRouter {
     /// Per-app: the action knew its app. Which face the screen wears — the
     /// intercept or the session question (0087) — is derived from `surface`,
     /// never passed separately: see `PendingReflection.mode`.
-    /// `reachId` (0088) adopts a reach that already exists instead of
+    /// `reachId` (0090) adopts a reach that already exists instead of
     /// minting one: the Minimal style records its reach when it POSTS the
     /// notification, so a tap-through minutes later is the same open, not a
     /// second one.
@@ -128,7 +128,7 @@ struct PendingReflection: Identifiable, Equatable {
     let kind: Kind
     let startedAt: Date
     let surface: String
-    /// An existing `Reach` this reflection's words belong on (0088), rather
+    /// An existing `Reach` this reflection's words belong on (0090), rather
     /// than one for `QuickReflectionView` to mint. Non-nil only on the
     /// Minimal style's tap-through, where the row was written when the
     /// notification went out. Nil everywhere else, which is every path that

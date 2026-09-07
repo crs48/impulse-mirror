@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The style picker's preview (0088): a phone, and the one thing that happens
+/// The style picker's preview (0090): a phone, and the one thing that happens
 /// on it.
 ///
 /// Deliberately **not** a miniature of the real screen. The first attempt was,
@@ -65,6 +65,10 @@ struct MirrorStyleArt: View {
                 line(0.88)
                 line(0.72)
                 line(0.42)
+                // Below centre, not on it (Ananta, 2026-09-07): the real
+                // screen's mic sits low, over the actions, and a disc centred
+                // between the question and the floor read as floating.
+                Spacer(minLength: 0)
                 Spacer(minLength: 0)
                 disc
                 Spacer(minLength: 0)

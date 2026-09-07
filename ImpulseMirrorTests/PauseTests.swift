@@ -333,7 +333,7 @@ final class PauseTests: XCTestCase {
         XCTAssertEqual(PausePhrase.appSheetTitle("Instagram"), "Pause Instagram Reflections")
         XCTAssertEqual(PausePhrase.pauseAppMenuItem("Instagram"), "Pause Instagram…")
         XCTAssertEqual(PausePhrase.globalSheetTitle, "Pause All Reflections",
-                       "the global scope names the thing paused and its breadth (0088)")
+                       "the global scope names the thing paused and its breadth (0090)")
     }
 
     /// A paused row says the one word (0067). The count used to ride along so

@@ -430,7 +430,7 @@ struct ImpulseMirrorApp: App {
                         }
                         #endif
                         #if os(iOS)
-                        // 0088 — the gate reads a cached answer to "will this
+                        // 0090 — the gate reads a cached answer to "will this
                         // device deliver a notification", because it is
                         // synchronous and the system's answer is not. This is
                         // where a permission turned off in iOS Settings while

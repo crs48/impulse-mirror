@@ -41,7 +41,7 @@ enum DeepLinkRouter {
             if reason == .countingOnly { RetriggerGuard.stamp(targetId) }
             SilentOpen.record(reason, targetId: targetId, surface: Surface.deepLink.rawValue)
         case .notify, .present:
-            // 0088 — a `.notify` decision on a seam that has ALREADY brought
+            // 0090 — a `.notify` decision on a seam that has ALREADY brought
             // us forward presents the screen instead. A notification exists
             // to avoid foregrounding the app; once we are foreground it is
             // strictly worse than the screen it was standing in for, and a

@@ -100,7 +100,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // here to be found and read as "removed" — a nil target means "the App
         // field was never set", which is a different screen (above).
         let targetId = target.id
-        // One hop for both facts the gate needs from the store (0088): the
+        // One hop for both facts the gate needs from the store (0090): the
         // tracked flag and the mirror's style. The style rides along for free
         // — this fetch is already on the hot path, which is what made the
         // model the right home for it in the first place.
@@ -110,7 +110,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         }
         guard resolved.tracked else { return .result() }
         #if os(iOS)
-        // Lazy expiry (0088): any fire, on any mirror, sweeps questions that
+        // Lazy expiry (0090): any fire, on any mirror, sweeps questions that
         // went unanswered past their TTL.
         OpenReflectNotice.expireStaleQuestions()
         #endif
@@ -126,7 +126,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
                                        notificationsAllowed: NotificationAccess.allowed) {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
-            // 0088 — a counting-only fire arms the window, so one burst is one
+            // 0090 — a counting-only fire arms the window, so one burst is one
             // reach exactly as it would be under an intercept and a mirror's
             // numbers survive a style change. The paused branch still does not
             // (0054): that exception is about pause, not about silence.

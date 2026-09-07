@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Choose a Mirror Style" (0088) — one preview at the top that changes, the
+/// "Choose a Mirror Style" (0090) — one preview at the top that changes, the
 /// three names under it, and the description below.
 ///
 /// The shape is iOS's own Display As picker, and it arrived by rejection: an
@@ -212,7 +212,7 @@ struct StylePickerView: View {
             }
         }
         #else
-        // The Mac collapses Minimal onto the panel (0088), so there is no
+        // The Mac collapses Minimal onto the panel (0090), so there is no
         // permission to ask for and nothing to refuse.
         onCommit(picked)
         #endif
