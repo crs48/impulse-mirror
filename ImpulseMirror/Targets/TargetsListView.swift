@@ -116,7 +116,7 @@ struct TargetsListView: View {
                 // buttons are plain bar items, which is the existing look.
                 ToolbarItem(placement: .compatTopBarTrailing) {
                     Button { showPauseSheet = true } label: { Image(systemName: "zzz") }
-                        .accessibilityLabel("Pause Impulse Mirror")
+                        .accessibilityLabel("Pause all reflections")
                 }
                 // 0073 — the way back from a swipe. Thirteen days back should
                 // not cost thirteen swipes forward. Absent on today, which is

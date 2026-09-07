@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// The style picker's preview (0088): a phone, and the one thing that happens
+/// on it.
+///
+/// Deliberately **not** a miniature of the real screen. The first attempt was,
+/// and the owner's read of it was "I can't tell if this is how it actually
+/// looks or if you're just making a generic mock-up" — at this size a faithful
+/// copy is noise, and noise is the one thing a picture on a picker cannot be.
+/// So each drawing is reduced to what distinguishes it from the other two:
+///
+/// - **Standard** — the question as three rounded lines, the sand mic disc,
+///   the capsule. The disc is what makes this ours at 128pt, so it is drawn
+///   true to `TapToSpeakMic` (`Tokens.chip` fill, `Tokens.onChip` glyph, no
+///   stroke) and sized against the rest rather than to scale.
+/// - **Minimal** — an empty phone with one notification banner on it.
+/// - **Silent** — an empty phone with a null sign in the middle.
+///
+/// The absence in the third is the point: the three read as a scale before a
+/// word is read, which is the whole reason for drawing them.
+///
+/// A sibling of [`ShortcutStepArt`](../Help/ShortcutStepArt.swift) and built
+/// by its rules — drawn rather than shipped as images, everything omitted that
+/// is not load-bearing, decorative to VoiceOver — with one deliberate
+/// difference. That one pins its colours because it depicts *Shortcuts*; this
+/// depicts **our** screens, so it is drawn in `Tokens` and follows the
+/// appearance like everything else.
+struct MirrorStyleArt: View {
+    let style: MirrorStyle
+
+    /// Sized in points, one of the few places 0060 sanctions it: this is a
+    /// drawing of a phone, and a phone has proportions.
+    static let width: CGFloat = 128
+    static let height: CGFloat = 178
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Tokens.surface)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Tokens.textPrimary, lineWidth: Tokens.outlineWidth)
+            content
+                .padding(.horizontal, 10)
+                .padding(.vertical, 12)
+        }
+        .frame(width: Self.width, height: Self.height)
+        // Decorative: the chip names the style and the sentence under it says
+        // what happens. VoiceOver walking a pretend phone would be four stops
+        // saying nothing.
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        VStack(spacing: 6) {
+            speaker
+            switch style {
+            case .screen:
+                line(0.88)
+                line(0.72)
+                line(0.42)
+                Spacer(minLength: 0)
+                mic
+                Spacer(minLength: 0)
+                capsule
+            case .notification:
+                banner
+                Spacer(minLength: 0)
+            case .count:
+                Spacer(minLength: 0)
+                nothing
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// The earpiece slot. Cheap, and it is what makes the rounded rectangle
+    /// read as a phone rather than a card.
+    private var speaker: some View {
+        Capsule()
+            .fill(Tokens.textTertiary)
+            .frame(width: 26, height: 3)
+            .padding(.bottom, 6)
+    }
+
+    /// A line of the question.
+    private func line(_ fraction: CGFloat) -> some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(Tokens.textPrimary)
+                .frame(width: geo.size.width * fraction, height: 6)
+        }
+        .frame(height: 6)
+    }
+
+    private var mic: some View {
+        Circle()
+            .fill(Tokens.chip)
+            .frame(width: 42, height: 42)
+            .overlay(
+                Image(systemName: "mic")
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundStyle(Tokens.onChip)
+            )
+    }
+
+    private var capsule: some View {
+        Capsule()
+            .fill(Tokens.textPrimary)
+            .frame(height: 16)
+    }
+
+    private var banner: some View {
+        HStack(alignment: .top, spacing: 6) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Tokens.textPrimary)
+                .frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 4) {
+                Capsule().fill(Tokens.textPrimary).frame(width: 34, height: 4)
+                Capsule().fill(Tokens.textTertiary).frame(height: 4)
+            }
+        }
+        .padding(7)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Tokens.surfaceRaised)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Tokens.textPrimary, lineWidth: Tokens.outlineWidth)
+        )
+    }
+
+    private var nothing: some View {
+        Image(systemName: "nosign")
+            .font(.system(size: 34, weight: .light))
+            .foregroundStyle(Tokens.textTertiary)
+    }
+}
+
+#if DEBUG
+#Preview("Mirror style art") {
+    HStack(spacing: 16) {
+        ForEach(MirrorStyle.allCases, id: \.self) { style in
+            VStack(spacing: 8) {
+                MirrorStyleArt(style: style)
+                Text(style.label).font(.amCaption)
+            }
+        }
+    }
+    .padding()
+    .background(Tokens.surface)
+}
+#endif

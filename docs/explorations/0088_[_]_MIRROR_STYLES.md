@@ -1055,35 +1055,35 @@ The migration stage:
 
 ### Phase 3: the surfaces
 
-- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, ~128×190,
+- [x] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, ~128×190,
       decorative, cross-fading between states. A phone and the one thing that
       happens on it: the question lines and the capsule, one banner, or a
       `nosign`. `ShortcutStepArt` is the model for how, not for how much.
-- [ ] `StylePickerView`: the preview, a row of three `Chip`s, the description
+- [x] `StylePickerView`: the preview, a row of three `Chip`s, the description
       under it, no card around any of it, and a commit button (Continue in
       onboarding, Done elsewhere). Picking is free; the ask fires on commit;
       a refusal keeps the screen; an already-denied device skips the request
       and shows the note.
-- [ ] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
+- [x] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
-- [ ] `AppSetupView`: a "Mirror style" row above the steps.
-- [ ] `MirrorView`: the same row near the end, the notifications-off line,
+- [x] `AppSetupView`: a "Mirror style" row above the steps.
+- [x] `MirrorView`: the same row near the end, the notifications-off line,
       and **delete `pausedNote`**. No per-style caption: the row says it.
-- [ ] `MirrorStylesView` (Settings → Mirrors → "Mirror styles"):
+- [x] `MirrorStylesView` (Settings → Mirrors → "Mirror styles"):
       one row per tracked mirror, value + chevron, footer about pause.
-- [ ] `ShortcutSetupGuide` step 7 verdict copy per style.
-- [ ] Reword `MirrorManageView`'s "asks why each time you reach for" line.
+- [x] `ShortcutSetupGuide` step 7 verdict copy per style.
+- [x] Reword `MirrorManageView`'s "asks why each time you reach for" line.
 
 ### Phase 4: the copy
 
-- [ ] `SettingsView` pause row → "Pause all reflections".
-- [ ] `TargetsListView` toolbar accessibility label → "Pause all reflections".
-- [ ] `MirrorView` toolbar accessibility label → "Pause \(app) reflections".
-- [ ] `PausePhrase.globalSheetTitle` → "Pause All Reflections" (on Ananta's
+- [x] `SettingsView` pause row → "Pause all reflections".
+- [x] `TargetsListView` toolbar accessibility label → "Pause all reflections".
+- [x] `MirrorView` toolbar accessibility label → "Pause \(app) reflections".
+- [x] `PausePhrase.globalSheetTitle` → "Pause All Reflections" (on Ananta's
       nod).
-- [ ] Settings panel footer, and the pause-outranks-style sentence.
-- [ ] Sweep for any remaining "Pause Impulse Mirror" phrasing.
+- [x] Settings panel footer, and the pause-outranks-style sentence.
+- [x] Sweep for any remaining "Pause Impulse Mirror" phrasing.
 
 ## Validation Checklist
 

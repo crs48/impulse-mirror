@@ -237,7 +237,11 @@ enum PausePhrase {
     /// app — which this cannot do, and which is the one misunderstanding the
     /// drawer must not invite; "Pause Reddit Reflections" says what stops and
     /// keeps the two titles parallel.
-    static let globalSheetTitle = "Pause Reflections"
+    /// 0088 — "All", to match the entry points that open it and its per-app
+    /// sibling, which has always named its scope. With three styles in play a
+    /// user needs to know instantly whether a control is about this mirror or
+    /// every mirror.
+    static let globalSheetTitle = "Pause All Reflections"
     static func appSheetTitle(_ app: String) -> String { "Pause \(app) Reflections" }
 
     /// The one place scope becomes copy: pass the app, or nil for everything.

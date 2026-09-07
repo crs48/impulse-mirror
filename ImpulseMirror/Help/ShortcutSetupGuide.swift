@@ -42,6 +42,11 @@ struct ShortcutSetupGuide: View {
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
     var chrome: Chrome = .standalone
+    /// 0088 — the add-a-mirror sheet offers the style here, as a row rather
+    /// than as a screen: the user adding their eighth mirror has an opinion
+    /// already. Onboarding, where nobody has one yet, gets its own step and
+    /// passes false.
+    var showsStyleRow: Bool = false
 
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -147,6 +152,11 @@ struct ShortcutSetupGuide: View {
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if showsStyleRow {
+                    Card { MirrorStyleRow(target: target) }
+                        .padding(.top, OnboardingScreenHeader.toContent)
                 }
 
                 ConnectDiagram(app: app)
@@ -277,8 +287,9 @@ struct ShortcutSetupGuide: View {
     /// the automation's echo is swallowed, and here the echo is the test.
     @ViewBuilder
     private var testDrawer: some View {
-        drawerText("Tap below. \(app) should open with your mirror in front "
-                   + "of it.")
+        // 0088 — what "working" looks like depends on the style, and a test
+        // that promises a screen to a Silent mirror reads as a broken mirror.
+        drawerText(testInvitation)
         if let testResult {
             testVerdict(testResult)
                 .padding(.top, Tokens.Space.m)
@@ -313,6 +324,22 @@ struct ShortcutSetupGuide: View {
             .buttonStyle(.pressable)
             .padding(.top, Tokens.Space.m)
             .padding(.bottom, Tokens.Space.s)
+        }
+    }
+
+    /// The invitation, per style (0088). All three styles need this same
+    /// automation — it is the automation that counts — so all three are
+    /// tested here; only the promise differs.
+    private var testInvitation: String {
+        switch target.mirrorStyle {
+        case .screen:
+            return "Tap below. \(app) should open with your mirror in front of it."
+        case .notification:
+            return "Tap below. \(app) should open, and a push notification should "
+                 + "arrive a moment later."
+        case .count:
+            return "Tap below. \(app) should open with nothing in front of it, and "
+                 + "your mirror should count it."
         }
     }
 
