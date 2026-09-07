@@ -96,22 +96,6 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// The flag beside a detail (0090): the styles panel's row for a mirror
-    /// set to Minimal on a device with notifications off. Both halves have to
-    /// be visible at once, which is the whole reason the slot exists.
-    func testAppRowWithFlag() throws {
-        try snapshot("app-row-flag", width: 390) {
-            Card {
-                AppRow(name: "Reddit", detail: "Minimal",
-                       flagSymbol: "exclamationmark.circle",
-                       flagLabel: "Notifications are off")
-                CardDivider(inset: Tokens.rowDividerInset)
-                AppRow(name: "Instagram", detail: "Silent")
-            }
-            .padding(Tokens.gutter)
-        }
-    }
-
     func testStatHeadline() throws {
         try snapshot("stat-headline", width: 390) {
             StatHeadline("You reached for your apps 23 times today")

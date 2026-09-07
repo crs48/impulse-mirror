@@ -43,9 +43,9 @@ struct MirrorStylesView: View {
                             } label: {
                                 AppRow(name: target.displayName,
                                        detail: target.mirrorStyle.label,
-                                       flagSymbol: needsAttention(target)
+                                       detailSymbol: needsAttention(target)
                                            ? "exclamationmark.circle" : nil,
-                                       flagLabel: "Notifications are off")
+                                       detailSymbolLabel: "Notifications are off")
                             }
                             .buttonStyle(.plain)
                             if index < targets.count - 1 {
@@ -87,16 +87,16 @@ struct MirrorStylesView: View {
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
-    /// off is *behaving* as Silent, but it IS set to Minimal, so the row keeps
-    /// saying so and carries a mark instead (Ananta, 2026-09-07). An earlier
-    /// version substituted "Silent", which left the list and the picker it
-    /// opened disagreeing about what the mirror was set to.
+    /// off shows the mark **in place of** its style, exactly as the home shows
+    /// it in place of a count for a mirror whose automation is not built yet
+    /// (Ananta, 2026-09-07). `AppRow` renders `detailSymbol` instead of
+    /// `detail`, which is the behaviour wanted here: a row is not the place to
+    /// explain, only to say that something wants attention.
     ///
-    /// The mark is `exclamationmark.circle`, the same one the home shows on a
-    /// mirror whose automation is not built yet, and it is the same kind of
-    /// statement: this is set up to do something it is not currently doing.
-    /// The explanation lives on the mirror's own screen, which is where the
-    /// sentence for it already is.
+    /// The style itself is not lost, and this is why the list can afford the
+    /// mark: opening the row lands on a picker already set to Minimal, with
+    /// the sentence saying what it needs and a way to Settings. The list
+    /// flags, the screen explains.
     private func needsAttention(_ target: Target) -> Bool {
         target.mirrorStyle == .notification && !NotificationAccess.allowed
     }

@@ -105,7 +105,10 @@ struct StylePickerView: View {
                     // cost a system prompt should not be the tail of a
                     // paragraph. Primary ink, because it is the one line here
                     // the reader has to take in before pressing the button.
-                    if let note = picked.permissionNote(notificationsAllowed: notificationsAllowed) {
+                    // Suppressed while the refused note is up: that one says
+                    // the same thing and carries the way to fix it.
+                    if !refused,
+                       let note = picked.permissionNote(notificationsAllowed: notificationsAllowed) {
                         Text(note)
                             .font(.amBody)
                             .foregroundStyle(Tokens.textPrimary)
@@ -133,7 +136,18 @@ struct StylePickerView: View {
                     .disabled(asking)
             }
         }
-        .task { notificationsAllowed = await refreshAccess() }
+        .task {
+            notificationsAllowed = await refreshAccess()
+            // Arriving on a mirror that is set to Minimal on a phone which has
+            // already refused (0090, Ananta): show the actionable note at
+            // once. The prompt cannot be raised again on a denied device, so
+            // the ordinary "you'll need to allow" sentence would be an
+            // instruction with no way to follow it, and the button that fixes
+            // it would sit one dead-feeling tap away.
+            if picked == .notification && !notificationsAllowed && NotificationAccess.hasAsked {
+                refused = true
+            }
+        }
     }
 
     private var chips: some View {
