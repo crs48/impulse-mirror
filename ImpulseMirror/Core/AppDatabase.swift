@@ -11,7 +11,7 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         // No `cloudKitDatabase:` yet, deliberately (0065). The schema is
         // CloudKit-legal as of V3 (and still is at V4) so that enabling sync is
         // this one argument

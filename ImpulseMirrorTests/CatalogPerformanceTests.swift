@@ -172,7 +172,7 @@ final class AddScreenRenderTests: XCTestCase {
     private enum ControlTag {}
 
     private func container() throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         return try ModelContainer(for: schema, configurations: [config])
     }

@@ -1024,10 +1024,10 @@ The migration stage:
 
 ### Phase 1: the model and the gate
 
-- [ ] Add `MirrorStyle` (raw values `screen` / `notification` / `count`),
+- [x] Add `MirrorStyle` (raw values `screen` / `notification` / `count`),
       with `label`, `blurb(app:)` and `blurb(app:notificationsAllowed:)`.
-- [ ] Add `Target.style: String?` plus the `mirrorStyle` computed accessor.
-- [ ] New `VersionedSchema` (number settled with Ananta against 0089) plus a
+- [x] Add `Target.style: String?` plus the `mirrorStyle` computed accessor.
+- [x] New `VersionedSchema` (number settled with Ananta against 0089) plus a
       lightweight stage.
 - [ ] `InterceptionGate.decide(targetId:style:notificationsAllowed:)`, the
       `.notify` decision, the `.countingOnly` reason.

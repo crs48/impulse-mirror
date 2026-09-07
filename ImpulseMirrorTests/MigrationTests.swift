@@ -87,7 +87,7 @@ final class MigrationTests: XCTestCase {
     /// Open `url` under the live schema, through the plan — the thing every
     /// migration test is ultimately asserting works.
     private func openLive(at url: URL) throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let container = try ModelContainer(
             for: schema,
             migrationPlan: MirrorMigrationPlan.self,
@@ -392,7 +392,7 @@ final class MigrationTests: XCTestCase {
     }
 
     func testLiveSchemaMeetsCloudKitRequirements() throws {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
 
         for entity in schema.entities {
             XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
@@ -430,11 +430,11 @@ final class MigrationTests: XCTestCase {
     /// and encryption cannot be added to a field after its schema reaches
     /// CloudKit production. Pinned here so it cannot be quietly dropped.
     func testReflectionTextIsMarkedForCloudEncryption() throws {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
         let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),
-                      "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V4")
+                      "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V5")
     }
 
     // MARK: - Unknown-era quarantine (0087 device find)

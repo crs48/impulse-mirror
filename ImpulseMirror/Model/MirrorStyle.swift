@@ -1,0 +1,86 @@
+import Foundation
+
+/// A mirror's style (0088): how loudly it asks. Standing policy, per app,
+/// chosen when the mirror is made and editable forever after.
+///
+/// **Not a mode of the reflection screen.** `ReflectionMode` (0087) is which
+/// face that screen wears once it is up; this decides whether it comes up at
+/// all. The two names are one letter apart in meaning and must not be
+/// confused.
+///
+/// **Pause outranks this, always** (`InterceptionGate`). A paused mirror is
+/// silent whatever its style, and resuming restores the standing choice —
+/// pause never writes a style, and a style never expires.
+///
+/// Raw values are storage and are pinned in `StoredValueTests`; display copy
+/// lives in `label` and `blurb` and is free to move without touching a row.
+/// They are deliberately behavioural (`screen` / `notification` / `count`)
+/// rather than the names on the chips, because the names took three passes to
+/// settle and the store must not follow copy around.
+enum MirrorStyle: String, CaseIterable {
+    /// The intercept: the reflection screen opens before the app does. The
+    /// shipped behaviour, and what a nil `Target.style` reads as, so every
+    /// mirror that existed before this feature keeps behaving exactly as it
+    /// did.
+    case screen
+    /// A push notification, posted by the same automation, answerable inline.
+    /// The only style that depends on a system permission.
+    case notification
+    /// Counted, never asked. Not a pause: it does not expire.
+    case count
+
+    static let `default`: MirrorStyle = .screen
+
+    /// The chip. Standard / Minimal / Silent reads as a scale, which is what a
+    /// three-way choice is; the earlier sets ("Full reflection", "Quiet
+    /// question") described three unrelated behaviours and left the reader to
+    /// work out which was the most and which the least.
+    var label: String {
+        switch self {
+        case .screen:       return "Standard"
+        case .notification: return "Minimal"
+        case .count:        return "Silent"
+        }
+    }
+
+    /// The sentence under the preview. Says what happens, in the order it
+    /// happens — not what the mirror "asks", which is the product's word for
+    /// itself. The user's words are that a screen comes up, a push
+    /// notification arrives, or nothing does.
+    ///
+    /// "Push notification" in full (Ananta, 2026-09-07): a bare "notification"
+    /// could be anything the app sends, and this is the one that lands on the
+    /// phone as the app opens.
+    func blurb(app: String) -> String {
+        switch self {
+        case .screen:
+            return "The reflection screen opens before \(app) does. "
+                 + "You can write something, or skip straight through."
+        case .notification:
+            return "A push notification prompts you to reflect every time you open \(app). "
+                 + "Press and hold for a quick reflection, tap to open the standard "
+                 + "reflection screen, or leave it."
+        case .count:
+            // The second clause is not padding: EVERY style needs the same
+            // Shortcuts automation, because the automation is what counts.
+            // Without this line, the six-step setup walk immediately after
+            // picking Silent reads as a mistake.
+            return "No reflections. The shortcut still runs, so your mirror keeps "
+                 + "counting every time you open \(app)."
+        }
+    }
+
+    /// The blurb, plus the permission sentence while the device has not
+    /// allowed notifications.
+    ///
+    /// The sentence belongs to Minimal's own description (Ananta) rather than
+    /// to a standing line of its own, and it is dropped once the device has
+    /// said yes — on an allowed phone it is a warning about nothing. Because
+    /// it only appears when Minimal is selected, **selecting must commit
+    /// nothing**: see `StylePickerView`, where the button is what asks.
+    func blurb(app: String, notificationsAllowed: Bool) -> String {
+        let base = blurb(app: app)
+        guard self == .notification, !notificationsAllowed else { return base }
+        return base + " You'll need to allow push notifications."
+    }
+}
