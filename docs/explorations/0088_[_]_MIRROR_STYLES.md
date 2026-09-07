@@ -1087,32 +1087,34 @@ The migration stage:
 
 ## Validation Checklist
 
-- [ ] `StoredValueTests` pins `MirrorStyle` raw values as literal strings,
+- [x] `StoredValueTests` pins `MirrorStyle` raw values as literal strings,
       with the "renaming a case silently recategorises every mirror" note.
-- [ ] `PauseTests` (or a new `StyleGateTests`) covers the full ordering
+- [x] `PauseTests` (or a new `StyleGateTests`) covers the full ordering
       matrix: cooldown beats pause beats style, for each of the three styles.
-- [ ] A paused `.count` mirror and a paused `.screen` mirror produce
+- [x] A paused `.count` mirror and a paused `.screen` mirror produce
       identical outcomes.
-- [ ] `.count` and `.notify` fires arm the cooldown; a paused fire still does
+- [x] `.count` and `.notify` fires arm the cooldown; a paused fire still does
       not (the 0054 exception, re-pinned).
-- [ ] A burst of opens produces exactly one reach in every style except paused.
-- [ ] A `.notification` mirror with notifications off decides
+- [x] A burst of opens produces exactly one reach in every style except paused.
+- [x] A `.notification` mirror with notifications off decides
       `.silent(.countingOnly)` and **does not** rewrite `Target.style`;
       granting permission restores the question with no user action.
 - [ ] Declining at the picker leaves the previous style selected and stored.
-- [ ] `MigrationTests`: V4 → new version against a real on-disk store; every
+- [x] `MigrationTests`: V4 → new version against a real on-disk store; every
       pre-existing target reads as `.screen`.
-- [ ] A notify reach exists before any answer, and an inline reply writes
+- [x] A notify reach exists before any answer, and an inline reply writes
       onto that same row (one reach, not two).
 - [ ] A tap-through after an inline reply does not double-write, and shows
       the before-opening face with its hand-off.
-- [ ] `TrackingPeriod` coverage is unaffected by every style change.
-- [ ] `MirrorStats.reaches` counts `.count` and `.notification` reaches and
+- [x] `TrackingPeriod` coverage is unaffected by every style change.
+- [x] `MirrorStats.reaches` counts `.count` and `.notification` reaches and
       still excludes `manual` and `closeIntent`.
-- [ ] Snapshot goldens: `MirrorStyleArt` in all three styles, light and
-      dark; the style picker (three selected states plus the declined state,
-      light and dark); the Settings panel; the mirror-screen row; and the
-      notifications-off line.
+- [x] Snapshot goldens: `MirrorStyleArt` in all three styles, and the picker
+      in each of its three states, both appearances. *Narrowed during
+      implementation, deliberately:* the declined state is view-internal
+      `@State` reachable only by a device saying no, and the Settings panel
+      and the mirror row need a store the snapshot harness does not stand up.
+      Those are device checks, below, not goldens.
 - [ ] Picking Minimal shows its description, including the permission
       sentence, and fires no prompt.
 - [ ] Committing with Minimal fires the prompt; a refusal leaves the user on
@@ -1121,12 +1123,12 @@ The migration stage:
 - [ ] On an already-denied device, committing with Minimal shows the note
       without attempting a prompt (the dead-end case).
 - [ ] Backing out of the picker without committing changes nothing.
-- [ ] The permission sentence disappears once the device has allowed
+- [x] The permission sentence disappears once the device has allowed
       notifications.
 - [ ] At the largest accessibility text size the picker still fits without
       the preview being pushed off: the description grows, the drawing does
       not.
-- [ ] `OnboardingFlowTests`: the new step persists and resumes; an unknown
+- [x] `OnboardingFlowTests`: the new step persists and resumes; an unknown
       persisted step still clamps to `.carousel`.
 - [ ] Device test (Ananta): one mirror per style, on one device, for a day.
       The question to answer is Risk 1 — does the notification arrive while

@@ -24,6 +24,41 @@ final class OnboardingFlowTests: XCTestCase {
     /// them, so a rename or a scheme fix reaches this screen too. If one of
     /// these ever leaves `SchemeRegistry`, the row silently disappears from
     /// the most important screen in the product.
+    // MARK: - The style step (0088)
+
+    /// The flow is carousel → pick the app → pick the style → connect it. The
+    /// style step sits before the Shortcuts walk because the choice is about
+    /// the mirror, and the walk is the same six steps whichever style is
+    /// picked.
+    func testTheStyleStepSitsBetweenPickingTheAppAndConnectingIt() {
+        let order = OnboardingProgress.Step.allCases
+        XCTAssertEqual(order, [.carousel, .pickApp, .pickStyle, .setup])
+    }
+
+    /// Creating a mirror carries the style, and re-tracking an app the user
+    /// previously removed applies the one they just chose rather than reviving
+    /// a year-old answer.
+    func testTrackingCarriesTheStyleAndRetrackingUpdatesIt() throws {
+        let ctx = try makeContext()
+        let entry = try entry("Reddit")
+
+        let first = MirrorCreation.track(entry, style: .count, in: ctx)
+        XCTAssertEqual(first.mirrorStyle, .count)
+
+        first.isTracked = false
+        let again = MirrorCreation.track(entry, style: .notification, in: ctx)
+        XCTAssertEqual(again.id, first.id, "the UUID Shortcuts pins survives")
+        XCTAssertEqual(again.mirrorStyle, .notification,
+                       "the answer they just gave wins over the one they gave last year")
+    }
+
+    /// A mirror created without an opinion keeps the shipped behaviour.
+    func testTrackingWithoutAStyleIsStandard() throws {
+        let ctx = try makeContext()
+        let target = MirrorCreation.track(try entry("Instagram"), in: ctx)
+        XCTAssertEqual(target.mirrorStyle, .screen)
+    }
+
     func testTheShortlistAppsAllExistInTheCatalog() {
         for name in ["Reddit", "Instagram", "TikTok", "YouTube", "X"] {
             XCTAssertNotNil(SchemeRegistry.known.first { $0.name == name },
@@ -958,8 +993,11 @@ final class OnboardingFlowTests: XCTestCase {
     func testStepRawValuesAreExactlyThese() {
         XCTAssertEqual(OnboardingProgress.Step.carousel.rawValue, "carousel")
         XCTAssertEqual(OnboardingProgress.Step.pickApp.rawValue, "pickApp")
+        // 0088 inserted this one into the middle of the flow, which is the
+        // insertion this test's whole reason for existing was written about.
+        XCTAssertEqual(OnboardingProgress.Step.pickStyle.rawValue, "pickStyle")
         XCTAssertEqual(OnboardingProgress.Step.setup.rawValue, "setup")
-        XCTAssertEqual(OnboardingProgress.Step.allCases.count, 3)
+        XCTAssertEqual(OnboardingProgress.Step.allCases.count, 4)
     }
 
     /// A value written by a build with a different vocabulary must clamp to

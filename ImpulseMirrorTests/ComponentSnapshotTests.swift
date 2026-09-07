@@ -51,6 +51,38 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The style picker's three drawings (0088). A golden apiece, because the
+    /// whole job of these is to be told apart at a glance: the point of the
+    /// set is the contrast between them, and a change that quietly made two
+    /// of them look alike would pass every other test in this suite.
+    func testMirrorStyleArt() throws {
+        // 440 rather than the usual 390: three 128pt drawings plus their
+        // gaps do not fit a phone width, and a clipped golden compares the
+        // clip rather than the art.
+        try snapshot("mirror-style-art", width: 440) {
+            HStack(spacing: Tokens.Space.m) {
+                ForEach(MirrorStyle.allCases, id: \.self) { MirrorStyleArt(style: $0) }
+            }
+            .padding(Tokens.Space.m)
+        }
+    }
+
+    /// The picker itself, in each of its three states. What this pins that
+    /// the art golden cannot: that the preview, the chips and the description
+    /// all move together, and that the permission sentence appears under
+    /// Minimal and under nothing else.
+    ///
+    /// The refused state is not here — it is view-internal `@State`, reachable
+    /// only by tapping Done against a device that says no, which is a device
+    /// test rather than a golden.
+    func testStylePicker() throws {
+        for style in MirrorStyle.allCases {
+            try snapshot("style-picker-\(style.rawValue)", width: 390, height: 620) {
+                StylePickerView(app: "Reddit", current: style) { _ in }
+            }
+        }
+    }
+
     func testCardWithAppRows() throws {
         try snapshot("card-app-rows", width: 390) {
             Card {

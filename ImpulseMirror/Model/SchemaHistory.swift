@@ -629,12 +629,20 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     @Sendable
     private static func backfillObservationWindows(_ ctx: ModelContext) {
         do {
-            let targets = try ctx.fetch(FetchDescriptor<Target>())
+            // The V4 types, explicitly (0088). This stage runs with the store
+            // AT V4, so the context hands back `SchemaV4.Target` rows —
+            // fetching the live `Target` here traps with "failed to cast
+            // model", which is what freezing V4 turned this line into. It
+            // read as the live model only for as long as V4 *was* the live
+            // model. Every future stage's didMigrate has the same rule:
+            // name the version you are migrating INTO, never the live types.
+            let targets = try ctx.fetch(FetchDescriptor<SchemaV4.Target>())
             for target in targets {
                 if target.isTracked {
-                    ctx.insert(TrackingPeriod(start: target.trackedSince, target: target))
+                    ctx.insert(SchemaV4.TrackingPeriod(start: target.trackedSince, target: target))
                 } else if let last = target.reaches.map(\.at).max() {
-                    ctx.insert(TrackingPeriod(start: target.trackedSince, end: last, target: target))
+                    ctx.insert(SchemaV4.TrackingPeriod(start: target.trackedSince,
+                                                       end: last, target: target))
                 }
             }
             try ctx.save()
