@@ -273,11 +273,11 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    margin-top: 20px;
+    margin-top: 16px;
   }
   .mock {
     width: 128px;
-    height: 190px;
+    height: 178px;
     border: 1.5px solid var(--app-ink);
     border-radius: 18px;
     background: var(--app-paper);
@@ -395,7 +395,7 @@
     font-size: 12.5px;
     line-height: 1.42;
     color: var(--app-ink-2);
-    margin: 16px 2px 0;
+    margin: 14px 2px 0;
   }
   .states { display: flex; gap: 14px; align-items: flex-start; }
   .state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -654,8 +654,8 @@
       <code>MirrorStyle.notification</code>
     </div>
     <div>
-      <h3>Silent <span style="font-weight:400;color:var(--text-3)">(name open)</span></h3>
-      <p>No reflections at all. The mirror still counts every open, and still draws its charts. Alternatives on the table: Counting only, Tracking only.</p>
+      <h3>Silent</h3>
+      <p>No reflections at all. The shortcut still runs, so the mirror keeps counting and still draws its charts.</p>
       <code>MirrorStyle.count</code>
     </div>
   </div>
@@ -682,13 +682,12 @@
             <div class="preview">
               <div class="mock">
                 <div class="speaker"></div>
-                <div class="ln" style="width:88%"></div>
-                <div class="ln" style="width:72%"></div>
-                <div class="ln" style="width:42%"></div>
-                <div class="mic"></div>
-                <div class="cta"></div>
+                <div class="banner-mini">
+                  <div class="icon"></div>
+                  <div class="lines"><i style="width:62%"></i><i class="soft" style="width:92%"></i></div>
+                </div>
               </div>
-              <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
+              <div class="chips"><div class="chip">Standard</div><div class="chip on">Minimal</div><div class="chip">Silent</div></div>
             </div>
             <p class="desc">The reflection screen opens before Reddit does. You can write something, or skip straight through.</p>
             <div class="bottom">
@@ -739,17 +738,20 @@
           <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
           <li>The same slide transition as the other steps. No cross-fade.</li>
           <li><b>The tap asks.</b> Selecting "Minimal" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Standard stands.</li>
-          <li><b>The permission sentence lives in Minimal's own description</b>, not in a standing line of its own. Which means picking a chip has to be free: it changes the drawing and the description and nothing else. The prompt fires when the choice is committed, on Continue here and on leaving the screen elsewhere, so the user has read the sentence before anything is asked of them.</li>
+          <li><b>The permission sentence lives in Minimal's own description</b>, not in a standing line of its own. So picking a chip has to be free: it changes the drawing and the description and nothing else.</li>
+          <li><b>The button commits.</b> Continue here, Done on the per-mirror picker, which gets one for that reason. It fires the notification request when Minimal is the pick, and <b>a refusal keeps you on the screen</b>: turn notifications on, or pick another name.</li>
+          <li>On a device where notifications are already denied, the request returns false without showing anything. Read the status first and go straight to the note, or Done looks broken.</li>
         </ul>
         <h4>Copy on this screen</h4>
         <ul>
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
           <li>The description names the app, the way the connect guide already does.</li>
+          <li>Silent's description says the shortcut still runs. All three styles need the same automation, because the automation is what counts, and without that line the setup walk right after picking Silent reads as a mistake.</li>
           <li>The drawing is <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so it follows light and dark. A phone and the one thing that happens on it, nothing else: not a faithful miniature of the screen.</li>
           <li>The three names are <code>Chip</code>s, the component the guided drawer already uses: outlined at rest, filled with sand when chosen, no fade between the two.</li>
           <li>No card around the preview. It sits on the page's own ground, like the carousel art before it.</li>
-          <li>Permission line: <b>You&rsquo;ll need to allow notifications.</b></li>
+          <li>Permission line: <b>You&rsquo;ll need to allow push notifications.</b></li>
         </ul>
       </div>
     </div>
@@ -933,15 +935,17 @@
       <div class="eyebrow">Screen 5 · The picker again, and the state nobody wants</div>
       <h2>Changing a mirror, and the permission prompt</h2>
       <p>
-        The same picker, reached from a mirror or from the Settings panel. Tapping
-        "Minimal" fires the permission prompt on the spot. The right frame is what a
-        decline looks like: the chip never moves, and the previous choice stands.
+        The same picker, reached from a mirror or from the Settings panel. Picking a
+        name costs nothing; Done is what commits, and what asks for notification
+        permission if Minimal is the pick. The right frame is a refusal: the screen
+        does not advance, and the mirror keeps the style it had until the user turns
+        notifications on or picks another name.
       </p>
     </div>
 
     <div class="stage">
       <div class="stage-col">
-        <div class="phone short">
+        <div class="phone">
           <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
           <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
@@ -955,15 +959,17 @@
               </div>
               <div class="chips"><div class="chip">Standard</div><div class="chip on">Minimal</div><div class="chip">Silent</div></div>
             </div>
-            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You&rsquo;ll need to allow notifications.</p>
-
+            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You&rsquo;ll need to allow push notifications.</p>
+            <div class="bottom">
+              <div class="capsule">Done</div>
+            </div>
           </div>
         </div>
         <div class="cap">StylePickerView, pushed from a mirror</div>
       </div>
 
       <div class="stage-col">
-        <div class="phone short">
+        <div class="phone">
           <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
           <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
@@ -978,15 +984,19 @@
               </div>
               <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
             </div>
-            <div class="warn" style="margin-top:14px">
+            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</p>
+            <div class="warn" style="margin-top:8px">
               <div class="t">Notifications are off. Turn them on in Settings to use Minimal.</div>
               <div class="banner" style="background:transparent;padding:0;margin:9px 0 0">
                 <span class="btn">Open Settings</span>
               </div>
             </div>
+            <div class="bottom">
+              <div class="capsule">Done</div>
+            </div>
           </div>
         </div>
-        <div class="cap">after a declined prompt: the tick never moved</div>
+        <div class="cap">Done was tapped and permission refused: still here</div>
       </div>
 
       <div class="notes">

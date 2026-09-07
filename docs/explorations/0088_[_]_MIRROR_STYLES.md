@@ -20,8 +20,8 @@
 >
 > 1. The concept is a **mirror style**, not "how this mirror asks". The
 >    setting is named for the thing it belongs to, in two words, everywhere.
-> 2. The three are **Standard**, **Minimal**, and **Silent** (third name
->    still open, see Options F). The middle card must still say
+> 2. The three are **Standard**, **Minimal**, and **Silent** (all three
+>    settled, 2026-09-07). The middle card must still say
 >    **notifications** in its first line: the first draft's "Quiet question"
 >    was read as something other than the push option, by the owner, on first
 >    read, and "Minimal" does not name the mechanism either.
@@ -36,6 +36,17 @@
 > 6. **Permission revoked later falls back to Silent behaviour** until
 >    permission returns. The mirror's stored style stays Minimal, so granting
 >    again restores the question with no user action.
+> 7. **The picker commits on its button, and a refusal keeps you there.**
+>    Picking Minimal only changes the drawing and the description, which says
+>    it needs push notifications. The button (Continue in onboarding, Done
+>    elsewhere) fires the request, and **if permission is not granted the
+>    screen does not advance** — pick another style or turn notifications on.
+> 8. **Silent needs the shortcut too**, and its description says so: the
+>    automation is what counts. All three styles walk the same setup.
+> 9. **Schema: take the next free number and reconcile later.** This will
+>    probably land before the catalog re-key branch, so it is `SchemaV5`.
+> 10. **The Mac is not an active product.** Make a reasonable call and leave
+>    a note to revisit before any Mac launch.
 >
 > This is the feature [0087](0087_%5B_%5D_REFLECT_AFTER_CLOSING.md) named and
 > deferred: *"D3. Per-app reflection policy (real feature) … deserves its own
@@ -397,7 +408,7 @@ Display, after ruling 2:
 |---|---|---|---|
 | `.screen` | **Standard** | Full reflection | Full reflection |
 | `.notification` | **Minimal** | Notification only | ~~Quiet question~~ |
-| `.count` | **Silent** *(open)* | Counting only | Counting only |
+| `.count` | **Silent** | Counting only | Counting only |
 
 The owner's own vocabulary wins, and it is the better set for a reason the
 first two passes missed: Standard and Minimal are **points on a scale**, and
@@ -405,11 +416,11 @@ naming a scale is what a three-way choice does. The earlier sets described
 three unrelated behaviours and left the reader to work out which was the most
 and which the least.
 
-**The third name is still open.** The candidates, and what each costs:
+**Settled on Silent** (Ananta, 2026-09-07). The candidates it beat, and why:
 
 | Candidate | For | Against |
 |---|---|---|
-| **Silent** *(recommended)* | One word, so the set reads as one scale: Standard, Minimal, Silent. And it is what the mirror is: no sound, no screen. | Can be read as "this mirror is off". The blurb answers that in its first sentence, and the count on the home row answers it every day. |
+| **Silent** *(chosen)* | One word, so the set reads as one scale: Standard, Minimal, Silent. And it is what the mirror is: no sound, no screen. | Can be read as "this mirror is off". The description answers that in its first sentence, and the count on the home row answers it every day. |
 | Counting only | Says exactly what remains. | Two words against two one-word siblings, and it names the *record* rather than the *style*, which is the axis the other two sit on. |
 | Tracking only | The owner's original shorthand, and the plainest reading of all three. | "Tracking" is the word every screen-time app uses for the thing this product deliberately is not, and it collides with `TrackingPeriod`, which means something else entirely. |
 
@@ -661,15 +672,26 @@ when picked, no fade between the two states. Not a segmented control, which
 this app owns nowhere else, and not rows, which is what the rejected draft
 was.
 
-**The permission sentence lives in Minimal's own description** (Ananta), not
-in a standing line of its own. Which decides one more thing, and it is worth
-stating plainly because it amends ruling 5: **picking a chip must be free.**
-It changes the drawing and the description and commits nothing, so the
-prompt cannot fire on the tap that first reveals the sentence explaining it.
-The ask happens when the choice is **committed** — Continue in onboarding,
-leaving the screen elsewhere — by which point the user has read the sentence.
-A decline at that moment reverts the mirror to the style it had, and the
-screen says why.
+**The permission sentence lives in Minimal's own description** (Ananta), and
+that decides how the screen commits:
+
+1. **Picking a chip is free.** It changes the drawing and the description and
+   nothing else. So the sentence saying Minimal needs push notifications is
+   always read before anything is asked.
+2. **The button commits.** Continue in onboarding, **Done** on the per-mirror
+   picker, which therefore has one too: one screen, one behaviour, and a
+   commit is what the permission ask needs something to hang on. Backing out
+   without it leaves the mirror's style exactly as it was.
+3. **A refusal keeps you on the screen** (Ananta, verbatim: "if they don't
+   grant the permission, then we just never leave the screen"). No silent
+   fallback and no reverting behind the user's back: they either turn
+   notifications on or pick another style, and both are one tap away.
+
+One case that has to be handled or the screen becomes a dead end: on a device
+where notifications are **already denied**, `requestAuthorization` returns
+false without showing anything, so Done would look broken. Read the status
+first, and when it is `.denied` skip the request and go straight to the note
+and its Settings button. Same screen, same outcome, no invisible tap.
 
 ### The words
 
@@ -683,13 +705,17 @@ The three cards:
 | Style | Card |
 |---|---|
 | **Standard** | "The reflection screen opens before Instagram does. You can write something, or skip straight through." |
-| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You'll need to allow notifications." <br> The last sentence appears only while permission has not been given. |
-| **Silent** | "No reflections. Your mirror just counts every time you open Instagram." |
+| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You'll need to allow push notifications." <br> The last sentence appears only while permission has not been given. |
+| **Silent** | "No reflections. The shortcut still runs, so your mirror keeps counting every time you open Instagram." |
 
 The gesture words are load-bearing: **press and hold** reveals the reply
 field on the notification itself, **tap** opens the full screen, and
 **standard** is the same word as the Standard style, because it is the same
-screen. Three things these carry on purpose. **"Push notification", not
+screen. Silent's second clause is there because **all three styles need the same
+Shortcuts automation** (Ananta): it is the automation that counts, so a
+first-run user who picks Silent still walks the six steps. Saying it on the
+card is what stops that walk reading as a mistake. Three more things these
+carry on purpose. **"Push notification", not
 "notification"** (Ananta, 2026-09-07): a notification could be anything the
 app sends, and this one is the thing that arrives on your phone as you open
 the app. **"Reflect" / "reflections"** runs through all three, which is the
@@ -792,7 +818,11 @@ enum MirrorStyle: String, CaseIterable {
             // a current device is a press and hold.
             return "A push notification prompts you to reflect every time you open \(app). Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it."
         case .count:
-            return "No reflections. Your mirror just counts every time you open \(app)."
+            // The second clause is not padding: every style needs the same
+            // Shortcuts automation, because the automation is what counts.
+            // Without this, the setup walk after picking Silent reads as a
+            // mistake.
+            return "No reflections. The shortcut still runs, so your mirror keeps counting every time you open \(app)."
         }
     }
 
@@ -804,7 +834,7 @@ enum MirrorStyle: String, CaseIterable {
     func blurb(app: String, notificationsAllowed: Bool) -> String {
         let base = blurb(app: app)
         guard self == .notification, !notificationsAllowed else { return base }
-        return base + " You'll need to allow notifications."
+        return base + " You'll need to allow push notifications."
     }
 }
 
@@ -956,15 +986,28 @@ The migration stage:
    The digest must not read as though the user refused to reflect. Needs a
    pass over `WeeklyDigest.quotableAnswers` and the card composer. Out of
    scope for phase 1, listed so it is not discovered in a review.
-6. **Schema numbering.** `SchemaV5` exists on 0089's branch. Settle the
-   number at merge time; the risk is silent, and it surfaces on a real
-   device's store.
-7. **Style on the Mac.** The Mac's `ReflectionPanel` is already non-activating,
-   so `.screen` there is much gentler than on iOS, and `.notification` is a
-   near-duplicate of it. *Proposal for v1: the Mac honours `.screen` and
-   `.count`, and treats `.notification` as `.screen` in the panel, with the
-   Mac picker saying so on the card.* Phase 2 posts a real `UNNotification`
-   with a text input action (supported on macOS) and removes the divergence.
+6. **Schema numbering, settled with a caveat.** This takes **`SchemaV5`**,
+   the next free number (Ananta: "this will probably merge before the other,
+   just take the next available and we'll reconcile later"). 0089's branch
+   also carries a `SchemaV5`, so **whichever lands second renumbers**, and
+   nothing in Swift or the tests catches the collision — it surfaces when a
+   real store migrates. The `SchemaV4` doc comment already records this
+   hazard from the last time; extend that comment rather than starting a new
+   note.
+7. **Style on the Mac: decided, and deliberately cheap.** The Mac is not an
+   active product (Ananta), so: **the Mac honours `.screen` and `.count`, and
+   treats `.notification` as `.screen`** — its `ReflectionPanel` is already
+   non-activating, so the quiet promise is roughly kept, and nothing on the
+   Mac has to be built. It carries a comment at the branch, in the words of
+   the ruling:
+
+   ```swift
+   // 0088 — the Mac collapses `.notification` onto the panel. macOS can post
+   // a real UNNotification with a text-input action, so this is a cost
+   // decision and not a platform limit: the Mac is not an active product
+   // today. REVISIT BEFORE ANY MAC LAUNCH — a mirror set to Minimal on the
+   // phone behaves like Standard here, and the Mac's picker does not say so.
+   ```
 8. **Is "counting only" a mirror at all?** It shows no screen, sends nothing,
    and produces numbers. Worth checking against the product thesis: awareness
    is the point, and a week of honest counts is awareness. But if a user sets
@@ -1017,8 +1060,10 @@ The migration stage:
       happens on it: the question lines and the capsule, one banner, or a
       `nosign`. `ShortcutStepArt` is the model for how, not for how much.
 - [ ] `StylePickerView`: the preview, a row of three `Chip`s, the description
-      under it, no card around any of it. Picking is free; the permission ask
-      fires on commit, and a decline reverts and says why.
+      under it, no card around any of it, and a commit button (Continue in
+      onboarding, Done elsewhere). Picking is free; the ask fires on commit;
+      a refusal keeps the screen; an already-denied device skips the request
+      and shows the note.
 - [ ] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
@@ -1069,8 +1114,13 @@ The migration stage:
       light and dark); the Settings panel; the mirror-screen row; and the
       notifications-off line.
 - [ ] Picking Minimal shows its description, including the permission
-      sentence, and fires no prompt. The prompt fires on commit, and a
-      decline leaves the mirror on the style it had.
+      sentence, and fires no prompt.
+- [ ] Committing with Minimal fires the prompt; a refusal leaves the user on
+      the picker with the note and the Settings button, and the mirror's
+      stored style unchanged.
+- [ ] On an already-denied device, committing with Minimal shows the note
+      without attempting a prompt (the dead-end case).
+- [ ] Backing out of the picker without committing changes nothing.
 - [ ] The permission sentence disappears once the device has allowed
       notifications.
 - [ ] At the largest accessibility text size the picker still fits without
