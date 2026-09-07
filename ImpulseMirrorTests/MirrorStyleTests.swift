@@ -356,6 +356,25 @@ final class MirrorStyleTests: XCTestCase {
     }
     #endif
 
+    // MARK: - The observable face
+
+    /// The picker and the styles list watch `NotificationState`, not the raw
+    /// latch, so that turning notifications on in iOS Settings and coming back
+    /// clears the warning without a navigation (device, 2026-09-07). Publishing
+    /// is guarded on a real change, the way `PauseState` guards its own.
+    func testNotificationStatePublishesOnlyRealChanges() {
+        let state = NotificationState.shared
+        let before = state.allowed
+
+        state.note(before)
+        XCTAssertEqual(state.allowed, before, "noting the same answer changes nothing")
+
+        state.note(!before)
+        XCTAssertEqual(state.allowed, !before)
+        state.note(before)
+        XCTAssertEqual(state.allowed, before)
+    }
+
     // MARK: - Changing a style
 
     /// Styles and observation windows are orthogonal (0077): a Silent mirror

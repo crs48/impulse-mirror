@@ -441,7 +441,7 @@ struct ImpulseMirrorApp: App {
                         // — unlike the close side above, styles are not behind
                         // a toggle, so there is no cheap way to know whether a
                         // question can exist.
-                        Task { await NotificationAccess.refresh() }
+                        Task { await NotificationState.shared.refresh() }
                         OpenReflectNotice.expireStaleQuestions()
                         #endif
                     }

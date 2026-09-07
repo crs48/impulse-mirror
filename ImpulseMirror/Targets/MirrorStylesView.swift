@@ -10,6 +10,9 @@ import SwiftData
 /// unrecoverable oops.
 struct MirrorStylesView: View {
     @Environment(\.modelContext) private var ctx
+    /// Watched rather than read: the marks below have to clear when the user
+    /// turns notifications on and comes back (0090).
+    @State private var access = NotificationState.shared
 
     /// A manual fetch, NOT `@Query` — and this is not a preference.
     ///
@@ -55,11 +58,13 @@ struct MirrorStylesView: View {
                     }
                     .padding(.top, Tokens.Space.m)
 
-                    // The one place the two axes are named together. A user
-                    // who has set everything to Silent may reasonably think
-                    // pause no longer applies to them; it does.
-                    Text("Pausing stops every mirror from asking, whatever its style. "
-                         + "They all keep counting.")
+                    // The one place the two axes are named together, and it
+                    // says which wins rather than restating what pause does
+                    // (Ananta, 2026-09-07). The pause drawer already explains
+                    // itself; what this list has to answer is what happens
+                    // when both are set, and the answer is that pause is on
+                    // top of a style, never a replacement for one.
+                    Text("Pause overrides these while it's on.")
                         .font(.amCaption)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -98,7 +103,7 @@ struct MirrorStylesView: View {
     /// the sentence saying what it needs and a way to Settings. The list
     /// flags, the screen explains.
     private func needsAttention(_ target: Target) -> Bool {
-        target.mirrorStyle == .notification && !NotificationAccess.allowed
+        target.mirrorStyle == .notification && !access.allowed
     }
 
     @ViewBuilder

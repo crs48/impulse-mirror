@@ -24,6 +24,9 @@ struct MirrorView: View {
     // menu is quick but hidden; a mirror that has stopped asking has to say so
     // on the screen you land on, and offer the way back.
     @State private var pause = PauseState.shared
+    /// Watched for the same reason the picker watches it (0090): this line
+    /// must go the moment notifications come back.
+    @State private var notificationAccess = NotificationState.shared
     @State private var showPauseSheet = false
     @State private var reflectionRouter = ReflectionRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
@@ -168,7 +171,7 @@ struct MirrorView: View {
     /// rewritten — granting permission again restores the question — so this
     /// is the only place that difference is visible.
     private var styleNote: String? {
-        guard target.mirrorStyle == .notification, !NotificationAccess.allowed else { return nil }
+        guard target.mirrorStyle == .notification, !notificationAccess.allowed else { return nil }
         return "Notifications are off, so this one is just counting."
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -95,5 +96,51 @@ enum NotificationAccess {
         if store.bool(forKey: allowedKey) != allowed {
             store.set(allowed, forKey: allowedKey)
         }
+    }
+}
+
+/// The observable face of that answer, for SwiftUI (0090) — following the
+/// repo's `PauseState` pattern, and for the identical reason.
+///
+/// `NotificationAccess` stays a plain UserDefaults enum because the gate reads
+/// it synchronously from three seams outside any view. This is the one source
+/// every permission-aware view watches, so turning notifications on in iOS
+/// Settings and coming back updates the picker's note and the styles list's
+/// marks without a hand-wired refresh hook on each of them.
+///
+/// It exists because the hand-wired version was wrong: the picker read the
+/// value once in `.task`, and returning from Settings is a scene activation
+/// rather than an appearance, so its warning outlived the thing it warned
+/// about until the user navigated away and back (device, 2026-09-07).
+@MainActor
+@Observable
+final class NotificationState {
+    static let shared = NotificationState()
+
+    private(set) var allowed: Bool = NotificationAccess.allowed
+
+    private init() {}
+
+    /// Ask the system and publish the answer. Called on every scene
+    /// activation, which is what catches a permission changed while we were
+    /// away.
+    @discardableResult
+    func refresh() async -> Bool {
+        #if canImport(UserNotifications)
+        let now = await NotificationAccess.refresh()
+        #else
+        let now = NotificationAccess.allowed
+        #endif
+        // Guarded on an actual change (0067's rule): this runs on every
+        // activation, and an unconditional assignment re-renders every
+        // permission-aware view one frame after the app comes forward.
+        if allowed != now { allowed = now }
+        return now
+    }
+
+    /// Publish an answer we already have — the picker's request returns one,
+    /// and re-asking the system for it would be a second round trip.
+    func note(_ granted: Bool) {
+        if allowed != granted { allowed = granted }
     }
 }

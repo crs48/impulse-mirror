@@ -51,9 +51,11 @@ struct StylePickerView: View {
     /// Minimal and stops being true the moment Minimal is not the pick.
     @State private var refused = false
     @State private var asking = false
-    /// Read once on appear and after every ask, so the permission sentence
-    /// disappears on a device that has already said yes.
-    @State private var notificationsAllowed = NotificationAccess.allowed
+    /// Watched, not cached (device, 2026-09-07): returning from iOS Settings
+    /// with notifications newly on is a scene activation, not an appearance,
+    /// so a value read once in `.task` left the warning on screen after the
+    /// thing it warned about was fixed.
+    @State private var access = NotificationState.shared
 
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -108,7 +110,7 @@ struct StylePickerView: View {
                     // Suppressed while the refused note is up: that one says
                     // the same thing and carries the way to fix it.
                     if !refused,
-                       let note = picked.permissionNote(notificationsAllowed: notificationsAllowed) {
+                       let note = picked.permissionNote(notificationsAllowed: access.allowed) {
                         Text(note)
                             .font(.amBody)
                             .foregroundStyle(Tokens.textPrimary)
@@ -137,16 +139,22 @@ struct StylePickerView: View {
             }
         }
         .task {
-            notificationsAllowed = await refreshAccess()
+            await access.refresh()
             // Arriving on a mirror that is set to Minimal on a phone which has
             // already refused (0090, Ananta): show the actionable note at
             // once. The prompt cannot be raised again on a denied device, so
             // the ordinary "you'll need to allow" sentence would be an
             // instruction with no way to follow it, and the button that fixes
             // it would sit one dead-feeling tap away.
-            if picked == .notification && !notificationsAllowed && NotificationAccess.hasAsked {
+            if picked == .notification && !access.allowed && NotificationAccess.hasAsked {
                 refused = true
             }
+        }
+        // The state this screen is about can change while the user is away in
+        // iOS Settings, which is the whole point of the Open Settings button
+        // above. When it does, the note that sent them there goes.
+        .onChange(of: access.allowed) { _, allowed in
+            if allowed { withAnimation(reduceMotion ? nil : Motion.response) { refused = false } }
         }
     }
 
@@ -226,7 +234,7 @@ struct StylePickerView: View {
             finish()
             return
         }
-        guard !notificationsAllowed else {
+        guard !access.allowed else {
             finish()
             return
         }
@@ -235,7 +243,7 @@ struct StylePickerView: View {
         Task {
             let granted = await NotificationAccess.requestAlertDelivery()
             asking = false
-            notificationsAllowed = granted
+            access.note(granted)
             if granted {
                 finish()
             } else {
@@ -261,11 +269,4 @@ struct StylePickerView: View {
         if dismissesOnCommit { dismiss() }
     }
 
-    private func refreshAccess() async -> Bool {
-        #if os(iOS)
-        return await NotificationAccess.refresh()
-        #else
-        return NotificationAccess.allowed
-        #endif
-    }
 }
