@@ -101,16 +101,19 @@ final class TelemetryTests: XCTestCase {
     /// The awkward display names: spaces, punctuation, and casing all have to
     /// survive normalisation into a code.
     ///
-    /// "Apple News" used to be the first example here and is now the example of
-    /// something else: its scheme died, so it left the catalog and its code
-    /// went with it (2026-08-05). An app off the catalog collapses to `.other`,
-    /// which is the line below.
+    /// "Apple News" has now been every kind of example this test can hold:
+    /// shipped with a scheme, off the catalog when the 2026-08-05 audit
+    /// reported that scheme dead, back as a universal link (2026-08-17,
+    /// 0088), and back on its scheme once the death proved to be the check
+    /// page's false negative (2026-09-06).
     func testAppCodeNormalizesTheRegistrysDisplayNames() {
         XCTAssertEqual(AppCode(displayName: "Apple Music"), .applemusic)
         XCTAssertEqual(AppCode(displayName: "Disney+"), .disney)
         XCTAssertEqual(AppCode(displayName: "eBay"), .ebay)
         XCTAssertEqual(AppCode(displayName: "iMessage"), .imessage)
-        XCTAssertEqual(AppCode(displayName: "Apple News"), .other)
+        XCTAssertEqual(AppCode(displayName: "Apple News"), .applenews)
+        XCTAssertEqual(AppCode(displayName: "Character.AI"), .characterai)
+        XCTAssertEqual(AppCode(displayName: "Paramount+"), .paramount)
     }
 
     func testUnknownAndUserTypedAppNamesCollapseToOther() {
