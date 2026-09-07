@@ -9,10 +9,13 @@ import SwiftUI
 /// copy is noise, and noise is the one thing a picture on a picker cannot be.
 /// So each drawing is reduced to what distinguishes it from the other two:
 ///
-/// - **Standard** — the question as three rounded lines, the sand mic disc,
-///   the capsule. The disc is what makes this ours at 128pt, so it is drawn
-///   true to `TapToSpeakMic` (`Tokens.chip` fill, `Tokens.onChip` glyph, no
-///   stroke) and sized against the rest rather than to scale.
+/// - **Standard** — the question as three rounded lines, and the sand disc.
+///   The disc is what makes this ours at this size, so it is drawn in
+///   `Tokens.chip` like the real one in `TapToSpeakMic` and sized against the
+///   rest rather than to scale. Bare: no mic glyph, no capsule under it
+///   (Ananta, 2026-09-07 — "the sand is enough"). A glyph at 20pt and a
+///   second rounded shape below it were two more things to read in a drawing
+///   whose whole job is to be taken in at a glance.
 /// - **Minimal** — an empty phone with one notification banner on it.
 /// - **Silent** — an empty phone with a null sign in the middle.
 ///
@@ -29,15 +32,18 @@ struct MirrorStyleArt: View {
     let style: MirrorStyle
 
     /// Sized in points, one of the few places 0060 sanctions it: this is a
-    /// drawing of a phone, and a phone has proportions.
-    static let width: CGFloat = 128
-    static let height: CGFloat = 178
+    /// drawing of a phone, and a phone has proportions. 1:2 rather than the
+    /// squarer first draft, which read as a card (Ananta) — a real handset is
+    /// nearer 1:2.17, and the last of that is given back to the corner radius
+    /// so the shape still sits comfortably above the chips.
+    static let width: CGFloat = 120
+    static let height: CGFloat = 240
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Tokens.surface)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Tokens.textPrimary, lineWidth: Tokens.outlineWidth)
             content
                 .padding(.horizontal, 10)
@@ -60,9 +66,8 @@ struct MirrorStyleArt: View {
                 line(0.72)
                 line(0.42)
                 Spacer(minLength: 0)
-                mic
+                disc
                 Spacer(minLength: 0)
-                capsule
             case .notification:
                 banner
                 Spacer(minLength: 0)
@@ -93,21 +98,13 @@ struct MirrorStyleArt: View {
         .frame(height: 6)
     }
 
-    private var mic: some View {
+    /// The reflection screen's hero, reduced to its silhouette: at this size
+    /// the sand circle is already unmistakable, and the mic inside it was
+    /// detail nobody reads.
+    private var disc: some View {
         Circle()
             .fill(Tokens.chip)
-            .frame(width: 42, height: 42)
-            .overlay(
-                Image(systemName: "mic")
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundStyle(Tokens.onChip)
-            )
-    }
-
-    private var capsule: some View {
-        Capsule()
-            .fill(Tokens.textPrimary)
-            .frame(height: 16)
+            .frame(width: 46, height: 46)
     }
 
     private var banner: some View {

@@ -957,6 +957,30 @@ The migration stage:
 .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
 ```
 
+## Device Findings
+
+Folded in during implementation, from the first run on Ananta's phone
+(2026-09-07):
+
+- **The styles panel froze the app on open.** `MirrorStylesView` shipped with
+  a `@Query` over `Target`, pushed inside Settings, which is presented over a
+  home screen that holds one too — the nested-`@Query` hang this repo has met
+  before. It is a manual `FetchDescriptor` now, refreshed on appear. Worth
+  stating as a rule rather than a fix: **any screen under the home that lists
+  `Target` fetches by hand.**
+- **The preview was too square** and read as a card rather than a phone; it is
+  1:2 now. Standard lost its mic glyph and the capsule under the disc, because
+  at that size the sand circle alone is the recognisable thing and the rest
+  was detail nobody reads.
+- **The permission sentence moved onto its own line.** As the fourth clause of
+  a paragraph, the one sentence that is about to cost the user a system prompt
+  was the easiest one to skim past.
+- **The chips were left-aligned under a centred drawing**, which read as
+  lopsided; they are centred as a group, still sized to their labels.
+- **The drawing and the description cross-fade** when the pick changes. The
+  chips deliberately do not: `Chip`'s own rule is a flat fill with a hard edge
+  and no fade between its two states.
+
 ## Risks And Open Questions
 
 1. **Does the notification arrive in time to matter?** The automation runs at

@@ -45,6 +45,7 @@ struct StylePickerView: View {
     @State private var notificationsAllowed = NotificationAccess.allowed
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(app: String, current: MirrorStyle, commitTitle: String = "Done",
          showsHeader: Bool = false, onCommit: @escaping (MirrorStyle) -> Void) {
@@ -66,20 +67,42 @@ struct StylePickerView: View {
 
                 // No card (Ananta): the preview and the names sit on the
                 // page's own ground, the way the carousel's art does.
+                // Cross-faded rather than swapped (Ananta, 2026-09-07). The
+                // `.id` is what makes it a transition at all: without it
+                // SwiftUI reuses the view and the drawing jumps between three
+                // shapes that share no geometry. The chips deliberately do
+                // NOT fade — `Chip`'s own rule is a flat fill with a hard
+                // edge and no fade between its two states — so the motion is
+                // all in the two things that are actually being replaced.
                 MirrorStyleArt(style: picked)
+                    .id(picked)
+                    .transition(.opacity)
                     .frame(maxWidth: .infinity)
                     .padding(.top, showsHeader ? OnboardingScreenHeader.toContent : Tokens.Space.l)
-                    .motion(Motion.response, value: picked)
 
                 chips
                     .padding(.top, Tokens.Space.l)
 
-                Text(picked.blurb(app: app, notificationsAllowed: notificationsAllowed))
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, Tokens.Space.l)
+                VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                    Text(picked.blurb(app: app))
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // Its own line (Ananta): the sentence that is about to
+                    // cost a system prompt should not be the tail of a
+                    // paragraph. Primary ink, because it is the one line here
+                    // the reader has to take in before pressing the button.
+                    if let note = picked.permissionNote(notificationsAllowed: notificationsAllowed) {
+                        Text(note)
+                            .font(.amBody)
+                            .foregroundStyle(Tokens.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .id(picked)
+                .transition(.opacity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, Tokens.Space.l)
 
                 if refused && picked == .notification {
                     refusedNote.padding(.top, Tokens.Space.m)
@@ -101,6 +124,15 @@ struct StylePickerView: View {
     }
 
     private var chips: some View {
+        // Centred under the drawing, not left-aligned against it (Ananta,
+        // 2026-09-07: "they looked a bit lopsided"). The three labels are
+        // different lengths, so a row pinned to the gutter under a centred
+        // phone reads as a mistake rather than as a set.
+        //
+        // Sized to their labels, not stretched to thirds: `Chip`'s own rule,
+        // and equal-width capsules would give "Silent" a lot of empty capsule
+        // to sit in.
+        //
         // Wraps rather than scrolls: three short words fit one line at every
         // ordinary text size, and wrapping is the honest failure at the
         // largest ones.
@@ -110,14 +142,14 @@ struct StylePickerView: View {
                     guard picked != style else { return }
                     // Picking is free. It changes the drawing and the
                     // sentence, and nothing else — see the type's note.
-                    withAnimation(Motion.response) {
+                    withAnimation(reduceMotion ? nil : Motion.transition) {
                         picked = style
                         refused = false
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var refusedNote: some View {

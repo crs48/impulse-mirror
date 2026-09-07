@@ -70,17 +70,20 @@ enum MirrorStyle: String, CaseIterable {
         }
     }
 
-    /// The blurb, plus the permission sentence while the device has not
-    /// allowed notifications.
+    /// The permission sentence, when there is one to say.
     ///
-    /// The sentence belongs to Minimal's own description (Ananta) rather than
-    /// to a standing line of its own, and it is dropped once the device has
-    /// said yes — on an allowed phone it is a warning about nothing. Because
-    /// it only appears when Minimal is selected, **selecting must commit
-    /// nothing**: see `StylePickerView`, where the button is what asks.
-    func blurb(app: String, notificationsAllowed: Bool) -> String {
-        let base = blurb(app: app)
-        guard self == .notification, !notificationsAllowed else { return base }
-        return base + " You'll need to allow push notifications."
+    /// It belongs to Minimal (Ananta) rather than to a standing line of its
+    /// own, and it is dropped once the device has said yes — on an allowed
+    /// phone it is a warning about nothing. Because it appears only when
+    /// Minimal is selected, **selecting must commit nothing**: see
+    /// `StylePickerView`, where the button is what asks.
+    ///
+    /// Returned apart from the blurb rather than appended to it (Ananta,
+    /// 2026-09-07) so the picker can set it on its own line. Four sentences
+    /// running together made the one sentence that is about to cost the user
+    /// a system prompt the easiest one to skim past.
+    func permissionNote(notificationsAllowed: Bool) -> String? {
+        guard self == .notification, !notificationsAllowed else { return nil }
+        return "You'll need to allow push notifications."
     }
 }

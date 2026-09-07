@@ -144,16 +144,24 @@ final class MirrorStyleTests: XCTestCase {
     /// asks, the second is what stops it being a warning about nothing.
     func testOnlyMinimalCarriesThePermissionSentenceAndOnlyUntilAllowed() {
         for style in MirrorStyle.allCases {
-            let denied = style.blurb(app: "Reddit", notificationsAllowed: false)
-            let allowed = style.blurb(app: "Reddit", notificationsAllowed: true)
+            let note = style.permissionNote(notificationsAllowed: false)
             if style == .notification {
-                XCTAssertTrue(denied.hasSuffix("You'll need to allow push notifications."))
-                XCTAssertEqual(allowed, style.blurb(app: "Reddit"))
+                XCTAssertEqual(note, "You'll need to allow push notifications.")
             } else {
-                XCTAssertEqual(denied, style.blurb(app: "Reddit"))
-                XCTAssertEqual(allowed, style.blurb(app: "Reddit"))
+                XCTAssertNil(note, "\(style.label) needs no permission and must not warn about one")
             }
+            XCTAssertNil(style.permissionNote(notificationsAllowed: true),
+                         "an allowed device is warned about nothing")
         }
+    }
+
+    /// The note is its own sentence, not the tail of the description (Ananta):
+    /// the one line that is about to cost a system prompt should not be
+    /// skimmable as the fourth clause of a paragraph.
+    func testThePermissionNoteIsNotPartOfTheDescription() {
+        let blurb = MirrorStyle.notification.blurb(app: "Reddit")
+        XCTAssertFalse(blurb.contains("allow push notifications"),
+                       "the description says what happens; the note says what it costs")
     }
 
     /// Silent's description says the shortcut still runs. All three styles
@@ -176,7 +184,7 @@ final class MirrorStyleTests: XCTestCase {
         for style in MirrorStyle.allCases {
             for copy in [style.label,
                          style.blurb(app: "Maps"),
-                         style.blurb(app: "Maps", notificationsAllowed: false)] {
+                         style.permissionNote(notificationsAllowed: false) ?? ""] {
                 XCTAssertFalse(copy.contains("\u{2014}"), "em dash in: \(copy)")
             }
         }

@@ -10,8 +10,22 @@ import SwiftData
 /// unrecoverable oops.
 struct MirrorStylesView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(filter: #Predicate<Target> { $0.isTracked },
-           sort: \Target.sortOrder) private var targets: [Target]
+
+    /// A manual fetch, NOT `@Query` — and this is not a preference.
+    ///
+    /// A `@Query` over the same model in a pushed child while an ancestor
+    /// holds one **hangs the app**, and this screen is exactly that shape:
+    /// the home screen queries `Target`, Settings is presented over it, and
+    /// this is pushed inside Settings. Shipped as a `@Query` and it froze on
+    /// open, first time it was tapped (device, 2026-09-07).
+    ///
+    /// The cost is refreshing by hand. It is small: the rows read
+    /// `target.mirrorStyle` off `@Model` objects, which are observable, so a
+    /// style changed on the pushed picker updates its row with no reload at
+    /// all. The reload is for the set itself — a mirror added or removed
+    /// while this screen sat in the stack — and for `NotificationAccess`,
+    /// which is UserDefaults and observes nothing.
+    @State private var targets: [Target] = []
 
     var body: some View {
         ScrollView {
@@ -57,6 +71,16 @@ struct MirrorStylesView: View {
         .background(Tokens.surface.ignoresSafeArea())
         .navigationTitle("Mirror Styles")
         .inlineNavigationTitle()
+        // Both, deliberately: `task` for the first appearance, `onAppear` for
+        // every return from the pushed picker.
+        .task { reload() }
+        .onAppear { reload() }
+    }
+
+    private func reload() {
+        var d = FetchDescriptor<Target>(predicate: #Predicate { $0.isTracked })
+        d.sortBy = [SortDescriptor(\Target.sortOrder)]
+        targets = (try? ctx.fetch(d)) ?? []
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
