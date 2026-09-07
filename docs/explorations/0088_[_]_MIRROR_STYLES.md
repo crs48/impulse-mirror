@@ -594,7 +594,39 @@ would use out loud. Two rules the first two drafts broke:
   Instagram, just now?", which is a second, slightly different question, in a
   register the app does not use.
 
-The picker:
+### The picture on each card
+
+Each option carries a small drawing of what the style looks like on the phone,
+in the manner of iOS's own banner-style picker (Ananta, 2026-09-07: "just to
+make the screen a little easier to parse and friendly"). Three pictures, at a
+glance loudest to quietest:
+
+| Style | The drawing |
+|---|---|
+| **Standard** | The reflection screen filling the phone: two ink lines of the question, the field under them, the capsule at the bottom. |
+| **Minimal** | An app's content behind, greyed, with one notification card sitting over the top of it. |
+| **Silent** | The app's content, and nothing over it. |
+
+The absence in the third one is the point: the three read as a scale before a
+word is read, which is the whole reason for drawing them.
+
+`MirrorStyleArt(style:)`, a sibling of
+[`ShortcutStepArt`](../../ImpulseMirror/Help/ShortcutStepArt.swift) and built
+by its rules: drawn in SwiftUI rather than shipped as images, everything
+omitted that is not load-bearing, and `.accessibilityHidden(true)` because
+the title and blurb beside it already say what it says. One difference from
+`ShortcutStepArt`, which pins its colours because it depicts *Shortcuts*:
+these depict **our** screens, so they are drawn in `Tokens` and follow the
+appearance like everything else. 46×64 at a 1.5px `Tokens.outline` border,
+flat fills, hard edges.
+
+The row that holds it follows `AppRow`: art on the leading edge, title and
+blurb in the middle, and the checkmark on the **trailing** edge, drawn only
+on the selected row. 0072's rule applies unchanged, and matters more here
+because the rows are tall: an unselected row shows nothing at all, so three
+empty circles do not become furniture.
+
+### The words
 
 - Title (onboarding): **"Choose a Mirror Style"**.
   Subtitle: **"You can change it any time."**
@@ -929,9 +961,12 @@ The migration stage:
 
 ### Phase 3: the surfaces
 
-- [ ] `StylePickerView`: three cards, the permission note on the middle one,
-      selection gated on the ask, the declined state with its Settings
-      button.
+- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, 46×64,
+      decorative. `ShortcutStepArt` is the model.
+- [ ] `StylePickerView`: three cards, art leading and checkmark trailing
+      (`AppRow`'s rule: nothing at all on an unselected row), the permission
+      note on the middle one, selection gated on the ask, the declined state
+      with its Settings button.
 - [ ] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
@@ -977,9 +1012,12 @@ The migration stage:
 - [ ] `TrackingPeriod` coverage is unaffected by every style change.
 - [ ] `MirrorStats.reaches` counts `.count` and `.notification` reaches and
       still excludes `manual` and `closeIntent`.
-- [ ] Snapshot goldens: the style picker (three selected states plus the
-      declined state, light and dark), the Settings panel, the mirror-screen
-      row, and the notifications-off line.
+- [ ] Snapshot goldens: `MirrorStyleArt` in all three styles, light and
+      dark; the style picker (three selected states plus the declined state,
+      light and dark); the Settings panel; the mirror-screen row; and the
+      notifications-off line.
+- [ ] The three drawings stay legible at the largest accessibility text size,
+      where the rows grow and the art does not.
 - [ ] `OnboardingFlowTests`: the new step persists and resumes; an unknown
       persisted step still clamps to `.carousel`.
 - [ ] Device test (Ananta): one mirror per style, on one device, for a day.

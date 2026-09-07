@@ -272,6 +272,56 @@
     align-items: flex-start;
   }
   .opt + .opt { border-top: 1px solid var(--app-hair); }
+  /* Style thumbnails — the picker's "what this looks like" pictures.
+     Flat fills, hard edges, 1.5px ink outline: the app's own drawing rules. */
+  .thumb {
+    width: 46px;
+    height: 64px;
+    flex: 0 0 46px;
+    border: 1.5px solid var(--app-ink);
+    border-radius: 8px;
+    background: var(--app-card);
+    overflow: hidden;
+    position: relative;
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 2px;
+  }
+  .thumb .ln { height: 3px; border-radius: 1px; background: var(--app-ink); }
+  .thumb .bar { height: 3px; border-radius: 1px; background: var(--app-ink-3); }
+  .thumb .btn {
+    margin-top: auto;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--app-ink);
+  }
+  .thumb .pill {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 6px;
+    background: var(--app-paper);
+    border: 1px solid var(--app-ink);
+    border-radius: 5px;
+    padding: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .thumb .pill .ln { height: 2.5px; }
+  .thumb-label {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--app-ink-3);
+    text-align: center;
+    margin-top: 4px;
+  }
+  .thumb-col { display: flex; flex-direction: column; align-items: center; flex: 0 0 46px; }
+  .opt .tick { margin-left: auto; align-self: center; }
   .opt .tick {
     width: 18px;
     flex: 0 0 18px;
@@ -528,9 +578,10 @@
       <div class="eyebrow">Screen 1 · Onboarding, new step between picking the app and connecting it</div>
       <h2>Choose a Mirror Style</h2>
       <p>
-        Three cards, one sentence each, written about the app the user just picked.
-        Standard is preselected, so a user who taps straight through gets exactly
-        today's product.
+        Three cards, each with a drawing of what that style looks like on the phone,
+        the way iOS's own banner-style picker does it: loudest to quietest, readable
+        before a word is. Standard is preselected, so a user who taps straight through
+        gets exactly today's product.
       </p>
     </div>
 
@@ -543,14 +594,15 @@
             <p class="h-sub">You can change it any time.</p>
             <div class="card" style="margin-top:22px">
               <div class="opt">
-                <div class="tick">✓</div>
+                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
                 <div>
                   <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before Reddit does. You can write something, or skip straight through.</div>
                 </div>
+                <div class="tick">✓</div>
               </div>
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
                 <div>
                   <div class="opt-t">Minimal</div>
                   <div class="opt-b">A push notification prompts you to reflect every time you open Reddit. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
@@ -558,7 +610,7 @@
                 </div>
               </div>
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="thumb"><div class="bar" style="width:88%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="bar" style="width:75%"></div><div class="bar" style="width:62%"></div></div>
                 <div>
                   <div class="opt-t">Silent</div>
                   <div class="opt-b">No reflections. Your mirror just counts every time you open Reddit.</div>
@@ -586,6 +638,8 @@
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
           <li>Blurbs name the app, the way the connect guide already does.</li>
+          <li>The drawings are <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so they follow light and dark.</li>
+          <li>Checkmark on the trailing edge, on the selected row only. <code>AppRow</code>'s rule from 0072: three empty circles become furniture.</li>
           <li>Permission line: <b>You&rsquo;ll need to allow notifications.</b></li>
         </ul>
       </div>
@@ -785,22 +839,23 @@
           <div class="body">
             <div class="card" style="margin-top:14px">
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
                 <div>
                   <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
                 </div>
               </div>
               <div class="opt">
-                <div class="tick">✓</div>
+                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
                 <div>
                   <div class="opt-t">Minimal</div>
                   <div class="opt-b">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
                   <div class="opt-b" style="color:var(--app-ink)">You&rsquo;ll need to allow notifications.</div>
                 </div>
+                <div class="tick">✓</div>
               </div>
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="thumb"><div class="bar" style="width:88%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="bar" style="width:75%"></div><div class="bar" style="width:62%"></div></div>
                 <div>
                   <div class="opt-t">Silent</div>
                   <div class="opt-b">No reflections. Your mirror just counts every time you open TikTok.</div>
@@ -819,14 +874,15 @@
           <div class="body">
             <div class="card" style="margin-top:14px">
               <div class="opt">
-                <div class="tick">✓</div>
+                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
                 <div>
                   <div class="opt-t">Standard</div>
                   <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
                 </div>
+                <div class="tick">✓</div>
               </div>
               <div class="opt">
-                <div class="tick off">○</div>
+                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
                 <div>
                   <div class="opt-t">Minimal</div>
                   <div class="opt-b">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
