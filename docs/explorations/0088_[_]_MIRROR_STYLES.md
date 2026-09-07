@@ -515,7 +515,7 @@ sequenceDiagram
     S->>I: Runs the action (background)
     I->>I: gate: not cooled down, not paused, style = .notification, authorized
     I->>D: Insert Reach (no words yet)
-    I->>N: Post "Why Instagram, just now?" (category, reply action)
+    I->>N: Post the app's own question (category, reply action)
     Note over I: never escalates: the user stays in Instagram
     alt Answers inline
         U->>N: Long-press, type, Save
@@ -568,7 +568,7 @@ settled at merge time against 0089's `SchemaV5`.
 |---|---|
 | Onboarding | A new `.pickStyle` step between `.pickApp` and `.setup`, three cards, `.screen` preselected |
 | Add a mirror (`AppSetupView`) | A "Mirror style" row above the connect steps, opening the same picker |
-| Mirror screen (`MirrorView`) | The same row near the end, above "Remove Mirror"; plus a one-line caption when the style is not `.screen`; **minus** `pausedNote` |
+| Mirror screen (`MirrorView`) | The same row near the end, above "Remove Mirror"; **minus** `pausedNote` |
 | Settings → Mirrors | A new "Mirror styles" panel: one row per tracked mirror, value = its style, tap to change |
 | Connect guide step 7 | Its verdict copy adapts: "we counted it" / "we sent you a question" / "we asked you why" |
 
@@ -580,28 +580,64 @@ unrecoverable oops.
 
 ### The copy
 
-New strings, in the app's voice, no em dashes:
+Every card says what happens, in the order it happens, in the words someone
+would use out loud. Two rules the first two drafts broke:
 
-- Picker title (onboarding): **"Choose a Mirror Style"**
-  Subtitle: **"You can change this any time."**
-- Picker nav title (elsewhere): **"Mirror Style"**, and the row that opens
-  it reads **"Mirror style"**
-- Standard: **"The reflection screen opens before Instagram does. You
-  say why, then continue."**
-- Minimal: **"A notification asks why. Answer it right there, or
-  leave it. Instagram opens either way."** Plus the permission line, on the
-  card, before the tap: **"Needs permission to send you notifications."**
-- Silent: **"No question. Your mirror still counts every time you
-  reach for Instagram."**
-- Mirror screen caption, `.count`: **"This mirror counts without asking."**
-- Mirror screen caption, `.notification`: **"This mirror asks in a
-  notification."**
-- Declined at the tap: **"Notifications are off, so this mirror can't ask in
-  one."** with a button to `UIApplication.openSettingsURLString`.
-- Revoked later, shown only where the style is displayed: **"Notifications are
-  off. This mirror is counting until you turn them back on."**
-- Settings panel footer: **"Pausing silences every mirror while it is on,
-  whatever each one is set to. Your mirrors keep counting."**
+- **Say what the mirror does, not what it "asks".** "Asks why", "the
+  question", "prompting for reflection" are the product's words for itself.
+  The user's words are: a screen comes up, a notification shows up, nothing
+  happens.
+- **Never invent the question.** The app already asks one thing, set in
+  `QuickReflectionView` and last worded on 2026-09-06: **"What impulse
+  brought you to Instagram just now?"** The notification carries that
+  sentence, unchanged. An earlier draft of this document had it saying "Why
+  Instagram, just now?", which is a second, slightly different question, in a
+  register the app does not use.
+
+The picker:
+
+- Title (onboarding): **"Choose a Mirror Style"**.
+  Subtitle: **"Pick how this one works. You can change it any time."**
+  (parallel to the app-picker screen before it, which says "Pick one app to
+  start. You can add more anytime.")
+- Nav title elsewhere: **"Mirror Style"**. The row that opens it reads
+  **"Mirror style"**, with the current style as its value.
+
+The three cards:
+
+| Style | Card |
+|---|---|
+| **Standard** | "The reflection screen opens before Instagram does. You can write something, or skip straight through." |
+| **Minimal** | "Instagram opens straight away. A notification shows up a moment later, and you can answer it there or leave it." <br> Second line, before the tap: "You'll need to allow notifications." |
+| **Silent** | "Nothing comes up when you open Instagram. Your mirror still counts it." |
+
+Silent's second sentence is `PausePhrase.stillCountedNote`'s ending word for
+word, which is deliberate: the promise is the same promise, so it is the same
+sentence.
+
+The notification:
+
+- Title: **"Instagram"**. Body: **"What impulse brought you to Instagram just
+  now?"** The app's own question, moved into the body because a title that
+  long is truncated in a banner. *(If the repeated app name grates, the body
+  can read "What impulse brought you here just now?" — my preference is the
+  full sentence, since it is the one the screen asks.)*
+- The reply field's placeholder is the app's own: **"say it however it comes
+  out"**.
+
+The rest:
+
+- **No mirror-screen caption.** The first two drafts had one per style ("This
+  mirror asks in a notification"). The row directly below already says
+  "Mirror style: Minimal", so the caption was the same fact in a worse voice.
+- Declined at the tap: **"Notifications are off. Turn them on in Settings to
+  use Minimal."** with a button to `UIApplication.openSettingsURLString`.
+- Notifications turned off later, shown where the style is displayed:
+  **"Notifications are off, so this one is just counting."**
+- Settings panel footer: **"Pausing stops every mirror from asking, whatever
+  its style. They all keep counting."**
+- Connect guide, step 7's verdict: **"we showed you the reflection screen"** /
+  **"we sent you a notification"** / **"we counted it"**.
 
 Changed strings (the owner's copy ask):
 
@@ -614,7 +650,16 @@ Changed strings (the owner's copy ask):
   Reflections"** *(proposed, for consistency with the entry points and with
   the per-app title that already names its scope)*
 
-Deleted: `MirrorView.pausedNote` and its string.
+One existing string to reword while we are here (Ananta, 2026-09-07):
+`MirrorManageView` says **"Your mirror asks why each time you reach for
+Instagram. Nothing here needs setting up."** That is where this document
+picked up "asks why" and "reach for", and with three styles it is no longer
+even true of every mirror. Proposed: **"This mirror is working. It follows
+whatever style you set."** Or, if the style should be named there:
+**"This mirror is working, in the Standard style."**
+
+Deleted: `MirrorView.pausedNote` and its string, and the per-style mirror
+captions the earlier drafts proposed.
 
 ## Example Code
 
@@ -648,21 +693,26 @@ enum MirrorStyle: String, CaseIterable {
         }
     }
 
+    /// Says what happens, in the order it happens. Not what the mirror
+    /// "asks": that is the product's word for itself, and the user's words
+    /// are that a screen comes up, a notification shows up, or nothing does.
     func blurb(app: String) -> String {
         switch self {
         case .screen:
-            return "The reflection screen opens before \(app) does. You say why, then continue."
+            return "The reflection screen opens before \(app) does. You can write something, or skip straight through."
         case .notification:
-            return "A notification asks why. Answer it right there, or leave it. \(app) opens either way."
+            return "\(app) opens straight away. A notification shows up a moment later, and you can answer it there or leave it."
         case .count:
-            return "No question. Your mirror still counts every time you reach for \(app)."
+            // The second sentence is `PausePhrase.stillCountedNote`'s ending,
+            // word for word: same promise, same words.
+            return "Nothing comes up when you open \(app). Your mirror still counts it."
         }
     }
 
     /// Said on the card BEFORE the tap (Ananta, ruling 5): the permission
     /// prompt must never be the first the user hears of it.
     var permissionNote: String? {
-        self == .notification ? "Needs permission to send you notifications." : nil
+        self == .notification ? "You'll need to allow notifications." : nil
     }
 }
 
@@ -877,11 +927,12 @@ The migration stage:
       `OnboardingHost` branch, transitions matching the existing step
       animation.
 - [ ] `AppSetupView`: a "Mirror style" row above the steps.
-- [ ] `MirrorView`: the same row near the end, the non-`.screen` caption, the
-      revoked-permission line, and **delete `pausedNote`**.
+- [ ] `MirrorView`: the same row near the end, the notifications-off line,
+      and **delete `pausedNote`**. No per-style caption: the row says it.
 - [ ] `MirrorStylesView` (Settings → Mirrors → "Mirror styles"):
       one row per tracked mirror, value + chevron, footer about pause.
 - [ ] `ShortcutSetupGuide` step 7 verdict copy per style.
+- [ ] Reword `MirrorManageView`'s "asks why each time you reach for" line.
 
 ### Phase 4: the copy
 
@@ -919,7 +970,7 @@ The migration stage:
       still excludes `manual` and `closeIntent`.
 - [ ] Snapshot goldens: the style picker (three selected states plus the
       declined state, light and dark), the Settings panel, the mirror-screen
-      row and captions.
+      row, and the notifications-off line.
 - [ ] `OnboardingFlowTests`: the new step persists and resumes; an unknown
       persisted step still clamps to `.carousel`.
 - [ ] Device test (Ananta): one mirror per style, on one device, for a day.

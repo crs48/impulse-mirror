@@ -491,9 +491,10 @@
     <div class="eyebrow">Exploration 0088 · mockups</div>
     <h1>Mirror Styles</h1>
     <p class="standfirst">
-      Every mirror asks the same way today, and pause is the only control over it.
-      These screens give each mirror a standing choice of how loudly it asks, and
-      leave pause as what it has always been: a temporary override.
+      Every mirror behaves the same way today, and pause is the only control over
+      it. These screens let each mirror be set to one of three: the screen, a
+      notification, or nothing. Pause stays what it has always been, a temporary
+      override on top of whatever each mirror is set to.
     </p>
     <div class="meta">
       <span><b>Status</b> pre-implementation</span>
@@ -506,17 +507,17 @@
   <div class="key">
     <div>
       <h3>Standard</h3>
-      <p>The screen opens before the app does. Today's behaviour, and what every existing mirror keeps.</p>
+      <p>The reflection screen opens before the app does. Today's behaviour, and what every existing mirror keeps.</p>
       <code>MirrorStyle.screen</code>
     </div>
     <div>
       <h3>Minimal</h3>
-      <p>A push notification, posted by the automation you already built. Answer it inline, or leave it. Needs permission.</p>
+      <p>The app opens straight away and a notification shows up a moment later. Answer it there, or leave it. Needs notification permission.</p>
       <code>MirrorStyle.notification</code>
     </div>
     <div>
       <h3>Silent <span style="font-weight:400;color:var(--text-3)">(name open)</span></h3>
-      <p>No question, ever. The mirror still counts every reach and still draws its charts. Alternatives on the table: Counting only, Tracking only.</p>
+      <p>Nothing comes up. The mirror still counts, and still draws its charts. Alternatives on the table: Counting only, Tracking only.</p>
       <code>MirrorStyle.count</code>
     </div>
   </div>
@@ -539,28 +540,28 @@
           <div class="status"><span>9:41</span><span>▮▮▮</span></div>
           <div class="body">
             <p class="h-title">Choose a Mirror Style</p>
-            <p class="h-sub">You can change this any time.</p>
+            <p class="h-sub">Pick how this one works. You can change it any time.</p>
             <div class="card" style="margin-top:22px">
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
                   <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before Reddit does. You say why, then continue.</div>
+                  <div class="opt-b">The reflection screen opens before Reddit does. You can write something, or skip straight through.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
                   <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. Reddit opens either way.</div>
-                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
+                  <div class="opt-b">Reddit opens straight away. A notification shows up a moment later, and you can answer it there or leave it.</div>
+                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">You&rsquo;ll need to allow notifications.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
                   <div class="opt-t">Silent</div>
-                  <div class="opt-b">No question. Your mirror still counts every time you reach for Reddit.</div>
+                  <div class="opt-b">Nothing comes up when you open Reddit. Your mirror still counts it.</div>
                 </div>
               </div>
             </div>
@@ -585,7 +586,7 @@
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
           <li>Blurbs name the app, the way the connect guide already does.</li>
-          <li>Permission line: <b>Needs permission to send you notifications.</b></li>
+          <li>Permission line: <b>You&rsquo;ll need to allow notifications.</b></li>
         </ul>
       </div>
     </div>
@@ -594,11 +595,11 @@
   <!-- 2 ─────────────────────────────────────────────────────────────── -->
   <section>
     <div class="sec-head">
-      <div class="eyebrow">Screen 2 · The quiet question, over the app you just opened</div>
-      <h2>A whisper, not a gate</h2>
+      <div class="eyebrow">Screen 2 · Minimal, over the app you just opened</div>
+      <h2>The notification</h2>
       <p>
-        The same automation, the same moment, the same question the intercept asks.
-        What changes is that nothing takes the screen: the reach is recorded when the
+        Same automation, same moment, same question the reflection screen asks. What
+        changes is that nothing takes over the screen. The reach is recorded when the
         notification posts, and the words land on that same row whether they are typed
         into the banner or into the screen behind a tap.
       </p>
@@ -609,8 +610,8 @@
         <div class="field">
           <div class="notif">
             <div class="app"><span>Impulse Mirror</span><span>now</span></div>
-            <div class="t">Why Reddit, just now?</div>
-            <div class="b">Say it however it comes out.</div>
+            <div class="t">Reddit</div>
+            <div class="b">What impulse brought you to Reddit just now?</div>
           </div>
           <div class="marker">as delivered · collapsed</div>
         </div>
@@ -621,8 +622,8 @@
         <div class="field">
           <div class="notif">
             <div class="app"><span>Impulse Mirror</span><span>now</span></div>
-            <div class="t">Why Reddit, just now?</div>
-            <div class="b">Say it however it comes out.</div>
+            <div class="t">Reddit</div>
+            <div class="b">What impulse brought you to Reddit just now?</div>
             <div class="reply">
               <div class="fieldbox">bored, waiting for the kettle</div>
               <div class="send">Save</div>
@@ -677,8 +678,8 @@
               <div class="row"><div class="glyph">◍</div><div class="name">Slack</div><div class="val">Silent</div><div class="chev">›</div></div>
             </div>
             <p class="footnote">
-              Pausing silences every mirror while it is on, whatever each one is set to.
-              Your mirrors keep counting.
+              Pausing stops every mirror from asking, whatever its style. They all keep
+              counting.
             </p>
           </div>
         </div>
@@ -690,7 +691,7 @@
         <ul>
           <li>Settings' Mirrors section gains a third row, under "Add a Mirror" and above the pause row: <b>Mirror styles</b>.</li>
           <li>Tracked mirrors only. A removed mirror keeps its row and its UUID in the store, but it asks nothing and belongs on no list.</li>
-          <li>A mirror set to notifications on a device that has since turned them off reads <b>Silent</b> here, with a line saying why. The stored setting is unchanged.</li>
+          <li>A mirror set to notifications on a device that has since turned them off reads <b>Silent</b> here, with the line "Notifications are off, so this one is just counting." The stored setting is unchanged.</li>
         </ul>
         <h4>The footer is load-bearing</h4>
         <ul>
@@ -708,9 +709,8 @@
       <h2>One row, near the end</h2>
       <p>
         The mirror screen is a report, so the setting goes where the other acts already
-        are: past everything the mirror has to say, above Remove Mirror. When the style is
-        not the full reflection, a single caption says so under the day's headline, so the
-        numbers are never quietly unexplained.
+        are: past everything the mirror has to say, above Remove Mirror. One row, its
+        current style beside it. No caption above: the row is the explanation.
       </p>
     </div>
 
@@ -721,7 +721,6 @@
           <div class="navbar"><span class="back">‹</span>Slack Mirror<span class="zzz">z</span></div>
           <div class="body">
             <p class="h-title" style="margin-top:6px">You reached for Slack 14 times today.</p>
-            <p class="h-sub">This mirror counts without asking.</p>
 
             <div class="seclabel">Last 14 days</div>
             <div class="card" style="padding:16px 14px">
@@ -751,11 +750,10 @@
       </div>
 
       <div class="notes">
-        <h4>Captions, by style</h4>
+        <h4>No caption</h4>
         <ul>
-          <li><code>.screen</code> (Standard) — no caption. Nothing to explain.</li>
-          <li><code>.notification</code> (Minimal) — <b>This mirror asks in a notification.</b></li>
-          <li><code>.count</code> (Silent) — <b>This mirror counts without asking.</b></li>
+          <li>Earlier drafts put a line under the headline for each style ("This mirror asks in a notification"). Cut: the row below already says <b>Mirror style: Silent</b>, and the caption was the same fact in a worse voice.</li>
+          <li>The one line that does appear here is about notifications being off: <b>Notifications are off, so this one is just counting.</b></li>
         </ul>
         <h4>One caption leaves</h4>
         <ul>
@@ -770,7 +768,7 @@
   <section>
     <div class="sec-head">
       <div class="eyebrow">Screen 5 · The picker again, and the state nobody wants</div>
-      <h2>Changing a mirror, and the tap that asks</h2>
+      <h2>Changing a mirror, and the permission prompt</h2>
       <p>
         The same three cards, reached from a mirror or from the Settings panel. Tapping
         "Minimal" fires the permission prompt on the spot. The right frame is
@@ -790,22 +788,22 @@
                 <div class="tick off">○</div>
                 <div>
                   <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
+                  <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick">✓</div>
                 <div>
                   <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
-                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">Needs permission to send you notifications.</div>
+                  <div class="opt-b">TikTok opens straight away. A notification shows up a moment later, and you can answer it there or leave it.</div>
+                  <div class="opt-b" style="font-weight:700;color:var(--app-ink)">You&rsquo;ll need to allow notifications.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
                   <div class="opt-t">Silent</div>
-                  <div class="opt-b">No question. Your mirror still counts every time you reach for TikTok.</div>
+                  <div class="opt-b">Nothing comes up when you open TikTok. Your mirror still counts it.</div>
                 </div>
               </div>
             </div>
@@ -824,19 +822,19 @@
                 <div class="tick">✓</div>
                 <div>
                   <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
+                  <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
                 </div>
               </div>
               <div class="opt">
                 <div class="tick off">○</div>
                 <div>
                   <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A notification asks why. Answer it right there, or leave it. TikTok opens either way.</div>
+                  <div class="opt-b">TikTok opens straight away. A notification shows up a moment later, and you can answer it there or leave it.</div>
                 </div>
               </div>
             </div>
             <div class="warn">
-              <div class="t">Notifications are off, so this mirror can't ask in one.</div>
+              <div class="t">Notifications are off. Turn them on in Settings to use Minimal.</div>
               <div class="banner" style="background:transparent;padding:0;margin:9px 0 0">
                 <span class="btn">Open Settings</span>
               </div>
@@ -868,7 +866,7 @@
   <section>
     <div class="sec-head">
       <div class="eyebrow">Screen 6 · Pause, unchanged in behaviour and corrected in copy</div>
-      <h2>What pauses is the reflections</h2>
+      <h2>What pauses is the reflections, not the app</h2>
       <p>
         The pause drawer already says the right thing. Two entry points still say
         "Pause Impulse Mirror", which reads as pausing the product, and one accessibility
