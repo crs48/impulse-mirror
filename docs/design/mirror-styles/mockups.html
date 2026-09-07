@@ -265,76 +265,106 @@
     border-radius: 20px;
     overflow: hidden;
   }
-  /* The style preview — one mock at the top of the picker that changes with
-     the selection, the way iOS's own "Display As" picker works. Flat fills,
-     hard edges, 1.5px ink outline: the app's own drawing rules. */
+  /* The style preview — one drawing at the top of the picker that changes
+     with the selection. Deliberately tiny and legible rather than a faithful
+     miniature: a phone, and the one thing that happens on it. */
   .preview {
-    padding: 16px 16px 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
+    margin-top: 20px;
   }
   .mock {
-    width: 132px;
-    height: 196px;
+    width: 128px;
+    height: 190px;
     border: 1.5px solid var(--app-ink);
-    border-radius: 16px;
+    border-radius: 18px;
     background: var(--app-paper);
     overflow: hidden;
     position: relative;
-    padding: 7px 8px 8px;
+    padding: 12px 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
   }
-  .mock.appfield { background: #EFEEEA; }
-  .mock .time {
-    font-size: 8px;
-    font-weight: 700;
-    text-align: center;
-    color: var(--app-ink);
-    margin-bottom: 3px;
-  }
-  .mock .ln { height: 4px; border-radius: 2px; background: var(--app-ink); }
-  .mock .bar { height: 5px; border-radius: 2px; background: var(--app-ink-3); }
-  .mock .entry {
-    margin-top: 5px;
-    height: 46px;
-    width: auto;
-    border-radius: 8px;
-    border: 1px solid var(--app-hair);
-    background: var(--app-card);
-  }
-  .mock .mic {
-    margin-top: auto;
-    width: 22px;
-    height: 22px;
-    border-radius: 11px;
+  .mock .speaker {
+    width: 26px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--app-ink-3);
     align-self: center;
-    background: var(--app-sand);
-    border: 1.5px solid var(--app-ink);
+    margin-bottom: 10px;
   }
+  .mock .ln { height: 5px; border-radius: 2px; background: var(--app-ink); }
   .mock .cta {
-    margin-top: 8px;
-    height: 14px;
-    width: 78%;
-    align-self: center;
-    border-radius: 7px;
+    margin-top: auto;
+    height: 16px;
+    border-radius: 8px;
     background: var(--app-ink);
   }
-  .mock .card-mini {
+  /* Minimal: the phone is empty and a banner sits on it. */
+  .mock .banner-mini {
     position: absolute;
-    left: 8px;
-    right: 8px;
-    top: 28px;
+    left: 9px;
+    right: 9px;
+    top: 26px;
     background: var(--app-card);
     border: 1.5px solid var(--app-ink);
-    border-radius: 9px;
-    padding: 6px;
+    border-radius: 10px;
+    padding: 7px;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .mock .banner-mini .icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--app-ink);
+    flex: 0 0 14px;
+  }
+  .mock .banner-mini .lines { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .mock .banner-mini .lines i { display: block; height: 4px; border-radius: 2px; background: var(--app-ink); }
+  .mock .banner-mini .lines i.soft { background: var(--app-ink-3); }
+  /* Silent: nothing happens, and the drawing says exactly that. */
+  .mock .nothing {
+    margin: auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    border: 2.5px solid var(--app-ink-3);
+    position: relative;
+  }
+  .mock .nothing::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -2.5px;
+    bottom: -2.5px;
+    width: 2.5px;
+    margin-left: -1.25px;
+    background: var(--app-ink-3);
+    transform: rotate(45deg);
+  }
+  /* The short frames carry a nav bar the onboarding one does not. */
+  .phone.short .preview { margin-top: 10px; gap: 14px; }
+  .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .chip {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--app-ink);
+    border: 1.5px solid var(--app-ink-3);
+    border-radius: 17px;
+    padding: 7px 13px;
+    line-height: 1;
+  }
+  .chip.on { background: var(--app-sand); border-color: var(--app-ink); }
+  .desc {
+    font-size: 12.5px;
+    line-height: 1.42;
+    color: var(--app-ink-2);
+    margin: 16px 2px 0;
   }
   .states { display: flex; gap: 14px; align-items: flex-start; }
   .state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -618,20 +648,16 @@
           <div class="body">
             <p class="h-title">Choose a Mirror Style</p>
             <p class="h-sub">You can change it any time.</p>
-            <div class="card preview" style="margin-top:16px">
+            <div class="preview">
               <div class="mock">
-                <div class="time">9:41</div>
-                <div class="ln" style="width:88%"></div>
-                <div class="ln" style="width:62%"></div>
-                <div class="entry"></div>
-                <div class="bar" style="width:70%;margin-top:6px"></div>
-                <div class="mic"></div>
+                <div class="speaker"></div>
+                <div class="ln" style="width:86%"></div>
+                <div class="ln" style="width:58%"></div>
                 <div class="cta"></div>
               </div>
               <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
             </div>
             <p class="desc">The reflection screen opens before Reddit does. You can write something, or skip straight through.</p>
-            <p class="desc perm">Minimal needs permission to send you notifications.</p>
             <div class="bottom">
               <div class="capsule">Continue</div>
             </div>
@@ -644,49 +670,27 @@
         <div class="states">
           <div class="state">
               <div class="mock">
-                <div class="time">9:41</div>
-                <div class="ln" style="width:88%"></div>
-                <div class="ln" style="width:62%"></div>
-                <div class="entry"></div>
-                <div class="bar" style="width:70%;margin-top:6px"></div>
-                <div class="mic"></div>
+                <div class="speaker"></div>
+                <div class="ln" style="width:86%"></div>
+                <div class="ln" style="width:58%"></div>
                 <div class="cta"></div>
               </div>
             <div class="state-label">Standard</div>
           </div>
           <div class="state">
-              <div class="mock appfield">
-                <div class="time">9:41</div>
-                <div class="bar" style="width:90%;margin-top:44px"></div>
-                <div class="bar" style="width:72%"></div>
-                <div class="bar" style="width:84%"></div>
-                <div class="bar" style="width:60%"></div>
-                <div class="bar" style="width:78%"></div>
-                <div class="bar" style="width:66%"></div>
-                <div class="bar" style="width:86%"></div>
-                <div class="bar" style="width:58%"></div>
-                <div class="card-mini">
-                  <div class="ln" style="width:52%"></div>
-                  <div class="bar" style="width:88%"></div>
-                  <div class="bar" style="width:64%"></div>
+              <div class="mock">
+                <div class="speaker"></div>
+                <div class="banner-mini">
+                  <div class="icon"></div>
+                  <div class="lines"><i style="width:62%"></i><i class="soft" style="width:92%"></i></div>
                 </div>
               </div>
             <div class="state-label">Minimal</div>
           </div>
           <div class="state">
-              <div class="mock appfield">
-                <div class="time">9:41</div>
-                <div class="bar" style="width:90%"></div>
-                <div class="bar" style="width:72%"></div>
-                <div class="bar" style="width:84%"></div>
-                <div class="bar" style="width:60%"></div>
-                <div class="bar" style="width:78%"></div>
-                <div class="bar" style="width:66%"></div>
-                <div class="bar" style="width:82%"></div>
-                <div class="bar" style="width:58%"></div>
-                <div class="bar" style="width:88%"></div>
-                <div class="bar" style="width:64%"></div>
-                <div class="bar" style="width:76%"></div>
+              <div class="mock">
+                <div class="speaker"></div>
+                <div class="nothing"></div>
               </div>
             <div class="state-label">Silent</div>
           </div>
@@ -700,16 +704,16 @@
           <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
           <li>The same slide transition as the other steps. No cross-fade.</li>
           <li><b>The tap asks.</b> Selecting "Minimal" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Standard stands.</li>
-          <li><b>The permission line does not belong to the description.</b> The description follows the selection, so a line inside it would only appear once Minimal was already picked, which is one tap too late. It is a standing line under the description instead: "Minimal needs permission to send you notifications", shown whenever permission has not been given yet, whatever is selected.</li>
+          <li><b>The permission sentence lives in Minimal's own description</b>, not in a standing line of its own. Which means picking a chip has to be free: it changes the drawing and the description and nothing else. The prompt fires when the choice is committed, on Continue here and on leaving the screen elsewhere, so the user has read the sentence before anything is asked of them.</li>
         </ul>
         <h4>Copy on this screen</h4>
         <ul>
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
           <li>The description names the app, the way the connect guide already does.</li>
-          <li>The drawing is <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so it follows light and dark.</li>
+          <li>The drawing is <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so it follows light and dark. A phone and the one thing that happens on it, nothing else: not a faithful miniature of the screen.</li>
           <li>The three names are <code>Chip</code>s, the component the guided drawer already uses: outlined at rest, filled with sand when chosen, no fade between the two.</li>
-          <li>Only the picked name and the description need to change on a tap, so the drawing can cross-fade between three states rather than three drawings competing at 46pt.</li>
+          <li>No card around the preview. It sits on the page's own ground, like the carousel art before it.</li>
           <li>Permission line: <b>You&rsquo;ll need to allow notifications.</b></li>
         </ul>
       </div>
@@ -734,7 +738,7 @@
         <div class="field">
           <div class="notif">
             <div class="app"><span>Impulse Mirror</span><span>now</span></div>
-            <div class="t">Reddit</div>
+            <div class="t">Reflect before opening</div>
             <div class="b">What impulse brought you to Reddit just now?</div>
           </div>
           <div class="marker">as delivered · collapsed</div>
@@ -746,7 +750,7 @@
         <div class="field">
           <div class="notif">
             <div class="app"><span>Impulse Mirror</span><span>now</span></div>
-            <div class="t">Reddit</div>
+            <div class="t">Reflect before opening</div>
             <div class="b">What impulse brought you to Reddit just now?</div>
             <div class="reply">
               <div class="fieldbox">bored, waiting for the kettle</div>
@@ -906,27 +910,17 @@
           <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
           <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
-            <div class="card preview" style="margin-top:16px">
-              <div class="mock appfield">
-                <div class="time">9:41</div>
-                <div class="bar" style="width:90%;margin-top:44px"></div>
-                <div class="bar" style="width:72%"></div>
-                <div class="bar" style="width:84%"></div>
-                <div class="bar" style="width:60%"></div>
-                <div class="bar" style="width:78%"></div>
-                <div class="bar" style="width:66%"></div>
-                <div class="bar" style="width:86%"></div>
-                <div class="bar" style="width:58%"></div>
-                <div class="bar" style="width:74%"></div>
-                <div class="card-mini">
-                  <div class="ln" style="width:52%"></div>
-                  <div class="bar" style="width:88%"></div>
-                  <div class="bar" style="width:64%"></div>
+            <div class="preview">
+              <div class="mock">
+                <div class="speaker"></div>
+                <div class="banner-mini">
+                  <div class="icon"></div>
+                  <div class="lines"><i style="width:62%"></i><i class="soft" style="width:92%"></i></div>
                 </div>
               </div>
               <div class="chips"><div class="chip">Standard</div><div class="chip on">Minimal</div><div class="chip">Silent</div></div>
             </div>
-            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</p>
+            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You&rsquo;ll need to allow notifications.</p>
 
           </div>
         </div>
@@ -938,14 +932,11 @@
           <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
           <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
-            <div class="card preview" style="margin-top:16px">
+            <div class="preview">
               <div class="mock">
-                <div class="time">9:41</div>
-                <div class="ln" style="width:88%"></div>
-                <div class="ln" style="width:62%"></div>
-                <div class="entry"></div>
-                <div class="bar" style="width:70%;margin-top:6px"></div>
-                <div class="mic"></div>
+                <div class="speaker"></div>
+                <div class="ln" style="width:86%"></div>
+                <div class="ln" style="width:58%"></div>
                 <div class="cta"></div>
               </div>
               <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>

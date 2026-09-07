@@ -608,32 +608,35 @@ screen scrolled.
         Choose a Mirror Style
         You can change it any time.
 
-        ┌───────────────────────────┐
-        │      ┌───────────┐        │
-        │      │  preview  │        │   ← changes with the selection
-        │      └───────────┘        │
-        │  (Standard) Minimal Silent│   ← Chip, filled when picked
-        └───────────────────────────┘
+              ┌───────────┐
+              │  preview  │              ← changes with the selection
+              └───────────┘
+          (Standard) Minimal  Silent     ← Chip, filled when picked
+
         The reflection screen opens before
         Reddit does. You can write something,
         or skip straight through.
 
-        Minimal needs permission to send you
-        notifications.
-
                 [ Continue ]
 ```
 
-The preview, in its three states:
+**No card around any of it** (Ananta): the preview and the chips sit on the
+page's own ground, the way the carousel's art does.
+
+The preview, in its three states. Each is **a phone, and the one thing that
+happens on it** — not a miniature of the screen, which is where the first
+attempt went wrong (Ananta: "I can't tell if this is how it actually looks or
+if you're just making a generic mock-up"):
 
 | Style | The drawing |
 |---|---|
-| **Standard** | The reflection screen filling the phone: two ink lines of the question, the field under them, the mic disc, the capsule at the bottom. |
-| **Minimal** | An app's content behind, greyed, with one notification card over the top of it. |
-| **Silent** | The app's content, and nothing over it. |
+| **Standard** | A little callback to the reflection screen: two ink lines where the question goes, and the capsule at the bottom. |
+| **Minimal** | An empty phone with one notification banner on it. |
+| **Silent** | An empty phone with a null sign in the middle (`nosign`). |
 
 The absence in the third one is the point: the three read as a scale before a
-word is read, which is the whole reason for drawing them.
+word is read, which is the whole reason for drawing them. And each is simple
+enough to be *read*, at that size, rather than squinted at.
 
 `MirrorStyleArt(style:)`, a sibling of
 [`ShortcutStepArt`](../../ImpulseMirror/Help/ShortcutStepArt.swift) and built
@@ -652,13 +655,15 @@ when picked, no fade between the two states. Not a segmented control, which
 this app owns nowhere else, and not rows, which is what the rejected draft
 was.
 
-**The permission line does not live in the description.** The description
-follows the selection, so a line inside it would first appear once Minimal
-was already picked, which is one tap after the user needed it. It is a
-standing line under the description instead, shown whenever notification
-permission has not been given yet, whatever is selected: **"Minimal needs
-permission to send you notifications."** That is what keeps ruling 5's
-promise ("the card says so before they tap it") true in this layout.
+**The permission sentence lives in Minimal's own description** (Ananta), not
+in a standing line of its own. Which decides one more thing, and it is worth
+stating plainly because it amends ruling 5: **picking a chip must be free.**
+It changes the drawing and the description and commits nothing, so the
+prompt cannot fire on the tap that first reveals the sentence explaining it.
+The ask happens when the choice is **committed** — Continue in onboarding,
+leaving the screen elsewhere — by which point the user has read the sentence.
+A decline at that moment reverts the mirror to the style it had, and the
+screen says why.
 
 ### The words
 
@@ -672,7 +677,7 @@ The three cards:
 | Style | Card |
 |---|---|
 | **Standard** | "The reflection screen opens before Instagram does. You can write something, or skip straight through." |
-| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it." <br> Third line, before the tap: "You'll need to allow notifications." |
+| **Minimal** | "A push notification prompts you to reflect every time you open Instagram. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it. You'll need to allow notifications." <br> The last sentence appears only while permission has not been given. |
 | **Silent** | "No reflections. Your mirror just counts every time you open Instagram." |
 
 The gesture words are load-bearing: **press and hold** reveals the reply
@@ -688,11 +693,12 @@ to the question someone actually has about that option.
 
 The notification:
 
-- Title: **"Instagram"**. Body: **"What impulse brought you to Instagram just
-  now?"** The app's own question, moved into the body because a title that
-  long is truncated in a banner. *(If the repeated app name grates, the body
-  can read "What impulse brought you here just now?" — my preference is the
-  full sentence, since it is the one the screen asks.)*
+- Title: **"Reflect before opening"**. Body: **"What impulse brought you to
+  Instagram just now?"** The title names what this notification *is* rather
+  than which app it is about (Ananta: the app's name up there reads as a
+  notification *from Instagram*), and it is the Shortcuts action's own name,
+  which is the one place a curious user has already seen these words. The
+  body is the app's own question, unchanged.
 - The reply field's placeholder is the app's own: **"say it however it comes
   out"**.
 
@@ -701,8 +707,8 @@ The rest:
 - **No mirror-screen caption.** The first two drafts had one per style ("This
   mirror asks in a notification"). The row directly below already says
   "Mirror style: Minimal", so the caption was the same fact in a worse voice.
-- Declined at the tap: **"Notifications are off. Turn them on in Settings to
-  use Minimal."** with a button to `UIApplication.openSettingsURLString`.
+- Declined at the prompt: **"Notifications are off. Turn them on in Settings
+  to use Minimal."** with a button to `UIApplication.openSettingsURLString`.
 - Notifications turned off later, shown where the style is displayed:
   **"Notifications are off, so this one is just counting."**
 - Settings panel footer: **"Pausing stops every mirror from asking, whatever
@@ -784,10 +790,15 @@ enum MirrorStyle: String, CaseIterable {
         }
     }
 
-    /// Said on the card BEFORE the tap (Ananta, ruling 5): the permission
-    /// prompt must never be the first the user hears of it.
-    var permissionNote: String? {
-        self == .notification ? "You'll need to allow notifications." : nil
+    /// The permission sentence belongs to Minimal's own description
+    /// (Ananta), not to a line of its own, and it is dropped once the
+    /// device has said yes: on an allowed phone it is a warning about
+    /// nothing. Selecting the style commits nothing, so the reader always
+    /// meets this sentence before the prompt (see `StylePickerView`).
+    func blurb(app: String, notificationsAllowed: Bool) -> String {
+        let base = blurb(app: app)
+        guard self == .notification, !notificationsAllowed else { return base }
+        return base + " You'll need to allow notifications."
     }
 }
 
@@ -965,7 +976,7 @@ The migration stage:
 ### Phase 1: the model and the gate
 
 - [ ] Add `MirrorStyle` (raw values `screen` / `notification` / `count`),
-      with `label`, `blurb(app:)` and `permissionNote`.
+      with `label`, `blurb(app:)` and `blurb(app:notificationsAllowed:)`.
 - [ ] Add `Target.style: String?` plus the `mirrorStyle` computed accessor.
 - [ ] New `VersionedSchema` (number settled with Ananta against 0089) plus a
       lightweight stage.
@@ -995,12 +1006,13 @@ The migration stage:
 
 ### Phase 3: the surfaces
 
-- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, 132×196,
-      decorative, cross-fading between states. `ShortcutStepArt` is the model.
+- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, ~128×190,
+      decorative, cross-fading between states. A phone and the one thing that
+      happens on it: the question lines and the capsule, one banner, or a
+      `nosign`. `ShortcutStepArt` is the model for how, not for how much.
 - [ ] `StylePickerView`: the preview, a row of three `Chip`s, the description
-      under it, the standing permission line while permission is ungiven,
-      selection gated on the ask, and the declined state with its Settings
-      button.
+      under it, no card around any of it. Picking is free; the permission ask
+      fires on commit, and a decline reverts and says why.
 - [ ] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
@@ -1050,9 +1062,11 @@ The migration stage:
       dark; the style picker (three selected states plus the declined state,
       light and dark); the Settings panel; the mirror-screen row; and the
       notifications-off line.
-- [ ] The standing permission line is on screen while permission is
-      ungiven and Standard is selected, which is the state ruling 5 depends
-      on.
+- [ ] Picking Minimal shows its description, including the permission
+      sentence, and fires no prompt. The prompt fires on commit, and a
+      decline leaves the mirror on the style it had.
+- [ ] The permission sentence disappears once the device has allowed
+      notifications.
 - [ ] At the largest accessibility text size the picker still fits without
       the preview being pushed off: the description grows, the drawing does
       not.
