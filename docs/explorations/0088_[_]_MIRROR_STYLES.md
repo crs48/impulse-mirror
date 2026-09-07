@@ -594,17 +594,42 @@ would use out loud. Two rules the first two drafts broke:
   Instagram, just now?", which is a second, slightly different question, in a
   register the app does not use.
 
-### The picture on each card
+### The shape of the picker
 
-Each option carries a small drawing of what the style looks like on the phone,
-in the manner of iOS's own banner-style picker (Ananta, 2026-09-07: "just to
-make the screen a little easier to parse and friendly"). Three pictures, at a
-glance loudest to quietest:
+**One preview at the top that changes, the three names under it, and the
+description below** (Ananta, 2026-09-07, pointing at iOS's own Display As
+picker: "just to make the screen a little easier to parse and friendly").
+Pick a name and both the drawing and the description change. An earlier draft
+put a small drawing on each of three rows and she rejected it: three pictures
+at 46pt compete instead of comparing, and the rows grew tall enough that the
+screen scrolled.
+
+```
+        Choose a Mirror Style
+        You can change it any time.
+
+        ┌───────────────────────────┐
+        │      ┌───────────┐        │
+        │      │  preview  │        │   ← changes with the selection
+        │      └───────────┘        │
+        │  (Standard) Minimal Silent│   ← Chip, filled when picked
+        └───────────────────────────┘
+        The reflection screen opens before
+        Reddit does. You can write something,
+        or skip straight through.
+
+        Minimal needs permission to send you
+        notifications.
+
+                [ Continue ]
+```
+
+The preview, in its three states:
 
 | Style | The drawing |
 |---|---|
-| **Standard** | The reflection screen filling the phone: two ink lines of the question, the field under them, the capsule at the bottom. |
-| **Minimal** | An app's content behind, greyed, with one notification card sitting over the top of it. |
+| **Standard** | The reflection screen filling the phone: two ink lines of the question, the field under them, the mic disc, the capsule at the bottom. |
+| **Minimal** | An app's content behind, greyed, with one notification card over the top of it. |
 | **Silent** | The app's content, and nothing over it. |
 
 The absence in the third one is the point: the three read as a scale before a
@@ -614,17 +639,26 @@ word is read, which is the whole reason for drawing them.
 [`ShortcutStepArt`](../../ImpulseMirror/Help/ShortcutStepArt.swift) and built
 by its rules: drawn in SwiftUI rather than shipped as images, everything
 omitted that is not load-bearing, and `.accessibilityHidden(true)` because
-the title and blurb beside it already say what it says. One difference from
+the description under it says what it says. One difference from
 `ShortcutStepArt`, which pins its colours because it depicts *Shortcuts*:
-these depict **our** screens, so they are drawn in `Tokens` and follow the
-appearance like everything else. 46×64 at a 1.5px `Tokens.outline` border,
-flat fills, hard edges.
+this depicts **our** screens, so it is drawn in `Tokens` and follows the
+appearance like everything else. 132×196 at a 1.5px `Tokens.outline` border,
+flat fills, hard edges, and a cross-fade between states rather than a slide
+(there is no direction between three peers).
 
-The row that holds it follows `AppRow`: art on the leading edge, title and
-blurb in the middle, and the checkmark on the **trailing** edge, drawn only
-on the selected row. 0072's rule applies unchanged, and matters more here
-because the rows are tall: an unselected row shows nothing at all, so three
-empty circles do not become furniture.
+The names are [`Chip`](../../ImpulseMirror/DesignSystem/Chip.swift)s, the
+component the guided drawer already uses: outlined at rest, filled with sand
+when picked, no fade between the two states. Not a segmented control, which
+this app owns nowhere else, and not rows, which is what the rejected draft
+was.
+
+**The permission line does not live in the description.** The description
+follows the selection, so a line inside it would first appear once Minimal
+was already picked, which is one tap after the user needed it. It is a
+standing line under the description instead, shown whenever notification
+permission has not been given yet, whatever is selected: **"Minimal needs
+permission to send you notifications."** That is what keeps ruling 5's
+promise ("the card says so before they tap it") true in this layout.
 
 ### The words
 
@@ -961,12 +995,12 @@ The migration stage:
 
 ### Phase 3: the surfaces
 
-- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, 46×64,
-      decorative. `ShortcutStepArt` is the model.
-- [ ] `StylePickerView`: three cards, art leading and checkmark trailing
-      (`AppRow`'s rule: nothing at all on an unselected row), the permission
-      note on the middle one, selection gated on the ask, the declined state
-      with its Settings button.
+- [ ] `MirrorStyleArt(style:)`: three drawings, `Tokens` colours, 132×196,
+      decorative, cross-fading between states. `ShortcutStepArt` is the model.
+- [ ] `StylePickerView`: the preview, a row of three `Chip`s, the description
+      under it, the standing permission line while permission is ungiven,
+      selection gated on the ask, and the declined state with its Settings
+      button.
 - [ ] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
@@ -1016,8 +1050,12 @@ The migration stage:
       dark; the style picker (three selected states plus the declined state,
       light and dark); the Settings panel; the mirror-screen row; and the
       notifications-off line.
-- [ ] The three drawings stay legible at the largest accessibility text size,
-      where the rows grow and the art does not.
+- [ ] The standing permission line is on screen while permission is
+      ungiven and Standard is selected, which is the state ruling 5 depends
+      on.
+- [ ] At the largest accessibility text size the picker still fits without
+      the preview being pushed off: the description grows, the drawing does
+      not.
 - [ ] `OnboardingFlowTests`: the new step persists and resumes; an unknown
       persisted step still clamps to `.carousel`.
 - [ ] Device test (Ananta): one mirror per style, on one device, for a day.

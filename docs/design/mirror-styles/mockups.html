@@ -265,76 +265,103 @@
     border-radius: 20px;
     overflow: hidden;
   }
-  .opt {
+  /* The style preview — one mock at the top of the picker that changes with
+     the selection, the way iOS's own "Display As" picker works. Flat fills,
+     hard edges, 1.5px ink outline: the app's own drawing rules. */
+  .preview {
+    padding: 16px 16px 14px;
     display: flex;
-    gap: 12px;
-    padding: 14px 16px;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
   }
-  .opt + .opt { border-top: 1px solid var(--app-hair); }
-  /* Style thumbnails — the picker's "what this looks like" pictures.
-     Flat fills, hard edges, 1.5px ink outline: the app's own drawing rules. */
-  .thumb {
-    width: 46px;
-    height: 64px;
-    flex: 0 0 46px;
+  .mock {
+    width: 132px;
+    height: 196px;
     border: 1.5px solid var(--app-ink);
-    border-radius: 8px;
-    background: var(--app-card);
+    border-radius: 16px;
+    background: var(--app-paper);
     overflow: hidden;
     position: relative;
-    padding: 5px 4px;
+    padding: 7px 8px 8px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    margin-top: 2px;
+    gap: 5px;
   }
-  .thumb .ln { height: 3px; border-radius: 1px; background: var(--app-ink); }
-  .thumb .bar { height: 3px; border-radius: 1px; background: var(--app-ink-3); }
-  .thumb .btn {
+  .mock.appfield { background: #EFEEEA; }
+  .mock .time {
+    font-size: 8px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--app-ink);
+    margin-bottom: 3px;
+  }
+  .mock .ln { height: 4px; border-radius: 2px; background: var(--app-ink); }
+  .mock .bar { height: 5px; border-radius: 2px; background: var(--app-ink-3); }
+  .mock .entry {
+    margin-top: 5px;
+    height: 46px;
+    width: auto;
+    border-radius: 8px;
+    border: 1px solid var(--app-hair);
+    background: var(--app-card);
+  }
+  .mock .mic {
     margin-top: auto;
-    height: 8px;
-    border-radius: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    align-self: center;
+    background: var(--app-sand);
+    border: 1.5px solid var(--app-ink);
+  }
+  .mock .cta {
+    margin-top: 8px;
+    height: 14px;
+    width: 78%;
+    align-self: center;
+    border-radius: 7px;
     background: var(--app-ink);
   }
-  .thumb .pill {
+  .mock .card-mini {
     position: absolute;
-    left: 4px;
-    right: 4px;
-    top: 6px;
-    background: var(--app-paper);
-    border: 1px solid var(--app-ink);
-    border-radius: 5px;
-    padding: 3px;
+    left: 8px;
+    right: 8px;
+    top: 28px;
+    background: var(--app-card);
+    border: 1.5px solid var(--app-ink);
+    border-radius: 9px;
+    padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
   }
-  .thumb .pill .ln { height: 2.5px; }
-  .thumb-label {
-    font-size: 8.5px;
+  .states { display: flex; gap: 14px; align-items: flex-start; }
+  .state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .state-label {
+    font-family: Nunito, sans-serif;
+    font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--app-ink-3);
-    text-align: center;
-    margin-top: 4px;
+    color: var(--text-2);
   }
-  .thumb-col { display: flex; flex-direction: column; align-items: center; flex: 0 0 46px; }
-  .opt .tick { margin-left: auto; align-self: center; }
-  .opt .tick {
-    width: 18px;
-    flex: 0 0 18px;
-    margin-top: 2px;
-    font-size: 14px;
-    font-weight: 700;
+  .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .chip {
+    font-size: 12.5px;
+    font-weight: 600;
     color: var(--app-ink);
-    text-align: center;
+    border: 1.5px solid var(--app-ink-3);
+    border-radius: 17px;
+    padding: 7px 13px;
+    line-height: 1;
   }
-  .opt .tick.off { color: var(--app-ink-3); font-weight: 400; }
-  .opt-t { font-size: 15px; font-weight: 700; line-height: 1.25; }
-  .opt-b { font-size: 12.5px; color: var(--app-ink-2); line-height: 1.4; margin-top: 3px; }
-
+  .chip.on { background: var(--app-sand); border-color: var(--app-ink); }
+  .desc {
+    font-size: 12.5px;
+    line-height: 1.42;
+    color: var(--app-ink-2);
+    margin: 12px 2px 0;
+  }
+  .desc.perm { color: var(--app-ink); margin-top: 7px; }
   .row {
     display: flex;
     align-items: center;
@@ -578,45 +605,33 @@
       <div class="eyebrow">Screen 1 · Onboarding, new step between picking the app and connecting it</div>
       <h2>Choose a Mirror Style</h2>
       <p>
-        Three cards, each with a drawing of what that style looks like on the phone,
-        the way iOS's own banner-style picker does it: loudest to quietest, readable
-        before a word is. Standard is preselected, so a user who taps straight through
-        gets exactly today's product.
+        One drawing of what the style looks like on the phone, the three names under
+        it, and the description below. Pick a name and both change. Standard is
+        preselected, so a user who taps straight through gets exactly today's product.
       </p>
     </div>
 
     <div class="stage">
       <div class="stage-col">
         <div class="phone">
-          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
           <div class="body">
             <p class="h-title">Choose a Mirror Style</p>
             <p class="h-sub">You can change it any time.</p>
-            <div class="card" style="margin-top:22px">
-              <div class="opt">
-                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
-                <div>
-                  <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before Reddit does. You can write something, or skip straight through.</div>
-                </div>
-                <div class="tick">✓</div>
+            <div class="card preview" style="margin-top:16px">
+              <div class="mock">
+                <div class="time">9:41</div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:62%"></div>
+                <div class="entry"></div>
+                <div class="bar" style="width:70%;margin-top:6px"></div>
+                <div class="mic"></div>
+                <div class="cta"></div>
               </div>
-              <div class="opt">
-                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
-                <div>
-                  <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A push notification prompts you to reflect every time you open Reddit. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
-                  <div class="opt-b" style="color:var(--app-ink)">You&rsquo;ll need to allow notifications.</div>
-                </div>
-              </div>
-              <div class="opt">
-                <div class="thumb"><div class="bar" style="width:88%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="bar" style="width:75%"></div><div class="bar" style="width:62%"></div></div>
-                <div>
-                  <div class="opt-t">Silent</div>
-                  <div class="opt-b">No reflections. Your mirror just counts every time you open Reddit.</div>
-                </div>
-              </div>
+              <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
             </div>
+            <p class="desc">The reflection screen opens before Reddit does. You can write something, or skip straight through.</p>
+            <p class="desc perm">Minimal needs permission to send you notifications.</p>
             <div class="bottom">
               <div class="capsule">Continue</div>
             </div>
@@ -625,21 +640,76 @@
         <div class="cap">OnboardingProgress.Step.pickStyle → StylePickerView</div>
       </div>
 
+      <div class="stage-col">
+        <div class="states">
+          <div class="state">
+              <div class="mock">
+                <div class="time">9:41</div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:62%"></div>
+                <div class="entry"></div>
+                <div class="bar" style="width:70%;margin-top:6px"></div>
+                <div class="mic"></div>
+                <div class="cta"></div>
+              </div>
+            <div class="state-label">Standard</div>
+          </div>
+          <div class="state">
+              <div class="mock appfield">
+                <div class="time">9:41</div>
+                <div class="bar" style="width:90%;margin-top:44px"></div>
+                <div class="bar" style="width:72%"></div>
+                <div class="bar" style="width:84%"></div>
+                <div class="bar" style="width:60%"></div>
+                <div class="bar" style="width:78%"></div>
+                <div class="bar" style="width:66%"></div>
+                <div class="bar" style="width:86%"></div>
+                <div class="bar" style="width:58%"></div>
+                <div class="card-mini">
+                  <div class="ln" style="width:52%"></div>
+                  <div class="bar" style="width:88%"></div>
+                  <div class="bar" style="width:64%"></div>
+                </div>
+              </div>
+            <div class="state-label">Minimal</div>
+          </div>
+          <div class="state">
+              <div class="mock appfield">
+                <div class="time">9:41</div>
+                <div class="bar" style="width:90%"></div>
+                <div class="bar" style="width:72%"></div>
+                <div class="bar" style="width:84%"></div>
+                <div class="bar" style="width:60%"></div>
+                <div class="bar" style="width:78%"></div>
+                <div class="bar" style="width:66%"></div>
+                <div class="bar" style="width:82%"></div>
+                <div class="bar" style="width:58%"></div>
+                <div class="bar" style="width:88%"></div>
+                <div class="bar" style="width:64%"></div>
+                <div class="bar" style="width:76%"></div>
+              </div>
+            <div class="state-label">Silent</div>
+          </div>
+        </div>
+        <div class="cap">the three states the preview moves between</div>
+      </div>
+
       <div class="notes">
         <h4>What it costs</h4>
         <ul>
           <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
           <li>The same slide transition as the other steps. No cross-fade.</li>
           <li><b>The tap asks.</b> Selecting "Minimal" fires the permission prompt right there, in onboarding as everywhere else. A decline means the selection does not take, and Standard stands.</li>
-          <li>The card says so <b>before</b> the tap, so the prompt is never the first the user hears of it.</li>
+          <li><b>The permission line does not belong to the description.</b> The description follows the selection, so a line inside it would only appear once Minimal was already picked, which is one tap too late. It is a standing line under the description instead: "Minimal needs permission to send you notifications", shown whenever permission has not been given yet, whatever is selected.</li>
         </ul>
         <h4>Copy on this screen</h4>
         <ul>
           <li>Title: <b>How should this mirror ask?</b></li>
           <li>Subtitle: <b>You can change this any time.</b></li>
-          <li>Blurbs name the app, the way the connect guide already does.</li>
-          <li>The drawings are <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so they follow light and dark.</li>
-          <li>Checkmark on the trailing edge, on the selected row only. <code>AppRow</code>'s rule from 0072: three empty circles become furniture.</li>
+          <li>The description names the app, the way the connect guide already does.</li>
+          <li>The drawing is <code>MirrorStyleArt</code>, a sibling of <code>ShortcutStepArt</code>: SwiftUI rather than images, decorative, and drawn in Tokens so it follows light and dark.</li>
+          <li>The three names are <code>Chip</code>s, the component the guided drawer already uses: outlined at rest, filled with sand when chosen, no fade between the two.</li>
+          <li>Only the picked name and the description need to change on a tap, so the drawing can cross-fade between three states rather than three drawings competing at 46pt.</li>
           <li>Permission line: <b>You&rsquo;ll need to allow notifications.</b></li>
         </ul>
       </div>
@@ -824,44 +894,40 @@
       <div class="eyebrow">Screen 5 · The picker again, and the state nobody wants</div>
       <h2>Changing a mirror, and the permission prompt</h2>
       <p>
-        The same three cards, reached from a mirror or from the Settings panel. Tapping
-        "Minimal" fires the permission prompt on the spot. The right frame is
-        what a decline looks like: the selection does not take, and the previous choice
-        stands.
+        The same picker, reached from a mirror or from the Settings panel. Tapping
+        "Minimal" fires the permission prompt on the spot. The right frame is what a
+        decline looks like: the chip never moves, and the previous choice stands.
       </p>
     </div>
 
     <div class="stage">
       <div class="stage-col">
         <div class="phone short">
-          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
-          <div class="navbar"><span class="back">‹ TikTok</span>Mirror Style</div>
+          <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
+          <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
-            <div class="card" style="margin-top:14px">
-              <div class="opt">
-                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
-                <div>
-                  <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
+            <div class="card preview" style="margin-top:16px">
+              <div class="mock appfield">
+                <div class="time">9:41</div>
+                <div class="bar" style="width:90%;margin-top:44px"></div>
+                <div class="bar" style="width:72%"></div>
+                <div class="bar" style="width:84%"></div>
+                <div class="bar" style="width:60%"></div>
+                <div class="bar" style="width:78%"></div>
+                <div class="bar" style="width:66%"></div>
+                <div class="bar" style="width:86%"></div>
+                <div class="bar" style="width:58%"></div>
+                <div class="bar" style="width:74%"></div>
+                <div class="card-mini">
+                  <div class="ln" style="width:52%"></div>
+                  <div class="bar" style="width:88%"></div>
+                  <div class="bar" style="width:64%"></div>
                 </div>
               </div>
-              <div class="opt">
-                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
-                <div>
-                  <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
-                  <div class="opt-b" style="color:var(--app-ink)">You&rsquo;ll need to allow notifications.</div>
-                </div>
-                <div class="tick">✓</div>
-              </div>
-              <div class="opt">
-                <div class="thumb"><div class="bar" style="width:88%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="bar" style="width:75%"></div><div class="bar" style="width:62%"></div></div>
-                <div>
-                  <div class="opt-t">Silent</div>
-                  <div class="opt-b">No reflections. Your mirror just counts every time you open TikTok.</div>
-                </div>
-              </div>
+              <div class="chips"><div class="chip">Standard</div><div class="chip on">Minimal</div><div class="chip">Silent</div></div>
             </div>
+            <p class="desc">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</p>
+
           </div>
         </div>
         <div class="cap">StylePickerView, pushed from a mirror</div>
@@ -869,27 +935,22 @@
 
       <div class="stage-col">
         <div class="phone short">
-          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
-          <div class="navbar"><span class="back">‹ TikTok</span>Mirror Style</div>
+          <div class="status"><span>9:41</span><span>&#9646;&#9646;&#9646;</span></div>
+          <div class="navbar"><span class="back">&lsaquo; TikTok</span>Mirror Style</div>
           <div class="body">
-            <div class="card" style="margin-top:14px">
-              <div class="opt">
-                <div class="thumb"><div class="ln" style="width:82%"></div><div class="ln" style="width:60%"></div><div class="bar" style="width:90%;margin-top:4px"></div><div class="bar" style="width:70%"></div><div class="btn"></div></div>
-                <div>
-                  <div class="opt-t">Standard</div>
-                  <div class="opt-b">The reflection screen opens before TikTok does. You can write something, or skip straight through.</div>
-                </div>
-                <div class="tick">✓</div>
+            <div class="card preview" style="margin-top:16px">
+              <div class="mock">
+                <div class="time">9:41</div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:62%"></div>
+                <div class="entry"></div>
+                <div class="bar" style="width:70%;margin-top:6px"></div>
+                <div class="mic"></div>
+                <div class="cta"></div>
               </div>
-              <div class="opt">
-                <div class="thumb"><div class="bar" style="width:88%;margin-top:26px"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div><div class="pill"><div class="ln" style="width:55%"></div><div class="ln" style="width:85%;background:var(--app-ink-3)"></div></div></div>
-                <div>
-                  <div class="opt-t">Minimal</div>
-                  <div class="opt-b">A push notification prompts you to reflect every time you open TikTok. Press and hold for a quick reflection, tap to open the standard reflection screen, or leave it.</div>
-                </div>
-              </div>
+              <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
             </div>
-            <div class="warn">
+            <div class="warn" style="margin-top:14px">
               <div class="t">Notifications are off. Turn them on in Settings to use Minimal.</div>
               <div class="banner" style="background:transparent;padding:0;margin:9px 0 0">
                 <span class="btn">Open Settings</span>
