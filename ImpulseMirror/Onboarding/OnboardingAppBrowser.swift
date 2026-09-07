@@ -59,12 +59,24 @@ struct OnboardingAppBrowser: View {
                                             // for why an alphabetically
                                             // sectioned catalog drops the
                                             // letter avatar `AppRow` always
-                                            // draws.
+                                            // draws. `.equatable()` — try #1
+                                            // against the search lag: a row
+                                            // whose name didn't change since
+                                            // last render skips SwiftUI's
+                                            // re-diff entirely. Safe here
+                                            // specifically because this is
+                                            // `CatalogRow`'s `Trailing ==
+                                            // EmptyView` shape, where name is
+                                            // the row's entire displayed
+                                            // state — see that conformance's
+                                            // own doc before reusing this on
+                                            // a row with real trailing content.
                                             CatalogRow(name: entry.name)
+                                                .equatable()
                                         }
                                         .buttonStyle(.plain)
                                         if index < section.rows.count - 1 {
-                                            CardDivider(inset: Tokens.gutter)
+                                            CardDivider(inset: Tokens.catalogRowInset)
                                                 .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                         }
                                     }

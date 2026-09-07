@@ -162,10 +162,10 @@ struct TrackedAppsView: View {
                                         .buttonStyle(.plain)
                                     if index < section.rows.count - 1 {
                                         // 0088 review — no leading chip to
-                                        // clear any more; the inset now just
-                                        // lines up with the row's own text,
-                                        // same as the section header above it.
-                                        CardDivider(inset: Tokens.gutter)
+                                        // clear any more; the inset lines up
+                                        // with the row's own text, which is
+                                        // exactly what `catalogRowInset` is.
+                                        CardDivider(inset: Tokens.catalogRowInset)
                                             .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                     }
                                 }
@@ -320,9 +320,45 @@ struct TrackedAppsView: View {
     /// One catalog row (0088 review): `CatalogRow`, not `AppRow` — see that
     /// type's doc for why this list dropped its icon. The status chip is the
     /// only thing that varies per row here now.
+    ///
+    /// `EquatableCatalogAppRow`, not a plain `CatalogRow` call, is the
+    /// cheapest thing tried against the remaining search lag (0088, "try #1
+    /// first" — see `RowStatus` for why this is safe rather than a
+    /// structural change in disguise).
     private func appRow(_ row: Row) -> some View {
-        CatalogRow(name: row.name) { status(row) }
+        EquatableCatalogAppRow(name: row.name, status: rowStatus(row))
+            .equatable()
             .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+    }
+
+    /// The catalog row's content, `Equatable` (0088 review, "try #1 first"):
+    /// two consecutive body evaluations that would draw the same name and the
+    /// same status get to skip SwiftUI re-diffing that row at all. Plain
+    /// value inputs only (`String`, `RowStatus`) so `==` is trivial and free
+    /// — no `Row`, no `Target`, nothing that would make comparing two rows
+    /// itself the expensive part.
+    private struct EquatableCatalogAppRow: View, Equatable {
+        let name: String
+        let status: RowStatus
+
+        var body: some View {
+            CatalogRow(name: name) {
+                switch status {
+                case .untracked:
+                    EmptyView()
+                case .working:
+                    Label("Working", systemImage: "checkmark.seal.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption).foregroundStyle(.green)
+                case .testing:
+                    Text("Test")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+        }
     }
 
     // MARK: Grouping and search
@@ -347,26 +383,34 @@ struct TrackedAppsView: View {
         AppSearch.rank(rows, key: \.name, for: query)
     }
 
+    /// A row's status, as data rather than a view (0088 review). Exists so
+    /// `EquatableCatalogAppRow` below has something plain and `Equatable` to
+    /// compare two rows on — `some View` can't be compared for equality, but
+    /// this enum can.
+    private enum RowStatus: Equatable {
+        case untracked
+        case testing
+        case working
+    }
+
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
     /// then "✓ working". Untracked apps show nothing at all (2026-08-07): the
     /// whole row is already the button, and a plus glyph repeated down 190 rows
     /// reads as furniture rather than as an invitation. The trailing edge carries
     /// only the two states that are actually news.
-    @ViewBuilder
-    private func status(_ row: Row) -> some View {
-        if !row.isTracked {
-            EmptyView()
-        } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
-            Label("Working", systemImage: "checkmark.seal.fill")
-                .labelStyle(.titleAndIcon)
-                .font(.caption).foregroundStyle(.green)
-        } else {
-            Text("Test")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+    ///
+    /// The live lookup (`AutomationVerification.hasFired`) lives here, same as
+    /// always — this still runs on every body evaluation, exactly like before.
+    /// `.equatable()` was never about skipping this cheap check; it is about
+    /// skipping the SwiftUI-internal work of re-diffing a row whose *result*
+    /// did not change, which is what turning that result into a plain,
+    /// comparable enum makes possible.
+    private func rowStatus(_ row: Row) -> RowStatus {
+        guard row.isTracked else { return .untracked }
+        if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
+            return .working
         }
+        return .testing
     }
 
     // MARK: Rows

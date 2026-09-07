@@ -26,7 +26,13 @@ struct CatalogRow<Trailing: View>: View {
             Spacer(minLength: Tokens.Space.s)
             trailing()
         }
-        .padding(.horizontal, Tokens.gutter)
+        // Leading only at `catalogRowInset` — a touch past the section
+        // headers' own `Tokens.gutter`, so the row text doesn't sit flush
+        // against the header above it (Ananta, 0088 review). Trailing stays
+        // at the plain gutter; callers add clearance for the index rail on
+        // top of that themselves, same as the divider does.
+        .padding(.leading, Tokens.catalogRowInset)
+        .padding(.trailing, Tokens.gutter)
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
     }
@@ -37,5 +43,19 @@ extension CatalogRow where Trailing == EmptyView {
     /// only thing it does and there is nothing to report on its trailing edge.
     init(name: String) {
         self.init(name: name) { EmptyView() }
+    }
+}
+
+extension CatalogRow: Equatable where Trailing == EmptyView {
+    /// Safe precisely because it's scoped to `Trailing == EmptyView`: in that
+    /// specialization the trailing closure never varies (it can only ever
+    /// produce `EmptyView`), so `name` really is the row's entire displayed
+    /// state. `OnboardingAppBrowser` is this specialization's only caller.
+    /// The general `CatalogRow<Trailing>` stays non-`Equatable` — a closure
+    /// isn't comparable, and `TrackedAppsView`'s status-bearing rows use
+    /// their own dedicated `EquatableCatalogAppRow` instead, which compares
+    /// on plain values rather than trying to compare view content at all.
+    static func == (lhs: CatalogRow, rhs: CatalogRow) -> Bool {
+        lhs.name == rhs.name
     }
 }
