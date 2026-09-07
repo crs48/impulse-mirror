@@ -1,0 +1,957 @@
+<title>Reflection Flows</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Nunito:wght@400;600;700&display=swap">
+
+<style>
+  /* ── Page chrome tokens (light) ───────────────────────────────────── */
+  :root {
+    --ground: #E6E3DC;
+    --ground-2: #DCD8CF;
+    --panel: #F7F5F1;
+    --rule: #C7C1B5;
+    --text: #23211E;
+    --text-2: #5C574F;
+    --text-3: #837D72;
+    --mark: #1F4FD8;
+    --stamp: #8A3B12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #16171A;
+      --ground-2: #1E1F23;
+      --panel: #202226;
+      --rule: #33353A;
+      --text: #ECE9E3;
+      --text-2: #A9A49B;
+      --text-3: #7C776F;
+      --mark: #7FA0FF;
+      --stamp: #E0A277;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #16171A;
+    --ground-2: #1E1F23;
+    --panel: #202226;
+    --rule: #33353A;
+    --text: #ECE9E3;
+    --text-2: #A9A49B;
+    --text-3: #7C776F;
+    --mark: #7FA0FF;
+    --stamp: #E0A277;
+  }
+
+  /* ── App tokens: these are a DEPICTION of the app, not themed by the
+        viewer. Values are Tokens.swift's light palette. ──────────────── */
+  :root {
+    --app-paper: #FBFAF7;
+    --app-card: #FFFFFF;
+    --app-sand: #ECE5D8;
+    --app-ink: #1D1D1F;
+    --app-ink-2: rgba(60, 60, 67, 0.68);
+    --app-ink-3: rgba(60, 60, 67, 0.42);
+    --app-hair: rgba(60, 60, 67, 0.16);
+    --app-blue: #0A6CFF;
+    --app-green: #2C8A4B;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 56px 28px 96px;
+  }
+
+  /* ── Masthead ─────────────────────────────────────────────────────── */
+  .masthead { border-bottom: 2px solid var(--text); padding-bottom: 22px; }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  h1 {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-weight: 600;
+    font-size: clamp(34px, 5.5vw, 52px);
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    margin: 12px 0 10px;
+    text-wrap: balance;
+  }
+  .standfirst {
+    max-width: 62ch;
+    color: var(--text-2);
+    font-size: 17px;
+    margin: 0;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 20px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .meta b { color: var(--text-2); font-weight: 500; }
+
+  /* ── The three flows, as a key ────────────────────────────────────── */
+  .key {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    margin: 34px 0 0;
+  }
+  .key > div { background: var(--panel); padding: 18px 20px; }
+  .key h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .key p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .key code {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    color: var(--mark);
+  }
+
+  /* ── Sections ─────────────────────────────────────────────────────── */
+  section { margin-top: 68px; }
+  .sec-head { border-top: 1px solid var(--rule); padding-top: 16px; }
+  h2 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 8px 0 8px;
+  }
+  .sec-head p { margin: 0; max-width: 66ch; color: var(--text-2); font-size: 15.5px; }
+
+  .stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 34px;
+    align-items: flex-start;
+    margin-top: 30px;
+  }
+  .stage-col { display: flex; flex-direction: column; gap: 12px; }
+  .cap {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: var(--text-3);
+    max-width: 300px;
+  }
+
+  /* ── Notes ────────────────────────────────────────────────────────── */
+  .notes {
+    flex: 1 1 300px;
+    min-width: 280px;
+    border-left: 2px solid var(--rule);
+    padding-left: 18px;
+  }
+  .notes h4 {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin: 0 0 10px;
+    font-weight: 500;
+  }
+  .notes ul { margin: 0 0 20px; padding-left: 18px; }
+  .notes li { font-size: 14px; color: var(--text-2); margin-bottom: 7px; }
+  .notes li b { color: var(--text); font-weight: 600; }
+  .notes code, .path {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--mark);
+    word-break: break-word;
+  }
+  .strike { color: var(--stamp); text-decoration: line-through; }
+
+  /* ── Phone frame ──────────────────────────────────────────────────── */
+  .phone {
+    width: 300px;
+    height: 620px;
+    border: 1.5px solid var(--app-ink);
+    border-radius: 36px;
+    background: var(--app-paper);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    font-family: Nunito, ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    color: var(--app-ink);
+  }
+  .phone.short { height: 470px; }
+  .status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--app-ink);
+  }
+  .status span { letter-spacing: 0.02em; }
+  .navbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 8px 16px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--app-hair);
+  }
+  .navbar .back {
+    position: absolute;
+    left: 16px;
+    font-weight: 700;
+    color: var(--app-blue);
+    font-size: 13px;
+  }
+  .navbar .zzz { position: absolute; right: 16px; font-size: 14px; }
+  .body {
+    flex: 1;
+    overflow: hidden;
+    padding: 18px 16px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .h-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.18;
+    margin: 0;
+  }
+  .h-sub {
+    font-size: 13px;
+    color: var(--app-ink-2);
+    margin: 7px 0 0;
+    line-height: 1.4;
+  }
+  .seclabel {
+    font-family: Nunito, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--app-ink-3);
+    margin: 22px 0 8px;
+  }
+
+  .card {
+    background: var(--app-card);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .opt {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    align-items: flex-start;
+  }
+  .opt + .opt { border-top: 1px solid var(--app-hair); }
+  .opt .tick {
+    width: 18px;
+    flex: 0 0 18px;
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--app-ink);
+    text-align: center;
+  }
+  .opt .tick.off { color: var(--app-ink-3); font-weight: 400; }
+  .opt-t { font-size: 15px; font-weight: 700; line-height: 1.25; }
+  .opt-b { font-size: 12.5px; color: var(--app-ink-2); line-height: 1.4; margin-top: 3px; }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    min-height: 56px;
+  }
+  .row + .row { border-top: 1px solid var(--app-hair); }
+  .row .glyph {
+    width: 26px;
+    text-align: center;
+    font-size: 15px;
+    color: var(--app-ink);
+  }
+  .row .name { font-size: 15px; font-weight: 600; flex: 1; }
+  .row .val { font-size: 13.5px; color: var(--app-ink-2); }
+  .row .chev { color: var(--app-ink-3); font-size: 13px; }
+
+  .footnote {
+    font-size: 12px;
+    color: var(--app-ink-2);
+    line-height: 1.45;
+    margin: 10px 4px 0;
+  }
+  .capsule {
+    background: var(--app-ink);
+    color: var(--app-paper);
+    border-radius: 25px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 18px;
+  }
+  .bottom { margin-top: auto; padding-top: 16px; }
+
+  .banner {
+    border-radius: 16px;
+    background: rgba(10, 108, 255, 0.12);
+    padding: 13px 14px;
+    margin-bottom: 14px;
+  }
+  .banner .t {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--app-blue);
+  }
+  .banner .b { font-size: 12px; color: var(--app-ink-2); margin-top: 4px; line-height: 1.4; }
+  .banner .btn {
+    display: inline-block;
+    margin-top: 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--app-blue);
+    border: 1px solid rgba(10, 108, 255, 0.4);
+    border-radius: 13px;
+    padding: 4px 11px;
+  }
+
+  .warn {
+    border-radius: 16px;
+    background: var(--app-sand);
+    padding: 13px 14px;
+    margin-top: 12px;
+  }
+  .warn .t { font-size: 12.5px; font-weight: 700; }
+  .warn .b { font-size: 12px; color: rgba(29,29,31,0.72); margin-top: 4px; line-height: 1.4; }
+
+  /* ── Notification depiction ───────────────────────────────────────── */
+  .field {
+    width: 300px;
+    height: 470px;
+    border: 1.5px solid var(--app-ink);
+    border-radius: 36px;
+    background: repeating-linear-gradient(
+      135deg, #2A2724 0 12px, #262320 12px 24px);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 0 0 auto;
+    font-family: Nunito, ui-rounded, system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .field .marker {
+    color: rgba(255,255,255,0.55);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    margin-top: auto;
+  }
+  .notif {
+    background: rgba(250, 249, 246, 0.96);
+    border-radius: 18px;
+    padding: 12px 14px;
+    color: var(--app-ink);
+  }
+  .notif .app {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--app-ink-3);
+    display: flex;
+    justify-content: space-between;
+  }
+  .notif .t { font-size: 14px; font-weight: 700; margin-top: 5px; }
+  .notif .b { font-size: 13px; color: var(--app-ink-2); margin-top: 2px; }
+  .reply {
+    margin-top: 11px;
+    border-top: 1px solid var(--app-hair);
+    padding-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .reply .fieldbox {
+    flex: 1;
+    border: 1px solid var(--app-hair);
+    border-radius: 15px;
+    padding: 7px 11px;
+    font-size: 12.5px;
+    color: var(--app-ink-3);
+  }
+  .reply .send {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--app-paper);
+    background: var(--app-ink);
+    border-radius: 13px;
+    padding: 6px 11px;
+  }
+
+  /* ── Sheet depiction ──────────────────────────────────────────────── */
+  .sheet {
+    margin-top: auto;
+    background: var(--app-paper);
+    border-radius: 22px 22px 0 0;
+    border-top: 1px solid var(--app-hair);
+    padding: 18px 16px 20px;
+  }
+  .sheet .st { font-size: 17px; font-weight: 700; text-align: center; }
+  .sheet .note {
+    background: var(--app-card);
+    border-radius: 18px;
+    padding: 13px 14px;
+    font-size: 12.5px;
+    color: var(--app-ink-2);
+    line-height: 1.45;
+    margin: 14px 0;
+  }
+  .preset {
+    padding: 13px 16px;
+    font-size: 14px;
+    background: var(--app-card);
+  }
+  .preset + .preset { border-top: 1px solid var(--app-hair); }
+  .presets { border-radius: 18px; overflow: hidden; }
+  .dim { opacity: 0.35; }
+
+  /* ── Copy table ───────────────────────────────────────────────────── */
+  .tablewrap { overflow-x: auto; margin-top: 26px; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; }
+  th, td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 14px;
+    vertical-align: top;
+  }
+  th {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    font-weight: 500;
+    border-bottom: 2px solid var(--text);
+  }
+  td.p { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--text-2); }
+
+  footer {
+    margin-top: 72px;
+    border-top: 2px solid var(--text);
+    padding-top: 18px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 40px 18px 72px; }
+    .notes { border-left: none; border-top: 2px solid var(--rule); padding-left: 0; padding-top: 16px; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Exploration 0088 · mockups</div>
+    <h1>Reflection Flows</h1>
+    <p class="standfirst">
+      Every mirror asks the same way today, and pause is the only control over it.
+      These screens give each mirror a standing choice of how loudly it asks, and
+      leave pause as what it has always been: a temporary override.
+    </p>
+    <div class="meta">
+      <span><b>Status</b> pre-implementation</span>
+      <span><b>Screens</b> six</span>
+      <span><b>Palette</b> Tokens.swift, light</span>
+      <span><b>Doc</b> 0088_[_]_REFLECTION_FLOWS_HOW_EACH_MIRROR_ASKS.md</span>
+    </div>
+  </header>
+
+  <div class="key">
+    <div>
+      <h3>Full reflection</h3>
+      <p>The screen opens before the app does. Today's behaviour, and what every existing mirror keeps.</p>
+      <code>ReflectionFlow.screen</code>
+    </div>
+    <div>
+      <h3>Quiet question</h3>
+      <p>A notification, posted by the automation you already built. Answer it inline, or leave it.</p>
+      <code>ReflectionFlow.notification</code>
+    </div>
+    <div>
+      <h3>Counting only</h3>
+      <p>No question, ever. The mirror still counts every reach and still draws its charts.</p>
+      <code>ReflectionFlow.count</code>
+    </div>
+  </div>
+
+  <!-- 1 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 1 · Onboarding, new step between picking the app and connecting it</div>
+      <h2>How should this mirror ask?</h2>
+      <p>
+        Three cards, one sentence each, written about the app the user just picked.
+        Full reflection is preselected, so a user who taps straight through gets
+        exactly today's product.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="body">
+            <p class="h-title">How should this mirror ask?</p>
+            <p class="h-sub">You can change this any time.</p>
+            <div class="card" style="margin-top:22px">
+              <div class="opt">
+                <div class="tick">✓</div>
+                <div>
+                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-b">The reflection screen opens before Reddit does. You say why, then continue.</div>
+                </div>
+              </div>
+              <div class="opt">
+                <div class="tick off">○</div>
+                <div>
+                  <div class="opt-t">Quiet question</div>
+                  <div class="opt-b">A notification asks why. Answer it there, or leave it. Reddit opens either way.</div>
+                </div>
+              </div>
+              <div class="opt">
+                <div class="tick off">○</div>
+                <div>
+                  <div class="opt-t">Counting only</div>
+                  <div class="opt-b">No question. Your mirror still counts every time you reach for Reddit.</div>
+                </div>
+              </div>
+            </div>
+            <div class="bottom">
+              <div class="capsule">Continue</div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">OnboardingProgress.Step.pickFlow → FlowPickerView</div>
+      </div>
+
+      <div class="notes">
+        <h4>What it costs</h4>
+        <ul>
+          <li>One new persisted step in <code>OnboardingProgress.Step</code>. The enum is String-backed and clamps unknown values to <code>.carousel</code>, so inserting a case is safe.</li>
+          <li>The same slide transition as the other steps. No cross-fade.</li>
+          <li><b>No permission prompt here.</b> Picking the quiet question in onboarding must not fire the notification ask before the product has ever worked; the ask happens lazily at the first question worth delivering.</li>
+        </ul>
+        <h4>Copy on this screen</h4>
+        <ul>
+          <li>Title: <b>How should this mirror ask?</b></li>
+          <li>Subtitle: <b>You can change this any time.</b></li>
+          <li>Blurbs name the app, the way the connect guide already does.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 2 · The quiet question, over the app you just opened</div>
+      <h2>A whisper, not a gate</h2>
+      <p>
+        The same automation, the same moment, the same question the intercept asks.
+        What changes is that nothing takes the screen: the reach is recorded when the
+        notification posts, and the words land on that same row whether they are typed
+        into the banner or into the screen behind a tap.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="field">
+          <div class="notif">
+            <div class="app"><span>Impulse Mirror</span><span>now</span></div>
+            <div class="t">Why Reddit, just now?</div>
+            <div class="b">Say it however it comes out.</div>
+          </div>
+          <div class="marker">as delivered · collapsed</div>
+        </div>
+        <div class="cap">delivery over the target app, iOS banner</div>
+      </div>
+
+      <div class="stage-col">
+        <div class="field">
+          <div class="notif">
+            <div class="app"><span>Impulse Mirror</span><span>now</span></div>
+            <div class="t">Why Reddit, just now?</div>
+            <div class="b">Say it however it comes out.</div>
+            <div class="reply">
+              <div class="fieldbox">bored, waiting for the kettle</div>
+              <div class="send">Save</div>
+            </div>
+          </div>
+          <div class="marker">long press · answered inline</div>
+        </div>
+        <div class="cap">UNTextInputNotificationAction, handled in the background</div>
+      </div>
+
+      <div class="notes">
+        <h4>Mechanics</h4>
+        <ul>
+          <li>The intent <b>never escalates</b> in this flow. The user stays in Reddit.</li>
+          <li>The reach is minted <b>at post time</b>, so counting never depends on an answer, and its id rides in <code>userInfo</code>.</li>
+          <li>Ignoring it is free: the card is swept after its TTL and the reach still counts.</li>
+          <li>A tap on the body opens the reflection screen on that same reach, with the hand-off back to Reddit intact.</li>
+        </ul>
+        <h4>The sharp edge</h4>
+        <ul>
+          <li>Provisional delivery is Notification Center only, which for this question is close to invisible. Minimal mode needs a real alert ask, and a decline is app-wide and permanent.</li>
+          <li>A refused device must <b>say</b> it is only counting. See screen 5.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 3 · Settings → Mirrors → the panel for all your mirrors</div>
+      <h2>How your mirrors ask</h2>
+      <p>
+        One row per mirror, its flow as the trailing value, tap to change. A list, not a
+        matrix, and no "set all to" action: with five mirrors it saves nothing and it is
+        the kind of control that produces an unrecoverable oops.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="navbar"><span class="back">‹ Settings</span>How your mirrors ask</div>
+          <div class="body">
+            <div class="card" style="margin-top:12px">
+              <div class="row"><div class="glyph">◍</div><div class="name">Reddit</div><div class="val">Full reflection</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Instagram</div><div class="val">Full reflection</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">TikTok</div><div class="val">Quiet question</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">YouTube</div><div class="val">Quiet question</div><div class="chev">›</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Slack</div><div class="val">Counting only</div><div class="chev">›</div></div>
+            </div>
+            <p class="footnote">
+              Pausing silences every mirror while it is on, whatever each one is set to.
+              Your mirrors keep counting.
+            </p>
+          </div>
+        </div>
+        <div class="cap">ReflectionFlowsView, under the existing Mirrors section</div>
+      </div>
+
+      <div class="notes">
+        <h4>Where it sits</h4>
+        <ul>
+          <li>Settings' Mirrors section gains a third row, under "Add a Mirror" and above the pause row: <b>How your mirrors ask</b>.</li>
+          <li>Tracked mirrors only. A removed mirror keeps its row and its UUID in the store, but it asks nothing and belongs on no list.</li>
+        </ul>
+        <h4>The footer is load-bearing</h4>
+        <ul>
+          <li>It is the one place the two axes are named together: a standing choice per mirror, and a temporary override across all of them.</li>
+          <li>A user who has set everything to counting-only may reasonably think pause no longer applies. It does, and this sentence says so.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 4 · The mirror's own report</div>
+      <h2>One row, near the end</h2>
+      <p>
+        The mirror screen is a report, so the setting goes where the other acts already
+        are: past everything the mirror has to say, above Remove Mirror. When the flow is
+        not the full reflection, a single caption says so under the day's headline, so the
+        numbers are never quietly unexplained.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="navbar"><span class="back">‹</span>Slack Mirror<span class="zzz">z</span></div>
+          <div class="body">
+            <p class="h-title" style="margin-top:6px">You reached for Slack 14 times today.</p>
+            <p class="h-sub">This mirror counts without asking.</p>
+
+            <div class="seclabel">Last 14 days</div>
+            <div class="card" style="padding:16px 14px">
+              <div style="display:flex;align-items:flex-end;gap:5px;height:64px">
+                <div style="flex:1;height:38%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:62%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:24%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:80%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:55%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:44%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:96%;background:var(--app-ink)"></div>
+                <div style="flex:1;height:70%;background:var(--app-ink)"></div>
+              </div>
+            </div>
+            <p class="footnote">You reach for Slack most often between 9 AM and 12 PM.</p>
+
+            <div class="seclabel">This mirror</div>
+            <div class="card">
+              <div class="row"><div class="glyph">◑</div><div class="name">How this mirror asks</div><div class="val">Counting only</div><div class="chev">›</div></div>
+            </div>
+            <div class="bottom">
+              <div class="capsule">Write a Reflection</div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">MirrorView, above the Remove Mirror action</div>
+      </div>
+
+      <div class="notes">
+        <h4>Captions, by flow</h4>
+        <ul>
+          <li><code>.screen</code> — no caption. Nothing to explain.</li>
+          <li><code>.notification</code> — <b>This mirror asks in a notification.</b></li>
+          <li><code>.count</code> — <b>This mirror counts without asking.</b></li>
+        </ul>
+        <h4>The caption this breaks</h4>
+        <ul>
+          <li><code>MirrorView.pausedNote</code> captions every silent reach as "slid by while reflections were paused". A counting-only mirror produces those by the dozen, and the sentence becomes a lie the day this ships.</li>
+          <li>Fix: the reach records <b>how it was handled</b> (<code>screen</code> / <code>notification</code> / <code>paused</code> / <code>counted</code>), and the caption reads that instead of the mirror's current flow. History does not change when the setting does.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 5 · The picker again, and the state nobody wants</div>
+      <h2>Changing a mirror, and being honest when we cannot</h2>
+      <p>
+        The same three cards, reached from a mirror or from the Settings panel. The right
+        frame is the failure state that matters: notifications refused, on a mirror set to
+        ask in one. It must never quietly behave like counting-only.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="phone short">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="navbar"><span class="back">‹ TikTok</span>How this mirror asks</div>
+          <div class="body">
+            <div class="card" style="margin-top:14px">
+              <div class="opt">
+                <div class="tick off">○</div>
+                <div>
+                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
+                </div>
+              </div>
+              <div class="opt">
+                <div class="tick">✓</div>
+                <div>
+                  <div class="opt-t">Quiet question</div>
+                  <div class="opt-b">A notification asks why. Answer it there, or leave it. TikTok opens either way.</div>
+                </div>
+              </div>
+              <div class="opt">
+                <div class="tick off">○</div>
+                <div>
+                  <div class="opt-t">Counting only</div>
+                  <div class="opt-b">No question. Your mirror still counts every time you reach for TikTok.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">FlowPickerView, pushed from a mirror</div>
+      </div>
+
+      <div class="stage-col">
+        <div class="phone short">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="navbar"><span class="back">‹ TikTok</span>How this mirror asks</div>
+          <div class="body">
+            <div class="card" style="margin-top:14px">
+              <div class="opt">
+                <div class="tick off">○</div>
+                <div>
+                  <div class="opt-t">Full reflection</div>
+                  <div class="opt-b">The reflection screen opens before TikTok does. You say why, then continue.</div>
+                </div>
+              </div>
+              <div class="opt">
+                <div class="tick">✓</div>
+                <div>
+                  <div class="opt-t">Quiet question</div>
+                  <div class="opt-b">A notification asks why. Answer it there, or leave it. TikTok opens either way.</div>
+                </div>
+              </div>
+            </div>
+            <div class="warn">
+              <div class="t">Notifications are off</div>
+              <div class="b">This mirror is only counting until you turn them on.</div>
+              <div class="banner" style="background:transparent;padding:0;margin:9px 0 0">
+                <span class="btn">Open Settings</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">the refused state, never silent</div>
+      </div>
+
+      <div class="notes">
+        <h4>Rules</h4>
+        <ul>
+          <li>The picker is <b>standing policy only</b>. Pause is not one of the cards: a temporary control in a permanent list is how "paused until last Tuesday" becomes a support email.</li>
+          <li>Selecting the quiet question outside onboarding is the one moment the user has opted into a notification feature, so that is where the alert ask belongs.</li>
+          <li>The ask is shown <b>at most once, ever</b>. A decline revokes the provisional delivery the weekly review already rides.</li>
+        </ul>
+        <h4>Reached from</h4>
+        <ul>
+          <li>The mirror screen's row (screen 4).</li>
+          <li>The Settings panel's rows (screen 3).</li>
+          <li>The add-a-mirror sheet, as a row above the connect steps.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 ─────────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">Screen 6 · Pause, unchanged in behaviour and corrected in copy</div>
+      <h2>What pauses is the reflections</h2>
+      <p>
+        The pause drawer already says the right thing. Two entry points still say
+        "Pause Impulse Mirror", which reads as pausing the product, and one accessibility
+        label says "Pause Reddit", which reads as pausing the app. Once a mirror can be
+        set to count without asking, that distinction stops being a nicety.
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="stage-col">
+        <div class="phone short">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="body dim" style="padding-bottom:0">
+            <p class="h-title" style="margin-top:4px">Your mirrors</p>
+            <div class="card" style="margin-top:14px">
+              <div class="row"><div class="glyph">◍</div><div class="name">Reddit</div><div class="val">6</div></div>
+              <div class="row"><div class="glyph">◍</div><div class="name">Instagram</div><div class="val">3</div></div>
+            </div>
+          </div>
+          <div class="sheet">
+            <div class="st">Pause Reddit Reflections</div>
+            <div class="note">
+              While paused, Reddit opens without prompting for reflection.
+              Your mirror still counts it.
+            </div>
+            <div class="presets card">
+              <div class="preset">1 hour</div>
+              <div class="preset">8 hours</div>
+              <div class="preset">Until tomorrow</div>
+              <div class="preset">Until I unpause</div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">PauseOptionsSheet, per-app scope, unchanged</div>
+      </div>
+
+      <div class="notes">
+        <h4>Behaviour</h4>
+        <ul>
+          <li>Pause sits <b>above</b> flow in the gate. A paused mirror is silent whatever it is set to, and resuming restores the standing choice.</li>
+          <li>Pause never writes the flow, and the flow never expires. They are different kinds of fact and they keep different homes: the flow on the model, pause in UserDefaults where it dies with the device.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>Where</th><th>Today</th><th>Proposed</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="p">SettingsView, Mirrors section</td>
+            <td><span class="strike">Pause Impulse Mirror</span></td>
+            <td><b>Pause reflections</b></td>
+          </tr>
+          <tr>
+            <td class="p">TargetsListView, toolbar a11y label</td>
+            <td><span class="strike">Pause Impulse Mirror</span></td>
+            <td><b>Pause reflections</b></td>
+          </tr>
+          <tr>
+            <td class="p">MirrorView, toolbar a11y label</td>
+            <td><span class="strike">Pause Reddit</span></td>
+            <td><b>Pause Reddit reflections</b></td>
+          </tr>
+          <tr>
+            <td class="p">PausePhrase.sheetTitle</td>
+            <td>Pause Reddit Reflections</td>
+            <td>unchanged, already right</td>
+          </tr>
+          <tr>
+            <td class="p">PausePhrase.stillCountedNote</td>
+            <td>While paused, Reddit opens without prompting for reflection. Your mirror still counts it.</td>
+            <td>unchanged, and it becomes the sentence the whole feature rests on</td>
+          </tr>
+          <tr>
+            <td class="p">ReflectionFlowsView footer</td>
+            <td>—</td>
+            <td><b>Pausing silences every mirror while it is on, whatever each one is set to. Your mirrors keep counting.</b></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Depictions, not screenshots. Type is Nunito standing in for SF Rounded, and the
+    app palette is Tokens.swift's light values; dark mode inverts through the same
+    tokens and is not drawn here. Nothing in these frames is built yet.
+  </footer>
+
+</div>
