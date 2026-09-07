@@ -28,13 +28,19 @@ enum MirrorCreation {
     /// existing row: untracking is soft (0016), so its history and — more
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
-    /// `style` (0090) is chosen on the picker step before this runs. It is
-    /// applied on re-tracking too: the user has just answered the question
-    /// for this mirror, and a revived row that kept a year-old style would
-    /// ignore them.
+    /// `style` (0090) is chosen on the picker step before this runs, and is
+    /// applied on re-tracking too: the user has just answered the question for
+    /// this mirror, and a revived row that kept a year-old style would ignore
+    /// them.
+    ///
+    /// **Optional, like `retrack`'s** (review, 2026-09-07): nil means "the
+    /// caller has no opinion", and a caller with no opinion must not overwrite
+    /// one the user already has. Defaulted to `.default` instead, this branch
+    /// silently reset a Silent mirror to Standard for anyone who called
+    /// `track` without the argument.
     @discardableResult
     static func track(_ entry: SchemeRegistry.Entry,
-                      style: MirrorStyle = .default,
+                      style: MirrorStyle? = nil,
                       in ctx: ModelContext) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         let existing = allTargets(in: ctx)
@@ -43,12 +49,12 @@ enum MirrorCreation {
         let target: Target
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
-            if found.mirrorStyle != style { found.mirrorStyle = style }
+            if let style, found.mirrorStyle != style { found.mirrorStyle = style }
             target = found
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, sortOrder: existing.count,
-                            style: style)
+                            style: style ?? .default)
             ctx.insert(target)
         }
         // 0077 — an observation window opens wherever tracking turns on. Both

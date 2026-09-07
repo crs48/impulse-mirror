@@ -84,12 +84,19 @@ struct MirrorStylesView: View {
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
-    /// off is *behaving* as Silent, and the row says the truth about now
-    /// rather than the truth about the setting.
+    /// off is *behaving* as Silent. The row keeps saying **Minimal** and flags
+    /// it (Ananta, 2026-09-07): an earlier version substituted "Silent", which
+    /// meant the list and the picker it opened disagreed about what the mirror
+    /// was set to.
+    ///
+    /// The ⚠️ is the same universal misconfigured sign the Shortcuts action's
+    /// title carries, and it means the same thing here: this is set to
+    /// something the device is not currently doing. The explanation lives on
+    /// the mirror's own screen, which is where the sentence for it already is.
     private func detail(for target: Target) -> String {
         let style = target.mirrorStyle
         if style == .notification && !NotificationAccess.allowed {
-            return MirrorStyle.count.label
+            return "\(style.label) ⚠️"
         }
         return style.label
     }

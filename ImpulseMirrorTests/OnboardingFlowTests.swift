@@ -59,6 +59,22 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(target.mirrorStyle, .screen)
     }
 
+    /// And a caller with no opinion must not overwrite one the user has
+    /// (review, 2026-09-07). Nil means "I was not asked", not "set it to
+    /// Standard" — the difference is a Silent mirror quietly starting to
+    /// interrupt again.
+    func testRetrackingWithoutAStyleKeepsTheOneTheMirrorHad() throws {
+        let ctx = try makeContext()
+        let e = try entry("Reddit")
+        let first = MirrorCreation.track(e, style: .count, in: ctx)
+        first.isTracked = false
+
+        let again = MirrorCreation.track(e, in: ctx)
+        XCTAssertEqual(again.id, first.id)
+        XCTAssertEqual(again.mirrorStyle, .count,
+                       "a caller that did not ask must not answer")
+    }
+
     func testTheShortlistAppsAllExistInTheCatalog() {
         for name in ["Reddit", "Instagram", "TikTok", "YouTube", "X"] {
             XCTAssertNotNil(SchemeRegistry.known.first { $0.name == name },
