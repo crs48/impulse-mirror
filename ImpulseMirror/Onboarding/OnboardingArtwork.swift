@@ -22,10 +22,21 @@ import SwiftUI
 /// the closing page is a callback to the opening one, at a different size and
 /// inside the mirror.
 struct AppTileGrid: View {
-    /// 55.5 and 22.5 are the mockup's own measures. Exposed so the mirror pane
-    /// can be sized to a tile exactly.
-    static let defaultTile: CGFloat = 55.5
-    static let defaultGap: CGFloat = 22.5
+    /// 63.8 and 25.9 (55.5 and 22.5 scaled by 1.15) — the mockup's own
+    /// measures, bumped 15% (Ananta, after replaying onboarding many times
+    /// over device testing: page one "lacks presence" next to the other
+    /// three). Scaled together, not just made bigger: the tile:gap ratio is
+    /// the grid's whole proportion, and moving one without the other would
+    /// have re-tuned the composition rather than just its size. Exposed so
+    /// the mirror pane can be sized to a tile exactly.
+    ///
+    /// Safe against `OnboardingLayout.artReference`: the new span (243.2,
+    /// checked below) stays under both the width `.reflect` sets (352) and
+    /// the height `.terms` sets (272.8), so this page still isn't what the
+    /// shared scale is computed against — the other three pages render
+    /// exactly as before.
+    static let defaultTile: CGFloat = 63.8
+    static let defaultGap: CGFloat = 25.9
 
     /// Three tiles and two gaps — the opening page's whole design box.
     /// `OnboardingPage.artDesignSize` reads this rather than restating 211.5,
@@ -649,6 +660,16 @@ struct OnYourTermsArt: View {
     /// Required, not defaulted — see `MirrorOnAppArt.isAnimating`.
     let isAnimating: Bool
 
+    /// 0088 — tried growing this to match a "page one lacks presence" request
+    /// that also asked for page four. Reverted: this page's box is already
+    /// what defines `OnboardingLayout.artReference`'s height (272.83, from
+    /// this exact disc), so any growth here grows the shared ceiling every
+    /// page is scaled against, not just this one — even a modest 4% bump
+    /// pushed the "16 Pro" scale (the mockup device, meant to render
+    /// artwork at exactly 1:1) down to 0.982, against the 0.02 tolerance
+    /// `testArtRendersAtDesignSizeOnTheMockupDevice` checks it with. Page
+    /// one had real headroom under the reference box and took the bump
+    /// cleanly; this page IS the reference box, and has none.
     static let disc: CGFloat = 232
     static let pillHeight: CGFloat = 38
     /// Padding either side of a habit's words, inside its capsule.

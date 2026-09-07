@@ -15,35 +15,35 @@ import { z } from "zod";
 /// free text. That is the same bet `REDACT_PATHS` makes in log.ts: a privacy
 /// property worth having is a privacy property worth enforcing twice.
 
-/// Mirrors `AppCode` — the 145 shipped apps plus `other` (0061; was 33).
+/// Mirrors `AppCode` — the 192 shipped apps plus `other` (0088; 145 at 0061, 33 before that).
 /// One code per app, no buckets: see ResearchPayload.swift for why, and
 /// RESEARCH_METHODOLOGY.md for the consequence (the published slice is the
 /// popular head of the catalog, not everything tracked).
 export const APP_CODES = [
   "instagram", "tiktok", "x", "reddit", "facebook", "threads", "snapchat",
   "pinterest", "linkedin", "tumblr", "bereal", "nextdoor", "quora",
-  "rednote", "bluesky", "mastodon", "youtube", "netflix", "twitch",
+  "rednote", "bluesky", "mastodon", "skool", "youtube", "netflix", "twitch",
   "disney", "hulu", "vimeo", "appletv", "primevideo", "crunchyroll",
-  "plex", "peacock", "kick", "tubi", "spotify", "applemusic", "soundcloud",
-  "audible", "overcast", "tidal", "pandora", "youtubemusic", "pocketcasts",
+  "plex", "peacock", "kick", "tubi", "max", "paramount", "spotify", "applemusic", "soundcloud",
+  "audible", "overcast", "tidal", "pandora", "youtubemusic", "pocketcasts", "amazonmusic",
   "whatsapp", "messenger", "telegram", "discord", "slack", "imessage",
-  "signal", "viber", "teams", "wechat", "groupme", "gmail", "outlook",
+  "signal", "viber", "teams", "wechat", "groupme", "line", "gmail", "outlook",
   "spark", "protonmail", "yahoomail", "applemail", "superhuman", "hey",
-  "chatgpt", "claude", "deepseek", "grok", "substack", "medium", "applebooks",
+  "chatgpt", "claude", "deepseek", "grok", "gemini", "perplexity", "copilot", "metaai", "characterai", "replika", "substack", "medium", "applebooks",
   "nyt", "flipboard", "feedly", "kindle", "wikipedia", "googlenews", "cnn",
-  "bloomberg", "aljazeera", "skynews", "smartnews", "newsbreak",
+  "bloomberg", "aljazeera", "skynews", "smartnews", "newsbreak", "applenews", "apnews", "reuters", "washingtonpost", "theguardian", "wsj", "financialtimes", "groundnews", "newsmax", "libby", "foxnews", "npr", "cnbc",
   "clashofclans", "roblox", "candycrushsaga", "royalmatch", "monopolygo",
   "coinmaster", "homescapes", "toonblast", "township", "hayday",
   "clashroyale", "brawlstars", "pokémongo", "honkaistarrail", "marvelsnap",
-  "bingoblitz", "subwaysurfers", "freefire", "amongus", "amazon", "ebay",
+  "bingoblitz", "subwaysurfers", "freefire", "amongus", "chesscom", "nytgames", "fortnite", "amazon", "ebay",
   "walmart", "etsy", "target", "aliexpress", "poshmark", "depop", "stockx",
-  "zara", "costco", "venmo", "paypal", "cashapp", "coinbase", "robinhood",
-  "revolut", "etrade", "fidelity", "espn", "theathletic", "fotmob",
-  "thescore", "sleeper", "polymarket", "kalshi", "tinder", "hinge",
-  "bumble", "grindr", "okcupid", "feeld", "raya", "duolingo", "strava",
+  "zara", "costco", "vinted", "mercari", "hm", "sephora", "wayfair", "bestbuy", "asos", "venmo", "paypal", "cashapp", "coinbase", "robinhood",
+  "revolut", "etrade", "fidelity", "webull", "monzo", "espn", "theathletic", "fotmob",
+  "thescore", "nba", "nfl", "sleeper", "polymarket", "kalshi", "draftkings", "fanduel", "bet365", "prizepicks", "tinder", "hinge",
+  "bumble", "grindr", "okcupid", "feeld", "raya", "happn", "duolingo", "strava",
   "myfitnesspal", "applefitness", "finch", "doordash", "ubereats",
   "deliveroo", "instacart", "justeat", "postmates", "zomato", "swiggy",
-  "starbucks", "zillow", "redfin", "rightmove", "other",
+  "starbucks", "grubhub", "seamless", "wolt", "zillow", "redfin", "rightmove", "autotrader", "other",
 ] as const;
 
 /// Mirrors `CategoryCode`. Sent on every cell (0061); for the categories that

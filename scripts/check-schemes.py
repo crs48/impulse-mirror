@@ -6,10 +6,13 @@ Impulse Mirror silently does nothing. `openURL` reports the failure and
 `FailureCode.targetOpenFailed` records it, but that only surfaces drift *after*
 a user has hit it. This is how you find it first.
 
-The August 2026 audit is what the tool is for. Of the 33 schemes shipping at the
-time, **three were already dead** — Apple News, Temu and Shein — and nobody had
-touched them; the apps had. That is what a catalog with no re-checking looks
-like after a year.
+The August 2026 audit is what the tool is for. Of the 33 schemes shipping at
+the time, it reported **three dead** — Apple News, Temu and Shein — and nobody
+had touched them; the apps had. That is what a catalog with no re-checking
+looks like after a year. One correction since (2026-09-06): `applenews://` was
+alive all along — a false FAILED from this very page (the 2500ms timer fires
+on a slow open; see the marking caveats below) — so a reported death deserves
+one manual re-tap before anyone acts on it.
 
 WHAT IT READS
 
@@ -67,7 +70,7 @@ ENTRY_RE = re.compile(
     r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
     r'symbol: "[^"]*", category: \.(\w+)\)'
 )
-# Wishlist lines look like:  //   Max                        tried: hbomax://
+# Wishlist lines look like:  //   Temu                       tried: temu://
 WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
 
 
@@ -84,9 +87,13 @@ def read_catalog(source: str):
     # `scheme` and `symbol` silently reset 33 symbols in the generator that fed
     # this file. Here the same drift would render a blank page, which reads as
     # "nothing to check" rather than "the parser is broken". Fail loudly.
-    if len(verified) < 100:
-        sys.exit(f"parsed only {len(verified)} entries from SchemeRegistry.swift — "
-                 f"the Entry format has probably changed and ENTRY_RE with it")
+    expected = source.count("Entry(name:")
+    if len(verified) != expected:
+        sys.exit(f"parsed {len(verified)} of {expected} Entry lines from "
+                 f"SchemeRegistry.swift — the Entry format has drifted from "
+                 f"ENTRY_RE. Exact, not a threshold: a one-row loss is silent "
+                 f"to any looser check, and it has happened (0088 review: an "
+                 f"extra Entry argument silently dropped a single row).")
     if not wanted:
         sys.exit("parsed no wishlist entries — the comment format has probably "
                  "changed and WANTED_RE with it (if the wishlist is genuinely "

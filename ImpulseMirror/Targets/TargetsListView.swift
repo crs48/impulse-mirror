@@ -3,11 +3,19 @@ import SwiftData
 
 /// Home screen (0060 mockup): date line, greeting, the day's reach sentence,
 /// a dot plot of when, and the "Your mirrors" card of tracked apps. Tap a row
-/// to open its mirror; add or manage apps in Settings → "Apps you track" (the
-/// home carries no + : adding an app is a rare setup act, not a top-level
-/// action). The empty state still offers the way in, since a first-run user
-/// has nothing else to go on. Untracked apps are hidden here but their data
-/// is kept in the store (0016).
+/// to open its mirror; the card's last row adds a new one (0088), and Settings
+/// → "Add a Mirror" opens the same catalog. Untracked apps are hidden here but
+/// their data is kept in the store (0016).
+///
+/// 0060 left the home without a `+` — "adding an app is a rare setup act, not
+/// a top-level action" — and relied on the empty state to carry the
+/// invitation. That held until 0072 shipped onboarding with no Skip and a
+/// picker that creates a `Target` mid-flow: every user now reaches this screen
+/// with a mirror already made, so the empty state is reachable only by
+/// removing every one you have, and onboarding's closing "you can add more
+/// anytime" was answered nowhere here. 0088 puts the way in at the bottom of
+/// the card it extends rather than in the toolbar, which is still reserved for
+/// acts on the whole screen (the pause) or the whole app (settings).
 struct TargetsListView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
@@ -19,6 +27,11 @@ struct TargetsListView: View {
     @State private var showingAdd = false
     @State private var showingSettings = false
     @State private var path = NavigationPath()
+    // 0088 review — inserts `KeyboardPrewarm` into the real view hierarchy
+    // once, from the same idle window as `CatalogPrewarm`. A plain Bool, not
+    // reused across launches: this is about the keyboard subsystem's
+    // process-wide one-time cost, so once per process is the whole job.
+    @State private var shouldWarmKeyboard = false
     // 0037 — the reflection's "See your … mirror" routes here.
     @State private var mirrorRouter = MirrorRouter.shared
     // 0060 — the reflection cover is presented at the app root, so its
@@ -94,6 +107,18 @@ struct TargetsListView: View {
                 }
             }
             .background(Tokens.surface.ignoresSafeArea())
+            #if canImport(UIKit)
+            // 0088 review — must live in the real window hierarchy, not a
+            // detached one, to actually warm the OS's keyboard subsystem.
+            // Zero size, hidden, non-interactive: nothing about this is
+            // visible or touchable, so its presence changes nothing on
+            // screen while it does its job.
+            .background {
+                if shouldWarmKeyboard {
+                    KeyboardPrewarm().frame(width: 0, height: 0)
+                }
+            }
+            #endif
             .navigationTitle("")
             .inlineNavigationTitle()
             // One bar. The export moved to Settings → Privacy, which is where
@@ -154,7 +179,10 @@ struct TargetsListView: View {
                 NavigationStack { MacAppPicker() }
                     .frame(minWidth: 440, minHeight: 480)
                 #else
-                NavigationStack { TrackedAppsView() }
+                // 0088 — from the home, finishing the setup walk should land
+                // back on the home. Settings keeps the default: it pushes the
+                // catalog, so the catalog is the destination there.
+                NavigationStack { TrackedAppsView(dismissesAfterSetup: true) }
                 #endif
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
@@ -229,6 +257,31 @@ struct TargetsListView: View {
                 // 0075 — the shared sequence (provision → generate → receipt →
                 // arm), behind the gate: a locked device runs none of it.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
+            }
+            // 0088 — a second, independent `.task`, not appended to the one
+            // above: that one already awaits the weekly review network wake,
+            // which can run for seconds, and this must not queue behind it.
+            // Delayed so it does not compete with the home's own first frame
+            // for the CPU; `CatalogPrewarm` is a one-shot, so a slow launch
+            // that cancels this before it fires just tries again next time
+            // the home appears.
+            //
+            // Review pass — guarded against the fast-tap collision: without
+            // this, someone opening "Add a mirror" within that first second
+            // has the hidden warm-up land its own layout pass on the main
+            // thread at the same moment as the real screen's, doubling
+            // contention on exactly the screen this exists to keep smooth.
+            // A genuine presentation warms the type on its own regardless, so
+            // skipping here costs nothing. Same reasoning covers
+            // `shouldWarmKeyboard`: a search field genuinely in use should
+            // not have its focus contested by a hidden one warming up.
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                guard !showingAdd, !showingSettings else { return }
+                CatalogPrewarm.run()
+                #if canImport(UIKit)
+                shouldWarmKeyboard = true
+                #endif
             }
         }
         // The reflection asked to land on an app's mirror: push it once the reflection
@@ -387,6 +440,7 @@ struct TargetsListView: View {
             onInvite: { showPaywall = true },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
+            onAdd: { showingAdd = true },
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
@@ -436,7 +490,10 @@ struct TargetsListView: View {
             // said the opposite of what this screen means.
             Text("Add the apps you want to reflect on before opening.")
         } actions: {
-            Button("Add an app") { showingAdd = true }
+            // 0088 — the same words as the card's row and the Settings
+            // door. "App" predates the 2026-08-04 rename to "Add a Mirror",
+            // and the section above this card is called "Your mirrors".
+            Button("Add a mirror") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -488,6 +545,9 @@ struct HomeScroll: View {
     /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
+    /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
+    /// snapshot goldens construct `HomeScroll` unchanged.
+    var onAdd: () -> Void = {}
     let rows: [Row]
 
     var body: some View {
@@ -544,10 +604,18 @@ struct HomeScroll: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }
-                        if index < rows.count - 1 {
-                            CardDivider(inset: Tokens.rowDividerInset)
-                        }
+                        // 0088 — unconditional now. The add row always
+                        // follows, so the last mirror is no longer the last
+                        // thing in the card and the `index < count - 1` guard
+                        // it needed goes with it.
+                        CardDivider(inset: Tokens.rowDividerInset)
                     }
+                    // 0088 — the way to a second mirror, in the group it
+                    // extends. Shown on past pages too, unlike "Paused": that
+                    // is a claim about now (0073) and this is a standing
+                    // capability, and a control that vanishes when you swipe
+                    // back is worse than one that is briefly beside the point.
+                    AddMirrorRow(action: onAdd)
                 }
                 .padding(.top, 12)
                 // Gives the counts a transaction to roll in. Without it the

@@ -32,6 +32,14 @@ enum FailureCode: String, Codable, CaseIterable, Sendable {
     // intercepted and still recorded the reach, so only the shortcut out is
     // missing. Not worth waking anyone; worth noticing on a Monday.
     case targetOpenFailed     = "target.open_failed"
+    // Catalog, universal-link entries (0088). Same tap, different diagnosis:
+    // `.universalLinksOnly` refuses when the app is missing OR when the user
+    // has told iOS to open that domain in Safari (a long-press choice that
+    // sticks forever) -- neither of which is drift, and neither of which the
+    // scheme testbed can reproduce. Kept apart from `targetOpenFailed` so the
+    // runbook's drift rate stays a drift rate now that a quarter of the
+    // catalog opens by universal link.
+    case universalLinkOpenFailed = "target.ul_open_failed"
 
     // `reviewNoClose` and `reviewRetryScheduled` were removed in 0056: both were
     // declared and never recorded by shipping code, which makes a closed

@@ -115,6 +115,13 @@ enum Tokens {
     /// Where a card's hairline starts, so it clears the avatar chip
     /// (16 leading + 44 chip + 16 spacing).
     static let rowDividerInset: CGFloat = 76
+    /// `CatalogRow`'s own leading inset (0088 review): a touch past the
+    /// gutter its section headers sit at, so the icon-less row text doesn't
+    /// read as flush-glued to the header above it. The one place this and
+    /// `CardDivider`'s inset on the same screens must agree — both should
+    /// move together, never independently, or the hairline stops lining up
+    /// with the text it sits under.
+    static let catalogRowInset: CGFloat = gutter + Space.s
     /// The home's header lines (0073). The first holds the date line, which
     /// only today has; the second holds the greeting on today and the day's own
     /// name on any other day. Measured constants rather than magic numbers:
