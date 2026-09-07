@@ -62,17 +62,17 @@ final class MacActivationObserver {
         // line above has already collapsed `.notification` onto the panel, so
         // there is nothing for this to gate. (The compiler asked, which is
         // what requiring the parameter is for.)
-        switch InterceptionGate.decide(targetId: target.id, style: style,
-                                       notificationsAllowed: false) {
+        let decision = InterceptionGate.decide(targetId: target.id, style: style,
+                                               notificationsAllowed: false)
+        if decision.armsCooldown { RetriggerGuard.stamp(target.id) }
+        switch decision {
         case .silent(let reason):
-            if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
             SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")
         case .notify, .present:
             // Stamp BEFORE presenting: dismissing the panel hands focus straight back
             // to the (still-frontmost) target, which does NOT re-post an activation —
             // but a quick Cmd-Tab away and back would, and that bounce shouldn't
             // re-prompt (same loop-breaker job as the iOS deep-link stamp, 0013).
-            RetriggerGuard.stamp(target.id)
             ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "macAppOpen")
         }
     }

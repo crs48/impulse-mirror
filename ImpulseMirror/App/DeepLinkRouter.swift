@@ -34,11 +34,12 @@ enum DeepLinkRouter {
         // so this seam counts silent opens exactly like the intents and the Mac
         // observer. Caveat: a URL open inherently foregrounds the app (iOS behavior),
         // so a silent decision here withholds the reflection surface, not the app.
-        switch InterceptionGate.decide(targetId: targetId,
-                                       style: target.mirrorStyle,
-                                       notificationsAllowed: NotificationAccess.allowed) {
+        let decision = InterceptionGate.decide(targetId: targetId,
+                                               style: target.mirrorStyle,
+                                               notificationsAllowed: NotificationAccess.allowed)
+        if decision.armsCooldown { RetriggerGuard.stamp(targetId) }
+        switch decision {
         case .silent(let reason):
-            if reason == .countingOnly { RetriggerGuard.stamp(targetId) }
             SilentOpen.record(reason, targetId: targetId, surface: Surface.deepLink.rawValue)
         case .notify, .present:
             // 0090 — a `.notify` decision on a seam that has ALREADY brought
@@ -49,7 +50,6 @@ enum DeepLinkRouter {
             // `willPresent` had to defend against. Opening this URL
             // foregrounds us unconditionally (iOS behaviour), so the two
             // branches genuinely are the same branch here.
-            RetriggerGuard.stamp(targetId)
             ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.deepLink.rawValue)
         }
     }

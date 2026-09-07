@@ -42,7 +42,7 @@ struct MirrorStylesView: View {
                     Card {
                         ForEach(Array(targets.enumerated()), id: \.element.id) { index, target in
                             NavigationLink {
-                                stylePicker(for: target)
+                                MirrorStylePicker(target: target)
                             } label: {
                                 AppRow(name: target.displayName,
                                        detail: target.mirrorStyle.label,
@@ -86,9 +86,9 @@ struct MirrorStylesView: View {
     }
 
     private func reload() {
-        var d = FetchDescriptor<Target>(predicate: #Predicate { $0.isTracked })
-        d.sortBy = [SortDescriptor(\Target.sortOrder)]
-        targets = (try? ctx.fetch(d)) ?? []
+        // `TargetStore.tracked()` is this exact descriptor, and it reads the
+        // same container the environment context does.
+        targets = TargetStore.shared.tracked()
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
@@ -103,20 +103,21 @@ struct MirrorStylesView: View {
     /// the sentence saying what it needs and a way to Settings. The list
     /// flags, the screen explains.
     private func needsAttention(_ target: Target) -> Bool {
-        target.mirrorStyle == .notification && !access.allowed
+        target.mirrorStyle.isMuted(notificationsAllowed: access.allowed)
     }
 
-    @ViewBuilder
-    private func stylePicker(for target: Target) -> some View {
+}
+
+/// The pushed picker for one mirror, in one place: the styles list and the
+/// row below build the same destination, and it carries the write.
+struct MirrorStylePicker: View {
+    let target: Target
+    @Environment(\.modelContext) private var ctx
+
+    var body: some View {
         StylePickerView(app: target.displayName, current: target.mirrorStyle) { style in
             MirrorStyleWriter.apply(style, to: target, in: ctx)
         }
-        // Identity per mirror (review, 2026-09-07): the picker seeds its
-        // `@State` from `current` in `init`, and `@State` never re-reads an
-        // init parameter. Without this, a destination SwiftUI chose to reuse
-        // between two rows would open on the previous mirror's style and Done
-        // would write it onto this one.
-        .id(target.id)
         .navigationTitle("Mirror Style")
         .inlineNavigationTitle()
     }
@@ -150,12 +151,7 @@ struct MirrorStyleRow: View {
 
     var body: some View {
         NavigationLink {
-            StylePickerView(app: target.displayName, current: target.mirrorStyle) { style in
-                MirrorStyleWriter.apply(style, to: target, in: ctx)
-            }
-            .id(target.id)          // see `MirrorStylesView.stylePicker`
-            .navigationTitle("Mirror Style")
-            .inlineNavigationTitle()
+            MirrorStylePicker(target: target)
         } label: {
             HStack(spacing: Tokens.Space.m) {
                 Text("Mirror style")

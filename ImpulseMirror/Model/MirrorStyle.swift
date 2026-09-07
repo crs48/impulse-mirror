@@ -70,6 +70,27 @@ enum MirrorStyle: String, CaseIterable {
         }
     }
 
+    /// What this mirror actually does on this device.
+    ///
+    /// Minimal without notification permission behaves as Silent, and that
+    /// sentence was written in five places before this existed: the gate, the
+    /// permission note, the styles list's mark, the mirror screen's line, and
+    /// the picker's arrival check. One definition, so a screen cannot disagree
+    /// with the gate about what a mirror is doing.
+    ///
+    /// The stored style is never rewritten to match — granting permission
+    /// later restores the question with no user action — so this is a reading,
+    /// not a state.
+    func effective(notificationsAllowed: Bool) -> MirrorStyle {
+        guard self == .notification, !notificationsAllowed else { return self }
+        return .count
+    }
+
+    /// Set to something this device is not currently doing.
+    func isMuted(notificationsAllowed: Bool) -> Bool {
+        effective(notificationsAllowed: notificationsAllowed) != self
+    }
+
     /// The permission sentence, when there is one to say.
     ///
     /// It belongs to Minimal (Ananta) rather than to a standing line of its
@@ -83,7 +104,7 @@ enum MirrorStyle: String, CaseIterable {
     /// running together made the one sentence that is about to cost the user
     /// a system prompt the easiest one to skim past.
     func permissionNote(notificationsAllowed: Bool) -> String? {
-        guard self == .notification, !notificationsAllowed else { return nil }
+        guard isMuted(notificationsAllowed: notificationsAllowed) else { return nil }
         return "You'll need to allow push notifications."
     }
 }

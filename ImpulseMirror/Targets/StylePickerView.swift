@@ -45,11 +45,10 @@ struct StylePickerView: View {
     var onCommit: (MirrorStyle) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var picked: MirrorStyle
-    /// Set when the ask came back no, or when the device was already denied.
-    /// Cleared by picking anything else, because the sentence is about
-    /// Minimal and stops being true the moment Minimal is not the pick.
-    @State private var refused = false
+    /// Nil until the user picks something, read as `current` — which is what
+    /// lets this view be reused for another mirror without opening on the
+    /// previous one's style, and why no call site needs an `.id`.
+    @State private var picked: MirrorStyle?
     @State private var asking = false
     /// Watched, not cached (device, 2026-09-07): returning from iOS Settings
     /// with notifications newly on is a scene activation, not an appearance,
@@ -60,16 +59,18 @@ struct StylePickerView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(app: String, current: MirrorStyle, commitTitle: String = "Done",
-         showsHeader: Bool = false, dismissesOnCommit: Bool = true,
-         onCommit: @escaping (MirrorStyle) -> Void) {
-        self.app = app
-        self.current = current
-        self.commitTitle = commitTitle
-        self.showsHeader = showsHeader
-        self.dismissesOnCommit = dismissesOnCommit
-        self.onCommit = onCommit
-        _picked = State(initialValue: current)
+    /// What is selected right now.
+    private var style: MirrorStyle { picked ?? current }
+
+    /// Whether this phone has already refused, which is a different state from
+    /// "has not been asked": the system will not raise the prompt a second
+    /// time, so the note has to carry the way into Settings instead.
+    ///
+    /// Derived rather than latched. As `@State` it had three writers, an
+    /// `onChange` and a branch in `.task` keeping it in step with values the
+    /// view already watches.
+    private var refused: Bool {
+        style == .notification && !access.allowed && NotificationAccess.hasAsked
     }
 
     var body: some View {
@@ -89,8 +90,8 @@ struct StylePickerView: View {
                 // NOT fade — `Chip`'s own rule is a flat fill with a hard
                 // edge and no fade between its two states — so the motion is
                 // all in the two things that are actually being replaced.
-                MirrorStyleArt(style: picked)
-                    .id(picked)
+                MirrorStyleArt(style: style)
+                    .id(style)
                     .transition(.opacity)
                     .frame(maxWidth: .infinity)
                     .padding(.top, showsHeader ? OnboardingScreenHeader.toContent : Tokens.Space.l)
@@ -99,7 +100,7 @@ struct StylePickerView: View {
                     .padding(.top, Tokens.Space.l)
 
                 VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                    Text(picked.blurb(app: app))
+                    Text(style.blurb(app: app))
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -110,19 +111,19 @@ struct StylePickerView: View {
                     // Suppressed while the refused note is up: that one says
                     // the same thing and carries the way to fix it.
                     if !refused,
-                       let note = picked.permissionNote(notificationsAllowed: access.allowed) {
+                       let note = style.permissionNote(notificationsAllowed: access.allowed) {
                         Text(note)
                             .font(.amBody)
                             .foregroundStyle(Tokens.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .id(picked)
+                .id(style)
                 .transition(.opacity)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, Tokens.Space.l)
 
-                if refused && picked == .notification {
+                if refused {
                     refusedNote.padding(.top, Tokens.Space.m)
                 }
             }
@@ -138,24 +139,11 @@ struct StylePickerView: View {
                     .disabled(asking)
             }
         }
-        .task {
-            await access.refresh()
-            // Arriving on a mirror that is set to Minimal on a phone which has
-            // already refused (0090, Ananta): show the actionable note at
-            // once. The prompt cannot be raised again on a denied device, so
-            // the ordinary "you'll need to allow" sentence would be an
-            // instruction with no way to follow it, and the button that fixes
-            // it would sit one dead-feeling tap away.
-            if picked == .notification && !access.allowed && NotificationAccess.hasAsked {
-                refused = true
-            }
-        }
-        // The state this screen is about can change while the user is away in
-        // iOS Settings, which is the whole point of the Open Settings button
-        // above. When it does, the note that sent them there goes.
-        .onChange(of: access.allowed) { _, allowed in
-            if allowed { withAnimation(reduceMotion ? nil : Motion.response) { refused = false } }
-        }
+        // Arriving on a mirror already set to Minimal on a phone that has
+        // refused shows the actionable note at once, and turning notifications
+        // on while away in iOS Settings clears it — both fall out of `refused`
+        // being derived from `access`, which is watched rather than cached.
+        .task { await access.refresh() }
     }
 
     private var chips: some View {
@@ -172,14 +160,13 @@ struct StylePickerView: View {
         // ordinary text size, and wrapping is the honest failure at the
         // largest ones.
         HStack(spacing: Tokens.Space.s) {
-            ForEach(MirrorStyle.allCases, id: \.self) { style in
-                Chip(style.label, isSelected: picked == style) {
-                    guard picked != style else { return }
+            ForEach(MirrorStyle.allCases, id: \.self) { candidate in
+                Chip(candidate.label, isSelected: self.style == candidate) {
+                    guard self.style != candidate else { return }
                     // Picking is free. It changes the drawing and the
                     // sentence, and nothing else — see the type's note.
                     withAnimation(reduceMotion ? nil : Motion.transition) {
-                        picked = style
-                        refused = false
+                        picked = candidate
                     }
                 }
             }
@@ -218,7 +205,9 @@ struct StylePickerView: View {
                     )
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            // `.pressable`, like every other bordered capsule in the app: the
+            // plain style silently dropped the design system's press feedback.
+            .buttonStyle(.pressable)
         }
         .padding(Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,11 +219,7 @@ struct StylePickerView: View {
 
     /// The commit. Everything but Minimal is free; Minimal asks first.
     private func commit() {
-        guard picked == .notification else {
-            finish()
-            return
-        }
-        guard !access.allowed else {
+        guard style == .notification, !access.allowed else {
             finish()
             return
         }
@@ -242,22 +227,20 @@ struct StylePickerView: View {
         asking = true
         Task {
             let granted = await NotificationAccess.requestAlertDelivery()
-            asking = false
-            access.note(granted)
-            if granted {
-                finish()
-            } else {
-                // The dead-end case, handled rather than discovered: on a
-                // device that has already denied, `requestAlertDelivery`
-                // returns false without showing anything at all. Without this
-                // note the button would look broken.
-                withAnimation(reduceMotion ? nil : Motion.response) { refused = true }
+            // The dead-end case is handled by `refused` reading the same
+            // values this publishes: on a device that has already denied,
+            // `requestAlertDelivery` returns false without showing anything,
+            // and the note appears because `hasAsked` is now latched.
+            withAnimation(reduceMotion ? nil : Motion.response) {
+                asking = false
+                access.note(granted)
             }
+            if granted { finish() }
         }
         #else
         // The Mac collapses Minimal onto the panel (0090), so there is no
         // permission to ask for and nothing to refuse.
-        onCommit(picked)
+        onCommit(style)
         #endif
     }
 
@@ -265,7 +248,7 @@ struct StylePickerView: View {
     /// leaving looks like it did nothing, and a Done that leaves without
     /// writing is worse.
     private func finish() {
-        onCommit(picked)
+        onCommit(style)
         if dismissesOnCommit { dismiss() }
     }
 

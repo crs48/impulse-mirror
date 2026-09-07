@@ -73,8 +73,7 @@ struct OnboardingHost: View {
                                 // A step, not a presentation: `advance` is
                                 // what moves the user on from here.
                                 dismissesOnCommit: false) { style in
-                    target.mirrorStyle = style
-                    ctx.saveRecordingFailure()
+                    MirrorStyleWriter.apply(style, to: target, in: ctx)
                     advance(to: .setup)
                 }
                 .transition(Self.step)

@@ -109,11 +109,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             return (row?.isTracked ?? false, row?.mirrorStyle ?? .default, row?.displayName ?? "")
         }
         guard resolved.tracked else { return .result() }
-        #if os(iOS)
-        // Lazy expiry (0090): any fire, on any mirror, sweeps questions that
-        // went unanswered past their TTL.
-        OpenReflectNotice.expireStaleQuestions()
-        #endif
+
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
@@ -121,16 +117,19 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // the user remains in the app they opened (the 0013 loop-breaker). A paused
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
-        switch InterceptionGate.decide(targetId: target.id,
-                                       style: resolved.style,
-                                       notificationsAllowed: NotificationAccess.allowed) {
+        let decision = InterceptionGate.decide(targetId: target.id,
+                                               style: resolved.style,
+                                               notificationsAllowed: NotificationAccess.allowed)
+        // The decision knows whether this fire arms the window (0090); no seam
+        // re-derives it. `.present` is the one exception and stamps inside its
+        // own branch instead, because it must not arm until its escalation has
+        // actually succeeded — see there.
+        if decision.armsCooldown, decision != .present {
+            RetriggerGuard.stamp(target.id)
+        }
+        switch decision {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
-            // 0090 — a counting-only fire arms the window, so one burst is one
-            // reach exactly as it would be under an intercept and a mirror's
-            // numbers survive a style change. The paused branch still does not
-            // (0054): that exception is about pause, not about silence.
-            if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
             await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
             return .result()
         case .notify:
@@ -143,8 +142,13 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             let reachId = await MainActor.run {
                 SilentOpen.recordAsked(targetId: target.id, surface: Surface.appIntent.rawValue)
             }
-            RetriggerGuard.stamp(target.id)
             #if os(iOS)
+            // The sweep lives on this branch, not above the gate (efficiency
+            // pass): a question can only exist for a mirror that posts one, so
+            // running it on every fire made every Standard and Silent open pay
+            // an XPC round trip to walk an empty list. The close side already
+            // makes this argument for itself in the app root.
+            OpenReflectNotice.expireStaleQuestions()
             // The cooldown is stamped either way: the app was opened, and one
             // burst is one reach whether or not the question reached them.
             // What the outcome decides is whether the row keeps claiming a

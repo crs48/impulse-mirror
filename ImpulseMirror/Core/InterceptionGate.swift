@@ -82,6 +82,25 @@ enum InterceptionGate {
         /// depends on an answer) and never escalates.
         case notify
         case silent(Reason)     // no UI (see SilentOpen for what, if anything, is recorded)
+
+        /// Whether this fire arms the cooldown window.
+        ///
+        /// The rule this file's header states, made answerable rather than
+        /// restated by every seam: a live decision stamps, so one burst is one
+        /// reach whatever the style. Pause is the single exception (0054), and
+        /// the cooldown echo obviously arms nothing new.
+        ///
+        /// Three seams re-encoded this as `if reason == .countingOnly` before
+        /// it lived here, which is precisely the drift this gate was extracted
+        /// (0035) to prevent — a fourth seam, or a fourth reason, would have
+        /// got it wrong in silence.
+        var armsCooldown: Bool {
+            switch self {
+            case .present, .notify:      return true
+            case .silent(.countingOnly): return true
+            case .silent(.cooldown), .silent(.paused): return false
+            }
+        }
     }
 
     /// For a seam that knows which app fired (per-app intent, deep link, macOS).
@@ -112,13 +131,14 @@ enum InterceptionGate {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
-        switch style {
-        case .screen: return .present
-        case .count:  return .silent(.countingOnly)
-        case .notification:
-            // No silent rewrite of the stored style: the mirror stays Minimal
-            // and simply behaves like Silent until permission comes back.
-            return notificationsAllowed ? .notify : .silent(.countingOnly)
+        // `effective` is where "Minimal without permission behaves as Silent"
+        // is defined, once, for the gate and the four screens that used to
+        // restate it. The stored style is never rewritten: the mirror stays
+        // Minimal and simply behaves like Silent until permission comes back.
+        switch style.effective(notificationsAllowed: notificationsAllowed) {
+        case .screen:       return .present
+        case .count:        return .silent(.countingOnly)
+        case .notification: return .notify
         }
     }
 }

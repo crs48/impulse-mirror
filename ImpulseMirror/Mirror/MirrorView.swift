@@ -171,7 +171,8 @@ struct MirrorView: View {
     /// rewritten — granting permission again restores the question — so this
     /// is the only place that difference is visible.
     private var styleNote: String? {
-        guard target.mirrorStyle == .notification, !notificationAccess.allowed else { return nil }
+        guard target.mirrorStyle.isMuted(notificationsAllowed: notificationAccess.allowed)
+        else { return nil }
         return "Notifications are off, so this one is just counting."
     }
 

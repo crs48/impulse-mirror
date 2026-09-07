@@ -92,14 +92,21 @@ struct MirrorStyleArt: View {
             .padding(.bottom, 6)
     }
 
+    /// The content width, which is a constant: this drawing is sized in
+    /// points on purpose, so a `GeometryReader` to read it back was three
+    /// extra layout passes to recover a number already written above.
+    private static let contentWidth: CGFloat = width - 20
+
     /// A line of the question.
     private func line(_ fraction: CGFloat) -> some View {
-        GeometryReader { geo in
-            Capsule()
-                .fill(Tokens.textPrimary)
-                .frame(width: geo.size.width * fraction, height: 6)
-        }
-        .frame(height: 6)
+        Capsule()
+            .fill(Tokens.textPrimary)
+            .frame(width: Self.contentWidth * fraction, height: 6)
+            // Leading, explicitly: the `GeometryReader` this replaced put its
+            // child at `.topLeading`, and the enclosing `VStack` centres. The
+            // goldens caught the three question lines centring themselves like
+            // a poem the moment the reader went.
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The reflection screen's hero, reduced to its silhouette: at this size

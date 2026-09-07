@@ -49,7 +49,7 @@ enum MirrorCreation {
         let target: Target
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
-            if let style, found.mirrorStyle != style { found.mirrorStyle = style }
+            if let style { MirrorStyleWriter.apply(style, to: found, in: ctx) }
             target = found
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
@@ -82,7 +82,7 @@ enum MirrorCreation {
         if !target.isTracked { target.isTracked = true }
         // Nil means "keep whatever it was" — re-tracking from the catalog
         // does not ask the style question, so it must not answer it either.
-        if let style, target.mirrorStyle != style { target.mirrorStyle = style }
+        if let style { MirrorStyleWriter.apply(style, to: target, in: ctx) }
         // 0077 — see `track`. A re-tracked app opens a fresh window rather than
         // extending its last one, so the removal gap survives in the record.
         target.beginObserving(in: ctx)
