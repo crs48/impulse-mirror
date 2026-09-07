@@ -24,6 +24,9 @@ struct MirrorView: View {
     // menu is quick but hidden; a mirror that has stopped asking has to say so
     // on the screen you land on, and offer the way back.
     @State private var pause = PauseState.shared
+    /// Watched for the same reason the picker watches it (0090): this line
+    /// must go the moment notifications come back.
+    @State private var notificationAccess = NotificationState.shared
     @State private var showPauseSheet = false
     @State private var reflectionRouter = ReflectionRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
@@ -106,10 +109,17 @@ struct MirrorView: View {
         }
     }
 
-    /// How many of the charted days nobody was watching (0077). The sibling of
-    /// `pausedNote`, and deliberately in its voice: both exist because a bar
-    /// chart cannot say why it is empty, and both are the mirror declining to
-    /// let a silence pass for a finding.
+    /// How many of the charted days nobody was watching (0077). The mirror
+    /// declining to let a silence pass for a finding: a bar chart cannot say
+    /// why it is empty.
+    ///
+    /// It had a sibling until 0090 — "N of these slid by while reflections
+    /// were paused" — cut on the owner's call ("that doesn't really matter to
+    /// the user"), and cut in good time: a Silent mirror would have produced
+    /// that line by the dozen, meaning something else entirely. Its removal
+    /// left `Reach.intercepted` with no readers at all; the field stays,
+    /// written honestly, because dropping it would turn a lightweight
+    /// migration into a custom one for no user-visible gain.
     /// Counts ONLY days inside a removal gap. Days before tracking began are
     /// blank too, and they are not this sentence's business: a mirror added
     /// last Tuesday has not been removed from anything, and saying so to every
@@ -154,18 +164,16 @@ struct MirrorView: View {
         count == 1 ? "once" : "\(count) times"
     }
 
-    /// The first reader of `Reach.intercepted` (0064), which 0054 kept dormant for
-    /// exactly this. Pause silences the asking, not the counting — so without this
-    /// line a paused stretch is indistinguishable here from a reflected one, and
-    /// the bars quietly overstate how much of this history was ever asked about.
-    /// Scoped to the 14 days the bars above cover, so the caption and the chart
-    /// describe the same window.
-    private var pausedNote: String? {
-        guard let start = priorWeekStart else { return nil }
-        let n = reaches.filter { !$0.intercepted && $0.at >= start }.count
-        guard n > 0 else { return nil }
-        let count = n == 1 ? "One" : "\(n)"
-        return "\(count) of these slid by while reflections were paused."
+    /// The one thing the style row cannot say for itself (0090): a mirror set
+    /// to Minimal on a device that has since turned notifications off is
+    /// behaving as Silent, and saying nothing here would leave the user
+    /// looking at a setting the phone is quietly ignoring. Nothing is
+    /// rewritten — granting permission again restores the question — so this
+    /// is the only place that difference is visible.
+    private var styleNote: String? {
+        guard target.mirrorStyle.isMuted(notificationsAllowed: notificationAccess.allowed)
+        else { return nil }
+        return "Notifications are off, so this one is just counting."
     }
 
     // MARK: when (the trigger window)
@@ -515,12 +523,6 @@ struct MirrorView: View {
                                 .font(.amCaption)
                                 .foregroundStyle(Tokens.textSecondary)
 
-                            if let pausedNote {
-                                Text(pausedNote)
-                                    .font(.amCaption)
-                                    .foregroundStyle(Tokens.textSecondary)
-                            }
-
                             if let unobservedNote {
                                 Text(unobservedNote)
                                     .font(.amCaption)
@@ -625,22 +627,43 @@ struct MirrorView: View {
                     .padding(.top, 12)
                 }
 
-                // Unconditional (0067, Ananta): an empty mirror is exactly where
-                // writing matters most, so this is the one thing that never
-                // depends on there already being words. The design system's ink
-                // capsule rather than a system-tinted button, carrying the
-                // compose glyph the toolbar gave up — two icons up there read as
-                // a single control.
+                // 0090 — how this mirror asks. The settings row ENDS the
+                // report and the two acts follow it, which is the order the
+                // screen reads in (Ananta, 2026-09-07). The other way round,
+                // "Write a Reflection" landed directly under "When you reach
+                // for Reddit" on a mirror with no words yet, and a capsule
+                // under a section label reads as that section's button.
+                SectionLabel("This mirror", tone: .strong)
+                    .padding(.top, Tokens.Space.xl)
+                Card { MirrorStyleRow(target: target) }
+                    .padding(.top, 12)
+                if let note = styleNote {
+                    Text(note)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Tokens.Space.xs)
+                        .padding(.top, Tokens.Space.s)
+                }
+
+                // The two acts, together and last. Unconditional (0067,
+                // Ananta): an empty mirror is exactly where writing matters
+                // most, so this is the one thing that never depends on there
+                // already being words. The design system's ink capsule rather
+                // than a system-tinted button, carrying the compose glyph the
+                // toolbar gave up — two icons up there read as a single
+                // control.
                 //
-                // Same session the toolbar button opened: Surface.manual, which
-                // is journaling and never counted as a reach (the manual rule
-                // in MirrorStats.reaches, 0054).
+                // Same session the toolbar button opened: Surface.manual,
+                // which is journaling and never counted as a reach (the
+                // manual rule in MirrorStats.reaches, 0054).
                 PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {
                     ReflectionRouter.shared.begin(targetId: target.id,
                                                   surface: Surface.manual.rawValue)
                 }
-                .padding(.top, recentWords.isEmpty && recentCloseWords.isEmpty
-                         ? Tokens.Space.xl : Tokens.Space.m)
+                // A fixed gap now, not one that depended on whether words were
+                // above: what is above is always the style card.
+                .padding(.top, Tokens.Space.xl)
 
                 // 0076 — the way out, at the end of the report rather than in
                 // the toolbar: removing a mirror should cost a scroll past
@@ -649,7 +672,7 @@ struct MirrorView: View {
                 // primary, so the capsule lands on identical pixels) is about
                 // action screens; this is a report with one capsule in it.
                 DestructiveAction("Remove Mirror") { confirmingRemoval = true }
-                    .padding(.top, Tokens.Space.xl)
+                    .padding(.top, Tokens.Space.m)
                     .accessibilityHint("Stops asking before \(target.displayName) opens")
             }
             .padding(.horizontal, Tokens.gutter)
@@ -681,7 +704,7 @@ struct MirrorView: View {
                     Button { showPauseSheet = true } label: {
                         Image(systemName: "zzz")
                     }
-                    .accessibilityLabel("Pause \(target.displayName)")
+                    .accessibilityLabel("Pause \(target.displayName) reflections")
                 }
             }
         }

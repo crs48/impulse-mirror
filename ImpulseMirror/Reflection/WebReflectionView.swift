@@ -40,7 +40,7 @@ struct WebReflectionView: View {
                     .font(.system(.title, design: .rounded).weight(.bold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("say it however it comes out", text: $draft, axis: .vertical)
+                TextField(QuickReflectionCopy.placeholder, text: $draft, axis: .vertical)
                     .font(.system(.title3, design: .rounded))
                     .multilineTextAlignment(.center)
                     .lineLimit(1...6)

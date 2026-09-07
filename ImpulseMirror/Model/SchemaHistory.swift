@@ -396,9 +396,12 @@ enum SchemaV3: VersionedSchema {
     }
 }
 
-// MARK: - V4 — observation windows (current, 0077)
+// MARK: - V4 — observation windows (frozen by 0090)
 
-/// The live models. `AppDatabase` builds its container from this version.
+/// The 0077 shape: the first version with `TrackingPeriod`, and the last
+/// without `Target.style`. Frozen by 0090 exactly as V3 was frozen by 0077 —
+/// these are never instantiated by app code, they exist so SwiftData can read
+/// a V4 store and migrate it forward.
 ///
 /// One addition: `TrackingPeriod`, and the `Target.periods` relationship that
 /// owns it. Nothing else moves — no attribute is renamed, retyped or dropped.
@@ -421,6 +424,135 @@ enum SchemaV3: VersionedSchema {
 /// rather than `.deny`.
 enum SchemaV4: VersionedSchema {
     static let versionIdentifier = Schema.Version(4, 0, 0)
+    // Unqualified on purpose: inside this enum these resolve to the NESTED
+    // frozen copies below, not the live models. Module-qualifying would break
+    // the Mac target, which compiles these sources under its own module name.
+    static var models: [any PersistentModel.Type] {
+        [Target.self, Reach.self, WebTarget.self, TrackingPeriod.self]
+    }
+
+    @Model
+    final class Target {
+        var id: UUID = UUID()
+        var displayName: String = ""
+        var urlScheme: String = ""
+        var sfSymbol: String = "app.dashed"
+        var isPro: Bool = false
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var bundleIdentifier: String?
+        @Relationship(deleteRule: .cascade, inverse: \Reach.target)
+        var reaches: [Reach] = []
+        @Relationship(deleteRule: .cascade, inverse: \TrackingPeriod.target)
+        var periods: [TrackingPeriod] = []
+
+        init(displayName: String, urlScheme: String, sfSymbol: String = "app.dashed",
+             isPro: Bool = false, isTracked: Bool = true, sortOrder: Int = 0,
+             bundleIdentifier: String? = nil) {
+            self.id = UUID()
+            self.displayName = displayName
+            self.urlScheme = urlScheme
+            self.sfSymbol = sfSymbol
+            self.isPro = isPro
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+            self.trackedSince = Date()
+            self.bundleIdentifier = bundleIdentifier
+        }
+    }
+
+    @Model
+    final class Reach {
+        var id: UUID = UUID()
+        var target: Target?
+        var webTarget: WebTarget?
+        var at: Date = Date()
+        var surface: String = "appIntent"
+        var intercepted: Bool = true
+        @Attribute(.allowsCloudEncryption) var reflection: String?
+        var inputMethod: String?
+
+        init(target: Target? = nil, webTarget: WebTarget? = nil, at: Date = Date(),
+             surface: String = "appIntent", intercepted: Bool = true,
+             reflection: String? = nil, inputMethod: String? = nil) {
+            self.id = UUID()
+            self.target = target
+            self.webTarget = webTarget
+            self.at = at
+            self.surface = surface
+            self.intercepted = intercepted
+            self.reflection = reflection
+            self.inputMethod = inputMethod
+        }
+    }
+
+    @Model
+    final class WebTarget {
+        var id: UUID = UUID()
+        var host: String = ""
+        var displayName: String = ""
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var matchScope: String = "domain"
+        var path: String = ""
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Relationship(deleteRule: .cascade, inverse: \Reach.webTarget)
+        var reaches: [Reach] = []
+
+        init(host: String, displayName: String, matchScope: String = "domain",
+             path: String = "", isTracked: Bool = true, sortOrder: Int = 0) {
+            self.id = UUID()
+            self.host = host
+            self.displayName = displayName
+            self.trackedSince = Date()
+            self.matchScope = matchScope
+            self.path = path
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+        }
+    }
+
+    @Model
+    final class TrackingPeriod {
+        var id: UUID = UUID()
+        var start: Date = Date()
+        var end: Date?
+        var target: Target?
+
+        init(start: Date = Date(), end: Date? = nil, target: Target? = nil) {
+            self.id = UUID()
+            self.start = start
+            self.end = end
+            self.target = target
+        }
+    }
+}
+
+// MARK: - V5 — mirror styles (current, 0090)
+
+/// The live models. `AppDatabase` builds its container from this version.
+///
+/// One addition: `Target.style`, the raw value of a `MirrorStyle`. Optional,
+/// with **nil reading as `.screen`** in `Target.mirrorStyle`, so no row needs
+/// backfilling and every mirror written before this feature keeps the shipped
+/// behaviour. Nothing else moves — no attribute is renamed, retyped or
+/// dropped, and no entity is added — which is what makes the stage
+/// lightweight (the V1→V2 precedent, not V3→V4's).
+///
+/// **The version number is provisional, again** (Ananta, 2026-09-07): the
+/// catalog-key re-key branch also carries a `SchemaV5`, and the ruling was to
+/// take the next free number here and reconcile at merge time. **Whichever of
+/// the two lands second renumbers.** Nothing in Swift or the tests catches
+/// two `VersionedSchema`s claiming one version — it surfaces when a real
+/// store tries to migrate, which is the worst place to find out. This is the
+/// second time the same hazard has been walked into; the V4 comment recorded
+/// it the first time.
+///
+/// Sync rules (0065) hold: the new attribute is optional, carries no
+/// uniqueness constraint, and needs no inverse.
+enum SchemaV5: VersionedSchema {
+    static let versionIdentifier = Schema.Version(5, 0, 0)
     // Unqualified on purpose: these resolve to the top-level live models, and
     // module-qualifying would break the Mac target, which compiles these
     // sources under its own module name.
@@ -433,7 +565,7 @@ enum SchemaV4: VersionedSchema {
 
 enum MirrorMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
     }
     static var stages: [MigrationStage] {
         [
@@ -454,6 +586,11 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // impossible, since a reach is itself proof that we were watching.
             .custom(fromVersion: SchemaV3.self, toVersion: SchemaV4.self,
                     willMigrate: nil, didMigrate: backfillObservationWindows),
+            // 0090 — one new optional attribute (`Target.style`) and nothing
+            // else. There is deliberately no backfill: nil IS the value for
+            // every existing mirror, and `Target.mirrorStyle` reads it as
+            // `.screen`, which is the behaviour those mirrors already had.
+            .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
         ]
     }
 
@@ -492,12 +629,20 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     @Sendable
     private static func backfillObservationWindows(_ ctx: ModelContext) {
         do {
-            let targets = try ctx.fetch(FetchDescriptor<Target>())
+            // The V4 types, explicitly (0090). This stage runs with the store
+            // AT V4, so the context hands back `SchemaV4.Target` rows —
+            // fetching the live `Target` here traps with "failed to cast
+            // model", which is what freezing V4 turned this line into. It
+            // read as the live model only for as long as V4 *was* the live
+            // model. Every future stage's didMigrate has the same rule:
+            // name the version you are migrating INTO, never the live types.
+            let targets = try ctx.fetch(FetchDescriptor<SchemaV4.Target>())
             for target in targets {
                 if target.isTracked {
-                    ctx.insert(TrackingPeriod(start: target.trackedSince, target: target))
+                    ctx.insert(SchemaV4.TrackingPeriod(start: target.trackedSince, target: target))
                 } else if let last = target.reaches.map(\.at).max() {
-                    ctx.insert(TrackingPeriod(start: target.trackedSince, end: last, target: target))
+                    ctx.insert(SchemaV4.TrackingPeriod(start: target.trackedSince,
+                                                       end: last, target: target))
                 }
             }
             try ctx.save()

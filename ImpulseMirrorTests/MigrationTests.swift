@@ -87,7 +87,7 @@ final class MigrationTests: XCTestCase {
     /// Open `url` under the live schema, through the plan — the thing every
     /// migration test is ultimately asserting works.
     private func openLive(at url: URL) throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let container = try ModelContainer(
             for: schema,
             migrationPlan: MirrorMigrationPlan.self,
@@ -391,8 +391,84 @@ final class MigrationTests: XCTestCase {
         }
     }
 
+    // MARK: - V4 → V5 (0090, mirror styles)
+
+    /// The stage that adds `Target.style`. Two things to prove and they pull
+    /// in opposite directions: nothing is lost, and nothing is invented.
+    ///
+    /// There is deliberately no backfill — nil IS the value for every mirror
+    /// that existed before styles did — so the assertion that matters is that
+    /// a V4 row comes through reading as Standard, which is the behaviour it
+    /// already had. A migration that helpfully wrote "screen" into every row
+    /// would pass a weaker version of this test and quietly make the store's
+    /// meaning depend on when a mirror was created.
+    func testV4StoreGainsStylesWithoutTouchingExistingMirrors() throws {
+        let url = try makeStoreURL()
+        let trackedSince = Date(timeIntervalSince1970: 1_720_000_000)
+        var redditId: UUID!
+
+        try autoreleasepool {
+            let v4Schema = Schema(versionedSchema: SchemaV4.self)
+            let v4 = try ModelContainer(
+                for: v4Schema,
+                configurations: [ModelConfiguration(schema: v4Schema, url: url)])
+            let ctx = ModelContext(v4)
+
+            let reddit = SchemaV4.Target(displayName: "Reddit", urlScheme: "reddit://")
+            reddit.trackedSince = trackedSince
+            redditId = reddit.id
+            ctx.insert(reddit)
+
+            // Insert before wiring, every time — the seeding rule this file
+            // documents for the earlier stages.
+            let reach = SchemaV4.Reach(at: Date(timeIntervalSince1970: 1_721_000_000),
+                                       surface: "appIntent", intercepted: true,
+                                       reflection: "bored, waiting for the kettle")
+            ctx.insert(reach)
+            reach.target = reddit
+
+            let period = SchemaV4.TrackingPeriod(start: trackedSince, end: nil)
+            ctx.insert(period)
+            period.target = reddit
+
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+        let targets = try ctx.fetch(FetchDescriptor<Target>())
+        XCTAssertEqual(targets.count, 1)
+        let reddit = try XCTUnwrap(targets.first)
+
+        XCTAssertEqual(reddit.id, redditId, "the UUID Shortcuts pins survives (0065)")
+        XCTAssertNil(reddit.style,
+                     "nothing is backfilled: nil is the honest value for a mirror written before styles")
+        XCTAssertEqual(reddit.mirrorStyle, .screen,
+                       "and nil reads as the behaviour that mirror already had")
+        XCTAssertEqual(reddit.trackedSince, trackedSince)
+        XCTAssertEqual(reddit.reaches.count, 1, "reaches survive the stage")
+        XCTAssertEqual(reddit.reaches.first?.reflection, "bored, waiting for the kettle",
+                       "and so do the user's words")
+        XCTAssertEqual(reddit.periods.count, 1, "0077's windows are untouched by 0090")
+    }
+
+    /// A style written after the migration round-trips through the same store.
+    func testAStyleSurvivesReopeningTheStore() throws {
+        let url = try makeStoreURL()
+        try autoreleasepool {
+            let ctx = try openLive(at: url)
+            let reddit = Target(displayName: "Reddit", urlScheme: "reddit://")
+            ctx.insert(reddit)
+            reddit.mirrorStyle = .count
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+        let reddit = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Target>()).first)
+        XCTAssertEqual(reddit.mirrorStyle, .count)
+    }
+
     func testLiveSchemaMeetsCloudKitRequirements() throws {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
 
         for entity in schema.entities {
             XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
@@ -430,11 +506,11 @@ final class MigrationTests: XCTestCase {
     /// and encryption cannot be added to a field after its schema reaches
     /// CloudKit production. Pinned here so it cannot be quietly dropped.
     func testReflectionTextIsMarkedForCloudEncryption() throws {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
         let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),
-                      "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V4")
+                      "Reach.reflection must stay cloud-encrypted — see SchemaV3, still true at V5")
     }
 
     // MARK: - Unknown-era quarantine (0087 device find)
