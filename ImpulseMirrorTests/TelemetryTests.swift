@@ -543,7 +543,7 @@ final class TelemetryTests: XCTestCase {
 
     @MainActor
     private func inMemoryContext() throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])

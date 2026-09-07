@@ -53,6 +53,42 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(InputMethod.mixed.rawValue, "mixed")
     }
 
+    /// Stored on every `Target` that has ever been given a style, and read
+    /// back through `Target.mirrorStyle`. Rename a case and every mirror set
+    /// to it silently reverts to Standard — the intercept comes back for a
+    /// user who had turned it off, which is the loudest possible regression
+    /// this feature can produce.
+    ///
+    /// Deliberately behavioural rather than the names on the chips: the
+    /// display copy took three passes to settle ("Full reflection", "Quiet
+    /// question", "Notification only", Standard / Minimal / Silent) and the
+    /// store must not follow copy around.
+    func testMirrorStyleRawValuesAreExactlyThese() {
+        XCTAssertEqual(MirrorStyle.screen.rawValue, "screen")
+        XCTAssertEqual(MirrorStyle.notification.rawValue, "notification")
+        XCTAssertEqual(MirrorStyle.count.rawValue, "count")
+        XCTAssertEqual(MirrorStyle.allCases.count, 3, "three styles (0090)")
+        XCTAssertEqual(MirrorStyle.default, .screen,
+                       "a nil style must read as the shipped behaviour")
+    }
+
+    /// The onboarding step is persisted by raw value, and 0090 inserted one
+    /// into the middle of the flow. String-backed precisely so an insertion
+    /// cannot renumber the others.
+    func testOnboardingStepRawValuesAreExactlyThese() {
+        XCTAssertEqual(OnboardingProgress.Step.carousel.rawValue, "carousel")
+        XCTAssertEqual(OnboardingProgress.Step.pickApp.rawValue, "pickApp")
+        XCTAssertEqual(OnboardingProgress.Step.pickStyle.rawValue, "pickStyle")
+        XCTAssertEqual(OnboardingProgress.Step.setup.rawValue, "setup")
+    }
+
+    /// The device-local answer to "will this phone deliver a notification",
+    /// which the gate reads synchronously on every fire.
+    func testNotificationAccessKeysAreExactlyThese() {
+        XCTAssertEqual(NotificationAccess.allowedKey, "notifications.allowed")
+        XCTAssertEqual(NotificationAccess.askedKey, "notifications.alertAsked")
+    }
+
     /// Persisted inside every stored weekly review and re-matched by raw value
     /// on load: a rename silently swaps a saved week's copy for template text.
     func testCardKindRawValuesAreExactlyThese() {

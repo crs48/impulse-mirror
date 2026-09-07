@@ -57,9 +57,33 @@ struct OnboardingHost: View {
                 .transition(Self.step)
         case .pickApp:
             OnboardingPickerView { target in
-                advance(to: .setup) { progress.setupTargetId = target.id }
+                advance(to: .pickStyle) { progress.setupTargetId = target.id }
             }
             .transition(Self.step)
+        case .pickStyle:
+            // 0090 — the style is chosen here and written straight onto the
+            // Mirror the previous step made. If that row went missing between
+            // steps (a store reset, a relaunch after a delete) the recovery is
+            // the picker's, below: there is nothing to set a style on.
+            if let target = setupTarget {
+                StylePickerView(app: target.displayName,
+                                current: target.mirrorStyle,
+                                commitTitle: "Continue",
+                                showsHeader: true,
+                                // A step, not a presentation: `advance` is
+                                // what moves the user on from here.
+                                dismissesOnCommit: false) { style in
+                    MirrorStyleWriter.apply(style, to: target, in: ctx)
+                    advance(to: .setup)
+                }
+                .transition(Self.step)
+            } else {
+                OnboardingPickerView { target in
+                    withAnimation(Motion.transition) {
+                        progress.setupTargetId = target.id
+                    }
+                }
+            }
         case .setup:
             if let target = setupTarget {
                 // No untrack row here: onboarding is where the Mirror is being

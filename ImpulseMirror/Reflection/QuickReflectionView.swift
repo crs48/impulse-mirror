@@ -21,6 +21,11 @@ struct QuickReflectionView: View {
     /// suppressed because there is no live reach to shield after a close.
     /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
     var reflectionMode: ReflectionMode = .beforeOpening
+    /// An existing `Reach` to write onto (0090), rather than one to mint.
+    /// Set on the Minimal style's tap-through: that open's row was written
+    /// when the notification was posted, and a second row here would count
+    /// the same open twice.
+    var adoptedReachId: UUID? = nil
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -327,9 +332,12 @@ struct QuickReflectionView: View {
     // MARK: Question (fixed at top)
 
     private var promptBlock: some View {
+        // 0090 — one source (`QuickReflectionCopy`): the Minimal style's
+        // notification asks this same question, and two copies of a question
+        // is how a product ends up with two questions.
         Text(reflectionMode == .afterClosing
-             ? "You just left \(target.displayName). What did you notice?"
-             : "What impulse brought you to \(target.displayName) just now?")
+             ? QuickReflectionCopy.closePrompt(app: target.displayName)
+             : QuickReflectionCopy.prompt(app: target.displayName))
             .font(.amHeadline)
             .tracking(-0.4)
             .lineSpacing(3)
@@ -471,7 +479,7 @@ struct QuickReflectionView: View {
             .padding(.bottom, 12)
             .overlay(alignment: .topLeading) {
                 if draft.isEmpty {
-                    Text("say it however it comes out")
+                    Text(QuickReflectionCopy.placeholder)
                         .font(.amBody)
                         .foregroundStyle(Tokens.textTertiary)
                         .padding(.leading, Tokens.gutter)
@@ -885,12 +893,42 @@ struct QuickReflectionView: View {
     /// Log the interception the moment the screen shows — a reach counts even if the
     /// user taps nothing (locks the phone, swipes home). The reach is the whole
     /// record; what happens after is deliberately not tracked (0054).
+    ///
+    /// 0090 — unless this screen was handed one. The Minimal style writes its
+    /// reach when it posts the notification, so a tap-through adopts that row
+    /// and writes its words onto it; minting here would count one open twice.
+    /// A row that has since vanished (the mirror was removed while the
+    /// question sat in Notification Center) falls through to the mint, which
+    /// is the same graceful path a stale notification always had.
     private func logInterception() {
         guard loggedReach == nil else { return }
+        if let adoptedReachId {
+            if let existing = fetchReach(adoptedReachId) {
+                loggedReach = existing
+                return
+            }
+            // Handed a row that is gone: the words the user is about to write
+            // are real, the open they were about is already recorded (or was
+            // deleted from the journal), and minting a counted reach here
+            // would add an open that never happened (review, 2026-09-07). So
+            // the row becomes journaling — `manual` is never counted
+            // (`MirrorStats.reaches`) — and nothing is lost but the link.
+            let orphan = Reach(target: target, at: startedAt,
+                               surface: Surface.manual.rawValue, intercepted: true)
+            ctx.insert(orphan); loggedReach = orphan
+            try? ctx.save()
+            return
+        }
         let r = Reach(target: target, at: startedAt, surface: surface,
                       intercepted: true)
         ctx.insert(r); loggedReach = r
         try? ctx.save()
+    }
+
+    private func fetchReach(_ id: UUID) -> Reach? {
+        var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return (try? ctx.fetch(d))?.first
     }
 
     /// Write the words onto the reach. Idempotent; never touches the reach's
