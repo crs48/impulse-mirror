@@ -43,8 +43,14 @@ enum CatalogPrewarm {
         guard !done else { return }
         done = true
 
+        // The LIVE version (0090). This said `SchemaV4` until styles froze V4
+        // with nested copies of the models; from that moment the container
+        // held `SchemaV4.Target` while the view laid out into it queries the
+        // live `Target`, so the prewarm either trapped or warmed nothing.
+        // Same trap the window backfill hit in the same change: name the
+        // version you mean, and the live one has a name too.
         guard let container = try? ModelContainer(
-            for: Schema(versionedSchema: SchemaV4.self),
+            for: Schema(versionedSchema: SchemaV6.self),
             configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
         ) else { return }
 

@@ -21,7 +21,7 @@ final class Target {
     /// from — the Shortcuts-facing identity since 0091 (`TargetAppEntity.id`), so
     /// automations bind to "instagram", not to this row's UUID, and survive resets,
     /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
-    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V4 → V5
+    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V5 → V6
     /// migration stage. Optional, so it stays CloudKit-legal (0065).
     var catalogKey: String?
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
@@ -50,6 +50,20 @@ final class Target {
     /// `createdAt` so pipelines and analysis read it unambiguously; the
     /// original name maps V1 stores' values through the migration.
     @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+    /// How this mirror asks (0090) — the raw value of a `MirrorStyle`, read
+    /// through `mirrorStyle` below. Optional, and **nil reads as `.screen`**,
+    /// so every mirror written before this feature keeps the shipped
+    /// behaviour with nothing to backfill.
+    ///
+    /// On the model rather than in `UserDefaults` beside the pause (0035),
+    /// and the difference is the whole design: pause is temporary, device-
+    /// local, and *should* die with the device, while a style is standing
+    /// policy that must survive a restore and should sync when iCloud does
+    /// (0065). The 0035 objection — no store fetch on the intent's hot path —
+    /// stopped applying when 0076 put a `TargetStore` read there for the
+    /// `isTracked` check: every seam already holds the row before it asks the
+    /// gate anything.
+    var style: String?
     /// macOS identity (0034): the Mac has no `instagram://`-style schemes — targets
     /// are matched by the activated app's bundle id (NSWorkspace). `nil` on iOS and
     /// for iOS-only targets; optional so existing stores migrate untouched.
@@ -67,6 +81,14 @@ final class Target {
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }
 
+    /// The stored string, read as a style (0090). Unknown values degrade to
+    /// the default rather than trapping — the `Reach.surfaceKind` rule: a
+    /// store written by a build with a different vocabulary must still open.
+    var mirrorStyle: MirrorStyle {
+        get { style.flatMap(MirrorStyle.init(rawValue:)) ?? .default }
+        set { style = newValue.rawValue }
+    }
+
     /// UserDefaults housekeeping for a target leaving the tracked set (0054):
     /// its cooldown stamp, automation-verified marker and per-app pause would
     /// otherwise accumulate forever, one orphaned key per target ever tracked.
@@ -80,6 +102,12 @@ final class Target {
         #if DEBUG && os(iOS)
         CloseReflectNotice.clearPending(targetId: id)
         #endif
+        // 0090 — and the open question, for the same reason: a card left in
+        // Notification Center for a removed mirror is still answerable, and
+        // its reply would write words for a mirror the user has removed.
+        #if os(iOS)
+        OpenReflectNotice.clearPending(targetId: id)
+        #endif
     }
 
     init(displayName: String,
@@ -89,7 +117,8 @@ final class Target {
          isPro: Bool = false,
          isTracked: Bool = true,
          sortOrder: Int = 0,
-         bundleIdentifier: String? = nil) {
+         bundleIdentifier: String? = nil,
+         style: MirrorStyle = .default) {
         self.id = UUID()
         self.displayName = displayName
         self.urlScheme = urlScheme
@@ -100,6 +129,7 @@ final class Target {
         self.sortOrder = sortOrder
         self.trackedSince = Date()
         self.bundleIdentifier = bundleIdentifier
+        self.style = style.rawValue
     }
 
     // MARK: Observation windows (0077)

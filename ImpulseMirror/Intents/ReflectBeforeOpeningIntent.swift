@@ -90,9 +90,16 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // this install (a foreign UUID after a reinstall, a deleted custom target):
         // the same repair screen as an unset field, whose steps — find the automation,
         // re-pick the App — fix both.
-        guard let resolved = await MainActor.run(body: {
-            TargetStore.shared.resolveOrCreate(entityId: target.id)
-        }) else {
+        // One hop for everything downstream needs (0090/0091): the row id and
+        // tracked flag from resolution, plus the mirror's style and display
+        // name — this fetch is already on the hot path, which is what made the
+        // model the right home for the style in the first place.
+        guard let resolved: (id: UUID, tracked: Bool, style: MirrorStyle, name: String)
+            = await MainActor.run(body: {
+                guard let r = TargetStore.shared.resolveOrCreate(entityId: target.id) else { return nil }
+                let row = TargetStore.shared.target(id: r.id)
+                return (r.id, r.isTracked, row?.mirrorStyle ?? .default, row?.displayName ?? "")
+            }) else {
             try await presentIncompleteSetup()
             return .result()
         }
@@ -113,7 +120,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // row (it reads `all()`, not `tracked()`), precisely so it is still here
         // to be found and read as "removed". A target `resolveOrCreate` just
         // created on first fire is tracked by construction and passes.
-        guard resolved.isTracked else { return .result() }
+        guard resolved.tracked else { return .result() }
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
@@ -121,10 +128,57 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // the user remains in the app they opened (the 0013 loop-breaker). A paused
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
-        switch InterceptionGate.decide(targetId: targetId) {
+        let decision = InterceptionGate.decide(targetId: targetId,
+                                               style: resolved.style,
+                                               notificationsAllowed: NotificationAccess.allowed)
+        // The decision knows whether this fire arms the window (0090); no seam
+        // re-derives it. `.present` is the one exception and stamps inside its
+        // own branch instead, because it must not arm until its escalation has
+        // actually succeeded — see there.
+        if decision.armsCooldown, decision != .present {
+            RetriggerGuard.stamp(targetId)
+        }
+        switch decision {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: targetId)
             await SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
+            return .result()
+        case .notify:
+            // The Minimal style. Deliberately no escalation on this branch:
+            // the user stays in the app they opened, and the question comes
+            // to them. The reach is minted BEFORE delivery, so counting never
+            // depends on an answer, and its id rides in the notification so a
+            // reply writes onto that row rather than minting a second one.
+            AutomationVerification.recordFired(targetId: targetId)
+            let reachId = await MainActor.run {
+                SilentOpen.recordAsked(targetId: targetId, surface: Surface.appIntent.rawValue)
+            }
+            #if os(iOS)
+            // The sweep lives on this branch, not above the gate (efficiency
+            // pass): a question can only exist for a mirror that posts one, so
+            // running it on every fire made every Standard and Silent open pay
+            // an XPC round trip to walk an empty list. The close side already
+            // makes this argument for itself in the app root.
+            OpenReflectNotice.expireStaleQuestions()
+            // The cooldown is stamped either way: the app was opened, and one
+            // burst is one reach whether or not the question reached them.
+            // What the outcome decides is whether the row keeps claiming a
+            // surface (review, 2026-09-07).
+            let delivered = await OpenReflectNotice.post(targetId: targetId,
+                                                         targetName: resolved.name,
+                                                         reachId: reachId)
+            if !delivered {
+                // Only reachable through a stale permission cache. Correct
+                // both halves: the row, so it stops claiming a surface that
+                // never appeared, and the cache, so the next fire routes to
+                // counting instead of repeating this.
+                await MainActor.run {
+                    if let reachId { SilentOpen.markUnasked(reachId) }
+                }
+                NotificationAccess.set(false)
+                Log.interception.notice("open question undelivered; mirror counts until permission returns")
+            }
+            #endif
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of

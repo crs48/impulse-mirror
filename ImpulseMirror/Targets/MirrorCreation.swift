@@ -29,14 +29,28 @@ enum MirrorCreation {
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
     ///
+    /// `style` (0090) is chosen on the picker step before this runs, and is
+    /// applied on re-tracking too: the user has just answered the question for
+    /// this mirror, and a revived row that kept a year-old style would ignore
+    /// them.
+    ///
+    /// **Optional, like `retrack`'s** (review, 2026-09-07): nil means "the
+    /// caller has no opinion", and a caller with no opinion must not overwrite
+    /// one the user already has. Defaulted to `.default` instead, this branch
+    /// silently reset a Silent mirror to Standard for anyone who called
+    /// `track` without the argument.
+    ///
     /// `sendingFunnelEvent` exists for the one caller that is not a picker:
     /// the open intent's first-fire creation (0091) passes false, because a
     /// background intent can outrun analytics initialization and an automation
     /// fire is not the onboarding conversion this event measures. Every
     /// user-facing picker leaves it true, keeping this the funnel's one
-    /// emitter.
+    /// emitter. (That caller also has no style opinion — a first-fire mirror
+    /// starts at the default until the user says otherwise.)
     @discardableResult
-    static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext,
+    static func track(_ entry: SchemeRegistry.Entry,
+                      style: MirrorStyle? = nil,
+                      in ctx: ModelContext,
                       sendingFunnelEvent: Bool = true) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         let existing = allTargets(in: ctx)
@@ -45,7 +59,8 @@ enum MirrorCreation {
         let target: Target
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
-            // A keyless row revived through the catalog (a store whose V4 → V5
+            if let style { MirrorStyleWriter.apply(style, to: found, in: ctx) }
+            // A keyless row revived through the catalog (a store whose V5 → V6
             // stamp was swallowed) gets its key immediately; if another row
             // still carries it, `CatalogKeyBackfill`'s reconcile clears the
             // loser at the next container creation, and read-time resolution
@@ -55,7 +70,8 @@ enum MirrorCreation {
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
                             sfSymbol: entry.symbol, catalogKey: entry.key,
-                            sortOrder: existing.count)
+                            sortOrder: existing.count,
+                            style: style ?? .default)
             ctx.insert(target)
         }
         // 0077 — an observation window opens wherever tracking turns on. Both
@@ -79,8 +95,11 @@ enum MirrorCreation {
     ///
     /// Sends no event: this is not a first Mirror by definition, since the
     /// store already held this row.
-    static func retrack(_ target: Target, in ctx: ModelContext) {
+    static func retrack(_ target: Target, style: MirrorStyle? = nil, in ctx: ModelContext) {
         if !target.isTracked { target.isTracked = true }
+        // Nil means "keep whatever it was" — re-tracking from the catalog
+        // does not ask the style question, so it must not answer it either.
+        if let style { MirrorStyleWriter.apply(style, to: target, in: ctx) }
         // 0077 — see `track`. A re-tracked app opens a fresh window rather than
         // extending its last one, so the removal gap survives in the record.
         target.beginObserving(in: ctx)

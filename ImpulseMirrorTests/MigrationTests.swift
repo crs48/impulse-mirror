@@ -12,8 +12,10 @@ import SwiftData
 ///   check-in answers, sensitivity, visits) simply gone.
 /// - **V2 → V3** (0065): a 0054-era store opens under the CloudKit-legal
 ///   schema unchanged. This is the path almost every real store will take.
-/// - **V4 → V5** (0091): a 0077-era store gains its catalog keys — the frozen
-///   Shortcuts wire tokens — backfilled from schemes, custom targets keyless.
+/// - **V4 → V5** (0090): a 0077-era store gains the optional style column —
+///   nil reads as the shipped behaviour, so nothing backfills.
+/// - **V5 → V6** (0091): the store gains its catalog keys — the frozen
+///   Shortcuts wire tokens — reconciled from schemes, custom targets keyless.
 /// - **The live schema stays CloudKit-legal**: a structural assertion, so the
 ///   requirements are enforced by the test suite rather than remembered.
 ///
@@ -37,9 +39,9 @@ final class MigrationTests: XCTestCase {
     // than an insert followed by an assignment. It is also nondeterministically
     // wrong, and it is what made this suite fail locally while CI stayed green.
     //
-    // Five `@Model` classes named `Target` (and five named `Reach`) are
-    // registered in this process — `SchemaV1`'s, `SchemaV2`'s, `SchemaV3`'s,
-    // `SchemaV4`'s, and the live ones. A relationship assigned to an object that is not yet registered with
+    // Six `@Model` classes named `Target` (and six named `Reach`) are
+    // registered in this process — `SchemaV1`'s through `SchemaV5`'s frozen
+    // copies, and the live ones. A relationship assigned to an object that is not yet registered with
     // a `ModelContext` is held aside and transferred on `insert`, and that
     // transfer resolves the destination entity by *name*, which is ambiguous
     // here. Measured on an iPhone 16 Pro simulator (iOS 26): seeding with the
@@ -89,7 +91,7 @@ final class MigrationTests: XCTestCase {
     /// Open `url` under the live schema, through the plan — the thing every
     /// migration test is ultimately asserting works.
     private func openLive(at url: URL) throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let container = try ModelContainer(
             for: schema,
             migrationPlan: MirrorMigrationPlan.self,
@@ -182,7 +184,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(targets.first?.isPro, true,
                        "the entitlement seam survives the migration too")
         XCTAssertEqual(targets.first?.catalogKey, "instagram",
-                       "the V4→V5 stage backfills the frozen key through the whole chain")
+                       "the V5→V6 stage backfills the frozen key through the whole chain")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
         XCTAssertEqual(reaches.count, 3, "every reach survives, opened or not, app or web")
@@ -275,7 +277,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(app.sortOrder, 2, "not re-defaulted to 0")
         XCTAssertEqual(app.bundleIdentifier, "com.burbn.instagram")
         XCTAssertEqual(app.trackedSince, trackedSince)
-        XCTAssertEqual(app.catalogKey, "instagram", "the V4→V5 backfill lands here too")
+        XCTAssertEqual(app.catalogKey, "instagram", "the V5→V6 backfill lands here too")
         XCTAssertEqual(app.reaches.count, 2, "the target→reaches inverse still resolves")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
@@ -303,46 +305,46 @@ final class MigrationTests: XCTestCase {
                        "and the forward direction is untouched")
     }
 
-    // MARK: - V4 → V5
+    // MARK: - V5 → V6
 
-    /// The 0091 stage on its own: a 0077-era (V4) store — one catalog target,
-    /// one grandfathered custom target, reaches on both — opens under V5 with
+    /// The 0091 stage on its own: a 0090-era (V5) store — one catalog target,
+    /// one grandfathered custom target, reaches on both — opens under V6 with
     /// the catalog key backfilled from the scheme, the custom target left
     /// keyless, and every reach and word intact.
-    func testV4StoreMigratesToV5BackfillingCatalogKeys() throws {
+    func testV5StoreMigratesToV6BackfillingCatalogKeys() throws {
         let url = try makeStoreURL()
 
         try autoreleasepool {
-            let v4Schema = Schema(versionedSchema: SchemaV4.self)
-            let v4 = try ModelContainer(
-                for: v4Schema,
-                configurations: [ModelConfiguration(schema: v4Schema, url: url)])
-            let ctx = ModelContext(v4)
+            let v5Schema = Schema(versionedSchema: SchemaV5.self)
+            let v5 = try ModelContainer(
+                for: v5Schema,
+                configurations: [ModelConfiguration(schema: v5Schema, url: url)])
+            let ctx = ModelContext(v5)
 
-            let catalog = SchemaV4.Target(displayName: "X", urlScheme: "twitter://",
+            let catalog = SchemaV5.Target(displayName: "X", urlScheme: "twitter://",
                                           sortOrder: 0)
             ctx.insert(catalog)
-            let custom = SchemaV4.Target(displayName: "My Custom App",
+            let custom = SchemaV5.Target(displayName: "My Custom App",
                                          urlScheme: "customapp://", sortOrder: 1)
             ctx.insert(custom)
             // The pre-0059 custom-app form did a bare insert with no scheme
             // dedupe, so a real store can hold a second row with a catalog
             // scheme. The stamp must land on the tracked row only — a key on
             // this tombstone would make the binding silently inert (0076).
-            let duplicate = SchemaV4.Target(displayName: "Old Custom Twitter",
+            let duplicate = SchemaV5.Target(displayName: "Old Custom Twitter",
                                             urlScheme: "twitter://",
                                             isTracked: false, sortOrder: 2)
             ctx.insert(duplicate)
 
             // Insert before wiring, every time — see the seeding rule above.
-            let catalogReach = SchemaV4.Reach(at: Date(timeIntervalSince1970: 1_710_000_000),
+            let catalogReach = SchemaV5.Reach(at: Date(timeIntervalSince1970: 1_710_000_000),
                                               intercepted: true,
                                               reflection: "checking replies again",
                                               inputMethod: "typed")
             ctx.insert(catalogReach)
             catalogReach.target = catalog
 
-            let customReach = SchemaV4.Reach(at: Date(timeIntervalSince1970: 1_710_003_600),
+            let customReach = SchemaV5.Reach(at: Date(timeIntervalSince1970: 1_710_003_600),
                                              intercepted: false)
             ctx.insert(customReach)
             customReach.target = custom
@@ -380,7 +382,7 @@ final class MigrationTests: XCTestCase {
     /// carrier loses its key to the tracked row, and once placed, a key stays
     /// put across re-runs even as tracking states change.
     func testCatalogKeyReconcileClearsDuplicatesAndDoesNotFlap() throws {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
@@ -501,8 +503,84 @@ final class MigrationTests: XCTestCase {
         }
     }
 
+    // MARK: - V4 → V5 (0090, mirror styles)
+
+    /// The stage that adds `Target.style`. Two things to prove and they pull
+    /// in opposite directions: nothing is lost, and nothing is invented.
+    ///
+    /// There is deliberately no backfill — nil IS the value for every mirror
+    /// that existed before styles did — so the assertion that matters is that
+    /// a V4 row comes through reading as Standard, which is the behaviour it
+    /// already had. A migration that helpfully wrote "screen" into every row
+    /// would pass a weaker version of this test and quietly make the store's
+    /// meaning depend on when a mirror was created.
+    func testV4StoreGainsStylesWithoutTouchingExistingMirrors() throws {
+        let url = try makeStoreURL()
+        let trackedSince = Date(timeIntervalSince1970: 1_720_000_000)
+        var redditId: UUID!
+
+        try autoreleasepool {
+            let v4Schema = Schema(versionedSchema: SchemaV4.self)
+            let v4 = try ModelContainer(
+                for: v4Schema,
+                configurations: [ModelConfiguration(schema: v4Schema, url: url)])
+            let ctx = ModelContext(v4)
+
+            let reddit = SchemaV4.Target(displayName: "Reddit", urlScheme: "reddit://")
+            reddit.trackedSince = trackedSince
+            redditId = reddit.id
+            ctx.insert(reddit)
+
+            // Insert before wiring, every time — the seeding rule this file
+            // documents for the earlier stages.
+            let reach = SchemaV4.Reach(at: Date(timeIntervalSince1970: 1_721_000_000),
+                                       surface: "appIntent", intercepted: true,
+                                       reflection: "bored, waiting for the kettle")
+            ctx.insert(reach)
+            reach.target = reddit
+
+            let period = SchemaV4.TrackingPeriod(start: trackedSince, end: nil)
+            ctx.insert(period)
+            period.target = reddit
+
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+        let targets = try ctx.fetch(FetchDescriptor<Target>())
+        XCTAssertEqual(targets.count, 1)
+        let reddit = try XCTUnwrap(targets.first)
+
+        XCTAssertEqual(reddit.id, redditId, "the UUID Shortcuts pins survives (0065)")
+        XCTAssertNil(reddit.style,
+                     "nothing is backfilled: nil is the honest value for a mirror written before styles")
+        XCTAssertEqual(reddit.mirrorStyle, .screen,
+                       "and nil reads as the behaviour that mirror already had")
+        XCTAssertEqual(reddit.trackedSince, trackedSince)
+        XCTAssertEqual(reddit.reaches.count, 1, "reaches survive the stage")
+        XCTAssertEqual(reddit.reaches.first?.reflection, "bored, waiting for the kettle",
+                       "and so do the user's words")
+        XCTAssertEqual(reddit.periods.count, 1, "0077's windows are untouched by 0090")
+    }
+
+    /// A style written after the migration round-trips through the same store.
+    func testAStyleSurvivesReopeningTheStore() throws {
+        let url = try makeStoreURL()
+        try autoreleasepool {
+            let ctx = try openLive(at: url)
+            let reddit = Target(displayName: "Reddit", urlScheme: "reddit://")
+            ctx.insert(reddit)
+            reddit.mirrorStyle = .count
+            try ctx.save()
+        }
+
+        let ctx = try openLive(at: url)
+        let reddit = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Target>()).first)
+        XCTAssertEqual(reddit.mirrorStyle, .count)
+    }
+
     func testLiveSchemaMeetsCloudKitRequirements() throws {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
 
         for entity in schema.entities {
             XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
@@ -540,7 +618,7 @@ final class MigrationTests: XCTestCase {
     /// and encryption cannot be added to a field after its schema reaches
     /// CloudKit production. Pinned here so it cannot be quietly dropped.
     func testReflectionTextIsMarkedForCloudEncryption() throws {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
         let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),

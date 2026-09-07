@@ -51,6 +51,38 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The style picker's three drawings (0090). A golden apiece, because the
+    /// whole job of these is to be told apart at a glance: the point of the
+    /// set is the contrast between them, and a change that quietly made two
+    /// of them look alike would pass every other test in this suite.
+    func testMirrorStyleArt() throws {
+        // 440 rather than the usual 390: three 128pt drawings plus their
+        // gaps do not fit a phone width, and a clipped golden compares the
+        // clip rather than the art.
+        try snapshot("mirror-style-art", width: 440) {
+            HStack(spacing: Tokens.Space.m) {
+                ForEach(MirrorStyle.allCases, id: \.self) { MirrorStyleArt(style: $0) }
+            }
+            .padding(Tokens.Space.m)
+        }
+    }
+
+    /// The picker itself, in each of its three states. What this pins that
+    /// the art golden cannot: that the preview, the chips and the description
+    /// all move together, and that the permission sentence appears under
+    /// Minimal and under nothing else.
+    ///
+    /// The refused state is not here — it is view-internal `@State`, reachable
+    /// only by tapping Done against a device that says no, which is a device
+    /// test rather than a golden.
+    func testStylePicker() throws {
+        for style in MirrorStyle.allCases {
+            try snapshot("style-picker-\(style.rawValue)", width: 390, height: 620) {
+                StylePickerView(app: "Reddit", current: style) { _ in }
+            }
+        }
+    }
+
     func testCardWithAppRows() throws {
         try snapshot("card-app-rows", width: 390) {
             Card {
@@ -60,6 +92,36 @@ final class ComponentSnapshotTests: XCTestCase {
                 CardDivider(inset: Tokens.rowDividerInset)
                 AppRow(name: "Slack", detail: "5 today")
             }
+            .padding(Tokens.gutter)
+        }
+    }
+
+    /// The refused note (0090), which shipped illegible: it sits on
+    /// `Tokens.chip`, the sand that does NOT darken at night, so anything in
+    /// `textPrimary` inverts to bone and disappears into it. A golden in both
+    /// appearances is the only thing that catches that class of mistake, and
+    /// this one already got past a device build.
+    func testRefusedNoteReadsOnSand() throws {
+        try snapshot("refused-note", width: 390) {
+            VStack(alignment: .leading, spacing: Tokens.Space.m) {
+                Text("Notifications are off. Turn them on in Settings to use Minimal.")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.onChip)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Open Settings")
+                    .font(.amAction)
+                    .foregroundStyle(Tokens.onChip)
+                    .padding(.horizontal, Tokens.Space.l)
+                    .frame(height: Tokens.secondaryHeight)
+                    .overlay(Capsule().strokeBorder(Tokens.outlineOnChip,
+                                                    lineWidth: Tokens.outlineWidth))
+            }
+            .padding(Tokens.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
+                    .fill(Tokens.chip)
+            )
             .padding(Tokens.gutter)
         }
     }

@@ -212,12 +212,14 @@ to fix if it ever ships again.
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
 holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
 frozen by 0065), `SchemaV3` (the 0065 CloudKit-legal shape, frozen by 0077),
-`SchemaV4` (0077's observation windows, frozen by 0091), `SchemaV5`
-(current), and `MirrorMigrationPlan`; `AppDatabase` opens with the plan, so
-an older store migrates in place — reaches, reflections, targets, periods,
-and Shortcuts-facing identities all survive. Two stages backfill (both
+`SchemaV4` (0077's observation windows, frozen by 0090), `SchemaV5` (0090's
+mirror styles, frozen by 0091), `SchemaV6` (current), and
+`MirrorMigrationPlan`; `AppDatabase` opens with the plan, so an older store
+migrates in place — reaches, reflections, targets, periods, styles, and
+Shortcuts-facing identities all survive. Two stages backfill (both
 deliberately non-throwing, see their comments): V3 → V4 reconstructs
-observation windows, V4 → V5 stamps catalog keys. The destructive reset
+observation windows, V5 → V6 stamps catalog keys (V4 → V5 is lightweight —
+nil style reads as the shipped behaviour). The destructive reset
 survives only as a last resort for stores the plan cannot open — and since
 0087, unknown-era stores are quarantined BEFORE the first open
 (`AppDatabase.quarantineUnknownEraStore`), because a failed open poisons
@@ -229,14 +231,14 @@ per-version steps against real on-disk stores.
 
 **The Shortcuts contract is frozen catalog keys, not UUIDs (0091).** What a
 user's automation stores in the action's App field is `TargetAppEntity.id` —
-since V5 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
+since V6 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
 token independent of display name AND scheme, so bindings survive resets,
 reinstalls, and migrations. **Never change a shipped key** — renaming an app
 touches `name` only; a stale-looking key ("x") is correct, not a bug.
 `SchemeRegistryFreezeTests` hardcodes every shipped key→scheme pair and is
 the tripwire. UUID-string identifiers still resolve (pre-0091 bindings,
 grandfathered custom targets); `Target.catalogKey` is backfilled by the
-V4 → V5 stage.
+V5 → V6 stage.
 
 ### Sync-readiness rules (0065) — read before changing a model
 

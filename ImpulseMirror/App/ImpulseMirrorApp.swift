@@ -396,7 +396,8 @@ struct ImpulseMirrorApp: App {
                         kind: pending.kind,
                         startedAt: pending.startedAt,
                         surface: pending.surface,
-                        mode: pending.mode
+                        mode: pending.mode,
+                        adoptedReachId: pending.reachId
                     )
                 }
                 // Completion by deed, mid-session (Ananta, 2026-08-24): the
@@ -428,6 +429,21 @@ struct ImpulseMirrorApp: App {
                         if ReflectionTiming.afterClosingEnabled {
                             CloseReflectNotice.expireStaleQuestions()
                         }
+                        #endif
+                        #if os(iOS)
+                        // 0090 — the gate reads a cached answer to "will this
+                        // device deliver a notification", because it is
+                        // synchronous and the system's answer is not. This is
+                        // where a permission turned off in iOS Settings while
+                        // we were away reaches it: one refresh per activation,
+                        // and the Minimal mirrors fall back to counting on the
+                        // very next fire. The sweep runs unconditionally, one
+                        // XPC round trip on a path that already makes several
+                        // — unlike the close side above, styles are not behind
+                        // a toggle, so there is no cheap way to know whether a
+                        // question can exist.
+                        Task { await NotificationState.shared.refresh() }
+                        OpenReflectNotice.expireStaleQuestions()
                         #endif
                     }
                 }

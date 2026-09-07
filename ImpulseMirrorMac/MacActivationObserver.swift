@@ -46,15 +46,33 @@ final class MacActivationObserver {
         // 0035 — the shared decision (pause, then the re-trigger guard, else present),
         // identical to the iOS seams. A silent activation is counted, never shown, so
         // the panel never appears during a paused screen-share.
-        switch InterceptionGate.decide(targetId: target.id) {
+        // 0090 — the Mac collapses `.notification` onto the panel. macOS can
+        // post a real UNNotification with a text-input action, so this is a
+        // cost decision and not a platform limit: the Mac is not an active
+        // product today (Ananta, 2026-09-07). REVISIT BEFORE ANY MAC LAUNCH —
+        // a mirror set to Minimal on the phone behaves like Standard here,
+        // and the Mac's picker does not say so. The panel is already
+        // non-activating, so the quiet promise is roughly kept in the
+        // meantime.
+        // Collapsed HERE rather than by starving the gate of permission: a
+        // `.notification` style with `notificationsAllowed: false` would fall
+        // to counting, which is the opposite of what this decision says.
+        let style: MirrorStyle = target.mirrorStyle == .notification ? .screen : target.mirrorStyle
+        // `false` explicitly: the Mac posts no notifications at all, and the
+        // line above has already collapsed `.notification` onto the panel, so
+        // there is nothing for this to gate. (The compiler asked, which is
+        // what requiring the parameter is for.)
+        let decision = InterceptionGate.decide(targetId: target.id, style: style,
+                                               notificationsAllowed: false)
+        if decision.armsCooldown { RetriggerGuard.stamp(target.id) }
+        switch decision {
         case .silent(let reason):
             SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")
-        case .present:
+        case .notify, .present:
             // Stamp BEFORE presenting: dismissing the panel hands focus straight back
             // to the (still-frontmost) target, which does NOT re-post an activation —
             // but a quick Cmd-Tab away and back would, and that bounce shouldn't
             // re-prompt (same loop-breaker job as the iOS deep-link stamp, 0013).
-            RetriggerGuard.stamp(target.id)
             ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "macAppOpen")
         }
     }

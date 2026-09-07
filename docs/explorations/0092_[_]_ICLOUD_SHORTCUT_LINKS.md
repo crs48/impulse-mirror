@@ -475,7 +475,7 @@ the two places they'd start digging again.
 - [ ] Add a one-line comment in `Core/ShortcutsApp.swift` pointing at this
       doc as the canonical "why no iCloud link / no import-shortcut" answer.
 - [ ] Note in `0014_[_]_SETUP_HELP_AND_TROUBLESHOOTING.md` (iCloud row) and
-      `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0090
+      `0032_[_]_APP_OPEN_INTERCEPTION_ARCHITECTURES.md` (Option 3) that 0092
       documents the mechanism behind their verdicts.
 - [x] Entity re-key: superseded by decision — the re-key proceeds without a
       gating spike (Ananta accepts rebinding automations; 2026-08-06). The
@@ -484,8 +484,8 @@ the two places they'd start digging again.
 
 ## Validation Checklist
 
-- [ ] `Core/ShortcutsApp.swift` comment references 0090.
-- [ ] 0014 and 0032 cross-reference 0090.
+- [ ] `Core/ShortcutsApp.swift` comment references 0092.
+- [ ] 0014 and 0032 cross-reference 0092.
 - [ ] No code path in the app references `icloud.com/shortcuts` or
       `import-shortcut` (unchanged from today; `grep -r` returns docs only).
 

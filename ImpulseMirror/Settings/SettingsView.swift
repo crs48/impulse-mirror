@@ -31,6 +31,15 @@ struct SettingsView: View {
                         TrackedAppsView()
                     } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }
 
+                    // 0090 — every mirror and how it asks, in one list.
+                    NavigationLink {
+                        MirrorStylesView()
+                    // A half-filled circle: a degree, which is the axis the
+                    // three styles sit on (Ananta, 2026-09-07). Reached after
+                    // slider.horizontal.3 read as filters and dial.medium said
+                    // "a level" without saying of what.
+                    } label: { Label("Mirror styles", systemImage: "circle.lefthalf.filled") }
+
                     // 0035 — pause interceptions globally; same presets as the
                     // home toolbar.
                     if let until = pause.until {
@@ -42,7 +51,12 @@ struct SettingsView: View {
                         // The entry point keeps the app's name; the sheet it
                         // opens is titled "Pause Reflections" and carries the
                         // what-it-does sentence, so this row does not repeat it.
-                        } label: { Label("Pause Impulse Mirror", systemImage: "zzz") }
+                        // 0090 — "Pause all reflections", not "Pause Impulse
+                        // Mirror": what pauses is the asking, and with three
+                        // styles in play that distinction is the mental model
+                        // the whole feature rests on. "All" because this is
+                        // the global scope; the per-app row names its app.
+                        } label: { Label("Pause all reflections", systemImage: "zzz") }
                         .sheet(isPresented: $showPauseSheet) {
                             PauseOptionsSheet { pause.pause($0) }
                         }

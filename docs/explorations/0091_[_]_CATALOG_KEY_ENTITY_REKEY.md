@@ -12,9 +12,9 @@ builds — to a private implementation detail. Consequences today:
 - Every `SchemaHistory` migration is high-stakes because it must preserve
   `Target.id` values forever.
 - A shortcut or automation carrying a binding is meaningless on any other
-  install (this is what killed the pre-bound-links idea in 0090).
+  install (this is what killed the pre-bound-links idea in 0092).
 
-Decision (Ananta, 2026-08-06, in the 0090 session): re-key the entity to a
+Decision (Ananta, 2026-08-06, in the 0092 session): re-key the entity to a
 **frozen catalog token** — a stable string per `SchemeRegistry` entry,
 independent of display name (Twitter → X) *and* scheme (Threads deep-links
 via `barcelona://`). Ananta accepts rebinding existing automations; **the
@@ -36,11 +36,11 @@ The change is four moves:
    unit test hardcodes the full key list so changing one fails CI instead of
    silently breaking users' automations.
 2. **Store**: `Target` gains `catalogKey: String?` (nil for grandfathered
-   pre-0059 custom targets). Model change ⇒ **SchemaV5** + a migration stage
+   pre-0059 custom targets). Model change ⇒ **SchemaV6** + a migration stage
    that back-fills keys by matching `urlScheme` against the registry. Since
    `SchemaV3` (0065's CloudKit-legal shape) was the live models, V3 gets
    frozen as copies (the 0054 pattern) and V4 becomes the live shape.
-   `MigrationTests` extends to V4 → V5.
+   `MigrationTests` extends to V5 → V6.
 3. **Wire**: `TargetAppEntity.id` becomes `String` — `catalogKey ??
    uuidString`. `TargetAppQuery` resolves catalog keys against the store
    (falling back to the registry for keys with no row yet, without creating
@@ -73,12 +73,12 @@ The change is four moves:
   mutable `displayName`/`urlScheme`, `isTracked` soft-untrack, cascade
   relationship to `Reach`.
 - `AttentionMirror/Model/SchemaHistory.swift` — `SchemaV1`/`SchemaV2`/`SchemaV3`
-  (frozen copies, plus `SchemaV4`, the last frozen by this change), `SchemaV5` (the live
+  (frozen copies, plus `SchemaV4`, the last frozen by this change), `SchemaV6` (the live
   models), `MirrorMigrationPlan` with
   one lightweight stage. The V3 work must freeze V2 first.
 - `MigrationTests` — proves V1 → V2 against a real on-disk store; the
   pattern to extend.
-- Context docs: `0090_[_]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
+- Context docs: `0092_[_]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
   record and this design's origin), 0059 (catalog ceiling), 0054 (migration
   discipline), 0031 (entity/parameter contract lessons).
 
@@ -156,7 +156,7 @@ erDiagram
     Target ||--o{ Reach : "untouched cascade"
 ```
 
-SchemaV5 stage: custom stage (`didMigrate`) back-filling
+SchemaV6 stage: custom stage (`didMigrate`) back-filling
 `target.catalogKey` where `urlScheme` matches a registry entry's scheme;
 customs stay nil. Everything else carries over untouched. The one data-loss
 hazard is procedural, not design: shipping the column **without** declaring
@@ -171,7 +171,7 @@ branch resolves on-device) or show a broken/empty App field: re-pick the app
 on the action, about a minute total. A missed one self-reports: it fires
 into the existing `SetupIncompleteView` repair screen.
 
-## Consequences (from the 0090 discussion, recorded)
+## Consequences (from the 0092 discussion, recorded)
 
 - Bindings become semantic and portable: they survive resets, reinstalls,
   and migrations, and would resolve on any install.
@@ -191,7 +191,7 @@ into the existing `SetupIncompleteView` repair screen.
       `Entry.id` becomes `key`; write-once comment on the field.
 - [x] Freeze test hardcoding the exact key list + uniqueness (new test
       file, e.g. `SchemeRegistryFreezeTests`).
-- [x] `SchemaHistory`: freeze the prior live shape as copies (V3, then 0077's V4 on reconcile); add `SchemaV5` (live models) and the V4 → V5 stage
+- [x] `SchemaHistory`: freeze the prior live shape as copies (V3, then 0077's V4 on reconcile); add `SchemaV6` (live models) and the V5 → V6 stage
       with `catalogKey` backfill by scheme match.
 - [x] `Target` (live model) gains `catalogKey: String?`; set at creation
       for catalog adds (`TrackedAppsView` path).
@@ -201,17 +201,17 @@ into the existing `SetupIncompleteView` repair screen.
 - [x] `ReflectBeforeOpeningIntent.perform()` maps string ID → `Target` row
       (find-or-create tracked for known keys), then proceeds with the
       existing UUID-keyed internals unchanged.
-- [x] Extend `MigrationTests` with V4 → V5: on-disk V4 store with targets
+- [x] Extend `MigrationTests` with V5 → V6: on-disk V5 store with targets
       (catalog + custom) and reaches → migrates, backfills keys, keeps
       reaches and custom targets' nil key.
-- [x] 0090 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
-      0090; cross-reference notes in 0014 and 0032.
+- [x] 0092 checklist carry-overs: `ShortcutsApp.swift` comment pointing at
+      0092; cross-reference notes in 0014 and 0032.
 - [x] CLAUDE.md: note the frozen-key contract beside the existing migration
       discipline paragraph.
 
 ## Validation Checklist
 
-- [x] Full test suite passes (freeze test, `MigrationTests` V1→V2→V3→V4→V5).
+- [x] Full test suite passes (freeze test, `MigrationTests` V1→…→V6).
 - [x] App and Mac targets build.
 - [ ] Device (Ananta): update over an existing store → history and targets
       intact; automations either still fire or are re-bound in one tap — and
@@ -230,7 +230,7 @@ into the existing `SetupIncompleteView` repair screen.
 
 ## References
 
-- `docs/explorations/0090_[_]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
+- `docs/explorations/0092_[_]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
   head-to-head, and the links closure this replaces.
 - 0059 (catalog ceiling), 0054 (SchemaHistory discipline), 0031
   (entity/parameter persistent-contract lessons), 0001 (original intent).

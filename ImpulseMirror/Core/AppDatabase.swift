@@ -11,7 +11,7 @@ final class AppDatabase {
     let container: ModelContainer
 
     private init() {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         // No `cloudKitDatabase:` yet, deliberately (0065). The schema is
         // CloudKit-legal as of V3 (and still is at V4) so that enabling sync is
         // this one argument
@@ -65,7 +65,7 @@ final class AppDatabase {
             }
         }
         // 0091 — re-run the catalog-key reconcile on every container creation.
-        // The V4 → V5 stage swallows a failed save (a throw would quarantine
+        // The V5 → V6 stage swallows a failed save (a throw would quarantine
         // the store), so this is the retry that makes that failure heal instead
         // of lasting forever — and it lives HERE, not at a launch site, so
         // every entry point on every platform gets it (the Mac app has its own

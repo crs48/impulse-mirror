@@ -119,7 +119,8 @@ final class CloseReflectTests: XCTestCase {
         addTeardownBlock {
             UserDefaults.standard.removeObject(forKey: ReflectionTiming.storageKey)
         }
-        XCTAssertEqual(InterceptionGate.decide(targetId: UUID()), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: UUID(), style: .screen,
+                                               notificationsAllowed: false), .present)
     }
 
     /// The close cooldown is a double-fire debounce, not a question spacer:
@@ -182,7 +183,7 @@ final class CloseReflectTests: XCTestCase {
 
     @MainActor
     private func makeContext() -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)
