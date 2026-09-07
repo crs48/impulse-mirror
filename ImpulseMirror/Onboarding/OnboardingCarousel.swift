@@ -29,7 +29,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // so the name and the thing it names never met, and "for a moment"
         // described the duration of the act rather than its object. This says
         // what the intercept actually asks ("What impulse brought you to
-        // Reddit right now?"), so the first real one is a recognition rather
+        // Reddit just now?"), so the first real one is a recognition rather
         // than a surprise.
         //
         // It went through "Name the impulse" on the way, which is shorter and

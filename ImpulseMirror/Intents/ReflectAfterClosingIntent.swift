@@ -78,7 +78,7 @@ struct ReflectAfterClosingIntent: AppIntent {
             CloseReflectDiagnostics.record("fired with no app set")
             return .result()
         }
-        // 0089 — the entity's id is a wire token (catalog key, or a legacy UUID
+        // 0091 — the entity's id is a wire token (catalog key, or a legacy UUID
         // string), not the row's UUID. Read-only resolution on purpose, unlike
         // the open intent's first-fire creation: this action never foregrounds,
         // and a close for an app this store has no row for costs a question,

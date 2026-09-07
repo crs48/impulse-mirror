@@ -287,7 +287,7 @@ sequenceDiagram
   cannot attach an "App Is Opened" trigger via a link. No silent install.
 - **Verdict:** ❌ **Not a transport for our trigger.** Useful only if we ever ship
   a manual "run this shortcut" utility. Doesn't reduce automation setup.
-  *(2026-08: 0088 documents the mechanism behind this verdict in full — record
+  *(2026-08: 0090 documents the mechanism behind this verdict in full — record
   format, signing, the per-app-link variant — and closes links for good.)*
 
 ### Option 4 — Deep link / URL scheme as the trigger ❌ RULED OUT (regresses the loop)

@@ -396,7 +396,7 @@ enum SchemaV3: VersionedSchema {
     }
 }
 
-// MARK: - V4 — observation windows (frozen by 0089, 0077)
+// MARK: - V4 — observation windows (frozen by 0091, 0077)
 
 /// Frozen copies of the models as they shipped for 0077 — the shape a store
 /// written by a 0077-era build has on disk. Never instantiated by app code.
@@ -414,7 +414,7 @@ enum SchemaV3: VersionedSchema {
 ///
 /// **The version number was a coordination call** (Ananta, Aug 2026): a
 /// `SchemaV4` also existed on the catalog-key re-key branch, renumbered to V5
-/// when that branch reconciled (0089). Nothing in Swift or the tests catches
+/// when that branch reconciled (0091). Nothing in Swift or the tests catches
 /// two `VersionedSchema`s claiming one version — it surfaces when a real
 /// store tries to migrate, which is the worst place to find out.
 ///
@@ -525,12 +525,12 @@ enum SchemaV4: VersionedSchema {
     }
 }
 
-// MARK: - V5 — the 0089 shape (current)
+// MARK: - V5 — the 0091 shape (current)
 
 /// The live models. `AppDatabase` builds its container from this version.
 /// V4 → V5 is one addition: `Target.catalogKey`, the frozen catalog token
 /// (`SchemeRegistry.Entry.key`) that re-keys the Shortcuts contract off
-/// database UUIDs (0089). Optional, so it stays CloudKit-legal under 0065's
+/// database UUIDs (0091). Optional, so it stays CloudKit-legal under 0065's
 /// admission rules. The stage back-fills it from `urlScheme`; grandfathered
 /// custom targets stay `nil` and keep binding by UUID string.
 enum SchemaV5: VersionedSchema {
@@ -568,7 +568,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // impossible, since a reach is itself proof that we were watching.
             .custom(fromVersion: SchemaV3.self, toVersion: SchemaV4.self,
                     willMigrate: nil, didMigrate: backfillObservationWindows),
-            // 0089 — one added optional column, backfilled after the schema
+            // 0091 — one added optional column, backfilled after the schema
             // change from the registry's frozen keys.
             .custom(fromVersion: SchemaV4.self, toVersion: SchemaV5.self,
                     willMigrate: nil, didMigrate: backfillCatalogKeys),
@@ -587,7 +587,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     /// (an unkeyed catalog target still binds by UUID string).
     @Sendable
     private static func backfillCatalogKeys(_ ctx: ModelContext) {
-        CatalogKeyBackfill.run(in: ctx, failureDetail: "0089 catalog-key backfill")
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "0091 catalog-key backfill")
     }
 
     /// Reconstruct observation windows for a store that predates them (0077).
@@ -625,7 +625,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     @Sendable
     private static func backfillObservationWindows(_ ctx: ModelContext) {
         do {
-            // The stage's destination is the FROZEN SchemaV4 (0089 froze it when
+            // The stage's destination is the FROZEN SchemaV4 (0091 froze it when
             // V5 landed), so this closure must speak in the frozen classes:
             // fetching the live `Target` here materializes live-class instances
             // inside a frozen-schema context, which poisons SwiftData's
@@ -651,7 +651,7 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
     }
 }
 
-// MARK: - The catalog-key reconcile (0089)
+// MARK: - The catalog-key reconcile (0091)
 
 /// Reconciles `Target.catalogKey` against the registry by stored scheme — the
 /// one field old rows carry verbatim. Grandfathered customs match nothing and

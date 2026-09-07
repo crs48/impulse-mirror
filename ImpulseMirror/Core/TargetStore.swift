@@ -3,7 +3,7 @@ import SwiftData
 
 /// Target access from outside the SwiftUI environment — used by the App Intent /
 /// EntityQuery (0001) and the deep-link router, over the shared `AppDatabase`
-/// container. Read-only except `resolveOrCreate(entityId:)`, the 0089
+/// container. Read-only except `resolveOrCreate(entityId:)`, the 0091
 /// first-fire creation path.
 @MainActor
 final class TargetStore {
@@ -34,7 +34,7 @@ final class TargetStore {
         return try? ctx.fetch(descriptor).first
     }
 
-    /// The one wire-id dispatch (0089): a UUID string is a pre-0089 binding or a
+    /// The one wire-id dispatch (0091): a UUID string is a pre-0091 binding or a
     /// grandfathered custom target, resolved by row id; anything else is a frozen
     /// catalog key. Key lookup prefers a tracked row: `CatalogKeyBackfill`
     /// reconciles duplicates at every container creation, but a store can carry

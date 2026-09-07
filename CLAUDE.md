@@ -212,7 +212,7 @@ to fix if it ever ships again.
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
 holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
 frozen by 0065), `SchemaV3` (the 0065 CloudKit-legal shape, frozen by 0077),
-`SchemaV4` (0077's observation windows, frozen by 0089), `SchemaV5`
+`SchemaV4` (0077's observation windows, frozen by 0091), `SchemaV5`
 (current), and `MirrorMigrationPlan`; `AppDatabase` opens with the plan, so
 an older store migrates in place — reaches, reflections, targets, periods,
 and Shortcuts-facing identities all survive. Two stages backfill (both
@@ -227,14 +227,14 @@ the plan** — an undeclared change crashes existing stores instead of
 migrating them. `MigrationTests` proves the V1 → V5 chain and the
 per-version steps against real on-disk stores.
 
-**The Shortcuts contract is frozen catalog keys, not UUIDs (0089).** What a
+**The Shortcuts contract is frozen catalog keys, not UUIDs (0091).** What a
 user's automation stores in the action's App field is `TargetAppEntity.id` —
 since V5 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
 token independent of display name AND scheme, so bindings survive resets,
 reinstalls, and migrations. **Never change a shipped key** — renaming an app
 touches `name` only; a stale-looking key ("x") is correct, not a bug.
 `SchemeRegistryFreezeTests` hardcodes every shipped key→scheme pair and is
-the tripwire. UUID-string identifiers still resolve (pre-0089 bindings,
+the tripwire. UUID-string identifiers still resolve (pre-0091 bindings,
 grandfathered custom targets); `Target.catalogKey` is backfilled by the
 V4 → V5 stage.
 
@@ -258,8 +258,8 @@ asserts the structural ones on every run:
 - **Every attribute optional or defaulted, every relationship optional with
   an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
   defaults are not a licence to skip setting the value in `init`.
-- **Wire identifiers are forever.** Since 0089 the Shortcuts contract pins
-  `catalogKey` (`TargetAppEntity.id`), and pre-0089 bindings plus
+- **Wire identifiers are forever.** Since 0091 the Shortcuts contract pins
+  `catalogKey` (`TargetAppEntity.id`), and pre-0091 bindings plus
   grandfathered custom targets still pin `Target.id` as a UUID string: never
   change a shipped catalog key, never recycle a UUID, and never delete a row
   whose identifier an automation might hold without leaving something that

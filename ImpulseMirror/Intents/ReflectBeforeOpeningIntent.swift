@@ -81,8 +81,8 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             try await presentIncompleteSetup()
             return .result()
         }
-        // 0089 — the entity's id is a wire token (catalog key, or a UUID string from a
-        // pre-0089 binding / grandfathered custom target), not the row's UUID. Map it
+        // 0091 — the entity's id is a wire token (catalog key, or a UUID string from a
+        // pre-0091 binding / grandfathered custom target), not the row's UUID. Map it
         // to the store in ONE hop; a known catalog key with no row yet is created on
         // this first fire, through `MirrorCreation.track` so it opens its observation
         // window (0077) like every other creation path. Everything below keys on the
@@ -144,7 +144,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     }
 
     /// The shared repair path for "this automation can't name its app": the App field
-    /// is unset, or (0089) its stored binding resolves to nothing in this install.
+    /// is unset, or (0091) its stored binding resolves to nothing in this install.
     /// Deliberately NOT behind the pause (0078) — this is a broken-setup signal,
     /// not a reflection ask, and pause must not hide it.
     private func presentIncompleteSetup() async throws {

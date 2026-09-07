@@ -12,7 +12,7 @@ import SwiftData
 ///   check-in answers, sensitivity, visits) simply gone.
 /// - **V2 → V3** (0065): a 0054-era store opens under the CloudKit-legal
 ///   schema unchanged. This is the path almost every real store will take.
-/// - **V4 → V5** (0089): a 0077-era store gains its catalog keys — the frozen
+/// - **V4 → V5** (0091): a 0077-era store gains its catalog keys — the frozen
 ///   Shortcuts wire tokens — backfilled from schemes, custom targets keyless.
 /// - **The live schema stays CloudKit-legal**: a structural assertion, so the
 ///   requirements are enforced by the test suite rather than remembered.
@@ -305,7 +305,7 @@ final class MigrationTests: XCTestCase {
 
     // MARK: - V4 → V5
 
-    /// The 0089 stage on its own: a 0077-era (V4) store — one catalog target,
+    /// The 0091 stage on its own: a 0077-era (V4) store — one catalog target,
     /// one grandfathered custom target, reaches on both — opens under V5 with
     /// the catalog key backfilled from the scheme, the custom target left
     /// keyless, and every reach and word intact.
@@ -374,7 +374,7 @@ final class MigrationTests: XCTestCase {
                        "reach→target relationship survives and sees the backfilled key")
     }
 
-    // MARK: - The catalog-key reconcile (0089)
+    // MARK: - The catalog-key reconcile (0091)
 
     /// The reconcile enforces one row per key and never flaps: a duplicate
     /// carrier loses its key to the tracked row, and once placed, a key stays

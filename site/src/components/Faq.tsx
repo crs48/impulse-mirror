@@ -3,23 +3,26 @@ import { Accordion } from "@base-ui-components/react/accordion";
 const items = [
   {
     q: "Does it block my apps?",
-    a: "No. Nothing is ever locked or delayed. The reflection screen appears, you answer or skip, and you go straight into the app you reached for. Skip is always one tap.",
+    a: "No. Impulse Mirror prompts you to reflect, and opens the app after. You can easily skip if now isn't the time.",
   },
   {
     q: "Where does my data go?",
-    a: "What you write goes nowhere. Every reach, reflection, and transcript lives on your phone, and nothing you write or say is ever transmitted — there is no account and no server holding a copy. Voice notes are transcribed on-device and the audio is deleted after. iCloud sync is in the works, so your mirror will follow you across your Apple devices, still with no account and still unreadable to us.",
+    a: "Nowhere. Every impulse, reflection, and transcript stays on your phone. There is no account and no server holding a copy. Voice notes are transcribed on your device and the audio is deleted afterwards.",
   },
   {
+    // Describes the streams privacy.md documents rather than denying them. The
+    // TelemetryDeck app id ships blank today, so nothing is actually sent; if
+    // that changes, this answer is already correct. See privacy.md.
     q: "Do you track me or use analytics?",
-    a: "No analytics and no advertising identifiers. The one exception: anonymous crash reports go to Sentry so we can fix bugs. A crash report never includes your reflections, your reaches, or anything you wrote or said.",
+    a: "No advertising identifiers, and no profile of you. Two things can leave the app: anonymous crash reports, and counts of named events like finishing onboarding. Neither can contain anything you wrote or said, and each has its own switch in Settings.",
   },
   {
     q: "How does it pop up before I open an app?",
-    a: "A personal automation in Apple's Shortcuts app opens Impulse Mirror the moment you open a chosen app. Impulse Mirror walks you through setting it up, one step at a time, with a picture of every tap.",
+    a: "A personal automation in Apple's Shortcuts app opens Impulse Mirror the moment you open one of your apps. Setup takes about a minute.",
   },
   {
     q: "Is it trying to make me use my phone less?",
-    a: "No. The only goal is awareness. It counts your reaches and plays your own reasons back to you. What you do with that is entirely up to you.",
+    a: "No. Any app can be used in ways that serve you and ways that don't, and only you can tell which is which. Impulse Mirror shows you your own patterns and leaves the deciding to you.",
   },
 ];
 

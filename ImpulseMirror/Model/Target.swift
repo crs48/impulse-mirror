@@ -8,7 +8,7 @@ import SwiftData
 /// SchemaV3 (0065) ahead of any sync. The defaults belong to the schema, not
 /// to callers: `init` still sets each one, so no row is written with a
 /// placeholder. `id` is minted once here and **never reused or recycled** —
-/// since 0089 the Shortcuts contract pins `catalogKey` instead, but pre-0089
+/// since 0091 the Shortcuts contract pins `catalogKey` instead, but pre-0091
 /// bindings and grandfathered custom targets still resolve by UUID string
 /// (`TargetAppQuery`'s legacy branch), so the UUID remains load-bearing.
 @Model
@@ -18,7 +18,7 @@ final class Target {
     var urlScheme: String = ""     // e.g. "instagram://"
     var sfSymbol: String = "app.dashed"
     /// The frozen catalog token (`SchemeRegistry.Entry.key`) this target was created
-    /// from — the Shortcuts-facing identity since 0089 (`TargetAppEntity.id`), so
+    /// from — the Shortcuts-facing identity since 0091 (`TargetAppEntity.id`), so
     /// automations bind to "instagram", not to this row's UUID, and survive resets,
     /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
     /// which stay bound by UUID string. Backfilled from `urlScheme` by the V4 → V5

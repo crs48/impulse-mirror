@@ -30,7 +30,7 @@ enum MirrorCreation {
     /// forever (0065).
     ///
     /// `sendingFunnelEvent` exists for the one caller that is not a picker:
-    /// the open intent's first-fire creation (0089) passes false, because a
+    /// the open intent's first-fire creation (0091) passes false, because a
     /// background intent can outrun analytics initialization and an automation
     /// fire is not the onboarding conversion this event measures. Every
     /// user-facing picker leaves it true, keeping this the funnel's one

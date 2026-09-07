@@ -140,7 +140,7 @@ final class CatalogIdentityTests: XCTestCase {
     @MainActor
     func testNothingBreaksWhenAnEntryHasNoScheme() {
         let entries = SchemeRegistry.known
-        // Entry.id is the frozen key (0089), so schemeless entries are
+        // Entry.id is the frozen key (0091), so schemeless entries are
         // distinguishable by construction; keys are unique by the freeze test.
         let a = SchemeRegistry.Entry(key: "a", name: "A", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
         let b = SchemeRegistry.Entry(key: "b", name: "B", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
@@ -258,6 +258,21 @@ final class SchemeVerificationTests: XCTestCase {
             .filter { $0.scheme.isEmpty && !$0.verifiedOn.isEmpty }
             .map(\.name)
         XCTAssertTrue(orphaned.isEmpty, "verified, but shipping no scheme: \(orphaned)")
+    }
+
+    /// Every address is fully qualified. `SchemeRegistry.normalize` appends
+    /// "://" to anything lacking it, so a bare-host entry ("news.apple.com")
+    /// would be corrupted into a legal-but-dead custom scheme
+    /// ("news.apple.com://") on its way into a Target — a visible failure on
+    /// device, invisible to every other test (0090 review).
+    @MainActor
+    func testEveryAddressIsFullyQualified() {
+        for entry in SchemeRegistry.known {
+            XCTAssertTrue(entry.scheme.contains("://"),
+                          "\(entry.name): '\(entry.scheme)' would be corrupted by normalize()")
+            XCTAssertEqual(entry.scheme, SchemeRegistry.normalize(entry.scheme),
+                           "\(entry.name): normalize() must be a no-op on catalog entries")
+        }
     }
 
     @MainActor
