@@ -28,8 +28,14 @@ enum MirrorCreation {
     /// existing row: untracking is soft (0016), so its history and — more
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
+    /// `style` (0088) is chosen on the picker step before this runs. It is
+    /// applied on re-tracking too: the user has just answered the question
+    /// for this mirror, and a revived row that kept a year-old style would
+    /// ignore them.
     @discardableResult
-    static func track(_ entry: SchemeRegistry.Entry, in ctx: ModelContext) -> Target {
+    static func track(_ entry: SchemeRegistry.Entry,
+                      style: MirrorStyle = .default,
+                      in ctx: ModelContext) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         let existing = allTargets(in: ctx)
         let isFirst = existing.isEmpty
@@ -37,10 +43,12 @@ enum MirrorCreation {
         let target: Target
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
+            if found.mirrorStyle != style { found.mirrorStyle = style }
             target = found
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
-                            sfSymbol: entry.symbol, sortOrder: existing.count)
+                            sfSymbol: entry.symbol, sortOrder: existing.count,
+                            style: style)
             ctx.insert(target)
         }
         // 0077 — an observation window opens wherever tracking turns on. Both
@@ -64,8 +72,11 @@ enum MirrorCreation {
     ///
     /// Sends no event: this is not a first Mirror by definition, since the
     /// store already held this row.
-    static func retrack(_ target: Target, in ctx: ModelContext) {
+    static func retrack(_ target: Target, style: MirrorStyle? = nil, in ctx: ModelContext) {
         if !target.isTracked { target.isTracked = true }
+        // Nil means "keep whatever it was" — re-tracking from the catalog
+        // does not ask the style question, so it must not answer it either.
+        if let style, target.mirrorStyle != style { target.mirrorStyle = style }
         // 0077 — see `track`. A re-tracked app opens a fresh window rather than
         // extending its last one, so the removal gap survives in the record.
         target.beginObserving(in: ctx)

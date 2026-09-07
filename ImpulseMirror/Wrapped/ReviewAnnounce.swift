@@ -169,20 +169,28 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
-        #if DEBUG
-        // 0087 — the close question's reply action. Registered here because
-        // categories, like the delegate, must exist before launch finishes
-        // for a response that cold-starts the app to resolve.
-        CloseReflectNotice.registerCategory()
-        #else
-        // Categories persist on-device across installs, and the beta
-        // workflow flips one device between Debug and Release builds. A
-        // leftover Debug-registered CLOSE_REFLECT category would keep a live
-        // reply field on old questions that THIS build's delegate cannot
-        // handle — a typed reflection would fall through to the review route
-        // and vanish. Clearing degrades those to a harmless body tap.
-        UNUserNotificationCenter.current().setNotificationCategories([])
+        // Categories, like the delegate, must exist before launch finishes
+        // for a response that cold-starts the app to resolve. Registered in
+        // ONE call: `setNotificationCategories` replaces the whole set, so
+        // two callers would silently unregister each other.
+        //
+        // The set is rebuilt from scratch on every launch rather than added
+        // to, which is also the fix for a stale category. Categories persist
+        // on-device across installs, and the beta workflow flips one device
+        // between Debug and Release builds: a leftover Debug-registered
+        // CLOSE_REFLECT would otherwise keep a live reply field on old
+        // questions that a Release delegate cannot handle, and a typed
+        // reflection would fall through to the review route and vanish.
+        var categories: Set<UNNotificationCategory> = []
+        #if os(iOS)
+        // 0088 — the Minimal style's question, and the one category here that
+        // ships.
+        categories.insert(OpenReflectNotice.category())
         #endif
+        #if DEBUG && os(iOS)
+        categories.formUnion(CloseReflectNotice.categories())
+        #endif
+        UNUserNotificationCenter.current().setNotificationCategories(categories)
     }
 
     /// The COMPLETION-HANDLER delegate variants, deliberately (device find,
@@ -235,6 +243,28 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
             return
         }
         #endif
+        #if os(iOS)
+        // 0088 — the open question, delivered while our own scene is
+        // foreground. Without this it is silently discarded: no banner, not
+        // even Notification Center. It is posted from a background intent
+        // that cannot know the scene state, so it opts in — but never as a
+        // tappable banner over a live reflection, for 0087's reason: a
+        // banner tapped mid-reflection replaces the screen, and a
+        // replacement cannot rescue in-flight speech.
+        if notification.request.content.categoryIdentifier == OpenReflectNotice.categoryId {
+            let respond: (Bool) -> Void = { up in
+                completionHandler(up ? [.list] : [.banner, .list])
+            }
+            if Thread.isMainThread {
+                respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+            } else {
+                DispatchQueue.main.async {
+                    respond(MainActor.assumeIsolated { ReflectionRouter.shared.pending != nil })
+                }
+            }
+            return
+        }
+        #endif
         completionHandler([])
     }
 
@@ -242,6 +272,34 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
+        #if os(iOS)
+        // 0088 — the Minimal style's question. Same shape as the close
+        // question below, and for the same reasons: the background reply's
+        // write lands BEFORE the completion (the system holds the process
+        // open only that long), the body tap only schedules, and the work
+        // hops to main when the classic variant does not arrive there.
+        if response.notification.request.content.categoryIdentifier
+            == OpenReflectNotice.categoryId {
+            let text = (response as? UNTextInputNotificationResponse)?.userText
+            let action = response.actionIdentifier
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    _ = OpenReflectNotice.handle(actionIdentifier: action,
+                                                 userText: text, userInfo: userInfo)
+                }
+                completionHandler()
+            } else {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        _ = OpenReflectNotice.handle(actionIdentifier: action,
+                                                     userText: text, userInfo: userInfo)
+                    }
+                    completionHandler()
+                }
+            }
+            return
+        }
+        #endif
         #if DEBUG
         // 0087 — the close question. One delegate per center, so the session
         // question's responses arrive here and branch by category.

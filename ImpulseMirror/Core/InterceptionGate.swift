@@ -11,7 +11,7 @@ import Foundation
 ///     prior interception left is the echo of that same reach: silent, and
 ///     nothing new is recorded. This beats pause, so "reflected, hit pause, then
 ///     continued" stays one reach, not a new paused one.
-///  2. **Pause** — otherwise, a paused fire is silent but still a reach
+///  2. **Pause outranks the style (0088)** — otherwise, a paused fire is silent but still a reach
 ///     (`intercepted == false`), so a screen-share stays clean and honest.
 ///     Two scopes arm this same condition: the global pause (0035) and this
 ///     app's own pause (0067). They are disjunctive and never write each
@@ -19,7 +19,12 @@ import Foundation
 ///     app-paused, and each resume affordance clears only the scope it names.
 ///     The two checks are indistinguishable in outcome, so their order inside
 ///     this rule is prose, not policy.
-///  3. Otherwise, present the reflection (an interception).
+///  3. **The mirror's style (0088)** — otherwise this is a fire we intend to
+///     act on, and the style says how loudly: `.screen` presents,
+///     `.notification` posts a push notification, `.count` records and says
+///     nothing. Pause sitting above this is the whole mental model of the
+///     feature: a style is standing policy, a pause is a temporary override
+///     of it, and resuming restores whatever the mirror was already set to.
 ///
 /// **A paused fire deliberately does NOT arm the cooldown window** (Ananta, 0054
 /// review). The window belongs to an interception: it exists so the re-open that
@@ -27,6 +32,13 @@ import Foundation
 /// the two coexist — a pause begun inside a live window still defers to rule 1.
 /// So a run of opens while paused records a reach each; that is the intended
 /// reading, not a missing stamp.
+///
+/// **Every other live decision DOES arm it (0088), including the silent one.**
+/// `.notify` and `.silent(.countingOnly)` stamp exactly as `.present` does,
+/// because a mirror's numbers have to mean the same thing in all three styles
+/// and across a change between them: one burst is one reach whatever the
+/// style. Pause remains the single documented exception, and it is an
+/// exception about pause rather than about silence.
 ///
 /// A `.silent` decision hands off to `SilentOpen.record`, which mints a reach for
 /// the paused case and nothing for the cooldown echo (0054). A self-open, like
@@ -53,10 +65,22 @@ enum InterceptionGate {
         /// for no behavioural difference. It can become an associated value if
         /// a reader ever needs to tell them apart.
         case paused
+        /// 0088 — this mirror counts without asking (`MirrorStyle.count`).
+        /// Distinct from `.paused` because it is standing rather than
+        /// temporary, and because it stamps the cooldown where pause does
+        /// not. Also where a `.notification` mirror lands on a device that
+        /// has not allowed notifications: the stored style is NOT rewritten,
+        /// so granting permission later restores the question with no user
+        /// action.
+        case countingOnly
     }
 
     enum Decision: Equatable {
         case present            // show the reflection surface (an interception)
+        /// 0088 — post the quiet question instead of foregrounding. The seam
+        /// records the reach itself (before delivery, so counting never
+        /// depends on an answer) and never escalates.
+        case notify
         case silent(Reason)     // no UI (see SilentOpen for what, if anything, is recorded)
     }
 
@@ -68,10 +92,25 @@ enum InterceptionGate {
     /// in "after-mode" and cleared pending questions from here; both were
     /// removed — the close side leans on the cooldown stamps this gate's
     /// callers already leave, and touches nothing of theirs.)
-    static func decide(targetId: UUID) -> Decision {
+    /// `style` and `notificationsAllowed` are handed in rather than read.
+    /// Every seam already holds the `Target` before it calls this (the 0076
+    /// `isTracked` check), and the authorization answer is async — so passing
+    /// both keeps this function pure over its arguments plus UserDefaults,
+    /// which is what lets `PauseTests` and `StyleGateTests` drive it with no
+    /// store and no notification centre.
+    static func decide(targetId: UUID,
+                       style: MirrorStyle = .default,
+                       notificationsAllowed: Bool = false) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
-        return .present
+        switch style {
+        case .screen: return .present
+        case .count:  return .silent(.countingOnly)
+        case .notification:
+            // No silent rewrite of the stored style: the mirror stays Minimal
+            // and simply behaves like Silent until permission comes back.
+            return notificationsAllowed ? .notify : .silent(.countingOnly)
+        }
     }
 }

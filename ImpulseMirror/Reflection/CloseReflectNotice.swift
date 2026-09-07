@@ -27,10 +27,12 @@ enum CloseReflectNotice {
         "closeReflect.\(targetId.uuidString)"
     }
 
-    /// The category, registered at delegate install (before launch finishes,
-    /// same constraint as the delegate itself: a response that cold-starts
-    /// the app resolves its category from what is already registered).
-    static func registerCategory() {
+    /// This prototype's categories, for the ONE registration call at delegate
+    /// install (0088 made it one: `setNotificationCategories` replaces the
+    /// whole set, so two callers unregister each other). Registration must
+    /// still happen before launch finishes — a response that cold-starts the
+    /// app resolves its category from what is already registered.
+    static func categories() -> Set<UNNotificationCategory> {
         // ONE action (Ananta, device test): the reply field. The one-tap
         // answer buttons went — expanded-notification actions all render
         // alike, so three canned answers were indistinguishable from the
@@ -42,11 +44,9 @@ enum CloseReflectNotice {
             options: [],                       // background — never foregrounds
             textInputButtonTitle: "Save",
             textInputPlaceholder: "say it however it comes out")
-        UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(identifier: categoryId,
-                                   actions: [reply],
-                                   intentIdentifiers: []),
-        ])
+        return [UNNotificationCategory(identifier: categoryId,
+                                       actions: [reply],
+                                       intentIdentifiers: [])]
     }
 
     /// The full-delivery ask (0087, device test): provisional's quiet

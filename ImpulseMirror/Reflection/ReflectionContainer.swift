@@ -11,6 +11,9 @@ struct ReflectionContainer: View {
     let startedAt: Date
     var surface: String = "appIntent"
     var mode: ReflectionMode = .beforeOpening
+    /// 0088 — a reach the Minimal style already wrote, adopted instead of
+    /// minting a second one for the same open.
+    var adoptedReachId: UUID? = nil
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +46,8 @@ struct ReflectionContainer: View {
     @ViewBuilder
     private func reflection(for target: Target) -> some View {
         QuickReflectionView(target: target, startedAt: startedAt, surface: surface,
-                            reflectionMode: mode) { finish() }
+                            reflectionMode: mode,
+                            adoptedReachId: adoptedReachId) { finish() }
     }
 
     private var resolvedTarget: Target? {

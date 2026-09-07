@@ -27,16 +27,28 @@ enum DeepLinkRouter {
         // existence alone stopped being the question.
         guard let targetParam = components.queryItems?.first(where: { $0.name == "target" })?.value,
               let targetId = UUID(uuidString: targetParam),
-              TargetStore.shared.target(id: targetId)?.isTracked == true
+              let target = TargetStore.shared.target(id: targetId),
+              target.isTracked
         else { return }
         // 0035 — one shared decision (pause, then the re-trigger guard, else present)
         // so this seam counts silent opens exactly like the intents and the Mac
         // observer. Caveat: a URL open inherently foregrounds the app (iOS behavior),
         // so a silent decision here withholds the reflection surface, not the app.
-        switch InterceptionGate.decide(targetId: targetId) {
+        switch InterceptionGate.decide(targetId: targetId,
+                                       style: target.mirrorStyle,
+                                       notificationsAllowed: NotificationAccess.allowed) {
         case .silent(let reason):
+            if reason == .countingOnly { RetriggerGuard.stamp(targetId) }
             SilentOpen.record(reason, targetId: targetId, surface: Surface.deepLink.rawValue)
-        case .present:
+        case .notify, .present:
+            // 0088 — a `.notify` decision on a seam that has ALREADY brought
+            // us forward presents the screen instead. A notification exists
+            // to avoid foregrounding the app; once we are foreground it is
+            // strictly worse than the screen it was standing in for, and a
+            // banner over our own reflection surface is the case 0087's
+            // `willPresent` had to defend against. Opening this URL
+            // foregrounds us unconditionally (iOS behaviour), so the two
+            // branches genuinely are the same branch here.
             RetriggerGuard.stamp(targetId)
             ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.deepLink.rawValue)
         }

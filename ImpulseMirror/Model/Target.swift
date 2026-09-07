@@ -94,6 +94,12 @@ final class Target {
         #if DEBUG && os(iOS)
         CloseReflectNotice.clearPending(targetId: id)
         #endif
+        // 0088 — and the open question, for the same reason: a card left in
+        // Notification Center for a removed mirror is still answerable, and
+        // its reply would write words for a mirror the user has removed.
+        #if os(iOS)
+        OpenReflectNotice.clearPending(targetId: id)
+        #endif
     }
 
     init(displayName: String,

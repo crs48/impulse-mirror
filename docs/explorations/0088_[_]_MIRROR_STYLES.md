@@ -1029,29 +1029,29 @@ The migration stage:
 - [x] Add `Target.style: String?` plus the `mirrorStyle` computed accessor.
 - [x] New `VersionedSchema` (number settled with Ananta against 0089) plus a
       lightweight stage.
-- [ ] `InterceptionGate.decide(targetId:style:notificationsAllowed:)`, the
+- [x] `InterceptionGate.decide(targetId:style:notificationsAllowed:)`, the
       `.notify` decision, the `.countingOnly` reason.
-- [ ] `NotificationAccess`: the cached authorization read, refreshed on scene
+- [x] `NotificationAccess`: the cached authorization read, refreshed on scene
       activation, plus the alert request used by the picker.
-- [ ] `SilentOpen.recordAsked` returning the new reach's id for the notify
+- [x] `SilentOpen.recordAsked` returning the new reach's id for the notify
       path.
-- [ ] Wire all three seams: intent, `DeepLinkRouter`, `MacActivationObserver`,
+- [x] Wire all three seams: intent, `DeepLinkRouter`, `MacActivationObserver`,
       including the "already foregrounded seams present instead of notify"
       rule.
-- [ ] Cooldown stamping for `.countingOnly` and `.notify`.
-- [ ] `MirrorCreation.track(_:style:in:)` and `retrack` carry the style.
+- [x] Cooldown stamping for `.countingOnly` and `.notify`.
+- [x] `MirrorCreation.track(_:style:in:)` and `retrack` carry the style.
 
 ### Phase 2: the notification style
 
-- [ ] `OpenReflectNotice` (iOS): category, reply action, post, TTL sweep,
+- [x] `OpenReflectNotice` (iOS): category, reply action, post, TTL sweep,
       tap-through via `ScenePresenter`, `willPresent` handling. Model it on
       `CloseReflectNotice` and keep 0087 untouched.
-- [ ] The reach id in `userInfo`; inline reply writes words onto that row.
-- [ ] `PendingReflection` gains an optional `reachId` so the tap-through
+- [x] The reach id in `userInfo`; inline reply writes words onto that row.
+- [x] `PendingReflection` gains an optional `reachId` so the tap-through
       screen adopts the existing reach instead of minting one
       (`QuickReflectionView.logInterception` is already id-guarded).
-- [ ] The tap-through wears `ReflectionMode.beforeOpening`, hand-off intact.
-- [ ] Register the category at delegate install, beside the existing ones.
+- [x] The tap-through wears `ReflectionMode.beforeOpening`, hand-off intact.
+- [x] Register the category at delegate install, beside the existing ones.
 
 ### Phase 3: the surfaces
 

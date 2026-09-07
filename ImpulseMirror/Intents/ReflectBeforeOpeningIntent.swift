@@ -100,10 +100,20 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // here to be found and read as "removed" — a nil target means "the App
         // field was never set", which is a different screen (above).
         let targetId = target.id
-        let stillTracked = await MainActor.run {
-            TargetStore.shared.target(id: targetId)?.isTracked ?? false
+        // One hop for both facts the gate needs from the store (0088): the
+        // tracked flag and the mirror's style. The style rides along for free
+        // — this fetch is already on the hot path, which is what made the
+        // model the right home for it in the first place.
+        let resolved: (tracked: Bool, style: MirrorStyle, name: String) = await MainActor.run {
+            let row = TargetStore.shared.target(id: targetId)
+            return (row?.isTracked ?? false, row?.mirrorStyle ?? .default, row?.displayName ?? "")
         }
-        guard stillTracked else { return .result() }
+        guard resolved.tracked else { return .result() }
+        #if os(iOS)
+        // Lazy expiry (0088): any fire, on any mirror, sweeps questions that
+        // went unanswered past their TTL.
+        OpenReflectNotice.expireStaleQuestions()
+        #endif
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
@@ -111,10 +121,34 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // the user remains in the app they opened (the 0013 loop-breaker). A paused
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
-        switch InterceptionGate.decide(targetId: target.id) {
+        switch InterceptionGate.decide(targetId: target.id,
+                                       style: resolved.style,
+                                       notificationsAllowed: NotificationAccess.allowed) {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: target.id)
+            // 0088 — a counting-only fire arms the window, so one burst is one
+            // reach exactly as it would be under an intercept and a mirror's
+            // numbers survive a style change. The paused branch still does not
+            // (0054): that exception is about pause, not about silence.
+            if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
             await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
+            return .result()
+        case .notify:
+            // The Minimal style. Deliberately no escalation on this branch:
+            // the user stays in the app they opened, and the question comes
+            // to them. The reach is minted BEFORE delivery, so counting never
+            // depends on an answer, and its id rides in the notification so a
+            // reply writes onto that row rather than minting a second one.
+            AutomationVerification.recordFired(targetId: target.id)
+            let reachId = await MainActor.run {
+                SilentOpen.recordAsked(targetId: target.id, surface: Surface.appIntent.rawValue)
+            }
+            RetriggerGuard.stamp(target.id)
+            #if os(iOS)
+            await OpenReflectNotice.post(targetId: target.id,
+                                         targetName: resolved.name,
+                                         reachId: reachId)
+            #endif
             return .result()
         case .present:
             // Record the fire BEFORE escalating: the automation fired regardless of

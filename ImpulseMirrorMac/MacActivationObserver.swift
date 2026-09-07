@@ -46,10 +46,23 @@ final class MacActivationObserver {
         // 0035 — the shared decision (pause, then the re-trigger guard, else present),
         // identical to the iOS seams. A silent activation is counted, never shown, so
         // the panel never appears during a paused screen-share.
-        switch InterceptionGate.decide(targetId: target.id) {
+        // 0088 — the Mac collapses `.notification` onto the panel. macOS can
+        // post a real UNNotification with a text-input action, so this is a
+        // cost decision and not a platform limit: the Mac is not an active
+        // product today (Ananta, 2026-09-07). REVISIT BEFORE ANY MAC LAUNCH —
+        // a mirror set to Minimal on the phone behaves like Standard here,
+        // and the Mac's picker does not say so. The panel is already
+        // non-activating, so the quiet promise is roughly kept in the
+        // meantime.
+        // Collapsed HERE rather than by starving the gate of permission: a
+        // `.notification` style with `notificationsAllowed: false` would fall
+        // to counting, which is the opposite of what this decision says.
+        let style: MirrorStyle = target.mirrorStyle == .notification ? .screen : target.mirrorStyle
+        switch InterceptionGate.decide(targetId: target.id, style: style) {
         case .silent(let reason):
+            if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
             SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")
-        case .present:
+        case .notify, .present:
             // Stamp BEFORE presenting: dismissing the panel hands focus straight back
             // to the (still-frontmost) target, which does NOT re-post an activation —
             // but a quick Cmd-Tab away and back would, and that bounce shouldn't
