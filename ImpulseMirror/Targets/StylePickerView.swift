@@ -30,10 +30,21 @@ struct StylePickerView: View {
     /// Onboarding draws its own header; a pushed screen wears the navigation
     /// bar's title instead and skips it.
     var showsHeader: Bool = false
+    /// Whether committing pops this screen.
+    ///
+    /// True for every pushed use — from a mirror, from the styles panel —
+    /// where the button is the end of the errand and leaving it on screen
+    /// makes a working Done look broken (device, 2026-09-07: "nothing happens
+    /// when I push done"). False in onboarding, where `onCommit` advances the
+    /// flow and this view is a step rather than a presentation: calling
+    /// `dismiss` there would be asking a view that was never presented to
+    /// un-present itself.
+    var dismissesOnCommit: Bool = true
     /// Called with the committed style. Never called with `.notification`
     /// unless this device has actually allowed notifications.
     var onCommit: (MirrorStyle) -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @State private var picked: MirrorStyle
     /// Set when the ask came back no, or when the device was already denied.
     /// Cleared by picking anything else, because the sentence is about
@@ -48,11 +59,13 @@ struct StylePickerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(app: String, current: MirrorStyle, commitTitle: String = "Done",
-         showsHeader: Bool = false, onCommit: @escaping (MirrorStyle) -> Void) {
+         showsHeader: Bool = false, dismissesOnCommit: Bool = true,
+         onCommit: @escaping (MirrorStyle) -> Void) {
         self.app = app
         self.current = current
         self.commitTitle = commitTitle
         self.showsHeader = showsHeader
+        self.dismissesOnCommit = dismissesOnCommit
         self.onCommit = onCommit
         _picked = State(initialValue: current)
     }
@@ -175,11 +188,11 @@ struct StylePickerView: View {
     /// The commit. Everything but Minimal is free; Minimal asks first.
     private func commit() {
         guard picked == .notification else {
-            onCommit(picked)
+            finish()
             return
         }
         guard !notificationsAllowed else {
-            onCommit(picked)
+            finish()
             return
         }
         #if os(iOS)
@@ -189,7 +202,7 @@ struct StylePickerView: View {
             asking = false
             notificationsAllowed = granted
             if granted {
-                onCommit(picked)
+                finish()
             } else {
                 // The dead-end case, handled rather than discovered: on a
                 // device that has already denied, `requestAlertDelivery`
@@ -203,6 +216,14 @@ struct StylePickerView: View {
         // permission to ask for and nothing to refuse.
         onCommit(picked)
         #endif
+    }
+
+    /// Write it, then leave. Both halves matter: a Done that writes without
+    /// leaving looks like it did nothing, and a Done that leaves without
+    /// writing is worse.
+    private func finish() {
+        onCommit(picked)
+        if dismissesOnCommit { dismiss() }
     }
 
     private func refreshAccess() async -> Bool {

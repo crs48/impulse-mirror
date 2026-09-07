@@ -968,6 +968,11 @@ Folded in during implementation, from the first run on Ananta's phone
   before. It is a manual `FetchDescriptor` now, refreshed on appear. Worth
   stating as a rule rather than a fix: **any screen under the home that lists
   `Target` fetches by hand.**
+- **Done wrote the style but did not leave the screen**, so a pushed picker
+  looked inert ("nothing happens when I push done"). Onboarding hid it: there,
+  committing advances the flow, which is its own way out. The picker pops
+  itself now on every pushed use, and onboarding opts out because it is a step
+  rather than a presentation.
 - **The preview was too square** and read as a card rather than a phone; it is
   1:2 now. Standard lost its mic glyph and the capsule under the disc, because
   at that size the sand circle alone is the recognisable thing and the rest

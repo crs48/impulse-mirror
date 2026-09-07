@@ -69,7 +69,10 @@ struct OnboardingHost: View {
                 StylePickerView(app: target.displayName,
                                 current: target.mirrorStyle,
                                 commitTitle: "Continue",
-                                showsHeader: true) { style in
+                                showsHeader: true,
+                                // A step, not a presentation: `advance` is
+                                // what moves the user on from here.
+                                dismissesOnCommit: false) { style in
                     target.mirrorStyle = style
                     ctx.saveRecordingFailure()
                     advance(to: .setup)
