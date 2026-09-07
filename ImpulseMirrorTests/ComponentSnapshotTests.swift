@@ -96,6 +96,36 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The refused note (0090), which shipped illegible: it sits on
+    /// `Tokens.chip`, the sand that does NOT darken at night, so anything in
+    /// `textPrimary` inverts to bone and disappears into it. A golden in both
+    /// appearances is the only thing that catches that class of mistake, and
+    /// this one already got past a device build.
+    func testRefusedNoteReadsOnSand() throws {
+        try snapshot("refused-note", width: 390) {
+            VStack(alignment: .leading, spacing: Tokens.Space.m) {
+                Text("Notifications are off. Turn them on in Settings to use Minimal.")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.onChip)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Open Settings")
+                    .font(.amAction)
+                    .foregroundStyle(Tokens.onChip)
+                    .padding(.horizontal, Tokens.Space.l)
+                    .frame(height: Tokens.secondaryHeight)
+                    .overlay(Capsule().strokeBorder(Tokens.outlineOnChip,
+                                                    lineWidth: Tokens.outlineWidth))
+            }
+            .padding(Tokens.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
+                    .fill(Tokens.chip)
+            )
+            .padding(Tokens.gutter)
+        }
+    }
+
     func testStatHeadline() throws {
         try snapshot("stat-headline", width: 390) {
             StatHeadline("You reached for your apps 23 times today")

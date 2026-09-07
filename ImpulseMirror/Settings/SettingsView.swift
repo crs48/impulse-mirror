@@ -34,7 +34,11 @@ struct SettingsView: View {
                     // 0090 — every mirror and how it asks, in one list.
                     NavigationLink {
                         MirrorStylesView()
-                    } label: { Label("Mirror styles", systemImage: "dial.medium") }
+                    // A half-filled circle: a degree, which is the axis the
+                    // three styles sit on (Ananta, 2026-09-07). Reached after
+                    // slider.horizontal.3 read as filters and dial.medium said
+                    // "a level" without saying of what.
+                    } label: { Label("Mirror styles", systemImage: "circle.lefthalf.filled") }
 
                     // 0035 — pause interceptions globally; same presets as the
                     // home toolbar.

@@ -179,17 +179,38 @@ struct StylePickerView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The note sits on `Tokens.chip`, and everything in it is therefore
+    /// `onChip` ink (device, 2026-09-07 — "error message looks bad and
+    /// illegible").
+    ///
+    /// The trap is the one `Chip` already documents: the sand does NOT darken
+    /// at night, so `textPrimary`, which inverts to bone, is light ink on a
+    /// light card. Shipped that way this read as a blank sand block at night
+    /// with a ghost of a sentence on it, and its Open Settings button — the
+    /// one way out of the state the note is about — was invisible entirely.
     private var refusedNote: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s) {
+        VStack(alignment: .leading, spacing: Tokens.Space.m) {
             Text("Notifications are off. Turn them on in Settings to use \(MirrorStyle.notification.label).")
                 .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
+                .foregroundStyle(Tokens.onChip)
                 .fixedSize(horizontal: false, vertical: true)
-            SecondaryAction("Open Settings") {
+            Button {
                 #if os(iOS)
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 #endif
+            } label: {
+                Text("Open Settings")
+                    .font(.amAction)
+                    .foregroundStyle(Tokens.onChip)
+                    .padding(.horizontal, Tokens.Space.l)
+                    .frame(height: Tokens.secondaryHeight)
+                    .overlay(
+                        Capsule().strokeBorder(Tokens.outlineOnChip,
+                                               lineWidth: Tokens.outlineWidth)
+                    )
+                    .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
         }
         .padding(Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -222,7 +243,7 @@ struct StylePickerView: View {
                 // device that has already denied, `requestAlertDelivery`
                 // returns false without showing anything at all. Without this
                 // note the button would look broken.
-                withAnimation(Motion.response) { refused = true }
+                withAnimation(reduceMotion ? nil : Motion.response) { refused = true }
             }
         }
         #else
