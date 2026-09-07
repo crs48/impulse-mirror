@@ -296,7 +296,38 @@
     align-self: center;
     margin-bottom: 10px;
   }
-  .mock .ln { height: 5px; border-radius: 2px; background: var(--app-ink); }
+  .mock .ln { height: 6px; border-radius: 3px; background: var(--app-ink); }
+  /* The reflection screen's hero, and the reason Standard is recognisable at
+     this size: Tokens.chip sand, Tokens.onChip glyph, no stroke, like the
+     real one in TapToSpeakMic. */
+  .mock .mic {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background: var(--app-sand);
+    align-self: center;
+    margin: auto 0;
+    position: relative;
+  }
+  .mock .mic::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: 11px;
+    margin-left: -4px;
+    width: 8px; height: 13px;
+    border-radius: 4px;
+    background: var(--app-ink);
+  }
+  .mock .mic::after {
+    content: "";
+    position: absolute;
+    left: 50%; top: 24px;
+    margin-left: -7px;
+    width: 14px; height: 7px;
+    border: 2px solid var(--app-ink);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+  }
   .mock .cta {
     margin-top: auto;
     height: 16px;
@@ -651,8 +682,10 @@
             <div class="preview">
               <div class="mock">
                 <div class="speaker"></div>
-                <div class="ln" style="width:86%"></div>
-                <div class="ln" style="width:58%"></div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:72%"></div>
+                <div class="ln" style="width:42%"></div>
+                <div class="mic"></div>
                 <div class="cta"></div>
               </div>
               <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>
@@ -671,8 +704,10 @@
           <div class="state">
               <div class="mock">
                 <div class="speaker"></div>
-                <div class="ln" style="width:86%"></div>
-                <div class="ln" style="width:58%"></div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:72%"></div>
+                <div class="ln" style="width:42%"></div>
+                <div class="mic"></div>
                 <div class="cta"></div>
               </div>
             <div class="state-label">Standard</div>
@@ -935,8 +970,10 @@
             <div class="preview">
               <div class="mock">
                 <div class="speaker"></div>
-                <div class="ln" style="width:86%"></div>
-                <div class="ln" style="width:58%"></div>
+                <div class="ln" style="width:88%"></div>
+                <div class="ln" style="width:72%"></div>
+                <div class="ln" style="width:42%"></div>
+                <div class="mic"></div>
                 <div class="cta"></div>
               </div>
               <div class="chips"><div class="chip on">Standard</div><div class="chip">Minimal</div><div class="chip">Silent</div></div>

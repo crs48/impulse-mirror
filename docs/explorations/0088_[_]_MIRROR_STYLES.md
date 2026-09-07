@@ -630,13 +630,19 @@ if you're just making a generic mock-up"):
 
 | Style | The drawing |
 |---|---|
-| **Standard** | A little callback to the reflection screen: two ink lines where the question goes, and the capsule at the bottom. |
+| **Standard** | A little callback to the reflection screen: the question as three rounded ink lines, **the big sand mic disc**, and the capsule at the bottom. The disc is what makes it ours at this size, so it is drawn true to the real one (`Tokens.chip` fill, `Tokens.onChip` glyph, no stroke, per `TapToSpeakMic`) and deliberately oversized against the rest. |
 | **Minimal** | An empty phone with one notification banner on it. |
 | **Silent** | An empty phone with a null sign in the middle (`nosign`). |
 
 The absence in the third one is the point: the three read as a scale before a
 word is read, which is the whole reason for drawing them. And each is simple
 enough to be *read*, at that size, rather than squinted at.
+
+The question could be set as real (tiny) text rather than lines, and might
+be worth trying on device: it would name the app in the preview, the way
+`ShortcutStepArt` sets the target's name into its drawings. Lines are the
+safer default, because at 128pt wide real type is 6pt and reads as noise
+whatever it says.
 
 `MirrorStyleArt(style:)`, a sibling of
 [`ShortcutStepArt`](../../ImpulseMirror/Help/ShortcutStepArt.swift) and built
