@@ -64,7 +64,7 @@ struct MirrorStylesView: View {
                     // itself; what this list has to answer is what happens
                     // when both are set, and the answer is that pause is on
                     // top of a style, never a replacement for one.
-                    Text("Pause overrides these while it's on.")
+                    Text("If pause is enabled, it will override style settings.")
                         .font(.amCaption)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
