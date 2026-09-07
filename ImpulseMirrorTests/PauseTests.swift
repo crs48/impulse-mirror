@@ -108,7 +108,8 @@ final class PauseTests: XCTestCase {
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                                       notificationsAllowed: false), .silent(.cooldown))
     }
 
     func testGateCooldownWhenGuardArmedAndNotPaused() {
@@ -116,14 +117,16 @@ final class PauseTests: XCTestCase {
         RetriggerGuard.stamp(id)
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                                       notificationsAllowed: false), .silent(.cooldown))
     }
 
     func testGatePresentsWhenClear() {
         let id = UUID()
         RetriggerGuard.stamp(id, at: .distantPast)   // window not armed
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                                       notificationsAllowed: false), .present)
     }
 
     // MARK: - Guard coexistence (the two windows are independent stores)
@@ -202,8 +205,10 @@ final class PauseTests: XCTestCase {
         RetriggerGuard.stampAny(at: .distantPast)
         TargetPause.pause(paused, until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: paused), .silent(.paused))
-        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present,
+        XCTAssertEqual(InterceptionGate.decide(targetId: paused, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: other, style: .screen,
+                                                       notificationsAllowed: false), .present,
                        "the whole point: the other mirrors keep asking")
     }
 
@@ -215,7 +220,8 @@ final class PauseTests: XCTestCase {
         defer { RetriggerGuard.stamp(id, at: .distantPast); RetriggerGuard.stampAny(at: .distantPast) }
         TargetPause.pause(id, until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.cooldown))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                                       notificationsAllowed: false), .silent(.cooldown))
     }
 
     // The all-apps blind spot this feature had to accept — a paused app still
@@ -230,7 +236,8 @@ final class PauseTests: XCTestCase {
         RetriggerGuard.stamp(id, at: .distantPast)
         TargetPause.pause(id, until: Date().addingTimeInterval(600))
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused))
         XCTAssertTrue(RetriggerGuard.shouldReflect(id),
                       "deciding must not stamp — the window belongs to an interception")
     }
@@ -244,23 +251,30 @@ final class PauseTests: XCTestCase {
         let soon = Date().addingTimeInterval(600)
 
         // neither
-        XCTAssertEqual(InterceptionGate.decide(targetId: app), .present)
-        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: app, style: .screen,
+                                                       notificationsAllowed: false), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: other, style: .screen,
+                                                       notificationsAllowed: false), .present)
 
         // global only — every mirror is silent
         InterceptionPause.pause(until: soon)
-        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused))
-        XCTAssertEqual(InterceptionGate.decide(targetId: other), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: app, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: other, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused))
 
         // both — indistinguishable at the seam
         TargetPause.pause(app, until: soon)
-        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused))
+        XCTAssertEqual(InterceptionGate.decide(targetId: app, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused))
 
         // app only — the global resume leaves this app's pause standing
         InterceptionPause.resume()
-        XCTAssertEqual(InterceptionGate.decide(targetId: app), .silent(.paused),
+        XCTAssertEqual(InterceptionGate.decide(targetId: app, style: .screen,
+                                                       notificationsAllowed: false), .silent(.paused),
                        "resuming everything must not silently promise this app back")
-        XCTAssertEqual(InterceptionGate.decide(targetId: other), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: other, style: .screen,
+                                                       notificationsAllowed: false), .present)
     }
 
     func testArmingOneScopeNeverWritesTheOther() {

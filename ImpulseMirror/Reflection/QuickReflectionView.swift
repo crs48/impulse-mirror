@@ -902,8 +902,21 @@ struct QuickReflectionView: View {
     /// is the same graceful path a stale notification always had.
     private func logInterception() {
         guard loggedReach == nil else { return }
-        if let adoptedReachId, let existing = fetchReach(adoptedReachId) {
-            loggedReach = existing
+        if let adoptedReachId {
+            if let existing = fetchReach(adoptedReachId) {
+                loggedReach = existing
+                return
+            }
+            // Handed a row that is gone: the words the user is about to write
+            // are real, the open they were about is already recorded (or was
+            // deleted from the journal), and minting a counted reach here
+            // would add an open that never happened (review, 2026-09-07). So
+            // the row becomes journaling — `manual` is never counted
+            // (`MirrorStats.reaches`) — and nothing is lost but the link.
+            let orphan = Reach(target: target, at: startedAt,
+                               surface: Surface.manual.rawValue, intercepted: true)
+            ctx.insert(orphan); loggedReach = orphan
+            try? ctx.save()
             return
         }
         let r = Reach(target: target, at: startedAt, surface: surface,

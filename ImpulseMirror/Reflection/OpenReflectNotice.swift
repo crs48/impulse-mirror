@@ -171,7 +171,15 @@ enum OpenReflectNotice {
             // `.beforeOpening` throughout — the ORDINARY intercept face, with
             // its hand-off back to the app intact. This is an open, and the
             // user is (probably) still inside the app it asks about.
-            ScenePresenter.whenActive {
+            //
+            // `onGiveUp` is not optional here (review, 2026-09-07): past the
+            // presenter's budget the tap is dropped, and a tap that does
+            // nothing and says nothing is the worst shape a bug can take.
+            // `CloseReflectNotice` records this case too; it has a developer
+            // row to record into and this does not, so it goes to the log.
+            ScenePresenter.whenActive(onGiveUp: {
+                Log.interception.notice("open question tapped, scene never became active")
+            }) {
                 ReflectionRouter.shared.begin(targetId: targetId,
                                               surface: Surface.appIntent.rawValue,
                                               reachId: reachId)

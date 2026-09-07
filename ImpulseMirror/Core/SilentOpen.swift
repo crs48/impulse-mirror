@@ -51,4 +51,25 @@ enum SilentOpen {
         try? ctx.save()
         return reach.id
     }
+
+    /// The notification did not go out after all (review, 2026-09-07).
+    ///
+    /// `recordAsked` writes the row before delivery, because counting must not
+    /// wait on an answer — so when delivery then fails, the row is left
+    /// claiming a surface that never appeared. This corrects it in place: the
+    /// reach stands (the app really was opened) and `intercepted` becomes
+    /// false, which is what that field has always meant.
+    ///
+    /// The reachable case is a stale permission cache: notifications turned
+    /// off in iOS Settings while we were backgrounded, so the gate still
+    /// believed it could post.
+    @MainActor
+    static func markUnasked(_ reachId: UUID) {
+        let ctx = AppDatabase.shared.context
+        var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.id == reachId })
+        d.fetchLimit = 1
+        guard let reach = (try? ctx.fetch(d))?.first else { return }
+        reach.intercepted = false
+        try? ctx.save()
+    }
 }

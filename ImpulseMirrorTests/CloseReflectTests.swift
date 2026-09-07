@@ -119,7 +119,8 @@ final class CloseReflectTests: XCTestCase {
         addTeardownBlock {
             UserDefaults.standard.removeObject(forKey: ReflectionTiming.storageKey)
         }
-        XCTAssertEqual(InterceptionGate.decide(targetId: UUID()), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: UUID(), style: .screen,
+                                               notificationsAllowed: false), .present)
     }
 
     /// The close cooldown is a double-fire debounce, not a question spacer:

@@ -145,9 +145,24 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             }
             RetriggerGuard.stamp(target.id)
             #if os(iOS)
-            await OpenReflectNotice.post(targetId: target.id,
-                                         targetName: resolved.name,
-                                         reachId: reachId)
+            // The cooldown is stamped either way: the app was opened, and one
+            // burst is one reach whether or not the question reached them.
+            // What the outcome decides is whether the row keeps claiming a
+            // surface (review, 2026-09-07).
+            let delivered = await OpenReflectNotice.post(targetId: target.id,
+                                                         targetName: resolved.name,
+                                                         reachId: reachId)
+            if !delivered {
+                // Only reachable through a stale permission cache. Correct
+                // both halves: the row, so it stops claiming a surface that
+                // never appeared, and the cache, so the next fire routes to
+                // counting instead of repeating this.
+                await MainActor.run {
+                    if let reachId { SilentOpen.markUnasked(reachId) }
+                }
+                NotificationAccess.set(false)
+                Log.interception.notice("open question undelivered; mirror counts until permission returns")
+            }
             #endif
             return .result()
         case .present:

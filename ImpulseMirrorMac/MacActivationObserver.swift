@@ -58,7 +58,12 @@ final class MacActivationObserver {
         // `.notification` style with `notificationsAllowed: false` would fall
         // to counting, which is the opposite of what this decision says.
         let style: MirrorStyle = target.mirrorStyle == .notification ? .screen : target.mirrorStyle
-        switch InterceptionGate.decide(targetId: target.id, style: style) {
+        // `false` explicitly: the Mac posts no notifications at all, and the
+        // line above has already collapsed `.notification` onto the panel, so
+        // there is nothing for this to gate. (The compiler asked, which is
+        // what requiring the parameter is for.)
+        switch InterceptionGate.decide(targetId: target.id, style: style,
+                                       notificationsAllowed: false) {
         case .silent(let reason):
             if reason == .countingOnly { RetriggerGuard.stamp(target.id) }
             SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")

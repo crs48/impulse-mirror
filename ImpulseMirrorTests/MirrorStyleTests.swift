@@ -33,8 +33,10 @@ final class MirrorStyleTests: XCTestCase {
         let id = UUID()
         clearWindow(id)
 
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen), .present)
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count),
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .screen,
+                                               notificationsAllowed: false), .present)
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count,
+                                               notificationsAllowed: false),
                        .silent(.countingOnly))
         XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .notification,
                                                notificationsAllowed: true), .notify)
@@ -231,10 +233,12 @@ final class MirrorStyleTests: XCTestCase {
 
         // Silent: the seam stamps on `.countingOnly`, so the second fire is
         // the first one's echo.
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count),
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count,
+                                               notificationsAllowed: false),
                        .silent(.countingOnly))
         RetriggerGuard.stamp(id)
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count),
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count,
+                                               notificationsAllowed: false),
                        .silent(.cooldown), "one burst, one reach")
         clearWindow(id)
 
@@ -242,10 +246,33 @@ final class MirrorStyleTests: XCTestCase {
         // own reach.
         InterceptionPause.pause(until: Date().addingTimeInterval(600))
         defer { InterceptionPause.resume() }
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count),
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count,
+                                               notificationsAllowed: false),
                        .silent(.paused))
-        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count),
+        XCTAssertEqual(InterceptionGate.decide(targetId: id, style: .count,
+                                               notificationsAllowed: false),
                        .silent(.paused), "a paused fire arms nothing")
+    }
+
+    /// A question that never went out must stop claiming a surface (review,
+    /// 2026-09-07). The reach itself stands: the app really was opened, and
+    /// that is what a reach records.
+    func testAnUndeliveredQuestionLeavesACountedButUnaskedReach() throws {
+        let ctx = try makeContext()
+        let target = Target(displayName: "Reddit", urlScheme: "reddit://")
+        ctx.insert(target)
+        let reach = Reach(target: target, at: Date(), surface: Surface.appIntent.rawValue,
+                          intercepted: true)
+        ctx.insert(reach)
+        try ctx.save()
+
+        reach.intercepted = false   // what `SilentOpen.markUnasked` writes
+        try ctx.save()
+
+        let all = try ctx.fetch(FetchDescriptor<Reach>())
+        XCTAssertEqual(MirrorStats.reaches(all).count, 1, "the open still counts")
+        XCTAssertFalse(try XCTUnwrap(all.first).intercepted,
+                       "but nothing was ever shown for it")
     }
 
     #if os(iOS)

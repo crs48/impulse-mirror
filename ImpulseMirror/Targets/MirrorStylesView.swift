@@ -71,9 +71,9 @@ struct MirrorStylesView: View {
         .background(Tokens.surface.ignoresSafeArea())
         .navigationTitle("Mirror Styles")
         .inlineNavigationTitle()
-        // Both, deliberately: `task` for the first appearance, `onAppear` for
-        // every return from the pushed picker.
-        .task { reload() }
+        // `onAppear` alone: it covers the first appearance AND every return
+        // from the pushed picker, which is the only reason a second hook was
+        // ever added (review, 2026-09-07 — the pair fetched twice on open).
         .onAppear { reload() }
     }
 
@@ -99,6 +99,12 @@ struct MirrorStylesView: View {
         StylePickerView(app: target.displayName, current: target.mirrorStyle) { style in
             MirrorStyleWriter.apply(style, to: target, in: ctx)
         }
+        // Identity per mirror (review, 2026-09-07): the picker seeds its
+        // `@State` from `current` in `init`, and `@State` never re-reads an
+        // init parameter. Without this, a destination SwiftUI chose to reuse
+        // between two rows would open on the previous mirror's style and Done
+        // would write it onto this one.
+        .id(target.id)
         .navigationTitle("Mirror Style")
         .inlineNavigationTitle()
     }
@@ -135,6 +141,7 @@ struct MirrorStyleRow: View {
             StylePickerView(app: target.displayName, current: target.mirrorStyle) { style in
                 MirrorStyleWriter.apply(style, to: target, in: ctx)
             }
+            .id(target.id)          // see `MirrorStylesView.stylePicker`
             .navigationTitle("Mirror Style")
             .inlineNavigationTitle()
         } label: {

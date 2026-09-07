@@ -96,11 +96,19 @@ enum InterceptionGate {
     /// Every seam already holds the `Target` before it calls this (the 0076
     /// `isTracked` check), and the authorization answer is async — so passing
     /// both keeps this function pure over its arguments plus UserDefaults,
-    /// which is what lets `PauseTests` and `StyleGateTests` drive it with no
+    /// which is what lets `PauseTests` and `MirrorStyleTests` drive it with no
     /// store and no notification centre.
+    ///
+    /// **Neither has a default, deliberately** (review, 2026-09-07). A
+    /// defaulted `style` would let a seam that forgot to pass one compile
+    /// clean and silently intercept a mirror the user set to Silent, which is
+    /// the loudest regression this feature can produce; a defaulted
+    /// `notificationsAllowed` would let one silently count a mirror set to
+    /// Minimal. Required parameters make both a build error instead, and the
+    /// three seams are the whole call graph — the cost is one argument each.
     static func decide(targetId: UUID,
-                       style: MirrorStyle = .default,
-                       notificationsAllowed: Bool = false) -> Decision {
+                       style: MirrorStyle,
+                       notificationsAllowed: Bool) -> Decision {
         if !RetriggerGuard.shouldReflect(targetId) { return .silent(.cooldown) }
         if InterceptionPause.isPaused() { return .silent(.paused) }
         if TargetPause.isPaused(targetId) { return .silent(.paused) }
