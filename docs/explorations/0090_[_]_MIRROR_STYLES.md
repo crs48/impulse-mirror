@@ -743,8 +743,10 @@ The rest:
   to use Minimal."** with a button to `UIApplication.openSettingsURLString`.
 - Notifications turned off later, shown where the style is displayed:
   **"Notifications are off, so this one is just counting."**
-- Settings panel footer: **"Pausing stops every mirror from asking, whatever
-  its style. They all keep counting."**
+- Settings panel footer: **"Pause overrides these while it's on."** It names
+  which control wins rather than restating what pause does (Ananta): the
+  pause drawer already explains itself, and the question a list of styles
+  raises is what happens when both are set.
 - Connect guide, step 7's verdict: **"we showed you the reflection screen"** /
   **"we sent you a push notification"** / **"we counted it"**.
 
