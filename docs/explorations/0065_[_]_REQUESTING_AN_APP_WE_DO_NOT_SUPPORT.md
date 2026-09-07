@@ -30,8 +30,13 @@
 > `AppSearch`, fixes a live bug where searching "Twitter" returned nothing at
 > all, the entry being named X. It is separable and would stand on its own.
 >
-> **Naming.** The app is **Impulse Mirror**; this doc was written when it was
-> Attention Mirror, and was numbered 0061, then 0062, before landing at 0065.
+> **Naming and numbers.** The app is **Impulse Mirror**; this doc was written
+> when it was Attention Mirror, and was numbered 0061, then 0062, before landing
+> at 0065. Catalog figures in the sections below are also of their moment: they
+> say 145 apps and a ~75-app wishlist, which was true in August. 0088 has since
+> promoted 40 of those to universal links, so the catalog is **192 entries and
+> the wishlist is 30**. Nothing in the design turns on the number, but the
+> argument that "at 145 the ceiling binds rarely" binds even more rarely now.
 
 ## Problem Statement
 

@@ -11,22 +11,28 @@ import UIKit
 /// are grandfathered, but no new ones can be made). Adding an app is a code change,
 /// and a scheme that drifts is our bug rather than the user's workaround.
 ///
-/// 0061 grew it from 33 apps to ~190 across 16 categories. Two rules came with
-/// that size:
+/// 0061 grew it from 33 apps to ~190 across 16 categories, and 0088 added 47
+/// **universal-link** entries: an entry's address may be a custom scheme or an
+/// https URL, and `Entry.isUniversalLink` is how consumers tell. Two rules came
+/// with that size:
 ///
-/// 1. **Every scheme is confirmed on a device before it ships.** Schemes are
-///    undocumented by nature and drift between app versions, so a catalog this
-///    size cannot be assembled from community lists and trusted. Those lists are
-///    where candidates come from; the device is what makes them entries.
-/// 2. **`target.open_failed` is how we hear about drift afterwards.** A scheme
-///    that stops working is recorded in the failure ledger and shows up as a rate
-///    in the weekly runbook. Nothing here promises a scheme still works — only
-///    that it did when it was added.
+/// 1. **Every address is confirmed on a device before it ships** — scheme and
+///    universal link alike. Schemes are undocumented by nature and drift
+///    between app versions; a universal link is at least published (the app's
+///    AASA file names it), but whether the app actually opens is still only
+///    knowable by tapping with the app installed. Community lists and AASA
+///    probes are where candidates come from; the device is what makes them
+///    entries.
+/// 2. **`target.open_failed` and `target.ul_open_failed` are how we hear about
+///    drift afterwards.** An address that stops working is recorded in the
+///    failure ledger and shows up as a rate in the weekly runbook. Nothing here
+///    promises an address still works — only that it did when it was added.
 ///
 /// Every app carries its **own** SF Symbol, chosen for the app rather than its
-/// category (0061, second pass — symbols are the design). All 190 are distinct
-/// and every name was validated against the installed SF Symbols catalog at
-/// authoring time.
+/// category (0061, second pass — symbols are the design). Symbols are distinct
+/// across the whole catalog — `testEveryEntryHasItsOwnSymbol` enforces it, so
+/// the claim cannot rot the way a counted one would — and every name was
+/// validated against the installed SF Symbols catalog at authoring time.
 ///
 /// What that validation cannot prove is the *availability floor*: Apple ships
 /// no offline per-version data, so a symbol added after iOS 17 would validate
@@ -87,38 +93,68 @@ enum SchemeRegistry {
     struct Entry: Identifiable, Hashable {
         var id: String { scheme.isEmpty ? name : scheme }
         let name: String
-        /// The custom scheme. Never empty: an app whose scheme nobody has
-        /// confirmed is not an entry, it is a line in the wishlist below.
-        /// A catalog entry is a promise that tapping "Open" opens something.
+        /// The app's launch address — a custom scheme (`reddit://`) or, since
+        /// 0088, a universal link (`https://apnews.com/`). Never empty: an app
+        /// whose address nobody has confirmed is not an entry, it is a line in
+        /// the wishlist below. A catalog entry is a promise that tapping
+        /// "Open" opens something.
+        ///
+        /// The two kinds launch differently and the launcher branches on this
+        /// (`TargetLauncher`): an https address must go through
+        /// `.universalLinksOnly`, because a plain open with the app missing
+        /// would bounce to Safari and report *success* — stranding the user on
+        /// a website and silencing the failure ledger. An entry is one or the
+        /// other; `isUniversalLink` is the shared answer, so consumers never
+        /// re-derive it by prefix.
         let scheme: String
         /// The date this scheme was last seen to actually open its app on a
         /// device, or empty if it never has been.
         ///
         /// Schemes are undocumented and drift with app updates, so "we checked"
-        /// is worthless without "when". The August 2026 audit found three of
-        /// the thirty-three originally shipped schemes had already died —
-        /// Apple News, Temu and Shein — which is what a catalog with no
-        /// verification dates looks like after a year.
+        /// is worthless without "when". The August 2026 audit reported three
+        /// of the thirty-three originally shipped schemes dead — Apple News,
+        /// Temu and Shein — which is what a catalog with no verification
+        /// dates looks like after a year. One correction since (2026-09-06):
+        /// `applenews://` turned out to be alive — the check page can mark a
+        /// row FAILED on a slow tap — so treat that audit's other two deaths
+        /// as worth a re-tap too before anyone re-guesses their schemes.
         let verifiedOn: String
         let symbol: String
         let category: Category
         /// Other names people call this app, matched by search (0065).
         ///
-        /// Without these, searching "Twitter" returns **nothing** — the entry is
+        /// Without these, searching "Twitter" returns **nothing**: the entry is
         /// named X, and `AppSearch` only ever saw the display name. Every rename
-        /// has that shape (Max was HBO Max), as does every nickname somebody
-        /// types before the full name.
+        /// has that shape, as does every nickname somebody types before the
+        /// full name.
         ///
         /// Search and display only: `AppCode` keys off the entry, so the corpus
         /// vocabulary is untouched. `var` with a default so the memberwise
         /// initialiser keeps the existing call sites valid.
         var aliases: [String] = []
+
+        /// Whether `scheme` is a universal link rather than a custom scheme —
+        /// the field name is 0061's, kept because renaming it would touch
+        /// every entry to say nothing new.
+        var isUniversalLink: Bool { SchemeRegistry.isUniversalLink(scheme) }
     }
 
-    /// Well-known custom URL schemes for common apps (0001, expanded 0061).
-    /// These aren't published by Apple and can drift between app versions —
-    /// `openURL` reports the failure, which becomes a `target.open_failed`
-    /// ledger row rather than a silently dead button.
+    /// Whether `address` is a universal link. The one place prefix knowledge
+    /// lives (0088): `Entry.isUniversalLink`, the launcher, and the failure
+    /// ledger all answer through here. Case-insensitive, because RFC 3986
+    /// schemes compare case-insensitively and a grandfathered pre-0059 row can
+    /// hold anything its user once typed.
+    static func isUniversalLink(_ address: String) -> Bool {
+        let lower = address.lowercased()
+        return lower.hasPrefix("https://") || lower.hasPrefix("http://")
+    }
+
+
+    /// Well-known launch addresses for common apps (0001, expanded 0061,
+    /// universal links in 0088). Neither kind is guaranteed to keep working —
+    /// schemes drift with app updates, vendors reshuffle their AASA claims —
+    /// and the failed open becomes a `target.open_failed` /
+    /// `target.ul_open_failed` ledger row rather than a silently dead button.
     /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
@@ -138,6 +174,7 @@ enum SchemeRegistry {
         Entry(name: "RedNote", scheme: "xhsdiscover://", verifiedOn: "2026-08-05", symbol: "book.closed", category: .social),
         Entry(name: "Bluesky", scheme: "bluesky://", verifiedOn: "2026-08-05", symbol: "cloud", category: .social),
         Entry(name: "Mastodon", scheme: "mastodon://", verifiedOn: "2026-08-05", symbol: "network", category: .social),
+        Entry(name: "Skool", scheme: "https://www.skool.com/", verifiedOn: "2026-08-17", symbol: "graduationcap", category: .social),
         // Video & streaming
         Entry(name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video, aliases: ["YT"]),
         Entry(name: "Netflix", scheme: "nflx://", verifiedOn: "2026-08-05", symbol: "film.fill", category: .video),
@@ -152,6 +189,8 @@ enum SchemeRegistry {
         Entry(name: "Peacock", scheme: "peacock://", verifiedOn: "2026-08-05", symbol: "play.circle", category: .video),
         Entry(name: "Kick", scheme: "kick://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.left.and.right", category: .video),
         Entry(name: "Tubi", scheme: "tubitv://", verifiedOn: "2026-08-05", symbol: "play.rectangle.on.rectangle", category: .video),
+        Entry(name: "Max", scheme: "https://play.max.com/", verifiedOn: "2026-08-17", symbol: "play.square.fill", category: .video, aliases: ["HBO Max", "HBO"]),
+        Entry(name: "Paramount+", scheme: "https://www.paramountplus.com/", verifiedOn: "2026-08-17", symbol: "mountain.2.fill", category: .video),
         // Music & audio
         Entry(name: "Spotify", scheme: "spotify://", verifiedOn: "2026-08-05", symbol: "headphones", category: .music),
         Entry(name: "Apple Music", scheme: "music://", verifiedOn: "2026-08-05", symbol: "music.note.list", category: .music),
@@ -162,6 +201,7 @@ enum SchemeRegistry {
         Entry(name: "Pandora", scheme: "pandora://", verifiedOn: "2026-08-05", symbol: "radio", category: .music),
         Entry(name: "YouTube Music", scheme: "youtubemusic://", verifiedOn: "2026-08-05", symbol: "music.note.tv", category: .music),
         Entry(name: "Pocket Casts", scheme: "pktc://", verifiedOn: "2026-08-05", symbol: "antenna.radiowaves.left.and.right", category: .music),
+        Entry(name: "Amazon Music", scheme: "https://music.amazon.com/", verifiedOn: "2026-08-17", symbol: "waveform.circle", category: .music),
         // Messaging
         Entry(name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging, aliases: ["Whats App", "WA"]),
         Entry(name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging, aliases: ["Facebook Messenger", "FB Messenger"]),
@@ -174,6 +214,7 @@ enum SchemeRegistry {
         Entry(name: "Teams", scheme: "msteams://", verifiedOn: "2026-08-05", symbol: "person.3", category: .messaging),
         Entry(name: "WeChat", scheme: "weixin://", verifiedOn: "2026-08-05", symbol: "message.circle", category: .messaging),
         Entry(name: "GroupMe", scheme: "groupme://", verifiedOn: "2026-08-05", symbol: "person.2.circle", category: .messaging),
+        Entry(name: "LINE", scheme: "https://line.me/R/nv/chat", verifiedOn: "2026-08-17", symbol: "phone.bubble.fill", category: .messaging),
         // Mail
         Entry(name: "Gmail", scheme: "googlegmail://", verifiedOn: "2026-08-05", symbol: "envelope", category: .mail),
         Entry(name: "Outlook", scheme: "ms-outlook://", verifiedOn: "2026-08-05", symbol: "envelope.badge", category: .mail),
@@ -187,11 +228,16 @@ enum SchemeRegistry {
         Entry(name: "ChatGPT", scheme: "chatgpt://", verifiedOn: "2026-08-05", symbol: "sparkles", category: .ai),
         Entry(name: "Claude", scheme: "claude://", verifiedOn: "2026-08-05", symbol: "sparkle", category: .ai),
         Entry(name: "DeepSeek", scheme: "deepseek://", verifiedOn: "2026-08-05", symbol: "magnifyingglass.circle", category: .ai),
-        // Universal link, not a scheme: the IPA (ai.x.GrokApp) declares no
-        // CFBundleURLSchemes, only an associated domain. The reflection view
-        // opens https entries with `.universalLinksOnly`, so a missing app
-        // fails into the same "we couldn't open" path as a dead scheme.
+        // The first universal-link entry (0061 late addition): the IPA
+        // (ai.x.GrokApp) declares no CFBundleURLSchemes, only an associated
+        // domain. The general mechanics live on `Entry.scheme`'s doc.
         Entry(name: "Grok", scheme: "https://grok.com", verifiedOn: "2026-08-06", symbol: "atom", category: .ai),
+        Entry(name: "Gemini", scheme: "https://gemini.google.com/app/download/mobile", verifiedOn: "2026-08-17", symbol: "wand.and.stars", category: .ai),
+        Entry(name: "Perplexity", scheme: "https://www.perplexity.ai/search", verifiedOn: "2026-08-17", symbol: "magnifyingglass", category: .ai),
+        Entry(name: "Copilot", scheme: "https://copilot.microsoft.com/tasks", verifiedOn: "2026-08-17", symbol: "circle.dashed", category: .ai),
+        Entry(name: "Meta AI", scheme: "https://www.meta.ai/", verifiedOn: "2026-08-17", symbol: "infinity", category: .ai),
+        Entry(name: "Character.AI", scheme: "https://character.ai/profile/", verifiedOn: "2026-08-17", symbol: "theatermasks", category: .ai),
+        Entry(name: "Replika", scheme: "https://replika.com/chat", verifiedOn: "2026-08-17", symbol: "face.smiling", category: .ai),
         // News & reading
         Entry(name: "Substack", scheme: "substack://", verifiedOn: "2026-08-05", symbol: "envelope.open", category: .news),
         Entry(name: "Medium", scheme: "medium://", verifiedOn: "2026-08-05", symbol: "text.justify.left", category: .news),
@@ -208,6 +254,19 @@ enum SchemeRegistry {
         Entry(name: "Sky News", scheme: "skynews://", verifiedOn: "2026-08-05", symbol: "cloud.sun", category: .news),
         Entry(name: "SmartNews", scheme: "smartnews://", verifiedOn: "2026-08-05", symbol: "rectangle.3.group", category: .news),
         Entry(name: "News Break", scheme: "newsbreak://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.up.forward", category: .news),
+        Entry(name: "Apple News", scheme: "applenews://", verifiedOn: "2026-09-06", symbol: "apple.logo", category: .news),
+        Entry(name: "AP News", scheme: "https://apnews.com/", verifiedOn: "2026-08-17", symbol: "a.circle", category: .news),
+        Entry(name: "Reuters", scheme: "https://www.reuters.com/", verifiedOn: "2026-08-17", symbol: "globe", category: .news),
+        Entry(name: "Washington Post", scheme: "https://www.washingtonpost.com/", verifiedOn: "2026-08-17", symbol: "building.columns", category: .news),
+        Entry(name: "The Guardian", scheme: "https://www.theguardian.com/", verifiedOn: "2026-08-17", symbol: "shield", category: .news),
+        Entry(name: "WSJ", scheme: "https://www.wsj.com/market-data/quotes", verifiedOn: "2026-08-17", symbol: "doc.text", category: .news),
+        Entry(name: "Financial Times", scheme: "https://www.ft.com/video/", verifiedOn: "2026-08-17", symbol: "sterlingsign.circle", category: .news),
+        Entry(name: "Ground News", scheme: "https://ground.news/top", verifiedOn: "2026-08-17", symbol: "globe.americas", category: .news),
+        Entry(name: "Newsmax", scheme: "https://www.newsmaxtv.com/", verifiedOn: "2026-08-17", symbol: "n.circle", category: .news),
+        Entry(name: "Libby", scheme: "https://libbyapp.com/", verifiedOn: "2026-08-17", symbol: "books.vertical", category: .news),
+        Entry(name: "Fox News", scheme: "https://www.foxnews.com/", verifiedOn: "2026-08-17", symbol: "f.circle", category: .news),
+        Entry(name: "NPR", scheme: "https://www.npr.org/sections/news", verifiedOn: "2026-08-17", symbol: "radio.fill", category: .news),
+        Entry(name: "CNBC", scheme: "https://www.cnbc.com/apps/news/", verifiedOn: "2026-08-17", symbol: "banknote", category: .news),
         // Games
         Entry(name: "Clash of Clans", scheme: "clashofclans://", verifiedOn: "2026-08-05", symbol: "shield.fill", category: .games),
         Entry(name: "Roblox", scheme: "roblox://", verifiedOn: "2026-08-05", symbol: "cube.fill", category: .games),
@@ -228,6 +287,9 @@ enum SchemeRegistry {
         Entry(name: "Subway Surfers", scheme: "subwaysurfers://", verifiedOn: "2026-08-05", symbol: "figure.run", category: .games),
         Entry(name: "Free Fire", scheme: "freefire://", verifiedOn: "2026-08-05", symbol: "bolt.circle.fill", category: .games),
         Entry(name: "Among Us", scheme: "amongus://", verifiedOn: "2026-08-05", symbol: "person.fill.questionmark", category: .games),
+        Entry(name: "Chess.com", scheme: "https://www.chess.com/home", verifiedOn: "2026-08-17", symbol: "checkerboard.rectangle", category: .games),
+        Entry(name: "NYT Games", scheme: "https://www.nytimes.com/crosswords", verifiedOn: "2026-08-17", symbol: "squareshape.split.3x3", category: .games),
+        Entry(name: "Fortnite", scheme: "https://www.fortnite.com/play/", verifiedOn: "2026-08-17", symbol: "umbrella", category: .games),
         // Shopping
         Entry(name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping, aliases: ["Amazon Shopping"]),
         Entry(name: "eBay", scheme: "ebay://", verifiedOn: "2026-08-05", symbol: "tag", category: .shopping),
@@ -240,6 +302,13 @@ enum SchemeRegistry {
         Entry(name: "StockX", scheme: "stockx://", verifiedOn: "2026-08-05", symbol: "bag.circle", category: .shopping),
         Entry(name: "Zara", scheme: "zara://", verifiedOn: "2026-08-05", symbol: "bag.circle.fill", category: .shopping),
         Entry(name: "Costco", scheme: "costco://", verifiedOn: "2026-08-05", symbol: "cart.circle", category: .shopping),
+        Entry(name: "Vinted", scheme: "https://www.vinted.co.uk/", verifiedOn: "2026-08-17", symbol: "handbag", category: .shopping),
+        Entry(name: "Mercari", scheme: "https://www.mercari.com/", verifiedOn: "2026-08-17", symbol: "shippingbox", category: .shopping),
+        Entry(name: "H&M", scheme: "https://www2.hm.com/", verifiedOn: "2026-08-17", symbol: "h.square", category: .shopping),
+        Entry(name: "Sephora", scheme: "https://www.sephora.com/", verifiedOn: "2026-08-17", symbol: "paintbrush.pointed", category: .shopping),
+        Entry(name: "Wayfair", scheme: "https://www.wayfair.com/", verifiedOn: "2026-08-17", symbol: "sofa", category: .shopping),
+        Entry(name: "Best Buy", scheme: "https://www.bestbuy.com/", verifiedOn: "2026-08-17", symbol: "cart.circle.fill", category: .shopping),
+        Entry(name: "ASOS", scheme: "https://www.asos.com/search/", verifiedOn: "2026-08-17", symbol: "a.square", category: .shopping),
         // Finance & trading
         Entry(name: "Venmo", scheme: "venmo://", verifiedOn: "2026-08-05", symbol: "arrow.left.arrow.right.circle", category: .finance),
         Entry(name: "PayPal", scheme: "paypal://", verifiedOn: "2026-08-05", symbol: "creditcard", category: .finance),
@@ -249,15 +318,23 @@ enum SchemeRegistry {
         Entry(name: "Revolut", scheme: "revolut://", verifiedOn: "2026-08-05", symbol: "creditcard.circle", category: .finance),
         Entry(name: "E*TRADE", scheme: "etrade://", verifiedOn: "2026-08-05", symbol: "chart.xyaxis.line", category: .finance),
         Entry(name: "Fidelity", scheme: "fidelity://", verifiedOn: "2026-08-05", symbol: "building.columns.fill", category: .finance),
+        Entry(name: "Webull", scheme: "https://act.webull.com/", verifiedOn: "2026-08-17", symbol: "chart.bar", category: .finance),
+        Entry(name: "Monzo", scheme: "https://monzo.com/app", verifiedOn: "2026-08-17", symbol: "creditcard.fill", category: .finance),
         // Sports
         Entry(name: "ESPN", scheme: "sportscenter://", verifiedOn: "2026-08-05", symbol: "sportscourt", category: .sports),
         Entry(name: "The Athletic", scheme: "theathletic://", verifiedOn: "2026-08-05", symbol: "newspaper.circle", category: .sports),
         Entry(name: "FotMob", scheme: "fotmob://", verifiedOn: "2026-08-05", symbol: "soccerball", category: .sports),
         Entry(name: "theScore", scheme: "thescore://", verifiedOn: "2026-08-05", symbol: "list.star", category: .sports),
+        Entry(name: "NBA", scheme: "https://www.nba.com/standings", verifiedOn: "2026-08-17", symbol: "basketball", category: .sports),
+        Entry(name: "NFL", scheme: "https://www.nfl.com/scores", verifiedOn: "2026-08-17", symbol: "football", category: .sports),
         // Gambling & prediction
         Entry(name: "Sleeper", scheme: "sleeper://", verifiedOn: "2026-08-05", symbol: "moon.zzz", category: .gambling),
         Entry(name: "Polymarket", scheme: "polymarket://", verifiedOn: "2026-08-05", symbol: "chart.pie", category: .gambling),
         Entry(name: "Kalshi", scheme: "kalshi://", verifiedOn: "2026-08-05", symbol: "percent", category: .gambling),
+        Entry(name: "DraftKings", scheme: "https://sportsbook.draftkings.com/", verifiedOn: "2026-08-17", symbol: "crown", category: .gambling),
+        Entry(name: "FanDuel", scheme: "https://sportsbook.fanduel.com/", verifiedOn: "2026-08-17", symbol: "trophy", category: .gambling),
+        Entry(name: "bet365", scheme: "https://www.bet365.com/", verifiedOn: "2026-08-17", symbol: "checkmark.seal", category: .gambling),
+        Entry(name: "PrizePicks", scheme: "https://app.prizepicks.com/", verifiedOn: "2026-08-17", symbol: "arrow.up.arrow.down.circle", category: .gambling),
         // Dating
         Entry(name: "Tinder", scheme: "tinder://", verifiedOn: "2026-08-05", symbol: "flame", category: .dating),
         Entry(name: "Hinge", scheme: "hinge://", verifiedOn: "2026-08-05", symbol: "heart", category: .dating),
@@ -266,6 +343,7 @@ enum SchemeRegistry {
         Entry(name: "OkCupid", scheme: "okcupid://", verifiedOn: "2026-08-05", symbol: "checkmark.circle", category: .dating),
         Entry(name: "Feeld", scheme: "feeld://", verifiedOn: "2026-08-05", symbol: "heart.text.square", category: .dating),
         Entry(name: "Raya", scheme: "raya://", verifiedOn: "2026-08-05", symbol: "star.circle", category: .dating),
+        Entry(name: "Happn", scheme: "https://www.happn.com/hub", verifiedOn: "2026-08-17", symbol: "figure.walk", category: .dating),
         // Habit & streak
         Entry(name: "Duolingo", scheme: "duolingo://", verifiedOn: "2026-08-05", symbol: "flame.fill", category: .habit),
         Entry(name: "Strava", scheme: "strava://", verifiedOn: "2026-08-05", symbol: "figure.run.circle", category: .habit),
@@ -282,10 +360,14 @@ enum SchemeRegistry {
         Entry(name: "Zomato", scheme: "zomato://", verifiedOn: "2026-08-05", symbol: "cup.and.saucer.fill", category: .delivery),
         Entry(name: "Swiggy", scheme: "swiggy://", verifiedOn: "2026-08-05", symbol: "scooter", category: .delivery),
         Entry(name: "Starbucks", scheme: "starbucks://", verifiedOn: "2026-08-05", symbol: "mug.fill", category: .delivery),
+        Entry(name: "Grubhub", scheme: "https://www.grubhub.com/", verifiedOn: "2026-08-17", symbol: "takeoutbag.and.cup.and.straw.fill", category: .delivery),
+        Entry(name: "Seamless", scheme: "https://www.seamless.com/", verifiedOn: "2026-08-17", symbol: "bag.fill", category: .delivery),
+        Entry(name: "Wolt", scheme: "https://wolt.com/discovery", verifiedOn: "2026-08-17", symbol: "box.truck", category: .delivery),
         // Browsing & lurking
         Entry(name: "Zillow", scheme: "zillow://", verifiedOn: "2026-08-05", symbol: "house.circle", category: .browsing),
         Entry(name: "Redfin", scheme: "redfin://", verifiedOn: "2026-08-05", symbol: "building.2.crop.circle", category: .browsing),
         Entry(name: "Rightmove", scheme: "rightmove://", verifiedOn: "2026-08-05", symbol: "key", category: .browsing),
+        Entry(name: "Autotrader", scheme: "https://www.autotrader.com/", verifiedOn: "2026-08-17", symbol: "car", category: .browsing),
     ]
 
     // MARK: - Wanted, once someone finds a scheme
@@ -296,52 +378,33 @@ enum SchemeRegistry {
     // "Open" opens something, and an entry with no scheme quietly is not.
     //
     // The scheme beside each name is the candidate that was TRIED AND FAILED,
-    // recorded so nobody spends the same guess twice. To promote one: find the
-    // real scheme (Apple Configurator downloads the IPA to a Mac; unzip it and
-    // read CFBundleURLSchemes out of Info.plist), confirm it opens the app,
-    // then move the line up with today's date on it.
+    // recorded so nobody spends the same guess twice. Two promotion routes
+    // (0088): check the app's AASA for a universal link first (Apple's mirror
+    // at app-site-association.cdn-apple.com/a/v1/<domain> is the copy iOS
+    // reads, and it ignores the vendor's bot walls), and only then the IPA
+    // route for a scheme (Apple Configurator downloads it to a Mac; read
+    // CFBundleURLSchemes out of Info.plist). Either way, confirm it opens the
+    // app on a device, then move the line up with today's date on it.
     //
-    // Whole categories are absent for a reason rather than an oversight: nearly
-    // every sportsbook, most AI assistants, and most partisan news apps keep
-    // their schemes private.
-    //
-    // Video & streaming
-    //   Max                        tried: hbomax://
-    //   Paramount+                 tried: paramountplus://
-    //
-    // Music & audio
-    //   Amazon Music               tried: amazonmusic://
+    // What remains here after 0088's sweep is here for a reason rather than an
+    // oversight: mobile games route deep links through attribution SDKs
+    // (Branch, AppsFlyer) instead of first-party AASA, so a game with no
+    // scheme and no AASA claim is closed, not pending; and the rest publish
+    // either nothing or only share/auth-token links a bare "open the app" tap
+    // cannot use.
     //
     // Messaging
-    //   LINE                       tried: line://
     //   KakaoTalk                  tried: kakaotalk://
+    //     (kakaolink:// and kakaoplus://, from the Kakao SDK docs, failed
+    //     the 2026-08-17 device pass; install state was not recorded, so
+    //     they are unconfirmed rather than dead. kakaokompassauth:// remains
+    //     unguessed.)
     //
     // Mail
     //   Fastmail                   tried: fastmail://
     //
-    // AI & chat
-    //   Gemini                     tried: gemini://
-    //   Perplexity                 tried: perplexity://
-    //   Copilot                    tried: ms-copilot://
-    //   Meta AI                    tried: metaai://
-    //   Character.AI               tried: characterai://
-    //   Replika                    tried: replika://
-    //
     // News & reading
-    //   Apple News                 tried: applenews://
-    //   Pocket                     tried: pocket://
     //   BBC News                   tried: bbcnews://
-    //   Washington Post            tried: washingtonpost://
-    //   The Guardian               tried: guardian://
-    //   Libby                      tried: libby://
-    //   Reuters                    tried: reuters://
-    //   AP News                    tried: apnews://
-    //   WSJ                        tried: wsj://
-    //   Financial Times            tried: ft://
-    //   NPR                        tried: npr://
-    //   Ground News                tried: groundnews://
-    //   Fox News                   tried: foxnews://
-    //   Newsmax                    tried: newsmax://
     //   MSNBC                      tried: msnbc://
     //   Politico                   tried: politico://
     //   The Hill                   tried: thehill://
@@ -349,65 +412,41 @@ enum SchemeRegistry {
     // Games
     //   Words with Friends         tried: WordsWithFriends3://
     //   Minecraft                  tried: minecraft://
+    //     (minecraft://openServersTab, from Microsoft's Bedrock deep-link
+    //     docs, remains unattempted on a device: the app is paid and unowned.)
     //   Gardenscapes               tried: gardenscapes://
     //   Genshin Impact             tried: genshinimpact://
     //   Dice Dreams                tried: dicedreams://
     //   Solitaire Grand Harvest    tried: solitairegrandharvest://
     //   8 Ball Pool                tried: eightballpool://
-    //   Chess.com                  tried: chesscom://
-    //   NYT Games                  tried: nytxwd://
-    //   Fortnite                   tried: fortnite://
     //   Call of Duty Mobile        tried: codmobile://
     //   PUBG Mobile                tried: pubgmobile://
     //
     // Shopping
     //   Temu                       tried: temu://
     //   Shein                      tried: shein://
-    //   Vinted                     tried: vinted://
-    //   Mercari                    tried: mercari://
-    //   ASOS                       tried: asos://
-    //   H&M                        tried: hm://
-    //   Best Buy                   tried: bestbuy://
-    //   Wayfair                    tried: wayfair://
-    //   Sephora                    tried: sephora://
     //
     // Finance & trading
     //   Binance                    tried: binance://
     //   Crypto.com                 tried: cryptocom://
-    //   Webull                     tried: webull://
-    //   Monzo                      tried: monzo://
     //
     // Sports
-    //   NBA                        tried: nba://
-    //   NFL                        tried: nfl://
     //   Bleacher Report            tried: bleacherreport://
     //   Sofascore                  tried: sofascore://
     //
     // Gambling & prediction
-    //   DraftKings                 tried: draftkings://
-    //   FanDuel                    tried: fanduel://
-    //   bet365                     tried: bet365://
     //   Stake                      tried: stake://
     //   BetMGM                     tried: betmgm://
     //   Caesars                    tried: caesars://
     //   ESPN Bet                   tried: espnbet://
     //   Fanatics                   tried: fanatics://
-    //   PrizePicks                 tried: prizepicks://
     //   Underdog                   tried: underdog://
     //
     // Dating
     //   Match                      tried: match://
     //   Coffee Meets Bagel         tried: coffeemeetsbagel://
-    //   Happn                      tried: happn://
     //   Scruff                     tried: scruff://
     //
-    // Food delivery
-    //   Grubhub                    tried: grubhub://
-    //   Seamless                   tried: seamless://
-    //   Wolt                       tried: wolt://
-    //
-    // Browsing & lurking
-    //   Autotrader                 tried: autotrader://
 
     /// Known apps grouped by category, in category order — for the add-app picker.
     static var grouped: [(category: Category, entries: [Entry])] {

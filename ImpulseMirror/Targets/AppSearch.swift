@@ -49,14 +49,6 @@ enum AppSearch {
         terms.contains { matches($0, query) }
     }
 
-    /// Which alias a query matched, if it matched an alias rather than the
-    /// name. The row shows it, so an alias hit is legible: searching "Twitter"
-    /// and getting a row called "X" is only reassuring if the row says why.
-    static func matchedAlias(name: String, aliases: [String], query: String) -> String? {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !matches(name, trimmed) else { return nil }
-        return aliases.first { matches($0, trimmed) }
-    }
 
     /// The add screen's sections, as pure data (0061).
     ///

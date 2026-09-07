@@ -43,6 +43,7 @@ and the rest are cheaper or narrower.
 | The dead man's switch | whatever holds `AM_CANARY_PING_URL` | the canary is still *running* — catches the failures a red build can't |
 | Sentry `review.week_abandoned` | error level, tagged `failure_code` | somebody lost a week, and the `detail` says why — but never *who* |
 | Sentry `target.open_failed` | warning level, tagged `failure_code` | a tracked app's URL scheme has stopped opening it (0061) |
+| Sentry `target.ul_open_failed` | warning level, tagged `failure_code` | a universal-link entry refused to open (0088) — app missing, or the user told iOS to keep that domain in Safari; NOT scheme drift |
 
 ### The delivery ledger (0063)
 
@@ -136,6 +137,19 @@ names the apps you track — the app is recorded on-device only, for the user's
 own Diagnostics screen). So the signal is a *rate*, not a diagnosis. When it
 climbs, re-run the scheme testbed from 0061 section H against the top twenty
 apps and fix what has moved.
+
+### When `target.ul_open_failed` climbs
+
+Different code, different causes, mostly not ours (0088). A universal-link
+open refuses when the app is not installed, or when the user once long-pressed
+"Open in Safari" on that domain — iOS remembers that choice per domain,
+forever, and `.universalLinksOnly` then reports failure with the app sitting
+right there. Neither is drift and the scheme testbed reproduces neither. A
+slow burn of these is the expected background rate of user preference; what
+would actually mean vendor drift (an app dropping its AASA claim) shows up as
+a step change, and the check is the AASA itself:
+`curl https://app-site-association.cdn-apple.com/a/v1/<domain>` still naming
+the app's bundle id. Keep this rate out of the scheme-drift triage above.
 
 ## When something is wrong
 

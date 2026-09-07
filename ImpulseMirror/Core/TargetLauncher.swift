@@ -34,7 +34,7 @@ enum TargetLauncher {
     }
 
     static func open(_ url: URL, completion: @escaping (Bool) -> Void) {
-        guard url.scheme == "https" || url.scheme == "http" else {
+        guard SchemeRegistry.isUniversalLink(url.absoluteString) else {
             #if canImport(UIKit)
             UIApplication.shared.open(url) { completion($0) }
             #else

@@ -43,11 +43,80 @@ struct TrackedAppsView: View {
     /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
     @State private var setupShowsUntrack = false
 
+    /// 0088 — close this screen whenever the setup cover or the manage sheet
+    /// closes, rather than returning to the catalog behind it. True only from
+    /// the home's add sheet, where the user came to make one mirror: leaving
+    /// them standing in a 220-app list cost two dismissals to get back.
+    /// Settings keeps the default — it *pushes* this view, so the catalog is
+    /// the destination there and popping it would be a surprise.
+    ///
+    /// **Read directly from each surface's `onDismiss`, not from a flag any
+    /// button sets** (review pass, 0088 — see git history on this file for
+    /// the version that did it the other way, and the bug that came from it).
+    /// `onDismiss` fires no matter how the presentation ends — a button tap,
+    /// or an interactive swipe on the manage sheet's medium detent, which a
+    /// button-driven flag missed entirely: nothing set it on that path, so
+    /// swiping away silently stranded the user in the catalog. Checking this
+    /// property directly in `onDismiss` is correct by construction for every
+    /// exit, present or future, with nothing left for a new button to forget
+    /// to wire up.
+    ///
+    /// The consequence is honest enough to keep either way: the mirror is
+    /// created at tap time regardless of how setup ends, so someone who backs
+    /// out half-built, or simply swipes away, still added what they came for
+    /// and still wants the home.
+    var dismissesAfterSetup = false
+
     @State private var query = ""
     /// 0065 — set when a mail draft could not be opened, which is the one way
     /// requesting an app can fail.
     @State private var noMailClient = false
     @Environment(\.openURL) private var openURL
+
+    /// 0088 — the catalog, built once instead of on every body evaluation.
+    ///
+    /// `rows` used to be a computed property, so each pass rebuilt all ~145
+    /// rows: a `normalize` call and a `Row` allocation per catalog entry, plus
+    /// the dictionary of tracked targets. SwiftUI evaluates `body` on every
+    /// keystroke, so that whole walk ran per typed character, and
+    /// `AppSearch.sections` then sorted and bucketed the result on top of it.
+    /// Measured at 3.68x a shape-matched catalog-free screen where it had been
+    /// ~2.3x when the guard was written (`AddScreenRenderTests`).
+    ///
+    /// None of it depends on the query — only on `targets` — so it is rebuilt
+    /// when the tracked set changes and read the rest of the time. Searching
+    /// now costs one ranking pass over an array that already exists.
+    @State private var catalogRows: [Row] = []
+
+    /// The A-Z sectioning of `catalogRows`, cached for the same reason: while
+    /// browsing (the common case, and every scroll) the grouping is invariant,
+    /// so re-sorting 145 rows per body bought nothing.
+    @State private var browseSections: [(title: String, rows: [Row])] = []
+
+    /// What a rebuild keys on. Cheap to compute per body — the user's tracked
+    /// targets are a handful of rows, not the catalog — and it changes exactly
+    /// when a row's appearance here would: tracked or not, and which scheme it
+    /// claims. `targets` itself is a SwiftData array whose identity churns.
+    ///
+    /// A hash, not a `[String]` (review pass, 0088): SwiftUI reads this every
+    /// body evaluation to feed `onChange`'s equality check, and the original
+    /// per-target string interpolation allocated a `String` per tracked app,
+    /// every render, only to be thrown away as soon as the comparison
+    /// finished. `Hasher` combines the same three fields without allocating.
+    private var targetsSignature: Int {
+        var hasher = Hasher()
+        for t in targets {
+            hasher.combine(t.id)
+            hasher.combine(t.isTracked)
+            hasher.combine(t.urlScheme)
+        }
+        return hasher.finalize()
+    }
+
+    private func rebuildCatalog() {
+        catalogRows = buildRows()
+        browseSections = AppSearch.sections(catalogRows, name: \.name, query: "")
+    }
 
     /// Anchor for the scroll reset below.
     private enum Anchor { static let top = "top" }
@@ -95,7 +164,11 @@ struct TrackedAppsView: View {
                                     Button { open(row) } label: { appRow(row) }
                                         .buttonStyle(.plain)
                                     if index < section.rows.count - 1 {
-                                        CardDivider(inset: Tokens.rowDividerInset)
+                                        // 0088 review — no leading chip to
+                                        // clear any more; the inset lines up
+                                        // with the row's own text, which is
+                                        // exactly what `catalogRowInset` is.
+                                        CardDivider(inset: Tokens.catalogRowInset)
                                             .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                     }
                                 }
@@ -152,6 +225,20 @@ struct TrackedAppsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            // 0088 — the only thing that rebuilds the catalog. `initial: true`
+            // seeds it, so there is no separate seeding path to keep in step.
+            //
+            // This does mean the genuine first pass builds the rows twice: the
+            // `groups` fallback builds them to avoid an empty frame, and this
+            // fires immediately after. One extra build per screen open is a
+            // few milliseconds and buys a much simpler invalidation story.
+            // Note it also makes `AddScreenRenderTests`'s steady-state ratio
+            // read WORSE than before this optimisation (4.05 vs 3.68): that
+            // harness builds a fresh view for every sample, so every sample is
+            // a first pass and none of them can ever see the cache. The cache
+            // is for a live screen being typed into, which that test does not
+            // model.
+            .onChange(of: targetsSignature, initial: true) { _, _ in rebuildCatalog() }
             // A full-screen cover, not a sheet (0078 device feedback,
             // 2026-08-24): the accordion is a screen the user flips open and
             // returns to while building the automation, and doing that inside
@@ -164,8 +251,18 @@ struct TrackedAppsView: View {
                     manageTarget = nil
                 }
             }
-            .compatFullScreenCover(item: $setupTarget) { target in
+            .compatFullScreenCover(item: $setupTarget) {
+                // 0088 review — fires no matter how the cover closed. See
+                // `dismissesAfterSetup`'s own doc for why this checks the
+                // property directly instead of a flag each exit had to
+                // remember to set.
+                if dismissesAfterSetup { dismiss() }
+            } content: { target in
                 NavigationStack {
+                    // `onDone` cannot fire from this host — see
+                    // `dismissesAfterSetup`. Kept because the parameter is
+                    // required, and left doing the obvious thing so it stays
+                    // correct if the guide ever gains a finish action here.
                     AppSetupView(target: target,
                                  onDone: { setupTarget = nil },
                                  onUntrack: setupShowsUntrack ? {
@@ -175,7 +272,9 @@ struct TrackedAppsView: View {
                         .navigationTitle("Set Up \(target.displayName)")
                         .inlineNavigationTitle()
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Close") { setupTarget = nil } }
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { setupTarget = nil }
+                            }
                         }
                 }
             }
@@ -189,7 +288,21 @@ struct TrackedAppsView: View {
             // A working mirror gets the short manage sheet instead: one fact,
             // one act, no instructions. Medium detent — it is a glance, and
             // the catalog staying visible behind it says "nothing left to do".
-            .sheet(item: $manageTarget) { target in
+            //
+            // 0088 review — re-picking an app that's already tracked and
+            // already verified routes here (`open()`), not to the setup
+            // cover, so this needs the same `dismissesAfterSetup` check as
+            // that one, not a second copy of it. A first version of this fix
+            // used a button-set flag instead of reading the property directly
+            // in `onDismiss`, and missed this sheet's own swipe-to-dismiss
+            // gesture entirely — nothing sets a flag on a swipe, so it left
+            // the user stranded in the catalog on a gesture more natural than
+            // finding the Close button. `onDismiss` firing unconditionally,
+            // regardless of how the sheet closed, is what a flag can't give
+            // you and a direct property read can.
+            .sheet(item: $manageTarget) {
+                if dismissesAfterSetup { dismiss() }
+            } content: { target in
                 NavigationStack {
                     MirrorManageView(target: target,
                                      onUntrack: {
@@ -199,7 +312,9 @@ struct TrackedAppsView: View {
                         .navigationTitle(target.displayName)
                         .inlineNavigationTitle()
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Close") { manageTarget = nil } }
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { manageTarget = nil }
+                            }
                         }
                 }
                 .compatDetents([.medium])
@@ -211,32 +326,30 @@ struct TrackedAppsView: View {
     /// query is the request.
     ///
     /// A search that found nothing you meant is the exact moment the catalog
-    /// ceiling is discovered, and the app's name is already typed — so there is
+    /// ceiling is discovered, and the app's name is already typed, so there is
     /// nothing to ask for and no form to show. Tapping opens a prefilled email
     /// and the user takes it from there.
     ///
     /// Browsing has no equivalent button on purpose. Without a query there is
     /// no name, so a row there would need a text field, a sheet and a state
-    /// machine to collect one — which is the version of this feature that got
+    /// machine to collect one, which is the version of this feature that got
     /// built first and was too much for what it does.
+    ///
+    /// Drawn with `CatalogRow` like every other row on this screen (0088
+    /// dropped their leading icons), so the last row of a search reads as part
+    /// of the list rather than as a banner stuck to the end of it. The envelope
+    /// sits trailing, where a row's status chip goes, because it says what
+    /// tapping does rather than what the row is.
     @ViewBuilder
     private var requestRow: some View {
         if !trimmedQuery.isEmpty {
             Button { requestApp() } label: {
-                HStack(spacing: Tokens.Space.m) {
+                CatalogRow(name: "Request \u{201C}\(trimmedQuery)\u{201D}") {
                     Image(systemName: "envelope")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Tokens.textSecondary)
-                    Text("Request \u{201C}\(trimmedQuery)\u{201D}")
-                        .font(.amBody)
-                        .foregroundStyle(Tokens.textPrimary)
-                    Spacer(minLength: Tokens.Space.s)
                 }
-                .padding(.leading, Tokens.gutter)
-                .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-                .frame(minHeight: Tokens.rowHeight)
-                .contentShape(Rectangle())
+                .padding(.trailing, showsIndex ? Self.indexWidth : 0)
             }
             .buttonStyle(.plain)
             .padding(.top, Tokens.Space.l)
@@ -247,6 +360,9 @@ struct TrackedAppsView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Hand the draft to Mail. `openURL` reporting false is the one way this
+    /// feature can fail, and without the alert it would present as a button
+    /// that does nothing.
     private func requestApp() {
         guard let mail = AppRequest.mailURL(for: trimmedQuery) else { return }
         openURL(mail) { opened in
@@ -259,39 +375,48 @@ struct TrackedAppsView: View {
         }
     }
 
-    /// One catalog row. Keeps the SF Symbol (0061: iconography is design's
-    /// call, later) and the existing status chip; only the container changed.
+    /// One catalog row (0088 review): `CatalogRow`, not `AppRow` — see that
+    /// type's doc for why this list dropped its icon. The status chip is the
+    /// only thing that varies per row here now.
+    ///
+    /// `EquatableCatalogAppRow`, not a plain `CatalogRow` call, is the
+    /// cheapest thing tried against the remaining search lag (0088, "try #1
+    /// first" — see `RowStatus` for why this is safe rather than a
+    /// structural change in disguise).
     private func appRow(_ row: Row) -> some View {
-        HStack(spacing: Tokens.Space.m) {
-            // Resolved here, not in `rows`: this runs for the rows actually
-            // drawn, where building the Row list runs for all 220.
-            Image(systemName: SchemeRegistry.displaySymbol(row.symbol,
-                                                           fallback: row.fallbackSymbol))
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .foregroundStyle(row.isTracked ? Tokens.textPrimary : Tokens.textSecondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.name)
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textPrimary)
-                // 0065 — why this row answered to what was typed. Searching
-                // "Twitter" and getting a row called "X" is only reassuring if
-                // the row says so.
-                if let alias = AppSearch.matchedAlias(name: row.name,
-                                                      aliases: row.aliases,
-                                                      query: query) {
-                    Text(alias)
-                        .font(.amCaption)
-                        .foregroundStyle(Tokens.textSecondary)
+        EquatableCatalogAppRow(name: row.name, status: rowStatus(row))
+            .equatable()
+            .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+    }
+
+    /// The catalog row's content, `Equatable` (0088 review, "try #1 first"):
+    /// two consecutive body evaluations that would draw the same name and the
+    /// same status get to skip SwiftUI re-diffing that row at all. Plain
+    /// value inputs only (`String`, `RowStatus`) so `==` is trivial and free
+    /// — no `Row`, no `Target`, nothing that would make comparing two rows
+    /// itself the expensive part.
+    private struct EquatableCatalogAppRow: View, Equatable {
+        let name: String
+        let status: RowStatus
+
+        var body: some View {
+            CatalogRow(name: name) {
+                switch status {
+                case .untracked:
+                    EmptyView()
+                case .working:
+                    Label("Working", systemImage: "checkmark.seal.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption).foregroundStyle(.green)
+                case .testing:
+                    Text("Test")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                        .foregroundStyle(Color.accentColor)
                 }
             }
-            Spacer(minLength: Tokens.Space.s)
-            status(row)
         }
-        .padding(.leading, Tokens.gutter)
-        .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-        .frame(minHeight: Tokens.rowHeight)
-        .contentShape(Rectangle())
     }
 
     // MARK: Grouping and search
@@ -299,14 +424,36 @@ struct TrackedAppsView: View {
     /// Alphabetical sections, or one ranked list while searching. The logic
     /// is `AppSearch.sections` so it can be tested without SwiftData.
     private var groups: [(title: String, rows: [Row])] {
-        // Searching reads name + aliases; browsing still reads the name alone,
-        // so an alias can never mint a second letter section (0065).
-        AppSearch.sections(rows, name: \.name,
-                           terms: { [$0.name] + $0.aliases }, query: query)
+        // The very first body evaluation runs before `onChange(initial:)`, so
+        // the caches are still empty there. Build directly rather than render
+        // an empty catalog for a frame — which reads as "No apps match" on a
+        // screen that has 145 of them.
+        guard !catalogRows.isEmpty else {
+            return AppSearch.sections(buildRows(), name: \.name,
+                                      terms: Self.terms, query: query)
+        }
+        // Browsing reuses the cached grouping; searching ranks the cached rows.
+        // Either way nothing walks `SchemeRegistry.known` here any more.
+        //
+        // 0065 — only the SEARCH branch reads aliases. Browsing keeps reading
+        // the name alone, which is what stops an alias minting a second letter
+        // section and moving X out from under X.
+        return showsIndex ? browseSections
+                          : AppSearch.sections(catalogRows, name: \.name,
+                                               terms: Self.terms, query: query)
     }
 
-    private func rank(_ rows: [Row], for query: String) -> [Row] {
-        AppSearch.rank(rows, key: \.name, for: query)
+    /// A row's searchable terms: its name plus any aliases (0065).
+    private static let terms: (Row) -> [String] = { [$0.name] + $0.aliases }
+
+    /// A row's status, as data rather than a view (0088 review). Exists so
+    /// `EquatableCatalogAppRow` below has something plain and `Equatable` to
+    /// compare two rows on — `some View` can't be compared for equality, but
+    /// this enum can.
+    private enum RowStatus: Equatable {
+        case untracked
+        case testing
+        case working
     }
 
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
@@ -314,21 +461,19 @@ struct TrackedAppsView: View {
     /// whole row is already the button, and a plus glyph repeated down 190 rows
     /// reads as furniture rather than as an invitation. The trailing edge carries
     /// only the two states that are actually news.
-    @ViewBuilder
-    private func status(_ row: Row) -> some View {
-        if !row.isTracked {
-            EmptyView()
-        } else if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
-            Label("Working", systemImage: "checkmark.seal.fill")
-                .labelStyle(.titleAndIcon)
-                .font(.caption).foregroundStyle(.green)
-        } else {
-            Text("Test")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                .foregroundStyle(Color.accentColor)
+    ///
+    /// The live lookup (`AutomationVerification.hasFired`) lives here, same as
+    /// always — this still runs on every body evaluation, exactly like before.
+    /// `.equatable()` was never about skipping this cheap check; it is about
+    /// skipping the SwiftUI-internal work of re-diffing a row whose *result*
+    /// did not change, which is what turning that result into a plain,
+    /// comparable enum makes possible.
+    private func rowStatus(_ row: Row) -> RowStatus {
+        guard row.isTracked else { return .untracked }
+        if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
+            return .working
         }
+        return .testing
     }
 
     // MARK: Rows
@@ -351,25 +496,15 @@ struct TrackedAppsView: View {
         /// use a UUID instead.
         let id: String
         let name: String
-        /// The **authored** symbol, not the resolved one. Resolution is a
-        /// display concern (`SchemeRegistry.displaySymbol`) and depends on the
-        /// running OS; persisting its result would freeze a degraded icon into
-        /// the target forever, on a phone that may later be updated.
-        let symbol: String
-        let fallbackSymbol: String
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
-        /// Other names this app answers to (0065). Search reads them; the
-        /// letter rail and the browse sort never do, so X stays under X.
+        /// Other names this app answers to (0065). Only searching reads them;
+        /// the letter rail and the browse sort never do, so X stays under X.
         var aliases: [String] = []
-
-        /// A grandfathered target's symbol was chosen by the user in a form
-        /// that no longer exists, so there is no category to fall back to.
-        static let grandfatheredFallback = "app"
     }
 
-    private var rows: [Row] {
+    private func buildRows() -> [Row] {
         var byScheme: [String: Target] = [:]
         for t in targets where !t.urlScheme.isEmpty { byScheme[t.urlScheme] = t }
 
@@ -382,8 +517,6 @@ struct TrackedAppsView: View {
             seen.insert(scheme)
             let t = byScheme[scheme]
             result.append(Row(id: entry.name, name: entry.name,
-                              symbol: entry.symbol,
-                              fallbackSymbol: entry.category.fallbackSymbol,
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t,
                               aliases: entry.aliases))
         }
@@ -398,8 +531,7 @@ struct TrackedAppsView: View {
         // SwiftUI dropping one.
         for t in targets where !seen.contains(t.urlScheme) {
             result.append(Row(id: t.id.uuidString,
-                              name: t.displayName, symbol: t.sfSymbol,
-                              fallbackSymbol: Row.grandfatheredFallback,
+                              name: t.displayName,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
         }
         return result
@@ -450,13 +582,4 @@ struct TrackedAppsView: View {
         ctx.saveRecordingFailure()
     }
 
-    /// Soft untrack — keeps the row + history, drops the app from the picker (and from
-    /// the action's App-field suggestions).
-    private func untrack(_ row: Row) {
-        guard let t = row.target else { return }
-        t.isTracked = false
-        t.endObserving()
-        Target.pruneResidue(for: t.id)
-        ctx.saveRecordingFailure()
-    }
 }

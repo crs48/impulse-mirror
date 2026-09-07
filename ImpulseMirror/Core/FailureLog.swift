@@ -32,10 +32,19 @@ enum FailureCode: String, Codable, CaseIterable, Sendable {
     // intercepted and still recorded the reach, so only the shortcut out is
     // missing. Not worth waking anyone; worth noticing on a Monday.
     case targetOpenFailed     = "target.open_failed"
-    // App request (0065). The mail draft could not be opened — in practice a
-    // device with no mail account — so the request never got composed. Detail
-    // is a fixed code (`no_mail_client`), never the app name the user typed:
-    // the ledger is exportable and shareable, and that name is the one thing in
+    // Catalog, universal-link entries (0088). Same tap, different diagnosis:
+    // `.universalLinksOnly` refuses when the app is missing OR when the user
+    // has told iOS to open that domain in Safari (a long-press choice that
+    // sticks forever) -- neither of which is drift, and neither of which the
+    // scheme testbed can reproduce. Kept apart from `targetOpenFailed` so the
+    // runbook's drift rate stays a drift rate now that a quarter of the
+    // catalog opens by universal link.
+    case universalLinkOpenFailed = "target.ul_open_failed"
+
+    // App request (0065). The mail draft could not be opened, in practice a
+    // device with no mail account, so the request never got composed. Detail is
+    // a fixed code (`no_mail_client`), never the app name the user typed: the
+    // ledger is exportable and shareable, and that name is the one thing in
     // this feature the user wrote.
     case appRequestFailed     = "app_request.failed"
 

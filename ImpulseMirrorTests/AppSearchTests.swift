@@ -260,6 +260,21 @@ final class SchemeVerificationTests: XCTestCase {
         XCTAssertTrue(orphaned.isEmpty, "verified, but shipping no scheme: \(orphaned)")
     }
 
+    /// Every address is fully qualified. `SchemeRegistry.normalize` appends
+    /// "://" to anything lacking it, so a bare-host entry ("news.apple.com")
+    /// would be corrupted into a legal-but-dead custom scheme
+    /// ("news.apple.com://") on its way into a Target — a visible failure on
+    /// device, invisible to every other test (0088 review).
+    @MainActor
+    func testEveryAddressIsFullyQualified() {
+        for entry in SchemeRegistry.known {
+            XCTAssertTrue(entry.scheme.contains("://"),
+                          "\(entry.name): '\(entry.scheme)' would be corrupted by normalize()")
+            XCTAssertEqual(entry.scheme, SchemeRegistry.normalize(entry.scheme),
+                           "\(entry.name): normalize() must be a no-op on catalog entries")
+        }
+    }
+
     @MainActor
     func testVerificationDatesAreISOAndPlausible() {
         for entry in SchemeRegistry.known where !entry.verifiedOn.isEmpty {
@@ -343,15 +358,6 @@ final class SchemeVerificationTests: XCTestCase {
         XCTAssertNil(browse.first { $0.title == "T" }?.rows.first { $0.name == "X" })
     }
 
-    /// The row shows which alias answered, so "I searched Twitter and got X"
-    /// reads as understanding rather than a mistake.
-    @MainActor
-    func testMatchedAliasIsReportedOnlyWhenTheNameDidNotMatch() {
-        XCTAssertEqual(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: "twit"),
-                       "Twitter")
-        XCTAssertNil(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: "x"))
-        XCTAssertNil(AppSearch.matchedAlias(name: "X", aliases: ["Twitter"], query: ""))
-    }
 
     /// An alias that is *another* app's name would send a request for that app
     /// to the wrong answer, and put the wrong row under the search.
