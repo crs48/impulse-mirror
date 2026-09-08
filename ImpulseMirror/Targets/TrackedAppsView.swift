@@ -328,53 +328,72 @@ struct TrackedAppsView: View {
     ///
     /// It was a row first, reading `Request "<query>"` with a trailing
     /// envelope, and on device that looked like a catalog entry that had lost
-    /// its app (Ananta, 2026-09-08). A row is the wrong shape for this: every
-    /// other row on this screen is an app you can track, and this one is a
-    /// sentence about what to do when none of them is the one you meant. So it
-    /// says that, in words, and spells the address out.
+    /// its app. A row is the wrong shape: every other row on this screen is an
+    /// app you can track, and this one is a sentence about what to do when none
+    /// of them is the one you meant.
     ///
-    /// **Two ways to act, because one of them can be missing.** Tapping the
-    /// address opens a prefilled draft; `Copy` puts the address on the
-    /// clipboard for a device with no mail client, or for somebody who would
-    /// rather write from a laptop. Without the second, a Mail-less device meets
-    /// a control that does nothing, and that device is not rare enough to treat
-    /// as an error path.
+    /// The second pass was that sentence with the address as a tinted link and
+    /// a bare icon button beside it, which read as iOS rather than as this app
+    /// (Ananta, 2026-09-08). A system-blue link and a floating glyph are the
+    /// two things `Tokens` has no vocabulary for: it is a closed paper-and-ink
+    /// system whose one chip colour is sand. So the note now speaks it — a card
+    /// on the paper ground, ink text, and the two acts as sand chips, which is
+    /// the same idiom as `AppRow`'s letter avatar.
+    ///
+    /// **Two acts, because one of them can be missing.** `Email` opens a
+    /// prefilled draft; `Copy` puts the address on the clipboard for a device
+    /// with no mail client, or for somebody who would rather write from a
+    /// laptop. The address itself is text rather than a third control: with two
+    /// labelled chips underneath, nothing is left to guess about what is
+    /// tappable.
     @ViewBuilder
     private var requestNote: some View {
         if !trimmedQuery.isEmpty {
-            VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                Text("If you can't find the app you're looking for, request it by emailing:")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Card {
+                VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                    Text("If you can't find the app you're looking for, request it by emailing us:")
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: Tokens.Space.s) {
-                    Button { requestApp() } label: {
-                        Text(BugReport.supportAddress)
-                            .font(.amBody.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                    Text(BugReport.supportAddress)
+                        .font(.amBody.weight(.semibold))
+                        .foregroundStyle(Tokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+
+                    HStack(spacing: Tokens.Space.s) {
+                        noteChip("Email", systemImage: "envelope") { requestApp() }
+                        noteChip(copiedAddress ? "Copied" : "Copy",
+                                 systemImage: copiedAddress ? "checkmark" : "doc.on.doc") {
+                            copyAddress()
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Email \(BugReport.supportAddress)")
-
-                    Spacer(minLength: Tokens.Space.s)
-
-                    Button { copyAddress() } label: {
-                        Label(copiedAddress ? "Copied" : "Copy",
-                              systemImage: copiedAddress ? "checkmark" : "doc.on.doc")
-                            .font(.amCaption.weight(.semibold))
-                            .foregroundStyle(Tokens.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Copy the support address")
+                    .padding(.top, Tokens.Space.xs)
                 }
+                .padding(Tokens.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, Tokens.gutter)
             .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
             .padding(.top, Tokens.Space.m)
         }
+    }
+
+    /// A sand chip, the design system's one chip idiom (`AppRow`'s avatar,
+    /// `Tokens.chip` on `Tokens.onChip`). Flat fill, no border, no tint.
+    private func noteChip(_ title: String,
+                          systemImage: String,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.amCaption.weight(.semibold))
+                .foregroundStyle(Tokens.onChip)
+                .padding(.horizontal, Tokens.Space.m)
+                .padding(.vertical, Tokens.Space.s)
+                .background(Capsule().fill(Tokens.chip))
+        }
+        .buttonStyle(.plain)
     }
 
     private func copyAddress() {
