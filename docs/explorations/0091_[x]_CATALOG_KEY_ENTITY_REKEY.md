@@ -78,7 +78,7 @@ The change is four moves:
   one lightweight stage. The V3 work must freeze V2 first.
 - `MigrationTests` — proves V1 → V2 against a real on-disk store; the
   pattern to extend.
-- Context docs: `0092_[_]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
+- Context docs: `0092_[x]_ICLOUD_SHORTCUT_LINKS.md` (the links closure
   record and this design's origin), 0059 (catalog ceiling), 0054 (migration
   discipline), 0031 (entity/parameter contract lessons).
 
@@ -213,13 +213,14 @@ into the existing `SetupIncompleteView` repair screen.
 
 - [x] Full test suite passes (freeze test, `MigrationTests` V1→…→V6).
 - [x] App and Mac targets build.
-- [ ] Device (Ananta): update over an existing store → history and targets
-      intact; automations either still fire or are re-bound in one tap — and
-      the test MUST include at least one automation built on a pre-0091
-      build, since AppIntents delivering the old UUID-typed identifier into
-      the String-typed parameter is the migration's load-bearing assumption;
-      new automation binds via picker; firing records a reach and flips
-      the ✓ Working chip. **No merge to main before this passes.**
+- [x] Device (Ananta, 2026-09-08): update over the real store → history and
+      targets intact, a new binding made through the picker works, and a
+      fresh intercept records its reach. The load-bearing assumption held:
+      **pre-0091 automations kept working without any rebinding** —
+      AppIntents delivered the old UUID-typed identifiers into the
+      String-typed parameter, so the legacy branch resolved them and nobody
+      re-picked anything. The one-tap re-pick remains as the repair for any
+      binding that ever fails to decode.
 - [x] Device, best-effort only (not gating): the first-fire creation path —
       a binding whose catalog key has no `Target` row — arises from
       delete-and-reinstall while automations survive in Shortcuts, which is
@@ -230,7 +231,7 @@ into the existing `SetupIncompleteView` repair screen.
 
 ## References
 
-- `docs/explorations/0092_[_]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
+- `docs/explorations/0092_[x]_ICLOUD_SHORTCUT_LINKS.md` — origin analysis,
   head-to-head, and the links closure this replaces.
 - 0059 (catalog ceiling), 0054 (SchemaHistory discipline), 0031
   (entity/parameter persistent-contract lessons), 0001 (original intent).
