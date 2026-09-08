@@ -191,13 +191,14 @@ struct TrackedAppsView: View {
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
                         }
-                        // 0065 — close the results with a hairline when the
-                        // note follows. Dividers are drawn BETWEEN rows, so the
-                        // last result has no bottom edge, and a single hit sat
-                        // in open paper with the card's fill below it: the row
-                        // read as floating and the card took the eye (Ananta,
-                        // 2026-09-08). One line gives the list an end.
-                        if !sections.isEmpty && !trimmedQuery.isEmpty {
+                        // 0065 — close every search with a hairline, results
+                        // or not. Dividers are drawn BETWEEN rows, so the last
+                        // result had no bottom edge and a single hit sat in
+                        // open paper, reading as floating; "No apps match" had
+                        // no edge either (Ananta, 2026-09-08). One line, in
+                        // both cases, so the note always sits under something
+                        // rather than beside it.
+                        if !trimmedQuery.isEmpty {
                             CardDivider(inset: Tokens.catalogRowInset)
                                 .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                         }
@@ -346,9 +347,16 @@ struct TrackedAppsView: View {
     /// a bare icon button beside it, which read as iOS rather than as this app
     /// (Ananta, 2026-09-08). A system-blue link and a floating glyph are the
     /// two things `Tokens` has no vocabulary for: it is a closed paper-and-ink
-    /// system whose one chip colour is sand. So the note now speaks it — a card
-    /// on the paper ground, ink text, and the two acts as sand chips, which is
-    /// the same idiom as `AppRow`'s letter avatar.
+    /// system whose one chip colour is sand. So the note speaks that instead:
+    /// ink text and two sand chips, the same idiom as `AppRow`'s letter avatar.
+    ///
+    /// The third pass took the card back off. Wrapping the note in one did
+    /// separate it from the rows, but a filled, shadowed surface next to plain
+    /// text on paper outweighed the results it was a footnote to (Ananta, same
+    /// day). The hairline above it already does the separating, and it does it
+    /// the way the rest of this screen does. 0088's "no cards here" holds after
+    /// all, for a reason its own note did not anticipate: on a screen with no
+    /// other card, one card is not a group, it is emphasis.
     ///
     /// **Two acts, because one of them can be missing.** `Email` opens a
     /// prefilled draft; `Copy` puts the address on the clipboard for a device
@@ -359,34 +367,33 @@ struct TrackedAppsView: View {
     @ViewBuilder
     private var requestNote: some View {
         if !trimmedQuery.isEmpty {
-            Card {
-                VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                    Text("If you can't find the app you're looking for, request it by emailing us:")
-                        .font(.amBody)
-                        .foregroundStyle(Tokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Text("If you can't find the app you're looking for, request it by emailing us:")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    Text(BugReport.supportAddress)
-                        .font(.amBody.weight(.semibold))
-                        .foregroundStyle(Tokens.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                Text(BugReport.supportAddress)
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
 
-                    HStack(spacing: Tokens.Space.s) {
-                        noteChip("Email", systemImage: "envelope") { requestApp() }
-                        noteChip(copiedAddress ? "Copied" : "Copy",
-                                 systemImage: copiedAddress ? "checkmark" : "doc.on.doc") {
-                            copyAddress()
-                        }
+                HStack(spacing: Tokens.Space.s) {
+                    noteChip("Email", systemImage: "envelope") { requestApp() }
+                    noteChip(copiedAddress ? "Copied" : "Copy",
+                             systemImage: copiedAddress ? "checkmark" : "doc.on.doc") {
+                        copyAddress()
                     }
-                    .padding(.top, Tokens.Space.xs)
                 }
-                .padding(Tokens.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, Tokens.Space.xs)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Prose sits at the gutter, like "No apps match" above it. The rows
+            // are inset further (`catalogRowInset`); this is not a row.
             .padding(.leading, Tokens.gutter)
             .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
-            .padding(.top, Tokens.Space.m)
+            .padding(.top, Tokens.Space.l)
         }
     }
 
