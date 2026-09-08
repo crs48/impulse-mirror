@@ -199,8 +199,17 @@ struct TrackedAppsView: View {
                         // both cases, so the note always sits under something
                         // rather than beside it.
                         if !trimmedQuery.isEmpty {
-                            CardDivider(inset: Tokens.catalogRowInset)
+                            // Two differences when the search found nothing.
+                            // The line is inset to the GUTTER, where the prose
+                            // above it starts, rather than to `catalogRowInset`
+                            // where rows start. And it takes its own top space:
+                            // a row gives the line room through `rowHeight`,
+                            // prose has none, so without this it sits tight
+                            // against "No apps match" (Ananta, 2026-09-08).
+                            CardDivider(inset: sections.isEmpty ? Tokens.gutter
+                                                                : Tokens.catalogRowInset)
                                 .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+                                .padding(.top, sections.isEmpty ? Tokens.Space.l : 0)
                         }
                         // 0065 — the request valve, at the bottom of any
                         // search: the one that found nothing, and the one that
