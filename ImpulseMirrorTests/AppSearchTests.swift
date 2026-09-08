@@ -321,4 +321,110 @@ final class SchemeVerificationTests: XCTestCase {
                            "\(name) is both shipped and listed as wanted")
         }
     }
+
+    // MARK: Aliases (0065)
+
+    /// The regression the tiering exists for: an alias must never displace an
+    /// app the query actually names. WhatsApp answers to "WA", and three real
+    /// apps begin with those letters.
+    @MainActor
+    func testANameMatchOutranksAnAliasMatch() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "wa")
+        let names = hits.first?.rows.map(\.name) ?? []
+        let whatsApp = names.firstIndex(of: "WhatsApp")
+        for named in ["Walmart", "Wayfair", "Washington Post"] where names.contains(named) {
+            let other = names.firstIndex(of: named)!
+            XCTAssertTrue(whatsApp == nil || other < whatsApp!,
+                          "\(named) is named \"wa...\"; WhatsApp only answers to an alias")
+        }
+    }
+
+    /// Same rule, the case that pointed it out: Facebook answers to "Meta".
+    @MainActor
+    func testMetaFindsMetaAIBeforeFacebook() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "Meta")
+        XCTAssertEqual(hits.first?.rows.first?.name, "Meta AI")
+    }
+
+    /// And the tiering must not cost an alias its whole purpose.
+    @MainActor
+    func testAnAliasStillWinsWhenNoNameMatches() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "Twitter")
+        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+    }
+
+    /// The bug aliases were added for: before them, searching the most likely
+    /// query a new user types returned nothing at all.
+    @MainActor
+    func testSearchingTwitterFindsX() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases,
+                                      query: "Twitter")
+        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+    }
+
+    /// An alias prefix beats mere containment, but loses to a name prefix.
+    ///
+    /// "twit" is the case that shows both halves at once: Twitch is *named*
+    /// that way and comes first, X answers only through its "Twitter" alias and
+    /// comes straight after. An earlier version of this test asserted X first,
+    /// which encoded the flat rule that let WhatsApp's "WA" outrank Walmart.
+    @MainActor
+    func testAnAliasPrefixSitsBelowANamePrefixAndAboveContainment() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases,
+                                      query: "twit")
+        let names = hits.first?.rows.map(\.name) ?? []
+        XCTAssertEqual(names.first, "Twitch", "Twitch is named \"twit...\"")
+        let x = try? XCTUnwrap(names.firstIndex(of: "X"))
+        XCTAssertNotNil(x, "X must still be found through its alias")
+        // Nothing that merely contains the letters may sit above the alias hit.
+        for (i, n) in names.enumerated() where i < (x ?? 0) {
+            XCTAssertTrue(n.lowercased().hasPrefix("twit"),
+                          "\(n) matched only by containment yet outranks the alias hit")
+        }
+    }
+
+    /// The split that keeps the letter rail honest: aliases reach searching and
+    /// never reach browsing, so X stays under X and never appears under T.
+    @MainActor
+    func testAliasesDoNotAffectBrowsingOrder() {
+        let browse = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                        aliases: \.aliases,
+                                        query: "")
+        let sectionOf = { (app: String) -> String? in
+            browse.first { $0.rows.contains { $0.name == app } }?.title
+        }
+        XCTAssertEqual(sectionOf("X"), "X")
+        XCTAssertNil(browse.first { $0.title == "T" }?.rows.first { $0.name == "X" })
+    }
+
+
+    /// An alias that is *another* app's name would send a request for that app
+    /// to the wrong answer, and put the wrong row under the search.
+    ///
+    /// Scoped to other entries on purpose. An alias that normalises to its own
+    /// entry's own name is fine and often useful: "Whats App" collapses to
+    /// WhatsApp under the comparison below, and is still the only reason
+    /// searching *with* the space finds anything, since `AppSearch` matches
+    /// substrings rather than normalising.
+    @MainActor
+    func testNoAliasIsAnotherAppsName() {
+        func key(_ s: String) -> String {
+            s.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        for entry in SchemeRegistry.known {
+            let others = Set(SchemeRegistry.known
+                .filter { $0.name != entry.name }
+                .map { key($0.name) })
+            for alias in entry.aliases {
+                XCTAssertFalse(others.contains(key(alias)),
+                               "\(entry.name)'s alias \"\(alias)\" is another app's name")
+            }
+        }
+    }
+
 }

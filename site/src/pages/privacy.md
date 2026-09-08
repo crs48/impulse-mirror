@@ -35,14 +35,21 @@ onboarding" or "completed a reflection". Never free text, never the name of
 an app you track. No advertising identifier, no cross-app tracking, no personal
 profile.
 
-## Reporting a problem
+## Getting in touch
 
-The **Report a problem** button opens a prefilled email in your own mail app.
-The app sends nothing itself. You can read, edit, or delete every part before
-sending. The prefilled part contains only technical details (app version, OS
-major version, crash summaries), never the apps you track or anything you wrote
-or spoke. Sending it shows us your email address; reports go to our support
-inbox and are never public.
+Two buttons in the app open a prefilled email in your own mail app. The app
+sends nothing itself. In both cases you can read, edit, or delete every part
+before sending, sending it shows us your email address, and messages go to our
+support inbox and are never public.
+
+**Report a problem.** The prefilled part contains only technical details (app
+version, OS major version, crash summaries), never the apps you track or
+anything you wrote or spoke.
+
+**Request an app.** If you search for an app we don't support yet, you can ask
+us to add it. The prefilled part contains only the app name you searched for,
+your platform, and the app version. Nothing is sent unless you send the email
+yourself.
 
 ## This website
 

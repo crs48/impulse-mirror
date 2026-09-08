@@ -130,6 +130,18 @@ enum SchemeRegistry {
         let verifiedOn: String
         let symbol: String
         let category: Category
+        /// Other names people call this app, matched by search (0065).
+        ///
+        /// Without these, searching "Twitter" returns **nothing**: the entry is
+        /// named X, and `AppSearch` only ever saw the display name. Every rename
+        /// has that shape, as does every nickname somebody types before the
+        /// full name.
+        ///
+        /// Search and display only: `AppCode` keys off the entry, so the corpus
+        /// vocabulary is untouched. `var` with a default so the memberwise
+        /// initialiser keeps the existing call sites valid.
+        var aliases: [String] = []
+
         /// Whether `scheme` is a universal link rather than a custom scheme —
         /// the field name is 0061's, kept because renaming it would touch
         /// every entry to say nothing new.
@@ -155,15 +167,15 @@ enum SchemeRegistry {
     /// An app not listed here cannot be tracked at all since 0059.
     static let known: [Entry] = [
         // Social & feed
-        Entry(key: "instagram", name: "Instagram", scheme: "instagram://", verifiedOn: "2026-08-05", symbol: "camera", category: .social),
+        Entry(key: "instagram", name: "Instagram", scheme: "instagram://", verifiedOn: "2026-08-05", symbol: "camera", category: .social, aliases: ["Insta", "IG"]),
         Entry(key: "tiktok", name: "TikTok", scheme: "tiktok://", verifiedOn: "2026-08-05", symbol: "music.note", category: .social),
-        Entry(key: "x", name: "X", scheme: "twitter://", verifiedOn: "2026-08-05", symbol: "bird", category: .social),
+        Entry(key: "x", name: "X", scheme: "twitter://", verifiedOn: "2026-08-05", symbol: "bird", category: .social, aliases: ["Twitter"]),
         Entry(key: "reddit", name: "Reddit", scheme: "reddit://", verifiedOn: "2026-08-05", symbol: "bubble.left.and.bubble.right", category: .social),
-        Entry(key: "facebook", name: "Facebook", scheme: "fb://", verifiedOn: "2026-08-05", symbol: "person.2", category: .social),
+        Entry(key: "facebook", name: "Facebook", scheme: "fb://", verifiedOn: "2026-08-05", symbol: "person.2", category: .social, aliases: ["FB", "Meta"]),
         Entry(key: "threads", name: "Threads", scheme: "barcelona://", verifiedOn: "2026-08-05", symbol: "at", category: .social),
-        Entry(key: "snapchat", name: "Snapchat", scheme: "snapchat://", verifiedOn: "2026-08-05", symbol: "camera.fill", category: .social),
+        Entry(key: "snapchat", name: "Snapchat", scheme: "snapchat://", verifiedOn: "2026-08-05", symbol: "camera.fill", category: .social, aliases: ["Snap"]),
         Entry(key: "pinterest", name: "Pinterest", scheme: "pinterest://", verifiedOn: "2026-08-05", symbol: "pin.fill", category: .social),
-        Entry(key: "linkedin", name: "LinkedIn", scheme: "linkedin://", verifiedOn: "2026-08-05", symbol: "briefcase.fill", category: .social),
+        Entry(key: "linkedin", name: "LinkedIn", scheme: "linkedin://", verifiedOn: "2026-08-05", symbol: "briefcase.fill", category: .social, aliases: ["Linked In"]),
         Entry(key: "tumblr", name: "Tumblr", scheme: "tumblr://", verifiedOn: "2026-08-05", symbol: "text.bubble.fill", category: .social),
         Entry(key: "bereal", name: "BeReal", scheme: "bereal://", verifiedOn: "2026-08-05", symbol: "circle.circle", category: .social),
         Entry(key: "nextdoor", name: "Nextdoor", scheme: "nextdoor://", verifiedOn: "2026-08-05", symbol: "mappin.and.ellipse", category: .social),
@@ -173,20 +185,20 @@ enum SchemeRegistry {
         Entry(key: "mastodon", name: "Mastodon", scheme: "mastodon://", verifiedOn: "2026-08-05", symbol: "network", category: .social),
         Entry(key: "skool", name: "Skool", scheme: "https://www.skool.com/", verifiedOn: "2026-08-17", symbol: "graduationcap", category: .social),
         // Video & streaming
-        Entry(key: "youtube", name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video),
+        Entry(key: "youtube", name: "YouTube", scheme: "youtube://", verifiedOn: "2026-08-05", symbol: "play.rectangle", category: .video, aliases: ["YT"]),
         Entry(key: "netflix", name: "Netflix", scheme: "nflx://", verifiedOn: "2026-08-05", symbol: "film.fill", category: .video),
-        Entry(key: "twitch", name: "Twitch", scheme: "twitch://", verifiedOn: "2026-08-05", symbol: "gamecontroller.fill", category: .video),
-        Entry(key: "disney-plus", name: "Disney+", scheme: "disneyplus://", verifiedOn: "2026-08-05", symbol: "sparkles.tv", category: .video),
+        Entry(key: "twitch", name: "Twitch", scheme: "twitch://", verifiedOn: "2026-08-05", symbol: "gamecontroller.fill", category: .video, aliases: ["Twitch TV"]),
+        Entry(key: "disney-plus", name: "Disney+", scheme: "disneyplus://", verifiedOn: "2026-08-05", symbol: "sparkles.tv", category: .video, aliases: ["Disney Plus", "Disney"]),
         Entry(key: "hulu", name: "Hulu", scheme: "hulu://", verifiedOn: "2026-08-05", symbol: "tv", category: .video),
         Entry(key: "vimeo", name: "Vimeo", scheme: "vimeo://", verifiedOn: "2026-08-05", symbol: "video", category: .video),
         Entry(key: "apple-tv", name: "Apple TV", scheme: "videos://", verifiedOn: "2026-08-05", symbol: "appletv", category: .video),
-        Entry(key: "prime-video", name: "Prime Video", scheme: "aiv://", verifiedOn: "2026-08-05", symbol: "play.tv", category: .video),
+        Entry(key: "prime-video", name: "Prime Video", scheme: "aiv://", verifiedOn: "2026-08-05", symbol: "play.tv", category: .video, aliases: ["Amazon Prime", "Amazon Prime Video"]),
         Entry(key: "crunchyroll", name: "Crunchyroll", scheme: "crunchyroll://", verifiedOn: "2026-08-05", symbol: "popcorn", category: .video),
         Entry(key: "plex", name: "Plex", scheme: "plex://", verifiedOn: "2026-08-05", symbol: "server.rack", category: .video),
         Entry(key: "peacock", name: "Peacock", scheme: "peacock://", verifiedOn: "2026-08-05", symbol: "play.circle", category: .video),
         Entry(key: "kick", name: "Kick", scheme: "kick://", verifiedOn: "2026-08-05", symbol: "dot.radiowaves.left.and.right", category: .video),
         Entry(key: "tubi", name: "Tubi", scheme: "tubitv://", verifiedOn: "2026-08-05", symbol: "play.rectangle.on.rectangle", category: .video),
-        Entry(key: "max", name: "Max", scheme: "https://play.max.com/", verifiedOn: "2026-08-17", symbol: "play.square.fill", category: .video),
+        Entry(key: "max", name: "Max", scheme: "https://play.max.com/", verifiedOn: "2026-08-17", symbol: "play.square.fill", category: .video, aliases: ["HBO Max", "HBO"]),
         Entry(key: "paramount-plus", name: "Paramount+", scheme: "https://www.paramountplus.com/", verifiedOn: "2026-08-17", symbol: "mountain.2.fill", category: .video),
         // Music & audio
         Entry(key: "spotify", name: "Spotify", scheme: "spotify://", verifiedOn: "2026-08-05", symbol: "headphones", category: .music),
@@ -200,8 +212,8 @@ enum SchemeRegistry {
         Entry(key: "pocket-casts", name: "Pocket Casts", scheme: "pktc://", verifiedOn: "2026-08-05", symbol: "antenna.radiowaves.left.and.right", category: .music),
         Entry(key: "amazon-music", name: "Amazon Music", scheme: "https://music.amazon.com/", verifiedOn: "2026-08-17", symbol: "waveform.circle", category: .music),
         // Messaging
-        Entry(key: "whatsapp", name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging),
-        Entry(key: "messenger", name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging),
+        Entry(key: "whatsapp", name: "WhatsApp", scheme: "whatsapp://", verifiedOn: "2026-08-05", symbol: "phone.bubble", category: .messaging, aliases: ["Whats App", "WA"]),
+        Entry(key: "messenger", name: "Messenger", scheme: "fb-messenger://", verifiedOn: "2026-08-05", symbol: "ellipsis.message.fill", category: .messaging, aliases: ["Facebook Messenger", "FB Messenger"]),
         Entry(key: "telegram", name: "Telegram", scheme: "tg://", verifiedOn: "2026-08-05", symbol: "paperplane.fill", category: .messaging),
         Entry(key: "discord", name: "Discord", scheme: "discord://", verifiedOn: "2026-08-05", symbol: "bubble.left.and.bubble.right.fill", category: .messaging),
         Entry(key: "slack", name: "Slack", scheme: "slack://", verifiedOn: "2026-08-05", symbol: "number", category: .messaging),
@@ -288,7 +300,7 @@ enum SchemeRegistry {
         Entry(key: "nyt-games", name: "NYT Games", scheme: "https://www.nytimes.com/crosswords", verifiedOn: "2026-08-17", symbol: "squareshape.split.3x3", category: .games),
         Entry(key: "fortnite", name: "Fortnite", scheme: "https://www.fortnite.com/play/", verifiedOn: "2026-08-17", symbol: "umbrella", category: .games),
         // Shopping
-        Entry(key: "amazon", name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping),
+        Entry(key: "amazon", name: "Amazon", scheme: "com.amazon.mobile.shopping://", verifiedOn: "2026-08-05", symbol: "cart", category: .shopping, aliases: ["Amazon Shopping"]),
         Entry(key: "ebay", name: "eBay", scheme: "ebay://", verifiedOn: "2026-08-05", symbol: "tag", category: .shopping),
         Entry(key: "walmart", name: "Walmart", scheme: "walmart://", verifiedOn: "2026-08-05", symbol: "cart.fill", category: .shopping),
         Entry(key: "etsy", name: "Etsy", scheme: "etsy://", verifiedOn: "2026-08-05", symbol: "scissors", category: .shopping),

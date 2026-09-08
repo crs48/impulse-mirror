@@ -68,6 +68,13 @@ struct TrackedAppsView: View {
     var dismissesAfterSetup = false
 
     @State private var query = ""
+    /// 0065 — set when a mail draft could not be opened, which is the one way
+    /// requesting an app can fail.
+    @State private var noMailClient = false
+    /// Two seconds of "Copied" on the note's button, so the tap has an answer.
+    @State private var copiedAddress = false
+    @State private var copiedReset: Task<Void, Never>?
+    @Environment(\.openURL) private var openURL
 
     /// 0088 — the catalog, built once instead of on every body evaluation.
     ///
@@ -185,6 +192,34 @@ struct TrackedAppsView: View {
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
                         }
+                        // 0065 — close every search with a hairline, results
+                        // or not. Dividers are drawn BETWEEN rows, so the last
+                        // result had no bottom edge and a single hit sat in
+                        // open paper, reading as floating; "No apps match" had
+                        // no edge either (Ananta, 2026-09-08). One line, in
+                        // both cases, so the note always sits under something
+                        // rather than beside it.
+                        if requestableName != nil {
+                            // Two differences when the search found nothing.
+                            // The line is inset to the GUTTER, where the prose
+                            // above it starts, rather than to `catalogRowInset`
+                            // where rows start. And it takes its own top space:
+                            // a row gives the line room through `rowHeight`,
+                            // prose has none, so without this it sits tight
+                            // against "No apps match" (Ananta, 2026-09-08).
+                            CardDivider(inset: sections.isEmpty ? Tokens.gutter
+                                                                : Tokens.catalogRowInset)
+                                .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+                                .padding(.top, sections.isEmpty ? Tokens.Space.l : 0)
+                        }
+                        // 0065 — the request valve, at the bottom of any
+                        // search: the one that found nothing, and the one that
+                        // found three apps that were not the one meant. 0059
+                        // declined a request surface and 0061 re-declined it at
+                        // 145 apps; this reverses both (Ananta, 0065). The
+                        // catalog is still the ceiling. What changed is that we
+                        // hear which apps sit outside it, and can write back.
+                        requestNote
                     }
                     .padding(.bottom, Tokens.Space.l)
                 }
@@ -266,6 +301,13 @@ struct TrackedAppsView: View {
                         }
                 }
             }
+            // 0065 — the one way requesting can fail. Without this the button
+            // would simply do nothing on a device with no mail account.
+            .alert("No mail account", isPresented: $noMailClient) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("This device has no mail account. The address has been copied, so you can send it from anywhere: \(BugReport.supportAddress)")
+            }
             // A working mirror gets the short manage sheet instead: one fact,
             // one act, no instructions. Medium detent — it is a glance, and
             // the catalog staying visible behind it says "nothing left to do".
@@ -299,6 +341,131 @@ struct TrackedAppsView: View {
                         }
                 }
                 .compatDetents([.medium])
+            }
+        }
+    }
+
+    /// The request valve (0065): a note under any active search, not a row.
+    ///
+    /// It was a row first, reading `Request "<query>"` with a trailing
+    /// envelope, and on device that looked like a catalog entry that had lost
+    /// its app. A row is the wrong shape: every other row on this screen is an
+    /// app you can track, and this one is a sentence about what to do when none
+    /// of them is the one you meant.
+    ///
+    /// The second pass was that sentence with the address as a tinted link and
+    /// a bare icon button beside it, which read as iOS rather than as this app
+    /// (Ananta, 2026-09-08). A system-blue link and a floating glyph are the
+    /// two things `Tokens` has no vocabulary for: it is a closed paper-and-ink
+    /// system whose one chip colour is sand. So the note speaks that instead:
+    /// ink text and two sand chips, the same idiom as `AppRow`'s letter avatar.
+    ///
+    /// The third pass took the card back off. Wrapping the note in one did
+    /// separate it from the rows, but a filled, shadowed surface next to plain
+    /// text on paper outweighed the results it was a footnote to (Ananta, same
+    /// day). The hairline above it already does the separating, and it does it
+    /// the way the rest of this screen does. 0088's "no cards here" holds after
+    /// all, for a reason its own note did not anticipate: on a screen with no
+    /// other card, one card is not a group, it is emphasis.
+    ///
+    /// **Two acts, because one of them can be missing.** `Email` opens a
+    /// prefilled draft; `Copy` puts the address on the clipboard for a device
+    /// with no mail client, or for somebody who would rather write from a
+    /// laptop. The address itself is text rather than a third control: with two
+    /// labelled chips underneath, nothing is left to guess about what is
+    /// tappable.
+    @ViewBuilder
+    private var requestNote: some View {
+        if let requestableName {
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Text("If you can't find the app you're looking for, request it by emailing us:")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(BugReport.supportAddress)
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+
+                HStack(spacing: Tokens.Space.s) {
+                    noteChip("Email", systemImage: "envelope") { requestApp() }
+                    noteChip(copiedAddress ? "Copied" : "Copy",
+                             systemImage: copiedAddress ? "checkmark" : "doc.on.doc") {
+                        copyAddress()
+                    }
+                }
+                .padding(.top, Tokens.Space.xs)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Prose sits at the gutter, like "No apps match" above it. The rows
+            // are inset further (`catalogRowInset`); this is not a row.
+            .padding(.leading, Tokens.gutter)
+            .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+            .padding(.top, Tokens.Space.l)
+        }
+    }
+
+    /// The query, if it is something we could actually put in a subject line.
+    ///
+    /// Gates the note AND the hairline above it, so an unusable query (a long
+    /// paste, say) shows neither rather than offering an Email chip that
+    /// silently does nothing: `mailURL` returns nil past `maxLength`, and
+    /// `requestApp` would guard-return with no draft, no alert and no ledger
+    /// row. That is exactly the dead control the alert exists to prevent.
+    private var requestableName: String? {
+        AppRequest.normalize(trimmedQuery)
+    }
+
+    /// A sand chip, the design system's one chip idiom (`AppRow`'s avatar,
+    /// `Tokens.chip` on `Tokens.onChip`). Flat fill, no border, no tint.
+    private func noteChip(_ title: String,
+                          systemImage: String,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.amCaption.weight(.semibold))
+                .foregroundStyle(Tokens.onChip)
+                .padding(.horizontal, Tokens.Space.m)
+                .padding(.vertical, Tokens.Space.s)
+                .background(Capsule().fill(Tokens.chip))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func copyAddress() {
+        Clipboard.copy(BugReport.supportAddress)
+        copiedAddress = true
+        // Cancel the previous countdown, or an earlier tap's timer clears a
+        // later tap's confirmation and "Copied" flashes for a fraction of the
+        // two seconds it promises.
+        copiedReset?.cancel()
+        copiedReset = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            copiedAddress = false
+        }
+    }
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Hand the draft to Mail. `openURL` reporting false is the one way this
+    /// feature can fail, and without the alert it would present as a button
+    /// that does nothing.
+    private func requestApp() {
+        guard let name = requestableName, let mail = AppRequest.mailURL(for: name) else { return }
+        openURL(mail) { opened in
+            if opened {
+                AppRequest.didOpenComposer()
+            } else {
+                // Copy rather than only apologise: they have just told us they
+                // want to send this, and the address is the one thing they need.
+                AppRequest.recordNoMailClient()
+                copyAddress()
+                noMailClient = true
             }
         }
     }
@@ -357,13 +524,20 @@ struct TrackedAppsView: View {
         // an empty catalog for a frame — which reads as "No apps match" on a
         // screen that has 145 of them.
         guard !catalogRows.isEmpty else {
-            return AppSearch.sections(buildRows(), name: \.name, query: query)
+            return AppSearch.sections(buildRows(), name: \.name,
+                                      aliases: \.aliases, query: query)
         }
         // Browsing reuses the cached grouping; searching ranks the cached rows.
         // Either way nothing walks `SchemeRegistry.known` here any more.
+        //
+        // 0065 — only the SEARCH branch reads aliases. Browsing keeps reading
+        // the name alone, which is what stops an alias minting a second letter
+        // section and moving X out from under X.
         return showsIndex ? browseSections
-                          : AppSearch.sections(catalogRows, name: \.name, query: query)
+                          : AppSearch.sections(catalogRows, name: \.name,
+                                               aliases: \.aliases, query: query)
     }
+
 
     /// A row's status, as data rather than a view (0088 review). Exists so
     /// `EquatableCatalogAppRow` below has something plain and `Equatable` to
@@ -418,6 +592,9 @@ struct TrackedAppsView: View {
         let scheme: String
         let isTracked: Bool
         let target: Target?     // the backing target, if one exists yet
+        /// Other names this app answers to (0065). Only searching reads them;
+        /// the letter rail and the browse sort never do, so X stays under X.
+        var aliases: [String] = []
     }
 
     private func buildRows() -> [Row] {
@@ -433,7 +610,8 @@ struct TrackedAppsView: View {
             seen.insert(scheme)
             let t = byScheme[scheme]
             result.append(Row(id: entry.name, name: entry.name,
-                              scheme: scheme, isTracked: t?.isTracked ?? false, target: t))
+                              scheme: scheme, isTracked: t?.isTracked ?? false, target: t,
+                              aliases: entry.aliases))
         }
         // 2) Grandfathered custom targets not represented by a known entry (0059).
         //
