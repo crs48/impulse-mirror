@@ -1,5 +1,15 @@
 # Adding A Mirror From The Home
 
+> **Still current, with one change to the cover (2026-09-08).** The route this
+> document designed is unchanged: home → add row → catalog → a full-screen
+> cover → back to the home. What the cover holds is now `AddMirrorFlow`, which
+> walks two steps — the mirror style, then the same Shortcuts guide — rather
+> than opening straight on `AppSetupView`. `dismissesAfterSetup`, the manage
+> sheet fork, and the two-dismissals fix below all still describe the shipped
+> flow; read "AppSetupView cover" as "AddMirrorFlow cover" throughout. See the
+> Phase 3 note in
+> [0090](0090_[_]_MIRROR_STYLES.md).
+
 ## Problem Statement
 
 Onboarding ends by telling the user "Pick one app to start. **You can add more

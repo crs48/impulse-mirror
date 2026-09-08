@@ -26,7 +26,8 @@ struct SettingsView: View {
                     // Launch scope (0066): the Sites and Safari-extension rows
                     // are gone with the web park. Apps are the whole surface.
                     // No footer: "keeps your history" is said where removal
-                    // actually happens (AppSetupView's remove button).
+                    // actually happens (`RemoveMirrorSheet`, the drawer every
+                    // remove button opens).
                     NavigationLink {
                         TrackedAppsView()
                     } label: { Label("Add a Mirror", systemImage: "square.grid.2x2") }

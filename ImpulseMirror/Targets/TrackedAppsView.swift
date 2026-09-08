@@ -648,27 +648,33 @@ struct TrackedAppsView: View {
         if let t = row.target {
             // Read before retrack flips it: an untracked row being revived is
             // a mirror being created, not one being managed.
-            let existed = t.isTracked
+            let wasTracked = t.isTracked
             MirrorCreation.retrack(t, in: ctx)
             // Decided at tap time, not render time: a mirror whose automation
             // has fired opens the manage sheet, everything else the setup
             // cover (0078 device feedback — reopening the instructions on a
             // working mirror read as "something is unfinished").
-            if !AutomationVerification.setupPending(targetId: t.id) {
-                manageTarget = t
-            } else {
-                setupShowsUntrack = existed
-                // Reviving an untracked row is making a mirror, so it gets the
-                // style step, opened on whatever the row already carried.
-                setupAsksStyle = !existed
-                setupTarget = t
-            }
+            present(AddMirrorRoute.existing(
+                wasTracked: wasTracked,
+                setupPending: AutomationVerification.setupPending(targetId: t.id)), for: t)
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
-        setupShowsUntrack = false
-        setupAsksStyle = true
-        setupTarget = MirrorCreation.track(entry, in: ctx)
+        present(.creating, for: MirrorCreation.track(entry, in: ctx))
+    }
+
+    /// The one writer of the three presentation flags, so `setupAsksStyle` and
+    /// `setupShowsUntrack` cannot be left behind by a path that sets
+    /// `setupTarget` and forgets them.
+    private func present(_ route: AddMirrorRoute, for target: Target) {
+        switch route {
+        case .manage:
+            manageTarget = target
+        case let .setup(asksStyle, showsUntrack):
+            setupAsksStyle = asksStyle
+            setupShowsUntrack = showsUntrack
+            setupTarget = target
+        }
     }
 
     /// The one account of what untracking from either setup surface does —

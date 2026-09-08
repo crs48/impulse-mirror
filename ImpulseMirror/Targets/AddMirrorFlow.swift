@@ -21,6 +21,46 @@ import SwiftData
 /// edge, out by the leading one. The style is not lost by going forward: every
 /// mirror's own screen carries `MirrorStyleRow`, and Settings → Mirror styles
 /// lists all of them.
+/// Where a tap in the catalog lands, as a value rather than as three branches
+/// inside a view (2026-09-08).
+///
+/// It is extracted for the same reason `MirrorCreation` was: the rule has
+/// three inputs and two flags that must move together, and the flags were set
+/// from two places in `TrackedAppsView.open` with nothing checking they
+/// agreed. `asksStyle` and `showsUntrack` are opposites by construction here —
+/// a mirror you are making has no history to remove, and one you are coming
+/// back to has already answered the style question — which is exactly the pair
+/// that would have drifted apart the first time a fourth case appeared.
+enum AddMirrorRoute: Equatable {
+    /// The short manage sheet: a mirror whose automation has fired needs no
+    /// instructions, only the one fact and the one act (0078).
+    case manage
+    /// The two-step cover. `asksStyle` opens it on the style step rather than
+    /// the guide; `showsUntrack` renders the guide's remove row.
+    case setup(asksStyle: Bool, showsUntrack: Bool)
+
+    /// A tap that MAKES a mirror: a new row, or an untracked one revived.
+    /// It asks the style, and offers no removal — the row read as an exit
+    /// from a task barely started (Ananta, 2026-08-24).
+    static let creating = AddMirrorRoute.setup(asksStyle: true, showsUntrack: false)
+
+    /// A tap on a row that already has a `Target`.
+    ///
+    /// `wasTracked` is read BEFORE `MirrorCreation.retrack` flips it, because
+    /// that is the whole question: an untracked row being revived is a mirror
+    /// being made, and a tracked one is a mirror being returned to.
+    ///
+    /// Note what is NOT routed through here: a row with no `Target` at all.
+    /// `setupPending` is `false` on macOS unconditionally
+    /// (`AutomationVerification`), so a brand-new mirror asked this way would
+    /// land on a sheet telling a Mac user it is already connected. The
+    /// creating case is a constant for that reason, not a derivation.
+    static func existing(wasTracked: Bool, setupPending: Bool) -> AddMirrorRoute {
+        guard setupPending else { return .manage }
+        return wasTracked ? .setup(asksStyle: false, showsUntrack: true) : .creating
+    }
+}
+
 struct AddMirrorFlow: View {
     let target: Target
     /// Whether to open on the style step. False when the tap only *resumed*
