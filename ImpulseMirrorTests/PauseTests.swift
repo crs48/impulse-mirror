@@ -379,7 +379,7 @@ final class PauseTests: XCTestCase {
         // The explicit Schema + ModelConfiguration(schema:) pattern, same as every
         // other test suite. (The variadic ModelContainer(for:) + schema-less config
         // trapped inside SwiftData on the first insert.)
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return ModelContext(container)

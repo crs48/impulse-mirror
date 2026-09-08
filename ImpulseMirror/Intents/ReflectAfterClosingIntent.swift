@@ -78,7 +78,25 @@ struct ReflectAfterClosingIntent: AppIntent {
             CloseReflectDiagnostics.record("fired with no app set")
             return .result()
         }
-        let targetId = target.id
+        // 0091 — the entity's id is a wire token (catalog key, or a legacy UUID
+        // string), not the row's UUID. Read-only resolution on purpose, unlike
+        // the open intent's first-fire creation: this action never foregrounds,
+        // and a close for an app this store has no row for costs a question,
+        // not an interception — it must not mint a target.
+        guard let targetId = await MainActor.run(body: {
+            TargetStore.shared.resolve(entityId: target.id)
+        }) else {
+            // Two different silences, told apart for the Developer row: a known
+            // catalog key that resolves to nothing is a valid binding — either
+            // no row exists yet (this action never mints, by design; the first
+            // OPEN fire does) or the row's key stamp hasn't reconciled — while
+            // a foreign identifier is a binding that needs re-picking.
+            let knownKey = SchemeRegistry.entry(forKey: target.id) != nil
+            CloseReflectDiagnostics.record(knownKey
+                ? "fired before this app's mirror exists (or its key is unstamped)"
+                : "fired with an unresolvable app binding")
+            return .result()
+        }
 
         // One hop: the verdict and the display name resolve against the same
         // read of the store, so the posted question cannot name a target the

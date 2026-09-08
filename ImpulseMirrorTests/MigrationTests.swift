@@ -12,6 +12,10 @@ import SwiftData
 ///   check-in answers, sensitivity, visits) simply gone.
 /// - **V2 → V3** (0065): a 0054-era store opens under the CloudKit-legal
 ///   schema unchanged. This is the path almost every real store will take.
+/// - **V4 → V5** (0090): a 0077-era store gains the optional style column —
+///   nil reads as the shipped behaviour, so nothing backfills.
+/// - **V5 → V6** (0091): the store gains its catalog keys — the frozen
+///   Shortcuts wire tokens — reconciled from schemes, custom targets keyless.
 /// - **The live schema stays CloudKit-legal**: a structural assertion, so the
 ///   requirements are enforced by the test suite rather than remembered.
 ///
@@ -35,9 +39,9 @@ final class MigrationTests: XCTestCase {
     // than an insert followed by an assignment. It is also nondeterministically
     // wrong, and it is what made this suite fail locally while CI stayed green.
     //
-    // Three `@Model` classes named `Target` (and three named `Reach`) are
-    // registered in this process — `SchemaV1`'s, `SchemaV2`'s, and the live
-    // ones. A relationship assigned to an object that is not yet registered with
+    // Six `@Model` classes named `Target` (and six named `Reach`) are
+    // registered in this process — `SchemaV1`'s through `SchemaV5`'s frozen
+    // copies, and the live ones. A relationship assigned to an object that is not yet registered with
     // a `ModelContext` is held aside and transferred on `insert`, and that
     // transfer resolves the destination entity by *name*, which is ambiguous
     // here. Measured on an iPhone 16 Pro simulator (iOS 26): seeding with the
@@ -87,7 +91,7 @@ final class MigrationTests: XCTestCase {
     /// Open `url` under the live schema, through the plan — the thing every
     /// migration test is ultimately asserting works.
     private func openLive(at url: URL) throws -> ModelContext {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let container = try ModelContainer(
             for: schema,
             migrationPlan: MirrorMigrationPlan.self,
@@ -179,6 +183,8 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(targets.first?.firstObserved, Self.v1TrackedSince)
         XCTAssertEqual(targets.first?.isPro, true,
                        "the entitlement seam survives the migration too")
+        XCTAssertEqual(targets.first?.catalogKey, "instagram",
+                       "the V5→V6 stage backfills the frozen key through the whole chain")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
         XCTAssertEqual(reaches.count, 3, "every reach survives, opened or not, app or web")
@@ -271,6 +277,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(app.sortOrder, 2, "not re-defaulted to 0")
         XCTAssertEqual(app.bundleIdentifier, "com.burbn.instagram")
         XCTAssertEqual(app.trackedSince, trackedSince)
+        XCTAssertEqual(app.catalogKey, "instagram", "the V5→V6 backfill lands here too")
         XCTAssertEqual(app.reaches.count, 2, "the target→reaches inverse still resolves")
 
         let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
@@ -296,6 +303,111 @@ final class MigrationTests: XCTestCase {
                        "the newly-declared webTarget→reaches inverse resolves over existing rows")
         XCTAssertEqual(reaches[2].webTarget?.id, siteId,
                        "and the forward direction is untouched")
+    }
+
+    // MARK: - V5 → V6
+
+    /// The 0091 stage on its own: a 0090-era (V5) store — one catalog target,
+    /// one grandfathered custom target, reaches on both — opens under V6 with
+    /// the catalog key backfilled from the scheme, the custom target left
+    /// keyless, and every reach and word intact.
+    func testV5StoreMigratesToV6BackfillingCatalogKeys() throws {
+        let url = try makeStoreURL()
+
+        try autoreleasepool {
+            let v5Schema = Schema(versionedSchema: SchemaV5.self)
+            let v5 = try ModelContainer(
+                for: v5Schema,
+                configurations: [ModelConfiguration(schema: v5Schema, url: url)])
+            let ctx = ModelContext(v5)
+
+            let catalog = SchemaV5.Target(displayName: "X", urlScheme: "twitter://",
+                                          sortOrder: 0)
+            ctx.insert(catalog)
+            let custom = SchemaV5.Target(displayName: "My Custom App",
+                                         urlScheme: "customapp://", sortOrder: 1)
+            ctx.insert(custom)
+            // The pre-0059 custom-app form did a bare insert with no scheme
+            // dedupe, so a real store can hold a second row with a catalog
+            // scheme. The stamp must land on the tracked row only — a key on
+            // this tombstone would make the binding silently inert (0076).
+            let duplicate = SchemaV5.Target(displayName: "Old Custom Twitter",
+                                            urlScheme: "twitter://",
+                                            isTracked: false, sortOrder: 2)
+            ctx.insert(duplicate)
+
+            // Insert before wiring, every time — see the seeding rule above.
+            let catalogReach = SchemaV5.Reach(at: Date(timeIntervalSince1970: 1_710_000_000),
+                                              intercepted: true,
+                                              reflection: "checking replies again",
+                                              inputMethod: "typed")
+            ctx.insert(catalogReach)
+            catalogReach.target = catalog
+
+            let customReach = SchemaV5.Reach(at: Date(timeIntervalSince1970: 1_710_003_600),
+                                             intercepted: false)
+            ctx.insert(customReach)
+            customReach.target = custom
+            try ctx.save()
+
+            // Same fixture guard as the V1/V2 seeds, same reason.
+            XCTAssertEqual(catalog.reaches.count, 1, "fixture: reach→target links must be written")
+            XCTAssertEqual(custom.reaches.count, 1, "fixture: reach→target links must be written")
+        }
+
+        let ctx = try openLive(at: url)
+
+        let targets = try ctx.fetch(FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
+        XCTAssertEqual(targets.count, 3)
+        XCTAssertEqual(targets[0].catalogKey, "x",
+                       "the scheme 'twitter://' backfills the frozen key 'x' — the key " +
+                       "is the historical token, whatever the app is displayed as")
+        XCTAssertNil(targets[1].catalogKey,
+                     "a grandfathered custom target has no catalog entry and stays " +
+                     "keyless (it keeps binding by UUID string)")
+        XCTAssertNil(targets[2].catalogKey,
+                     "one key, one row: the untracked duplicate-scheme tombstone is " +
+                     "not stamped, so a binding on 'x' can never resolve to it")
+
+        let reaches = try ctx.fetch(FetchDescriptor<Reach>(sortBy: [SortDescriptor(\.at)]))
+        XCTAssertEqual(reaches.count, 2, "every reach survives the stage")
+        XCTAssertEqual(reaches.first?.reflection, "checking replies again")
+        XCTAssertEqual(reaches.first?.target?.catalogKey, "x",
+                       "reach→target relationship survives and sees the backfilled key")
+    }
+
+    // MARK: - The catalog-key reconcile (0091)
+
+    /// The reconcile enforces one row per key and never flaps: a duplicate
+    /// carrier loses its key to the tracked row, and once placed, a key stays
+    /// put across re-runs even as tracking states change.
+    func testCatalogKeyReconcileClearsDuplicatesAndDoesNotFlap() throws {
+        let schema = Schema(versionedSchema: SchemaV6.self)
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let ctx = ModelContext(container)
+
+        // A store stamped by the pre-reconcile build: the untracked tombstone
+        // carries the key, the real tracked row is keyless.
+        let tombstone = Target(displayName: "Old X", urlScheme: "twitter://",
+                               catalogKey: "x", isTracked: false, sortOrder: 0)
+        ctx.insert(tombstone)
+        let real = Target(displayName: "X", urlScheme: "twitter://",
+                          isTracked: true, sortOrder: 1)
+        ctx.insert(real)
+        try ctx.save()
+
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "test")
+        XCTAssertEqual(real.catalogKey, "x", "the tracked row wins the key")
+        XCTAssertNil(tombstone.catalogKey, "the duplicate carrier is cleared, not papered over")
+
+        // Stability: the user removes the real mirror. Re-running must NOT
+        // migrate the key back to the tombstone — the carrier keeps it.
+        real.isTracked = false
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "test")
+        XCTAssertEqual(real.catalogKey, "x", "a placed key does not flap when tracking flips")
+        XCTAssertNil(tombstone.catalogKey)
     }
 
     // MARK: - The live schema stays CloudKit-legal
@@ -468,7 +580,7 @@ final class MigrationTests: XCTestCase {
     }
 
     func testLiveSchemaMeetsCloudKitRequirements() throws {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
 
         for entity in schema.entities {
             XCTAssertTrue(entity.uniquenessConstraints.isEmpty,
@@ -506,7 +618,7 @@ final class MigrationTests: XCTestCase {
     /// and encryption cannot be added to a field after its schema reaches
     /// CloudKit production. Pinned here so it cannot be quietly dropped.
     func testReflectionTextIsMarkedForCloudEncryption() throws {
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let reach = try XCTUnwrap(schema.entities.first { $0.name == "Reach" })
         let reflection = try XCTUnwrap(reach.attributes.first { $0.name == "reflection" })
         XCTAssertTrue(reflection.options.contains(.allowsCloudEncryption),

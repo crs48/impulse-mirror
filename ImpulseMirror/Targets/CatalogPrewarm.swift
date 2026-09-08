@@ -50,7 +50,7 @@ enum CatalogPrewarm {
         // Same trap the window backfill hit in the same change: name the
         // version you mean, and the live one has a name too.
         guard let container = try? ModelContainer(
-            for: Schema(versionedSchema: SchemaV5.self),
+            for: Schema(versionedSchema: SchemaV6.self),
             configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
         ) else { return }
 

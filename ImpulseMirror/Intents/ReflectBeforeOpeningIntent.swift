@@ -78,12 +78,32 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // all: no reach, no record, no screen, so a paused user could never
         // learn why their mirror stayed silent after the pause ended.
         guard let target else {
-            guard RetriggerGuard.shouldReflectAny() else { return .result() }
-            try await escalateToForeground()
-            RetriggerGuard.stampAny()
-            await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
+            try await presentIncompleteSetup()
             return .result()
         }
+        // 0091 — the entity's id is a wire token (catalog key, or a UUID string from a
+        // pre-0091 binding / grandfathered custom target), not the row's UUID. Map it
+        // to the store in ONE hop; a known catalog key with no row yet is created on
+        // this first fire, through `MirrorCreation.track` so it opens its observation
+        // window (0077) like every other creation path. Everything below keys on the
+        // row UUID, exactly as before. A nil here means the binding names nothing in
+        // this install (a foreign UUID after a reinstall, a deleted custom target):
+        // the same repair screen as an unset field, whose steps — find the automation,
+        // re-pick the App — fix both.
+        // One hop for everything downstream needs (0090/0091): the row id and
+        // tracked flag from resolution, plus the mirror's style and display
+        // name — this fetch is already on the hot path, which is what made the
+        // model the right home for the style in the first place.
+        guard let resolved: (id: UUID, tracked: Bool, style: MirrorStyle, name: String)
+            = await MainActor.run(body: {
+                guard let r = TargetStore.shared.resolveOrCreate(entityId: target.id) else { return nil }
+                let row = TargetStore.shared.target(id: r.id)
+                return (r.id, r.isTracked, row?.mirrorStyle ?? .default, row?.displayName ?? "")
+            }) else {
+            try await presentIncompleteSetup()
+            return .result()
+        }
+        let targetId = resolved.id
         // 0076 — a removed mirror does not intercept, and does not count. The
         // automation the user built during setup goes on firing after they
         // remove the app, because deleting it is not something an app can do
@@ -93,23 +113,14 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // hands off to `SilentOpen`, which mints a reach for the paused case on
         // purpose, and a removed app must record nothing at all. Nor can it live
         // in the gate itself, which is deliberately pure over UserDefaults and
-        // synchronous on every seam's actor; reading the store needs this hop.
+        // synchronous on every seam's actor; reading the store needed a hop, so
+        // `isTracked` rides back with the id from the resolve above.
         //
-        // Note this is the tombstone paying off: `TargetAppQuery.entities(for:)`
-        // resolves from `all()`, not `tracked()`, precisely so the row is still
-        // here to be found and read as "removed" — a nil target means "the App
-        // field was never set", which is a different screen (above).
-        let targetId = target.id
-        // One hop for both facts the gate needs from the store (0090): the
-        // tracked flag and the mirror's style. The style rides along for free
-        // — this fetch is already on the hot path, which is what made the
-        // model the right home for it in the first place.
-        let resolved: (tracked: Bool, style: MirrorStyle, name: String) = await MainActor.run {
-            let row = TargetStore.shared.target(id: targetId)
-            return (row?.isTracked ?? false, row?.mirrorStyle ?? .default, row?.displayName ?? "")
-        }
+        // Note this is the tombstone paying off: resolution keeps returning the
+        // row (it reads `all()`, not `tracked()`), precisely so it is still here
+        // to be found and read as "removed". A target `resolveOrCreate` just
+        // created on first fire is tracked by construction and passes.
         guard resolved.tracked else { return .result() }
-
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
@@ -117,7 +128,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // the user remains in the app they opened (the 0013 loop-breaker). A paused
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
-        let decision = InterceptionGate.decide(targetId: target.id,
+        let decision = InterceptionGate.decide(targetId: targetId,
                                                style: resolved.style,
                                                notificationsAllowed: NotificationAccess.allowed)
         // The decision knows whether this fire arms the window (0090); no seam
@@ -125,12 +136,12 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // own branch instead, because it must not arm until its escalation has
         // actually succeeded — see there.
         if decision.armsCooldown, decision != .present {
-            RetriggerGuard.stamp(target.id)
+            RetriggerGuard.stamp(targetId)
         }
         switch decision {
         case .silent(let reason):
-            AutomationVerification.recordFired(targetId: target.id)
-            await SilentOpen.record(reason, targetId: target.id, surface: Surface.appIntent.rawValue)
+            AutomationVerification.recordFired(targetId: targetId)
+            await SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
             return .result()
         case .notify:
             // The Minimal style. Deliberately no escalation on this branch:
@@ -138,9 +149,9 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // to them. The reach is minted BEFORE delivery, so counting never
             // depends on an answer, and its id rides in the notification so a
             // reply writes onto that row rather than minting a second one.
-            AutomationVerification.recordFired(targetId: target.id)
+            AutomationVerification.recordFired(targetId: targetId)
             let reachId = await MainActor.run {
-                SilentOpen.recordAsked(targetId: target.id, surface: Surface.appIntent.rawValue)
+                SilentOpen.recordAsked(targetId: targetId, surface: Surface.appIntent.rawValue)
             }
             #if os(iOS)
             // The sweep lives on this branch, not above the gate (efficiency
@@ -153,7 +164,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // burst is one reach whether or not the question reached them.
             // What the outcome decides is whether the row keeps claiming a
             // surface (review, 2026-09-07).
-            let delivered = await OpenReflectNotice.post(targetId: target.id,
+            let delivered = await OpenReflectNotice.post(targetId: targetId,
                                                          targetName: resolved.name,
                                                          reachId: reachId)
             if !delivered {
@@ -173,17 +184,28 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // Record the fire BEFORE escalating: the automation fired regardless of
             // whether foregrounding succeeds, so verification must not hinge on it
             // (else the troubleshooter reports "never fired" after a declined prompt).
-            AutomationVerification.recordFired(targetId: target.id)
+            AutomationVerification.recordFired(targetId: targetId)
             try await escalateToForeground()
             // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
             // continue-confirmation on iOS 17–25), arming the guard here would
             // silently swallow opens for the window with no reflection ever shown.
-            RetriggerGuard.stamp(target.id)
+            RetriggerGuard.stamp(targetId)
             await MainActor.run {
-                ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: Surface.appIntent.rawValue)
+                ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.appIntent.rawValue)
             }
             return .result()
         }
+    }
+
+    /// The shared repair path for "this automation can't name its app": the App field
+    /// is unset, or (0091) its stored binding resolves to nothing in this install.
+    /// Deliberately NOT behind the pause (0078) — this is a broken-setup signal,
+    /// not a reflection ask, and pause must not hide it.
+    private func presentIncompleteSetup() async throws {
+        guard RetriggerGuard.shouldReflectAny() else { return }
+        try await escalateToForeground()
+        RetriggerGuard.stampAny()
+        await MainActor.run { ReflectionRouter.shared.beginIncompleteSetup() }
     }
 
 }

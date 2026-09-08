@@ -529,30 +529,143 @@ enum SchemaV4: VersionedSchema {
     }
 }
 
-// MARK: - V5 — mirror styles (current, 0090)
+// MARK: - V5 — mirror styles (frozen by 0091, 0090)
 
-/// The live models. `AppDatabase` builds its container from this version.
+/// Frozen copies of the models as they shipped for 0090 — the shape a store
+/// written by a 0090-era build has on disk. Never instantiated by app code.
 ///
-/// One addition: `Target.style`, the raw value of a `MirrorStyle`. Optional,
+/// One addition over V4: `Target.style`, the raw value of a `MirrorStyle`. Optional,
 /// with **nil reading as `.screen`** in `Target.mirrorStyle`, so no row needs
 /// backfilling and every mirror written before this feature keeps the shipped
 /// behaviour. Nothing else moves — no attribute is renamed, retyped or
 /// dropped, and no entity is added — which is what makes the stage
 /// lightweight (the V1→V2 precedent, not V3→V4's).
 ///
-/// **The version number is provisional, again** (Ananta, 2026-09-07): the
-/// catalog-key re-key branch also carries a `SchemaV5`, and the ruling was to
-/// take the next free number here and reconcile at merge time. **Whichever of
-/// the two lands second renumbers.** Nothing in Swift or the tests catches
-/// two `VersionedSchema`s claiming one version — it surfaces when a real
-/// store tries to migrate, which is the worst place to find out. This is the
-/// second time the same hazard has been walked into; the V4 comment recorded
-/// it the first time.
+/// **The version number resolved as ruled** (Ananta, 2026-09-07): the
+/// catalog-key re-key branch landed second and renumbered to `SchemaV6`
+/// (0091). Nothing in Swift or the tests catches two `VersionedSchema`s
+/// claiming one version — it surfaces when a real store tries to migrate,
+/// which is the worst place to find out. Third occurrence of the hazard;
+/// the V4 comment recorded the first.
 ///
 /// Sync rules (0065) hold: the new attribute is optional, carries no
 /// uniqueness constraint, and needs no inverse.
 enum SchemaV5: VersionedSchema {
     static let versionIdentifier = Schema.Version(5, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [Target.self, Reach.self, WebTarget.self, TrackingPeriod.self]
+    }
+
+    @Model
+    final class Target {
+        var id: UUID = UUID()
+        var displayName: String = ""
+        var urlScheme: String = ""
+        var sfSymbol: String = "app.dashed"
+        var isPro: Bool = false
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var bundleIdentifier: String?
+        var style: String?
+        @Relationship(deleteRule: .cascade, inverse: \Reach.target)
+        var reaches: [Reach] = []
+        @Relationship(deleteRule: .cascade, inverse: \TrackingPeriod.target)
+        var periods: [TrackingPeriod] = []
+
+        init(displayName: String, urlScheme: String, sfSymbol: String = "app.dashed",
+             isPro: Bool = false, isTracked: Bool = true, sortOrder: Int = 0,
+             bundleIdentifier: String? = nil, style: String? = nil) {
+            self.id = UUID()
+            self.displayName = displayName
+            self.urlScheme = urlScheme
+            self.sfSymbol = sfSymbol
+            self.isPro = isPro
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+            self.trackedSince = Date()
+            self.bundleIdentifier = bundleIdentifier
+            self.style = style
+        }
+    }
+
+    @Model
+    final class Reach {
+        var id: UUID = UUID()
+        var target: Target?
+        var webTarget: WebTarget?
+        var at: Date = Date()
+        var surface: String = "appIntent"
+        var intercepted: Bool = true
+        @Attribute(.allowsCloudEncryption) var reflection: String?
+        var inputMethod: String?
+
+        init(target: Target? = nil, webTarget: WebTarget? = nil, at: Date,
+             surface: String = "appIntent", intercepted: Bool,
+             reflection: String? = nil, inputMethod: String? = nil) {
+            self.id = UUID()
+            self.target = target
+            self.webTarget = webTarget
+            self.at = at
+            self.surface = surface
+            self.intercepted = intercepted
+            self.reflection = reflection
+            self.inputMethod = inputMethod
+        }
+    }
+
+    @Model
+    final class WebTarget {
+        var id: UUID = UUID()
+        var host: String = ""
+        var displayName: String = ""
+        @Attribute(originalName: "createdAt") var trackedSince: Date = Date()
+        var matchScope: String = "domain"
+        var path: String = ""
+        var isTracked: Bool = true
+        var sortOrder: Int = 0
+        @Relationship(deleteRule: .cascade, inverse: \Reach.webTarget)
+        var reaches: [Reach] = []
+
+        init(host: String, displayName: String, matchScope: String = "domain",
+             path: String = "", isTracked: Bool = true, sortOrder: Int = 0) {
+            self.id = UUID()
+            self.host = host
+            self.displayName = displayName
+            self.trackedSince = Date()
+            self.matchScope = matchScope
+            self.path = path
+            self.isTracked = isTracked
+            self.sortOrder = sortOrder
+        }
+    }
+
+    @Model
+    final class TrackingPeriod {
+        var id: UUID = UUID()
+        var start: Date = Date()
+        var end: Date?
+        var target: Target?
+
+        init(start: Date = Date(), end: Date? = nil, target: Target? = nil) {
+            self.id = UUID()
+            self.start = start
+            self.end = end
+            self.target = target
+        }
+    }
+}
+
+// MARK: - V6 — the 0091 shape (current)
+
+/// The live models. `AppDatabase` builds its container from this version.
+/// V5 → V6 is one addition: `Target.catalogKey`, the frozen catalog token
+/// (`SchemeRegistry.Entry.key`) that re-keys the Shortcuts contract off
+/// database UUIDs (0091). Optional, so it stays CloudKit-legal under 0065's
+/// admission rules. The stage runs the `CatalogKeyBackfill` reconcile;
+/// grandfathered custom targets stay `nil` and keep binding by UUID string.
+enum SchemaV6: VersionedSchema {
+    static let versionIdentifier = Schema.Version(6, 0, 0)
     // Unqualified on purpose: these resolve to the top-level live models, and
     // module-qualifying would break the Mac target, which compiles these
     // sources under its own module name.
@@ -565,7 +678,8 @@ enum SchemaV5: VersionedSchema {
 
 enum MirrorMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self,
+         SchemaV6.self]
     }
     static var stages: [MigrationStage] {
         [
@@ -591,7 +705,26 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // every existing mirror, and `Target.mirrorStyle` reads it as
             // `.screen`, which is the behaviour those mirrors already had.
             .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
+            // 0091 — one added optional column, reconciled after the schema
+            // change from the registry's frozen keys.
+            .custom(fromVersion: SchemaV5.self, toVersion: SchemaV6.self,
+                    willMigrate: nil, didMigrate: backfillCatalogKeys),
         ]
+    }
+
+    /// The V5 → V6 stamp. `AppDatabase` re-runs the same reconcile after every
+    /// container creation — the retry that keeps a swallowed save failure here
+    /// from being permanent (this stage runs once; without the retry, a
+    /// disk-full during migration would leave every catalog row keyless
+    /// forever, silently reverting all new bindings to UUID strings).
+    ///
+    /// Non-throwing for the same reason as `backfillObservationWindows`: a
+    /// throw here reads as "store cannot be opened" and costs the user their
+    /// visible history, to protect a column that resolution can live without
+    /// (an unkeyed catalog target still binds by UUID string).
+    @Sendable
+    private static func backfillCatalogKeys(_ ctx: ModelContext) {
+        CatalogKeyBackfill.run(in: ctx, failureDetail: "0091 catalog-key backfill")
     }
 
     /// Reconstruct observation windows for a store that predates them (0077).
@@ -652,6 +785,69 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
             // main. Blocking on it there is how a migration deadlocks.
             Task { @MainActor in
                 FailureLog.shared.record(.dataSaveThrew, detail: "0077 window backfill")
+            }
+        }
+    }
+}
+
+// MARK: - The catalog-key reconcile (0091)
+
+/// Reconciles `Target.catalogKey` against the registry by stored scheme — the
+/// one field old rows carry verbatim. Grandfathered customs match nothing and
+/// stay keyless. The reconcile enforces **exactly one row per key**:
+///
+/// - The winner is the tracked row; among equals, a row already carrying the
+///   key wins, so re-running never migrates a key between rows (no flapping),
+///   and among *those* the lowest sortOrder wins.
+/// - Every other row carrying that key is CLEARED — a store stamped by an
+///   earlier both-rows build, or a revive that stamped a second carrier, is
+///   repaired rather than papered over. A duplicate key on the untracked
+///   tombstone would otherwise resolve bindings to a row that never held the
+///   history (the pre-0059 custom-app form's bare inserts are how one store
+///   holds two rows with one scheme).
+/// - A key no current scheme derives (a registry scheme corrected after rows
+///   were stamped) is left alone: the frozen key IS the binding's identity,
+///   and clearing it for scheme drift would break exactly what it protects.
+///
+/// Called from the V5 → V6 migration stage (once, per store) and from
+/// `AppDatabase` after every container creation — the idempotent retry that
+/// keeps the stage's swallowed save failure from being permanent, on every
+/// platform and entry point. Saves only when it changed something, so it
+/// never commits someone else's pending work on a shared context.
+///
+/// Non-throwing (the migration-stage rationale in `backfillCatalogKeys`);
+/// failure stays a `FailureLog` row and the next run retries.
+enum CatalogKeyBackfill {
+    static func run(in ctx: ModelContext, failureDetail: String) {
+        do {
+            let targets = try ctx.fetch(
+                FetchDescriptor<Target>(sortBy: [SortDescriptor(\.sortOrder)]))
+            var winners: [String: Target] = [:]
+            for target in targets {
+                guard let key = SchemeRegistry.key(forScheme: target.urlScheme) else { continue }
+                func rank(_ t: Target) -> Int {
+                    (t.isTracked ? 2 : 0) + (t.catalogKey == key ? 1 : 0)
+                }
+                if let current = winners[key], rank(target) <= rank(current) { continue }
+                winners[key] = target
+            }
+            var changed = 0
+            for (key, winner) in winners {
+                for loser in targets where loser !== winner && loser.catalogKey == key {
+                    loser.catalogKey = nil
+                    changed += 1
+                }
+                if winner.catalogKey != key {
+                    winner.catalogKey = key
+                    changed += 1
+                }
+            }
+            if changed > 0 { try ctx.save() }
+        } catch {
+            // Hopped rather than awaited — this can run inside container
+            // creation, already on main; blocking there deadlocks a migration.
+            Task { @MainActor in
+                FailureLog.shared.record(.dataSaveThrew, detail: failureDetail)
             }
         }
     }

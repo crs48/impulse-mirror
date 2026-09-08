@@ -95,9 +95,9 @@ private struct SetupIncompleteView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("An automation just ran Reflect Before Opening "
-                         + "without an app set, so your mirror doesn\u{2019}t "
-                         + "know which app you were opening. Three taps fix it.")
+                    Text("An automation just ran Reflect Before Opening, but "
+                         + "your mirror couldn\u{2019}t tell which app you were "
+                         + "opening. Three taps fix it.")
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -109,9 +109,9 @@ private struct SetupIncompleteView: View {
                         step(2, "Tap \u{201C}Reflect Before Opening\u{201D}",
                              "It\u{2019}s the card under Do.")
                         step(3, "Set the app",
-                             "Tap the light blue App field and choose the same "
-                             + "app as the automation\u{2019}s trigger. Tap "
-                             + "\u{2713} to save.")
+                             "Tap the App field and choose the same app as "
+                             + "the automation\u{2019}s trigger, even if one "
+                             + "already looks chosen. Tap \u{2713} to save.")
                     }
                     .padding(.top, Tokens.Space.xl)
                 }

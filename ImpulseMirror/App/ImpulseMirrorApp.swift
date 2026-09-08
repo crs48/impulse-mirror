@@ -136,7 +136,8 @@ struct ImpulseMirrorApp: App {
                         for (i, name) in ["Instagram", "YouTube"].enumerated() {
                             if let e = SchemeRegistry.known.first(where: { $0.name == name }) {
                                 let t = Target(displayName: e.name, urlScheme: e.scheme,
-                                               sfSymbol: e.symbol, sortOrder: i)
+                                               sfSymbol: e.symbol, catalogKey: e.key,
+                                               sortOrder: i)
                                 ctx.insert(t)
                                 // 0077 — open a backdated observation window.
                                 // This is the one target-creating path outside

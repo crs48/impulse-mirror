@@ -28,6 +28,7 @@ enum MirrorCreation {
     /// existing row: untracking is soft (0016), so its history and — more
     /// importantly — its UUID survive, and Shortcuts automations pin that UUID
     /// forever (0065).
+    ///
     /// `style` (0090) is chosen on the picker step before this runs, and is
     /// applied on re-tracking too: the user has just answered the question for
     /// this mirror, and a revived row that kept a year-old style would ignore
@@ -38,10 +39,19 @@ enum MirrorCreation {
     /// one the user already has. Defaulted to `.default` instead, this branch
     /// silently reset a Silent mirror to Standard for anyone who called
     /// `track` without the argument.
+    ///
+    /// `sendingFunnelEvent` exists for the one caller that is not a picker:
+    /// the open intent's first-fire creation (0091) passes false, because a
+    /// background intent can outrun analytics initialization and an automation
+    /// fire is not the onboarding conversion this event measures. Every
+    /// user-facing picker leaves it true, keeping this the funnel's one
+    /// emitter. (That caller also has no style opinion — a first-fire mirror
+    /// starts at the default until the user says otherwise.)
     @discardableResult
     static func track(_ entry: SchemeRegistry.Entry,
                       style: MirrorStyle? = nil,
-                      in ctx: ModelContext) -> Target {
+                      in ctx: ModelContext,
+                      sendingFunnelEvent: Bool = true) -> Target {
         let scheme = SchemeRegistry.normalize(entry.scheme)
         let existing = allTargets(in: ctx)
         let isFirst = existing.isEmpty
@@ -50,10 +60,17 @@ enum MirrorCreation {
         if let found = existing.first(where: { $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
             if let style { MirrorStyleWriter.apply(style, to: found, in: ctx) }
+            // A keyless row revived through the catalog (a store whose V5 → V6
+            // stamp was swallowed) gets its key immediately; if another row
+            // still carries it, `CatalogKeyBackfill`'s reconcile clears the
+            // loser at the next container creation, and read-time resolution
+            // prefers this tracked row in the meantime.
+            if found.catalogKey == nil { found.catalogKey = entry.key }
             target = found
         } else {
             target = Target(displayName: entry.name, urlScheme: scheme,
-                            sfSymbol: entry.symbol, sortOrder: existing.count,
+                            sfSymbol: entry.symbol, catalogKey: entry.key,
+                            sortOrder: existing.count,
                             style: style ?? .default)
             ctx.insert(target)
         }
@@ -63,7 +80,7 @@ enum MirrorCreation {
         // somehow already open does not stack a second.
         target.beginObserving(in: ctx)
         ctx.saveRecordingFailure()
-        if isFirst { UsageAnalytics.shared.send(.firstTargetAdded) }
+        if isFirst && sendingFunnelEvent { UsageAnalytics.shared.send(.firstTargetAdded) }
         return target
     }
 

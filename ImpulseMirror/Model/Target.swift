@@ -7,15 +7,23 @@ import SwiftData
 /// uniqueness constraint — the CloudKit admission requirements, adopted in
 /// SchemaV3 (0065) ahead of any sync. The defaults belong to the schema, not
 /// to callers: `init` still sets each one, so no row is written with a
-/// placeholder. `id` in particular is minted once here and **never reused or
-/// recycled** — Shortcuts automations pin it (`TargetAppEntity`), so a target's
-/// UUID is a permanent public identifier.
+/// placeholder. `id` is minted once here and **never reused or recycled** —
+/// since 0091 the Shortcuts contract pins `catalogKey` instead, but pre-0091
+/// bindings and grandfathered custom targets still resolve by UUID string
+/// (`TargetAppQuery`'s legacy branch), so the UUID remains load-bearing.
 @Model
 final class Target {
     var id: UUID = UUID()
     var displayName: String = ""
     var urlScheme: String = ""     // e.g. "instagram://"
     var sfSymbol: String = "app.dashed"
+    /// The frozen catalog token (`SchemeRegistry.Entry.key`) this target was created
+    /// from — the Shortcuts-facing identity since 0091 (`TargetAppEntity.id`), so
+    /// automations bind to "instagram", not to this row's UUID, and survive resets,
+    /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
+    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V5 → V6
+    /// migration stage. Optional, so it stays CloudKit-legal (0065).
+    var catalogKey: String?
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
     /// entitlement desk (0043/0044) is real, tested, and parked, and this is
     /// the per-target half of that future gate. Not read by anything yet.
@@ -105,6 +113,7 @@ final class Target {
     init(displayName: String,
          urlScheme: String,
          sfSymbol: String = "app.dashed",
+         catalogKey: String? = nil,
          isPro: Bool = false,
          isTracked: Bool = true,
          sortOrder: Int = 0,
@@ -114,6 +123,7 @@ final class Target {
         self.displayName = displayName
         self.urlScheme = urlScheme
         self.sfSymbol = sfSymbol
+        self.catalogKey = catalogKey
         self.isPro = isPro
         self.isTracked = isTracked
         self.sortOrder = sortOrder

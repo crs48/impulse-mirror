@@ -211,15 +211,34 @@ to fix if it ever ships again.
 
 There IS a migration plan now (0054, late addition): `SchemaHistory.swift`
 holds `SchemaV1` (the pre-0054 shape, frozen), `SchemaV2` (the 0054 shape,
-frozen by 0065), `SchemaV3` (current), and `MirrorMigrationPlan`;
-`AppDatabase` opens with the plan, so an older store migrates in place —
-reaches, reflections, targets, and Shortcuts-facing target IDs all survive.
-The destructive reset survives only as a last resort for stores the plan
-cannot open. **Discipline: every future model change needs a new
-`VersionedSchema` in SchemaHistory plus a stage in the plan** — an undeclared
-change crashes existing stores instead of migrating them. `MigrationTests`
-proves both the V1 → V3 chain and the V2 → V3 step against real on-disk
-stores.
+frozen by 0065), `SchemaV3` (the 0065 CloudKit-legal shape, frozen by 0077),
+`SchemaV4` (0077's observation windows, frozen by 0090), `SchemaV5` (0090's
+mirror styles, frozen by 0091), `SchemaV6` (current), and
+`MirrorMigrationPlan`; `AppDatabase` opens with the plan, so an older store
+migrates in place — reaches, reflections, targets, periods, styles, and
+Shortcuts-facing identities all survive. Two stages backfill (both
+deliberately non-throwing, see their comments): V3 → V4 reconstructs
+observation windows, V5 → V6 stamps catalog keys (V4 → V5 is lightweight —
+nil style reads as the shipped behaviour). The destructive reset
+survives only as a last resort for stores the plan cannot open — and since
+0087, unknown-era stores are quarantined BEFORE the first open
+(`AppDatabase.quarantineUnknownEraStore`), because a failed open poisons
+CoreData's cache and crash-looped the retry. **Discipline: every future
+model change needs a new `VersionedSchema` in SchemaHistory plus a stage in
+the plan** — an undeclared change crashes existing stores instead of
+migrating them. `MigrationTests` proves the V1 → V5 chain and the
+per-version steps against real on-disk stores.
+
+**The Shortcuts contract is frozen catalog keys, not UUIDs (0091).** What a
+user's automation stores in the action's App field is `TargetAppEntity.id` —
+since V6 that is `SchemeRegistry.Entry.key` ("instagram", "x"), a write-once
+token independent of display name AND scheme, so bindings survive resets,
+reinstalls, and migrations. **Never change a shipped key** — renaming an app
+touches `name` only; a stale-looking key ("x") is correct, not a bug.
+`SchemeRegistryFreezeTests` hardcodes every shipped key→scheme pair and is
+the tripwire. UUID-string identifiers still resolve (pre-0091 bindings,
+grandfathered custom targets); `Target.catalogKey` is backfilled by the
+V5 → V6 stage.
 
 ### Sync-readiness rules (0065) — read before changing a model
 
@@ -241,10 +260,12 @@ asserts the structural ones on every run:
 - **Every attribute optional or defaulted, every relationship optional with
   an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
   defaults are not a licence to skip setting the value in `init`.
-- **UUIDs are forever.** Shortcuts automations pin `Target.id`
-  (`TargetAppEntity`), so a target's UUID is a permanent public identifier:
-  never recycle one, and never delete a row whose id an automation might
-  hold without leaving something that still resolves it.
+- **Wire identifiers are forever.** Since 0091 the Shortcuts contract pins
+  `catalogKey` (`TargetAppEntity.id`), and pre-0091 bindings plus
+  grandfathered custom targets still pin `Target.id` as a UUID string: never
+  change a shipped catalog key, never recycle a UUID, and never delete a row
+  whose identifier an automation might hold without leaving something that
+  still resolves it.
 - **No new per-device latches.** Anything answering "did X already happen
   this week?" must live where it can someday sync. The existing offenders
   are known and deliberate: the weekly-review latch (`weekExists` over

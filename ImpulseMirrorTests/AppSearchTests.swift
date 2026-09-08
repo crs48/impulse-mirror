@@ -140,10 +140,10 @@ final class CatalogIdentityTests: XCTestCase {
     @MainActor
     func testNothingBreaksWhenAnEntryHasNoScheme() {
         let entries = SchemeRegistry.known
-        // Entry.id already falls back to the name; two schemeless entries must
-        // still be distinguishable.
-        let a = SchemeRegistry.Entry(name: "A", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
-        let b = SchemeRegistry.Entry(name: "B", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
+        // Entry.id is the frozen key (0091), so schemeless entries are
+        // distinguishable by construction; keys are unique by the freeze test.
+        let a = SchemeRegistry.Entry(key: "a", name: "A", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
+        let b = SchemeRegistry.Entry(key: "b", name: "B", scheme: "", verifiedOn: "", symbol: "app.dashed", category: .games)
         XCTAssertNotEqual(a.id, b.id, "two schemeless entries collided on id")
         XCTAssertFalse(entries.isEmpty)
     }
@@ -264,7 +264,7 @@ final class SchemeVerificationTests: XCTestCase {
     /// "://" to anything lacking it, so a bare-host entry ("news.apple.com")
     /// would be corrupted into a legal-but-dead custom scheme
     /// ("news.apple.com://") on its way into a Target — a visible failure on
-    /// device, invisible to every other test (0088 review).
+    /// device, invisible to every other test (0090 review).
     @MainActor
     func testEveryAddressIsFullyQualified() {
         for entry in SchemeRegistry.known {

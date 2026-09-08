@@ -9,7 +9,7 @@ final class OnboardingFlowTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: Schema(versionedSchema: SchemaV5.self),
+        let container = try ModelContainer(for: Schema(versionedSchema: SchemaV6.self),
                                            configurations: config)
         return ModelContext(container)
     }

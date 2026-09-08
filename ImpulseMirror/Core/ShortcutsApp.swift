@@ -10,6 +10,11 @@ import Foundation
 /// the user's place, it wins, since step 1 of the guide now says where the
 /// Automation tab is; if it misbehaves, fall back to `automationsTab`.
 /// `shortcuts://create-automation` exists but is undocumented.
+///
+/// Deliberately nothing else here: no `icloud.com/shortcuts` links, no
+/// `shortcuts://import-shortcut`. 0092 is the canonical "why not" — share links
+/// carry shortcuts, never the personal automation that is our actual setup
+/// friction, and our action needs no distribution (App Intents self-register).
 enum ShortcutsApp {
     static let app = URL(string: "shortcuts://")
     static let automationsTab = URL(string: "shortcuts://automations")
