@@ -272,6 +272,27 @@ stateDiagram-v2
     CatalogGrows --> Tracked
 ```
 
+## Superseded in part (0065)
+
+**Ship Option A alone, with nothing in its place** stood for one release. The
+request surface this doc weighed and declined — its Option B, and the "count the
+tap" and "a real form" variants under it — shipped in
+[0065](0065_%5B_%5D_REQUESTING_AN_APP_WE_DO_NOT_SUPPORT.md), at Ananta's
+instruction.
+
+What 0065 kept from the analysis below: the GitHub account gate is still why a
+prefilled issue was not the answer, and the published Contact copy did still need
+amending, though in the place this doc did not predict — `privacy.md` gained a
+fourth thing the app can send rather than a new contact address.
+
+What changed underneath the argument: [0061](0061_%5Bx%5D_RAISING_THE_CATALOG_CEILING.md)
+took the catalog from 33 apps to 145 and left a ~76-app wishlist behind it. That
+gives requests somewhere to land, which is what turns them from a thin signal
+into a prioritisation queue.
+
+Everything else here stands, including the deletion itself and the grandfathering
+clause.
+
 ## Recommendation
 
 **Ship Option A alone, with nothing in its place.**

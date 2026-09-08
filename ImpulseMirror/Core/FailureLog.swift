@@ -41,6 +41,13 @@ enum FailureCode: String, Codable, CaseIterable, Sendable {
     // catalog opens by universal link.
     case universalLinkOpenFailed = "target.ul_open_failed"
 
+    // App request (0065). The mail draft could not be opened, in practice a
+    // device with no mail account, so the request never got composed. Detail is
+    // a fixed code (`no_mail_client`), never the app name the user typed: the
+    // ledger is exportable and shareable, and that name is the one thing in
+    // this feature the user wrote.
+    case appRequestFailed     = "app_request.failed"
+
     // `reviewNoClose` and `reviewRetryScheduled` were removed in 0056: both were
     // declared and never recorded by shipping code, which makes a closed
     // vocabulary a lie in a diff. Retries are now visible in `ReviewOutbox`
