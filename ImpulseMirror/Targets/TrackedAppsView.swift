@@ -11,11 +11,11 @@ import SwiftData
 /// out: `isTracked` is the flag, "mirror" is the thing the user has. The rest
 /// of the product already says mirror, on the home screen and in the intercept.
 ///
-/// Tapping a row tracks the app if needed and routes into its setup card
-/// ([`AppSetupView`](../Help/AppSetupView.swift)) — tracking leads into setup, it isn't
-/// just a checkmark. Untracking is soft: the row and history are kept, the app
-/// just drops from the mirror and its generated action goes away; re-tracking restores
-/// it.
+/// Tapping a row tracks the app if needed and routes into
+/// [`AddMirrorFlow`](AddMirrorFlow.swift) — the style, then the setup guide.
+/// Tracking leads into making the mirror, it isn't just a checkmark.
+/// Untracking is soft: the row and history are kept, the app just drops from
+/// the mirror and its generated action goes away; re-tracking restores it.
 ///
 /// 0061 — search-first, on the design system. The row swipe went with the
 /// `List`: `.swipeActions` has no equivalent in a `ScrollView`, and untracking
@@ -42,6 +42,13 @@ struct TrackedAppsView: View {
     /// nothing to remove yet, and the row read as an exit from a task barely
     /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
     @State private var setupShowsUntrack = false
+    /// Whether the setup cover opens on the style step (2026-09-08). True when
+    /// the tap made a mirror — a new one, or an untracked row revived — and
+    /// false when it only reopened the guide on a mirror that was already
+    /// tracked. The style question belongs to creating a mirror; asked again
+    /// on the way back to a half-built automation it reads as the screen
+    /// having forgotten the answer.
+    @State private var setupAsksStyle = true
 
     /// 0088 — close this screen whenever the setup cover or the manage sheet
     /// closes, rather than returning to the catalog behind it. True only from
@@ -282,23 +289,17 @@ struct TrackedAppsView: View {
                 if dismissesAfterSetup { dismiss() }
             } content: { target in
                 NavigationStack {
-                    // `onDone` cannot fire from this host — see
-                    // `dismissesAfterSetup`. Kept because the parameter is
-                    // required, and left doing the obvious thing so it stays
-                    // correct if the guide ever gains a finish action here.
-                    AppSetupView(target: target,
-                                 onDone: { setupTarget = nil },
-                                 onUntrack: setupShowsUntrack ? {
-                                     untrackFromSetup(target)
-                                     setupTarget = nil
-                                 } : nil)
-                        .navigationTitle("Set Up \(target.displayName)")
-                        .inlineNavigationTitle()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Close") { setupTarget = nil }
-                            }
-                        }
+                    // Two steps since 2026-09-08 — the style, then the guide
+                    // — so the flow reads the same here as in onboarding. The
+                    // cover's chrome (the title, the Close) belongs to the
+                    // flow now, because it changes with the step.
+                    AddMirrorFlow(target: target,
+                                  asksStyle: setupAsksStyle,
+                                  onUntrack: setupShowsUntrack ? {
+                                      untrackFromSetup(target)
+                                      setupTarget = nil
+                                  } : nil,
+                                  onClose: { setupTarget = nil })
                 }
             }
             // 0065 — the one way requesting can fail. Without this the button
@@ -657,12 +658,16 @@ struct TrackedAppsView: View {
                 manageTarget = t
             } else {
                 setupShowsUntrack = existed
+                // Reviving an untracked row is making a mirror, so it gets the
+                // style step, opened on whatever the row already carried.
+                setupAsksStyle = !existed
                 setupTarget = t
             }
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
         setupShowsUntrack = false
+        setupAsksStyle = true
         setupTarget = MirrorCreation.track(entry, in: ctx)
     }
 

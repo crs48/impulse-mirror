@@ -42,11 +42,6 @@ struct ShortcutSetupGuide: View {
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
     var chrome: Chrome = .standalone
-    /// 0090 — the add-a-mirror sheet offers the style here, as a row rather
-    /// than as a screen: the user adding their eighth mirror has an opinion
-    /// already. Onboarding, where nobody has one yet, gets its own step and
-    /// passes false.
-    var showsStyleRow: Bool = false
 
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -152,11 +147,6 @@ struct ShortcutSetupGuide: View {
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if showsStyleRow {
-                    Card { MirrorStyleRow(target: target) }
-                        .padding(.top, OnboardingScreenHeader.toContent)
                 }
 
                 ConnectDiagram(app: app)

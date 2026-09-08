@@ -143,8 +143,12 @@ enum MirrorStyleWriter {
     }
 }
 
-/// The row that opens the picker, on a mirror's own screen and in the
-/// add-a-mirror sheet. One component so the two say the same thing.
+/// The row that opens the picker from a mirror's own screen.
+///
+/// It was also on the add-a-mirror sheet's setup guide (0090) until
+/// 2026-09-08, when the style became that flow's own first step
+/// (`AddMirrorFlow`): a setting sitting between two instruction steps read as
+/// belonging to neither.
 struct MirrorStyleRow: View {
     let target: Target
     @Environment(\.modelContext) private var ctx
