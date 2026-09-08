@@ -29,14 +29,14 @@ struct AppSetupView: View {
         // This host sits inside a NavigationStack whose bar already says
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
-        // 0090 — the style, as a row rather than as a step. The user adding
-        // their eighth mirror has an opinion already and should not be walked
-        // through a screen to express it; onboarding, where nobody has one
-        // yet, gets the screen.
+        // The style is not offered here (2026-09-08). 0090 put it on this
+        // screen as a row, and inside a six-step instruction card a setting
+        // read as a stray control belonging to neither the step above it nor
+        // the one below. It is `AddMirrorFlow`'s first step now, asked and
+        // answered before any of this — the order onboarding has always used.
         ShortcutSetupGuide(target: target, onDone: onDone,
                            onUntrack: onUntrack == nil ? nil : { confirmingRemoval = true },
-                           chrome: .underNavigationBar,
-                           showsStyleRow: true)
+                           chrome: .underNavigationBar)
             .removalConfirm(app: target.displayName, targetId: target.id,
                             isPresented: $confirmingRemoval,
                             pending: $pendingRemoval) { onUntrack?() }

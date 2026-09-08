@@ -397,6 +397,14 @@ as a row inside the setup sheet rather than as a blocking step: the user
 adding their eighth mirror has an opinion already and should not be walked
 through a screen to express it.
 
+> **Superseded on device (2026-09-08).** The row shipped and read as a stray
+> control inside a six-step instruction card, belonging to neither the step
+> above it nor the one below (Ananta). The add flow now walks E1's two steps
+> too — style, then guide — hosted by `AddMirrorFlow`, so a mirror is made the
+> same way wherever it is made. The opinion the row was built for is still
+> served: the step is one tap for someone who knows what they want. See the
+> Phase 3 checklist below.
+
 ### F. Naming
 
 Storage names and display names should not be the same strings — copy will
@@ -578,7 +586,7 @@ settled at merge time against 0089's `SchemaV5`.
 | Surface | What it gains |
 |---|---|
 | Onboarding | A new `.pickStyle` step between `.pickApp` and `.setup`, three cards, `.screen` preselected |
-| Add a mirror (`AppSetupView`) | A "Mirror style" row above the connect steps, opening the same picker |
+| Add a mirror (`AppSetupView`) | A "Mirror style" row above the connect steps, opening the same picker — **superseded 2026-09-08**: a style step before the guide, in `AddMirrorFlow` |
 | Mirror screen (`MirrorView`) | A "This mirror" section closing the report, with the style row in it, and the two acts after it: Write a Reflection, then Remove Mirror; **minus** `pausedNote` |
 | Settings → Mirrors | A new "Mirror styles" panel: one row per tracked mirror, value = its style, tap to change |
 | Connect guide step 7 | Its verdict copy adapts: "we counted it" / "we sent you a question" / "we asked you why" |
@@ -1103,7 +1111,13 @@ Folded in during implementation, from the first run on Ananta's phone
 - [x] Onboarding: `OnboardingProgress.Step.pickStyle` (new raw value),
       `OnboardingHost` branch, transitions matching the existing step
       animation.
-- [x] `AppSetupView`: a "Mirror style" row above the steps.
+- [x] `AppSetupView`: a "Mirror style" row above the steps. **Reverted
+      2026-09-08** in favour of `AddMirrorFlow`, a two-step host — style,
+      then guide — around the same picker and the same guide. The row read
+      as a setting dropped into the middle of a walkthrough on device.
+      `ShortcutSetupGuide.showsStyleRow` is gone with it; `MirrorStyleRow`
+      stays on the mirror screen and in Settings, which is where the style
+      is changed afterwards.
 - [x] `MirrorView`: the same row near the end, the notifications-off line,
       and **delete `pausedNote`**. No per-style caption: the row says it.
 - [x] `MirrorStylesView` (Settings → Mirrors → "Mirror styles"):

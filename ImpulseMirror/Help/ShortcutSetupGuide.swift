@@ -42,11 +42,6 @@ struct ShortcutSetupGuide: View {
     /// Hosts that can untrack render a row for it; onboarding passes nil.
     var onUntrack: (() -> Void)?
     var chrome: Chrome = .standalone
-    /// 0090 — the add-a-mirror sheet offers the style here, as a row rather
-    /// than as a screen: the user adding their eighth mirror has an opinion
-    /// already. Onboarding, where nobody has one yet, gets its own step and
-    /// passes false.
-    var showsStyleRow: Bool = false
 
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -152,11 +147,6 @@ struct ShortcutSetupGuide: View {
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if showsStyleRow {
-                    Card { MirrorStyleRow(target: target) }
-                        .padding(.top, OnboardingScreenHeader.toContent)
                 }
 
                 ConnectDiagram(app: app)
@@ -468,32 +458,29 @@ struct ShortcutSetupGuide: View {
     private static let dividerInset = Tokens.gutter + 30 + Tokens.Space.m
 }
 
-/// The visible untrack affordance and its one caption. Shared by the setup
-/// guide and the working mirror's manage sheet, so there is one account of
-/// what removal does.
+/// The visible untrack affordance. Shared by the setup guide and the working
+/// mirror's manage sheet, so there is one account of what removal does.
 ///
-/// 0076 — the caption is kept in step with the mirror's own removal confirm,
-/// which is the other door to this act. Two surfaces for one act is fine; two
-/// accounts of what it does is not. "Stops asking" is literally true on every
-/// seam, where before this it only meant the app left the Shortcuts App-field
-/// picker.
+/// It is `DestructiveAction`, the same red capsule the mirror screen ends with
+/// (Ananta, 2026-09-08). It used to be a `minus.circle` label reading
+/// "Remove <App> Mirror" over two sentences of caption, and it disagreed with
+/// itself at both ends: the drawer it opens asks "Remove the <App> mirror?"
+/// and commits with "Remove Mirror", so one act was title-cased and app-named
+/// here, lower-cased and article-led a tap later. Three surfaces, one verb,
+/// settles it.
+///
+/// The caption went with the icon. 0076 kept it in step with the removal
+/// confirm — which is the argument for deleting it rather than for having it:
+/// `RemoveMirrorSheet` states the same four consequences as a list, before
+/// anything happens, which is where a consequence belongs. Nothing is lost but
+/// the second copy that had to be maintained.
 struct UntrackRow: View {
     let app: String
     let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Button(role: .destructive, action: action) {
-                Label("Remove \(app) Mirror", systemImage: "minus.circle")
-                    .font(.amBody)
-            }
-            .buttonStyle(.pressable)
-            Text("\(app) stops asking before it opens, and it leaves your home screen. "
-                 + "Your history is kept. Add the mirror back anytime to see it.")
-                .font(.amCaption)
-                .foregroundStyle(Tokens.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        DestructiveAction("Remove Mirror", action: action)
+            .accessibilityHint("Stops asking before \(app) opens")
     }
 }
 
