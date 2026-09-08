@@ -71,6 +71,8 @@ struct TrackedAppsView: View {
     /// 0065 — set when a mail draft could not be opened, which is the one way
     /// requesting an app can fail.
     @State private var noMailClient = false
+    /// Two seconds of "Copied" on the note's button, so the tap has an answer.
+    @State private var copiedAddress = false
     @Environment(\.openURL) private var openURL
 
     /// 0088 — the catalog, built once instead of on every body evaluation.
@@ -196,7 +198,7 @@ struct TrackedAppsView: View {
                         // 145 apps; this reverses both (Ananta, 0065). The
                         // catalog is still the ceiling. What changed is that we
                         // hear which apps sit outside it, and can write back.
-                        requestRow
+                        requestNote
                     }
                     .padding(.bottom, Tokens.Space.l)
                 }
@@ -283,7 +285,7 @@ struct TrackedAppsView: View {
             .alert("No mail account", isPresented: $noMailClient) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("This device can't open a mail draft. You can email us at \(BugReport.supportAddress).")
+                Text("This device has no mail account. The address has been copied, so you can send it from anywhere: \(BugReport.supportAddress)")
             }
             // A working mirror gets the short manage sheet instead: one fact,
             // one act, no instructions. Medium detent — it is a glance, and
@@ -322,37 +324,65 @@ struct TrackedAppsView: View {
         }
     }
 
-    /// The request affordance (0065): **only while searching**, because the
-    /// query is the request.
+    /// The request valve (0065): a note under any active search, not a row.
     ///
-    /// A search that found nothing you meant is the exact moment the catalog
-    /// ceiling is discovered, and the app's name is already typed, so there is
-    /// nothing to ask for and no form to show. Tapping opens a prefilled email
-    /// and the user takes it from there.
+    /// It was a row first, reading `Request "<query>"` with a trailing
+    /// envelope, and on device that looked like a catalog entry that had lost
+    /// its app (Ananta, 2026-09-08). A row is the wrong shape for this: every
+    /// other row on this screen is an app you can track, and this one is a
+    /// sentence about what to do when none of them is the one you meant. So it
+    /// says that, in words, and spells the address out.
     ///
-    /// Browsing has no equivalent button on purpose. Without a query there is
-    /// no name, so a row there would need a text field, a sheet and a state
-    /// machine to collect one, which is the version of this feature that got
-    /// built first and was too much for what it does.
-    ///
-    /// Drawn with `CatalogRow` like every other row on this screen (0088
-    /// dropped their leading icons), so the last row of a search reads as part
-    /// of the list rather than as a banner stuck to the end of it. The envelope
-    /// sits trailing, where a row's status chip goes, because it says what
-    /// tapping does rather than what the row is.
+    /// **Two ways to act, because one of them can be missing.** Tapping the
+    /// address opens a prefilled draft; `Copy` puts the address on the
+    /// clipboard for a device with no mail client, or for somebody who would
+    /// rather write from a laptop. Without the second, a Mail-less device meets
+    /// a control that does nothing, and that device is not rare enough to treat
+    /// as an error path.
     @ViewBuilder
-    private var requestRow: some View {
+    private var requestNote: some View {
         if !trimmedQuery.isEmpty {
-            Button { requestApp() } label: {
-                CatalogRow(name: "Request \u{201C}\(trimmedQuery)\u{201D}") {
-                    Image(systemName: "envelope")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Tokens.textSecondary)
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Text("If you can't find the app you're looking for, request it by emailing:")
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: Tokens.Space.s) {
+                    Button { requestApp() } label: {
+                        Text(BugReport.supportAddress)
+                            .font(.amBody.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Email \(BugReport.supportAddress)")
+
+                    Spacer(minLength: Tokens.Space.s)
+
+                    Button { copyAddress() } label: {
+                        Label(copiedAddress ? "Copied" : "Copy",
+                              systemImage: copiedAddress ? "checkmark" : "doc.on.doc")
+                            .font(.amCaption.weight(.semibold))
+                            .foregroundStyle(Tokens.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Copy the support address")
                 }
-                .padding(.trailing, showsIndex ? Self.indexWidth : 0)
             }
-            .buttonStyle(.plain)
-            .padding(.top, Tokens.Space.l)
+            .padding(.leading, Tokens.gutter)
+            .padding(.trailing, Tokens.gutter + (showsIndex ? Self.indexWidth : 0))
+            .padding(.top, Tokens.Space.m)
+        }
+    }
+
+    private func copyAddress() {
+        Clipboard.copy(BugReport.supportAddress)
+        copiedAddress = true
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            copiedAddress = false
         }
     }
 
@@ -369,7 +399,10 @@ struct TrackedAppsView: View {
             if opened {
                 AppRequest.didOpenComposer()
             } else {
+                // Copy rather than only apologise: they have just told us they
+                // want to send this, and the address is the one thing they need.
                 AppRequest.recordNoMailClient()
+                copyAddress()
                 noMailClient = true
             }
         }

@@ -6,18 +6,6 @@ import UIKit
 import AppKit
 #endif
 
-/// Simulator-friendly copy: the simulator syncs UIPasteboard to the host Mac's
-/// clipboard, so one tap here beats share-sheet-to-file-to-select-to-copy.
-private enum Clipboard {
-    static func copy(_ string: String) {
-        #if os(iOS)
-        UIPasteboard.general.string = string
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
-        #endif
-    }
-}
 
 /// The review quality lab (0040), a DEBUG-only developer screen: run one
 /// fixture digest through N models side by side, rate the outputs blind on the

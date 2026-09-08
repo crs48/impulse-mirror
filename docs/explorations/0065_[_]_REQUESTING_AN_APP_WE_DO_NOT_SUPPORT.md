@@ -5,10 +5,15 @@
 > simplify to just the email request. I do however want the button in search."*
 >
 > **The shipped feature, in full:** when a search in "Add a mirror" doesn't turn
-> up the app you meant, a row at the bottom of the results reads
-> `Request "<what you typed>"`. Tapping it opens a prefilled email to
-> `support@impulsemirror.com`. That is everything. No form, no sheet, no server,
-> no notification, no state.
+> up the app you meant, a note at the bottom of the results says so and spells
+> out the address: tap it for a prefilled email, or Copy it if this device has
+> no mail client. That is everything. No form, no sheet, no server, no
+> notification, no state.
+>
+> It was a `Request "<query>"` row first. On device that read as a catalog entry
+> that had lost its app, and a row was the wrong shape besides: every other row
+> on the screen is an app you can track, and this one is a sentence about what
+> to do when none of them is (Ananta, 2026-09-08).
 >
 > Three designs were built and reversed to get there, and the sections below are
 > the record of them rather than a description of the app:
@@ -1071,7 +1076,8 @@ stateDiagram-v2
 **Shipped:**
 
 - [x] `ImpulseMirror/Help/AppRequest.swift` — `normalize`, `mailURL`, and two one-line recorders. 86 lines, no state.
-- [x] The `Request "<query>"` row at the bottom of any active search in [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift), opening the draft with `openURL`.
+- [x] The request note at the bottom of any active search in [`TrackedAppsView`](../../ImpulseMirror/Targets/TrackedAppsView.swift): a sentence, the address as a button that opens the draft with `openURL`, and a `Copy` button beside it.
+- [x] `Clipboard` promoted out of `ModelLabView` into `Core`, now that a second caller needs it.
 - [x] An alert when `openURL` reports failure, so a device with no mail account does not get a button that silently does nothing.
 - [x] `AnalyticsEvent.appRequested` and `FailureCode.appRequestFailed` (detail `no_mail_client`).
 - [x] `AppRequestTests` — the draft's address, subject and body, and that it carries no identifier.
@@ -1091,12 +1097,13 @@ stateDiagram-v2
 
 ## Validation Checklist
 
-- [ ] Search "Add a mirror" for something not in the catalog. A `Request "<query>"` row appears at the bottom of the results.
+- [ ] Search "Add a mirror" for something not in the catalog. A note appears at the bottom of the results, spelling out the support address, and reads as written copy rather than a stray row.
+- [ ] `Copy` puts the address on the clipboard and says "Copied" for a couple of seconds. Paste it somewhere to confirm.
 - [ ] The row does **not** appear while browsing with no search active — there is no name to request.
-- [ ] Tapping it opens a mail draft addressed to `support@impulsemirror.com`, subject `App request: <name>`, body naming the app, platform and version. **Read the whole draft before sending** — the user seeing everything we send is the property this design rests on.
+- [ ] Tapping the address opens a mail draft addressed to `support@impulsemirror.com`, subject `App request: <name>`, body naming the app, platform and version. **Read the whole draft before sending** — the user seeing everything we send is the property this design rests on.
 - [ ] Send one for real and confirm it arrives, legible without opening the app.
 - [ ] Search "Twitter". X appears, with `Twitter` shown beneath the name — the alias fix, and the reason that search no longer produces a pointless request.
-- [ ] On a device with no mail account, the button raises the alert rather than doing nothing, and `app_request.failed` appears in Diagnostics.
+- [ ] On a device with no mail account, tapping the address copies it and raises the alert saying so, rather than doing nothing, and `app_request.failed` appears in Diagnostics.
 - [ ] `privacy.md` still says "two things the app can send", and "Getting in touch" describes both buttons accurately.
 - [ ] The App Store privacy label is unchanged from the previous submission.
 

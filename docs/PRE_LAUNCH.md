@@ -46,7 +46,7 @@ feature"*). The whole feature is a row under a search that opens a prefilled
 email.
 
 - [x] `AppRequest.swift` — `normalize` and `mailURL`. 86 lines, no state, no server.
-- [x] The `Request "<query>"` row at the bottom of an active search in `TrackedAppsView`, opening the draft with `openURL`, with an alert when no mail client exists.
+- [x] The request note at the bottom of an active search in `TrackedAppsView`: a sentence, the address as a button opening the draft with `openURL`, and a `Copy` button beside it so a device with no mail client is not a dead end.
 - [x] `privacy.md`'s "Getting in touch" covers both prefilled-email senders. **No new stream and no App Store privacy-label entry** — the app transmits nothing, so there is nothing to disclose.
 - [x] **Aliases in the catalog** (separable, shipped alongside): `Entry.aliases` read by `AppSearch`, so searching "Twitter" finds X instead of nothing. Browse order and the letter rail stay on the name.
 - [x] ~~Desk endpoint, request sheet, home-screen arrival notice, wishlist-as-data~~ — all built and deleted. We have their email address, so we reply by email.
