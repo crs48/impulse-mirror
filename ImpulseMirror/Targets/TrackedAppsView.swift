@@ -191,6 +191,16 @@ struct TrackedAppsView: View {
                                 .padding(.horizontal, Tokens.gutter)
                                 .padding(.top, Tokens.Space.xl)
                         }
+                        // 0065 — close the results with a hairline when the
+                        // note follows. Dividers are drawn BETWEEN rows, so the
+                        // last result has no bottom edge, and a single hit sat
+                        // in open paper with the card's fill below it: the row
+                        // read as floating and the card took the eye (Ananta,
+                        // 2026-09-08). One line gives the list an end.
+                        if !sections.isEmpty && !trimmedQuery.isEmpty {
+                            CardDivider(inset: Tokens.catalogRowInset)
+                                .padding(.trailing, showsIndex ? Self.indexWidth : 0)
+                        }
                         // 0065 — the request valve, at the bottom of any
                         // search: the one that found nothing, and the one that
                         // found three apps that were not the one meant. 0059
