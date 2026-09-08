@@ -83,6 +83,21 @@ struct TargetsListView: View {
     /// `selectedDay` so a rollover can tell "they are standing on today" from
     /// "they swiped to this date", which are the same `Date` for one midnight.
     @State private var todayAtLastRefresh: Date?
+    /// Has the home drawn its real numbers once? Until it has, the counts
+    /// must not ROLL when they change (2026-09-08).
+    ///
+    /// The roll is for the user moving between two days: it says "this number
+    /// became that number". The first population says nothing of the kind —
+    /// there was no previous day and no previous number, only an empty
+    /// snapshot the view drew for a frame because the store had not been read
+    /// yet. Rolling it animates a change nobody made, and it does so during
+    /// the launch, which is the one moment the app is too busy to finish an
+    /// animation promptly: `.numericText()` mid-flight claims width from the
+    /// app name beside it, and a launch that stalls leaves that on screen.
+    ///
+    /// Flipped a turn AFTER the first refresh rather than at the end of it,
+    /// so the population that turns it on is itself never animated.
+    @State private var countsAreLive = false
     /// Did the user actually leave? `.background`, the same test `AppLock` uses
     /// for relocking — not `.inactive`, which a notification-shade peek or the
     /// app switcher also produces without anybody going anywhere.
@@ -383,6 +398,13 @@ struct TargetsListView: View {
                                           previousToday: todayAtLastRefresh,
                                           window: window)
         todayAtLastRefresh = window.last
+
+        // Next turn, not this one: the write above is the first population,
+        // and it must land unanimated. Everything after it is a day change,
+        // which is what the roll is for.
+        if !countsAreLive {
+            Task { @MainActor in countsAreLive = true }
+        }
     }
 
     /// The day of the oldest reach in the store, or nil when there are none.
@@ -441,6 +463,7 @@ struct TargetsListView: View {
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
             onAdd: { showingAdd = true },
+            rollsCounts: countsAreLive,
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
@@ -548,6 +571,11 @@ struct HomeScroll: View {
     /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
     /// snapshot goldens construct `HomeScroll` unchanged.
     var onAdd: () -> Void = {}
+    /// Do the row counts roll as they change? False through the launch, until
+    /// the owner has real numbers on screen — see `TargetsListView
+    /// .countsAreLive`. Defaulted off so the goldens, which render one fixed
+    /// day, construct this unchanged.
+    var rollsCounts = false
     let rows: [Row]
 
     var body: some View {
@@ -600,7 +628,12 @@ struct HomeScroll: View {
                             AppRow(name: row.name,
                                    detail: detail(for: row),
                                    detailSymbol: showsSetupGlyph(row) ? "exclamationmark.circle" : nil,
-                                   detailSymbolLabel: "Needs setting up")
+                                   detailSymbolLabel: "Needs setting up",
+                                   // 0073's count roll, asked for by the one
+                                   // screen it is about, and only once this
+                                   // screen has numbers to roll BETWEEN (see
+                                   // `AppRow.rollsDetail`, `countsAreLive`).
+                                   rollsDetail: rollsCounts)
                         }
                         .buttonStyle(.plain)
                         .contextMenu { rowMenu(row) }
@@ -618,12 +651,15 @@ struct HomeScroll: View {
                     AddMirrorRow(action: onAdd)
                 }
                 .padding(.top, 12)
-                // Gives the counts a transaction to roll in. Without it the
-                // `.contentTransition` above only fires for the toolbar's
-                // "Today" and the VoiceOver actions, which do their own
-                // `withAnimation` — a swipe writes the day through a scroll
-                // binding, outside any animation, and the numbers would pop.
-                .animation(.easeInOut(duration: 0.18), value: selectedDay.wrappedValue)
+                // The transaction the counts roll in lives on the count
+                // itself now (`AppRow`), not here on the card (2026-09-08).
+                // It was here to give `.contentTransition` something to run
+                // in, since a swipe writes the day through a scroll binding
+                // outside any animation — but an implicit animation animates
+                // EVERY layout change in the subtree it wraps, and the
+                // subtree here was the whole card. One `.animation` on the
+                // one text that is meant to move does the same job and can
+                // reach nothing else.
 
                 // 0045 — the latest wrapped review, when one exists. It sits
                 // below the mirrors (2026-08-04): the week is a thing to go
