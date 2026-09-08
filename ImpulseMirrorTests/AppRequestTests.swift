@@ -52,6 +52,26 @@ final class AppRequestTests: XCTestCase {
         }
     }
 
+    /// A "+" is legal in a URL query, so URLComponents leaves it alone and a
+    /// client that form-decodes the mailto turns it into a space. The raw URL
+    /// has to carry %2B, and this asserts on the raw string because reading the
+    /// value back through URLComponents decodes it and hides the difference.
+    @MainActor
+    func testAPlusInTheNameSurvivesAsPercentEncoding() throws {
+        let url = try XCTUnwrap(AppRequest.mailURL(for: "Disney+"))
+        XCTAssertTrue(url.absoluteString.contains("Disney%2B"),
+                      "a plus must be encoded, not left literal: \(url.absoluteString)")
+        XCTAssertFalse(url.absoluteString.contains("Disney+"),
+                       "a literal plus reads as a space in some mail clients")
+    }
+
+    /// An ampersand would otherwise end the query value early.
+    @MainActor
+    func testAnAmpersandInTheNameIsEncoded() throws {
+        let url = try XCTUnwrap(AppRequest.mailURL(for: "H&M"))
+        XCTAssertTrue(url.absoluteString.contains("H%26M"), url.absoluteString)
+    }
+
     @MainActor
     func testAnUnusableNameComposesNothing() {
         XCTAssertNil(AppRequest.mailURL(for: "   "))

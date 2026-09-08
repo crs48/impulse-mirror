@@ -324,24 +324,68 @@ final class SchemeVerificationTests: XCTestCase {
 
     // MARK: Aliases (0065)
 
+    /// The regression the tiering exists for: an alias must never displace an
+    /// app the query actually names. WhatsApp answers to "WA", and three real
+    /// apps begin with those letters.
+    @MainActor
+    func testANameMatchOutranksAnAliasMatch() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "wa")
+        let names = hits.first?.rows.map(\.name) ?? []
+        let whatsApp = names.firstIndex(of: "WhatsApp")
+        for named in ["Walmart", "Wayfair", "Washington Post"] where names.contains(named) {
+            let other = names.firstIndex(of: named)!
+            XCTAssertTrue(whatsApp == nil || other < whatsApp!,
+                          "\(named) is named \"wa...\"; WhatsApp only answers to an alias")
+        }
+    }
+
+    /// Same rule, the case that pointed it out: Facebook answers to "Meta".
+    @MainActor
+    func testMetaFindsMetaAIBeforeFacebook() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "Meta")
+        XCTAssertEqual(hits.first?.rows.first?.name, "Meta AI")
+    }
+
+    /// And the tiering must not cost an alias its whole purpose.
+    @MainActor
+    func testAnAliasStillWinsWhenNoNameMatches() {
+        let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
+                                      aliases: \.aliases, query: "Twitter")
+        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+    }
+
     /// The bug aliases were added for: before them, searching the most likely
     /// query a new user types returned nothing at all.
     @MainActor
     func testSearchingTwitterFindsX() {
         let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
-                                      terms: { [$0.name] + $0.aliases },
+                                      aliases: \.aliases,
                                       query: "Twitter")
         XCTAssertEqual(hits.first?.rows.first?.name, "X")
     }
 
-    /// An alias hit ranks like a name hit, or X lands under everything that
-    /// merely contains those letters.
+    /// An alias prefix beats mere containment, but loses to a name prefix.
+    ///
+    /// "twit" is the case that shows both halves at once: Twitch is *named*
+    /// that way and comes first, X answers only through its "Twitter" alias and
+    /// comes straight after. An earlier version of this test asserted X first,
+    /// which encoded the flat rule that let WhatsApp's "WA" outrank Walmart.
     @MainActor
-    func testAliasPrefixRanksLikeANamePrefix() {
+    func testAnAliasPrefixSitsBelowANamePrefixAndAboveContainment() {
         let hits = AppSearch.sections(SchemeRegistry.known, name: \.name,
-                                      terms: { [$0.name] + $0.aliases },
+                                      aliases: \.aliases,
                                       query: "twit")
-        XCTAssertEqual(hits.first?.rows.first?.name, "X")
+        let names = hits.first?.rows.map(\.name) ?? []
+        XCTAssertEqual(names.first, "Twitch", "Twitch is named \"twit...\"")
+        let x = try? XCTUnwrap(names.firstIndex(of: "X"))
+        XCTAssertNotNil(x, "X must still be found through its alias")
+        // Nothing that merely contains the letters may sit above the alias hit.
+        for (i, n) in names.enumerated() where i < (x ?? 0) {
+            XCTAssertTrue(n.lowercased().hasPrefix("twit"),
+                          "\(n) matched only by containment yet outranks the alias hit")
+        }
     }
 
     /// The split that keeps the letter rail honest: aliases reach searching and
@@ -349,7 +393,7 @@ final class SchemeVerificationTests: XCTestCase {
     @MainActor
     func testAliasesDoNotAffectBrowsingOrder() {
         let browse = AppSearch.sections(SchemeRegistry.known, name: \.name,
-                                        terms: { [$0.name] + $0.aliases },
+                                        aliases: \.aliases,
                                         query: "")
         let sectionOf = { (app: String) -> String? in
             browse.first { $0.rows.contains { $0.name == app } }?.title

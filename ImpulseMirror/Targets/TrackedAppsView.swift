@@ -73,6 +73,7 @@ struct TrackedAppsView: View {
     @State private var noMailClient = false
     /// Two seconds of "Copied" on the note's button, so the tap has an answer.
     @State private var copiedAddress = false
+    @State private var copiedReset: Task<Void, Never>?
     @Environment(\.openURL) private var openURL
 
     /// 0088 — the catalog, built once instead of on every body evaluation.
@@ -198,7 +199,7 @@ struct TrackedAppsView: View {
                         // no edge either (Ananta, 2026-09-08). One line, in
                         // both cases, so the note always sits under something
                         // rather than beside it.
-                        if !trimmedQuery.isEmpty {
+                        if requestableName != nil {
                             // Two differences when the search found nothing.
                             // The line is inset to the GUTTER, where the prose
                             // above it starts, rather than to `catalogRowInset`
@@ -375,7 +376,7 @@ struct TrackedAppsView: View {
     /// tappable.
     @ViewBuilder
     private var requestNote: some View {
-        if !trimmedQuery.isEmpty {
+        if let requestableName {
             VStack(alignment: .leading, spacing: Tokens.Space.s) {
                 Text("If you can't find the app you're looking for, request it by emailing us:")
                     .font(.amBody)
@@ -406,6 +407,17 @@ struct TrackedAppsView: View {
         }
     }
 
+    /// The query, if it is something we could actually put in a subject line.
+    ///
+    /// Gates the note AND the hairline above it, so an unusable query (a long
+    /// paste, say) shows neither rather than offering an Email chip that
+    /// silently does nothing: `mailURL` returns nil past `maxLength`, and
+    /// `requestApp` would guard-return with no draft, no alert and no ledger
+    /// row. That is exactly the dead control the alert exists to prevent.
+    private var requestableName: String? {
+        AppRequest.normalize(trimmedQuery)
+    }
+
     /// A sand chip, the design system's one chip idiom (`AppRow`'s avatar,
     /// `Tokens.chip` on `Tokens.onChip`). Flat fill, no border, no tint.
     private func noteChip(_ title: String,
@@ -425,8 +437,13 @@ struct TrackedAppsView: View {
     private func copyAddress() {
         Clipboard.copy(BugReport.supportAddress)
         copiedAddress = true
-        Task {
+        // Cancel the previous countdown, or an earlier tap's timer clears a
+        // later tap's confirmation and "Copied" flashes for a fraction of the
+        // two seconds it promises.
+        copiedReset?.cancel()
+        copiedReset = Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
             copiedAddress = false
         }
     }
@@ -439,7 +456,7 @@ struct TrackedAppsView: View {
     /// feature can fail, and without the alert it would present as a button
     /// that does nothing.
     private func requestApp() {
-        guard let mail = AppRequest.mailURL(for: trimmedQuery) else { return }
+        guard let name = requestableName, let mail = AppRequest.mailURL(for: name) else { return }
         openURL(mail) { opened in
             if opened {
                 AppRequest.didOpenComposer()
@@ -508,7 +525,7 @@ struct TrackedAppsView: View {
         // screen that has 145 of them.
         guard !catalogRows.isEmpty else {
             return AppSearch.sections(buildRows(), name: \.name,
-                                      terms: Self.terms, query: query)
+                                      aliases: \.aliases, query: query)
         }
         // Browsing reuses the cached grouping; searching ranks the cached rows.
         // Either way nothing walks `SchemeRegistry.known` here any more.
@@ -518,11 +535,9 @@ struct TrackedAppsView: View {
         // section and moving X out from under X.
         return showsIndex ? browseSections
                           : AppSearch.sections(catalogRows, name: \.name,
-                                               terms: Self.terms, query: query)
+                                               aliases: \.aliases, query: query)
     }
 
-    /// A row's searchable terms: its name plus any aliases (0065).
-    private static let terms: (Row) -> [String] = { [$0.name] + $0.aliases }
 
     /// A row's status, as data rather than a view (0088 review). Exists so
     /// `EquatableCatalogAppRow` below has something plain and `Equatable` to

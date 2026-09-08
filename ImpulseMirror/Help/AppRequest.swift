@@ -54,11 +54,24 @@ enum AppRequest {
         - App version: \(BugReport.version())
         """
         var components = URLComponents(string: "mailto:\(BugReport.supportAddress)")
-        components?.queryItems = [
-            URLQueryItem(name: "subject", value: "App request: \(name)"),
-            URLQueryItem(name: "body", value: body),
+        // Encoded here rather than through `queryItems`, which leaves "+"
+        // literal: it is legal in a query component, so URLComponents keeps it.
+        // A mail client that form-decodes the mailto then reads it as a space,
+        // and "Disney+" arrives as "Disney ", losing the one character that
+        // distinguishes it. Plus signs are common in exactly the apps somebody
+        // requests (Disney+, Paramount+, ESPN+, Apple TV+).
+        components?.percentEncodedQueryItems = [
+            URLQueryItem(name: "subject", value: encoded("App request: \(name)")),
+            URLQueryItem(name: "body", value: encoded(body)),
         ]
         return components?.url
+    }
+
+    /// Percent-encode a mailto query value, `+` and `&` included.
+    private static func encoded(_ value: String) -> String {
+        let allowed = CharacterSet.urlQueryAllowed
+            .subtracting(CharacterSet(charactersIn: "+&=?"))
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 
     /// The composer opened. Counted, never named — `AnalyticsEvent` carries no

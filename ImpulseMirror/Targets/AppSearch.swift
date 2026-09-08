@@ -16,25 +16,51 @@ enum AppSearch {
     /// catalog grew past 33 apps, "insta" started returning *Instacart* above
     /// Instagram purely because a letter sorts earlier, which is not what
     /// anybody typing four letters means.
-    /// `key` keeps the single-term callers working; `terms` is what searching
-    /// actually reads (0065) — the display name **plus** any aliases.
+    /// `key` keeps the single-term callers working; the alias-aware overload
+    /// below is what the catalog search uses (0065).
     static func rank<T>(_ items: [T], key: (T) -> String, for query: String) -> [T] {
-        rank(items, terms: { [key($0)] }, for: query)
+        rank(items, name: key, aliases: { _ in [] }, for: query)
     }
 
-    /// A prefix hit on an *alias* ranks like a prefix hit on the name (0065),
-    /// which is the whole point: "twit" has to put X first, not bury it under
-    /// everything merely containing those letters.
-    static func rank<T>(_ items: [T], terms: (T) -> [String], for query: String) -> [T] {
+    /// Rank by name first, then alias, then mere containment (0065).
+    ///
+    /// **A name match must outrank an alias match**, and that tier is the whole
+    /// reason this is not a flat "does any term prefix the query" test. Aliases
+    /// are frequently prefixes of *other* apps' names — WhatsApp answers to
+    /// "WA", and Walmart, Wayfair and Washington Post all begin with it — so
+    /// treating the two equally let an aliased app win a query that another
+    /// app's real name answers, purely because it sat earlier in the catalog.
+    /// With the tiers, an alias can still find an app nothing else would (X for
+    /// "Twitter") but can never displace the app the user actually named.
+    ///
+    /// Ties break on **input order**, not alphabetically, because the input is
+    /// `SchemeRegistry.known` and that list is hand-ordered by prominence.
+    /// Alphabetical looks neutral and is worse: once the catalog grew past 33
+    /// apps, "insta" started returning *Instacart* above Instagram purely
+    /// because a letter sorts earlier, which is not what anybody typing four
+    /// letters means.
+    static func rank<T>(_ items: [T],
+                        name: (T) -> String,
+                        aliases: (T) -> [String],
+                        for query: String) -> [T] {
         let q = query.lowercased()
-        func prefixes(_ item: T) -> Bool {
-            terms(item).contains { $0.lowercased().hasPrefix(q) }
+        // Decorate once, then sort. `aliases` allocates an array per call, and
+        // a comparator runs O(n log n) times: computing the tier inside it cost
+        // roughly 3,000 allocations per keystroke at catalog size, in the hot
+        // path 0088 spent three passes shrinking.
+        let decorated = items.enumerated().map { pair -> (tier: Int, offset: Int, element: T) in
+            let tier: Int
+            if name(pair.element).lowercased().hasPrefix(q) {
+                tier = 0
+            } else if aliases(pair.element).contains(where: { $0.lowercased().hasPrefix(q) }) {
+                tier = 1
+            } else {
+                tier = 2
+            }
+            return (tier, pair.offset, pair.element)
         }
-        return items.enumerated().sorted { a, b in
-            let ap = prefixes(a.element)
-            let bp = prefixes(b.element)
-            if ap != bp { return ap }
-            return a.offset < b.offset
+        return decorated.sorted {
+            $0.tier != $1.tier ? $0.tier < $1.tier : $0.offset < $1.offset
         }.map(\.element)
     }
 
@@ -45,10 +71,9 @@ enum AppSearch {
     }
 
     /// True when the query hits the name or any alias (0065).
-    static func matches(terms: [String], _ query: String) -> Bool {
-        terms.contains { matches($0, query) }
+    static func matches(name: String, aliases: [String], _ query: String) -> Bool {
+        matches(name, query) || aliases.contains { matches($0, query) }
     }
-
 
     /// The add screen's sections, as pure data (0061).
     ///
@@ -66,22 +91,24 @@ enum AppSearch {
     /// A non-empty query collapses everything to one ranked "Results" list.
     static func sections<T>(_ items: [T], name: (T) -> String, query: String)
         -> [(title: String, rows: [T])] {
-        sections(items, name: name, terms: { [name($0)] }, query: query)
+        sections(items, name: name, aliases: { _ in [] }, query: query)
     }
 
-    /// As above, but searching reads `terms` (name plus aliases) while
-    /// **browsing still reads `name` alone** (0065).
+    /// As above, but searching also reads `aliases` while **browsing still
+    /// reads `name` alone** (0065).
     ///
     /// That split is the important part. Aliases must not reach `indexLetter`
     /// or the alphabetical sort, or "Twitter" would mint a T section and X
     /// would stop living under X — the letter rail is a promise about where
     /// things are, and an app appearing under two letters breaks it.
-    static func sections<T>(_ items: [T], name: (T) -> String, terms: (T) -> [String], query: String)
+    static func sections<T>(_ items: [T], name: (T) -> String,
+                            aliases: (T) -> [String], query: String)
         -> [(title: String, rows: [T])] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty else {
-            let hits = items.filter { matches(terms: terms($0), trimmed) }
-            return hits.isEmpty ? [] : [("Results", rank(hits, terms: terms, for: trimmed))]
+            let hits = items.filter { matches(name: name($0), aliases: aliases($0), trimmed) }
+            return hits.isEmpty ? []
+                                : [("Results", rank(hits, name: name, aliases: aliases, for: trimmed))]
         }
         let sorted = items.sorted {
             name($0).localizedCaseInsensitiveCompare(name($1)) == .orderedAscending
