@@ -58,8 +58,7 @@ enum MirrorStyle: String, CaseIterable {
                  + "You can write something, or skip straight through."
         case .notification:
             return "A push notification prompts you to reflect every time you open \(app). "
-                 + "Press and hold for a quick reflection, tap to open the standard "
-                 + "reflection screen, or leave it."
+                 + "Swipe down to reflect in place."
         case .count:
             // The second clause is not padding: EVERY style needs the same
             // Shortcuts automation, because the automation is what counts.
