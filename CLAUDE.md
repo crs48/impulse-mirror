@@ -45,11 +45,12 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 6 — 4 dropped opens, 5 dropped the sensitivity flag, 6
-added the `event` axis: "open" | "close" | "journal", 0087), and
-the corpus `opens` column. Time-on-site went the same
-way (0054): there is no `WebVisit` model and the Safari extension logs no
-duration slices — web targets exist to intercept, not to measure stays.
+is `schemaVersion` 7 — 4 dropped opens, 5 dropped the sensitivity flag, 6
+added the `event` axis: "open" | "close" | "journal", 0087, and 7 made the
+file the whole reach log, 0093), and the corpus `opens` column. Time-on-site
+went the same way (0054): there is no `WebVisit` model and the Safari
+extension logs no duration slices — web targets exist to intercept, not to
+measure stays.
 
 One caveat to "the user's own words" (0071): a reflection is **usually** their
 prose, but not always. The intercept's guided drawer composes a sentence out of
@@ -185,8 +186,12 @@ NOT apply to them. Do not delete them in a tidy-up pass.
 Also 0066: the Journal section is gone from Settings, and `JournalsListView`
 takes an optional `Target` — a mirror shows only its own entries and is the
 only door. (0066 also made the JSON export developer-only with "users get no
-bulk export"; **superseded by 0086** — "Export your reflections" is a plain
-user feature in Settings' Privacy section now, and privacy.md offers it.)
+bulk export"; **superseded by 0086** — the export is a plain user feature in
+Settings' Privacy section now, and privacy.md offers it. Since 0093 it is
+labelled "Export your data" and the file is the whole reach log: schema 7,
+rows keyed `reaches`, wordless rows included, `intercepted` and `counted`
+columns, `inputMethod` never null. Sum `counted`, not rows, to match the
+mirror's number. The only rows withheld are `demoSeed` and `preview`.)
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
 `ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs

@@ -9,6 +9,10 @@ import SwiftUI
 /// still covers it (0054): the JSON holds every reflection in full, so the
 /// button authenticates before it writes a byte.
 ///
+/// "your data", not "your reflections", since 0093: the file is the whole
+/// reach log now, wordless rows included, and the label should not promise
+/// less than it hands over.
+///
 /// The share file is cleaned up when the sheet closes (0054 review): the
 /// full-text JSON should not outlive its Face ID gated moment in tmp.
 struct ExportReflectionsRow: View {
@@ -20,7 +24,7 @@ struct ExportReflectionsRow: View {
         Button {
             Task {
                 if AppLock.shared.isActive,
-                   !(await BiometricLock.authenticate(reason: "Export your reflections")) {
+                   !(await BiometricLock.authenticate(reason: "Export your data")) {
                     return
                 }
                 if let url = ReflectionsExport.write(ctx: ctx) {
@@ -28,7 +32,7 @@ struct ExportReflectionsRow: View {
                 }
             }
         } label: {
-            Label("Export your reflections", systemImage: "square.and.arrow.up")
+            Label("Export your data", systemImage: "square.and.arrow.up")
         }
         // On the row, not a Section: modifiers directly on a `Section` can
         // fall outside what a `Form` recognises as its rows.
