@@ -6,30 +6,24 @@ import UserNotifications
 /// The Pro beta gate's two Settings surfaces (0075, hidden for the free
 /// launch by 0086).
 ///
-/// `ProBetaSection` stands where the Subscription section stood: active it is
-/// 0069's `SubscriptionSettingsSection`, unchanged; locked *and offered* it is
-/// a code-entry row. Since 0086 a build whose `PRO_BETA_CODE_HASH` is blank is
-/// not offered the beta at all — no code could open it, so no code-entry row
-/// renders, and the free app carries no visible trace of the paid loop.
-/// `ProBetaDeveloperSection` is the Developer group at the bottom of
-/// Settings — Release-visible (0075) because the whole point of the gate is
-/// testing production builds, though with a blank hash no Release device can
-/// ever unlock it.
+/// `ProBetaSection` is the door: locked *and offered* it is a code-entry row.
+/// Since 0086 a build whose `PRO_BETA_CODE_HASH` is blank is not offered the
+/// beta at all — no code could open it, so no code-entry row renders, and the
+/// free app carries no visible trace of the weekly review. Once unlocked the
+/// section renders nothing; the Developer group at the bottom of Settings
+/// (`ProBetaDeveloperSection`) is the only trace, Release-visible (0075)
+/// because the whole point of the gate is testing production builds, though
+/// with a blank hash no Release device can ever unlock it.
 ///
-/// Two different reads on purpose (see `ProBeta`): the subscription half keys
-/// on `isActive` — an entitled device must always reach Manage / Cancel /
-/// Restore (3.1.1), code or no code, offered or not — while the developer half
-/// keys on `isUnlocked`, because paying should not hand anyone the developer
-/// tools.
+/// Until 2026-09-16 the unlocked state rendered a Subscription section here.
+/// Payments were removed from the app that day; there is nothing to manage.
 struct ProBetaSection: View {
     @State private var beta = ProBeta.shared
     @State private var code = ""
     @State private var wrong = false
 
     var body: some View {
-        if beta.isActive {
-            SubscriptionSettingsSection()
-        } else if ProBeta.isOffered {
+        if !beta.isActive && ProBeta.isOffered {
             Section {
                 SecureField("Access code", text: $code)
                     .noAutocapitalization()
@@ -42,7 +36,8 @@ struct ProBetaSection: View {
                 Text(footerCopy)
             }
         }
-        // Not offered and not entitled: nothing. The free app has no door.
+        // Active, or not offered: nothing. Unlocked devices have the
+        // Developer group; the free app has no door.
     }
 
     private func attempt() {
@@ -57,10 +52,10 @@ struct ProBetaSection: View {
         if wrong {
             return "That code didn't match."
         }
-        return "Weekly reviews and subscriptions are in a closed beta while we "
-            + "test them end to end. Enter the code you were given to join. "
-            + "Everything else — tracking, reflecting, your mirrors and your "
-            + "journal — is already yours."
+        return "Weekly reviews are in a closed beta while we test them end to "
+            + "end. Enter the code you were given to join. Everything else — "
+            + "tracking, reflecting, your mirrors and your journal — is already "
+            + "yours."
     }
 }
 
@@ -196,8 +191,8 @@ struct ProBetaDeveloperSection: View {
                 // 0086 — the export row moved OUT of this group and into the
                 // Privacy section, always visible: a user feature, not a
                 // developer tool. Nothing developer-only replaces it here.
-                // Last on purpose: the door out. Product surfaces stay while a
-                // subscription is entitled (`isActive`); these rows go at once.
+                // Last on purpose: the door out. Product surfaces and these
+                // rows go at once.
                 Button("Lock Pro beta", role: .destructive) {
                     beta.lock()
                 }

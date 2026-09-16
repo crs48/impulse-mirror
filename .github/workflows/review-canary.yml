@@ -65,7 +65,7 @@ jobs:
       # took its branch, and every canary run since 0056 reported green while
       # testing nothing. The dead man's switch was pinged on the strength of it.
       #
-      # Measured while building the paid-loop harness: `TEST_RUNNER_<VAR>` build
+      # Measured in 0061: `TEST_RUNNER_<VAR>` build
       # settings work for exactly one variable and silently drop all of them once
       # there are two; `launchctl setenv` in the booted simulator takes as many
       # as you like. Hence this.

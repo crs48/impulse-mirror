@@ -180,7 +180,6 @@ targets:
           EXCLUDED_SOURCE_FILE_NAMES: &labResources >-
             $(inherited)
             */Review/Fixtures/*.json
-            */Testing/*
             review-prompt-v1.txt
             review-prompt-v2.txt
             review-prompt-v3.txt
@@ -192,22 +191,13 @@ targets:
             review-prompt-v9.txt
             review-prompt-v10.txt
     scheme:
-      # 0061 — a TEST PLAN rather than a bare `testTargets` list, because a
-      # scheme's `storeKitConfiguration` (below) lives on the **Launch** action
-      # and the Test action reads its store from the plan instead. That is what
-      # gives Cmd+U a local store.
-      #
-      # It does NOT give one to `xcodebuild test` from a terminal: the plan is
-      # recognised by `-showTestPlans` and no StoreKit entry ever reaches the
-      # generated `.xctestrun`. `ImpulseMirror/Testing/README.md` has the full
-      # measurement and what the harness does instead.
+      # A TEST PLAN rather than a bare `testTargets` list (0061). Since the
+      # StoreKit store went with payments (2026-09-16) its one remaining job is
+      # the `-proBetaLocked` launch argument the unit-test host needs — see
+      # `ProBeta`'s doc comment for why that is load-bearing.
       testPlans:
         - path: ImpulseMirror.xctestplan
           defaultPlan: true
-      # ...and the Launch action's copy, so Cmd+R exercises the paywall against
-      # the same store without an App Store account. Resolved against XcodeGen's
-      # default `schemePathPrefix` ("../../"), right for a non-workspace project.
-      storeKitConfiguration: ImpulseMirror/Testing/Products.storekit
     info:
       path: ImpulseMirror/Info.plist
       properties:
@@ -253,7 +243,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
         CFBundleURLTypes:
-          - CFBundleURLName: com.impulsemirror.app
+          - CFBundleURLName: com.impulsemirror
             CFBundleURLSchemes:
               - impulsemirror
   ImpulseMirrorTests:
@@ -261,12 +251,6 @@ targets:
     platform: iOS
     sources:
       - path: ImpulseMirrorTests
-      # 0061 — the local store, in the TEST bundle, because that is where
-      # `SKTestSession(configurationFileNamed:)` can find it. The scheme
-      # reference above covers Cmd+R; this covers `xcodebuild test`, which is
-      # how the paid-loop harness buys.
-      - path: ImpulseMirror/Testing/Products.storekit
-        buildPhase: resources
     dependencies:
       - target: ImpulseMirror
     settings:
@@ -431,7 +415,7 @@ targets:
         NSMicrophoneUsageDescription: Impulse Mirror records your spoken reflections. The audio is transcribed on-device and deleted after transcription.
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         CFBundleURLTypes:
-          - CFBundleURLName: com.impulsemirror.app
+          - CFBundleURLName: com.impulsemirror
             CFBundleURLSchemes:
               - impulsemirror
 

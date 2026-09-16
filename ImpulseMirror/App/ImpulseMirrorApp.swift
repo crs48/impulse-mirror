@@ -23,11 +23,6 @@ struct ImpulseMirrorApp: App {
     @State private var debugMirror = false
     @State private var debugDiagnostics = false
     #endif
-    /// Held for the process lifetime (0061). Not `_ =` — a discarded `Task` is
-    /// still retained by its own execution, but naming it says the lifetime is
-    /// deliberate and gives anything that ever needs to stop listening a handle.
-    private let entitlementListener: Task<Void, Never>
-
     init() {
         // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
         // below: BGTaskScheduler requires every handler to be registered before
@@ -41,13 +36,6 @@ struct ImpulseMirrorApp: App {
         // the first moment there is a review worth announcing.
         ReviewNotificationDelegate.shared.install()
         #endif
-        // 0061 — the StoreKit transaction listener. In init for the reason Apple
-        // states outright: a transaction that arrives while nothing is listening
-        // is re-delivered on every launch until something finishes it, and an
-        // Ask-to-Buy purchase approved while the app was closed arrives exactly
-        // that way. It provisions nothing — it only drops a key a revoked
-        // entitlement no longer justifies.
-        entitlementListener = Entitlement.startListening()
         #if os(iOS)
         // 0072 — the gate, read before the first frame. Touching
         // `AppDatabase.shared` here is not a new cost: `.modelContainer` below
@@ -129,7 +117,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewEntitledReview", "-previewCloseQuestion"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewCloseQuestion"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -245,62 +233,6 @@ struct ImpulseMirrorApp: App {
                         // is the latch working, not a failure. Present whatever
                         // the closed week produced either way.
                         _ = await BackgroundReviewTask.run()
-                        WrappedReviewRouter.shared.presentLatest()
-                    }
-                    // 0061 — the same run, through the PAID gate:
-                    //   -previewEntitledReview -entitlementJWS <jws>
-                    //
-                    // The proof is supplied rather than purchased, and that
-                    // split is forced rather than chosen. A StoreKit purchase
-                    // needs a local store, a local store reaches the simulator
-                    // only through a test plan Xcode itself syncs, and this
-                    // process is started by `simctl launch`. `PaidLoopTests`
-                    // covers the purchase where a purchase can happen; this
-                    // covers every link after it, headlessly, in CI.
-                    //
-                    // Not a hole in the gate: the desk still verifies the proof,
-                    // and it only accepts a self-minted one when it is running
-                    // with `APPLE_ENVIRONMENT=LocalTesting` **and** the payload
-                    // says `environment: "LocalTesting"` — which a Sandbox or
-                    // Production desk refuses outright.
-                    if ProcessInfo.processInfo.arguments.contains("-previewEntitledReview") {
-                        DemoSeed.seedMirror(AppDatabase.shared.context)
-                        let args = ProcessInfo.processInfo.arguments
-                        let jws = args.firstIndex(of: "-entitlementJWS")
-                            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? ""
-                        do {
-                            let grant = try await ProvisionedKey.obtainEntitled(jws: jws)
-                            Log.review.info("entitled key obtained, model \(grant.model, privacy: .public)")
-                        } catch {
-                            // Not fatal here: with no floor beneath it the run
-                            // below records an honest failure, and the writer
-                            // name logged at the end is what says which happened.
-                            Log.review.error("entitled key failed: \(String(describing: error), privacy: .public)")
-                        }
-                        WeeklyReviewCoordinator.forgetClosedWeek()
-                        let stored = await WeeklyReviewCoordinator.generateIfDue(
-                            ctx: AppDatabase.shared.context,
-                            writer: ReviewWriterResolver.current(),
-                            source: .debug)
-                        Log.review.info("entitled run wrote: \(stored?.writer ?? "nothing", privacy: .public)")
-                        // 0063 — the finish ping on the PAID credential, which is
-                        // the half the delivery ledger exists for. Like the pilot
-                        // affordance below, this path calls `generateIfDue`
-                        // directly and so bypasses the wake sources that flush;
-                        // `verify-paid-loop.sh` reads the row back out of the
-                        // ledger and joins it to its entitlement.
-                        //
-                        // The credential is passed explicitly rather than left to
-                        // `defaultCredential()`. There is no StoreKit purchase in
-                        // this affordance — the proof is minted by the harness and
-                        // handed in above, because `Product.products(for:)`
-                        // resolves nothing under a CLI-driven run — so asking
-                        // StoreKit would yield nil, fall through to the pilot id,
-                        // and be refused by a `PILOT_MODE=false` desk. That is
-                        // exactly what happened, and it read as "a paid install
-                        // wrote a review and the desk was never told".
-                        await ReviewReceiptOutbox.flushOwed(
-                            credential: { .entitled(jws: jws) })
                         WrappedReviewRouter.shared.presentLatest()
                     }
                     // 0053 — the end-to-end pilot run: obtain a desk key, generate

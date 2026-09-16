@@ -50,17 +50,6 @@ struct ReviewReceipt: Codable, Equatable {
     }
 }
 
-/// How this install proves which subscription it is.
-///
-/// Deliberately the **same credential the key route already takes** — the JWS if
-/// this install pays, the pilot id if it does not. No new identifier is minted
-/// for delivery tracking, which is what keeps the privacy disclosure a small
-/// edit to a sentence that already exists rather than a new one.
-enum ReceiptCredential: Equatable {
-    case entitled(jws: String)
-    case pilot(id: String)
-}
-
 /// The owed-receipt queue and its transport.
 @MainActor
 enum ReviewReceiptOutbox {
@@ -106,15 +95,20 @@ enum ReviewReceiptOutbox {
     /// same rhythm the key renewal already runs on — so a device that generates
     /// reviews reports them, and a device that has stopped generating reports
     /// nothing, which is precisely the silence the desk's sweep reads.
-    static func flushOwed(credential: () async -> ReceiptCredential? = defaultCredential,
+    ///
+    /// `pilotId` is the **same credential the key route already takes**. No
+    /// new identifier is minted for delivery tracking, which is what keeps the
+    /// privacy disclosure ("two requests and nowhere else") true. (Until
+    /// 2026-09-16 a subscriber sent its StoreKit proof here instead; payments
+    /// were removed from the app that day.)
+    static func flushOwed(pilotId: String = ProvisionedKey.pilotId(),
                           defaults: UserDefaults = .standard,
                           session: URLSession = .shared) async {
         var rows = owed(defaults)
         guard !rows.isEmpty else { return }
-        guard let credential = await credential() else { return }
 
         for receipt in rows {
-            switch await send(receipt, as: credential, session: session) {
+            switch await send(receipt, pilotId: pilotId, session: session) {
             case .delivered, .refused:
                 rows.removeAll { $0.week == receipt.week }
             case .retryLater:
@@ -128,14 +122,6 @@ enum ReviewReceiptOutbox {
         persist(rows, defaults)
     }
 
-    /// The default credential, mirroring `ReviewWriterResolver.ensureProvisioned`'s
-    /// branch exactly — entitled first, pilot second. Injected in tests so this
-    /// type stays free of StoreKit, like `ProvisionedKey`.
-    static func defaultCredential() async -> ReceiptCredential? {
-        if let jws = await Entitlement.currentJWS() { return .entitled(jws: jws) }
-        return .pilot(id: ProvisionedKey.pilotId())
-    }
-
     // MARK: - Transport
 
     /// `refused` and `delivered` both clear the debt and are deliberately
@@ -144,24 +130,23 @@ enum ReviewReceiptOutbox {
     /// making.
     enum SendResult: Equatable { case delivered, refused, retryLater }
 
-    /// The wire body. Exactly one credential field is present, which is what the
-    /// desk's `.strict()` schema refines on.
+    /// The wire body. The desk's `.strict()` schema accepts exactly one
+    /// credential field, and this is the one the app has.
     private struct Body: Encodable {
         let week: String
         let outcome: String
         let errorCode: String?
-        let jws: String?
-        let pilotId: String?
+        let pilotId: String
     }
 
     static func send(_ receipt: ReviewReceipt,
-                     as credential: ReceiptCredential,
+                     pilotId: String,
                      session: URLSession = .shared) async -> SendResult {
         var req = URLRequest(url: ProvisionedKey.deskBaseURL
             .appendingPathComponent("v1/receipt"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        guard let body = try? JSONEncoder().encode(wireBody(receipt, credential)) else {
+        guard let body = try? JSONEncoder().encode(wireBody(receipt, pilotId: pilotId)) else {
             return .refused
         }
         req.httpBody = body
@@ -183,15 +168,9 @@ enum ReviewReceiptOutbox {
     /// Built separately from `send` so a test can encode it and assert the key
     /// set without a network stub. This is the boundary the pin test guards.
     static func wireBody(_ receipt: ReviewReceipt,
-                         _ credential: ReceiptCredential) -> some Encodable {
-        switch credential {
-        case .entitled(let jws):
-            Body(week: receipt.week, outcome: receipt.outcome,
-                 errorCode: receipt.errorCode, jws: jws, pilotId: nil)
-        case .pilot(let id):
-            Body(week: receipt.week, outcome: receipt.outcome,
-                 errorCode: receipt.errorCode, jws: nil, pilotId: id)
-        }
+                         pilotId: String) -> some Encodable {
+        Body(week: receipt.week, outcome: receipt.outcome,
+             errorCode: receipt.errorCode, pilotId: pilotId)
     }
 
     static func clear(_ defaults: UserDefaults = .standard) {

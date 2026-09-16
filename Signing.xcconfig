@@ -15,7 +15,7 @@ DEVELOPMENT_TEAM = K35FK5NBZB
 // The app's FULL bundle id, not a prefix — nothing is appended to it.
 // Extensions hang off it (`.Share`, `.WebExtension`), which is also what Apple
 // requires of an appex id.
-BUNDLE_ID_BASE = com.impulsemirror.app
+BUNDLE_ID_BASE = com.impulsemirror
 // Chris's App Group. `group.com.attentionmirror.app` is Ananta's (registered
 // under her team, globally unique) — do not use it here.
 APP_GROUP_ID = group.com.impulsemirror
@@ -37,8 +37,8 @@ TELEMETRYDECK_APP_ID =
 // hash means the beta is not offered at all: no code opens the build
 // (`ProBeta.shippedHash` is nil) and, since 0086, no code-entry row renders
 // either (`ProBeta.isOffered`) — the shipped app carries no visible trace of
-// payments or the weekly review. DEBUG builds are unaffected (they start
-// unlocked regardless of the hash).
+// the weekly review. DEBUG builds are unaffected (they start unlocked
+// regardless of the hash).
 //
 // To build an INTERNAL beta (TestFlight or a local archive that accepts the
 // code), set the hash in your Signing.local.xcconfig — the local file wins:

@@ -69,10 +69,10 @@ struct SettingsView: View {
                 // 0066 — no Journal section: a mirror shows its own entries,
                 // and that is the only way in.
 
-                // 0069 — plan, price, renewal date, and the verbs: manage,
-                // switch, restore, refund. 0075 put it behind the Pro beta
-                // gate: locked devices see a code-entry row here instead, and
-                // entitled ones always see the subscription, code or no code.
+                // 0075 — the Pro beta door: a locked device that is offered
+                // the beta sees a code-entry row here, and nothing otherwise.
+                // (Until 2026-09-16 an unlocked device saw the subscription
+                // section here; payments were removed from the app that day.)
                 ProBetaSection()
 
                 // 0052 — the consent screen. Named to match privacy.md, which
@@ -150,8 +150,7 @@ struct SettingsView: View {
                 }
 
                 // 0075 — the Developer section, Release-visible for the first
-                // time, keyed on the beta latch alone (paying does not hand
-                // anyone the developer tools). The DEBUG-only screens stay
+                // time, keyed on the beta latch. The DEBUG-only screens stay
                 // DEBUG-only inside it.
                 ProBetaDeveloperSection()
             }

@@ -34,9 +34,8 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
 # 0061 — the throwaway Postgres, the fake provider and the real desk moved to
-# scripts/lib/harness.sh when verify-paid-loop.sh needed the same three. Nothing
-# below changed: the assertions, the launch arguments and the passes are the
-# ones 0056 wrote.
+# scripts/lib/harness.sh. Nothing below changed: the assertions, the launch
+# arguments and the passes are the ones 0056 wrote.
 LOGS="${LOGS:-${TMPDIR:-/tmp}/am-weekly-logs-$$}"
 . scripts/lib/harness.sh
 
@@ -75,8 +74,8 @@ BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.p
 
 # run_app <tag> <ready>  — launch, then wait for the OUTCOME <ready> names.
 #
-# `sleep 25` is what this script used to do, and verify-paid-loop.sh was born
-# already knowing better: on a CI runner the desk issued the key at 02:49:04 and
+# `sleep 25` is what this script used to do, and the (since removed) paid-loop
+# harness was born already knowing better: on a CI runner the desk issued the key at 02:49:04 and
 # the container was read at 02:49:06, so the harness reported "no review was
 # written" for a loop that was working. This script has three of those sleeps
 # and has simply not lost the race yet.
@@ -128,7 +127,7 @@ run_app() {
 # rests on the app coming back as the same install — same pilot id, same owed
 # week. Both live in UserDefaults, whose writes are flushed asynchronously, so
 # an app killed the instant the receipt lands can lose them. It did: pass 2 then
-# arrived with a fresh pilot id, the desk read it as a new subscriber, and the
+# arrived with a fresh pilot id, the desk read it as a new install, and the
 # harness reported "expected one 'rotated' audit event, got 0" — a renewal that
 # never happened because there was nothing to renew. Waiting for the record to
 # be readable on disk is waiting for the write the next pass depends on.
@@ -248,7 +247,7 @@ REPORTED="$($PSQL -c "select outcome from review_receipts where week = '$STORED_
 pass "the week just written was reported to the desk as produced"
 
 # Every receipt must be keyed on something that can join `entitlements`, or the
-# sweep can never attribute it to a subscriber.
+# sweep can never attribute it to an install.
 STRAY="$($PSQL -c "select count(*) from review_receipts where original_transaction_id not like 'pilot:%'")"
 [ "$STRAY" = "0" ] || fail "$STRAY receipt(s) are keyed on an id that cannot join the ledger"
 RECEIPT_ID="$($PSQL -c "select original_transaction_id from review_receipts limit 1")"
@@ -268,7 +267,7 @@ CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_P
 FAILED_ROW="$($PSQL -c "select outcome || ':' || error_code from review_receipts where week = '2026-01-04'")"
 [ "$FAILED_ROW" = "failed:upstream_429" ] \
 	|| fail "expected failed:upstream_429 at the desk, got '$FAILED_ROW'"
-pass "a lost week is visible per-subscriber at the desk, with its reason"
+pass "a lost week is visible per-install at the desk, with its reason"
 
 # ...and the vocabulary is closed in the DATABASE, not only in zod. This is the
 # assertion that a client bug (or a forged request) cannot widen `error_code`
@@ -330,8 +329,7 @@ pass "no template week was written (newest on disk: '${WRITER:-none}')"
 # route. This is why the failed-week receipt is driven by curl in pass 1 rather
 # than by the app here: `PILOT_MODE` is off for this pass, so a pilot install
 # can no longer report — which is the designed behaviour, and the flip side of
-# the 404 asserted below. A paid install is unaffected; its credential is the
-# JWS, which this flag does not gate.
+# the 404 asserted below.
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$DESK_PORT/v1/receipt" \
 	-H 'content-type: application/json' \
 	-d "{\"pilotId\":\"$APP_PILOT_ID\",\"week\":\"2026-02-01\",\"outcome\":\"produced\"}")"

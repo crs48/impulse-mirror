@@ -35,8 +35,8 @@ struct ReviewSchedule: Equatable {
 
     /// The cadence in force. **`.weekly` again since 0061** — the twice-daily
     /// cadence was a way to watch the pipeline run without waiting for Sunday,
-    /// and `scripts/verify-paid-loop.sh` and `verify-weekly-review.sh` now do
-    /// that in ten minutes without changing what shipping users experience.
+    /// and `scripts/verify-weekly-review.sh` now does that in ten minutes
+    /// without changing what shipping users experience.
     ///
     /// Switch to `.twiceDaily` to watch it by hand on a device; the scheduling
     /// tests prove both cadences still behave, and `closeKey` carries the hour

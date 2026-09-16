@@ -37,7 +37,8 @@ jobs:
       - run: pnpm test
 
       # 0061 — `APPLE_ENVIRONMENT=LocalTesting` makes the desk skip Apple's
-      # signature check so the paid-loop harness can buy. `loadEnv` refuses it
+      # signature check so a self-minted proof can reach `issueKey` in tests
+      # (the app no longer sends one, 2026-09-16). `loadEnv` refuses it
       # when NODE_ENV=production, and this is the other half: nothing *committed*
       # may name it as a deployed value either, because the refusal only fires
       # for a desk that actually boots with both.

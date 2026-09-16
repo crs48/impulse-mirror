@@ -48,8 +48,8 @@ struct DiagnosticsView: View {
             // 0051 — the answer to "where's my weekly review?", in words, before
             // any of the technical rows. This is the question users actually ask.
             // 0075 — but only where the feature exists: on a locked device the
-            // non-subscriber copy would be the app's one mention of a
-            // subscription it refuses to show, so the section goes with it.
+            // status would be the app's one mention of a feature it does not
+            // run, so the section goes with it.
             if ProBeta.shared.isActive {
                 Section {
                     Text(WeeklyReviewStatus.describe())

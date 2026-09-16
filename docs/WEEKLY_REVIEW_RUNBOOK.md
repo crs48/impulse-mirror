@@ -33,12 +33,12 @@ people open their phones more often than iOS grants background time.
 ## Is it working?
 
 Five independent signals. **The delivery ledger is the one that answers the
-question you actually care about** — did everybody who paid get their review —
+question you actually care about** — did every active install get its review —
 and the rest are cheaper or narrower.
 
 | Signal | Where | Says |
 | --- | --- | --- |
-| **The delivery sweep** (0063) | the desk's daily summary + its alert | **per subscriber**: settled, or started-and-vanished, or never woke |
+| **The delivery sweep** (0063) | the desk's daily summary + its alert | **per install**: settled, or started-and-vanished, or never woke |
 | The canary | `Weekly Review Canary` workflow, Mondays 03:00 UTC | the production desk mints, the real model writes, this week |
 | The dead man's switch | whatever holds `AM_CANARY_PING_URL` | the canary is still *running* — catches the failures a red build can't |
 | Sentry `review.week_abandoned` | error level, tagged `failure_code` | somebody lost a week, and the `detail` says why — but never *who* |
@@ -66,10 +66,10 @@ at Sentry's `review.week_abandoned` codes for the same window — that is where
 the *reason* lives, since the receipt carries a code but Sentry carries the
 volume.
 
-`missing_start` is a phone in a drawer, a force-quit app, or an uninstall that
-is still paying. **No server design fixes it** — the review's inputs live on the
-device — but it was previously invisible, and a subscriber sitting in this
-bucket for a month is worth an email rather than a page.
+`missing_start` is a phone in a drawer, a force-quit app, or an uninstall.
+**No server design fixes it** — the review's inputs live on the device — but it
+was previously invisible, and an install sitting in this bucket for a month is
+worth an email rather than a page.
 
 The daily summary line carries `settled`, `settledFailed`, `startedNotFinished`,
 `missingStart` and `deliveryAdvisory`. Watch `settledFailed` beside `settled`:
@@ -79,10 +79,11 @@ total outage.
 **`deliveryAdvisory: true` means don't trust it yet.** While every live ledger
 row is a `pilot:` id the denominator is pilot installs, which churn with every
 reinstall, so silence is ordinary noise rather than a lost customer. One real
-subscription flips it to authoritative. Nothing alerts while it is advisory, and
-the alert only fires for *newly* delinquent ids — an uninstalled-but-paying
-subscriber is delinquent forever, and a daily reminder of a fact nobody can act
-on is how an alert channel dies.
+subscription row flips it to authoritative — and since payments were removed
+from the app (2026-09-16) the app writes only pilot rows, so it stays advisory.
+Nothing alerts while it is advisory, and the alert only fires for *newly*
+delinquent ids — an uninstalled-but-active install is delinquent forever, and a
+daily reminder of a fact nobody can act on is how an alert channel dies.
 
 The grace line is eleven days: a seven-day cadence plus the 48-hour generation
 deadline, up to six hours of renewal jitter, and the 26-hour spread between the
@@ -110,7 +111,7 @@ Split first issues from renewals in the desk's daily summary line
 (`pilotFirstIssuesToday` / `pilotRenewalsToday`): renewals are liveness, first
 issues are growth.
 
-### Asking about one subscriber
+### Asking about one install
 
 ```sql
 select week, outcome, error_code, received_on
@@ -119,7 +120,7 @@ where original_transaction_id = $1
 order by week desc limit 13;
 ```
 
-The support answer to "I paid and I never got my review": either the weeks are
+The support answer to "I never got my review": either the weeks are
 there and one of them says `failed` with a code, or there are no rows at all and
 the device never reported — which, with a recent `issued_at`, means we lost it
 and, without one, means their phone never ran the app.
@@ -234,7 +235,7 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 Watch it with:
 
 ```bash
-log stream --predicate 'subsystem == "com.impulsemirror.app" AND category == "review"' --level info
+log stream --predicate 'subsystem == "com.impulsemirror" AND category == "review"' --level info
 ```
 
 ### On a user's device

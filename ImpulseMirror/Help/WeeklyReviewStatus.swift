@@ -19,68 +19,16 @@ import Foundation
 /// Deliberately reads state rather than recording new state: nothing here is a
 /// second source of truth that could drift from `WeeklyReviewCoordinator`.
 enum WeeklyReviewStatus {
+    /// Only rendered where the pipeline is allowed to run (Diagnostics gates
+    /// the section on `ProBeta.isActive`), so every sentence below presumes a
+    /// wake that will happen. Until 2026-09-16 this also had a "part of the
+    /// subscription" branch for non-subscribers; payments were removed from
+    /// the app that day.
     @MainActor
     static func describe(now: Date = Date(),
                          store: ReviewStore = .shared,
                          ledger: FailureLog = .shared,
-                         outbox: ReviewOutbox = .shared,
-                         // Not defaulted to `EntitlementState.shared.isSubscribed`
-                         // directly: a default argument is evaluated in a
-                         // nonisolated context, and that property is
-                         // main-actor-isolated. Nil therefore means "ask the
-                         // shared state", which is also what the shared state
-                         // says before StoreKit has answered — the two nils
-                         // want the same behaviour, so collapsing them costs
-                         // nothing.
-                         isSubscribed: Bool? = nil,
-                         // Same convention as `isSubscribed` (0069): nil means
-                         // "ask the shared state". Tests pin it; the app lets
-                         // it fall through to whatever StoreKit last said.
-                         phase: SubscriptionSnapshot.Phase? = nil) -> String {
-        let subscribed = isSubscribed ?? EntitlementState.shared.isSubscribed
-        let phase = phase ?? EntitlementState.shared.snapshot?.phase
-
-        // 0069 — the two billing states, ahead of everything: a declined card
-        // is the one problem the subscriber can fix in thirty seconds, and
-        // before this the app either said nothing (grace) or invited a paying
-        // subscriber to subscribe (billing retry — the entitlement is gone, so
-        // the `subscribed == false` branch below would catch it and say
-        // exactly the wrong thing).
-        if phase == .billingRetry {
-            return "Your subscription's payment didn't go through, so weekly "
-                + "reviews are paused. Updating your payment method in the App "
-                + "Store brings them back — no need to subscribe again."
-        }
-        let gracePrefix = phase == .gracePeriod
-            ? "Your payment didn't go through — reviews keep working while "
-                + "Apple retries, but check your payment method in the App Store. "
-            : ""
-        // 0061 — the fifth case, and the only one that is not about a failure.
-        // Before it, a non-subscriber read "hasn't been written yet — it will be
-        // the next time you open the app", which is both untrue and unactionable:
-        // no wake will ever write it, because no key will ever be minted. An
-        // invitation is the honest answer, and it comes first because every
-        // sentence below it presumes a pipeline that is allowed to run.
-        //
-        // `nil` — StoreKit has not answered yet — deliberately falls through
-        // rather than guessing. A subscriber told they need to subscribe is a
-        // worse error than a moment of the older copy.
-        if subscribed == false {
-            return "Weekly reviews are part of the subscription. "
-                + "Everything else — tracking, reflecting, your mirrors and your "
-                + "journal — stays free and stays on this device."
-        }
-        return gracePrefix + pipelineStatus(now: now, store: store,
-                                            ledger: ledger, outbox: outbox)
-    }
-
-    /// The pipeline's own answer, split out (0069) so the grace-period warning
-    /// can precede every branch of it without touching any.
-    @MainActor
-    private static func pipelineStatus(now: Date,
-                                       store: ReviewStore,
-                                       ledger: FailureLog,
-                                       outbox: ReviewOutbox) -> String {
+                         outbox: ReviewOutbox = .shared) -> String {
         guard let close = WeeklyReviewCoordinator.lastClose(now: now) else {
             return "No week has closed yet."
         }

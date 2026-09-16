@@ -352,7 +352,7 @@ enum WeeklyReviewCoordinator {
             // FailureLog line above reaches Sentry with no identifier on it by
             // design, so it can say how many weeks were lost and never whose;
             // this says whose, to the one server that already knows this
-            // subscription exists.
+            // install exists.
             ReviewReceiptOutbox.owe(week: weekEnding, outcome: .failed,
                                     errorCode: error.telemetryCode, defaults: defaults)
             Log.review.error(
@@ -482,7 +482,7 @@ enum WeeklyReviewCoordinator {
     /// second caller arriving during that suspension sees an unsaved, unlatched
     /// week and generates it again — observed with the app's `.task` and
     /// `TargetsListView`'s racing on launch. Harmless with the offline template,
-    /// but a second paid model call and a second banner once the AI writer
+    /// but a second metered model call and a second banner once the AI writer
     /// ships. Every access is `@MainActor`, so insert-then-await is atomic
     /// against other callers.
     @MainActor

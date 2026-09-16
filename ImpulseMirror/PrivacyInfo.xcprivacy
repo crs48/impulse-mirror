@@ -16,7 +16,7 @@
     strict: the data must not be re-linkable, INCLUDING via a pseudonym we hold
     server-side. That is why the research tally carries no identifier at all and is
     stored so it cannot be joined to the `entitlements` table, which does hold a
-    durable per-subscription id.
+    durable per-install id.
 
     What is deliberately NOT declared, because it is never collected: any user
     content. Reflections, typed or spoken reasons, journal transcripts, and tracked

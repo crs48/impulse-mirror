@@ -82,7 +82,7 @@ her the copy is the whole setup. Anyone else replaces them with their own.
 - **`BUNDLE_ID_BASE`** — your app's **full** bundle id, not a prefix: the
   extensions hang off it as `.Share` and `.WebExtension`, and nothing is
   appended to the app itself. Yours must be globally unique, so it can't be
-  `com.impulsemirror.app` (Chris's, the ship identity) or `com.attentionmirror.app`
+  `com.impulsemirror` (Chris's, the ship identity) or `com.attentionmirror.app`
   (Ananta's). If you already have registered App IDs, spell the base so it
   reproduces them exactly — that's why Ananta's keeps its `.app` tail.
 - **`APP_GROUP_ID`** — an App Group under your team. Xcode ▸ target ▸ **Signing &
@@ -126,11 +126,12 @@ Three pillars, and nothing outside them (doc 0054):
 | **Reporting** | The home's day axis (0073): a dot per reach by hour, swipeable back through the last 14 days, with the sentence and the per-app counts following the day on screen; per-app mirrors (14-day bars, hour-of-day curve, your recent words); the journal, scoped to one app and reached from its mirror (browse/delete your reflections); the weekly wrapped review (five cards, written by the AI when a desk key is available and on-device otherwise, with background pre-warm and an unviewed dot on the home row); share-card PNG; JSON export (DEBUG only, 0066) |
 | **Settings** | Add a Mirror; Pause; one flat privacy switch (**Require Face ID to view your reflections**, gating mirrors, journal, and review); Diagnostics & Data consent toggles; a Feedback mailto; bug reporting |
 
-The paid AI review writer is **not** parked: `PaywallView` ships a real
-StoreKit 2 purchase, opened from the home-screen invitation whenever
-`entitlement.isSubscribed == false`, and the entitlement desk in `server/`
-serves it. Deliberately parked: web/Safari interception and the research corpus
-(both 0066, see `CLAUDE.md`).
+There is no purchase in the app. The weekly AI review is parked behind an
+access-code latch (`ProBeta`, see `CLAUDE.md`) and provisioned through the
+payment-free pilot route of the key desk in `server/`; the StoreKit
+subscription that used to open it was removed on 2026-09-16. Also
+deliberately parked: web/Safari interception and the research corpus (both
+0066, see `CLAUDE.md`).
 
 ## How it works
 
@@ -302,7 +303,7 @@ ImpulseMirror/
 ImpulseMirrorMac/      # macOS entry point, activation observer, panel
 ImpulseMirrorShare/    # share-sheet "Track in Impulse Mirror" (not embedded, 0066)
 ImpulseMirrorWebExt/   # Safari Web Extension (interstitial, rules sync; not embedded, 0066)
-server/          # entitlement desk (parked) + research corpus intake (parked, 0066)
+server/          # key desk (parked) + research corpus intake (parked, 0066)
 project.yml      # XcodeGen project definition
 site/            # Astro landing page (deploys to GitHub Pages)
 docs/explorations/   # numbered, status-tracked design explorations

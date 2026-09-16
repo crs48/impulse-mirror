@@ -2,10 +2,13 @@
 
 ## The name (0074) — read before grepping for the old one
 
-The app is **Impulse Mirror** (`com.impulsemirror.app`, App Group
+The app is **Impulse Mirror** (`com.impulsemirror`, App Group
 `group.com.impulsemirror`, scheme `impulsemirror://`, site
 `impulsemirror.com`). It was **Attention Mirror** (`app.attentionmirror.app`)
-until August 2026. Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
+until August 2026, and its bundle id was `com.impulsemirror.app` from the
+rename until 2026-09-16, when the `.app` tail was dropped — the extensions
+now hang off the bare id (`com.impulsemirror.Share`, `.WebExtension`).
+Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
 prompts `review-prompt-v1…v10.txt`, and commit history say the old name
 because that was its name when they were written — do not "fix" them. The
 only live places the old string may legitimately appear: Ananta's
@@ -66,26 +69,42 @@ deliberately from the mirror is journaling, never a reach) and `closeIntent`
 already counted at the open). (The old rule "manual counts if it opened" died
 with opens.)
 
-## The Pro beta gate (0075, hidden for the free launch by 0086)
+## The Pro beta gate (0075, hidden by 0086, latch-only since 2026-09-16)
+
+**There are no payments in the app.** StoreKit, `Entitlement`, `PaywallView`,
+the Settings subscription section, `Products.storekit`, the product ids, the
+app's calls to the desk's `/v1/key`, `PaidLoopTests`, and
+`scripts/verify-paid-loop.sh` were all removed on 2026-09-16 so the free app
+cannot be mistaken for a paid one. If you find `Entitlement`, `isSubscribed`,
+`obtainEntitled`, `ReceiptCredential`, or `com.impulsemirror.app.pro.*` in
+history, explorations, or `docs/LAUNCH_READINESS_RUNBOOK.md` (banner'd, kept
+as the record), that is the removed era, not a convention. `server/` was
+deliberately NOT touched: its `/v1/key` and Apple-notification routes,
+`apple.ts`, and `BUNDLE_ID` / `PRODUCT_IDS` env stay deployed and uncalled,
+and `scripts/lib/harness.sh` still passes them because the desk's `loadEnv`
+requires them to boot. `Target.isPro` (the 0006 schema seam) also stays —
+removing it is a `VersionedSchema` change, not a cleanup.
 
 `ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
-Subscription section, no home invitation, no "Last weekly review" in
-Diagnostics, and — the part that is not cosmetic — **its wake sources never
-run the review pipeline**, so it makes no desk call and records no failed
-week. Every wake goes through `WeeklyReviewWake.run`, which is the ONLY
-place the sequence (provision → generate → receipt → arm) exists; do not add
-a fourth copy.
+"Last weekly review" in Diagnostics and — the part that is not cosmetic —
+**its wake sources never run the review pipeline**, so it makes no desk
+call and records no failed week. Every wake goes through
+`WeeklyReviewWake.run`, which is the ONLY place the sequence (provision →
+generate → receipt → arm) exists; do not add a fourth copy. Provisioning is
+pilot-only: `ReviewWriterResolver.ensureProvisioned` calls
+`ProvisionedKey.obtainPilot` (`POST /v1/pilot-key`) and nothing else, and the
+finish ping (`ReviewReceiptOutbox.flushOwed`) always carries the pilot id.
 
 **0086 — the free launch is not OFFERED the beta.** The committed
-`PRO_BETA_CODE_HASH` is blank, and blank now means two things: no code opens
+`PRO_BETA_CODE_HASH` is blank, and blank means two things: no code opens
 the build (as always), and no code-entry row renders (`ProBeta.isOffered`,
-the visibility half). A shipped build therefore has no visible trace of
-payments or the weekly review at all — not even the door. Internal beta
-builds set the hash in `Signing.local.xcconfig` (the local file wins);
-re-offering publicly = restoring the committed line. "Export your
-reflections" is NOT part of the gate any more: 0086 moved it to Settings'
-Privacy section as an always-visible user feature (`ExportReflectionsRow`),
-still behind the flat app lock, and privacy.md offers it again.
+the visibility half). A shipped build therefore has no visible trace of the
+weekly review at all — not even the door. Internal beta builds set the hash
+in `Signing.local.xcconfig` (the local file wins); re-offering publicly =
+restoring the committed line. "Export your reflections" is NOT part of the
+gate: 0086 moved it to Settings' Privacy section as an always-visible user
+feature (`ExportReflectionsRow`), still behind the flat app lock, and
+privacy.md offers it.
 
 Things that will bite if forgotten:
 
@@ -100,21 +119,24 @@ Things that will bite if forgotten:
   one (which is how internal beta builds are made — and how a forgotten
   local hash ships the row by accident). The salt lives in `ProBeta.salt`;
   the shasum one-liner is documented in `Signing.xcconfig`.
-- **Entitlement overrides the lock** (`isActive`), so an offer-code redeemer
-  or a restorer always reaches Manage / Cancel / Restore (3.1.1). The
-  Developer section keys on `isUnlocked` alone — paying does not hand anyone
-  the developer tools. Review Lab and Pilot Desk stay `#if DEBUG` inside it.
+- **`isActive` and `isUnlocked` are the same value now**, and both names
+  stay on purpose: `isActive` is what the product surfaces and the wake
+  guard read, `isUnlocked` is what the Developer section reads. (Until
+  2026-09-16 a live subscription outranked the latch in `isActive`.) Review
+  Lab and Pilot Desk stay `#if DEBUG` inside the Developer section.
 - **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
   state. The **unit-test host launches `-proBetaLocked`** (in
-  `ImpulseMirror.xctestplan`) and that is load-bearing: an unlocked host runs
-  the launch wake mid-suite and `ProvisionedKey.inFlightGrant` coalesces a
-  test's stubbed provisioning onto the host's production call.
+  `ImpulseMirror.xctestplan`, which is now the plan's only job) and that is
+  load-bearing: an unlocked host runs the launch wake mid-suite and
+  `ProvisionedKey.inFlightGrant` coalesces a test's stubbed provisioning
+  onto the host's production call.
 - `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
-  rules considered: entitlement already opens the product surfaces on every
-  device, and "this device was shown the developer rows" is device state).
-- App Review must be told: the code goes in Notes for Review
-  (`docs/LAUNCH_READINESS_RUNBOOK.md`), because guideline 2.3.1 forbids
-  *undisclosed* dormant features — the disclosure is what makes this legal.
+  rules considered: "this device was shown the developer rows" is device
+  state).
+- App Review must be told if the beta is ever offered: the code goes in
+  Notes for Review, because guideline 2.3.1 forbids *undisclosed* dormant
+  features — the disclosure is what makes this legal. With a blank hash
+  there is nothing to disclose (`docs/APP_STORE_FREE_LAUNCH.md`).
 
 ## Parked for launch (0066) — read before "cleaning up" either of these
 
