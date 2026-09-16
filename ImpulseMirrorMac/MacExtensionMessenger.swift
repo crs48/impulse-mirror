@@ -12,7 +12,7 @@ enum MacExtensionMessenger {
     // churn (0036). The appex is the app bundle id + ".WebExtension", the
     // suffix both targets use in project.yml.
     static let extensionBundleId =
-        (Bundle.main.bundleIdentifier ?? "com.impulsemirror.app") + ".WebExtension"
+        (Bundle.main.bundleIdentifier ?? "com.impulsemirror") + ".WebExtension"
 
     /// Open Safari → Settings → Extensions at our extension. Replaces iOS's
     /// "here's where to tap in Settings" walkthrough with one button.

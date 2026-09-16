@@ -40,7 +40,7 @@ describe("Apple root CAs", () => {
 /// desk refuses it, and a LocalTesting desk refuses a real Sandbox transaction.
 /// `scripts/verify-paid-loop.sh` mints exactly the payload asserted here.
 describe("LocalTesting verification", () => {
-  const BUNDLE_ID = "com.impulsemirror.app";
+  const BUNDLE_ID = "com.impulsemirror";
   const seg = (o: unknown) =>
     Buffer.from(JSON.stringify(o)).toString("base64url");
 
