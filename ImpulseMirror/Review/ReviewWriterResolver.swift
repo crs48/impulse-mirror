@@ -68,32 +68,17 @@ enum ReviewWriterResolver {
     ///
     /// It throws only when there is nothing usable left — which, after 0056, is
     /// a failed week rather than a template one.
-    /// Since 0061 this is also where the **paid** path begins. Two rules govern
-    /// the branch, and both are about freshness:
     ///
-    /// - The proof is fetched from `Entitlement.currentJWS()` at the moment of
-    ///   provisioning, never cached. `currentEntitlements` already accounts for
-    ///   expiry, refunds and revocation, so a lapsed subscriber produces no JWS
-    ///   and therefore no key — without this file knowing anything about what a
-    ///   valid subscription looks like, which is not a judgement a device should
-    ///   be making.
-    /// - It is also what makes the invalidate-then-re-provision path correct
-    ///   (0056): after a 401 clears the key, the *next* wake asks Apple again
-    ///   rather than re-presenting the proof that was current when the dead key
-    ///   was minted.
-    ///
-    /// The `else` branch is the pilot, and deleting it is how the pilot ends on
+    /// The pilot route is the only route (payments were removed from the app
+    /// on 2026-09-16; until then a subscriber's StoreKit proof went to the
+    /// desk's `/v1/key` instead). Deleting this call is how the pilot ends on
     /// the app side — exactly as deleting `issuePilotKey` ends it on the desk's.
     static func ensureProvisioned(token: String = pilotToken,
                                   session: URLSession = .shared,
                                   now: Date = Date()) async throws {
         guard ProvisionedKey.needsRenewal(now: now) else { return }
         do {
-            if let jws = await Entitlement.currentJWS() {
-                _ = try await ProvisionedKey.obtainEntitled(jws: jws, session: session, now: now)
-            } else {
-                _ = try await ProvisionedKey.obtainPilot(token: token, session: session, now: now)
-            }
+            _ = try await ProvisionedKey.obtainPilot(token: token, session: session, now: now)
         } catch {
             guard ProvisionedKey.currentIfValid(now: now) == nil else {
                 Log.review.notice(

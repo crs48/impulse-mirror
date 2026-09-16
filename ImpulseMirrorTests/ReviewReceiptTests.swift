@@ -28,7 +28,7 @@ final class ReviewReceiptTests: XCTestCase {
         super.tearDown()
     }
 
-    private let pilot = ReceiptCredential.pilot(id: "11111111-2222-3333-4444-555555555555")
+    private let pilot = "11111111-2222-3333-4444-555555555555"
 
     // MARK: - The closed shape
 
@@ -46,28 +46,26 @@ final class ReviewReceiptTests: XCTestCase {
         let receipt = ReviewReceipt(week: "2026-08-09", outcome: "failed",
                                     errorCode: "upstream_429")
         let data = try JSONEncoder().encode(
-            ReviewReceiptOutbox.wireBody(receipt, pilot))
+            ReviewReceiptOutbox.wireBody(receipt, pilotId: pilot))
         let object = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: data) as? [String: Any])
 
         XCTAssertEqual(Set(object.keys), ["week", "outcome", "errorCode", "pilotId"])
     }
 
-    /// The paid credential is the JWS the key route already takes, and no pilot
-    /// id rides along with it — exactly one credential per receipt, which is
-    /// what the desk's schema refines on.
-    func testAnEntitledReceiptCarriesTheProofAndNoPilotId() throws {
+    /// A nil `errorCode` is absent, not null — Swift omits nil optionals, and
+    /// the desk's schema has it nullish for exactly this reason. The pilot id
+    /// is the one credential and is always present.
+    func testAProducedReceiptOmitsTheErrorCode() throws {
         let receipt = ReviewReceipt(week: "2026-08-09", outcome: "produced",
                                     errorCode: nil)
         let data = try JSONEncoder().encode(
-            ReviewReceiptOutbox.wireBody(receipt, .entitled(jws: "eyJ-proof")))
+            ReviewReceiptOutbox.wireBody(receipt, pilotId: pilot))
         let object = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        // `errorCode` is nil and therefore absent — Swift omits nil optionals,
-        // and the desk's schema has it nullish for exactly this reason.
-        XCTAssertEqual(Set(object.keys), ["week", "outcome", "jws"])
-        XCTAssertEqual(object["jws"] as? String, "eyJ-proof")
+        XCTAssertEqual(Set(object.keys), ["week", "outcome", "pilotId"])
+        XCTAssertEqual(object["pilotId"] as? String, pilot)
     }
 
     /// `.retry` is not a delivery outcome. An unsettled week is the pipeline
@@ -85,7 +83,7 @@ final class ReviewReceiptTests: XCTestCase {
         ReviewReceiptOutbox.owe(week: "2026-08-09", outcome: .produced, defaults: defaults)
         StubProtocol.respond(status: 202, body: #"{"ok":true}"#)
 
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
 
@@ -101,7 +99,7 @@ final class ReviewReceiptTests: XCTestCase {
         ReviewReceiptOutbox.owe(week: "2026-08-09", outcome: .produced, defaults: defaults)
         StubProtocol.respond(status: 503, body: #"{"error":"unavailable"}"#)
 
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
 
@@ -110,7 +108,7 @@ final class ReviewReceiptTests: XCTestCase {
         // ...and the next wake settles it, which is the half that makes the
         // first half worth having.
         StubProtocol.respond(status: 202, body: #"{"ok":true}"#)
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
         XCTAssertTrue(ReviewReceiptOutbox.owed(defaults).isEmpty)
@@ -121,9 +119,9 @@ final class ReviewReceiptTests: XCTestCase {
     /// loop with no exit.
     func testARefusedReceiptIsDroppedRatherThanRetriedForever() async {
         ReviewReceiptOutbox.owe(week: "2026-08-09", outcome: .produced, defaults: defaults)
-        StubProtocol.respond(status: 403, body: #"{"error":"unknown_subscription"}"#)
+        StubProtocol.respond(status: 403, body: #"{"error":"unknown_pilot"}"#)
 
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
 
@@ -135,7 +133,7 @@ final class ReviewReceiptTests: XCTestCase {
         ReviewReceiptOutbox.owe(week: "2026-08-09", outcome: .produced, defaults: defaults)
         StubProtocol.respond(status: 429, body: #"{"error":"rate_limited"}"#)
 
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
 
@@ -165,7 +163,7 @@ final class ReviewReceiptTests: XCTestCase {
         StubProtocol.respond(status: 202, body: #"{"ok":true}"#)
         StubProtocol.countRequests = true
 
-        await ReviewReceiptOutbox.flushOwed(credential: { self.pilot },
+        await ReviewReceiptOutbox.flushOwed(pilotId: pilot,
                                             defaults: defaults,
                                             session: StubProtocol.session())
 
@@ -186,20 +184,5 @@ final class ReviewReceiptTests: XCTestCase {
         // The newest survive: a stale week nobody can act on is the right thing
         // to drop first.
         XCTAssertEqual(owed.last?.week, "2026-08-20")
-    }
-
-    /// No credential, no request — and crucially, nothing dropped. An install
-    /// between a lapsed subscription and a renewal still owes these receipts.
-    func testWithoutACredentialNothingIsSentAndNothingIsLost() async {
-        ReviewReceiptOutbox.owe(week: "2026-08-09", outcome: .produced, defaults: defaults)
-        StubProtocol.respond(status: 202, body: #"{"ok":true}"#)
-        StubProtocol.countRequests = true
-
-        await ReviewReceiptOutbox.flushOwed(credential: { nil },
-                                            defaults: defaults,
-                                            session: StubProtocol.session())
-
-        XCTAssertEqual(StubProtocol.requestCount, 0)
-        XCTAssertEqual(ReviewReceiptOutbox.owed(defaults).count, 1)
     }
 }

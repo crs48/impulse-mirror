@@ -11,7 +11,7 @@ import SwiftData
 /// "locked devices do not run the pipeline" is one `guard`, not three.
 ///
 /// A locked device neither calls the desk nor records a failed week: with no
-/// gate, a non-subscriber's wake falls through to the pilot route, 404s
+/// gate, every wake falls through to the pilot route, 404s
 /// against a desk with `PILOT_MODE` off, resolves no writer, and settles the
 /// week as `.failed` — a ledger entry and a network call for a feature the
 /// user cannot see. The re-arm still happens (harmless: it only schedules),

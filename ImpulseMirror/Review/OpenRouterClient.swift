@@ -35,9 +35,10 @@ struct OpenRouterClient {
 
     /// DEBUG builds accept `-openRouterBaseURL http://localhost:PORT/api/v1`,
     /// which is what `scripts/verify-weekly-review.sh` points at the fake
-    /// provider (0056), **or** `AM_OPENROUTER_BASE_URL` for the paid-loop
-    /// harness, which drives the app from a test process and so has an
-    /// environment rather than an argument vector (0061 — see `DebugOverride`).
+    /// provider (0056), **or** `AM_OPENROUTER_BASE_URL` for a harness that
+    /// drives the app from a test process and so has an environment rather
+    /// than an argument vector (0061 — see `DebugOverride`; no current harness
+    /// uses it).
     /// The device talks to OpenRouter *directly* — review content never goes
     /// through our desk — so a full-stack harness has to be able to redirect
     /// this leg too, or it can only test half the loop.

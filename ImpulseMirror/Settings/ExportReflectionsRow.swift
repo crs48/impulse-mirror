@@ -31,8 +31,7 @@ struct ExportReflectionsRow: View {
             Label("Export your reflections", systemImage: "square.and.arrow.up")
         }
         // On the row, not a Section: modifiers directly on a `Section` can
-        // fall outside what a `Form` recognises as its rows (the same note as
-        // SubscriptionSettingsSection's).
+        // fall outside what a `Form` recognises as its rows.
         .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
             ShareLink(item: item.url) {
                 Label("Share impulse-mirror-export.json", systemImage: "doc.text")

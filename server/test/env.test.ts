@@ -13,7 +13,7 @@ import { loadEnv } from "../src/env.js";
 const base = {
   DATABASE_URL: "postgres://user:pw@localhost:5432/db",
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
-  BUNDLE_ID: "com.impulsemirror.app",
+  BUNDLE_ID: "com.impulsemirror",
   PRODUCT_ID: "com.impulsemirror.app.pro.monthly",
   REVIEW_MODEL: "z-ai/glm-5.2",
   INTERNAL_TOKEN: "internal",

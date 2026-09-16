@@ -5,17 +5,14 @@ import Foundation
 ///
 /// Two base URLs are redirectable by the harnesses — the desk and OpenRouter —
 /// and each is now readable from a launch argument *or* an environment
-/// variable. The pair exists because the two harnesses drive the app
-/// differently and only one of them can pass arguments:
+/// variable. The pair exists because a harness that drives the app from a
+/// test process (`xcodebuild test`) gets an environment rather than an
+/// argument vector, while `simctl launch` passes arguments:
 ///
 /// | Harness | Drives the app with | Channel |
 /// | --- | --- | --- |
 /// | `verify-weekly-review.sh` (0056) | `simctl launch -previewProvisionedReview` | launch arguments |
-/// | `verify-paid-loop.sh` (0061) | `xcodebuild test -only-testing:…/PaidLoopTests` | environment |
-///
-/// The second is forced: a purchase needs `SKTestSession`, `SKTestSession` needs
-/// a test process, and a test process gets an environment rather than an
-/// argument vector.
+/// | (none today — the paid-loop harness used it until 2026-09-16) | `xcodebuild test` | environment |
 ///
 /// Factored into one type rather than duplicated at both call sites so that the
 /// **precedence** — argument beats environment, both beat the shipping default —

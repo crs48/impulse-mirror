@@ -1,12 +1,9 @@
-# harness.sh (0061) — the infrastructure both full-stack harnesses stand up.
+# harness.sh (0061) — the infrastructure verify-weekly-review.sh stands up.
 #
-# Extracted from verify-weekly-review.sh (0056) when verify-paid-loop.sh needed
-# the same throwaway Postgres, the same real desk and the same fake provider.
-# The two scripts differ in exactly one thing — which proof the app is given —
-# and that is the one thing a shared library should not try to abstract:
-#
-#   verify-weekly-review.sh   simctl launch -previewProvisionedReview
-#   verify-paid-loop.sh       simctl launch -previewEntitledReview -entitlementJWS …
+# Extracted from verify-weekly-review.sh (0056) when a second harness (the
+# paid loop, removed with payments on 2026-09-16) needed the same throwaway
+# Postgres, the same real desk and the same fake provider. It stays a library
+# because the split is clean and a second harness may come back.
 #
 # Source it after cd-ing to the repo root:
 #
@@ -129,24 +126,18 @@ harness_start_fake_provider() {
 		|| fail "the fake provider never started — see $LOGS/fake.log"
 }
 
-# The real desk process. Two knobs, because they are the two the harnesses
-# differ on and the two whose defaults must never be guessed:
+# The real desk process. One knob, whose default must never be guessed:
 #
 #   --pilot-mode  true|false   whether /v1/pilot-key exists at all
-#   --apple-env   Sandbox|Production|LocalTesting
 #
-# LocalTesting makes SignedDataVerifier skip the signature, which is the only
-# way a locally-minted proof can reach `issueKey` at all. Two things keep that
-# bounded: `loadEnv` refuses the value under NODE_ENV=production, and the library
-# still requires the payload to declare `environment: "LocalTesting"` — so a
-# harness proof is refused by a Sandbox or Production desk rather than merely
-# unlikely to reach one.
+# APPLE_ENVIRONMENT, BUNDLE_ID and PRODUCT_ID are boot inputs the desk's
+# `loadEnv` still requires (server/ was not touched when payments left the
+# app on 2026-09-16); nothing the app does here exercises them.
 harness_start_desk() {
-	local pilot_mode="true" apple_env="Sandbox"
+	local pilot_mode="true"
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--pilot-mode) pilot_mode="$2"; shift 2 ;;
-			--apple-env)  apple_env="$2";  shift 2 ;;
 			*) fail "harness_start_desk: unknown argument '$1'" ;;
 		esac
 	done
@@ -158,8 +149,8 @@ harness_start_desk() {
 		DATABASE_URL="$DATABASE_URL" \
 		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
 		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
-		APPLE_ENVIRONMENT="$apple_env" \
-		BUNDLE_ID=com.impulsemirror.app \
+		APPLE_ENVIRONMENT=Sandbox \
+		BUNDLE_ID=com.impulsemirror \
 		PRODUCT_ID=com.impulsemirror.app.pro.monthly \
 		REVIEW_MODEL=fake/model \
 		INTERNAL_TOKEN=verify-internal \
@@ -261,8 +252,8 @@ harness_await_simulator() {
 }
 
 # What the desk's log may never contain. `eyJ` is the base64 prefix of every JWS
-# header (0061) — the one credential the paid route handles, and the one
-# `log.ts` must keep redacting. The rest are 0056's.
+# header (0061) — the desk still has a `/v1/key` route the app no longer calls,
+# and `log.ts` must keep redacting it. The rest are 0056's.
 HARNESS_FORBIDDEN_IN_DESK_LOG="eyJ sk-test- sk-fake-management verify-internal reflection headline"
 
 harness_assert_desk_log_clean() {

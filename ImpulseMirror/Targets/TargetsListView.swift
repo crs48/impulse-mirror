@@ -57,12 +57,6 @@ struct TargetsListView: View {
     @State private var reviewStore = ReviewStore.shared
     @State private var wrappedRouter = WrappedReviewRouter.shared
 
-    // 0061 — the paid gate. Read, never enforced here: the enforcement is the
-    // desk refusing a key, and a view that decided entitlement locally would be
-    // a view that could be argued with.
-    @State private var entitlement = EntitlementState.shared
-    @State private var showPaywall = false
-
     /// The swipeable window's counted reaches, aggregated per day and fetched
     /// manually (0060, widened to fourteen days by 0073). NOT an `@Query`: the
     /// pushed MirrorView queries `Reach`, and a same-model `@Query` in parent
@@ -183,7 +177,6 @@ struct TargetsListView: View {
                 showingSettings = false
                 showPauseSheet = false
                 pausingApp = nil
-                showPaywall = false
             }
             .sheet(isPresented: $showingAdd) {
                 // Same screen as Settings → "Apps you track": toggle known apps or
@@ -212,8 +205,6 @@ struct TargetsListView: View {
                     pause.pause(app: app.id, preset)
                 }
             }
-            // 0061 — the ask, only ever opened by a tap on the invitation.
-            .sheet(isPresented: $showPaywall) { PaywallView() }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
@@ -263,12 +254,6 @@ struct TargetsListView: View {
                 // this a pause armed in an earlier launch shows no mark until
                 // the next foreground.
                 pause.refresh(appIds: targets.map(\.id))
-                // 0061 — ask StoreKit once per launch, so the home knows whether
-                // to stand the invitation where a review would be. 0075 — it is
-                // also deliberately BEFORE the wake: `ProBeta.isActive` reads
-                // this cache, and an entitled-but-never-coded device must count
-                // as active by the time the gate is asked.
-                await entitlement.refresh()
                 // 0075 — the shared sequence (provision → generate → receipt →
                 // arm), behind the gate: a locked device runs none of it.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
@@ -453,13 +438,6 @@ struct TargetsListView: View {
             },
             review: reviewStore.latest,
             onReview: { wrappedRouter.present($0) },
-            // Only once we have actually looked (`isSubscribed` is nil until the
-            // first refresh), so the ask does not flash at a subscriber on every
-            // cold launch before StoreKit has answered.
-            // 0075 — no invitation on a locked device: the beta gate hides the
-            // ask entirely; entitlement still hides it from subscribers.
-            showInvite: ProBeta.shared.isActive && entitlement.isSubscribed == false,
-            onInvite: { showPaywall = true },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
             onAdd: { showingAdd = true },
@@ -557,11 +535,6 @@ struct HomeScroll: View {
     var pagesDays = true
     var review: StoredReview?
     var onReview: (StoredReview) -> Void = { _ in }
-    /// 0061 — show the invitation in the review's place. True only when nobody
-    /// has paid *and* no review exists: a lapsed subscriber keeps seeing the
-    /// weeks they already have, because those are theirs.
-    var showInvite: Bool = false
-    var onInvite: () -> Void = {}
     /// 0064 — a row asked to be paused (the sheet is presented by the owner) or
     /// resumed. Separate from `onResume`, which is the global scope. (The global
     /// *pause* has no hook here any more: 0067 moved it to the toolbar, which
@@ -672,16 +645,6 @@ struct HomeScroll: View {
                             WeeklyReviewRow(review: review)
                         }
                         .buttonStyle(.plain)
-                    }
-                    .padding(.top, Tokens.Space.xl)
-                } else if showInvite {
-                    // 0061 — the same slot, the same shape, the empty state of
-                    // that row. Without it the feature is invisible rather than
-                    // unbought: the row renders only when a review exists, so a
-                    // non-subscriber sees nothing here and is told nothing.
-                    Card {
-                        Button(action: onInvite) { WeeklyReviewInviteRow() }
-                            .buttonStyle(.plain)
                     }
                     .padding(.top, Tokens.Space.xl)
                 }

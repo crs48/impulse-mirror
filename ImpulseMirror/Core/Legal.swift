@@ -7,18 +7,11 @@ import Foundation
 /// enough of these to warrant the indirection. When the domain moves, it moves
 /// here and in `site/astro.config.mjs`, and nowhere else in the app.
 ///
-/// Guideline 3.1.2 requires the Terms and Privacy links to be **in the
-/// binary** — a paywall for an auto-renewable subscription without them is the
-/// single most-cited subscription rejection — so `PaywallView` renders both,
-/// and Settings links the site from the subscription section.
+/// `terms` and `privacy` have no reader in the app since the paywall went
+/// (payments were removed 2026-09-16); they stay so the addresses live here
+/// and nowhere else the day a screen links them again.
 enum Legal {
     static let site = URL(string: "https://impulsemirror.com")!
     static let terms = URL(string: "https://impulsemirror.com/terms")!
     static let privacy = URL(string: "https://impulsemirror.com/privacy")!
-
-    /// Apple's own subscription management page — where a subscriber lands on
-    /// platforms without `manageSubscriptionsSheet` (the Mac build), and the
-    /// address the paywall's cancellation copy refers to.
-    static let manageSubscriptions =
-        URL(string: "https://apps.apple.com/account/subscriptions")!
 }

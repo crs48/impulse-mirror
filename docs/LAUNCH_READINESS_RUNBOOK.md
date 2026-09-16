@@ -1,5 +1,13 @@
 # Launch Runbook — Production First, Then Sandbox
 
+> **Status 2026-09-16: superseded.** Every StoreKit / subscription path this
+> runbook walks — `PaywallView`, `Entitlement`, the app's calls to `/v1/key`,
+> `scripts/verify-paid-loop.sh`, `PaidLoopTests`, `Products.storekit` — was
+> removed from the app that day. The desk routes it describes remain deployed
+> and uncalled. Kept as the record of how the paid loop was built; the free
+> launch packet is `docs/APP_STORE_FREE_LAUNCH.md`, and the Pro beta is a
+> latch-only door onto the weekly review (`CLAUDE.md`, "The Pro beta gate").
+
 **Written 2026-08-10.** This walks you from "the code is done" to "a stranger
 can pay and get their weekly review," one click at a time. It replaces the
 earlier stage-ordered draft: this version gets **production earning money
@@ -78,20 +86,20 @@ Pass 1.
 
 # PASS 0 — THE RENAME (0074)
 
-The app became **Impulse Mirror** (`com.impulsemirror.app`) in August 2026,
+The app became **Impulse Mirror** (`com.impulsemirror`) in August 2026,
 after the first (rejected) upload went out as Attention Mirror
 (`app.attentionmirror.app`). Before Step 2 below means anything, the Apple
 side has to be on the new identity — and the desk has to agree with it.
 
 - [ ] App Store Connect → Apps → the existing "Attention Mirror" record: is
-      a build attached? If **no**, edit its bundle ID to `com.impulsemirror.app`
+      a build attached? If **no**, edit its bundle ID to `com.impulsemirror`
       and its name to Impulse Mirror. If **yes**, create a new "Impulse Mirror"
-      record on `com.impulsemirror.app` and delete the old one after the first
+      record on `com.impulsemirror` and delete the old one after the first
       new upload. Either way, the **Apple ID number in Step 2 is the new
       record's**.
-- [ ] developer.apple.com → Identifiers: `com.impulsemirror.app`, `.Share`,
+- [ ] developer.apple.com → Identifiers: `com.impulsemirror`, `.Share`,
       `.WebExtension` registered; App Group `group.com.impulsemirror`.
-- [ ] Railway (production desk) → Variables: `BUNDLE_ID=com.impulsemirror.app`,
+- [ ] Railway (production desk) → Variables: `BUNDLE_ID=com.impulsemirror`,
       `PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly`.
       The desk refuses receipts that name any other bundle id, so this and the
       first new TestFlight build land together.
@@ -390,7 +398,7 @@ const client   = new AppStoreServerAPIClient(
   key,
   process.env.KEY_ID,
   process.env.ISSUER_ID,
-  "com.impulsemirror.app",
+  "com.impulsemirror",
   Environment.PRODUCTION,
 );
 
@@ -636,7 +644,7 @@ testers can ever do.
    OPENROUTER_MANAGEMENT_KEY=sk-or-...        # from 9a — the STAGING account
    APPLE_ENVIRONMENT=Sandbox                  # ← the whole point of this desk
    APP_APPLE_ID=<same number as Step 2>       # not required for Sandbox, harmless to set
-   BUNDLE_ID=com.impulsemirror.app
+   BUNDLE_ID=com.impulsemirror
    PRODUCT_ID=com.impulsemirror.app.pro.monthly
    # after Step 3b's multi-product change, this becomes instead:
    # PRODUCT_IDS=com.impulsemirror.app.pro.monthly,com.impulsemirror.app.pro.yearly
@@ -978,7 +986,7 @@ TestFlight "What to Test" copy, when a beta build goes out:
 | Production desk URL | `https://attention-mirror-production.up.railway.app` | already deployed |
 | Staging desk URL | `impulse-mirror-staging.up.railway.app` (or whatever Railway assigns) | Step 9b, Generate Domain |
 | `APP_APPLE_ID` | ~10-digit number | ASC → App Information → "Apple ID" |
-| `BUNDLE_ID` | `com.impulsemirror.app` | fixed, in `.env.example` |
+| `BUNDLE_ID` | `com.impulsemirror` | fixed, in `.env.example` |
 | `PRODUCT_ID` (monthly) | `com.impulsemirror.app.pro.monthly` | you create it in Step 3; must match `.env.example` + `Products.storekit` |
 | Product ID (yearly) | `com.impulsemirror.app.pro.yearly` | Step 3c; needs Step 3b's code change first |
 | Prices | $1.99/mo · $14.99/yr (decided 2026-08-10) | Step 3a's margin + competitor tables |

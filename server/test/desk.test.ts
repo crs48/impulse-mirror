@@ -27,7 +27,7 @@ const env: Env = {
   DATABASE_URL: "postgres://x/y",
   OPENROUTER_MANAGEMENT_KEY: "sk-or-mgmt",
   APPLE_ENVIRONMENT: "Sandbox",
-  BUNDLE_ID: "com.impulsemirror.app",
+  BUNDLE_ID: "com.impulsemirror",
   PRODUCT_IDS: ["com.impulsemirror.app.pro.monthly",
                 "com.impulsemirror.app.pro.yearly"],
   REVIEW_MODEL: "google/gemini-3.1-flash-lite",

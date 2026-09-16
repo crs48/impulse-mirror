@@ -3,8 +3,7 @@ import XCTest
 
 /// The Pro beta gate (0075). Everything here drives `ProBeta` through its
 /// injectable seams — a scratch `UserDefaults`, an explicit hash, an explicit
-/// clock, an explicit entitlement — so no test touches Info.plist, StoreKit,
-/// or real time.
+/// clock — so no test touches Info.plist or real time.
 @MainActor
 final class ProBetaTests: XCTestCase {
 
@@ -30,9 +29,8 @@ final class ProBetaTests: XCTestCase {
     }
 
     /// A locked gate, regardless of the DEBUG default.
-    private func lockedBeta(entitled: Bool = false) -> ProBeta {
-        ProBeta(defaults: defaults, arguments: ["-proBetaLocked"],
-                entitled: { entitled })
+    private func lockedBeta() -> ProBeta {
+        ProBeta(defaults: defaults, arguments: ["-proBetaLocked"])
     }
 
     // MARK: - The hash
@@ -114,22 +112,18 @@ final class ProBetaTests: XCTestCase {
         XCTAssertTrue(beta.isUnlocked)
     }
 
-    // MARK: - Entitlement overrides the latch (3.1.1)
+    // MARK: - isActive is the latch
 
-    func testAnEntitledDeviceIsActiveWithoutTheCode() {
-        let beta = lockedBeta(entitled: true)
-        XCTAssertFalse(beta.isUnlocked,
-                       "paying does not hand anyone the developer tools")
-        XCTAssertTrue(beta.isActive,
-                      "a subscriber always reaches Manage / Cancel / Restore")
-    }
-
-    func testLockingKeepsAnEntitledDeviceActive() {
-        let beta = lockedBeta(entitled: true)
+    /// Until 2026-09-16 a live subscription outranked the latch here. There
+    /// is no subscription any more: locking closes the product surfaces and
+    /// the developer rows together.
+    func testLockingClosesTheProductSurfacesToo() {
+        let beta = lockedBeta()
         beta.unlock(code: "sesame", against: Self.sesameHash)
+        XCTAssertTrue(beta.isActive)
         beta.lock()
         XCTAssertFalse(beta.isUnlocked)
-        XCTAssertTrue(beta.isActive)
+        XCTAssertFalse(beta.isActive, "nothing outranks the latch any more")
         XCTAssertEqual(defaults.object(forKey: ProBeta.storageKey) as? Bool, false)
     }
 
@@ -140,7 +134,7 @@ final class ProBetaTests: XCTestCase {
     /// of the same three lines in `ProBeta.init` — reviewed there, and proven
     /// on-device by the validation checklist's fresh-Release-install step.
     func testADebugBuildStartsUnlocked() {
-        let beta = ProBeta(defaults: defaults, arguments: [], entitled: { false })
+        let beta = ProBeta(defaults: defaults, arguments: [])
         XCTAssertTrue(beta.isUnlocked)
     }
 
@@ -158,7 +152,7 @@ final class ProBetaTests: XCTestCase {
         XCTAssertTrue(lockedBeta().isUnlocked)
 
         defaults.set(false, forKey: ProBeta.storageKey)
-        let beta = ProBeta(defaults: defaults, arguments: [], entitled: { false })
+        let beta = ProBeta(defaults: defaults, arguments: [])
         XCTAssertFalse(beta.isUnlocked)
     }
 }

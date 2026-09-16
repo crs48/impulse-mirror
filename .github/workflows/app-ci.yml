@@ -192,8 +192,6 @@ jobs:
   # nine-minute test step for no reason: nothing in it depends on the iOS build,
   # so as a separate job it costs the same runner minutes and no wall clock, and
   # a Mac-only regression gets its own red box rather than hiding inside `test`.
-  # (The same argument weekly-review-e2e.yml already makes for splitting
-  # paid-loop out of e2e.)
   build-mac:
     # Self-hosted (0070), same shape as `test` above: no Xcode selection, no
     # SPM cache — the runner's disk is the cache.

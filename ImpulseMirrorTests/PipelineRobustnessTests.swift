@@ -211,17 +211,16 @@ final class PipelineRobustnessTests: XCTestCase {
     // MARK: - The Pro beta gate (0075)
 
     /// A locked device's wake is a no-op with no witnesses: no desk request,
-    /// no run-log entry, no failed week. Before the gate, a non-subscriber's
-    /// wake fell through to the pilot route, 404ed against a desk with
-    /// `PILOT_MODE` off, and settled the week as failed — a ledger entry and a
-    /// network call for a feature the user cannot see.
+    /// no run-log entry, no failed week. Before the gate, every wake fell
+    /// through to the pilot route, 404ed against a desk with `PILOT_MODE`
+    /// off, and settled the week as failed — a ledger entry and a network
+    /// call for a feature the user cannot see.
     func testALockedDevicesWakeCallsNothingAndRecordsNothing() async throws {
         defer { StubProtocol.reset() }
         let ctx = try inMemoryContext()
         seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
         let store = tempStore()
-        let locked = ProBeta(defaults: defaults, arguments: ["-proBetaLocked"],
-                             entitled: { false })
+        let locked = ProBeta(defaults: defaults, arguments: ["-proBetaLocked"])
         StubProtocol.respond(status: 500, body: "must never be asked")
 
         let stored = await WeeklyReviewWake.run(
@@ -249,7 +248,7 @@ final class PipelineRobustnessTests: XCTestCase {
         let ctx = try inMemoryContext()
         seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
         let store = tempStore()
-        let unlocked = ProBeta(defaults: defaults, arguments: [], entitled: { false })
+        let unlocked = ProBeta(defaults: defaults, arguments: [])
         StubProtocol.respond(status: 500, body: "desk down")
 
         _ = await WeeklyReviewWake.run(
