@@ -136,6 +136,43 @@ final class ReflectionsExportTests: XCTestCase {
         XCTAssertEqual(row["app"] as? String, "Instagram")
     }
 
+    /// The tripwire for the hand-written encoder (0093 review). `Row.encode(to:)`
+    /// is written out by hand so `text` and `appKey` emit explicit nulls rather
+    /// than vanishing, and the cost of that is a column the compiler no longer
+    /// checks: add a field to `Row`, forget the `encode` line, and it is simply
+    /// absent from every export with nothing failing. This pins the exact key
+    /// set, so adding a column means updating this list on purpose.
+    @MainActor
+    func testTheColumnSetIsExactlyThis() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        ctx.insert(Reach(target: target, at: now, surface: Surface.appIntent.rawValue,
+                         intercepted: true, reflection: "wanted a break",
+                         inputMethod: InputMethod.typed.rawValue))
+        // And a wordless row on a target with no stable identity at all — a
+        // grandfathered custom one. The two nullable columns must be PRESENT as
+        // nulls here, which is the whole reason the encoder is hand-written.
+        let bareTarget = Target(displayName: "Custom", urlScheme: "", sortOrder: 1)
+        ctx.insert(bareTarget)
+        ctx.insert(Reach(target: bareTarget, at: now.addingTimeInterval(-60),
+                         surface: Surface.appIntent.rawValue, intercepted: false))
+        try ctx.save()
+
+        let expected: Set<String> = ["timestamp", "app", "appKey", "text", "inputMethod",
+                                     "wordCount", "trigger", "event", "intercepted",
+                                     "counted", "id"]
+        let rows = try export(ctx)
+        XCTAssertEqual(rows.count, 2)
+        for row in rows {
+            XCTAssertEqual(Set(row.keys), expected,
+                           "every row carries every column, nulls included")
+        }
+
+        let bare = try XCTUnwrap(rows.first { ($0["intercepted"] as? Bool) == false })
+        XCTAssertTrue(bare["appKey"] is NSNull, "no catalog key, scheme, or bundle id")
+        XCTAssertTrue(bare["text"] is NSNull)
+    }
+
     // MARK: - Helpers
 
     @MainActor

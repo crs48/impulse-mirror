@@ -45,20 +45,50 @@ export const WeeklyDigestSchema = z.object({
   reachLog: z.array(z.string()).optional(),
 });
 
-/** The app's own export (ReflectionsExport.swift), for the studio's importer. */
+/** One row of the app's export. Everything past `app` is tolerated as absent,
+ * so a file from any schema the app has shipped still imports. */
+const ExportRowSchema = z.object({
+  timestamp: z.string(),
+  app: z.string(),
+  /** Schema 7: the frozen catalog key, stable across a rename. */
+  appKey: z.string().nullish(),
+  text: z.string().nullish(),
+  /** Schema 7 made this total ("none" for a reach with no words). */
+  inputMethod: z.string().nullish(),
+  wordCount: z.number().optional(),
+  trigger: z.string().optional(),
+  event: z.string().optional(),
+  /** Schema 7: did a reflection surface appear, or did the app slide open. */
+  intercepted: z.boolean().optional(),
+  /** Schema 7: does this row count as a reach (`MirrorStats.uncounted`)?
+   * Absent in schema 6 and older, where every exported row carried words. */
+  counted: z.boolean().optional(),
+  id: z.string().optional(),
+});
+
+/** The app's own export (ReflectionsExport.swift), for the studio's importer.
+ *
+ * Both array keys are accepted, and exactly one is present in any real file:
+ * schema 7 renamed `reflections` to `reaches` when the export stopped being
+ * reflection-centric. Older files on disk still import — the studio is a door
+ * for whatever JSON a user has kept, not only for the current build's. */
 export const ReflectionsExportSchema = z.object({
   schemaVersion: z.number(),
   exportedAt: z.string().optional(),
-  reflections: z.array(z.object({
-    timestamp: z.string(),
-    app: z.string(),
-    text: z.string().nullish(),
-    inputMethod: z.string().nullish(),
-    wordCount: z.number().optional(),
-    trigger: z.string().optional(),
-    id: z.string().optional(),
-  })),
+  reaches: z.array(ExportRowSchema).optional(),
+  reflections: z.array(ExportRowSchema).optional(),
+}).refine((p) => p.reaches !== undefined || p.reflections !== undefined, {
+  message: "expected `reaches` (schema 7 and later) or `reflections` (schema 6 and earlier)",
 });
+
+export type ReflectionsExport = z.infer<typeof ReflectionsExportSchema>;
+
+/** The rows of an export, whichever key this file's schema used. */
+export function exportRows(
+  payload: ReflectionsExport,
+): z.infer<typeof ExportRowSchema>[] {
+  return payload.reaches ?? payload.reflections ?? [];
+}
 
 export const CatalogSchema = z.object({
   data: z.array(z.object({

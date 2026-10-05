@@ -178,10 +178,12 @@ struct GuidedAnswers: Equatable, Sendable {
     ///
     /// `nil` when nothing has been chosen (or when every choice so far was a
     /// clause-less one), so an abandoned flow writes no reflection rather than
-    /// an empty string. That distinction is real: `JournalsListView`,
-    /// `MirrorView.recentWords`, and `ReflectionsExport` all filter on
-    /// `!= "" `, and a reach holding `""` would be an entry in none of them
-    /// while still looking like one in the store.
+    /// an empty string. That distinction is real: `JournalsListView` and
+    /// `MirrorView.recentWords` both filter on `!= "" `, and a reach holding
+    /// `""` would be an entry in neither while still looking like one in the
+    /// store. (`ReflectionsExport` stopped filtering in 0093 — it exports
+    /// wordless reaches deliberately — but it trims before deciding, so a
+    /// `""` reach still exports as a null `text`, never as words.)
     func sentence(appName: String) -> String? {
         let clauses = zip(script, chosen).compactMap { question, index -> String? in
             guard let index, question.options.indices.contains(index) else { return nil }
