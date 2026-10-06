@@ -200,6 +200,8 @@ final class ReflectionsExportTests: XCTestCase {
         defer { ReflectionsExport.cleanup() }
 
         XCTAssertEqual(written.reaches, 3, "the demo row is in neither the file nor the count")
+        XCTAssertEqual(written.notes, 0)
+        XCTAssertEqual(written.rows, 3)
         XCTAssertEqual(written.withWords, 1)
         XCTAssertEqual(written.earliest?.timeIntervalSince1970 ?? 0,
                        oldest.timeIntervalSince1970, accuracy: 1)
@@ -211,6 +213,34 @@ final class ReflectionsExportTests: XCTestCase {
         XCTAssertEqual(written.bytes, onDisk, "the size quoted is the size written")
     }
 
+    /// The split the drawer reads (0093 review). A summary that called every row
+    /// a reach would contradict the mirror for anyone who has journaled or
+    /// answered an after-closing question, which is the whole reason the rows
+    /// carry `counted` at all.
+    @MainActor
+    func testTheSummarySplitsReachesFromNotes() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-900),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-600),
+                         surface: Surface.manual.rawValue, intercepted: true,
+                         reflection: "just writing"))
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-300),
+                         surface: Surface.closeIntent.rawValue, intercepted: true,
+                         reflection: "stayed longer than I meant to"))
+        try ctx.save()
+
+        let written = try XCTUnwrap(ReflectionsExport.write(ctx: ctx))
+        defer { ReflectionsExport.cleanup() }
+
+        XCTAssertEqual(written.rows, 3, "all three are in the file")
+        XCTAssertEqual(written.reaches, 1,
+                       "the number the mirror shows, not the row count")
+        XCTAssertEqual(written.notes, 2)
+        XCTAssertEqual(written.withWords, 2)
+    }
+
     /// An empty store still writes a file (the drawer handles the zero case in
     /// copy), and the summary says zero rather than guessing.
     @MainActor
@@ -218,6 +248,8 @@ final class ReflectionsExportTests: XCTestCase {
         let written = try XCTUnwrap(ReflectionsExport.write(ctx: makeContext()))
         defer { ReflectionsExport.cleanup() }
         XCTAssertEqual(written.reaches, 0)
+        XCTAssertEqual(written.notes, 0)
+        XCTAssertEqual(written.rows, 0)
         XCTAssertEqual(written.withWords, 0)
         XCTAssertNil(written.earliest)
         XCTAssertNil(written.latest)
@@ -234,11 +266,13 @@ final class ReflectionsExportTests: XCTestCase {
 
         XCTAssertEqual(ExportDataSheet.spanLine(earliest: march, latest: october,
                                                 now: now, calendar: cal,
-                                                locale: Locale(identifier: "en_US")),
+                                                locale: Locale(identifier: "en_US"),
+                                                timeZone: .gmt),
                        "From March 3 to October 6.")
         XCTAssertEqual(ExportDataSheet.spanLine(earliest: march, latest: october,
                                                 now: now, calendar: cal,
-                                                locale: Locale(identifier: "en_GB")),
+                                                locale: Locale(identifier: "en_GB"),
+                                                timeZone: .gmt),
                        "From 3 March to 6 October.")
     }
 
@@ -247,7 +281,8 @@ final class ReflectionsExportTests: XCTestCase {
         let day = date(2026, 3, 3)
         XCTAssertEqual(ExportDataSheet.spanLine(earliest: day, latest: day,
                                                 now: date(2026, 10, 6), calendar: cal,
-                                                locale: Locale(identifier: "en_US")),
+                                                locale: Locale(identifier: "en_US"),
+                                                timeZone: .gmt),
                        "All on March 3.")
     }
 
@@ -260,21 +295,26 @@ final class ReflectionsExportTests: XCTestCase {
 
         XCTAssertEqual(ExportDataSheet.spanLine(earliest: date(2025, 11, 2),
                                                 latest: date(2026, 2, 14),
-                                                now: now, calendar: cal, locale: us),
+                                                now: now, calendar: cal, locale: us,
+                                                timeZone: .gmt),
                        "From November 2, 2025 to February 14, 2026.")
 
         XCTAssertEqual(ExportDataSheet.spanLine(earliest: date(2025, 3, 3),
                                                 latest: date(2025, 10, 6),
-                                                now: now, calendar: cal, locale: us),
+                                                now: now, calendar: cal, locale: us,
+                                                timeZone: .gmt),
                        "From March 3, 2025 to October 6, 2025.",
                        "a log that ended last year must not read as this year's")
 
         XCTAssertNil(ExportDataSheet.spanLine(earliest: nil, latest: now))
     }
 
+    /// Dates are built in UTC and every assertion renders in UTC (0093 review),
+    /// so the suite says the same thing in Berlin, Auckland and on a hosted
+    /// runner. Before this, noon UTC rendered as the next day past UTC+12.
     private func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        cal.timeZone = .gmt
         return cal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
     }
 

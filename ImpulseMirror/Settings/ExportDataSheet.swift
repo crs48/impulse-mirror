@@ -39,7 +39,7 @@ struct ExportDataSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             facts
-            if written.reaches > 0 { shareAction }
+            if written.rows > 0 { shareAction }
         }
     }
 
@@ -106,23 +106,38 @@ struct ExportDataSheet: View {
         )
     }
 
-    /// Facts about the file, in the order someone checks them: how much, how
-    /// much of it is reflections, when it covers, how big. Stated flatly; the
-    /// drawer is a manifest, not a pitch.
+    /// Facts about the file, in the order someone checks them: how many reaches,
+    /// how many rows that are not reaches, how much of it is reflections, when
+    /// it covers, how big. Stated flatly; the drawer is a manifest, not a pitch.
     private var lines: [String] {
-        guard written.reaches > 0 else {
-            return ["There are no reaches to export yet.",
+        guard written.rows > 0 else {
+            return ["There is nothing to export yet.",
                     "Once you reach for a tracked app, it will be in here."]
         }
         var out = [reachLine]
+        // Only when there are any. A user who has never journaled should not be
+        // told about a kind of row they do not have.
+        if let notes = notesLine { out.append(notes) }
         out.append(wordsLine)
         if let span = spanLine { out.append(span) }
         out.append("\(size) of JSON, in one file.")
         return out
     }
 
+    /// Reaches only, on the app's own counting boundary, so this number is the
+    /// one the mirror shows rather than a row count that quietly exceeds it.
     private var reachLine: String {
         written.reaches == 1 ? "1 reach." : "\(written.reaches.formatted()) reaches."
+    }
+
+    /// The rows that are not reaches. Named for what they are to the user: a
+    /// note written after closing, and a reflection started from the mirror.
+    private var notesLine: String? {
+        switch written.notes {
+        case 0:  return nil
+        case 1:  return "1 note or journal entry."
+        default: return "\(written.notes.formatted()) notes and journal entries."
+        }
     }
 
     /// Wordless rows are most of a real log, so the count that matters is how
@@ -139,6 +154,7 @@ struct ExportDataSheet: View {
         Self.spanLine(earliest: written.earliest, latest: written.latest)
     }
 
+
     /// The span, in the reader's own date order: `Date.FormatStyle` places the
     /// day and month per locale, so this is "March 3" in the US and "3 March"
     /// where that is the convention. Static and injectable so the year rule
@@ -154,12 +170,22 @@ struct ExportDataSheet: View {
                          latest: Date?,
                          now: Date = Date(),
                          calendar: Calendar = .current,
-                         locale: Locale = .autoupdatingCurrent) -> String? {
+                         locale: Locale = .autoupdatingCurrent,
+                         timeZone: TimeZone = .autoupdatingCurrent) -> String? {
         guard let earliest, let latest else { return nil }
-        let year = { calendar.component(.year, from: $0 as Date) }
+        // The zone is injectable and applied to BOTH halves (0093 review): the
+        // year decision and the rendering have to agree about which day a
+        // timestamp falls on, and a test that builds its dates in one zone
+        // while the formatter reads another is a flake waiting for a traveller.
+        var cal = calendar
+        cal.timeZone = timeZone
+        let year = { cal.component(.year, from: $0 as Date) }
         let needsYear = year(earliest) != year(latest) || year(latest) != year(now)
-        let base = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
-        let style = needsYear ? base.year() : base
+        var style = needsYear
+            ? Date.FormatStyle.dateTime.day().month(.wide).year()
+            : Date.FormatStyle.dateTime.day().month(.wide)
+        style.locale = locale
+        style.timeZone = timeZone
         let from = earliest.formatted(style)
         let to = latest.formatted(style)
         return from == to ? "All on \(from)." : "From \(from) to \(to)."

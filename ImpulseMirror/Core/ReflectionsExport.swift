@@ -124,13 +124,27 @@ enum ReflectionsExport {
     /// it leaves the device (0093). Counted from the rows that actually went in,
     /// never from a second fetch: a number that disagrees with the file would be
     /// worse than no number.
+    ///
+    /// **`reaches` and `notes` split on the app's own counting boundary**, and
+    /// the split is not cosmetic (0093 review). The file holds both kinds, so a
+    /// summary that called every row a reach would contradict the mirror for any
+    /// user who has ever journaled or answered an after-closing question — the
+    /// exact confusion the row-level `counted` column exists to prevent.
     struct Written {
         let url: URL
+        /// Rows that count as reaches (`counted == true`). This is the number
+        /// the mirror shows for the same span.
         let reaches: Int
+        /// Rows that are not reaches: journaling, and after-closing session
+        /// notes whose open was already counted at the time.
+        let notes: Int
         let withWords: Int
         let earliest: Date?
         let latest: Date?
         let bytes: Int
+
+        /// Every row in the file.
+        var rows: Int { reaches + notes }
     }
 
     private static var exportURL: URL {
@@ -191,8 +205,10 @@ enum ReflectionsExport {
         let url = exportURL
         do { try data.write(to: url) } catch { return nil }
         // Rows are sorted newest first, so the ends of the array ARE the range.
+        let counted = rows.filter(\.counted).count
         return Written(url: url,
-                       reaches: rows.count,
+                       reaches: counted,
+                       notes: rows.count - counted,
                        withWords: rows.filter { $0.text != nil }.count,
                        earliest: rows.last?.timestamp,
                        latest: rows.first?.timestamp,

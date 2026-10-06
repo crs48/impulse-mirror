@@ -25,7 +25,8 @@ import SwiftUI
 /// `isWriting` is for. The frozen UI is NOT fixed, because
 /// `ReflectionsExport.write` is `@MainActor` and synchronous — see its note on
 /// the streaming rewrite, which is the change that would actually free the
-/// main thread.
+/// main thread. So the spinner marks that the work was started, not progress
+/// through it; there is nothing to report progress against.
 struct ExportReflectionsRow: View {
     @Environment(\.modelContext) private var ctx
 
@@ -37,11 +38,15 @@ struct ExportReflectionsRow: View {
             Task {
                 isWriting = true
                 defer { isWriting = false }
-                // Give SwiftUI the turn it needs to commit the latched row
-                // before the main thread is taken: the state change and the
-                // blocking write would otherwise land in the same turn, and
-                // the spinner would never be drawn at all.
-                await Task.yield()
+                // Two frames, not a `Task.yield()` (0093 review). A yield only
+                // reschedules on the main actor, which does not guarantee the
+                // CoreAnimation commit for the latch has happened — so the
+                // spinner could lose the race with a write that then holds the
+                // main thread for seconds. Sleeping outlasts the commit. The
+                // latch itself does not depend on this: `.disabled` is applied
+                // the moment the state is set, so the second tap is refused
+                // either way. This is only about the spinner being seen.
+                try? await Task.sleep(nanoseconds: 32_000_000)
                 if AppLock.shared.isActive,
                    !(await BiometricLock.authenticate(reason: "Export your data")) {
                     return
