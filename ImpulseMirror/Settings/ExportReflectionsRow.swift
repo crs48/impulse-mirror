@@ -46,8 +46,8 @@ struct ExportReflectionsRow: View {
                    !(await BiometricLock.authenticate(reason: "Export your data")) {
                     return
                 }
-                if let url = ReflectionsExport.write(ctx: ctx) {
-                    exportItem = ExportItem(url: url)
+                if let written = ReflectionsExport.write(ctx: ctx) {
+                    exportItem = ExportItem(written: written)
                 }
             }
         } label: {
@@ -63,16 +63,12 @@ struct ExportReflectionsRow: View {
         // On the row, not a Section: modifiers directly on a `Section` can
         // fall outside what a `Form` recognises as its rows.
         .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
-            ShareLink(item: item.url) {
-                Label("Share impulse-mirror-export.json", systemImage: "doc.text")
-            }
-            .padding()
-            .compatDetents([.medium])
+            ExportDataSheet(written: item.written)
         }
     }
 
     private struct ExportItem: Identifiable {
         let id = UUID()
-        let url: URL
+        let written: ReflectionsExport.Written
     }
 }

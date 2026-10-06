@@ -120,6 +120,19 @@ enum ReflectionsExport {
         let reaches: [Row]
     }
 
+    /// What was written, so the share drawer can say what is in the file before
+    /// it leaves the device (0093). Counted from the rows that actually went in,
+    /// never from a second fetch: a number that disagrees with the file would be
+    /// worse than no number.
+    struct Written {
+        let url: URL
+        let reaches: Int
+        let withWords: Int
+        let earliest: Date?
+        let latest: Date?
+        let bytes: Int
+    }
+
     private static var exportURL: URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("impulse-mirror-export.json")
@@ -132,7 +145,7 @@ enum ReflectionsExport {
     }
 
     @MainActor
-    static func write(ctx: ModelContext) -> URL? {
+    static func write(ctx: ModelContext) -> Written? {
         // Unfiltered on purpose (0093): every stored reach, worded or not.
         // The journal and the digest filter — their job is to show the user
         // something — and this one's is to hand over what the store holds.
@@ -176,8 +189,14 @@ enum ReflectionsExport {
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(payload) else { return nil }
         let url = exportURL
-        try? data.write(to: url)
-        return url
+        do { try data.write(to: url) } catch { return nil }
+        // Rows are sorted newest first, so the ends of the array ARE the range.
+        return Written(url: url,
+                       reaches: rows.count,
+                       withWords: rows.filter { $0.text != nil }.count,
+                       earliest: rows.last?.timestamp,
+                       latest: rows.first?.timestamp,
+                       bytes: data.count)
     }
 
     /// The stable grouping key for a reach's app, preferring the identity that

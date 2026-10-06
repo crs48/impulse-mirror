@@ -173,11 +173,116 @@ final class ReflectionsExportTests: XCTestCase {
         XCTAssertTrue(bare["text"] is NSNull)
     }
 
+    /// The drawer's manifest (0093). `Written` is what the export sheet says
+    /// out loud before the file leaves the device, so its counts must be the
+    /// rows that actually went in — a number that disagreed with the file would
+    /// be worse than no number at all.
+    @MainActor
+    func testTheSummaryDescribesWhatWasWritten() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        let oldest = now.addingTimeInterval(-9 * 86_400)
+        let newest = now.addingTimeInterval(-3_600)
+        ctx.insert(Reach(target: target, at: oldest, surface: Surface.appIntent.rawValue,
+                         intercepted: true, reflection: "wanted a break",
+                         inputMethod: InputMethod.typed.rawValue))
+        ctx.insert(Reach(target: target, at: now.addingTimeInterval(-5 * 86_400),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        ctx.insert(Reach(target: target, at: newest, surface: Surface.appIntent.rawValue,
+                         intercepted: false))
+        // Excluded from the file, so it must be excluded from the counts too.
+        ctx.insert(Reach(target: target, at: newest.addingTimeInterval(60),
+                         surface: Surface.demoSeed.rawValue, intercepted: true,
+                         reflection: "seeded"))
+        try ctx.save()
+
+        let written = try XCTUnwrap(ReflectionsExport.write(ctx: ctx))
+        defer { ReflectionsExport.cleanup() }
+
+        XCTAssertEqual(written.reaches, 3, "the demo row is in neither the file nor the count")
+        XCTAssertEqual(written.withWords, 1)
+        XCTAssertEqual(written.earliest?.timeIntervalSince1970 ?? 0,
+                       oldest.timeIntervalSince1970, accuracy: 1)
+        XCTAssertEqual(written.latest?.timeIntervalSince1970 ?? 0,
+                       newest.timeIntervalSince1970, accuracy: 1)
+
+        let onDisk = try XCTUnwrap(try FileManager.default
+            .attributesOfItem(atPath: written.url.path)[.size] as? Int)
+        XCTAssertEqual(written.bytes, onDisk, "the size quoted is the size written")
+    }
+
+    /// An empty store still writes a file (the drawer handles the zero case in
+    /// copy), and the summary says zero rather than guessing.
+    @MainActor
+    func testAnEmptyStoreSummarisesAsNothing() throws {
+        let written = try XCTUnwrap(ReflectionsExport.write(ctx: makeContext()))
+        defer { ReflectionsExport.cleanup() }
+        XCTAssertEqual(written.reaches, 0)
+        XCTAssertEqual(written.withWords, 0)
+        XCTAssertNil(written.earliest)
+        XCTAssertNil(written.latest)
+    }
+
+    /// The drawer's date span (0093). Pinned in en_US and en_GB so the locale
+    /// ordering is a fact rather than a hope, and pinned across a year boundary
+    /// so the year rule cannot quietly regress.
+    func testTheSpanReadsInTheReadersDateOrder() {
+        let cal = Calendar(identifier: .gregorian)
+        let march = date(2026, 3, 3)
+        let october = date(2026, 10, 6)
+        let now = date(2026, 10, 6)
+
+        XCTAssertEqual(ExportDataSheet.spanLine(earliest: march, latest: october,
+                                                now: now, calendar: cal,
+                                                locale: Locale(identifier: "en_US")),
+                       "From March 3 to October 6.")
+        XCTAssertEqual(ExportDataSheet.spanLine(earliest: march, latest: october,
+                                                now: now, calendar: cal,
+                                                locale: Locale(identifier: "en_GB")),
+                       "From 3 March to 6 October.")
+    }
+
+    func testASingleDaySaysOnRatherThanFromAndTo() {
+        let cal = Calendar(identifier: .gregorian)
+        let day = date(2026, 3, 3)
+        XCTAssertEqual(ExportDataSheet.spanLine(earliest: day, latest: day,
+                                                now: date(2026, 10, 6), calendar: cal,
+                                                locale: Locale(identifier: "en_US")),
+                       "All on March 3.")
+    }
+
+    /// Years appear when they carry information: a span that crosses one, and a
+    /// span that sits wholly in a year that is not this one.
+    func testTheYearAppearsWhenItIsLoadBearing() {
+        let cal = Calendar(identifier: .gregorian)
+        let now = date(2026, 10, 6)
+        let us = Locale(identifier: "en_US")
+
+        XCTAssertEqual(ExportDataSheet.spanLine(earliest: date(2025, 11, 2),
+                                                latest: date(2026, 2, 14),
+                                                now: now, calendar: cal, locale: us),
+                       "From November 2, 2025 to February 14, 2026.")
+
+        XCTAssertEqual(ExportDataSheet.spanLine(earliest: date(2025, 3, 3),
+                                                latest: date(2025, 10, 6),
+                                                now: now, calendar: cal, locale: us),
+                       "From March 3, 2025 to October 6, 2025.",
+                       "a log that ended last year must not read as this year's")
+
+        XCTAssertNil(ExportDataSheet.spanLine(earliest: nil, latest: now))
+    }
+
+    private func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return cal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
+    }
+
     // MARK: - Helpers
 
     @MainActor
     private func export(_ ctx: ModelContext) throws -> [[String: Any]] {
-        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx))
+        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx)).url
         defer { ReflectionsExport.cleanup() }
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [String: Any])

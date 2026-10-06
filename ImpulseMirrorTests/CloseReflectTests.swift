@@ -331,7 +331,7 @@ final class CloseReflectTests: XCTestCase {
                          reflection: "just writing"))
         try ctx.save()
 
-        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx))
+        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx)).url
         defer { ReflectionsExport.cleanup() }
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [String: Any])
