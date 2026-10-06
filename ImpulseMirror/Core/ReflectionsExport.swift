@@ -18,6 +18,30 @@ import SwiftData
 /// per-target flag to honour), and the export carries every reflection in full;
 /// the flat app lock covers the button instead. The only rows withheld are the
 /// two DEBUG fabrications, which are not the user's data at all.
+///
+/// ## Deferred: stream the write (0093)
+///
+/// `write` does everything at once and on the main actor. It materialises every
+/// `Reach` the store holds, then a parallel array of rows, then the whole
+/// pretty-printed `Data`, and only then writes a byte — so peak memory scales
+/// with the length of the user's history, and the UI is frozen throughout.
+/// Measured on the simulator, at 100 reaches a day: a month is 1.0MB / 0.08s,
+/// three months 3.1MB / 0.23s, a year 36,500 rows for 12.6MB / 1.03s. Strictly
+/// linear, ~362 bytes and ~28µs a row, so a phone at a year means seconds of
+/// held main thread, and three years extrapolates to ~38MB. That extrapolation
+/// is NOT measured: the 109,500-row probe died while seeding its own in-memory
+/// store, which says nothing about this code.
+///
+/// Deliberately not fixed yet, because a year works and the measurement says
+/// the shape is linear rather than cliff-edged. The fix, when a multi-year
+/// store is worth the code: page the fetch with `fetchOffset` / `fetchLimit`
+/// and append each encoded row to a `FileHandle`, which holds memory flat at
+/// any history length, and run it against a background `ModelActor` context so
+/// the main thread stays free. Pretty-printing stays either way (Ananta) — it
+/// is ~35% of the bytes and the file is meant to be readable.
+///
+/// Whoever does it: `ExportReflectionsRow` latches on `isWriting` today, and
+/// that latch is only double-tap protection, not a cure for the freeze.
 enum ReflectionsExport {
     /// `inputMethod` for a reach that holds no words: a skipped intercept, a
     /// paused slide-through, an abandoned close question. Not an `InputMethod`
