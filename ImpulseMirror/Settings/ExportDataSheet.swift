@@ -106,33 +106,47 @@ struct ExportDataSheet: View {
         )
     }
 
+    private var lines: [String] { Self.lines(for: written) }
+
     /// Facts about the file, in the order someone checks them: how many reaches,
     /// how many rows that are not reaches, how much of it is reflections, when
     /// it covers, how big. Stated flatly; the drawer is a manifest, not a pitch.
-    private var lines: [String] {
+    ///
+    /// Static and injectable for the same reason `spanLine` is: this is
+    /// user-facing copy, and the house rule is that copy gets pinned and linted
+    /// by a test rather than read off a screenshot.
+    static func lines(for written: ReflectionsExport.Written,
+                      now: Date = Date(),
+                      calendar: Calendar = .current,
+                      locale: Locale = .autoupdatingCurrent,
+                      timeZone: TimeZone = .autoupdatingCurrent) -> [String] {
         guard written.rows > 0 else {
             return ["There is nothing to export yet.",
                     "Once you reach for a tracked app, it will be in here."]
         }
-        var out = [reachLine]
+        var out = [reachLine(written)]
         // Only when there are any. A user who has never journaled should not be
         // told about a kind of row they do not have.
-        if let notes = notesLine { out.append(notes) }
-        out.append(wordsLine)
-        if let span = spanLine { out.append(span) }
-        out.append("\(size) of JSON, in one file.")
+        if let notes = notesLine(written) { out.append(notes) }
+        out.append(wordsLine(written))
+        if let span = spanLine(earliest: written.earliest, latest: written.latest,
+                               now: now, calendar: calendar,
+                               locale: locale, timeZone: timeZone) {
+            out.append(span)
+        }
+        out.append("\(size(written)) of JSON, in one file.")
         return out
     }
 
     /// Reaches only, on the app's own counting boundary, so this number is the
     /// one the mirror shows rather than a row count that quietly exceeds it.
-    private var reachLine: String {
+    static func reachLine(_ written: ReflectionsExport.Written) -> String {
         written.reaches == 1 ? "1 reach." : "\(written.reaches.formatted()) reaches."
     }
 
     /// The rows that are not reaches. Named for what they are to the user: a
     /// note written after closing, and a reflection started from the mirror.
-    private var notesLine: String? {
+    static func notesLine(_ written: ReflectionsExport.Written) -> String? {
         switch written.notes {
         case 0:  return nil
         case 1:  return "1 note or journal entry."
@@ -142,7 +156,7 @@ struct ExportDataSheet: View {
 
     /// Wordless rows are most of a real log, so the count that matters is how
     /// many have reflections rather than how many do not.
-    private var wordsLine: String {
+    static func wordsLine(_ written: ReflectionsExport.Written) -> String {
         switch written.withWords {
         case 0:  return "None have reflections yet."
         case 1:  return "1 has a reflection."
@@ -150,9 +164,6 @@ struct ExportDataSheet: View {
         }
     }
 
-    private var spanLine: String? {
-        Self.spanLine(earliest: written.earliest, latest: written.latest)
-    }
 
 
     /// The span, in the reader's own date order: `Date.FormatStyle` places the
@@ -191,7 +202,7 @@ struct ExportDataSheet: View {
         return from == to ? "All on \(from)." : "From \(from) to \(to)."
     }
 
-    private var size: String {
+    static func size(_ written: ReflectionsExport.Written) -> String {
         written.bytes.formatted(.byteCount(style: .file))
     }
 }

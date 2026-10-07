@@ -72,9 +72,12 @@ server, not in any log.
 log: every time you reached for a tracked app, when it happened, which app it
 was, whether a reflection screen appeared, and the full text of anything you
 wrote or said. Reaches you skipped are in there too, with no text, because a
-record of the times you said nothing is part of the picture. It arrives through
-the standard share sheet, whenever you want. If you've turned on the app lock,
-exporting asks for Face ID first, because the file contains everything.
+record of the times you said nothing is part of the picture. So are the notes
+you wrote after closing an app and the reflections you started yourself, each
+marked as what it is. Before anything leaves, the app tells you how much there
+is and over what dates. It arrives through the standard share sheet, whenever
+you want. If you've turned on the app lock, exporting asks for Face ID first,
+because the file contains everything.
 
 ## Deleting your data
 

@@ -312,6 +312,85 @@ final class ReflectionsExportTests: XCTestCase {
     /// Dates are built in UTC and every assertion renders in UTC (0093 review),
     /// so the suite says the same thing in Berlin, Auckland and on a hosted
     /// runner. Before this, noon UTC rendered as the next day past UTC+12.
+    // MARK: - The drawer's copy
+
+    /// The manifest, pinned (0093). It is user-facing copy, so it gets a golden
+    /// and the house lint rather than a look at a screenshot.
+    func testTheManifestReadsAsTheDrawerShowsIt() {
+        let lines = ExportDataSheet.lines(
+            for: written(reaches: 1_203, notes: 81, withWords: 412,
+                         earliest: date(2026, 3, 3), latest: date(2026, 10, 6),
+                         bytes: 419_430),
+            now: date(2026, 10, 6), calendar: Calendar(identifier: .gregorian),
+            locale: Locale(identifier: "en_US"), timeZone: .gmt)
+        XCTAssertEqual(lines, ["1,203 reaches.",
+                               "81 notes and journal entries.",
+                               "412 have reflections.",
+                               "From March 3 to October 6.",
+                               "419 kB of JSON, in one file."])
+    }
+
+    /// No notes, no notes line: a user who has never journaled is not told
+    /// about a kind of row they do not have.
+    func testTheNotesLineIsAbsentWithoutNotes() {
+        let lines = ExportDataSheet.lines(
+            for: written(reaches: 4, notes: 0, withWords: 1,
+                         earliest: date(2026, 3, 3), latest: date(2026, 3, 3),
+                         bytes: 2_048),
+            now: date(2026, 3, 4), calendar: Calendar(identifier: .gregorian),
+            locale: Locale(identifier: "en_US"), timeZone: .gmt)
+        XCTAssertFalse(lines.contains { $0.contains("journal") })
+        XCTAssertEqual(lines.first, "4 reaches.")
+        XCTAssertTrue(lines.contains("1 has a reflection."))
+        XCTAssertTrue(lines.contains("All on March 3."))
+    }
+
+    /// The zero case says so plainly and names no numbers. The drawer hides the
+    /// verb here, since there is nothing to hand over.
+    func testAnEmptyStoreGetsPlainLinesAndNoNumbers() {
+        let lines = ExportDataSheet.lines(for: written(reaches: 0, notes: 0,
+                                                       withWords: 0, earliest: nil,
+                                                       latest: nil, bytes: 64))
+        XCTAssertEqual(lines, ["There is nothing to export yet.",
+                               "Once you reach for a tracked app, it will be in here."])
+    }
+
+    /// The house rule, applied to this drawer the way `GuidedReflectionTests`
+    /// applies it to the guided clauses: no em dashes in user-facing copy.
+    func testEveryManifestLineIsLintClean() {
+        let shapes = [written(reaches: 1_203, notes: 81, withWords: 412,
+                              earliest: date(2025, 3, 3), latest: date(2026, 10, 6),
+                              bytes: 419_430),
+                      written(reaches: 1, notes: 1, withWords: 1,
+                              earliest: date(2026, 3, 3), latest: date(2026, 3, 3),
+                              bytes: 512),
+                      written(reaches: 0, notes: 0, withWords: 0,
+                              earliest: nil, latest: nil, bytes: 64)]
+        for shape in shapes {
+            for line in ExportDataSheet.lines(for: shape, now: date(2026, 10, 6),
+                                              calendar: Calendar(identifier: .gregorian),
+                                              locale: Locale(identifier: "en_US"),
+                                              timeZone: .gmt) {
+                XCTAssertFalse(line.contains(ReviewLint.emDash),
+                               "em dash in \"\(line)\"")
+                let lowered = line.lowercased()
+                for phrase in ReviewLint.bannedPhrases {
+                    XCTAssertFalse(lowered.contains(phrase),
+                                   "banned phrase \"\(phrase)\" in \"\(line)\"")
+                }
+            }
+        }
+    }
+
+    private func written(reaches: Int, notes: Int, withWords: Int,
+                         earliest: Date?, latest: Date?,
+                         bytes: Int) -> ReflectionsExport.Written {
+        ReflectionsExport.Written(url: URL(fileURLWithPath: "/dev/null"),
+                                  reaches: reaches, notes: notes,
+                                  withWords: withWords, earliest: earliest,
+                                  latest: latest, bytes: bytes)
+    }
+
     private func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .gmt

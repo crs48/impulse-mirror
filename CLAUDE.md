@@ -102,10 +102,10 @@ the build (as always), and no code-entry row renders (`ProBeta.isOffered`,
 the visibility half). A shipped build therefore has no visible trace of the
 weekly review at all — not even the door. Internal beta builds set the hash
 in `Signing.local.xcconfig` (the local file wins); re-offering publicly =
-restoring the committed line. "Export your reflections" is NOT part of the
-gate: 0086 moved it to Settings' Privacy section as an always-visible user
-feature (`ExportReflectionsRow`), still behind the flat app lock, and
-privacy.md offers it.
+restoring the committed line. The data export is NOT part of the gate: 0086
+moved it to Settings' Privacy section as an always-visible user feature
+(`ExportReflectionsRow`, labelled "Export your data" since 0093), still
+behind the flat app lock, and privacy.md offers it.
 
 Things that will bite if forgotten:
 
