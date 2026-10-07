@@ -198,7 +198,11 @@ observation windows) and `days` (one row per app per observed day, zeros
 included, counted rows only) — so a reader cannot mistake an unobserved day
 for a quiet one. They are redundant by construction, and
 `testTheGridTotalsEqualTheRawLog` is what keeps them honest: change how
-rows are counted and that assertion is the one that must move with it.)
+rows are counted and that assertion is the one that must move with it. Note
+the invariant is SCOPED — the grid covers targets that have observation
+windows, so a counted reach on a target without one (the parked
+`safariExt`, or a row whose 0077 backfill came up empty) is in the log and
+not in the grid. Nothing invents coverage for it.)
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
 `ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs

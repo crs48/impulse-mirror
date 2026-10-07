@@ -206,6 +206,23 @@ rather than a promise: the sum of `days[].reaches` must equal the count of
 disagree the file lies to whoever reads only the grid, so that is the test that
 matters most (`testTheGridTotalsEqualTheRawLog`).
 
+The invariant is **scoped**, and review caught the docs stating it unscoped.
+The grid covers targets that HAVE observation windows; a counted reach on a
+target without one is in the log and not in the grid, and nothing invents
+coverage for it. In practice that is the parked web interception (never shipped
+to anyone) and any row whose 0077 backfill came up empty.
+`testACountedReachWithNoWindowIsLoggedButNotGridded` pins the true form.
+
+Review also caught the grid emitting a day **twice**. It walked each period
+independently, so a removal and a same-day re-add produced two rows for that
+date, each claiming the day's full count — the totals exceeded the log, and a
+`groupby(date).sum()` double-counted. The first fix merged windows by time,
+which does not work, because those two windows do not overlap: they collide on
+the calendar day. Coverage is accumulated per day instead, which also makes
+`partial` right in both directions (that re-add day really was unwatched for
+four hours, so it stays partial; two windows that merely touch cover the whole
+day and it does not).
+
 **Not done, and deliberately out of scope:** CSV. JSON is a fine interchange
 format but not the most ingestible one for 36,000 tabular rows; a zip of
 `reaches.csv` / `days.csv` / `apps.csv` would open directly in Excel, pandas or

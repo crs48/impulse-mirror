@@ -471,6 +471,131 @@ final class ReflectionsExportTests: XCTestCase {
         XCTAssertEqual((payload["days"] as? [[String: Any]])?.count, 0)
     }
 
+    /// The bug the first version of the grid shipped with (0093 review): a
+    /// removal and a same-day re-add made the shared day appear twice, each row
+    /// claiming that day's reaches, so the totals exceeded the log. The earlier
+    /// invariant test missed it by re-adding four days later.
+    @MainActor
+    func testASameDayReAddDoesNotDuplicateTheDay() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        track(target, in: ctx, from: hour(2026, 3, 1, 9), to: hour(2026, 3, 4, 10))
+        track(target, in: ctx, from: hour(2026, 3, 4, 14))
+        ctx.insert(Reach(target: target, at: hour(2026, 3, 4, 15),
+                         surface: Surface.appIntent.rawValue, intercepted: true,
+                         reflection: "one reach on the 4th",
+                         inputMethod: InputMethod.typed.rawValue))
+        try ctx.save()
+
+        let payload = try export(ctx, now: hour(2026, 3, 5, 12))
+        let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+        let rows = try XCTUnwrap(payload["reaches"] as? [[String: Any]])
+
+        let fourths = days.filter { ($0["date"] as? String) == "2026-03-04" }
+        XCTAssertEqual(fourths.count, 1, "one app, one day, one row")
+        XCTAssertEqual(fourths.first?["reaches"] as? Int, 1)
+        XCTAssertEqual(fourths.first?["partial"] as? Bool, true,
+                       "and it stays partial: nobody was watching 10:00 to 14:00")
+
+        let gridTotal = days.reduce(0) { $0 + (($1["reaches"] as? Int) ?? 0) }
+        XCTAssertEqual(gridTotal, rows.filter { ($0["counted"] as? Bool) == true }.count,
+                       "the totals still agree across a re-add")
+
+        // Every (date, app) pair is unique, which is what makes a naive
+        // groupby over this block correct.
+        let pairs = days.compactMap { d -> String? in
+            guard let date = d["date"] as? String, let app = d["app"] as? String
+            else { return nil }
+            return "\(date)|\(app)"
+        }
+        XCTAssertEqual(Set(pairs).count, pairs.count, "no duplicated app-and-day")
+
+        // And the raw windows are still both reported: a removal and a re-add
+        // are real events, even though coverage merges them.
+        let apps = try XCTUnwrap(payload["apps"] as? [[String: Any]])
+        XCTAssertEqual((apps.first?["periods"] as? [[String: Any]])?.count, 2)
+    }
+
+    /// The other direction of the same logic: windows that merely touch leave no
+    /// gap, so their shared day is covered and not an edge.
+    @MainActor
+    func testTouchingWindowsCoverTheWholeDay() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        track(target, in: ctx, from: hour(2026, 3, 1, 0), to: hour(2026, 3, 2, 10))
+        track(target, in: ctx, from: hour(2026, 3, 2, 10))
+        try ctx.save()
+
+        let days = try XCTUnwrap(
+            try export(ctx, now: hour(2026, 3, 4, 12))["days"] as? [[String: Any]])
+        let second = try XCTUnwrap(days.first { ($0["date"] as? String) == "2026-03-02" })
+        XCTAssertEqual(second["partial"] as? Bool, false,
+                       "removed and re-added in the same instant is still a whole day")
+        XCTAssertEqual(days.filter { ($0["date"] as? String) == "2026-03-02" }.count, 1)
+    }
+
+    /// The scoped invariant, stated honestly (0093 review): a counted reach on a
+    /// target with no observation window is in the log and NOT in the grid,
+    /// because nothing invents coverage for it. Docs used to claim the
+    /// unscoped form, which is false on such a store.
+    @MainActor
+    func testACountedReachWithNoWindowIsLoggedButNotGridded() throws {
+        let ctx = makeContext()
+        let windowed = try seedTarget(ctx)
+        track(windowed, in: ctx, from: date(2026, 3, 1))
+        ctx.insert(Reach(target: windowed, at: date(2026, 3, 2),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        // Tracked, reached for, but its window backfill came up empty.
+        let windowless = Target(displayName: "Reddit", urlScheme: "reddit", sortOrder: 1)
+        windowless.catalogKey = "reddit"
+        ctx.insert(windowless)
+        ctx.insert(Reach(target: windowless, at: date(2026, 3, 2),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        try ctx.save()
+
+        let payload = try export(ctx, now: date(2026, 3, 3))
+        let rows = try XCTUnwrap(payload["reaches"] as? [[String: Any]])
+        let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+        let apps = try XCTUnwrap(payload["apps"] as? [[String: Any]])
+
+        XCTAssertEqual(rows.count, 2, "both reaches are in the log")
+        XCTAssertEqual(apps.count, 1, "only the windowed app claims coverage")
+        XCTAssertFalse(days.contains { ($0["app"] as? String) == "Reddit" })
+
+        let gridTotal = days.reduce(0) { $0 + (($1["reaches"] as? Int) ?? 0) }
+        XCTAssertEqual(gridTotal, 1, "the windowless reach is out of scope, not lost")
+    }
+
+    /// One key chain for the log and the grid (0093 review). Two chains that
+    /// disagreed keyed a target as "" on one side and by name on the other, and
+    /// its whole grid read zero while its rows sat in the log.
+    @MainActor
+    func testAnAppWithNoStableKeyStillJoinsToItsDays() throws {
+        let ctx = makeContext()
+        // No catalog key, no scheme, an EMPTY bundle id: nothing to key on, so
+        // both sides must fall back to the display name and still meet.
+        let target = Target(displayName: "Hand Rolled", urlScheme: "", sortOrder: 0)
+        target.bundleIdentifier = ""
+        ctx.insert(target)
+        track(target, in: ctx, from: date(2026, 3, 1))
+        ctx.insert(Reach(target: target, at: date(2026, 3, 2),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        try ctx.save()
+
+        let payload = try export(ctx, now: date(2026, 3, 3))
+        let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+        let second = try XCTUnwrap(days.first { ($0["date"] as? String) == "2026-03-02" })
+        XCTAssertEqual(second["reaches"] as? Int, 1,
+                       "the row and the grid agreed on the app's identity")
+        XCTAssertTrue(second["appKey"] is NSNull, "there is no stable key to report")
+    }
+
+    private func hour(_ y: Int, _ m: Int, _ d: Int, _ h: Int) -> Date {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        return cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
     private func track(_ target: Target, in ctx: ModelContext,
                        from: Date, to: Date? = nil) {
         let period = TrackingPeriod(start: from, end: to, target: target)

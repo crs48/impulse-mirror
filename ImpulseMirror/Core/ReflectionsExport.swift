@@ -162,11 +162,17 @@ enum ReflectionsExport {
     ///    reaches. `reflections` is scoped the same way, which keeps it from
     ///    ever exceeding `reaches` on a day of pure journaling.
     ///
-    /// Scope, stated because the invariant test depends on it: this grid covers
-    /// apps, which are the only targets with observation windows. A legacy web
-    /// reach is in `reaches` and not here, because nothing ever recorded when a
-    /// site was being watched and inventing a window would be worse than
-    /// omitting one.
+    /// Each app-and-day appears exactly ONCE. `apps` reports the raw windows,
+    /// because a removal and a re-add are real events worth seeing, but the grid
+    /// merges overlapping and touching ones into coverage first — see `merged`.
+    ///
+    /// Scope, stated because the invariant depends on it: this grid covers
+    /// targets that HAVE observation windows. A counted reach on a target
+    /// without one is in `reaches` and not here, and nothing invents a window
+    /// for it. In practice that is the parked web interception (`safariExt`,
+    /// never shipped to anyone) and any row whose 0077 window backfill came up
+    /// empty — see `ReflectionsExportTests.testTheGridTotalsEqualTheRawLog`,
+    /// which states the invariant in its true, scoped form.
     struct Day: Codable {
         /// Local calendar day in the payload's `timeZone`, `YYYY-MM-DD`.
         let date: String
@@ -261,7 +267,7 @@ enum ReflectionsExport {
             return Row(
                 timestamp: r.at,
                 app: r.target?.displayName ?? r.webTarget?.displayName ?? "—",
-                appKey: appKey(r),
+                appKey: appKey(target: r.target, webTarget: r.webTarget),
                 text: words.isEmpty ? nil : words,
                 inputMethod: words.isEmpty ? noWords : (r.inputMethod ?? unknownInput),
                 wordCount: words.isEmpty ? 0 : words.split(whereSeparator: \.isWhitespace).count,
@@ -328,9 +334,7 @@ enum ReflectionsExport {
             // iterate. A target that was never opened for tracking (or whose
             // backfill found nothing) is simply not an observation.
             guard !periods.isEmpty else { return nil }
-            return App(app: t.displayName, appKey: t.catalogKey.flatMap { $0.isEmpty ? nil : $0 }
-                            ?? (t.urlScheme.isEmpty ? t.bundleIdentifier : t.urlScheme),
-                       periods: periods)
+            return App(app: t.displayName, appKey: appKey(target: t), periods: periods)
         }
     }
 
@@ -355,30 +359,66 @@ enum ReflectionsExport {
         var out: [Day] = []
         for app in apps {
             let identity = app.appKey ?? app.app
-            for period in app.periods {
-                // An open window runs to now; a window that somehow ends in the
-                // future is clamped, so the grid never claims tomorrow.
-                let close = min(period.to ?? now, now)
-                guard close >= period.from else { continue }
-                var day = calendar.startOfDay(for: period.from)
-                let lastDay = calendar.startOfDay(for: close)
-                while day <= lastDay {
-                    let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-                    let key = bucketKey(identity: identity, day: day)
-                    out.append(Day(date: dayStamp(day, calendar: calendar),
-                                   app: app.app,
-                                   appKey: app.appKey,
-                                   reaches: reachesByKey[key] ?? 0,
-                                   reflections: reflectionsByKey[key] ?? 0,
-                                   // Partial when the window did not cover the
-                                   // whole local day at either edge.
-                                   partial: period.from > day || close < next))
-                    day = next
-                }
+            for (day, covered) in coverageByDay(app.periods, calendar: calendar, now: now)
+                .sorted(by: { $0.key < $1.key }) {
+                let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+                let key = bucketKey(identity: identity, day: day)
+                // Half a second of slack: these are summed `TimeInterval`s, and
+                // the question is "was the whole day watched", not an exact
+                // equality on floating point.
+                let whole = next.timeIntervalSince(day)
+                out.append(Day(date: dayStamp(day, calendar: calendar),
+                               app: app.app,
+                               appKey: app.appKey,
+                               reaches: reachesByKey[key] ?? 0,
+                               reflections: reflectionsByKey[key] ?? 0,
+                               partial: covered < whole - 0.5))
             }
         }
         // Oldest first: the grid is read as a series, unlike the raw log.
         return out.sorted { ($0.date, $0.app) < ($1.date, $1.app) }
+    }
+
+    /// How much of each local day this app's windows actually covered, keyed by
+    /// the day's start. Every day any window touches gets an entry, even at
+    /// zero seconds, so a mirror added moments ago still appears.
+    ///
+    /// **Accumulating per day is what keeps a day from appearing twice** (0093
+    /// review). The grid used to walk each period independently and emit a row
+    /// per period per day, so a removal and a same-day re-add — one window
+    /// ending at 10:00, the next starting at 14:00 — produced two rows for that
+    /// date, each claiming the day's full reach count. The totals then exceeded
+    /// the log they summarise and a `groupby(date).sum()` double-counted the
+    /// date. (Merging the windows by TIME does not fix it: those two do not
+    /// overlap, they collide on the calendar day. The first attempt at this fix
+    /// made exactly that mistake and the test caught it.)
+    ///
+    /// Summing coverage also keeps `partial` honest in both directions: that
+    /// re-add day really was unwatched for four hours, so it stays partial,
+    /// while two windows that merely touch cover the whole day and it does not.
+    ///
+    /// Windows wholly in the future drop out: `now` is the clamp, and a span
+    /// closing before it opens is not coverage.
+    private static func coverageByDay(_ periods: [App.Period],
+                                      calendar: Calendar,
+                                      now: Date) -> [Date: TimeInterval] {
+        var covered: [Date: TimeInterval] = [:]
+        for period in periods {
+            let close = min(period.to ?? now, now)
+            guard close >= period.from else { continue }
+            var day = calendar.startOfDay(for: period.from)
+            let lastDay = calendar.startOfDay(for: close)
+            while day <= lastDay {
+                let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+                let from = max(period.from, day)
+                let to = min(close, next)
+                // `+= 0` still inserts the key, which is the point: the day was
+                // observed, for no measurable time.
+                covered[day, default: 0] += max(0, to.timeIntervalSince(from))
+                day = next
+            }
+        }
+        return covered
     }
 
     private static func bucketKey(identity: String, day: Date) -> String {
@@ -390,14 +430,21 @@ enum ReflectionsExport {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// The stable grouping key for a reach's app, preferring the identity that
-    /// survives a rename. Empty strings are not keys — a `Target` defaults
-    /// `urlScheme` to `""` — so each candidate is checked for content.
-    private static func appKey(_ r: Reach) -> String? {
-        let candidates = [r.target?.catalogKey,
-                          r.target?.urlScheme,
-                          r.target?.bundleIdentifier,
-                          r.webTarget?.host]
+    /// The stable grouping key for an app, preferring the identity that survives
+    /// a rename. Empty strings are not keys — a `Target` defaults `urlScheme` to
+    /// `""` — so each candidate is checked for content.
+    ///
+    /// **One chain, used by both the raw rows and the `apps` block** (0093
+    /// review). They were two chains that agreed by eye and not by
+    /// construction: this one filtered empties and the other did not, so a
+    /// target with an empty `bundleIdentifier` keyed as `""` on one side and by
+    /// display name on the other, and its whole grid read zero while its rows
+    /// sat in the log.
+    private static func appKey(target: Target?, webTarget: WebTarget? = nil) -> String? {
+        let candidates = [target?.catalogKey,
+                          target?.urlScheme,
+                          target?.bundleIdentifier,
+                          webTarget?.host]
         return candidates.compactMap { $0 }.first { !$0.isEmpty }
     }
 
