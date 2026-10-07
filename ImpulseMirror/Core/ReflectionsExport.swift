@@ -114,9 +114,89 @@ enum ReflectionsExport {
         }
     }
 
+    /// A tracked app and the stretches when it was actually being watched
+    /// (0077's observation windows, 0093). The only genuinely NEW facts schema
+    /// 8 adds: everything in `days` is derivable from these plus `reaches`.
+    ///
+    /// Untracked apps are here too. A removal closes the window but keeps the
+    /// row and its history, so leaving them out would hide days that really
+    /// were observed.
+    struct App: Codable {
+        let app: String
+        /// Null for a grandfathered custom target with no frozen key (0091);
+        /// join on `app` for those, exactly as in `Row`.
+        let appKey: String?
+        let periods: [Period]
+
+        struct Period: Codable {
+            let from: Date
+            /// Null while the window is open.
+            let to: Date?
+
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(from, forKey: .from)
+                try c.encode(to, forKey: .to)   // explicit null, as everywhere here
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(app, forKey: .app)
+            try c.encode(appKey, forKey: .appKey)
+            try c.encode(periods, forKey: .periods)
+        }
+    }
+
+    /// One row per app per day it was being watched — **including the days
+    /// nothing happened** (0093). This block is redundant by design: it exists
+    /// so the two mistakes that make a reach log misleading are impossible to
+    /// make by accident.
+    ///
+    /// 1. **The denominator.** A day with no reaches is PRESENT, as a zero. A
+    ///    day nobody was watching is ABSENT. So "missing" means exactly one
+    ///    thing, where before a gap meant either "she did not reach for it" or
+    ///    "it was not tracked yet" and no reader could tell.
+    /// 2. **The counting rule.** `reaches` here is counted rows only, so
+    ///    nobody has to know that journaling and after-closing notes are not
+    ///    reaches. `reflections` is scoped the same way, which keeps it from
+    ///    ever exceeding `reaches` on a day of pure journaling.
+    ///
+    /// Scope, stated because the invariant test depends on it: this grid covers
+    /// apps, which are the only targets with observation windows. A legacy web
+    /// reach is in `reaches` and not here, because nothing ever recorded when a
+    /// site was being watched and inventing a window would be worse than
+    /// omitting one.
+    struct Day: Codable {
+        /// Local calendar day in the payload's `timeZone`, `YYYY-MM-DD`.
+        let date: String
+        let app: String
+        let appKey: String?
+        let reaches: Int
+        let reflections: Int
+        /// True on a day the window opened or closed partway through, so an
+        /// edge day reading low explains itself rather than looking like a dip.
+        let partial: Bool
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(date, forKey: .date)
+            try c.encode(app, forKey: .app)
+            try c.encode(appKey, forKey: .appKey)
+            try c.encode(reaches, forKey: .reaches)
+            try c.encode(reflections, forKey: .reflections)
+            try c.encode(partial, forKey: .partial)
+        }
+    }
+
     struct Payload: Codable {
         let schemaVersion: Int
         let exportedAt: Date
+        /// The IANA zone the `days` grid was bucketed in, so the buckets are
+        /// reproducible instead of silently depending on the exporting device.
+        let timeZone: String
+        let apps: [App]
+        let days: [Day]
         let reaches: [Row]
     }
 
@@ -159,7 +239,9 @@ enum ReflectionsExport {
     }
 
     @MainActor
-    static func write(ctx: ModelContext) -> Written? {
+    static func write(ctx: ModelContext,
+                      now: Date = Date(),
+                      calendar: Calendar = .current) -> Written? {
         // Unfiltered on purpose (0093): every stored reach, worded or not.
         // The journal and the digest filter — their job is to show the user
         // something — and this one's is to hand over what the store holds.
@@ -190,6 +272,13 @@ enum ReflectionsExport {
                 id: r.id.uuidString)
         }
 
+        // The two derived blocks (0093). Built from the same `rows` the raw log
+        // ships, in the same pass, which is the whole discipline behind
+        // shipping a summary beside the facts: one source, one traversal, and
+        // an invariant test that the totals agree.
+        let apps = appBlocks(ctx: ctx)
+        let days = dayGrid(rows: rows, apps: apps, calendar: calendar, now: now)
+
         // schemaVersion 7 (0093): the file is the whole reach log now, so the
         // payload's rows are `reaches`, not `reflections`, and wordless rows
         // are in it. New columns: `intercepted`, `counted`, `appKey`. Changed:
@@ -197,7 +286,16 @@ enum ReflectionsExport {
         // (6, 0087: rows gained `event`. 5, 0054: `opens` is gone — not a
         // metric we track — and so is `isSensitive`; sensitivity went flat, so
         // rows carry full text and the share action sits behind the app lock.)
-        let payload = Payload(schemaVersion: 7, exportedAt: Date(), reaches: rows)
+        // schemaVersion 8 (0093): `apps` and `days` join the raw log, so a
+        // reader cannot mistake an unobserved day for a quiet one. Purely
+        // additive — `reaches` is byte-for-byte what 7 wrote, so anything
+        // already reading it keeps working.
+        let payload = Payload(schemaVersion: 8,
+                              exportedAt: now,
+                              timeZone: calendar.timeZone.identifier,
+                              apps: apps,
+                              days: days,
+                              reaches: rows)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -213,6 +311,83 @@ enum ReflectionsExport {
                        earliest: rows.last?.timestamp,
                        latest: rows.first?.timestamp,
                        bytes: data.count)
+    }
+
+    /// Every app that was ever watched, with its windows. Untracked rows
+    /// included: removal closes the window and keeps the history (0076), so
+    /// dropping them would hide observed days.
+    @MainActor
+    private static func appBlocks(ctx: ModelContext) -> [App] {
+        let targets = (try? ctx.fetch(FetchDescriptor<Target>(
+            sortBy: [SortDescriptor(\.displayName)]))) ?? []
+        return targets.compactMap { t in
+            let periods = t.periods
+                .sorted { $0.start < $1.start }
+                .map { App.Period(from: $0.start, to: $0.end) }
+            // No window, no coverage to claim, and nothing for the grid to
+            // iterate. A target that was never opened for tracking (or whose
+            // backfill found nothing) is simply not an observation.
+            guard !periods.isEmpty else { return nil }
+            return App(app: t.displayName, appKey: t.catalogKey.flatMap { $0.isEmpty ? nil : $0 }
+                            ?? (t.urlScheme.isEmpty ? t.bundleIdentifier : t.urlScheme),
+                       periods: periods)
+        }
+    }
+
+    /// The daily grid: one row per app per observed day, zeros included.
+    ///
+    /// Counted rows only, which is what makes the grid safe to read alone — see
+    /// `Day`. Days are bucketed in `calendar`'s zone, which the payload names.
+    private static func dayGrid(rows: [Row], apps: [App],
+                               calendar: Calendar, now: Date) -> [Day] {
+        guard !apps.isEmpty else { return [] }
+
+        // Index the counted rows by (app identity, day) in one pass.
+        var reachesByKey: [String: Int] = [:]
+        var reflectionsByKey: [String: Int] = [:]
+        for row in rows where row.counted {
+            let key = bucketKey(identity: row.appKey ?? row.app,
+                                day: calendar.startOfDay(for: row.timestamp))
+            reachesByKey[key, default: 0] += 1
+            if row.text != nil { reflectionsByKey[key, default: 0] += 1 }
+        }
+
+        var out: [Day] = []
+        for app in apps {
+            let identity = app.appKey ?? app.app
+            for period in app.periods {
+                // An open window runs to now; a window that somehow ends in the
+                // future is clamped, so the grid never claims tomorrow.
+                let close = min(period.to ?? now, now)
+                guard close >= period.from else { continue }
+                var day = calendar.startOfDay(for: period.from)
+                let lastDay = calendar.startOfDay(for: close)
+                while day <= lastDay {
+                    let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+                    let key = bucketKey(identity: identity, day: day)
+                    out.append(Day(date: dayStamp(day, calendar: calendar),
+                                   app: app.app,
+                                   appKey: app.appKey,
+                                   reaches: reachesByKey[key] ?? 0,
+                                   reflections: reflectionsByKey[key] ?? 0,
+                                   // Partial when the window did not cover the
+                                   // whole local day at either edge.
+                                   partial: period.from > day || close < next))
+                    day = next
+                }
+            }
+        }
+        // Oldest first: the grid is read as a series, unlike the raw log.
+        return out.sorted { ($0.date, $0.app) < ($1.date, $1.app) }
+    }
+
+    private static func bucketKey(identity: String, day: Date) -> String {
+        "\(identity)\u{1F}\(day.timeIntervalSince1970)"
+    }
+
+    private static func dayStamp(_ day: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     /// The stable grouping key for a reach's app, preferring the identity that

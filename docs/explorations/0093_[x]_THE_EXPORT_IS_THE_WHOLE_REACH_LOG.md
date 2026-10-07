@@ -142,6 +142,76 @@ Not done now, because a year works and the curve is linear rather than
 cliff-edged. The row latches on `isWriting` meanwhile, which is double-tap
 protection (and one fewer stray Face ID prompt), not a cure for the freeze.
 
+## Phase 2: Coverage, So The Log Can Be Analysed (schema 8)
+
+Ananta, reading the schema 7 file: "if they did analysis on the data without
+tracking period, it would be kinda misleading."
+
+Correct, and it was the gap left by phase 1. `TrackingPeriod` (0077) records
+when each app was actually being watched, and the export did not carry it. Its
+own doc comment names the ambiguity: a zero means either "you did not reach for
+it" — the best finding this product has — or "nobody was looking". Without the
+windows, any per-day rate computed from the file is wrong in a direction the
+reader cannot see. Add X in September, average its reaches across the whole
+year, and a real habit reads as a minor one.
+
+The brief was "ingestible by anyone without having to document this", so the
+design rule became: **materialise the denominator rather than describe it.**
+
+Schema 8 adds two blocks beside the raw log, joined on `appKey` (or `app`, for
+a grandfathered target with no frozen key):
+
+- **`apps`** — one entry per app with its `periods` (`from`, and `to` null while
+  open). The only genuinely new facts in the file.
+- **`days`** — one row per app per observed day, **zeros included**, flat and
+  tidy so `pd.DataFrame(days)` is the whole ingest step.
+
+Plus `timeZone`, the IANA id the grid was bucketed in, so the buckets are
+reproducible instead of a property of the exporting device.
+
+Two footguns disappear, neither needing a word of documentation:
+
+1. **The denominator.** An observed-but-silent day is PRESENT as a zero; an
+   unobserved day is ABSENT. "Missing" now means exactly one thing. A removal
+   gap is a hole, not a run of zeros, because those days really were not
+   watched.
+2. **The counting rule.** `days.reaches` counts only `counted` rows, so nobody
+   has to learn that journaling and after-closing notes are not reaches.
+   `reflections` is scoped the same way, which stops it exceeding `reaches` on
+   a day of pure journaling.
+
+Deliberate choices worth recording:
+
+- **Flat rows, not days with apps nested inside.** Tidy data is what every tool
+  reads without reshaping.
+- **`partial: true`** on the at-most-two days per window that were not fully
+  observed, so an edge day reading low explains itself.
+- **Purely additive.** `reaches` is byte-for-byte what schema 7 wrote, so
+  anything already reading it keeps working — unlike 6 → 7, which renamed the
+  array and broke the lab silently. The lab's zod object is non-strict, so
+  schema 8 imports with no change; a test pins that, since "no change needed"
+  is the claim that rots quietest.
+- **Untracked apps are included.** Removal keeps the row and its history
+  (0076), so omitting them would hide days that really were observed.
+- **Targets with no window contribute nothing.** No window, no coverage to
+  claim.
+- **The grid covers apps only.** They are the only targets with observation
+  windows; a legacy web reach is in `reaches` and not in `days`, because
+  nothing ever recorded when a site was watched and inventing a window is worse
+  than omitting one. The invariant test is scoped to match.
+
+**The risk of shipping derived data is drift**, and the answer is an assertion
+rather than a promise: the sum of `days[].reaches` must equal the count of
+`counted` rows in `reaches`, and the same for reflections. If those ever
+disagree the file lies to whoever reads only the grid, so that is the test that
+matters most (`testTheGridTotalsEqualTheRawLog`).
+
+**Not done, and deliberately out of scope:** CSV. JSON is a fine interchange
+format but not the most ingestible one for 36,000 tabular rows; a zip of
+`reaches.csv` / `days.csv` / `apps.csv` would open directly in Excel, pandas or
+R. That is a convenience change, not a correctness one, and the JSON being
+right matters more than the JSON being ideal. Revisit if people actually ask.
+
 ## The Lab Importer
 
 Renaming the payload's array broke the Review Lab's importer, which parsed
@@ -178,13 +248,17 @@ could supply them. Schema 7 is the first that can.
       latch with a two-frame sleep so the spinner is seen
 - [x] Lab: accept both array keys, filter `counted === false`, three schema
       tests
-- [x] Docs: `privacy.md` describes the reach log; CLAUDE.md records schema 7
+- [x] Docs: `privacy.md` describes the reach log; CLAUDE.md records the schema
       and the sum-`counted` rule; `lab/README.md` names the current schema
+- [x] Schema 8: `apps` (with periods), `days` (the zero-filled grid), and
+      `timeZone`, all additive; `write` takes its now and calendar
+- [x] The invariant test that the grid's totals equal the raw log's counted
+      rows, plus zero-vs-absent, removal gaps, partial edges, and the zone
 
 ## Validation Checklist
 
-- [x] Full iOS suite (625 tests), Mac build, lab conformance + 65 tests +
-      typecheck + build + 9 Playwright tests, site build — all green locally
+- [x] Full iOS suite, Mac build, lab conformance + 66 tests + typecheck +
+      build + 9 Playwright tests, site build — all green locally
 - [x] Two review passes; three findings fixed (lab importer, row-vs-reach
       count in the drawer, UTC-vs-local span tests)
 - [ ] **Device (Ananta)**: a skipped reach exports with `"text": null`,

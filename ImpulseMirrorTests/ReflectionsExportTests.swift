@@ -312,6 +312,171 @@ final class ReflectionsExportTests: XCTestCase {
     /// Dates are built in UTC and every assertion renders in UTC (0093 review),
     /// so the suite says the same thing in Berlin, Auckland and on a hosted
     /// runner. Before this, noon UTC rendered as the next day past UTC+12.
+    // MARK: - The derived blocks (schema 8)
+
+    /// **The invariant that matters** (0093). `days` is redundant by design, so
+    /// the one way it can hurt is by disagreeing with the log it summarises. If
+    /// this ever fails, the file lies to whoever reads only the grid.
+    @MainActor
+    func testTheGridTotalsEqualTheRawLog() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        let start = date(2026, 3, 1)
+        track(target, in: ctx, from: start)
+
+        // A spread of reaches, some worded, over several days, plus the two
+        // kinds of row the grid must NOT count.
+        for day in 0..<10 {
+            for n in 0..<(day % 4) {
+                ctx.insert(Reach(target: target,
+                                 at: start.addingTimeInterval(Double(day) * 86_400 + Double(n) * 3_600 + 3_600),
+                                 surface: Surface.appIntent.rawValue, intercepted: true,
+                                 reflection: n == 0 ? "wanted a break" : nil,
+                                 inputMethod: n == 0 ? InputMethod.typed.rawValue : nil))
+            }
+        }
+        ctx.insert(Reach(target: target, at: start.addingTimeInterval(3 * 86_400),
+                         surface: Surface.manual.rawValue, intercepted: true,
+                         reflection: "journalling"))
+        ctx.insert(Reach(target: target, at: start.addingTimeInterval(4 * 86_400),
+                         surface: Surface.closeIntent.rawValue, intercepted: true,
+                         reflection: "stayed too long"))
+        try ctx.save()
+
+        let payload = try export(ctx, now: date(2026, 3, 11))
+        let rows = try XCTUnwrap(payload["reaches"] as? [[String: Any]])
+        let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+
+        let countedRows = rows.filter { ($0["counted"] as? Bool) == true }
+        let gridReaches = days.reduce(0) { $0 + (($1["reaches"] as? Int) ?? 0) }
+        XCTAssertEqual(gridReaches, countedRows.count,
+                       "the grid's reaches must be exactly the log's counted rows")
+
+        let countedWithWords = countedRows.filter { !($0["text"] is NSNull) }
+        let gridReflections = days.reduce(0) { $0 + (($1["reflections"] as? Int) ?? 0) }
+        XCTAssertEqual(gridReflections, countedWithWords.count,
+                       "and its reflections exactly the counted rows that carry words")
+
+        // The uncounted pair is in the file but in neither grid total.
+        XCTAssertEqual(rows.count, countedRows.count + 2)
+
+        // A reflections count can never exceed the reaches it sits beside.
+        for day in days {
+            let r = (day["reaches"] as? Int) ?? 0
+            let w = (day["reflections"] as? Int) ?? 0
+            XCTAssertLessThanOrEqual(w, r, "\(day)")
+        }
+    }
+
+    /// The denominator, which is the whole reason the block exists: an observed
+    /// day with nothing on it is PRESENT as a zero, and a day before tracking
+    /// began is ABSENT. So a gap means exactly one thing.
+    @MainActor
+    func testObservedSilenceIsAZeroAndTheUnobservedIsAbsent() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        track(target, in: ctx, from: date(2026, 3, 10))
+        ctx.insert(Reach(target: target, at: date(2026, 3, 12).addingTimeInterval(3_600),
+                         surface: Surface.appIntent.rawValue, intercepted: true))
+        try ctx.save()
+
+        let days = try XCTUnwrap(
+            try export(ctx, now: date(2026, 3, 13))["days"] as? [[String: Any]])
+        let byDate = Dictionary(uniqueKeysWithValues: days.compactMap { d -> (String, Int)? in
+            guard let date = d["date"] as? String, let n = d["reaches"] as? Int
+            else { return nil }
+            return (date, n)
+        })
+
+        XCTAssertNil(byDate["2026-03-09"], "nobody was watching the day before tracking")
+        XCTAssertEqual(byDate["2026-03-10"], 0, "observed and silent is a zero, not a gap")
+        XCTAssertEqual(byDate["2026-03-11"], 0)
+        XCTAssertEqual(byDate["2026-03-12"], 1)
+        XCTAssertEqual(byDate["2026-03-13"], 0, "today is observed, even this early in it")
+        XCTAssertNil(byDate["2026-03-14"], "and the grid never claims tomorrow")
+    }
+
+    /// A removal gap is a hole in the grid, not a stretch of zeros: those days
+    /// genuinely were not observed.
+    @MainActor
+    func testARemovalGapIsAbsentRatherThanZero() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        track(target, in: ctx, from: date(2026, 3, 1), to: date(2026, 3, 4))
+        track(target, in: ctx, from: date(2026, 3, 8))
+        try ctx.save()
+
+        let payload = try export(ctx, now: date(2026, 3, 9))
+        let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+        let dates = Set(days.compactMap { $0["date"] as? String })
+
+        XCTAssertTrue(dates.contains("2026-03-03"))
+        XCTAssertFalse(dates.contains("2026-03-05"), "removed: nobody was watching")
+        XCTAssertFalse(dates.contains("2026-03-06"))
+        XCTAssertTrue(dates.contains("2026-03-08"))
+
+        // And the windows themselves are stated, so a reader who wants exact
+        // coverage does not have to infer it from the grid.
+        let apps = try XCTUnwrap(payload["apps"] as? [[String: Any]])
+        let periods = try XCTUnwrap(apps.first?["periods"] as? [[String: Any]])
+        XCTAssertEqual(periods.count, 2)
+        XCTAssertFalse(periods[0]["to"] is NSNull, "the closed window has an end")
+        XCTAssertTrue(periods[1]["to"] is NSNull, "the open one reads null")
+    }
+
+    /// An edge day reading low should say why rather than looking like a dip.
+    @MainActor
+    func testTheEdgeDaysOfAWindowAreFlaggedPartial() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        // `date` already returns noon, so day one is half observed. (Adding
+        // 43_200 here landed on midnight the 2nd and the window simply began a
+        // day later, which is what the first run of this test actually proved.)
+        track(target, in: ctx, from: date(2026, 3, 1))
+        try ctx.save()
+
+        let days = try XCTUnwrap(
+            try export(ctx, now: date(2026, 3, 4))["days"] as? [[String: Any]])
+        let partial = Dictionary(uniqueKeysWithValues: days.compactMap { d -> (String, Bool)? in
+            guard let date = d["date"] as? String, let p = d["partial"] as? Bool
+            else { return nil }
+            return (date, p)
+        })
+        XCTAssertEqual(partial["2026-03-01"], true, "started at noon")
+        XCTAssertEqual(partial["2026-03-02"], false, "a whole day")
+        XCTAssertEqual(partial["2026-03-04"], true, "today is still running")
+    }
+
+    /// The payload names the zone it bucketed in, so the buckets are
+    /// reproducible rather than a property of the exporting device.
+    @MainActor
+    func testThePayloadNamesItsTimeZone() throws {
+        let ctx = makeContext()
+        let target = try seedTarget(ctx)
+        track(target, in: ctx, from: date(2026, 3, 1))
+        try ctx.save()
+        let payload = try export(ctx, now: date(2026, 3, 2))
+        XCTAssertEqual(payload["timeZone"] as? String, "GMT")
+    }
+
+    /// A target nobody ever tracked has no window, so it claims no coverage and
+    /// contributes no rows.
+    @MainActor
+    func testATargetWithNoWindowClaimsNoDays() throws {
+        let ctx = makeContext()
+        _ = try seedTarget(ctx)   // seeded without a period on purpose
+        try ctx.save()
+        let payload = try export(ctx, now: date(2026, 3, 2))
+        XCTAssertEqual((payload["apps"] as? [[String: Any]])?.count, 0)
+        XCTAssertEqual((payload["days"] as? [[String: Any]])?.count, 0)
+    }
+
+    private func track(_ target: Target, in ctx: ModelContext,
+                       from: Date, to: Date? = nil) {
+        let period = TrackingPeriod(start: from, end: to, target: target)
+        ctx.insert(period)
+    }
+
     // MARK: - The drawer's copy
 
     /// The manifest, pinned (0093). It is user-facing copy, so it gets a golden
@@ -401,12 +566,29 @@ final class ReflectionsExportTests: XCTestCase {
 
     @MainActor
     private func export(_ ctx: ModelContext) throws -> [[String: Any]] {
-        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx)).url
+        try XCTUnwrap(try payload(ctx)["reaches"] as? [[String: Any]])
+    }
+
+    /// The whole payload, bucketed in UTC so the `days` grid asserts the same
+    /// dates wherever the suite runs (the 0093 review lesson, applied here from
+    /// the start).
+    @MainActor
+    private func export(_ ctx: ModelContext, now: Date) throws -> [String: Any] {
+        try payload(ctx, now: now)
+    }
+
+    @MainActor
+    private func payload(_ ctx: ModelContext,
+                         now: Date = Date()) throws -> [String: Any] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        let url = try XCTUnwrap(
+            ReflectionsExport.write(ctx: ctx, now: now, calendar: cal)).url
         defer { ReflectionsExport.cleanup() }
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [String: Any])
-        XCTAssertEqual(json["schemaVersion"] as? Int, 7)
-        return try XCTUnwrap(json["reaches"] as? [[String: Any]])
+        XCTAssertEqual(json["schemaVersion"] as? Int, 8)
+        return json
     }
 
     private func makeContext() -> ModelContext {

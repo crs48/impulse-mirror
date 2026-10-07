@@ -98,6 +98,37 @@ test("a schema 6 export still parses, rows under `reflections`", () => {
   expect(rows[0]?.counted).toBeUndefined();
 });
 
+// Schema 8 added `apps` and `days` beside `reaches` (0093). It is additive, so
+// the importer needs no change — this pins that, because "no change needed" is
+// exactly the claim that rots silently.
+test("a schema 8 export still imports, extra blocks and all", () => {
+  const parsed = ReflectionsExportSchema.safeParse({
+    schemaVersion: 8,
+    exportedAt: "2026-10-07T20:00:00Z",
+    timeZone: "Europe/Berlin",
+    apps: [{ app: "Instagram", appKey: "instagram",
+             periods: [{ from: "2026-03-01T09:00:00Z", to: null }] }],
+    days: [{ date: "2026-03-01", app: "Instagram", appKey: "instagram",
+             reaches: 2, reflections: 1, partial: true }],
+    reaches: [{
+      timestamp: "2026-03-01T19:30:00Z",
+      app: "Instagram",
+      appKey: "instagram",
+      text: "wanted a break",
+      inputMethod: "typed",
+      wordCount: 3,
+      trigger: "reached for app",
+      event: "open",
+      intercepted: true,
+      counted: true,
+      id: "E6E1E0C6-0000-0000-0000-000000000003",
+    }],
+  });
+  expect(parsed.success).toBe(true);
+  if (!parsed.success) return;
+  expect(exportRows(parsed.data)).toHaveLength(1);
+});
+
 test("neither rows key is a parse failure, not an empty import", () => {
   const parsed = ReflectionsExportSchema.safeParse({ schemaVersion: 7 });
   expect(parsed.success).toBe(false);

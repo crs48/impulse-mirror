@@ -45,9 +45,10 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 7 — 4 dropped opens, 5 dropped the sensitivity flag, 6
-added the `event` axis: "open" | "close" | "journal", 0087, and 7 made the
-file the whole reach log, 0093), and the corpus `opens` column. Time-on-site
+is `schemaVersion` 8 — 4 dropped opens, 5 dropped the sensitivity flag, 6
+added the `event` axis: "open" | "close" | "journal", 0087, 7 made the file
+the whole reach log and 8 added the coverage to analyse it, both 0093), and
+the corpus `opens` column. Time-on-site
 went the same way (0054): there is no `WebVisit` model and the Safari
 extension logs no duration slices — web targets exist to intercept, not to
 measure stays.
@@ -188,10 +189,16 @@ takes an optional `Target` — a mirror shows only its own entries and is the
 only door. (0066 also made the JSON export developer-only with "users get no
 bulk export"; **superseded by 0086** — the export is a plain user feature in
 Settings' Privacy section now, and privacy.md offers it. Since 0093 it is
-labelled "Export your data" and the file is the whole reach log: schema 7,
+labelled "Export your data" and the file is the whole reach log: schema 8,
 rows keyed `reaches`, wordless rows included, `intercepted` and `counted`
 columns, `inputMethod` never null. Sum `counted`, not rows, to match the
-mirror's number. The only rows withheld are `demoSeed` and `preview`.)
+mirror's number. The only rows withheld are `demoSeed` and `preview`.
+Schema 8 added two DERIVED blocks beside the log — `apps` (0077's
+observation windows) and `days` (one row per app per observed day, zeros
+included, counted rows only) — so a reader cannot mistake an unobserved day
+for a quiet one. They are redundant by construction, and
+`testTheGridTotalsEqualTheRawLog` is what keeps them honest: change how
+rows are counted and that assertion is the one that must move with it.)
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
 `ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
