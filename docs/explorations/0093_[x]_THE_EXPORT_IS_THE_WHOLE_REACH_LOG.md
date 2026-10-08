@@ -278,9 +278,10 @@ could supply them. Schema 7 is the first that can.
       build + 9 Playwright tests, site build — all green locally
 - [x] Two review passes; three findings fixed (lab importer, row-vs-reach
       count in the drawer, UTC-vs-local span tests)
-- [ ] **Device (Ananta)**: a skipped reach exports with `"text": null`,
-      `"inputMethod": "none"`, `"counted": true`; the drawer's reach count
-      matches the mirror; the row latches without a double Face ID prompt
+- [x] **Device (Ananta, 2026-10-08)**: a skipped reach exports with
+      `"text": null`, `"inputMethod": "none"`, `"counted": true`; the drawer's
+      reach count matches the mirror; the row latches without a double Face ID
+      prompt
 - [ ] Merge to `main`
 
 ## References
