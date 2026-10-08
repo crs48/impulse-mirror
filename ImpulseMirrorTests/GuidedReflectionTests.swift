@@ -80,10 +80,12 @@ final class GuidedReflectionTests: XCTestCase {
                        + "I'm leaving anxious.")
     }
 
-    /// Nil, not "". `JournalsListView`, `MirrorView.recentWords`, and
-    /// `ReflectionsExport` all filter reflections on `!= ""`, so a reach
-    /// holding an empty string would be an entry in none of them while still
-    /// looking like one in the store.
+    /// Nil, not "". `JournalsListView` and `MirrorView.recentWords` filter
+    /// reflections on `!= ""`, so a reach holding an empty string would be an
+    /// entry in neither of them while still looking like one in the store.
+    /// (`ReflectionsExport` stopped filtering in 0093 — it exports wordless
+    /// reaches on purpose — but it trims before asking, so an empty string
+    /// still exports as a null `text`, not as words.)
     func testAnUnansweredFlowIsNilRatherThanEmpty() {
         XCTAssertNil(GuidedAnswers().sentence(appName: app))
     }

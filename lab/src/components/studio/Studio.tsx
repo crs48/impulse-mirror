@@ -19,7 +19,8 @@ import {
 } from "@/core/digest.ts";
 import { archetypeFor, dominantHour, manifestFor } from "@/core/composer.ts";
 import { ANSWER_STYLES, DEFAULT_SPEC, generateDataset, HOUR_SHAPES } from "@/core/generate.ts";
-import { ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
+import type { ReflectionsExport } from "@/core/schemas.ts";
+import { exportRows, ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
 import {
   Button, Checkbox, Dialog, Input, Muted, NumberInput, Select, TabPanel, Tabs, Textarea,
 } from "@/components/ui/primitives.tsx";
@@ -417,7 +418,7 @@ function ImportTab({
     if (asExport.success) {
       const { rows, priorCounts } = rowsFromExport(asExport.data, week);
       if (rows.length === 0) {
-        return setStatus(`no reflections in the week ending ${week}`);
+        return setStatus(`no reaches in the week ending ${week}`);
       }
       return onImport({
         rows: sortRows(rows),
@@ -441,18 +442,18 @@ function ImportTab({
       }, `${rows.length} reaches imported from a fixture`);
     }
 
-    setStatus("unrecognised: expected an export (reflections) or a fixture (apps + reachLog)");
+    setStatus("unrecognised: expected an export (reaches) or a fixture (apps + reachLog)");
   };
 
   return (
     <>
       <Muted className="mb-2">
-        Paste the app's export (<code>schemaVersion 5</code>) or a fixture JSON.
+        Paste the app's export (<code>schemaVersion 7</code>) or a fixture JSON.
         An export is sliced to one week; the preceding week becomes the prior
         counts, so the comparisons are real.
       </Muted>
       <Textarea rows={10} aria-label="Import JSON" value={text}
-        placeholder='{"schemaVersion": 5, "reflections": [...] }'
+        placeholder='{"schemaVersion": 7, "reaches": [...] }'
         onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-xs text-ink-dim">
@@ -472,7 +473,7 @@ function ImportTab({
  * a real week: they are counted, not assumed.
  */
 function rowsFromExport(
-  payload: { reflections: { timestamp: string; app: string; text?: string | null }[] },
+  payload: ReflectionsExport,
   weekEnding: string,
 ): { rows: ReachRow[]; priorCounts: Record<string, number> } {
   const end = new Date(`${weekEnding}T23:59:59`);
@@ -482,7 +483,12 @@ function rowsFromExport(
 
   const rows: ReachRow[] = [];
   const priorCounts: Record<string, number> = {};
-  for (const entry of payload.reflections) {
+  for (const entry of exportRows(payload)) {
+    // Not every exported row is a reach: schema 7 carries journaling and
+    // after-closing session notes too, and both are second rows about an open
+    // the log already counted. `counted` is the app's own boundary. Absent
+    // means a schema 6 or older file, where only worded reaches were exported.
+    if (entry.counted === false) continue;
     const at = new Date(entry.timestamp);
     if (Number.isNaN(at.getTime())) continue;
     if (at > end || at < priorStart) continue;
@@ -490,6 +496,9 @@ function rowsFromExport(
       priorCounts[entry.app] = (priorCounts[entry.app] ?? 0) + 1;
       continue;
     }
+    // A wordless row is KEPT, as `words: ""` — which is what that field has
+    // always meant here ("most of a real week"). Schema 7 is the first export
+    // that can actually supply them; before it the lab had to generate them.
     rows.push({
       day: WEEKDAYS[at.getDay()] ?? "Mon",
       hour: at.getHours(),

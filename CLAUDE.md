@@ -45,11 +45,13 @@ times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
 the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 6 — 4 dropped opens, 5 dropped the sensitivity flag, 6
-added the `event` axis: "open" | "close" | "journal", 0087), and
-the corpus `opens` column. Time-on-site went the same
-way (0054): there is no `WebVisit` model and the Safari extension logs no
-duration slices — web targets exist to intercept, not to measure stays.
+is `schemaVersion` 8 — 4 dropped opens, 5 dropped the sensitivity flag, 6
+added the `event` axis: "open" | "close" | "journal", 0087, 7 made the file
+the whole reach log and 8 added the coverage to analyse it, both 0093), and
+the corpus `opens` column. Time-on-site
+went the same way (0054): there is no `WebVisit` model and the Safari
+extension logs no duration slices — web targets exist to intercept, not to
+measure stays.
 
 One caveat to "the user's own words" (0071): a reflection is **usually** their
 prose, but not always. The intercept's guided drawer composes a sentence out of
@@ -101,10 +103,10 @@ the build (as always), and no code-entry row renders (`ProBeta.isOffered`,
 the visibility half). A shipped build therefore has no visible trace of the
 weekly review at all — not even the door. Internal beta builds set the hash
 in `Signing.local.xcconfig` (the local file wins); re-offering publicly =
-restoring the committed line. "Export your reflections" is NOT part of the
-gate: 0086 moved it to Settings' Privacy section as an always-visible user
-feature (`ExportReflectionsRow`), still behind the flat app lock, and
-privacy.md offers it.
+restoring the committed line. The data export is NOT part of the gate: 0086
+moved it to Settings' Privacy section as an always-visible user feature
+(`ExportReflectionsRow`, labelled "Export your data" since 0093), still
+behind the flat app lock, and privacy.md offers it.
 
 Things that will bite if forgotten:
 
@@ -185,8 +187,22 @@ NOT apply to them. Do not delete them in a tidy-up pass.
 Also 0066: the Journal section is gone from Settings, and `JournalsListView`
 takes an optional `Target` — a mirror shows only its own entries and is the
 only door. (0066 also made the JSON export developer-only with "users get no
-bulk export"; **superseded by 0086** — "Export your reflections" is a plain
-user feature in Settings' Privacy section now, and privacy.md offers it.)
+bulk export"; **superseded by 0086** — the export is a plain user feature in
+Settings' Privacy section now, and privacy.md offers it. Since 0093 it is
+labelled "Export your data" and the file is the whole reach log: schema 8,
+rows keyed `reaches`, wordless rows included, `intercepted` and `counted`
+columns, `inputMethod` never null. Sum `counted`, not rows, to match the
+mirror's number. The only rows withheld are `demoSeed` and `preview`.
+Schema 8 added two DERIVED blocks beside the log — `apps` (0077's
+observation windows) and `days` (one row per app per observed day, zeros
+included, counted rows only) — so a reader cannot mistake an unobserved day
+for a quiet one. They are redundant by construction, and
+`testTheGridTotalsEqualTheRawLog` is what keeps them honest: change how
+rows are counted and that assertion is the one that must move with it. Note
+the invariant is SCOPED — the grid covers targets that have observation
+windows, so a counted reach on a target without one (the parked
+`safariExt`, or a row whose 0077 backfill came up empty) is in the log and
+not in the grid. Nothing invents coverage for it.)
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
 `ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs

@@ -314,7 +314,7 @@ final class CloseReflectTests: XCTestCase {
     }
 
     /// The export's analysis axis (0087): `event` on every row, closes read
-    /// "close", journaling reads "journal", and the payload is schema 6.
+    /// "close", journaling reads "journal", and the payload is schema 8.
     @MainActor
     func testTheExportTellsOpensFromCloses() throws {
         let ctx = makeContext()
@@ -331,13 +331,13 @@ final class CloseReflectTests: XCTestCase {
                          reflection: "just writing"))
         try ctx.save()
 
-        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx))
+        let url = try XCTUnwrap(ReflectionsExport.write(ctx: ctx)).url
         defer { ReflectionsExport.cleanup() }
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [String: Any])
 
-        XCTAssertEqual(json["schemaVersion"] as? Int, 6)
-        let rows = try XCTUnwrap(json["reflections"] as? [[String: Any]])
+        XCTAssertEqual(json["schemaVersion"] as? Int, 8)
+        let rows = try XCTUnwrap(json["reaches"] as? [[String: Any]])
         XCTAssertEqual(rows.count, 3, "every row carries the axis")
         var events: [String: String] = [:]
         for row in rows {
