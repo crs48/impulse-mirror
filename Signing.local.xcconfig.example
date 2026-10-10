@@ -2,7 +2,8 @@
 //
 // Only a NON-shipping collaborator needs this. Ananta (the ship identity since
 // 2026-10-08) does NOT: the committed Signing.xcconfig defaults are already
-// hers, and her local file holds telemetry keys at most.
+// hers. Her local file needs only telemetry keys (plus, on branches cut
+// before the move, a temporary pin of her three signing values).
 //
 // Setup (Chris):
 //   1. cp Signing.local.xcconfig.example Signing.local.xcconfig

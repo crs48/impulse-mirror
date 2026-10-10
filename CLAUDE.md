@@ -7,7 +7,8 @@ The app is **Impulse Mirror** (`com.impulsemirror.mirror`, App Group
 `impulsemirror.com`). It was **Attention Mirror** (`app.attentionmirror.app`)
 until August 2026, and its bundle id was `com.impulsemirror.app` from the
 rename until 2026-09-16, when the `.app` tail was dropped — the extensions
-now hang off the bare id (`com.impulsemirror.Share`, `.WebExtension`).
+hang off the base id (`$(BUNDLE_ID_BASE).Share`, `.WebExtension`, so
+`com.impulsemirror.mirror.Share` for the ship identity).
 On 2026-10-08 the ship identity moved from Chris's team to Ananta's
 (`3FKX973QVA`), and with it to `com.impulsemirror.mirror` /
 `group.com.impulsemirror.mirror`: Chris's `com.impulsemirror` had been used by
@@ -325,8 +326,10 @@ asserts the structural ones on every run:
   the deployed CloudKit schema; a field that ever reaches production
   unencrypted can never be flipped afterwards.
 - **The container ID, when it is finally created, is
-  `iCloud.com.impulsemirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
-  renamed with the app in 0074) so `scripts/gen.sh` and
+  `iCloud.com.impulsemirror.mirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
+  renamed with the app in 0074, and moved to the ship bundle id with the
+  team move on 2026-10-08; container ids are global and permanent, so it is
+  created on Ananta's team `3FKX973QVA`) so `scripts/gen.sh` and
   the entitlement templates have one source of truth. Do not create it, and
   do not add the entitlement, before the sync milestone: an unused
   entitlement is App Review bait (see the HealthKit note in
