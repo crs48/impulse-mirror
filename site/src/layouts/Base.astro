@@ -3,7 +3,7 @@ import "@fontsource-variable/inter";
 import "../styles/global.css";
 import Mark from "../components/Mark.astro";
 import AppleLogo from "../components/AppleLogo.astro";
-import { appStoreUrl } from "../consts";
+import { appStoreId, appStoreUrl } from "../consts";
 
 interface Props {
   title?: string;
@@ -47,6 +47,8 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#fbfaf7" />
+    {/* Safari on iPhone shows its own "Open / Get" banner for the app. */}
+    <meta name="apple-itunes-app" content={`app-id=${appStoreId}`} />
     {/* The app icon itself (Assets.xcassets/AppIcon.appiconset), cropped tighter
         than the iOS icon so the sphere still reads at 16px in a tab. The
         apple-touch-icon keeps the icon's own margin, because iOS masks it to a

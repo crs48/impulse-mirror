@@ -2,7 +2,7 @@
 import AppleLogo from "./AppleLogo.astro";
 import PhoneFrame from "./PhoneFrame.astro";
 import ReflectScreen from "./screens/ReflectScreen.astro";
-import { appStoreUrl, showComingSoon } from "../consts";
+import { appStoreUrl } from "../consts";
 ---
 
 <section id="top" class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-center gap-10 overflow-hidden px-5 pb-10 pt-12 sm:gap-14 sm:px-8 sm:pb-0 sm:pt-20">
@@ -16,19 +16,9 @@ import { appStoreUrl, showComingSoon } from "../consts";
       Impulse Mirror helps you stay in charge.
     </p>
     <div class="mt-[34px] flex flex-wrap items-center gap-3">
-      {/* Pre-launch the pill states the truth instead of linking nowhere: a
-          dark "Download" button pointing at "#" promises something the small
-          print then retracts. Flipping showComingSoon in consts.ts turns it
-          back into the real link. */}
-      {showComingSoon ? (
-        <div class="pill-dark h-[52px] px-[26px] text-[16px]" style="cursor:default">
-          <AppleLogo width={16} />Coming soon
-        </div>
-      ) : (
-        <a href={appStoreUrl} class="pill-dark h-[52px] px-[26px] text-[16px]">
-          <AppleLogo width={16} />Download on the App Store
-        </a>
-      )}
+      <a href={appStoreUrl} class="pill-dark h-[52px] px-[26px] text-[16px]">
+        <AppleLogo width={16} />Download on the App Store
+      </a>
       <a href="#features" class="pill-soft h-[52px] px-[26px] text-[16px]">
         Take a look <span class="text-[15px]">↓</span>
       </a>
