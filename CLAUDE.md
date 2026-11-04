@@ -2,19 +2,27 @@
 
 ## The name (0074) — read before grepping for the old one
 
-The app is **Impulse Mirror** (`com.impulsemirror`, App Group
-`group.com.impulsemirror`, scheme `impulsemirror://`, site
+The app is **Impulse Mirror** (`com.impulsemirror.mirror`, App Group
+`group.com.impulsemirror.mirror`, scheme `impulsemirror://`, site
 `impulsemirror.com`). It was **Attention Mirror** (`app.attentionmirror.app`)
 until August 2026, and its bundle id was `com.impulsemirror.app` from the
 rename until 2026-09-16, when the `.app` tail was dropped — the extensions
-now hang off the bare id (`com.impulsemirror.Share`, `.WebExtension`).
+hang off the base id (`$(BUNDLE_ID_BASE).Share`, `.WebExtension`, so
+`com.impulsemirror.mirror.Share` for the ship identity).
+On 2026-10-08 the ship identity moved from Chris's team to Ananta's
+(`3FKX973QVA`), and with it to `com.impulsemirror.mirror` /
+`group.com.impulsemirror.mirror`: Chris's `com.impulsemirror` had been used by
+an App Store Connect record, so it can never be registered on another team.
+Chris now builds from `Signing.local.xcconfig` on his old ids, so
+`com.impulsemirror`, `group.com.impulsemirror`, and team `K35FK5NBZB` are
+his per-developer values, not the ship identity.
 Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
 prompts `review-prompt-v1…v10.txt`, and commit history say the old name
 because that was its name when they were written — do not "fix" them. The
 only live places the old string may legitimately appear: Ananta's
-per-developer ids in `Signing.local.xcconfig.example` (`com.attentionmirror.app`,
-`group.com.attentionmirror.app` — registered under her team, not ours to
-rename) and the Railway-generated desk/corpus hostnames
+old per-developer ids (`com.attentionmirror.app`,
+`group.com.attentionmirror.app` — registered under her team, unused since
+she became the ship identity) and the Railway-generated desk/corpus hostnames
 (`attention-mirror-*.up.railway.app`), which are service names that survive
 a service rename and move only when custom domains are attached (0074).
 
@@ -318,8 +326,10 @@ asserts the structural ones on every run:
   the deployed CloudKit schema; a field that ever reaches production
   unencrypted can never be flipped afterwards.
 - **The container ID, when it is finally created, is
-  `iCloud.com.impulsemirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
-  renamed with the app in 0074) so `scripts/gen.sh` and
+  `iCloud.com.impulsemirror.mirror`** — decided in 0065 (as `iCloud.app.attentionmirror`,
+  renamed with the app in 0074, and moved to the ship bundle id with the
+  team move on 2026-10-08; container ids are global and permanent, so it is
+  created on Ananta's team `3FKX973QVA`) so `scripts/gen.sh` and
   the entitlement templates have one source of truth. Do not create it, and
   do not add the entitlement, before the sync milestone: an unused
   entitlement is App Review bait (see the HealthKit note in

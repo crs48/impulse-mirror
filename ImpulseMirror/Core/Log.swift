@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// The app's logging substrate (0051). One subsystem, one category per seam, so
-/// `log stream --subsystem com.impulsemirror` and Console filter cleanly.
+/// `log stream --subsystem com.impulsemirror.mirror` and Console filter cleanly.
 ///
 /// Privacy: `os.Logger` interpolations default to **private**, which is the
 /// behaviour we want — forgetting an annotation redacts rather than leaks. Mark
@@ -16,7 +16,7 @@ import os
 ///                                                                    ↑ private
 enum Log {
     private static let subsystem =
-        Bundle.main.bundleIdentifier ?? "com.impulsemirror"
+        Bundle.main.bundleIdentifier ?? "com.impulsemirror.mirror"
 
     static let interception = Logger(subsystem: subsystem, category: "interception")
     static let review       = Logger(subsystem: subsystem, category: "review")

@@ -17,7 +17,7 @@ enum AppGroup {
     static let id: String =
         (Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String)
             .flatMap { $0.isEmpty ? nil : $0 }
-        ?? "group.com.impulsemirror"
+        ?? "group.com.impulsemirror.mirror"
 
     /// Falls back to `.standard` so unit tests (and a misconfigured dev build)
     /// degrade to same-process behavior instead of crashing.

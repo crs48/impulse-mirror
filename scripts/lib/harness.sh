@@ -150,7 +150,7 @@ harness_start_desk() {
 		OPENROUTER_MANAGEMENT_KEY="sk-fake-management" \
 		OPENROUTER_BASE_URL="http://localhost:$FAKE_PORT/api/v1" \
 		APPLE_ENVIRONMENT=Sandbox \
-		BUNDLE_ID=com.impulsemirror \
+		BUNDLE_ID=com.impulsemirror.mirror \
 		PRODUCT_ID=com.impulsemirror.app.pro.monthly \
 		REVIEW_MODEL=fake/model \
 		INTERNAL_TOKEN=verify-internal \

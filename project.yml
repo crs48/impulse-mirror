@@ -1,6 +1,5 @@
 name: ImpulseMirror
 options:
-  bundleIdPrefix: com.impulsemirror
   deploymentTarget:
     iOS: "17.0"
     # 0034 — the Mac floor: SwiftData needs 14; cooperative-activation semantics
@@ -243,7 +242,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         UILaunchScreen: {}
         CFBundleURLTypes:
-          - CFBundleURLName: com.impulsemirror
+          - CFBundleURLName: $(BUNDLE_ID_BASE)
             CFBundleURLSchemes:
               - impulsemirror
   ImpulseMirrorTests:
@@ -415,7 +414,7 @@ targets:
         NSMicrophoneUsageDescription: Impulse Mirror records your spoken reflections. The audio is transcribed on-device and deleted after transcription.
         NSSpeechRecognitionUsageDescription: Impulse Mirror transcribes your spoken reflections on-device. The audio is deleted after transcription.
         CFBundleURLTypes:
-          - CFBundleURLName: com.impulsemirror
+          - CFBundleURLName: $(BUNDLE_ID_BASE)
             CFBundleURLSchemes:
               - impulsemirror
 

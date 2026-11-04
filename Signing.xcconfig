@@ -1,4 +1,5 @@
-// Signing.xcconfig — committed SHIP defaults (Chris's identity).
+// Signing.xcconfig — committed SHIP defaults (Ananta's identity, since
+// 2026-10-08; Chris's until then).
 //
 // Impulse Mirror is built by two people with independent *individual* Apple
 // Developer accounts, so team / bundle IDs / App Group can never be shared —
@@ -11,14 +12,18 @@
 // After editing signing values, regenerate with `scripts/gen.sh` (NOT bare
 // `xcodegen generate` — the App Group is baked into the entitlements there).
 
-DEVELOPMENT_TEAM = K35FK5NBZB
+DEVELOPMENT_TEAM = 3FKX973QVA
 // The app's FULL bundle id, not a prefix — nothing is appended to it.
 // Extensions hang off it (`.Share`, `.WebExtension`), which is also what Apple
 // requires of an appex id.
-BUNDLE_ID_BASE = com.impulsemirror
-// Chris's App Group. `group.com.attentionmirror.app` is Ananta's (registered
-// under her team, globally unique) — do not use it here.
-APP_GROUP_ID = group.com.impulsemirror
+//
+// Not `com.impulsemirror`: that id (and its group) are registered under
+// Chris's team, and an id once used by an App Store Connect record can never
+// be registered again, even after the record is deleted. Chris keeps building
+// on them from his local override.
+BUNDLE_ID_BASE = com.impulsemirror.mirror
+// Ananta's App Group, registered under team 3FKX973QVA.
+APP_GROUP_ID = group.com.impulsemirror.mirror
 
 // 0052 — telemetry credentials. Deliberately EMPTY here: an empty value makes
 // CrashReporter and UsageAnalytics no-op, so a clean clone, a fork, and CI all

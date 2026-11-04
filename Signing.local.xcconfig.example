@@ -1,9 +1,11 @@
 // Signing.local.xcconfig.example — per-developer signing override.
 //
-// Only a NON-shipping collaborator needs this. Chris (the ship identity) does
-// NOT: the committed Signing.xcconfig defaults are already his.
+// Only a NON-shipping collaborator needs this. Ananta (the ship identity since
+// 2026-10-08) does NOT: the committed Signing.xcconfig defaults are already
+// hers. Her local file needs only telemetry keys (plus, on branches cut
+// before the move, a temporary pin of her three signing values).
 //
-// Setup (Ananta):
+// Setup (Chris):
 //   1. cp Signing.local.xcconfig.example Signing.local.xcconfig
 //   2. The three signing values below are already yours — nothing to fill in.
 //   3. ./scripts/gen.sh
@@ -11,30 +13,28 @@
 // never overwrites your collaborator's values.
 //
 // Anyone else (a fork, a third machine) replaces all three with their own: the
-// values below are registered to Ananta's team and cannot be re-registered.
+// values below are registered to Chris's team and cannot be re-registered.
 
 // Your 10-character Apple Developer Team ID (Xcode → Settings → Accounts, or
-// developer.apple.com → Membership). This one is Ananta's.
-DEVELOPMENT_TEAM = 3FKX973QVA
+// developer.apple.com → Membership). This one is Chris's.
+DEVELOPMENT_TEAM = K35FK5NBZB
 
 // Your app's FULL bundle id — the base the extensions hang off (`.Share`,
 // `.WebExtension`), NOT a prefix with `.app` appended. Must be globally unique
-// to your team: you cannot use com.impulsemirror (Chris's).
+// to your team: you cannot use com.impulsemirror.mirror (Ananta's, the ship id).
 //
-// This one is Ananta's, and it deliberately keeps the `.app` tail: her existing
-// App IDs are com.attentionmirror.app / .app.Share / .app.WebExtension, so
-// spelling the base this way reproduces all three exactly and nothing needs
-// re-registering.
-BUNDLE_ID_BASE = com.attentionmirror.app
+// This one is Chris's: the ship id until 2026-10-08, still registered under
+// his team, so nothing needs re-registering.
+BUNDLE_ID_BASE = com.impulsemirror
 
-// The App Group registered under YOUR team. Chris owns
-// group.com.impulsemirror; this one is Ananta's.
-APP_GROUP_ID = group.com.attentionmirror.app
+// The App Group registered under YOUR team. Ananta owns
+// group.com.impulsemirror.mirror; this one is Chris's.
+APP_GROUP_ID = group.com.impulsemirror
 
 // ---------------------------------------------------------------------------
 // 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
 // nothing at all, which is the right default for a fork and for CI. The
-// shipping developer keeps his here too — they stay out of git either way.
+// shipping developer keeps hers here too — they stay out of git either way.
 // ---------------------------------------------------------------------------
 
 // Sentry project DSN (crash + error reporting). Without this, CrashReporter
