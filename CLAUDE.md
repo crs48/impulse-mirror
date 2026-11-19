@@ -11,10 +11,8 @@ now hang off the bare id (`com.impulsemirror.Share`, `.WebExtension`).
 Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
 prompts `review-prompt-v1…v10.txt`, and commit history say the old name
 because that was its name when they were written — do not "fix" them. The
-only live places the old string may legitimately appear: Ananta's
-per-developer ids in `Signing.local.xcconfig.example` (`com.attentionmirror.app`,
-`group.com.attentionmirror.app` — registered under her team, not ours to
-rename) and the Railway-generated desk/corpus hostnames
+old string may legitimately appear in existing per-developer signing overrides
+and in the Railway-generated desk/corpus hostnames
 (`attention-mirror-*.up.railway.app`), which are service names that survive
 a service rename and move only when custom domains are attached (0074).
 
@@ -111,16 +109,12 @@ behind the flat app lock, and privacy.md offers it.
 Things that will bite if forgotten:
 
 - **The unlock is an access code hashed into Info.plist**
-  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). The code is committed in
-  PLAIN TEXT in a comment in `Signing.xcconfig`, beside its hash — a
-  deliberate decision from 2026-08-22 (private repo, developer convenience,
-  only the hash ships), so do not "fix" it by scrubbing the code. Since
-  0086 the committed hash VALUE is blank (see above), so a build from a
-  clean clone accepts no code and shows no code-entry row; a
-  `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins over the committed
-  one (which is how internal beta builds are made — and how a forgotten
-  local hash ships the row by accident). The salt lives in `ProBeta.salt`;
-  the shasum one-liner is documented in `Signing.xcconfig`.
+  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). Keep the code outside git and
+  put only its hash in `Signing.local.xcconfig`. The old shared code was
+  removed for open-source preparation; it remains in history and must not
+  be reused. The committed hash value stays blank, so a clean Release build
+  accepts no code and shows no code-entry row. A local hash overrides that
+  default. The hash-generation command is documented in `Signing.xcconfig`.
 - **`isActive` and `isUnlocked` are the same value now**, and both names
   stay on purpose: `isActive` is what the product surfaces and the wake
   guard read, `isUnlocked` is what the Developer section reads. (Until

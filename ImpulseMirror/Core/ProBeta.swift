@@ -9,9 +9,8 @@ import Observation
 /// install shows no "Last weekly review" in Diagnostics and never wakes the
 /// review pipeline — so it neither calls the desk nor accrues failed weeks.
 /// The only door is an access code, and the code itself never ships in the
-/// binary: it lives in plain text in the (private) repo — in a comment next
-/// to `PRO_BETA_CODE_HASH` in `Signing.xcconfig` — and only `SHA256(salt+code)`
-/// reaches Info.plist. Since 0086 the committed hash is BLANK: the free launch
+/// binary: keep it outside git and set `PRO_BETA_CODE_HASH` in the ignored
+/// `Signing.local.xcconfig`. Only `SHA256(salt+code)` reaches Info.plist. Since 0086 the committed hash is BLANK: the free launch
 /// is not offered the beta at all (`isOffered` below hides the code-entry row,
 /// and no code opens the build). Internal builds that need the beta set the
 /// hash in `Signing.local.xcconfig`.

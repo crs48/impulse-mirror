@@ -43,13 +43,10 @@ TELEMETRYDECK_APP_ID =
 // To build an INTERNAL beta (TestFlight or a local archive that accepts the
 // code), set the hash in your Signing.local.xcconfig — the local file wins:
 //
-//   The shared developer code: glass-toko-57
-//   Its hash: d0e99c49a850982481d3e3d97769d9508bb372aa3e45163e32c97445be569be7
-//
-// (Committed in plain text since 2026-08-22 — private repo, developer
-// convenience; only the hash ever reaches the bundle, via Info.plist
-// `ProBetaCodeHash` in project.yml. An xcconfig is build input, never
-// bundled.) Rotate by replacing the code and regenerating:
+// Generate a private code and keep it outside the repository. Only its hash
+// belongs in the git-ignored local override. Never reuse the code previously
+// committed here; deleting it from this file does not remove it from history.
+// Generate the hash from a CODE variable set in your local shell:
 //   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
 // (the prefix is ProBeta.salt — the two must match or no code will ever open).
 // Re-offering the beta to everyone = restoring the hash on this line.
