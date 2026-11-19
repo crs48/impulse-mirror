@@ -248,7 +248,7 @@ final class PipelineRobustnessTests: XCTestCase {
         let ctx = try inMemoryContext()
         seed(ctx, reaches: WeeklyDigest.evidenceFloor + 4, at: date("2026-07-15 21:00"))
         let store = tempStore()
-        let unlocked = ProBeta(defaults: defaults, arguments: [])
+        let unlocked = ProBeta(defaults: defaults, arguments: ["-proBetaUnlocked"])
         StubProtocol.respond(status: 500, body: "desk down")
 
         _ = await WeeklyReviewWake.run(

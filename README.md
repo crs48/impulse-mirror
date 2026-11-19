@@ -42,7 +42,7 @@ open ImpulseMirror.xcodeproj
 Choose the `ImpulseMirror` scheme for iOS or `ImpulseMirrorMac` for macOS.
 Use `scripts/gen.sh` whenever project or signing configuration changes: it
 renders the App Group entitlements before running XcodeGen. The project,
-generated plists, and entitlements are not committed. The script also enables
+most generated plists, and entitlements are not committed. The script also enables
 the repository's local pre-commit hook, which runs checks for changed areas.
 
 For an unsigned simulator build, no Apple Developer account or local signing
@@ -55,13 +55,12 @@ xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-**Debug builds enable the internal weekly-review beta by default and currently
-use the upstream production key desk.** For a fresh simulator installation,
-add `-proBetaLocked` to the scheme's Run arguments before launching to preview
-the free app. An existing unlock is persisted; the launch argument does not
-reset it. The unit-test plan already supplies this argument. See the
-[open-source readiness review](docs/OPEN_SOURCE_READINESS.md) for the remaining
-work to make contributor builds independent of production services.
+Fresh installs start with the internal beta locked in both Debug and Release.
+Desk, research, crash-reporting, and telemetry configuration are empty in a
+clean checkout. Existing beta unlocks are preserved, but no desk or research
+request is sent without an explicit endpoint. Debug launch arguments
+`-proBetaUnlocked` and `-proBetaLocked` override the latch for that run without
+changing its saved value. See [optional backend development](server/README.md#contributor-quickstart).
 
 ### Running on your own device
 
@@ -110,7 +109,7 @@ ignored signing file only if you need them.
 
 Internal beta reviews are different: they obtain a capped key from the desk
 and send review input directly to OpenRouter. Debug research contributions
-can also contact the upstream corpus when explicitly enabled. Do not assume
+require an explicit corpus endpoint and consent. No upstream service is a default. Do not assume
 the shipping app's [privacy policy](site/src/pages/privacy.md) describes every
 experimental development mode. Use synthetic data for development and tests.
 
@@ -156,7 +155,8 @@ pnpm -C site build
 checks the bench against the Swift-generated fixtures and request goldens.
 Public PR CI uses disposable hosted runners. Full weekly-review E2E checks use
 local fake services and are opt-in on PRs via the `run-e2e` label. The scheduled
-live canary is restricted to the upstream repository.
+live canary requires the upstream repository, `ENABLE_LIVE_CANARY=true`, an
+explicit `AM_CANARY_DESK_URL`, and its separately configured credentials.
 
 ## Repository map
 

@@ -37,8 +37,8 @@ TELEMETRYDECK_APP_ID =
 // hash means the beta is not offered at all: no code opens the build
 // (`ProBeta.shippedHash` is nil) and, since 0086, no code-entry row renders
 // either (`ProBeta.isOffered`) — the shipped app carries no visible trace of
-// the weekly review. DEBUG builds are unaffected (they start unlocked
-// regardless of the hash).
+// the weekly review. Debug developers can explicitly opt in with
+// -proBetaUnlocked; a fresh Debug build also starts locked.
 //
 // To build an INTERNAL beta (TestFlight or a local archive that accepts the
 // code), set the hash in your Signing.local.xcconfig — the local file wins:
@@ -51,8 +51,9 @@ TELEMETRYDECK_APP_ID =
 // (the prefix is ProBeta.salt — the two must match or no code will ever open).
 // Re-offering the beta to everyone = restoring the hash on this line.
 PRO_BETA_CODE_HASH =
-// Empty falls back to the production corpus host in ResearchContribution; set it
-// to a localhost origin to exercise the ingest route against a local server.
+// No backend is configured in a source checkout. Internal builds set their own
+// HTTPS origins in Signing.local.xcconfig; Debug also permits loopback HTTP.
+DESK_BASE_URL =
 CORPUS_BASE_URL =
 
 // Optional per-developer override; the `?` makes a missing file a no-op so the

@@ -29,6 +29,7 @@ enum ReviewWriterResolver {
     /// and the caller records it as one.
     static func current(promptVersion: String = ReviewPrompt.current,
                         now: Date = Date()) -> ReviewWriter? {
+        guard ProvisionedKey.deskBaseURL != nil else { return nil }
         guard let key = ProvisionedKey.currentIfValid(now: now) else { return nil }
         let models = ProvisionedKey.currentModels()
         guard !models.isEmpty else { return nil }
@@ -43,7 +44,8 @@ enum ReviewWriterResolver {
     /// DEBUG affordances, so they can say "desk key present" without
     /// constructing a writer to find out. An expired key is not present.
     static var hasProvisionedKey: Bool {
-        ProvisionedKey.currentIfValid() != nil && !ProvisionedKey.currentModels().isEmpty
+        ProvisionedKey.deskBaseURL != nil
+            && ProvisionedKey.currentIfValid() != nil && !ProvisionedKey.currentModels().isEmpty
     }
 
     /// Make sure a usable key exists before a generation decides which writer to
@@ -76,6 +78,7 @@ enum ReviewWriterResolver {
     static func ensureProvisioned(token: String = pilotToken,
                                   session: URLSession = .shared,
                                   now: Date = Date()) async throws {
+        guard ProvisionedKey.deskBaseURL != nil else { throw ReviewError.serviceNotConfigured }
         guard ProvisionedKey.needsRenewal(now: now) else { return }
         do {
             _ = try await ProvisionedKey.obtainPilot(token: token, session: session, now: now)

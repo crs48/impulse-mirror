@@ -30,18 +30,10 @@ import Observation
 /// weekly review pipeline on one device — so a hash plus a small backoff is
 /// the whole defence; a server round-trip would be theatre.
 ///
-/// DEBUG builds start unlocked so nothing about the development loop, the
-/// preview launch arguments, or the verify harnesses changes; pass
-/// `-proBetaLocked` to preview the shipped locked state.
-///
-/// The unit-test host launches with `-proBetaLocked` (it is in
-/// `ImpulseMirror.xctestplan`'s shared arguments), and that is load-bearing,
-/// not cosmetic: an *unlocked* host app runs the launch wake during a test
-/// run and provisions against the real desk, and
-/// `ProvisionedKey.inFlightGrant` then coalesces a test's stubbed
-/// provisioning onto the host's production one — the test inherits whatever
-/// the production desk said. A locked host never provisions, so the tests
-/// own the desk protocol outright.
+/// Fresh installs start locked in every configuration. Debug developers can
+/// explicitly opt in with `-proBetaUnlocked`, or force a locked preview with
+/// `-proBetaLocked`. These launch overrides do not rewrite the stored latch.
+/// Service endpoints must also be configured before any backend can be used.
 @MainActor
 @Observable
 final class ProBeta {
@@ -78,18 +70,17 @@ final class ProBeta {
     init(defaults: UserDefaults = .standard,
          arguments: [String] = CommandLine.arguments) {
         self.defaults = defaults
-        if let stored = defaults.object(forKey: Self.storageKey) as? Bool {
-            isUnlocked = stored
-        } else {
-            // First read on this device. DEBUG starts unlocked so the whole
-            // development loop is unchanged; `-proBetaLocked` previews the
-            // shipped default, which is locked, full stop.
-            #if DEBUG
-            isUnlocked = !arguments.contains("-proBetaLocked")
-            #else
+        #if DEBUG
+        if arguments.contains("-proBetaLocked") {
             isUnlocked = false
-            #endif
+        } else if arguments.contains("-proBetaUnlocked") {
+            isUnlocked = true
+        } else {
+            isUnlocked = defaults.bool(forKey: Self.storageKey)
         }
+        #else
+        isUnlocked = defaults.bool(forKey: Self.storageKey)
+        #endif
     }
 
     /// The shipped hash, or nil when the xcconfig left it blank — and blank

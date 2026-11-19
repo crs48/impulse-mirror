@@ -44,8 +44,10 @@ APP_GROUP_ID = group.com.yourname.impulsemirror
 // no-ops. Never set a custom user identifier — see UsageAnalytics.swift.
 // TELEMETRYDECK_APP_ID = <YOUR_APP_ID>
 
-// Corpus ingest origin, for testing the weekly research tally against a local
-// server instead of production. Must be an origin only, no path.
+// Optional service origins. Blank disables each service. Use your own desk
+// and corpus, never the upstream production services for contributor testing.
+// Release requires HTTPS; Debug also permits loopback HTTP. Origins only, no path.
+// DESK_BASE_URL = http:$(SLASH)$(SLASH)localhost:3000
 // SLASH = /
 // CORPUS_BASE_URL = http:$(SLASH)$(SLASH)localhost:3001
 

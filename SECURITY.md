@@ -17,7 +17,7 @@ Reports concerning the current default branch or distributed app are welcome.
 - Keep signing keys, `.env` files, personal exports, beta codes, and service
   tokens outside git. Public bundle IDs and App Group IDs are not credentials.
 - Do not use production reflection data or upstream service credentials in
-  tests. Debug builds currently have production endpoint defaults; see the
-  [readiness checklist](docs/OPEN_SOURCE_READINESS.md) before enabling the beta.
+  tests. Clean builds have no desk or corpus endpoint and start with the beta
+  locked. Configure your own services explicitly for development.
 - If a credential enters Git history, revoke or rotate it. Deleting the latest
   copy does not remove previous commits or invalidate an exposed credential.

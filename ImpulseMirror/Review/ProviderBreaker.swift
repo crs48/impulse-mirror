@@ -34,7 +34,7 @@ enum ProviderBreaker {
             if consecutiveFailures == threshold {
                 Log.review.notice("provider breaker open after \(threshold, privacy: .public) failures")
             }
-        case .belowEvidenceFloor, .missingKey, .malformedResponse:
+        case .belowEvidenceFloor, .missingKey, .malformedResponse, .serviceNotConfigured:
             break
         }
     }

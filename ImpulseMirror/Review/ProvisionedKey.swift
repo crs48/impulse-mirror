@@ -16,31 +16,17 @@ enum ProvisionedKey {
     private static let modelsDefaultsKey = "review.provisionedModels"
     private static let expiryDefaultsKey = "review.provisionedExpiry"
 
-    /// The deployed desk. **One URL for both configurations**: 0044 designed a
-    /// staging environment (Apple sandbox, its own Postgres, a low-balance
-    /// OpenRouter account) and it was never created, so a DEBUG build talks to
-    /// the same service — and the same ledger and the same balance — as release.
-    /// Split this the day a staging service exists; until then a comment beats a
-    /// hostname that resolves to nothing, which is what was here before (0053).
-    ///
-    /// DEBUG builds accept `-deskBaseURL http://localhost:PORT` (0056), which is
-    /// what `scripts/verify-weekly-review.sh` points at a locally-booted desk,
-    /// **or** the `AM_DESK_BASE_URL` environment variable (0061) — the channel
-    /// a test process gets instead of an argument vector, since a process
-    /// launched by `xcodebuild test` inherits an environment but not
-    /// arguments. No current harness uses it; `LiveDeskCanaryTests` reads its
-    /// configuration the same way, so the channel stays proven.
-    ///
-    /// Release ignores both entirely — a shipping build must not be steerable to
-    /// another server by anything, including itself.
-    static var deskBaseURL: URL {
+    /// No desk is configured in a source checkout. Internal builds set
+    /// DESK_BASE_URL in their ignored signing config. Debug can explicitly
+    /// select a local harness; Release reads only the compiled configuration.
+    static var deskBaseURL: URL? {
         #if DEBUG
         if let override = DebugOverride.url(argument: "-deskBaseURL",
                                             environment: "AM_DESK_BASE_URL") {
-            return override
+            return ServiceEndpoint.url(override.absoluteString, allowLoopbackHTTP: true)
         }
         #endif
-        return URL(string: "https://attention-mirror-production.up.railway.app")!
+        return ServiceEndpoint.configured("DeskBaseURL")
     }
 
     /// What the desk hands back. `models` and `expiresAt` arrived with 0056 and
@@ -271,10 +257,12 @@ enum ProvisionedKey {
     static func obtainPilot(id: String? = nil,
                             token: String = "",
                             session: URLSession = .shared,
+                            baseURL: URL? = deskBaseURL,
                             now: Date = Date()) async throws -> Grant {
+        guard let baseURL else { throw ReviewError.serviceNotConfigured }
         if let existing = inFlightGrant { return try await existing.value }
         let task = Task { try await requestPilotGrant(id: id, token: token,
-                                                      session: session, now: now) }
+                                                      session: session, baseURL: baseURL, now: now) }
         inFlightGrant = task
         defer { inFlightGrant = nil }
         return try await task.value
@@ -284,8 +272,9 @@ enum ProvisionedKey {
     private static func requestPilotGrant(id: String?,
                                           token: String,
                                           session: URLSession,
+                                          baseURL: URL,
                                           now: Date) async throws -> Grant {
-        var req = URLRequest(url: deskBaseURL.appendingPathComponent("v1/pilot-key"))
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/pilot-key"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !token.isEmpty { req.setValue(token, forHTTPHeaderField: "x-pilot-token") }

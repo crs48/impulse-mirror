@@ -90,7 +90,7 @@ run_app() {
 	xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 	xcrun simctl install "$SIM_UDID" "$APP" >/dev/null
 	xcrun simctl launch --console-pty "$SIM_UDID" "$BUNDLE_ID" \
-		-previewProvisionedReview \
+		-previewProvisionedReview -proBetaUnlocked \
 		-deskBaseURL "http://localhost:$DESK_PORT" \
 		-openRouterBaseURL "http://localhost:$FAKE_PORT/api/v1" \
 		>"$LOGS/app-$tag.log" 2>&1 &

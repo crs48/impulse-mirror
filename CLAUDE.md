@@ -120,12 +120,17 @@ Things that will bite if forgotten:
   guard read, `isUnlocked` is what the Developer section reads. (Until
   2026-09-16 a live subscription outranked the latch in `isActive`.) Review
   Lab and Pilot Desk stay `#if DEBUG` inside the Developer section.
-- **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
-  state. The **unit-test host launches `-proBetaLocked`** (in
-  `ImpulseMirror.xctestplan`, which is now the plan's only job) and that is
-  load-bearing: an unlocked host runs the launch wake mid-suite and
-  `ProvisionedKey.inFlightGrant` coalesces a test's stubbed provisioning
-  onto the host's production call.
+- **Fresh Debug and Release builds start locked.** Debug launch overrides
+  `-proBetaUnlocked` and `-proBetaLocked` do not change the stored latch; the
+  locked override wins. Existing saved unlocks are preserved by default.
+  The unit-test host explicitly launches locked to prevent background review
+  work from coalescing with stubbed requests. The test plan also supplies a
+  loopback desk URL; live canary tests require their own explicit HTTPS URL.
+- **No upstream endpoint is a build default.** Set `DESK_BASE_URL` and, only
+  when developing research submission, `CORPUS_BASE_URL` in the ignored local
+  signing file. HTTPS origins are required; Debug additionally allows HTTP on
+  localhost/loopback. Missing or invalid configuration makes no request, even
+  when an old beta latch or cached provider key exists.
 - `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
   rules considered: "this device was shown the developer rows" is device
   state).
@@ -175,8 +180,8 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   means deleting **all three** gates (sender, caller, UI). `ResearchPayload`
   and every corpus test still run in Debug, and the server is untouched.
   Note the consequence: Debug is now the only build that can POST, and
-  `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
-  toggle on a real device writes a real row.
+  `corpusBaseURL` has no default. A configured endpoint plus explicit consent
+  is required before a Debug build can submit.
 
 Also 0066: the Journal section is gone from Settings, and `JournalsListView`
 takes an optional `Target` — a mirror shows only its own entries and is the

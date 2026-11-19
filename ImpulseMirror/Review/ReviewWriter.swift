@@ -12,6 +12,7 @@ enum ReviewError: Error, Equatable {
     /// a budget problem, not a schema one, and the lab card should say so.
     case truncated
     case missingKey
+    case serviceNotConfigured
 }
 
 extension ReviewError: CustomStringConvertible {
@@ -27,6 +28,7 @@ extension ReviewError: CustomStringConvertible {
         switch self {
         case .belowEvidenceFloor: "below the evidence floor"
         case .missingKey: "no API key"
+        case .serviceNotConfigured: "review service is not configured"
         case .malformedResponse: "response was not valid review JSON"
         case .truncated: "output hit max_tokens and was cut off mid-JSON"
         case .upstream(let status, let message): "HTTP \(status): \(message ?? "no message")"
@@ -43,6 +45,7 @@ extension ReviewError: CustomStringConvertible {
         switch self {
         case .belowEvidenceFloor: "below_floor"
         case .missingKey: "missing_key"
+        case .serviceNotConfigured: "service_not_configured"
         case .malformedResponse: "malformed_response"
         case .truncated: "truncated"
         case .upstream(let status, _): "upstream_\(status)"

@@ -37,7 +37,7 @@ concurrency:
 jobs:
   canary:
     # Forks must not contact the upstream production desk on a schedule.
-    if: github.repository == 'crs48/impulse-mirror'
+    if: github.repository == 'crs48/impulse-mirror' && vars.ENABLE_LIVE_CANARY == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -80,11 +80,13 @@ jobs:
         env:
           AM_CANARY_PILOT_ID: ${{ secrets.AM_CANARY_PILOT_ID }}
           AM_PILOT_TOKEN: ${{ secrets.AM_PILOT_TOKEN }}
+          AM_CANARY_DESK_URL: ${{ vars.AM_CANARY_DESK_URL }}
         run: |
           udid="${{ steps.sim.outputs.udid }}"
           xcrun simctl boot "$udid" 2>/dev/null || true
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl spawn "$udid" launchctl setenv AM_LIVE_DESK 1
+          xcrun simctl spawn "$udid" launchctl setenv AM_CANARY_DESK_URL "$AM_CANARY_DESK_URL"
           # A stable, recognisable id (`pilot:canary-…` in the ledger), so the
           # canary is never mistaken for a user and does not leave one orphan
           # row per week.

@@ -23,7 +23,7 @@ struct PilotDeskView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Desk", value: ProvisionedKey.deskBaseURL.host ?? "—")
+                LabeledContent("Desk", value: ProvisionedKey.deskBaseURL?.host ?? "Not configured")
                 LabeledContent("Pilot id", value: String(ProvisionedKey.pilotId().prefix(8)) + "…")
                 LabeledContent("Key cached",
                                value: ReviewWriterResolver.hasProvisionedKey ? "yes" : "no")
