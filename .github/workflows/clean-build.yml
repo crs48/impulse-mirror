@@ -1,22 +1,7 @@
 name: Clean Build
 
-# The clean-runner truth App CI's header promises, weekly instead of per-push
-# (0070). App CI's macOS jobs moved to a self-hosted runner — a standing
-# machine with a warm Homebrew, warm SPM packages, and persistent DerivedData.
-# That machine structurally cannot answer the question App CI was created to
-# answer: "does it compile on a clean machine, with the packaged SDKs fetched
-# from the network?" (Sentry ships binary xcframeworks some dev machines
-# cannot fetch — see 0052.) This job answers it: a pristine hosted image, the
-# newest hosted Xcode, cold gen.sh, cold packages, the full iOS test suite.
-#
-# It is also the toolchain tripwire: the self-hosted runner's Xcode moves when
-# the developer updates it, but this job tracks the hosted image — an
-# API-availability break against a newer SDK surfaces here within a week
-# rather than at App Store submission.
-#
-# Cost: ~10 macOS-minutes weekly ≈ 100 multiplied minutes/month, inside the
-# free included pool. This and review-canary.yml are deliberately the only
-# hosted macOS left in the repository.
+# Weekly toolchain check on a fresh hosted machine. App CI also uses hosted
+# runners, but this scheduled build catches SDK/package changes without a push.
 
 on:
   schedule:
@@ -25,6 +10,9 @@ on:
     # moved runner image, say) shows up as a pair.
     - cron: "0 4 * * 1"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: clean-build
@@ -36,13 +24,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # Pin to the newest installed Xcode rather than the runner image default,
       # which lags. The app uses iOS 26 APIs behind availability guards, and a
       # guarded call still needs the symbol to exist at compile time.
       - name: Select the newest Xcode
         run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          latest=$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -1)
           echo "Using $latest"
           sudo xcode-select -s "$latest/Contents/Developer"
           xcodebuild -version
@@ -61,7 +51,7 @@ jobs:
       # 0068 — the key is the package pins, NOT all of project.yml. See that
       # document for the history. This job is now the SPM cache's only writer
       # and only reader — kept less for its own speed than to keep the
-      # single-writer pattern alive for any future hosted job.
+      # single-writer pattern for this workflow.
       - name: Project the package pins out for the cache key
         run: |
           sed -n '/^packages:/,/^targets:/p' project.yml > .spm-pins
@@ -99,7 +89,7 @@ jobs:
 
       # The Mac target compiles under a different module name and platform,
       # which has broken things the iOS build could not see (0034, 0066). The
-      # self-hosted build-mac job covers it per-PR; this covers it clean.
+      # App CI build-mac job covers it per-PR; this also covers toolchain drift.
       - name: Build (macOS)
         run: |
           set -o pipefail

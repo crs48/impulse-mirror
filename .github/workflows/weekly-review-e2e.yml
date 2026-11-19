@@ -45,16 +45,16 @@ on:
       - ".github/workflows/weekly-review-e2e.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: weekly-review-e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   e2e:
-    # Self-hosted (0070): the dev Mac, registered as a repo runner. The Xcode
-    # is the machine's own — the weekly clean-build workflow on macos-latest is
-    # now the pin against toolchain drift, not anything here.
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-latest
     # On PRs, only when asked (0070). A push to main always runs; the label is
     # the opt-in for pre-merge signal on contract-touching PRs.
     if: >
@@ -64,16 +64,20 @@ jobs:
     # 0068 — a FIXED DerivedData path. The harness defaults to a PID-suffixed
     # directory, which is right locally (two runs never collide) and useless
     # here, because a cache cannot restore into a path nobody can predict.
-    # On a self-hosted runner the workspace persists between runs, so this
-    # doubles as a warm incremental build for free.
     env:
       DERIVED: ${{ github.workspace }}/.derived
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      # Idempotent no-ops on the standing machine, kept so the job still
-      # passes on a freshly enrolled one.
+      - name: Select the newest Xcode
+        run: |
+          latest=$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -96,12 +100,10 @@ jobs:
       - name: Generate the project
         run: ./scripts/gen.sh
 
-      # No SPM cache steps (0070): the packages persist on the runner's own
-      # disk between runs, which is the thing the cache was simulating.
-
       - name: Verify the weekly review loop end to end
         run: |
-          export PGBIN="$(brew --prefix postgresql@14)/bin"
+          PGBIN="$(brew --prefix postgresql@14)/bin"
+          export PGBIN
           ./scripts/verify-weekly-review.sh
 
       # Only on failure (0068). These logs exist to explain a red run; a green one

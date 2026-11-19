@@ -36,6 +36,8 @@ jobs:
       PUBLIC_SENTRY_DSN: ${{ vars.PUBLIC_SENTRY_DSN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: withastro/action@v3
         with:
           path: site # the Astro project lives in a subdirectory

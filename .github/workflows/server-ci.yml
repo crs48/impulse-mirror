@@ -15,6 +15,9 @@ on:
       - "server/**"
       - ".github/workflows/server-ci.yml"
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -23,6 +26,8 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           # No root package.json; the packageManager pin lives in server/.

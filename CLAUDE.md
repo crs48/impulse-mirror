@@ -206,17 +206,12 @@ compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
 
-CI runner caveat (0070): every macOS job except two runs on a SELF-HOSTED
-runner — the dev Mac — with a warm Homebrew, warm SPM packages, persistent
-DerivedData, and whatever Xcode the machine has. A green run there does NOT
-prove a clean-machine build; `clean-build.yml` (weekly, `macos-latest`, cold
-everything, newest hosted Xcode) is the clean-machine truth now, and
-`review-canary.yml` is the other deliberate hosted holdout (it must fire when
-the dev Mac may be asleep). Two consequences worth knowing before touching CI:
-the Weekly Review E2E pair is label-gated on PRs (`run-e2e`) and otherwise
-runs only on merge to `main`; and if the runner is offline (lid closed,
-machine away) macOS jobs queue rather than run — `gh api
-repos/{owner}/{repo}/actions/runners` shows its status.
+CI runs on disposable GitHub-hosted machines, including all macOS PR jobs.
+Do not restore the old self-hosted developer-Mac configuration when the repo
+is public. `clean-build.yml` checks the current hosted toolchain weekly;
+`review-canary.yml` is restricted to the upstream repository because it uses
+production services. Weekly Review E2E remains label-gated on PRs (`run-e2e`)
+and runs on relevant pushes to `main`.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 

@@ -27,20 +27,27 @@ on:
   # that the dead man's switch below is what will tell you.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: review-canary
   cancel-in-progress: false
 
 jobs:
   canary:
+    # Forks must not contact the upstream production desk on a schedule.
+    if: github.repository == 'crs48/impulse-mirror'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select the newest Xcode
         run: |
-          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          latest=$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -1)
           sudo xcode-select -s "$latest/Contents/Developer"
 
       - name: Install XcodeGen
