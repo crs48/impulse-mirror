@@ -34,7 +34,8 @@ test or a certification that every historical file is safe to publish.
 - [x] Change macOS CI jobs to disposable GitHub-hosted runners, set explicit
   read-only token permissions in test workflows, and disable persisted checkout
   credentials. Keep Pages' necessary deployment permissions.
-- [x] Restrict the scheduled production review canary to the upstream repo.
+- [x] Restrict the live canary to the upstream repo plus an explicit enable
+  variable and HTTPS desk URL. Fresh builds never contact upstream by default.
 - [x] Rewrite the README around the current free app, public export, contributor
   setup, and the distinction between shipping and experimental network behavior.
 - [x] Add contribution and private vulnerability-reporting instructions.
@@ -102,63 +103,53 @@ scanner's limit. A historical path inventory found no committed real `.env`,
 
 ### 3. Make contributor builds independent of upstream production
 
-**Evidence:**
+- [x] Fresh Debug and Release builds start beta-locked. Explicit Debug launch
+  overrides do not persist; existing stored unlocks remain intact.
+- [x] Desk and corpus endpoints default to absent. Missing/invalid origins
+  make no request, and an absent desk also prevents using a cached review key.
+  Release permits HTTPS; Debug additionally accepts explicit loopback HTTP.
+- [x] Add regression tests for endpoint parsing and no-request behavior.
+- [x] Document the credential-free fake-service harness and how contributors
+  configure their own backend in `server/README.md`.
+- [x] Update README, security guidance, and developer contracts for these modes.
+- [x] Inspect Railway configuration without exposing credentials or invoking a
+  live key-minting endpoint. The deployed commit is `da14456b`; its pilot
+  default is false, and production has no `PILOT_MODE` override. The configured
+  weekly limit is $0.05. `PILOT_TOKEN` and `ALERT_WEBHOOK` are absent.
+- [ ] Before enabling any public pilot: require an access-control decision,
+  check provider account spending/auto-top-up limits, configure monitoring,
+  and verify proxy/rate-limiter assumptions. The desk permits pilot issuance
+  without a token when pilot mode is enabled; do not use the client beta code
+  or an unpublished URL as authorization. No production settings were changed.
 
-- `ImpulseMirror/Core/ProBeta.swift` starts Debug builds unlocked.
-- `ImpulseMirror/Review/ProvisionedKey.swift` defaults both configurations to
-  the upstream Railway desk; Debug accepts an explicit test override.
-- `ImpulseMirror/Core/ResearchContribution.swift` defaults to the upstream
-  corpus. Its Release sender is gated off, but an explicit Debug opt-in can
-  submit there.
-- `server/src/env.ts` makes `PILOT_TOKEN` optional. A fresh pilot UUID is not
-  proof of entitlement. The code describes caps and limits, but a local scan
-  does not establish the current production configuration.
-
-- [ ] Default development/fork builds to disabled or local service URLs. Make
-  the weekly-review beta an explicit development opt-in, preserving any
-  intentional behavior for existing released installations.
-- [ ] Document how to run the optional backend with the developer's own
-  provider account and database. Keep the core reflection app usable without it.
-- [ ] Review production pilot access, spending limits, enabled routes, and
-  proxy assumptions before source publication. Never rely on an unpublished
-  URL or the beta UI code as the service's authorization mechanism.
-- [ ] Verify privacy language for each supported build mode. The site's free-app
-  promise does not describe Debug AI reviews that send reflections to OpenRouter.
-
-The README now makes these distinctions explicit; it does not change the
-runtime defaults. This pass deliberately did not contact the live key-minting
-or corpus-ingest endpoints.
+The core app needs no server. Research remains parked in Release. Internal
+review builds deliberately send their inputs to OpenRouter; this is separate
+from the free app's on-device privacy promise. No live inference or research
+submission was performed during this preparation.
 
 ### 4. Update dependencies and assess advisories
 
-`pnpm audit --json` on the three committed pnpm lockfiles returned these counts
-on 2026-11-19. They are advisory counts, **not independently demonstrated
-exploits in this app**; shared advisories can appear in more than one project.
+The dependency backlog was upgraded and re-audited on 2026-11-19:
 
-| Project | Critical | High | Moderate | Low |
-|---|---:|---:|---:|---:|
-| `server/` | 2 | 5 | 23 | 3 |
-| `lab/` | 2 | 8 | 7 | 1 |
-| `site/` | 1 | 19 | 22 | 9 |
+| Project | Before: critical / high / moderate / low | After |
+|---|---|---|
+| `server/` | 2 / 5 / 23 / 3 | 0 in every category |
+| `lab/` | 2 / 8 / 7 / 1 | 0 in every category |
+| `site/` | 1 / 19 / 22 / 9 | 0 in every category |
 
-Prioritize the server's runtime dependencies and contributor build/test tools.
-Representative findings include [Drizzle SQL identifier escaping](https://github.com/advisories/GHSA-gpj5-g38j-94v9),
-[Happy DOM's VM escape](https://github.com/advisories/GHSA-37j7-fg3j-429f),
-and [Astro's AVIF image processing issue](https://github.com/advisories/GHSA-26w7-cxv4-gfx2).
-The site deploys static files to Pages, so a server-side Astro advisory is not
-by itself evidence that the deployed site exposes that server path. Build-time
-image handling still deserves review. Happy DOM and Tinypool are test tooling,
-which reinforces the need for isolated CI.
+These are registry advisory counts, not independently demonstrated exploits
+or a guarantee of safety. See [dependency maintenance](DEPENDENCIES.md) for
+scoped transitive overrides and verification commands.
 
-- [ ] Upgrade and triage each project's dependencies in a dedicated change;
-  some fixes require major versions, so avoid a blind audit-fix command.
-- [ ] Re-run typechecks, unit tests, bench conformance, bench browser tests, and
-  the site build after upgrades. Assess Swift package advisories separately;
-  the pnpm audits do not cover Sentry Cocoa or TelemetryDeck's Swift SDK.
-- [ ] Add dependency update automation and a blocking policy after the backlog
-  is triaged. App CI currently makes the bench audit advisory with `|| true`.
-- [ ] Pin third-party GitHub Actions to reviewed commit SHAs and establish an
-  update mechanism. Current workflows still use version tags.
+- [x] Upgrade the three dependency trees and refresh pnpm lockfiles.
+- [x] Pass server/bench typechecks and tests, bench conformance, all nine bench
+  browser checks, and the static site build after upgrading.
+- [x] Add weekly Dependabot updates and blocking audits, including website PR CI.
+- [x] Pin third-party GitHub Actions to the commit SHAs resolved from their
+  upstream version tags; Dependabot maintains those pins.
+- [x] Check the public security-advisory lists for Sentry Cocoa and TelemetryDeck
+  SwiftSDK: neither listed a published advisory at review time. This is a
+  narrower check than a complete audit of those SDKs.
 
 ### 5. Finish rights, attribution, and public-support checks
 
@@ -168,15 +159,19 @@ relicense third-party dependencies or establish ownership of every asset.
 - [ ] Confirm ownership/provenance of root artwork, the app icon, website images,
   design screenshots, and fixture text. Decide how the Impulse Mirror name/logo
   may be used by forks.
-- [ ] Inventory third-party licenses and preserve required notices in distributed
-  binaries: Swift packages, JavaScript packages, the self-hosted Inter font,
-  and bundled Apple root certificates under `server/certs/` deserve explicit
-  treatment. Public verification certificates are not private signing keys.
+- [x] Inventory installed production JavaScript license declarations; add
+  `THIRD_PARTY_NOTICES.md`, exact Swift SDK notices as an app resource, and
+  Inter's OFL text in the website's public assets.
+- [ ] Finish the final browser-bundle/binary attribution inventory. The inventory
+  distinguishes LGPL libvips and MPL Lightning CSS build tools from MIT app
+  code. Public Apple verification certificates are not signing secrets.
 - [ ] Confirm `hello@impulsemirror.com` is monitored for support/security reports.
 - [ ] Check the App Store link, Pages deployment/custom domain, Railway GitHub
   source integration, webhooks, and any checkout paths after the repo rename.
-  GitHub redirects Git and repository links, but external integration settings
-  still need checking. See [GitHub's rename behavior](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
+  Railway production and sandbox source integrations already point to
+  `crs48/impulse-mirror`; their deployed hostnames are intentionally unchanged.
+  GitHub redirects Git and repository links; other integration settings still
+  need checking. See [GitHub's rename behavior](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
 
 Existing Railway hostnames and the local `attention_mirror` database fallback
 are retained intentionally: renaming the app does not migrate a service or a
@@ -190,8 +185,8 @@ prompts, migration history, and historical design records retain their old names
   References to `docs/APP_STORE_FREE_LAUNCH.md` currently point to a missing file.
 - [ ] Keep README/contributor examples tied to actual simulator names/toolchains;
   a newcomer may not have the same installed runtime as the maintainer.
-- [ ] Add ongoing Release build coverage. Existing app CI builds Debug; this
-  matters because several feature/network gates depend on `#if DEBUG`.
+- [x] Add an unsigned iOS Release simulator build to App CI to cover
+  configuration-specific feature/network gates.
 - [ ] Configure public-repo branch protection, required checks, dependency alerts,
   and secret scanning/push protection where available. No settings were enabled
   or visibility changed in this review.
@@ -202,14 +197,15 @@ Checked in an isolated archive of the staged source, with no local signing file,
 telemetry configuration, or personal datasets:
 
 - [x] `scripts/gen.sh` generates the project and entitlements from a clean tree.
-- [x] iOS tests: **639 executed, 1 skipped, 0 failures** on Xcode 27.2. The skipped
+- [x] iOS tests: **645 executed, 1 skipped, 0 failures** on Xcode 27.2. The skipped
   test is the deliberately opt-in production desk canary.
 - [x] Server frozen install, typecheck, and **89 tests** pass.
 - [x] Bench frozen install, typecheck, **66 tests**, and production build pass.
 - [x] Bench conformance: **18 documents**, request body, and reconstructed digests match.
+- [x] Bench offline browser suite: **9 passed** after installing its matching Chromium.
 - [x] Site frozen pnpm install and static build pass.
 - [x] Updated workflows pass `actionlint` including shell checks.
-- [x] macOS unsigned Debug build passes.
+- [x] macOS unsigned Debug build passed at the initial audit; repeat after runtime changes.
 - [x] iOS unsigned Release simulator build passes.
 
 Not exercised here: physical-device Shortcuts, live production provisioning,
