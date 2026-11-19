@@ -588,8 +588,8 @@ pins the refusal in both directions.
 2. The email must not belong to any existing Apple Account. Gmail
    plus-addressing makes this painless:
 
-   > Suggested email: **`chris.smothers+am-sandbox1@gmail.com`**
-   > (mail still lands in your normal inbox)
+   > Suggested email: **`developer+mirror-sandbox@example.com`**
+   > (replace this placeholder with an address you control)
 
 3. Fill the name/password/region form (pick your real region so prices look
    familiar). **Do not** sign into iCloud with this account anywhere — it's
@@ -999,7 +999,7 @@ TestFlight "What to Test" copy, when a beta build goes out:
 | `PRO_BETA_CODE_HASH` | 64 hex chars — `printf 'com.impulsemirror.probeta.v1%s' "$CODE" \| shasum -a 256` | Step 14; committed in `Signing.xcconfig` beside the plain-text code (since 2026-08-22); beware a stale local override |
 | ASC API Issuer ID | a UUID | ASC → Users and Access → Integrations → In-App Purchase |
 | ASC API Key ID + `.p8` | 10 chars + one-time download | same page, key `impulse-mirror-server-api` |
-| Sandbox tester | `chris.smothers+am-sandbox1@gmail.com` | Step 8 |
+| Sandbox tester | `developer+mirror-sandbox@example.com` | Step 8 |
 | Dead-man's switch | healthchecks.io check `impulse-mirror-canary` | Step 6 |
 | Local harness ports | Postgres `55434`, desk `4544`, fake AI `4545` | `scripts/lib/harness.sh` (`PGPORT`/`DESK_PORT`/`FAKE_PORT`) |
 | Xcode paid-loop test env | `AM_PAID_LOOP=1`, `AM_DESK_BASE_URL=http://localhost:4544`, `AM_OPENROUTER_BASE_URL=http://localhost:4545/api/v1` | scheme → Test → Arguments → Environment Variables |

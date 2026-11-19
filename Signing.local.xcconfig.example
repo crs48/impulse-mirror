@@ -14,9 +14,9 @@ BUNDLE_ID_BASE = com.yourname.impulsemirror
 APP_GROUP_ID = group.com.yourname.impulsemirror
 
 // ---------------------------------------------------------------------------
-// 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
-// nothing at all, which is the right default for a fork and for CI. The
-// shipping developer keeps his here too — they stay out of git either way.
+// Optional telemetry configuration. Leave these values out to keep crash
+// reporting and usage analytics inert. Experimental AI/research networking is
+// configured separately; see README. Keep local values out of git.
 // ---------------------------------------------------------------------------
 
 // Sentry project DSN (crash + error reporting). Without this, CrashReporter
