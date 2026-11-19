@@ -40,7 +40,7 @@ test or a certification that every historical file is safe to publish.
   setup, and the distinction between shipping and experimental network behavior.
 - [x] Add contribution and private vulnerability-reporting instructions.
 
-These workflow changes are local branch changes until merged. The existing
+These workflow changes are on the preparation branch until merged. The existing
 upstream self-hosted runner is still registered; see gate 1.
 
 ## Publication gates, in priority order
@@ -83,6 +83,7 @@ scanner's limit. A historical path inventory found no committed real `.env`,
 
 - [ ] Retire the old beta code everywhere it was used. The current free Release
   default is blank, but internal builds may still use an ignored local hash.
+  The local signing file has no beta hash configured at review time.
   This is a client-side feature latch, not server authorization; rotating it
   does not secure the pilot endpoint or revoke existing unlocked installs.
 - [ ] Review planning docs, screenshots, fixture prose, and golden files for
@@ -90,9 +91,12 @@ scanner's limit. A historical path inventory found no committed real `.env`,
   their authors consent to publication. Do not infer this from plausible prose.
 - [ ] Review author identities/emails in history and obtain the contributors'
   agreement to publication/licensing of material they own.
-- [ ] Inspect GitHub issues, PR bodies/comments/attachments, workflow logs and
-  artifacts, releases, wiki, and any refs outside the fetched set. They were
-  **not** cleared by the local Git scan.
+- [x] Scan current tracked-source archive and GitHub text with Gitleaks: zero
+  standard-pattern findings across 7.05 MB of source text and 148 issue/PR
+  bodies plus 3 conversation comments (no inline review comments). GitHub
+  currently lists no releases or retained workflow artifacts.
+- [ ] Review private prose, attachments, workflow logs, wiki, and refs outside
+  the fetched set. Pattern scans do not establish consent or catch all secrets.
 - [ ] Choose one publication route: retain history after review and any
   coordinated cleanup, or publish a clean source snapshot while keeping the
   development history private. A new public snapshot avoids shipping old build
@@ -162,9 +166,11 @@ relicense third-party dependencies or establish ownership of every asset.
 - [x] Inventory installed production JavaScript license declarations; add
   `THIRD_PARTY_NOTICES.md`, exact Swift SDK notices as an app resource, and
   Inter's OFL text in the website's public assets.
-- [ ] Finish the final browser-bundle/binary attribution inventory. The inventory
-  distinguishes LGPL libvips and MPL Lightning CSS build tools from MIT app
-  code. Public Apple verification certificates are not signing secrets.
+- [x] Emit browser-dependency notices from both Vite builds and confirm Inter
+  is present in the static output. Native notices are copied into both app
+  resource phases. Public Apple verification certificates are not signing secrets.
+- [ ] Review final release artifacts for complete attribution after any future
+  dependency or packaging changes.
 - [ ] Confirm `hello@impulsemirror.com` is monitored for support/security reports.
 - [ ] Check the App Store link, Pages deployment/custom domain, Railway GitHub
   source integration, webhooks, and any checkout paths after the repo rename.
@@ -205,13 +211,17 @@ telemetry configuration, or personal datasets:
 - [x] Bench offline browser suite: **9 passed** after installing its matching Chromium.
 - [x] Site frozen pnpm install and static build pass.
 - [x] Updated workflows pass `actionlint` including shell checks.
-- [x] macOS unsigned Debug build passed at the initial audit; repeat after runtime changes.
+- [x] macOS unsigned Debug build passes on the hosted PR runner after runtime changes.
 - [x] iOS unsigned Release simulator build passes.
+- [x] Full Postgres/fake-provider/simulator harness passes, including migrations,
+  issuance, renewal, failure handling, receipts, SQL delivery sweeps, and log
+  redaction. The harness now explicitly selects Debug when DerivedData also
+  contains a Release app.
+- [x] Confirm native notices are present in the built simulator app.
 
 Not exercised here: physical-device Shortcuts, live production provisioning,
-research submission, App Store signing/upload, hosted GitHub workflow execution,
-or the full Postgres/simulator E2E harness. No history rewrite or public release
-was performed.
+research submission, or App Store signing/upload. Hosted server/site/bench/Mac
+checks passed; hosted iOS and full-stack checks are still being verified. No history rewrite or public release was performed.
 
 ```mermaid
 flowchart TD

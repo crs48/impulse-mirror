@@ -33,8 +33,9 @@ The November 2026 inventory includes MIT, Apache-2.0, ISC, and BSD packages.
 The website's build pipeline also includes libvips under LGPL-3.0-or-later and
 Lightning CSS under MPL-2.0; these are build tools, not app code covered by the
 project MIT license. A license inventory is not a substitute for checking the
-actual files included in a binary or website release. Browser-bundle notices
-and the final distribution inventory remain on the publication checklist.
+actual files included in a binary or website release. Both website and bench builds emit `licenses/browser-dependencies.md` from
+the dependencies actually bundled by Vite. Inspect those notices alongside
+the app resources when preparing distribution artifacts.
 
 ## Apple verification certificates
 

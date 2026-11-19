@@ -16,6 +16,7 @@ export default defineConfig({
   preview: { port: 8788, strictPort: true },
   build: {
     outDir: "dist",
+    license: { fileName: "licenses/browser-dependencies.md" },
     // No asset becomes a data: URI, so the shipped policy can keep `img-src`
     // down to 'self' instead of admitting data: for the sake of a small SVG.
     assetsInlineLimit: 0,

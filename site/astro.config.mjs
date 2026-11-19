@@ -10,5 +10,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   site: 'https://impulsemirror.com',
   integrations: [react()],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    build: { license: { fileName: 'licenses/browser-dependencies.md' } },
+  },
 });

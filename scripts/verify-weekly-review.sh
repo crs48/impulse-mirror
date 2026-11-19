@@ -60,6 +60,7 @@ harness_start_simulator
 
 echo "▸ building the app"
 xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
+	-configuration Debug \
 	-destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
 	CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build >"$LOGS/build.log" 2>&1 \
 	|| fail "the app did not build — see $LOGS/build.log"
@@ -68,8 +69,10 @@ xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
 # run_app below.
 harness_await_simulator
 
-APP="$(find "$DERIVED/Build/Products" -name "ImpulseMirror.app" -maxdepth 3 | head -1)"
-[ -n "$APP" ] || fail "no built .app found"
+# Reused DerivedData may also contain Release or macOS products. The harness
+# needs the Debug simulator app because its launch overrides are Debug-only.
+APP="$DERIVED/Build/Products/Debug-iphonesimulator/ImpulseMirror.app"
+[ -d "$APP" ] || fail "no Debug simulator app found"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 
 # run_app <tag> <ready>  — launch, then wait for the OUTCOME <ready> names.
