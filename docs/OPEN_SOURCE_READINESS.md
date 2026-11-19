@@ -40,8 +40,8 @@ test or a certification that every historical file is safe to publish.
   setup, and the distinction between shipping and experimental network behavior.
 - [x] Add contribution and private vulnerability-reporting instructions.
 
-These workflow changes are on the preparation branch until merged. The existing
-upstream self-hosted runner is still registered; see gate 1.
+These workflow changes are on the preparation branch until merged. The personal
+runner registration and its local launch service have now been removed.
 
 ## Publication gates, in priority order
 
@@ -57,13 +57,14 @@ against self-hosted runners on public repositories in its
 [secure-use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
 
 - [ ] Merge and verify the hosted-runner workflows while the repo is private.
-- [ ] Unregister the repository's personal-machine runner in GitHub Settings →
-  Actions → Runners, and retire its local service. Coordinate this after the
-  workflow cutover so existing main-branch jobs are not stranded.
-- [ ] Verify that no organization runner group grants this repository access
-  to another persistent/private machine.
-- [ ] Run App CI and a labeled Weekly Review E2E PR on hosted machines. Local
-  validation cannot prove hosted simulator availability or runner permissions.
+- [x] Unregister personal runner 21 and uninstall its local launch service.
+  GitHub now reports zero repository runners; `launchctl` no longer lists the
+  service. Older branches must adopt the hosted workflow files to run CI.
+- [x] Verify the repository belongs to a personal account, so organization
+  runner groups do not apply; no repository runner remains registered.
+- [ ] Before merging, require green App CI and labeled Weekly Review E2E
+  checks on [PR #148](https://github.com/crs48/impulse-mirror/pull/148). The PR
+  jobs select GitHub-hosted runners; local validation alone is insufficient.
 
 ### 2. Decide what history and private material to publish
 
@@ -161,8 +162,10 @@ The MIT license now covers the project's original material; it does not
 relicense third-party dependencies or establish ownership of every asset.
 
 - [ ] Confirm ownership/provenance of root artwork, the app icon, website images,
-  design screenshots, and fixture text. Decide how the Impulse Mirror name/logo
-  may be used by forks.
+  design screenshots, and fixture text. There are 88 raster images, including
+  68 component snapshots and 6 onboarding mocks, plus 18 review JSON fixtures.
+  No GPS tags were found; four JPEGs carry UUID/signature provenance metadata,
+  which has been preserved. Decide how the name/logo may be used by forks.
 - [x] Inventory installed production JavaScript license declarations; add
   `THIRD_PARTY_NOTICES.md`, exact Swift SDK notices as an app resource, and
   Inter's OFL text in the website's public assets.
@@ -193,9 +196,10 @@ prompts, migration history, and historical design records retain their old names
   a newcomer may not have the same installed runtime as the maintainer.
 - [x] Add an unsigned iOS Release simulator build to App CI to cover
   configuration-specific feature/network gates.
-- [ ] Configure public-repo branch protection, required checks, dependency alerts,
-  and secret scanning/push protection where available. No settings were enabled
-  or visibility changed in this review.
+- [x] Enable GitHub vulnerability alerts and automated security-fix PRs.
+- [ ] Configure branch protection/required checks and secret scanning/push
+  protection for the chosen public repository. Required checks need to account
+  for path-filtered workflows. Repository visibility remains private.
 
 ## Verification record
 
@@ -221,7 +225,8 @@ telemetry configuration, or personal datasets:
 
 Not exercised here: physical-device Shortcuts, live production provisioning,
 research submission, or App Store signing/upload. Hosted server/site/bench/Mac
-checks passed; hosted iOS and full-stack checks are still being verified. No history rewrite or public release was performed.
+checks passed; the live iOS/full-stack results are attached to
+[PR #148](https://github.com/crs48/impulse-mirror/pull/148). No history rewrite or public release was performed.
 
 ```mermaid
 flowchart TD
