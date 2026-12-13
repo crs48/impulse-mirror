@@ -9,6 +9,40 @@ wire schema 2, no identifier of any kind). Designed in
 [0043](../docs/explorations/0043_%5B_%5D_PRODUCTION_AI_ACCESS_AND_ENTITLEMENT.md)
 and [0044](../docs/explorations/0044_%5B_%5D_ENTITLEMENT_SERVER_ON_RAILWAY.md).
 
+## Contributor quickstart
+
+The reflection app works without this server. Start with synthetic data and
+local fake services when working on the optional weekly-review beta:
+
+```sh
+brew install postgresql@16 xcodegen
+pnpm -C server install --frozen-lockfile
+./scripts/gen.sh
+PGBIN="$(brew --prefix postgresql@16)/bin" ./scripts/verify-weekly-review.sh
+```
+
+Run these commands from the repository root. The harness creates a throwaway
+Postgres cluster, starts a fake OpenRouter and the real desk, then launches a
+simulator with explicit local URLs and `-proBetaUnlocked`. It needs no upstream
+credentials and cleans up its processes on exit.
+
+For your own persistent desk, copy `server/.env.example` to an ignored local
+environment file, supply your own Postgres `DATABASE_URL`, OpenRouter management
+key, internal token, and Apple configuration, then export those values in your
+shell before running `pnpm -C server migrate` and `pnpm -C server dev`. The dev
+script does not automatically load `.env`. Keep `PILOT_MODE=false` unless you
+intend to issue pilot keys. If enabling it, configure `PILOT_TOKEN`, a conservative
+`PILOT_DAILY_CAP`, and provider spending limits; a client-side beta code is not
+server authorization. The deployed app currently has no purchase flow.
+
+Point a development app at **your** desk using `DESK_BASE_URL` in
+`Signing.local.xcconfig` (see the example), or the Debug launch arguments
+`-deskBaseURL http://localhost:3000 -proBetaUnlocked`. Run `scripts/gen.sh` after
+changing signing configuration. Release endpoints require HTTPS. An iPhone's
+`localhost` is the phone itself: use your own HTTPS development endpoint for
+physical-device testing. `CORPUS_BASE_URL` is independent and stays empty unless
+you are explicitly developing the parked research flow.
+
 ## Stack
 
 Node 22 · TypeScript · [Hono](https://hono.dev) · [Drizzle](https://orm.drizzle.team)

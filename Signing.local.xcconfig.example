@@ -1,40 +1,22 @@
-// Signing.local.xcconfig.example — per-developer signing override.
-//
-// Only a NON-shipping collaborator needs this. Chris (the ship identity) does
-// NOT: the committed Signing.xcconfig defaults are already his.
-//
-// Setup (Ananta):
-//   1. cp Signing.local.xcconfig.example Signing.local.xcconfig
-//   2. The three signing values below are already yours — nothing to fill in.
-//   3. ./scripts/gen.sh
-// The real Signing.local.xcconfig is git-ignored — it is never committed and
-// never overwrites your collaborator's values.
-//
-// Anyone else (a fork, a third machine) replaces all three with their own: the
-// values below are registered to Ananta's team and cannot be re-registered.
+// Copy this file to Signing.local.xcconfig (git-ignored), replace all three
+// signing placeholders with values registered to your own Apple Developer team,
+// then run ./scripts/gen.sh. Do not commit the local file.
+// Simulator-only builds can use Signing.xcconfig without copying this file.
 
-// Your 10-character Apple Developer Team ID (Xcode → Settings → Accounts, or
-// developer.apple.com → Membership). This one is Ananta's.
-DEVELOPMENT_TEAM = 3FKX973QVA
+// Xcode > Settings > Accounts, or developer.apple.com > Membership.
+DEVELOPMENT_TEAM = YOURTEAMID
 
-// Your app's FULL bundle id — the base the extensions hang off (`.Share`,
-// `.WebExtension`), NOT a prefix with `.app` appended. Must be globally unique
-// to your team: you cannot use com.impulsemirror (Chris's).
-//
-// This one is Ananta's, and it deliberately keeps the `.app` tail: her existing
-// App IDs are com.attentionmirror.app / .app.Share / .app.WebExtension, so
-// spelling the base this way reproduces all three exactly and nothing needs
-// re-registering.
-BUNDLE_ID_BASE = com.attentionmirror.app
+// Your app's FULL bundle id. Extensions append .Share and .WebExtension.
+// Replace "yourname" with a namespace you own; do not use the release app's ID.
+BUNDLE_ID_BASE = com.yourname.impulsemirror
 
-// The App Group registered under YOUR team. Chris owns
-// group.com.impulsemirror; this one is Ananta's.
-APP_GROUP_ID = group.com.attentionmirror.app
+// Register this App Group under your team before signing on a device.
+APP_GROUP_ID = group.com.yourname.impulsemirror
 
 // ---------------------------------------------------------------------------
-// 0052 — telemetry credentials. All OPTIONAL: leave them out and the app sends
-// nothing at all, which is the right default for a fork and for CI. The
-// shipping developer keeps his here too — they stay out of git either way.
+// Optional telemetry configuration. Leave these values out to keep crash
+// reporting and usage analytics inert. Experimental AI/research networking is
+// configured separately; see README. Keep local values out of git.
 // ---------------------------------------------------------------------------
 
 // Sentry project DSN (crash + error reporting). Without this, CrashReporter
@@ -62,15 +44,17 @@ APP_GROUP_ID = group.com.attentionmirror.app
 // no-ops. Never set a custom user identifier — see UsageAnalytics.swift.
 // TELEMETRYDECK_APP_ID = <YOUR_APP_ID>
 
-// Corpus ingest origin, for testing the weekly research tally against a local
-// server instead of production. Must be an origin only, no path.
-// CORPUS_BASE_URL = http://localhost:3001
+// Optional service origins. Blank disables each service. Use your own desk
+// and corpus, never the upstream production services for contributor testing.
+// Release requires HTTPS; Debug also permits loopback HTTP. Origins only, no path.
+// DESK_BASE_URL = http:$(SLASH)$(SLASH)localhost:3000
+// SLASH = /
+// CORPUS_BASE_URL = http:$(SLASH)$(SLASH)localhost:3001
 
 // 0075/0086 — the Pro beta access-code hash. The committed default is BLANK
 // (free launch: the beta is not offered — no code-entry row, no code opens the
 // build). Set a hash here to build an INTERNAL beta that accepts a code; the
-// shared developer code and its hash sit in a comment in Signing.xcconfig, or
-// generate your own:
+// code must be private and unique to your internal build. Generate its hash:
 //   printf 'com.impulsemirror.probeta.v1%s' "$CODE" | shasum -a 256 | cut -d' ' -f1
 // Remember to remove it before archiving a public release — the local file
 // wins, and a lingering hash quietly ships the code-entry row.

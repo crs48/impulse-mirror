@@ -35,6 +35,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CorpusBaseURL</key>
 	<string>$(CORPUS_BASE_URL)</string>
+	<key>DeskBaseURL</key>
+	<string>$(DESK_BASE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>

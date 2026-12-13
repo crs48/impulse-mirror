@@ -36,8 +36,10 @@ final class LiveDeskCanaryTests: XCTestCase {
         // and we want the desk consulted, not a local cache.
         ProvisionedKey.clear()
 
+        let endpoint = try XCTUnwrap(ServiceEndpoint.url(env["AM_CANARY_DESK_URL"]),
+                                     "the canary needs an explicit HTTPS desk origin")
         let grant = try await ProvisionedKey.obtainPilot(
-            id: canaryId, token: env["AM_PILOT_TOKEN"] ?? "")
+            id: canaryId, token: env["AM_PILOT_TOKEN"] ?? "", baseURL: endpoint)
 
         // 1 — the desk still sets an expiry. If this regresses, keys become
         // immortal again and the ~90-day cliff comes back in a new form.

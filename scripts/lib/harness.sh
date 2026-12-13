@@ -15,7 +15,7 @@
 # Every function is prefixed `harness_` except `fail`/`pass`, which are the
 # assertion vocabulary the callers read as prose.
 
-PGBIN="${PGBIN:-$(brew --prefix postgresql@14 2>/dev/null)/bin}"
+PGBIN="${PGBIN:-$(brew --prefix postgresql@16 2>/dev/null)/bin}"
 [ -x "$PGBIN/initdb" ] || PGBIN="$(dirname "$(command -v initdb)")"
 PGPORT="${PGPORT:-55434}"
 DESK_PORT="${DESK_PORT:-4544}"

@@ -129,30 +129,30 @@ final class ProBetaTests: XCTestCase {
 
     // MARK: - Defaults per build
 
-    /// These compile only in DEBUG, which is the only configuration the suite
-    /// runs in. The Release default (locked, full stop) is the `#else` branch
-    /// of the same three lines in `ProBeta.init` — reviewed there, and proven
-    /// on-device by the validation checklist's fresh-Release-install step.
-    func testADebugBuildStartsUnlocked() {
-        let beta = ProBeta(defaults: defaults, arguments: [])
+    func testAFreshBuildStartsLocked() {
+        XCTAssertFalse(ProBeta(defaults: defaults, arguments: []).isUnlocked)
+    }
+
+    func testDebugUnlockRequiresAnExplicitArgumentAndDoesNotPersist() {
+        let beta = ProBeta(defaults: defaults, arguments: ["-proBetaUnlocked"])
         XCTAssertTrue(beta.isUnlocked)
+        XCTAssertNil(defaults.object(forKey: ProBeta.storageKey))
+        XCTAssertFalse(ProBeta(defaults: defaults, arguments: []).isUnlocked)
     }
 
-    func testProBetaLockedArgumentPreviewsTheShippedDefault() {
-        let beta = lockedBeta()
-        XCTAssertFalse(beta.isUnlocked)
-        XCTAssertFalse(beta.isActive)
-    }
-
-    /// A stored decision beats the launch-argument default in BOTH directions:
-    /// an unlocked device stays unlocked across launches, and a `lock()` is
-    /// not undone by the next DEBUG launch.
-    func testAStoredValueOutranksTheArguments() {
+    func testDebugLockWinsEvenWithAnExistingUnlockAndBothArguments() {
         defaults.set(true, forKey: ProBeta.storageKey)
-        XCTAssertTrue(lockedBeta().isUnlocked)
+        let beta = ProBeta(defaults: defaults,
+                          arguments: ["-proBetaUnlocked", "-proBetaLocked"])
+        XCTAssertFalse(beta.isActive)
+        XCTAssertTrue(defaults.bool(forKey: ProBeta.storageKey),
+                      "previewing must not erase an existing user's latch")
+    }
 
+    func testStoredDecisionsSurviveWhenNoDebugOverrideIsRequested() {
+        defaults.set(true, forKey: ProBeta.storageKey)
+        XCTAssertTrue(ProBeta(defaults: defaults, arguments: []).isUnlocked)
         defaults.set(false, forKey: ProBeta.storageKey)
-        let beta = ProBeta(defaults: defaults, arguments: [])
-        XCTAssertFalse(beta.isUnlocked)
+        XCTAssertFalse(ProBeta(defaults: defaults, arguments: []).isUnlocked)
     }
 }

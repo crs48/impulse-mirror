@@ -1,14 +1,12 @@
-# Issues are for **defects**. Ideas and designs go through the exploration docs
-# (0051): docs/explorations/ is a plan tracker with a different lifecycle — an
-# exploration is checked off when its recommendations ship, whereas a bug is closed
-# when it stops happening. Conflating them is why bugs previously had nowhere to go.
 blank_issues_enabled: true
 contact_links:
   - name: Feature idea or design question
-    url: https://github.com/crs48/impulse-mirror/tree/main/docs/explorations
+    url: https://github.com/crs48/impulse-mirror/blob/main/CONTRIBUTING.md
     about: >-
-      Ideas live as numbered exploration docs, not issues. Read a few to see the
-      shape, then open a discussion or a PR adding one.
+      Read the contribution guide, then open an issue describing your proposal.
+  - name: Security report
+    url: https://github.com/crs48/impulse-mirror/blob/main/SECURITY.md
+    about: Report vulnerabilities privately; do not post credentials or personal data.
   - name: Privacy question
     url: https://github.com/crs48/impulse-mirror/blob/main/site/src/pages/privacy.md
     about: >-

@@ -41,13 +41,8 @@ enum ResearchContribution {
 
     /// The corpus endpoint. A distinct host from the entitlement desk so the two
     /// cannot share a request, a log line, or a TLS session.
-    static var corpusBaseURL: URL {
-        if let override = Bundle.main.infoDictionary?["CorpusBaseURL"] as? String,
-           !override.trimmingCharacters(in: .whitespaces).isEmpty,
-           let url = URL(string: override) {
-            return url
-        }
-        return URL(string: "https://attention-mirror-corpus.up.railway.app")!
+    static var corpusBaseURL: URL? {
+        ServiceEndpoint.configured("CorpusBaseURL")
     }
 
     /// Build and send, if consented and not already sent for this week.
@@ -61,7 +56,7 @@ enum ResearchContribution {
         week: String,
         consent: TelemetryConsent = .shared,
         defaults: UserDefaults = .standard,
-        send: (ResearchPayload) async throws -> Void = Self.post
+        send: (ResearchPayload) async throws -> Void = { try await Self.post($0) }
     ) async -> ResearchPayload? {
         // The park is on the WIRE, not just on the switch (0066, review fix).
         // Consent is a persisted value, so a container that was opted in under a
@@ -128,12 +123,15 @@ enum ResearchContribution {
 
     /// The transport. No `Authorization`, no cookie, no custom header that could
     /// become an identifier by accident.
-    private static func post(_ payload: ResearchPayload) async throws {
-        var req = URLRequest(url: corpusBaseURL.appendingPathComponent("v1/contribute"))
+    static func post(_ payload: ResearchPayload,
+                     baseURL: URL? = corpusBaseURL,
+                     session: URLSession = .shared) async throws {
+        guard let baseURL else { throw ReviewError.serviceNotConfigured }
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/contribute"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(payload)
-        let (_, resp) = try await URLSession.shared.data(for: req)
+        let (_, resp) = try await session.data(for: req)
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ReviewError.upstream(status: (resp as? HTTPURLResponse)?.statusCode ?? -1,
                                        message: "corpus")

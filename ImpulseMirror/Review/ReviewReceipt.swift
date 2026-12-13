@@ -141,9 +141,10 @@ enum ReviewReceiptOutbox {
 
     static func send(_ receipt: ReviewReceipt,
                      pilotId: String,
-                     session: URLSession = .shared) async -> SendResult {
-        var req = URLRequest(url: ProvisionedKey.deskBaseURL
-            .appendingPathComponent("v1/receipt"))
+                     session: URLSession = .shared,
+                     baseURL: URL? = ProvisionedKey.deskBaseURL) async -> SendResult {
+        guard let baseURL else { return .retryLater }
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/receipt"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         guard let body = try? JSONEncoder().encode(wireBody(receipt, pilotId: pilotId)) else {

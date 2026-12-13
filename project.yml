@@ -211,6 +211,7 @@ targets:
         # so a fresh clone or a fork sends nothing at all.
         SentryDSN: $(SENTRY_DSN)
         TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
+        DeskBaseURL: $(DESK_BASE_URL)
         CorpusBaseURL: $(CORPUS_BASE_URL)
         # 0075 — the Pro beta access-code hash (ProBeta.shippedHash). The code
         # itself is committed in plain text in Signing.xcconfig beside the
@@ -406,6 +407,7 @@ targets:
         # 0052 — see the iOS target: empty means inert.
         SentryDSN: $(SENTRY_DSN)
         TelemetryDeckAppID: $(TELEMETRYDECK_APP_ID)
+        DeskBaseURL: $(DESK_BASE_URL)
         CorpusBaseURL: $(CORPUS_BASE_URL)
         ProBetaCodeHash: $(PRO_BETA_CODE_HASH)   # 0075 — see the iOS target
         CFBundleShortVersionString: $(MARKETING_VERSION)

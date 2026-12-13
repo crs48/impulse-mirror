@@ -13,8 +13,7 @@ ImpulseMirror.xcodeproj/
 ImpulseMirror/Info.plist
 HarnessWidget/Info.plist
 
-# Per-developer signing override (0036). Ananta ships from the committed
-# Signing.xcconfig defaults; collaborators copy Signing.local.xcconfig.example.
+# Per-developer signing override; copy Signing.local.xcconfig.example.
 Signing.local.xcconfig
 
 # Entitlements are rendered from *.entitlements.template by scripts/gen.sh with
@@ -30,8 +29,20 @@ ImpulseMirrorMac/ImpulseMirrorMac.entitlements
 .swiftpm/
 .build/
 
-# Local validation build dir
-.build_dd/
+# Local validation builds and editor caches
+.build_*/
+.lsp/
+.calva/
+.clj-kondo/
+
+# Local credentials and signing artifacts (examples remain tracked)
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.mobileprovision
+*.xcarchive/
 
 # Landing site (Astro) — generated / installed
 site/node_modules/
@@ -61,6 +72,8 @@ __pycache__/
 # npm artefacts from a local `npm install` in server/ — the server uses pnpm.
 server/node_modules/
 server/package-lock.json
+# All three JavaScript projects use pnpm and its committed lockfiles.
+site/package-lock.json
 
 # 0068 — CI scratch. `.spm-pins` is the projection of project.yml's `packages:`
 # block that the SPM cache key hashes; `.derived/` is the fixed DerivedData path

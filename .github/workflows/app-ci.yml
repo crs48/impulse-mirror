@@ -8,14 +8,9 @@ name: App CI
 # SwiftData model, a Sentry API that moved in 9.x, and a migration missing from the
 # drizzle journal. This workflow is the thing that would have caught them.
 #
-# The macOS jobs run on a SELF-HOSTED runner since 0070 — the dev Mac,
-# registered against this repo — because hosted macOS minutes bill at 10x and
-# were ~$190/month. The clean-machine role this workflow used to play ("does it
-# compile with the SDKs in, on a machine with no state" — Sentry Cocoa ships
-# binary xcframeworks some dev machines cannot fetch, see 0052) now lives in
-# clean-build.yml, weekly on macos-latest. Enrolling a replacement runner:
-# Settings > Actions > Runners > New self-hosted runner; the default labels
-# (self-hosted, macOS, ARM64) are exactly what these jobs target.
+# Pull requests run on disposable GitHub-hosted machines. Never point public
+# contributor code at a maintainer's Mac, even with workflow approval enabled.
+# clean-build.yml also checks the toolchain weekly without a source change.
 
 # Paths are duplicated rather than shared with a YAML anchor: GitHub Actions does
 # not reliably resolve anchors in workflow files, and a silently-unfiltered trigger
@@ -38,6 +33,9 @@ on:
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
+      - "Signing.local.xcconfig.example"
+      - "ImpulseMirror.xctestplan"
+      - "scripts/gen.sh"
       - ".github/workflows/app-ci.yml"
   pull_request:
     paths:
@@ -48,7 +46,13 @@ on:
       - "lab/**"
       - "project.yml"
       - "Signing.xcconfig"
+      - "Signing.local.xcconfig.example"
+      - "ImpulseMirror.xctestplan"
+      - "scripts/gen.sh"
       - ".github/workflows/app-ci.yml"
+
+permissions:
+  contents: read
 
 concurrency:
   # A new push supersedes an in-flight run: macOS runner minutes are ~10x Linux.
@@ -74,8 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
       - name: Conformance (lab/src/core vs lab/goldens/) — no install
@@ -91,13 +97,15 @@ jobs:
       run:
         working-directory: lab
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           # No root package.json; the packageManager pin lives in lab/.
           # (Same arrangement as server-ci.yml.)
           package_json_file: lab/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: pnpm
@@ -106,13 +114,13 @@ jobs:
       # The page holds an OpenRouter key. The dependency tree is build-time only
       # and never runs in the page a key is pasted into (see the dev-vs-build
       # rule in lab/README.md), but it is still worth watching.
-      - run: pnpm audit --audit-level high || true
+      - run: pnpm audit --audit-level low
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: bench-e2e-traces
@@ -120,21 +128,21 @@ jobs:
           retention-days: 5
 
   test:
-    # Self-hosted (0070): the dev Mac, registered as a repo runner. Warm SPM
-    # packages and warm DerivedData live on its disk, so there are no cache
-    # steps and no Xcode selection here — the machine's Xcode is the
-    # toolchain, and clean-build.yml's weekly macos-latest run is the pin
-    # against toolchain drift and the packaged-SDK truth App CI's header
-    # promises.
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      # Idempotent no-ops on the standing machine, kept so the job still
-      # passes on a freshly enrolled one.
+      - name: Select the newest Xcode
+        run: |
+          latest=$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify
 
@@ -182,6 +190,14 @@ jobs:
               echo "::error::iOS tests failed"; exit 1;
             }
 
+      - name: Build the Release configuration (iOS simulator)
+        run: |
+          set -o pipefail
+          xcodebuild -project ImpulseMirror.xcodeproj -scheme ImpulseMirror \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | xcbeautify
+
   # The Mac app shares ~all of ImpulseMirror/ but compiles under a different
   # module name and platform, which has broken things the iOS build could not
   # see (0034) — and did again in 0066's review, where the Mac target's copy of
@@ -193,14 +209,20 @@ jobs:
   # so as a separate job it costs the same runner minutes and no wall clock, and
   # a Mac-only regression gets its own red box rather than hiding inside `test`.
   build-mac:
-    # Self-hosted (0070), same shape as `test` above: no Xcode selection, no
-    # SPM cache — the runner's disk is the cache.
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-latest
     timeout-minutes: 25
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -1)
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
 
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify

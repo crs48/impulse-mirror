@@ -11,10 +11,8 @@ now hang off the bare id (`com.impulsemirror.Share`, `.WebExtension`).
 Explorations 0001–0073, `docs/NAME_IDEAS.md`, the frozen
 prompts `review-prompt-v1…v10.txt`, and commit history say the old name
 because that was its name when they were written — do not "fix" them. The
-only live places the old string may legitimately appear: Ananta's
-per-developer ids in `Signing.local.xcconfig.example` (`com.attentionmirror.app`,
-`group.com.attentionmirror.app` — registered under her team, not ours to
-rename) and the Railway-generated desk/corpus hostnames
+old string may legitimately appear in existing per-developer signing overrides
+and in the Railway-generated desk/corpus hostnames
 (`attention-mirror-*.up.railway.app`), which are service names that survive
 a service rename and move only when custom domains are attached (0074).
 
@@ -111,27 +109,28 @@ behind the flat app lock, and privacy.md offers it.
 Things that will bite if forgotten:
 
 - **The unlock is an access code hashed into Info.plist**
-  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). The code is committed in
-  PLAIN TEXT in a comment in `Signing.xcconfig`, beside its hash — a
-  deliberate decision from 2026-08-22 (private repo, developer convenience,
-  only the hash ships), so do not "fix" it by scrubbing the code. Since
-  0086 the committed hash VALUE is blank (see above), so a build from a
-  clean clone accepts no code and shows no code-entry row; a
-  `PRO_BETA_CODE_HASH` in `Signing.local.xcconfig` wins over the committed
-  one (which is how internal beta builds are made — and how a forgotten
-  local hash ships the row by accident). The salt lives in `ProBeta.salt`;
-  the shasum one-liner is documented in `Signing.xcconfig`.
+  (`PRO_BETA_CODE_HASH` → `ProBetaCodeHash`). Keep the code outside git and
+  put only its hash in `Signing.local.xcconfig`. The old shared code was
+  removed for open-source preparation; it remains in history and must not
+  be reused. The committed hash value stays blank, so a clean Release build
+  accepts no code and shows no code-entry row. A local hash overrides that
+  default. The hash-generation command is documented in `Signing.xcconfig`.
 - **`isActive` and `isUnlocked` are the same value now**, and both names
   stay on purpose: `isActive` is what the product surfaces and the wake
   guard read, `isUnlocked` is what the Developer section reads. (Until
   2026-09-16 a live subscription outranked the latch in `isActive`.) Review
   Lab and Pilot Desk stay `#if DEBUG` inside the Developer section.
-- **DEBUG builds start unlocked**; `-proBetaLocked` previews the shipped
-  state. The **unit-test host launches `-proBetaLocked`** (in
-  `ImpulseMirror.xctestplan`, which is now the plan's only job) and that is
-  load-bearing: an unlocked host runs the launch wake mid-suite and
-  `ProvisionedKey.inFlightGrant` coalesces a test's stubbed provisioning
-  onto the host's production call.
+- **Fresh Debug and Release builds start locked.** Debug launch overrides
+  `-proBetaUnlocked` and `-proBetaLocked` do not change the stored latch; the
+  locked override wins. Existing saved unlocks are preserved by default.
+  The unit-test host explicitly launches locked to prevent background review
+  work from coalescing with stubbed requests. The test plan also supplies a
+  loopback desk URL; live canary tests require their own explicit HTTPS URL.
+- **No upstream endpoint is a build default.** Set `DESK_BASE_URL` and, only
+  when developing research submission, `CORPUS_BASE_URL` in the ignored local
+  signing file. HTTPS origins are required; Debug additionally allows HTTP on
+  localhost/loopback. Missing or invalid configuration makes no request, even
+  when an old beta latch or cached provider key exists.
 - `proBeta.unlocked` is a deliberate per-device UserDefaults latch (0065
   rules considered: "this device was shown the developer rows" is device
   state).
@@ -181,8 +180,8 @@ NOT apply to them. Do not delete them in a tidy-up pass.
   means deleting **all three** gates (sender, caller, UI). `ResearchPayload`
   and every corpus test still run in Debug, and the server is untouched.
   Note the consequence: Debug is now the only build that can POST, and
-  `corpusBaseURL` defaults to the **production** corpus, so flipping the debug
-  toggle on a real device writes a real row.
+  `corpusBaseURL` has no default. A configured endpoint plus explicit consent
+  is required before a Debug build can submit.
 
 Also 0066: the Journal section is gone from Settings, and `JournalsListView`
 takes an optional `Target` — a mirror shows only its own entries and is the
@@ -212,17 +211,12 @@ compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
 
-CI runner caveat (0070): every macOS job except two runs on a SELF-HOSTED
-runner — the dev Mac — with a warm Homebrew, warm SPM packages, persistent
-DerivedData, and whatever Xcode the machine has. A green run there does NOT
-prove a clean-machine build; `clean-build.yml` (weekly, `macos-latest`, cold
-everything, newest hosted Xcode) is the clean-machine truth now, and
-`review-canary.yml` is the other deliberate hosted holdout (it must fire when
-the dev Mac may be asleep). Two consequences worth knowing before touching CI:
-the Weekly Review E2E pair is label-gated on PRs (`run-e2e`) and otherwise
-runs only on merge to `main`; and if the runner is offline (lid closed,
-machine away) macOS jobs queue rather than run — `gh api
-repos/{owner}/{repo}/actions/runners` shows its status.
+CI runs on disposable GitHub-hosted machines, including all macOS PR jobs.
+Do not restore the old self-hosted developer-Mac configuration when the repo
+is public. `clean-build.yml` checks the current hosted toolchain weekly;
+`review-canary.yml` is restricted to the upstream repository because it uses
+production services. Weekly Review E2E remains label-gated on PRs (`run-e2e`)
+and runs on relevant pushes to `main`.
 
 ### The corpus payload, if you un-park it (0052, slimmed by 0054)
 
