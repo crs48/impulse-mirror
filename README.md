@@ -5,9 +5,11 @@ between you and the apps you open on autopilot. Answer in your own words,
 speak, or skip. Your mirror shows when you reach for each app and what you
 wrote, without timers or lockouts.
 
-[Website](https://impulsemirror.com) ·
+[Website](https://impulsemirror.com/) ·
+[App Store](https://apps.apple.com/us/app/impulse-mirror/id6820470608) ·
 [Source](https://github.com/crs48/impulse-mirror) ·
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) ·
+[Security](SECURITY.md) · [MIT license](LICENSE)
 
 ## What ships
 
@@ -168,6 +170,12 @@ explicit `AM_CANARY_DESK_URL`, and its separately configured credentials.
 | `ImpulseMirrorShare/`, `ImpulseMirrorWebExt/` | Parked share/Safari targets |
 | `project.yml`, `scripts/` | Generated-project definition and verification tools |
 | `docs/explorations/`, `docs/design/` | Historical design work; status and assumptions vary by document |
+
+## Governance and license
+
+Christopher Smothers and Ananta Pandey share final authority over the official
+project. [GOVERNANCE.md](GOVERNANCE.md) explains maintainer roles, how decisions
+are made, and the option of foundation stewardship if the project grows.
 
 Original project code is licensed under [MIT](LICENSE). Third-party software
 and assets retain their own licenses. The

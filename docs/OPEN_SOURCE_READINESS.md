@@ -9,6 +9,13 @@ Impulse Mirror; the GitHub repository has now been renamed to
 This is a source/configuration/history readiness review, not a penetration
 test or a certification that every historical file is safe to publish.
 
+On **2026-12-13**, the founders chose joint final authority under a BDFL-style
+model, with foundation stewardship as a possible future option. The copyright
+notice now names Christopher Smothers and Ananta Pandey. See
+[GOVERNANCE.md](../GOVERNANCE.md); these decisions do not assign contributors'
+copyrights or clear the remaining ownership/provenance checks. The verification
+and dependency-audit results below are dated 2026-11-19.
+
 ## Completed in this pass
 
 - [x] Fetch current upstream changes before reviewing; preserve the existing
@@ -39,6 +46,9 @@ test or a certification that every historical file is safe to publish.
 - [x] Rewrite the README around the current free app, public export, contributor
   setup, and the distinction between shipping and experimental network behavior.
 - [x] Add contribution and private vulnerability-reporting instructions.
+- [x] Name both founders in the copyright notice and document joint governance,
+  delegated maintainer roles, and a possible foundation handoff.
+- [x] Link the README prominently to the website, App Store, and governance policy.
 
 These workflow changes are on the preparation branch until merged. The personal
 runner registration and its local launch service have now been removed.

@@ -27,6 +27,14 @@ provide context, but a new contributor does not need to reproduce their format
 to start a conversation. Report security problems privately as described in
 [SECURITY.md](SECURITY.md).
 
+Christopher Smothers and Ananta Pandey share final authority over the official
+project. Contributions are welcome; maintainer roles and decision-making
+authority are explicitly delegated under [GOVERNANCE.md](GOVERNANCE.md).
+Submitting a contribution does not automatically grant a governance role,
+voting rights, or control over the project.
+
 Contributions to original project code are made under the [MIT license](LICENSE).
 Only submit material you have the right to contribute, and retain notices for
-third-party code or assets you introduce.
+third-party code or assets you introduce. Contributors retain whatever copyright
+they hold in their contributions unless they separately assign it in writing.
+Neither a merged PR nor the governance policy is a copyright assignment.
