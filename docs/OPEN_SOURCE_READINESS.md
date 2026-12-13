@@ -1,4 +1,9 @@
-# Impulse Mirror open-source readiness
+# Impulse Mirror open-source publication record
+
+**Published on 2026-12-13:** [PR #148](https://github.com/crs48/impulse-mirror/pull/148)
+was merged as `e4b8278` after all seven hosted checks passed. The website's
+GitHub links were verified live on all four pages before the existing repository
+was made public. Anonymous access to the repository was verified.
 
 Reviewed **2026-11-19**, starting from upstream `4951296` and the cleanup
 branch `codex/open-source-readiness`. The code is already named
@@ -22,14 +27,18 @@ complete the unchecked reviews below. A refreshed history scan found zero
 standard-pattern findings across 1,024 commits. The website audit now reports
 zero advisories after updating css-what to 8.1.0, and the four-page site build
 passes with GitHub links in the homepage navigation and every page's footer.
-The test harness now selects supported PostgreSQL 16; hosted validation is
-required before merging.
+The test harness now selects supported PostgreSQL 16. All seven hosted checks
+passed on `0242ebe`: iOS tests and Release build, Mac build, server, site,
+bench, conformance, and full-stack E2E. The iOS suite executed 645 tests with
+one intentional skip and zero failures on retry. Its first run failed a
+single-sample render-timing assertion; the unchanged commit passed on retry.
 
 ## Completed in this pass
 
 - [x] Fetch current upstream changes before reviewing; preserve the existing
   local `Signing.xcconfig` bundle-ID edit outside the cleanup commits.
-- [x] Rename the GitHub repository and local `origin`; verify it remains private.
+- [x] Rename the GitHub repository and local `origin`; keep it private during
+  preparation, then publish it on 2026-12-13 after the owner's instruction.
   GitHub Pages already uses `impulsemirror.com`, so its configured domain does
   not need a rename; the public website returned HTTP 200 after the rename.
   The old authenticated repository URL resolves to the new name. The local
@@ -59,10 +68,11 @@ required before merging.
   delegated maintainer roles, and a possible foundation handoff.
 - [x] Link the README prominently to the website, App Store, and governance policy.
 
-These workflow changes are on the preparation branch until merged. The personal
-runner registration and its local launch service have now been removed.
+These workflow changes were merged in PR #148 while the repository was private.
+The personal runner registration, local launch service, and local runner files
+have been removed.
 
-## Publication gates, in priority order
+## Review checklist and remaining follow-ups
 
 ### 1. Remove access to the developer Mac
 
@@ -75,13 +85,13 @@ approval is not a durable isolation boundary. GitHub specifically cautions
 against self-hosted runners on public repositories in its
 [secure-use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
 
-- [ ] Merge and verify the hosted-runner workflows while the repo is private.
+- [x] Merge and verify the hosted-runner workflows while the repo is private.
 - [x] Unregister personal runner 21 and uninstall its local launch service.
   GitHub now reports zero repository runners; `launchctl` no longer lists the
   service. Older branches must adopt the hosted workflow files to run CI.
 - [x] Verify the repository belongs to a personal account, so organization
   runner groups do not apply; no repository runner remains registered.
-- [ ] Before merging, require green App CI and labeled Weekly Review E2E
+- [x] Before merging, require green App CI and labeled Weekly Review E2E
   checks on [PR #148](https://github.com/crs48/impulse-mirror/pull/148). The PR
   jobs select GitHub-hosted runners; local validation alone is insufficient.
 
@@ -121,8 +131,11 @@ scanner's limit. A historical path inventory found no committed real `.env`,
   repository and its retained history on 2026-12-13. Removed caches, old planning
   revisions, author identities, and the former client beta code remain in that
   history. This choice does not revoke old credentials or establish asset rights.
-- [ ] Re-scan the exact publication candidate, including binary/archive assets
-  separately. Do not force-push rewritten shared history without coordination.
+- [x] Re-scan the exact tracked-source candidate, including archive/encoding
+  decoding, and refresh the GitHub-text scan: zero standard-pattern findings.
+  The merged source tree is identical to the checked candidate `0242ebe`.
+  Asset provenance remains a separate, unchecked review below. No history was
+  rewritten.
 
 ### 3. Make contributor builds independent of upstream production
 
@@ -215,9 +228,12 @@ prompts, migration history, and historical design records retain their old names
 - [x] Add an unsigned iOS Release simulator build to App CI to cover
   configuration-specific feature/network gates.
 - [x] Enable GitHub vulnerability alerts and automated security-fix PRs.
-- [ ] Configure branch protection/required checks and secret scanning/push
-  protection for the chosen public repository. Required checks need to account
-  for path-filtered workflows. Repository visibility remains private.
+- [x] Preserve the `main` rules requiring pull requests and preventing deletion
+  and force-pushes. Enable secret scanning, push protection, and private
+  vulnerability reporting after making the repository public.
+- [ ] Define required status checks that account for path-filtered workflows.
+- [ ] Stabilize the add-screen test's single cold/warm timing comparison on
+  shared runners; retain its deterministic symbol-resolution assertion.
 
 ## Verification record
 
@@ -244,11 +260,13 @@ telemetry configuration, or personal datasets:
 Not exercised here: physical-device Shortcuts, live production provisioning,
 research submission, or App Store signing/upload. Hosted server/site/bench/Mac
 checks passed; the live iOS/full-stack results are attached to
-[PR #148](https://github.com/crs48/impulse-mirror/pull/148). No history rewrite or public release was performed.
+[PR #148](https://github.com/crs48/impulse-mirror/pull/148). The November review
+performed no publication. The December 13 publication retained the existing
+history; it did not upload a new App Store release.
 
 ```mermaid
 flowchart TD
-    A[Current private repository] --> B[Merge cleanup and verify hosted CI]
+    A[Private preparation] --> B[Merge cleanup and verify hosted CI]
     B --> C[Unregister personal runner]
     B --> D[Isolate development services and update dependencies]
     B --> E[Review history, personal material, and asset rights]
