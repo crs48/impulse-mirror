@@ -15,10 +15,10 @@ The reflection app works without this server. Start with synthetic data and
 local fake services when working on the optional weekly-review beta:
 
 ```sh
-brew install postgresql@14 xcodegen
+brew install postgresql@16 xcodegen
 pnpm -C server install --frozen-lockfile
 ./scripts/gen.sh
-PGBIN="$(brew --prefix postgresql@14)/bin" ./scripts/verify-weekly-review.sh
+PGBIN="$(brew --prefix postgresql@16)/bin" ./scripts/verify-weekly-review.sh
 ```
 
 Run these commands from the repository root. The harness creates a throwaway

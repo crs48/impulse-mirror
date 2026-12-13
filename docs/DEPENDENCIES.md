@@ -16,6 +16,10 @@ Audit results are time-sensitive and do not prove that code is vulnerability-fre
 - `site`: unifont pins undici; the override stays within undici 8 and takes its
   security fixes. Vite's esbuild and source-map-js also need patched transitive
   resolutions. Revisit these overrides on the next upstream upgrade.
+- `site`: SVGO and css-select still request css-what 7. Override both to the
+  patched 8.1 line for the December 2026 selector parsing/serialization
+  advisories. Verify SVG optimization and the site build when changing this;
+  remove the overrides once those upstream dependencies require css-what 8.1+.
 
 ## Verification after updates
 

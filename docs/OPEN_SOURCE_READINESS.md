@@ -1,8 +1,7 @@
 # Impulse Mirror open-source readiness
 
 Reviewed **2026-11-19**, starting from upstream `4951296` and the cleanup
-branch `codex/open-source-readiness`. **Keep the repository private until the
-remaining publication gates below are resolved.** The code is already named
+branch `codex/open-source-readiness`. The code is already named
 Impulse Mirror; the GitHub repository has now been renamed to
 [`crs48/impulse-mirror`](https://github.com/crs48/impulse-mirror).
 
@@ -15,6 +14,16 @@ notice now names Christopher Smothers and Ananta Pandey. See
 [GOVERNANCE.md](../GOVERNANCE.md); these decisions do not assign contributors'
 copyrights or clear the remaining ownership/provenance checks. The verification
 and dependency-audit results below are dated 2026-11-19.
+
+On **2026-12-13**, the repository owner authorized merging PR #148 and making
+the existing repository public, retaining its development history. This
+supersedes the earlier hold on publication; it does not certify ownership or
+complete the unchecked reviews below. A refreshed history scan found zero
+standard-pattern findings across 1,024 commits. The website audit now reports
+zero advisories after updating css-what to 8.1.0, and the four-page site build
+passes with GitHub links in the homepage navigation and every page's footer.
+The test harness now selects supported PostgreSQL 16; hosted validation is
+required before merging.
 
 ## Completed in this pass
 
@@ -108,11 +117,10 @@ scanner's limit. A historical path inventory found no committed real `.env`,
   currently lists no releases or retained workflow artifacts.
 - [ ] Review private prose, attachments, workflow logs, wiki, and refs outside
   the fetched set. Pattern scans do not establish consent or catch all secrets.
-- [ ] Choose one publication route: retain history after review and any
-  coordinated cleanup, or publish a clean source snapshot while keeping the
-  development history private. A new public snapshot avoids shipping old build
-  caches and private planning revisions. Neither route eliminates the need to
-  retire exposed credentials.
+- [x] Choose the publication route: the owner authorized publishing the existing
+  repository and its retained history on 2026-12-13. Removed caches, old planning
+  revisions, author identities, and the former client beta code remain in that
+  history. This choice does not revoke old credentials or establish asset rights.
 - [ ] Re-scan the exact publication candidate, including binary/archive assets
   separately. Do not force-push rewritten shared history without coordination.
 

@@ -84,7 +84,7 @@ jobs:
       # The harness spins its own throwaway cluster, so only the binaries
       # matter.
       - name: Install Postgres binaries
-        run: brew install postgresql@14
+        run: brew install postgresql@16
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
@@ -102,7 +102,7 @@ jobs:
 
       - name: Verify the weekly review loop end to end
         run: |
-          PGBIN="$(brew --prefix postgresql@14)/bin"
+          PGBIN="$(brew --prefix postgresql@16)/bin"
           export PGBIN
           ./scripts/verify-weekly-review.sh
 
