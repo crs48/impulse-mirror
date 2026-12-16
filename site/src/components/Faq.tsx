@@ -7,14 +7,14 @@ const items = [
   },
   {
     q: "Where does my data go?",
-    a: "Nowhere. Every impulse, reflection, and transcript stays on your phone. There is no account and no server holding a copy. Voice notes are transcribed on your device and the audio is deleted afterwards.",
+    a: "Your reflections stay on your iPhone unless you choose to share them. No account is needed. Impulse Mirror never sends your notes to an AI service. Voice notes are transcribed on your device and the audio is deleted afterwards.",
   },
   {
     // Describes the streams privacy.md documents rather than denying them. The
     // TelemetryDeck app id ships blank today, so nothing is actually sent; if
     // that changes, this answer is already correct. See privacy.md.
     q: "Do you track me or use analytics?",
-    a: "No advertising identifiers, and no profile of you. Two things can leave the app: anonymous crash reports, and counts of named events like finishing onboarding. Neither can contain anything you wrote or said, and each has its own switch in Settings.",
+    a: "No advertising identifiers, and no profile of you. You can opt into sharing two kinds of diagnostics: anonymous crash reports, and counts of named events like finishing onboarding. Neither can contain anything you wrote or said, and each has its own switch in Settings.",
   },
   {
     q: "How does it pop up before I open an app?",

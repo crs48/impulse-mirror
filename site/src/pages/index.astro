@@ -11,6 +11,19 @@ import Faq from "../components/Faq.tsx";
   <HowItWorks />
   <MirrorShowcase />
 
+  <section aria-labelledby="export-title" class="mx-auto max-w-[760px] px-5 pt-20 sm:px-8 sm:pt-28">
+    <h2 id="export-title" class="scroll-mt-24">What else can your reflections tell you?</h2>
+    <div class="mt-6 space-y-5 text-[17px] leading-relaxed text-[var(--text-soft)]">
+      <p>Try reading a few notes from different apps side by side. Maybe you check Instagram for a friend’s photos and Reddit for a reply. How often are you looking for a little company?</p>
+      <p>To explore on your own, go to <strong>Settings → Export your data</strong>. You’ll get a JSON file with your full history of tracked app opens, including dates, times, skipped prompts, and the text of your written and spoken reflections.</p>
+      <p>You can also give a few reflections to an AI tool you trust and ask a question like this one.</p>
+      <blockquote class="rounded-3xl bg-[#f5e8df] p-6 text-ink sm:p-8">
+        “What reasons come up across different apps? Show me the notes behind each pattern. Where are you guessing? What’s one small experiment I could try to get more of what I enjoy?”
+      </blockquote>
+      <p class="text-[15px]"><strong>You choose what to share.</strong> Impulse Mirror keeps your reflections on your iPhone. Before using an outside AI service, copy just the notes you want to explore, remove personal details, and check how the service handles uploads.</p>
+    </div>
+  </section>
+
   <section id="faq" class="mx-auto max-w-[760px] px-5 pb-16 pt-20 sm:px-8 sm:pt-28" style="scroll-margin-top:80px">
     <h2 class="mb-8">Questions</h2>
     <Faq client:visible />
