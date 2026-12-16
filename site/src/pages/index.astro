@@ -11,6 +11,15 @@ import Faq from "../components/Faq.tsx";
   <HowItWorks />
   <MirrorShowcase />
 
+  <section aria-labelledby="export-title" class="mx-auto max-w-[760px] px-5 pt-20 sm:px-8 sm:pt-28">
+    <h2 id="export-title" class="scroll-mt-24">What else can your reflections tell you?</h2>
+    <div class="mt-6 space-y-5 text-[17px] leading-relaxed text-[var(--text-soft)]">
+      <p>Look for moments when the same feeling leads you to different apps. What was happening just before you reached for your phone? How did you feel afterward?</p>
+      <p>To explore on your own, go to <strong>Settings → Export your data</strong>. You’ll get a JSON file with your full history of tracked app opens, including dates, times, skipped prompts, and the text of your written and spoken reflections.</p>
+      <p>Copy your exported data into an AI tool and ask it to analyze your habits.</p>
+    </div>
+  </section>
+
   <section id="faq" class="mx-auto max-w-[760px] px-5 pb-16 pt-20 sm:px-8 sm:pt-28" style="scroll-margin-top:80px">
     <h2 class="mb-8">Questions</h2>
     <Faq client:visible />

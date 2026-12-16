@@ -15,7 +15,7 @@ interface Props {
 
 const {
   title = "Impulse Mirror · What draws you in?",
-  description = "Get curious about why you reach for the apps you love. Reflect in your own words and see patterns over time. Free for iPhone, with no timers or lockouts.",
+  description = "Get curious about why you reach for the apps you love. Reflect in your own words and see patterns over time. Free and private, with no timers or lockouts.",
   chrome = "full",
 } = Astro.props;
 
@@ -96,9 +96,9 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
         {chrome === "full" ? (
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-x-7">
             {nav.map((item) => (
-              <a href={item.href} class="hidden sm:inline text-[14px] font-medium" style="color:var(--text-soft)">{item.label}</a>
+              <a href={item.href} class="hidden md:inline text-[14px] font-medium" style="color:var(--text-soft)">{item.label}</a>
             ))}
-            <a href={androidUrl} class="hidden md:inline text-[14px] font-medium">Android port ↗</a>
+            <a href={repositoryUrl} class="hidden sm:inline text-[14px] font-medium">GitHub ↗</a>
             <a href={appStoreUrl} class="pill-dark h-9 px-4 text-[13.5px]" style="gap:7px">
               <AppleLogo width={12} />Get the app
             </a>
@@ -120,7 +120,7 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
           <span class="text-[13.5px]" style="color:var(--text-faint)">© {new Date().getFullYear()} Impulse Mirror.</span>
         </div>
         <div class="flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]" style="color:rgba(60,60,67,0.55)">
-          <a href={repositoryUrl}>iOS source</a>
+          <a href={repositoryUrl}>GitHub</a>
           <a href={androidUrl}>Android community port</a>
           <a href={href("privacy")}>Privacy</a>
           <a href={href("terms")}>Terms</a>
