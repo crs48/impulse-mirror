@@ -2,36 +2,54 @@
 import AppleLogo from "./AppleLogo.astro";
 import PhoneFrame from "./PhoneFrame.astro";
 import ReflectScreen from "./screens/ReflectScreen.astro";
-import { appStoreUrl } from "../consts";
+import { appStoreUrl, androidUrl } from "../consts";
 ---
 
-<section id="top" class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-center gap-10 overflow-hidden px-5 pb-10 pt-12 sm:gap-14 sm:px-8 sm:pb-0 sm:pt-20">
-  <div class="min-w-[min(340px,100%)] max-w-[520px] flex-[1_1_420px]">
-    <h1 class="text-[clamp(42px,4.6vw,62px)] font-bold leading-[1.06]" style="letter-spacing:-2.2px;text-wrap:balance">Find your unconscious loops.</h1>
-    <p class="mt-6 text-[18px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">
-      Your apps unlock connection, creativity, serendipity, and livelihood. But
-      they're also built to addict you and siphon your attention.
-    </p>
-    <p class="mt-4 text-[18px] leading-[1.6]" style="color:var(--text-soft);text-wrap:pretty">
-      Impulse Mirror helps you stay in charge.
-    </p>
-    <div class="mt-[34px] flex flex-wrap items-center gap-3">
-      <a href={appStoreUrl} class="pill-dark h-[52px] px-[26px] text-[16px]">
-        <AppleLogo width={16} />Download on the App Store
+<section id="top">
+  <div class="scene">
+    <div class="intro">
+      <h1>A pause before<br/>you <em>scroll.</em></h1>
+      <p>Impulse Mirror gives you a moment to ask why you’re opening an app. Say it out loud, type a few words, or skip and carry on.</p>
+      <a href={appStoreUrl} class="pill-dark h-14 px-7">
+        <AppleLogo width={18} />Download on the App Store
       </a>
-      <a href="#features" class="pill-soft h-[52px] px-[26px] text-[16px]">
-        Take a look <span class="text-[15px]">↓</span>
-      </a>
+      <div class="links">Free for iPhone <span>·</span> <a href={androidUrl}>Android on GitHub ↗</a></div>
+    </div>
+    <div class="device">
+      <PhoneFrame width={270}><ReflectScreen /></PhoneFrame>
     </div>
   </div>
-
-  {/* The phone bleeds off the section's bottom edge: a whole device floating in
-      cream reads as an unmoored object, and cropping it lets it be large without
-      the 605-vs-366 height fight with the text column. Hard cut, no fade. The
-      crop is set to land below the mic so the controls survive. */}
-  <div class="mx-auto px-2 pt-3 sm:-mb-[84px] sm:translate-y-[56px]">
-    <PhoneFrame width={340}>
-      <ReflectScreen />
-    </PhoneFrame>
-  </div>
 </section>
+
+<style>
+  #top {
+    background: url("../assets/lake.svg") 55% bottom / max(1420px, 100%) 100% no-repeat;
+    overflow: hidden;
+  }
+  .scene {
+    max-width: 1120px;
+    margin: auto;
+    padding: 52px 32px 78px;
+    display: grid;
+    grid-template-columns: 56% 44%;
+    align-items: center;
+  }
+  .intro { padding-bottom: 152px; }
+  h1 { font-size: clamp(56px, 7vw, 90px); line-height: .99; }
+  em { color: #a04638; }
+  p { max-width: 435px; margin: 26px 0 30px; font-size: 19px; line-height: 1.55; text-wrap: pretty; }
+  .links { font-size: 14px; margin-top: 16px; }
+  .links span { margin-inline: 5px; }
+  .links a { text-decoration: underline; text-underline-offset: 4px; }
+  .device { justify-self: center; transform: rotate(5deg); }
+  @media (min-width: 801px) { p { width: 39vw; } }
+  @media (max-width: 800px) {
+    #top { background-size: 190% 72%; background-position: right bottom; background-color: #fbfaf7; }
+    .scene { display: flex; flex-direction: column; padding: 44px 20px 0; gap: 44px; }
+    .intro { text-align: center; padding: 0; }
+    h1 { font-size: clamp(42px, 12vw, 70px); }
+    p { font-size: 17px; margin: 20px auto 24px; }
+    .device { transform: scale(.83) rotate(4deg); transform-origin: top; margin-bottom: -110px; }
+    .pill-dark { font-size: 15px; padding-inline: 19px; }
+  }
+</style>

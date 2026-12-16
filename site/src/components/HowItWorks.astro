@@ -1,25 +1,34 @@
 ---
 const steps = [
-  { n: 1, title: "Reach", body: "You tap one of your apps. The Shortcuts automation opens Impulse Mirror first." },
-  { n: 2, title: "Reflect", body: "Impulse Mirror prompts you to reflect on what impulse brought you there. Speak it, type it, or skip." },
-  { n: 3, title: "Carry on", body: "The app opens. Nothing is blocked, and your answer is saved to its mirror." },
+  ["Pick an app", "Start with one you often open without thinking. Impulse Mirror walks you through setting it up in Apple Shortcuts."],
+  ["Catch the moment", "The next time you tap that app, a question pops up. What brought you here? Even “I’m waiting for the bus” is enough."],
+  ["Choose what’s next", "Go ahead and open the app, or put your phone away. You can always skip the question. There’s no timer or lockout."],
 ];
 ---
 
-<section id="how" class="mx-auto max-w-[1120px] px-5 pt-20 sm:px-8 sm:pt-28" style="scroll-margin-top:80px">
-  <h2 class="text-[clamp(29px,3.4vw,38px)] font-bold" style="letter-spacing:-1px">How it works</h2>
-  <div class="mt-11 grid gap-[18px]" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
-    {steps.map((s) => (
-      <div class="card px-7 py-[26px]">
-        <div class="flex gap-[5px]">
-          {[1, 2, 3].map((seg) => (
-            <div class="h-1 flex-1 rounded-sm" style={`background:${seg <= s.n ? "#1d1d1f" : "rgba(60,60,67,0.15)"}`}></div>
-          ))}
-        </div>
-        <div class="mt-4 text-[12.5px]" style="font-weight:590;color:rgba(60,60,67,0.45)">Step {s.n}</div>
-        <div class="mt-1 text-[21px] font-bold" style="letter-spacing:-0.3px">{s.title}</div>
-        <p class="mt-2 text-[14.5px] leading-[1.55]" style="color:var(--text-mute);text-wrap:pretty">{s.body}</p>
-      </div>
+<section id="how" class="mx-auto max-w-[1120px] px-6 py-20 sm:px-8 sm:py-28">
+  <h2 class="text-center">How it works</h2>
+  <ol class="mt-12 grid gap-9 md:grid-cols-3 md:gap-12">
+    {steps.map(([title, body], index) => (
+      <li>
+        <span>{index + 1}</span>
+        <h3 class="mt-5 mb-3 font-semibold text-xl">{title}</h3>
+        <p>{body}</p>
+      </li>
     ))}
-  </div>
+  </ol>
 </section>
+
+<style>
+  span {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    background: #ffdfbe;
+    border-radius: 50%;
+    font: italic 27px Georgia, serif;
+  }
+  li:nth-child(2) span { background: #facdc4; }
+  li:last-child span { background: #dfd9ee; }
+</style>
