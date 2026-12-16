@@ -90,3 +90,22 @@ body { font-family: var(--font-sans); letter-spacing: -0.01em; }
 .prose a.pill-dark { color: var(--color-cream); text-decoration: none; }
 .prose a.pill-dark:hover { color: var(--color-cream); }
 .prose strong { color: var(--text); font-weight: 590; }
+
+.landing {
+  --color-ink: #302f48;
+  --text-soft: #554e61;
+  --text-mute: #554e61;
+  color: var(--color-ink);
+}
+.landing :is(h1, h2) {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -.05em;
+}
+.landing h2 { font-size: clamp(38px, 5vw, 56px); line-height: 1.06; }
+.landing :is(#how, #features) p { line-height: 1.65; color: var(--text-soft); }
+.landing section { scroll-margin-top: 64px; }
+.landing nav a:hover:not(.pill-dark) { text-decoration: underline; text-underline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
