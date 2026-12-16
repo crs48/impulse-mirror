@@ -1,20 +1,20 @@
 # Impulse Mirror
 
-Impulse Mirror is an iOS and macOS app that puts a moment of reflection
+Impulse Mirror is an iOS app that puts a moment of reflection
 between you and the apps you open on autopilot. Answer in your own words,
 speak, or skip. Your mirror shows when you reach for each app and what you
 wrote, without timers or lockouts.
 
 [Website](https://impulsemirror.com/) ·
 [App Store](https://apps.apple.com/us/app/impulse-mirror/id6820470608) ·
-[Source](https://github.com/crs48/impulse-mirror) ·
+[Android source](https://github.com/dasomji/ImpulseMirrorAndroid) ·
+[iOS source](https://github.com/crs48/impulse-mirror) ·
 [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) ·
 [Security](SECURITY.md) · [MIT license](LICENSE)
 
 ## What ships
 
-- Per-app reflection through Shortcuts on iPhone; an activation observer and
-  floating panel on macOS.
+- Per-app reflection through Shortcuts on iPhone.
 - Per-app reach charts, recent reflections, a journal, and pause controls.
 - Optional app lock and a JSON export of your reach log, reflections, tracked
   apps, and observation coverage, available in Settings → Export your data.
@@ -26,12 +26,11 @@ reviews. Weekly reviews remain an internal beta. Safari interception and
 research contributions are parked features; their code is retained for future
 work. Older design documents describe previous versions of the product.
 
-## Build the Apple apps
+## Build the iOS app
 
-Requirements: macOS, Xcode with the iOS/macOS 26 SDKs or newer, and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). Deployment targets are
-**iOS 17+ and macOS 14+**. A recent SDK is needed even though the newer UI APIs
-are guarded at runtime.
+Use Xcode with the iOS 26 SDK or newer and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen). The app supports **iOS 17+**.
+Newer UI APIs are guarded at runtime.
 
 ```sh
 git clone https://github.com/crs48/impulse-mirror.git
@@ -41,7 +40,7 @@ brew install xcodegen
 open ImpulseMirror.xcodeproj
 ```
 
-Choose the `ImpulseMirror` scheme for iOS or `ImpulseMirrorMac` for macOS.
+Choose the `ImpulseMirror` scheme in Xcode.
 Use `scripts/gen.sh` whenever project or signing configuration changes: it
 renders the App Group entitlements before running XcodeGen. The project,
 most generated plists, and entitlements are not committed. The script also enables
@@ -87,7 +86,7 @@ exercise UI and tests, but cannot prove that device automation loop.
 
 ```mermaid
 flowchart LR
-    A[Open a tracked app] --> B[Shortcuts intent or Mac activation observer]
+    A[Open a tracked app] --> B[Shortcuts intent]
     B --> C[Reflect or skip]
     C --> D[Continue to the app or put it down]
     C --> E[(On-device SwiftData)]
@@ -165,7 +164,6 @@ explicit `AM_CANARY_DESK_URL`, and its separately configured credentials.
 | Path | Contents |
 |---|---|
 | `ImpulseMirror/` | Shared SwiftUI app, models, reflection, charts, export, review pipeline |
-| `ImpulseMirrorMac/` | Mac entry point and interception UI |
 | `ImpulseMirrorTests/` | Logic, migration, contract, and snapshot tests |
 | `ImpulseMirrorShare/`, `ImpulseMirrorWebExt/` | Parked share/Safari targets |
 | `project.yml`, `scripts/` | Generated-project definition and verification tools |
