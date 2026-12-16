@@ -13,7 +13,7 @@ import { appStoreUrl, androidUrl } from "../consts";
       <a href={appStoreUrl} class="pill-dark h-14 px-7">
         <AppleLogo width={18} />Download on the App Store
       </a>
-      <div class="links">Free for iPhone <span>·</span> <a href={androidUrl}>Android on GitHub ↗</a></div>
+      <div class="links">Free for iPhone<br/><a href={androidUrl}>Independent community port for Android ↗</a></div>
     </div>
     <div class="device">
       <PhoneFrame width={270}><ReflectScreen /></PhoneFrame>
@@ -38,8 +38,7 @@ import { appStoreUrl, androidUrl } from "../consts";
   h1 { font-size: clamp(56px, 7vw, 90px); line-height: .99; }
   em { color: #a04638; }
   p { max-width: 435px; margin: 26px 0 30px; font-size: 19px; line-height: 1.55; text-wrap: pretty; }
-  .links { font-size: 14px; margin-top: 16px; }
-  .links span { margin-inline: 5px; }
+  .links { font-size: 14px; margin-top: 16px; line-height: 1.8; text-wrap: balance; }
   .links a { text-decoration: underline; text-underline-offset: 4px; }
   .device { justify-self: center; transform: rotate(5deg); }
   @media (min-width: 801px) { p { width: 39vw; } }

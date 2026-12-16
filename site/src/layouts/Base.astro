@@ -98,7 +98,7 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
             {nav.map((item) => (
               <a href={item.href} class="hidden sm:inline text-[14px] font-medium" style="color:var(--text-soft)">{item.label}</a>
             ))}
-            <a href={androidUrl} class="hidden md:inline text-[14px] font-medium">Android ↗</a>
+            <a href={androidUrl} class="hidden md:inline text-[14px] font-medium">Android port ↗</a>
             <a href={appStoreUrl} class="pill-dark h-9 px-4 text-[13.5px]" style="gap:7px">
               <AppleLogo width={12} />Get the app
             </a>
@@ -121,7 +121,7 @@ const containerMax = chrome === "full" ? "max-w-[1120px]" : "max-w-[680px]";
         </div>
         <div class="flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]" style="color:rgba(60,60,67,0.55)">
           <a href={repositoryUrl}>iOS source</a>
-          <a href={androidUrl}>Android source</a>
+          <a href={androidUrl}>Android community port</a>
           <a href={href("privacy")}>Privacy</a>
           <a href={href("terms")}>Terms</a>
           <a href={href("support")}>Help &amp; Support</a>

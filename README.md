@@ -7,10 +7,11 @@ wrote, without timers or lockouts.
 
 [Website](https://impulsemirror.com/) ·
 [App Store](https://apps.apple.com/us/app/impulse-mirror/id6820470608) ·
-[Android source](https://github.com/dasomji/ImpulseMirrorAndroid) ·
 [iOS source](https://github.com/crs48/impulse-mirror) ·
 [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) ·
 [Security](SECURITY.md) · [MIT license](LICENSE)
+
+The [Android app](https://github.com/dasomji/ImpulseMirrorAndroid) is an independent community port.
 
 ## What ships
 
