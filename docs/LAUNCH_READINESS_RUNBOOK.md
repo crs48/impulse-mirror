@@ -863,7 +863,8 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 > opens it, and the app carries no visible trace of payments or the weekly
 > review. Consequences for this pass:
 >
-> - **Notes for Review need NO disclosure** for the free release. Guideline
+> - **Notes for Review need NO disclosure of the beta** for the free release
+>   (new features still have to be described there, 2.3.1(a)). Guideline
 >   2.3.1 targets *undisclosed dormant features a reviewer could activate*;
 >   a blank-hash build has no activation path at all — the paid loop is
 >   compiled-but-unreachable, the same sanctioned shape as the parked
@@ -901,8 +902,10 @@ is a release-shape smoke test, not an iteration loop. Iterate in sandbox
 
 ## Step 15 — Notes for Review (guideline 2.3.1 — this is what makes it legal)
 
-**While the committed hash is blank (0086): skip this step.** There is
-nothing to disclose — the reviewer's build contains no reachable beta, no
+**While the committed hash is blank (0086): say nothing about the beta.**
+What the update adds still belongs in the notes, feature by feature: 2.3.1(a)
+rejects general descriptions, and 0094 has the text for its own features. There
+is no beta to disclose — the reviewer's build contains no reachable beta, no
 purchasable product, and no code that opens anything. Disclosure without an
 activation path would only invite questions about a feature the build
 cannot show.

@@ -5,7 +5,7 @@ title: Terms of Service
 
 # Terms of Service
 
-<p style="font-size:14px;color:var(--text-faint)">Last updated: August 29, 2026</p>
+<p style="font-size:14px;color:var(--text-faint)">Last updated: December 26, 2026</p>
 
 Impulse Mirror is provided as is, without warranty of any kind. By using it,
 you agree to these terms. If you don't agree, please don't use the app.
@@ -26,11 +26,12 @@ what it costs, how billing works, and how to cancel.
 
 ## Your data is yours
 
-Everything you write and reflect on stays on your device. We never receive it.
-You can export all of your reflections as a file at any time from Settings.
-Because your data lives on your device, a device backup is the only copy. We
-cannot recover anything for you if you delete the app. The
-[Privacy Policy](/privacy) is the authoritative account.
+Everything you write and reflect on stays on your device unless you export it or
+send it to another app yourself. We never receive it. You can export all of your
+reflections as a file at any time from Settings. We keep no copy, so a device
+backup is the only one, apart from what you export. We cannot recover anything
+for you if you delete the app. The [Privacy Policy](/privacy) is the
+authoritative account.
 
 ## Your responsibilities
 
