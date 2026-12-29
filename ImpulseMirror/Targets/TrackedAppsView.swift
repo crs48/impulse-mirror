@@ -33,9 +33,9 @@ import SwiftData
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
-    @State private var setup: Setup?
+    /// Not private, like `Setup`, so that a test can begin with the cover up.
+    @State var setup: Setup?
     @State private var manageTarget: Target?
     // 0078 review — the arrival problem: an intent-driven reflection presents
     // at the ROOT, and a root cover cannot present while this view's own
@@ -47,7 +47,7 @@ struct TrackedAppsView: View {
     /// below were flags of their own beside the target, and a cover is built with
     /// the flags of the last render: an app already on the list opened on the style
     /// step after all, with no way to remove it.
-    private struct Setup: Identifiable {
+    struct Setup: Identifiable {
         let target: Target
         /// Whether it opens on the style step (2026-09-08). True when the tap made
         /// a mirror — a new one, or an untracked row revived — and false when it
@@ -97,7 +97,9 @@ struct TrackedAppsView: View {
     /// Two seconds of "Copied" on the note's button, so the tap has an answer.
     @State private var copiedAddress = false
     @State private var copiedReset: Task<Void, Never>?
-    @Environment(\.openURL) private var openURL
+    /// Set to close this screen. A flag, because it pushes a page and may read
+    /// neither `dismiss` nor `openURL` (`EnvironmentReader`).
+    @State private var isDone = false
 
     /// 0088 — the catalog, built once instead of on every body evaluation.
     ///
@@ -161,6 +163,47 @@ struct TrackedAppsView: View {
     private static let indexWidth: CGFloat = 22
 
     var body: some View {
+        catalog
+            // A full-screen cover, not a sheet (0078 device feedback,
+            // 2026-08-24): the accordion is a screen the user flips open and
+            // returns to while building the automation, and doing that inside
+            // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
+            // inside a drawer. Full screen is also what onboarding shows, so
+            // the one setup surface now *presents* the same everywhere too.
+            //
+            // 0094 — around the whole screen, and nothing may go around it. Inside
+            // a `ScrollViewReader`, or before a `navigationDestination(item:)`,
+            // SwiftUI builds what a cover shows a second time whenever light turns
+            // to dark (iOS 18 and later), and iOS does that to every app that
+            // leaves the screen, for the picture in the app switcher. So the steps
+            // were gone as soon as somebody went to Shortcuts to follow them, and
+            // the verdict of the test with them. `GuideCoverTests` turns the
+            // lights off and on.
+            .compatFullScreenCover(item: $setup) {
+                // 0088 review — fires no matter how the cover closed. See
+                // `dismissesAfterSetup`'s own doc for why this checks the
+                // property directly instead of a flag each exit had to
+                // remember to set.
+                finish()
+            } content: { setup in
+                NavigationStack {
+                    // Two steps since 2026-09-08 — the style, then the guide
+                    // — so the flow reads the same here as in onboarding. The
+                    // cover's chrome (the title, the Close) belongs to the
+                    // flow now, because it changes with the step.
+                    AddMirrorFlow(target: setup.target,
+                                  asksStyle: setup.asksStyle,
+                                  onUntrack: setup.showsUntrack ? {
+                                      untrackFromSetup(setup.target)
+                                      self.setup = nil
+                                  } : nil,
+                                  onClose: { self.setup = nil })
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var catalog: some View {
         // Hoisted above the ZStack so the scroll and the rail share one
         // evaluation. `groups` sorts and buckets all 220 rows; asking for it
         // in both places walked the catalog twice per keystroke.
@@ -267,6 +310,7 @@ struct TrackedAppsView: View {
             }
             .background(Tokens.surface.ignoresSafeArea())
             .searchable(text: $query, prompt: "Search apps")
+            .disabled(searchIsAsleep)
             // Reset to the top whenever the results change. Without this the
             // scroll offset survives the query: search from halfway down a
             // 220-app list and the matching rows render above the viewport, so
@@ -277,8 +321,9 @@ struct TrackedAppsView: View {
             .navigationTitle("Add a Mirror")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { isDone = true } }
             }
+            .dismissed(when: isDone)
             // 0088 — the only thing that rebuilds the catalog. `initial: true`
             // seeds it, so there is no separate seeding path to keep in step.
             //
@@ -293,38 +338,11 @@ struct TrackedAppsView: View {
             // is for a live screen being typed into, which that test does not
             // model.
             .onChange(of: targetsSignature, initial: true) { _, _ in rebuildCatalog() }
-            // A full-screen cover, not a sheet (0078 device feedback,
-            // 2026-08-24): the accordion is a screen the user flips open and
-            // returns to while building the automation, and doing that inside
-            // a drag-dismissable, rubber-banding sheet felt unheld — a drawer
-            // inside a drawer. Full screen is also what onboarding shows, so
-            // the one setup surface now *presents* the same everywhere too.
             .onChange(of: reflectionRouter.pending) { _, pending in
                 if pending != nil {
                     setup = nil
                     manageTarget = nil
                     ownPage = nil
-                }
-            }
-            .compatFullScreenCover(item: $setup) {
-                // 0088 review — fires no matter how the cover closed. See
-                // `dismissesAfterSetup`'s own doc for why this checks the
-                // property directly instead of a flag each exit had to
-                // remember to set.
-                finish()
-            } content: { setup in
-                NavigationStack {
-                    // Two steps since 2026-09-08 — the style, then the guide
-                    // — so the flow reads the same here as in onboarding. The
-                    // cover's chrome (the title, the Close) belongs to the
-                    // flow now, because it changes with the step.
-                    AddMirrorFlow(target: setup.target,
-                                  asksStyle: setup.asksStyle,
-                                  onUntrack: setup.showsUntrack ? {
-                                      untrackFromSetup(setup.target)
-                                      self.setup = nil
-                                  } : nil,
-                                  onClose: { self.setup = nil })
                 }
             }
             // 0094 — a mirror of their own: naming one, or the page about using it.
@@ -498,7 +516,9 @@ struct TrackedAppsView: View {
                     .textSelection(.enabled)
 
                 HStack(spacing: Tokens.Space.s) {
-                    noteChip("Email", systemImage: "envelope") { requestApp() }
+                    EnvironmentReader(\.openURL) { openURL in
+                        noteChip("Email", systemImage: "envelope") { requestApp(openURL) }
+                    }
                     noteChip(copiedAddress ? "Copied" : "Copy",
                              systemImage: copiedAddress ? "checkmark" : "doc.on.doc") {
                         copyAddress()
@@ -563,7 +583,7 @@ struct TrackedAppsView: View {
     /// Hand the draft to Mail. `openURL` reporting false is the one way this
     /// feature can fail, and without the alert it would present as a button
     /// that does nothing.
-    private func requestApp() {
+    private func requestApp(_ openURL: OpenURLAction) {
         guard let name = requestableName, let mail = AppRequest.mailURL(for: name) else { return }
         openURL(mail) { opened in
             if opened {
@@ -788,11 +808,18 @@ struct TrackedAppsView: View {
         present(.creating, for: MirrorCreation.track(entry, in: ctx))
     }
 
+    /// iOS 17 gives the search its keyboard back up to a second later, when the
+    /// new app reaches the list underneath. A search that is off cannot take it.
+    private var searchIsAsleep: Bool {
+        if #available(iOS 18, macOS 15, *) { return false }
+        return setup != nil || manageTarget != nil
+    }
+
     /// The one place a route turns into something on screen.
     private func present(_ route: AddMirrorRoute, for target: Target) {
         #if canImport(UIKit)
-        // iOS 17 leaves the keyboard of a search up, over the very styles the
-        // next screen asks them to choose from (0094).
+        // iOS 17 leaves the keyboard of a search up over whatever opens, on top
+        // of the very styles to choose from (0094). `searchIsAsleep` keeps it down.
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                         to: nil, from: nil, for: nil)
         #endif
@@ -827,7 +854,7 @@ struct TrackedAppsView: View {
     /// this screen has done its job; opened from Settings, the list is where they
     /// were.
     private func finish() {
-        if dismissesAfterSetup { dismiss() } else { ownPage = nil }
+        if dismissesAfterSetup { isDone = true } else { ownPage = nil }
     }
 
     /// The one account of what untracking from either setup surface does —

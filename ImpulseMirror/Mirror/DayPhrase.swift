@@ -35,10 +35,12 @@ enum DayPhrase {
         return start.formatted(sameYear ? style : style.year())
     }
 
+    /// Rounded, because a day on which the clocks change is an hour off. Where
+    /// that hour is midnight's the day begins at 01:00, and the calendar counts
+    /// none from there to the next one: yesterday was still "Today" (0094).
     private static func daysBack(_ day: Date, now: Date, calendar: Calendar) -> Int {
-        calendar.dateComponents([.day],
-                                from: calendar.startOfDay(for: day),
-                                to: calendar.startOfDay(for: now)).day ?? 0
+        let distance = calendar.startOfDay(for: now).timeIntervalSince(calendar.startOfDay(for: day))
+        return Int((distance / 86_400).rounded())
     }
 
     /// The display line on a past day, standing where today's greeting stands

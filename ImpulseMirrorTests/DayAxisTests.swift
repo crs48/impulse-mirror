@@ -190,6 +190,20 @@ final class DayAxisTests: XCTestCase {
         XCTAssertTrue(phrase.contains("2025"), phrase)
     }
 
+    /// In Beirut the clocks go forward at midnight, so that Sunday begins at
+    /// 01:00 and is 23 hours long. It was still "Today" on the Monday (0094).
+    func testADayWithoutAMidnightIsYesterdayTheDayAfter() {
+        cal.timeZone = TimeZone(identifier: "Asia/Beirut")!
+        let sunday = date(2027, 3, 28)
+        XCTAssertEqual(cal.component(.hour, from: cal.startOfDay(for: sunday)), 1, "the day this is about")
+        func title(on day: Date) -> String { DayPhrase.title(sunday, now: day, calendar: cal) }
+        XCTAssertEqual(title(on: date(2027, 3, 28, 23)), "Today")
+        XCTAssertEqual(title(on: date(2027, 3, 29, 0, 5)), "Yesterday")
+        XCTAssertEqual(title(on: date(2027, 3, 29, 23)), "Yesterday")
+        XCTAssertEqual(title(on: date(2027, 3, 30)), "March 28")
+        XCTAssertEqual(DayPhrase.title(date(2027, 3, 27), now: sunday, calendar: cal), "Yesterday")
+    }
+
     // MARK: - DayPhrase.headline
 
     /// Only today wears its day: on any other page the display line above has

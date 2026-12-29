@@ -464,7 +464,12 @@ struct ImpulseMirrorApp: App {
                     NavigationStack { DiagnosticsView() }
                 }
                 #endif
+                // 0094 — on the screen, never on the window around it. When
+                // Shortcuts starts the app in the background, iOS 17 builds
+                // this screen before it passes on what the window was given,
+                // and to ask for reaches without a store is no empty answer:
+                // Core Data ends the app, so the reflection never came up.
+                .modelContainer(AppDatabase.shared.container)
         }
-        .modelContainer(AppDatabase.shared.container)
     }
 }

@@ -24,8 +24,9 @@ struct ImpulseMirrorMacApp: App {
                         WebIngest.run()   // 0033 — fold extension droppings into SwiftData
                     }
                 }
+                // On the screen, not on the window: see `ImpulseMirrorApp`.
+                .modelContainer(AppDatabase.shared.container)
         }
-        .modelContainer(AppDatabase.shared.container)
 
         // Menu-bar presence: interception state at a glance, plus the toggles that
         // define the agent lifecycle (observer on/off, start at login).

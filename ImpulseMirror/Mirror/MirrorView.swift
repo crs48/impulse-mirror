@@ -9,7 +9,6 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dismiss) private var dismiss
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
@@ -29,6 +28,7 @@ struct MirrorView: View {
     @State private var notificationAccess = NotificationState.shared
     @State private var showPauseSheet = false
     @State private var reflectionRouter = ReflectionRouter.shared
+    @State private var mirrorRouter = MirrorRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
@@ -273,9 +273,10 @@ struct MirrorView: View {
     /// has already sent them off-device. Until reporting settles what it keeps,
     /// "delete" would mean less than it says.
     ///
-    /// Dismiss AFTER the save. `mirrorDestination` falls back to a manual fetch,
-    /// so this screen survives the row leaving the home's tracked-only `@Query`
-    /// and nothing pops on its own.
+    /// The page closes because `body` sees the mirror go, which is after the
+    /// save. Nothing else would do it: `mirrorDestination` falls back to a manual
+    /// fetch, so this screen survives the row leaving the home's tracked-only
+    /// `@Query`.
     private func remove() {
         target.isTracked = false
         // 0077 — close the observation window. Without this the days after a
@@ -284,7 +285,6 @@ struct MirrorView: View {
         target.endObserving()
         Target.pruneResidue(for: target.id)
         ctx.saveRecordingFailure()
-        dismiss()
     }
 
     /// The re-added mirror's door back to the connect guide and its test.
@@ -367,6 +367,9 @@ struct MirrorView: View {
                 pendingRemoval = true
             }
         }
+        // 0094 — on `body` for the same reason: from the setup state there is
+        // no `content` to hear it.
+        .dismissed(when: !target.isTracked)
         // 0094 — on `body` too. The automation firing for the first time takes
         // away the row that opened this, and the app lock takes the whole page,
         // and neither may close a walk somebody is halfway through.
@@ -402,6 +405,15 @@ struct MirrorView: View {
             confirmingRemoval = false
             showPauseSheet = false
             connecting = false
+        }
+        // "See your mirror", from a question that came up over a page pushed from
+        // here (0094). This mirror is where the home's path already ends, so
+        // nothing there would close that page.
+        .onChange(of: mirrorRouter.pendingTargetId) { _, asked in
+            guard asked == target.id else { return }
+            showingJournal = false
+            showingOverview = false
+            showingSetupGuide = false
         }
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }
