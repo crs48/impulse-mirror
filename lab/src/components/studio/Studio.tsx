@@ -448,12 +448,12 @@ function ImportTab({
   return (
     <>
       <Muted className="mb-2">
-        Paste the app's export (<code>schemaVersion 7</code>) or a fixture JSON.
+        Paste the app's export (any <code>schemaVersion</code>) or a fixture JSON.
         An export is sliced to one week; the preceding week becomes the prior
         counts, so the comparisons are real.
       </Muted>
       <Textarea rows={10} aria-label="Import JSON" value={text}
-        placeholder='{"schemaVersion": 7, "reaches": [...] }'
+        placeholder='{"schemaVersion": 9, "reaches": [...] }'
         onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-xs text-ink-dim">
@@ -483,28 +483,19 @@ function rowsFromExport(
 
   const rows: ReachRow[] = [];
   const priorCounts: Record<string, number> = {};
-  for (const entry of exportRows(payload)) {
-    // Not every exported row is a reach: schema 7 carries journaling and
-    // after-closing session notes too, and both are second rows about an open
-    // the log already counted. `counted` is the app's own boundary. Absent
-    // means a schema 6 or older file, where only worded reaches were exported.
-    if (entry.counted === false) continue;
-    const at = new Date(entry.timestamp);
+  for (const { at, app, words } of exportRows(payload)) {
     if (Number.isNaN(at.getTime())) continue;
     if (at > end || at < priorStart) continue;
     if (at < start) {
-      priorCounts[entry.app] = (priorCounts[entry.app] ?? 0) + 1;
+      priorCounts[app] = (priorCounts[app] ?? 0) + 1;
       continue;
     }
-    // A wordless row is KEPT, as `words: ""` — which is what that field has
-    // always meant here ("most of a real week"). Schema 7 is the first export
-    // that can actually supply them; before it the lab had to generate them.
     rows.push({
       day: WEEKDAYS[at.getDay()] ?? "Mon",
       hour: at.getHours(),
       minute: at.getMinutes(),
-      app: entry.app,
-      words: entry.text ?? "",
+      app,
+      words,
     });
   }
   return { rows, priorCounts };

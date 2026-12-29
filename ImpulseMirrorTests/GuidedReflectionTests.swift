@@ -85,7 +85,7 @@ final class GuidedReflectionTests: XCTestCase {
     /// entry in neither of them while still looking like one in the store.
     /// (`ReflectionsExport` stopped filtering in 0093 — it exports wordless
     /// reaches on purpose — but it trims before asking, so an empty string
-    /// still exports as a null `text`, not as words.)
+    /// still exports as a null `reflection`, not as words.)
     func testAnUnansweredFlowIsNilRatherThanEmpty() {
         XCTAssertNil(GuidedAnswers().sentence(appName: app))
     }
@@ -249,8 +249,7 @@ final class GuidedReflectionTests: XCTestCase {
         XCTAssertEqual(InputMethod.resolve(voice: true, keyboard: true, guided: false), .mixed)
     }
 
-    /// The raw value is on the wire (the JSON export) and in every existing
-    /// store, so it is not free to rename.
+    /// The raw value is in every existing store, so it is not free to rename.
     func testTheStoredNameIsStable() {
         XCTAssertEqual(InputMethod.buttons.rawValue, "buttons")
         XCTAssertEqual(Reach(at: Date(), intercepted: true, reflection: "x",

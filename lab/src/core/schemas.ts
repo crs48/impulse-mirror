@@ -45,49 +45,63 @@ export const WeeklyDigestSchema = z.object({
   reachLog: z.array(z.string()).optional(),
 });
 
-/** One row of the app's export. Everything past `app` is tolerated as absent,
- * so a file from any schema the app has shipped still imports. */
-const ExportRowSchema = z.object({
-  timestamp: z.string(),
+/** A reach in the app's export since schema 9 (0094). `time` is the phone's own
+ * clock time with its distance from UTC. */
+const ReachSchema = z.object({
+  time: z.string(),
   app: z.string(),
-  /** Schema 7: the frozen catalog key, stable across a rename. */
-  appKey: z.string().nullish(),
-  text: z.string().nullish(),
-  /** Schema 7 made this total ("none" for a reach with no words). */
-  inputMethod: z.string().nullish(),
-  wordCount: z.number().optional(),
-  trigger: z.string().optional(),
-  event: z.string().optional(),
-  /** Schema 7: did a reflection surface appear, or did the app slide open. */
-  intercepted: z.boolean().optional(),
-  /** Schema 7: does this row count as a reach (`MirrorStats.uncounted`)?
-   * Absent in schema 6 and older, where every exported row carried words. */
-  counted: z.boolean().optional(),
-  id: z.string().optional(),
+  reflection: z.string().nullable(),
 });
 
-/** The app's own export (ReflectionsExport.swift), for the studio's importer.
- *
- * Both array keys are accepted, and exactly one is present in any real file:
- * schema 7 renamed `reflections` to `reaches` when the export stopped being
- * reflection-centric. Older files on disk still import — the studio is a door
- * for whatever JSON a user has kept, not only for the current build's. */
+/** A row up to schema 8: a reach or a note, in UTC. Nothing past `app` is
+ * required, so every file with a `schemaVersion` still imports. */
+const OldRowSchema = z.object({
+  timestamp: z.string(),
+  app: z.string(),
+  text: z.string().nullish(),
+  trigger: z.string().optional(),
+  /** Schemas 7 and 8 only: is this row a reach? */
+  counted: z.boolean().optional(),
+});
+
+/** The app's own export (ReflectionsExport.swift), for the studio's importer,
+ * which takes the older files a user has kept, not only the current build's.
+ * `reflections` is what schema 6 and earlier called the rows. */
 export const ReflectionsExportSchema = z.object({
   schemaVersion: z.number(),
-  exportedAt: z.string().optional(),
-  reaches: z.array(ExportRowSchema).optional(),
-  reflections: z.array(ExportRowSchema).optional(),
+  reaches: z.array(z.union([ReachSchema, OldRowSchema])).optional(),
+  reflections: z.array(OldRowSchema).optional(),
 }).refine((p) => p.reaches !== undefined || p.reflections !== undefined, {
   message: "expected `reaches` (schema 7 and later) or `reflections` (schema 6 and earlier)",
 });
 
 export type ReflectionsExport = z.infer<typeof ReflectionsExportSchema>;
 
-/** The rows of an export, whichever key this file's schema used. */
-export function exportRows(
-  payload: ReflectionsExport,
-): z.infer<typeof ExportRowSchema>[] {
-  return payload.reaches ?? payload.reflections ?? [];
+/** One reach out of an export. */
+export interface ExportRow {
+  /** Read it with the local getters: `getHours()` is the hour to use. */
+  at: Date;
+  app: string;
+  /** Empty when they gave no reason, which is most of a real week. */
+  words: string;
+}
+
+/** What the older schemas called journaling and after-closing notes. */
+const NOTES = ["self-started", "after closing"];
+
+/** The reaches of an export, the same whichever schema it is. Notes are left
+ * out: they are second rows about an open that has its own. */
+export function exportRows(payload: ReflectionsExport): ExportRow[] {
+  return (payload.reaches ?? payload.reflections ?? []).flatMap((row) => {
+    if ("time" in row) {
+      // Without the distance from UTC, so that this machine's getters give the
+      // phone's clock time in whatever time zone the lab runs.
+      const at = new Date(row.time.slice(0, "2026-12-20T18:30:00".length));
+      return [{ at, app: row.app, words: row.reflection ?? "" }];
+    }
+    const isReach = row.counted ?? !NOTES.includes(row.trigger ?? "");
+    return isReach ? [{ at: new Date(row.timestamp), app: row.app, words: row.text ?? "" }] : [];
+  });
 }
 
 export const CatalogSchema = z.object({

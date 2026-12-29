@@ -38,8 +38,8 @@ enum QuickReflectionCopy {
     /// like one.
     ///
     /// Ananta's wording, 2026-09-07. The second clause is not comfort: these
-    /// words never leave the device, and someone deciding how honest to be
-    /// deserves to know that at the moment they decide.
+    /// words stay on the device unless the person exports them, and someone
+    /// deciding how honest to be deserves to know that at the moment they decide.
     ///
     /// Lowercase on purpose, as the original was: a placeholder that
     /// sentence-cases itself reads as an instruction.

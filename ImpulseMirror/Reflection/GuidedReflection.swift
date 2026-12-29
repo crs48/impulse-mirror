@@ -183,7 +183,7 @@ struct GuidedAnswers: Equatable, Sendable {
     /// `""` would be an entry in neither while still looking like one in the
     /// store. (`ReflectionsExport` stopped filtering in 0093 — it exports
     /// wordless reaches deliberately — but it trims before deciding, so a
-    /// `""` reach still exports as a null `text`, never as words.)
+    /// `""` reach still exports as a null `reflection`, never as words.)
     func sentence(appName: String) -> String? {
         let clauses = zip(script, chosen).compactMap { question, index -> String? in
             guard let index, question.options.indices.contains(index) else { return nil }

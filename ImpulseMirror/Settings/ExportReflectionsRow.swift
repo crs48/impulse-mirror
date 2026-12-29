@@ -17,18 +17,18 @@ import SwiftUI
 /// full-text JSON should not outlive its Face ID gated moment in tmp.
 ///
 /// **The row latches while it works** (0093). Measured on the simulator, the
-/// write costs 0.08s at a month of heavy use (3k reaches), 0.23s at three
-/// months, and 1.03s at a year (36.5k reaches, 12.6MB) — linear, ~362 bytes
-/// and ~28µs a row. A phone is slower, so a long history means seconds. Two
-/// things follow, and only one of them is fixed here: a second tap can no
-/// longer queue a second write or a second Face ID prompt, which is what
-/// `isWriting` is for. The frozen UI is NOT fixed, because
-/// `ReflectionsExport.write` is `@MainActor` and synchronous — see its note on
-/// the streaming rewrite, which is the change that would actually free the
-/// main thread. So the spinner marks that the work was started, not progress
-/// through it; there is nothing to report progress against.
+/// write costs 1.1s at a year of heavy use (36.5k reaches, 6.3MB; 0094), about
+/// five times that on iOS 17, and it grows with the history. Two things follow,
+/// and only one of them is fixed here: a second tap can no longer queue a
+/// second write or a second Face ID prompt, which is what `isWriting` is for.
+/// The frozen UI is NOT fixed, because `ReflectionsExport.write` is
+/// `@MainActor` and synchronous — see its note on writing off the main thread,
+/// the change that would actually free it. So the spinner marks that the work
+/// was started, not progress through it; there is nothing to report progress
+/// against.
 struct ExportReflectionsRow: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var exportItem: ExportItem?
     @State private var isWriting = false
@@ -69,6 +69,13 @@ struct ExportReflectionsRow: View {
         // fall outside what a `Form` recognises as its rows.
         .sheet(item: $exportItem, onDismiss: { ReflectionsExport.cleanup() }) { item in
             ExportDataSheet(written: item.written)
+        }
+        // Leaving for the AI app is the usual next step here (0094), so the
+        // drawer must not wait open behind the lock: whoever picks the phone up
+        // next would find the whole log one tap from being sent. `.background`,
+        // so the share sheet and Control Center do not close it.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, AppLock.shared.isActive { exportItem = nil }
         }
     }
 

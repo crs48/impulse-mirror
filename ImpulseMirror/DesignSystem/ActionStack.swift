@@ -40,20 +40,36 @@ struct PrimaryAction: View {
 
     var body: some View {
         Button(action: action) {
-            Group {
-                if let systemImage {
-                    Label(title, systemImage: systemImage)
-                } else {
-                    Text(title)
-                }
-            }
-            .font(.amAction)
-            .foregroundStyle(Tokens.onInk)
-            .frame(maxWidth: .infinity)
-            .frame(height: Tokens.primaryHeight)
-            .background(Capsule().fill(Tokens.textPrimary))
+            PrimaryActionLabel(title, systemImage: systemImage)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// `PrimaryAction`'s face without the button, for the one verb that cannot be
+/// one: a `ShareLink` brings its own (0094).
+struct PrimaryActionLabel: View {
+    let title: String
+    var systemImage: String?
+
+    init(_ title: String, systemImage: String? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Group {
+            if let systemImage {
+                Label(title, systemImage: systemImage)
+            } else {
+                Text(title)
+            }
+        }
+        .font(.amAction)
+        .foregroundStyle(Tokens.onInk)
+        .frame(maxWidth: .infinity)
+        .frame(height: Tokens.primaryHeight)
+        .background(Capsule().fill(Tokens.textPrimary))
     }
 }
 

@@ -1,235 +1,64 @@
 import Foundation
 import SwiftData
 
-/// Exports the user's reach log as JSON for the share sheet — local-first: your
-/// data is yours (0009, reworked 0045, slimmed 0054). A plain user feature since
-/// 0086: the button lives in Settings' Privacy section, always visible (it spent
-/// 0066–0086 as a developer row).
+/// Writes the user's whole record into one JSON file for the share sheet: your
+/// data is yours (0009). A plain user feature since 0086, in Settings' Privacy
+/// section.
 ///
-/// **Reach-centric since schema 7 (0093).** It was reflection-centric until
-/// then — one row per reach that carried words — which quietly dropped the
-/// majority of the log: every skipped intercept, every reach that slid through
-/// while paused, every close question tapped and abandoned. Those rows are the
-/// denominator. Without them the file cannot reproduce the count the mirror
-/// itself shows, so it could not be analysed, only read. Now every stored reach
-/// exports, and a row with no words says so in `inputMethod`.
+/// **The file explains itself (0094).** Whoever opens it, usually an AI
+/// assistant, has nothing else to go on, and schema 8 misled them:
+/// `intercepted` was read as "blocked", and a reach without a question as an
+/// ignored one. So the words are plain, `ExportWords` explains them at the top,
+/// and what the app does not record is said outright.
 ///
-/// Nothing in the file is redacted. Sensitivity went flat in 0054 (there is no
-/// per-target flag to honour), and the export carries every reflection in full;
-/// the flat app lock covers the button instead. The only rows withheld are the
-/// two DEBUG fabrications, which are not the user's data at all.
+/// **Everything is counted once.** `reaches` holds what `MirrorStats.uncounted`
+/// lets through, so its length is the mirror's own number; whatever else they
+/// wrote is in `otherNotes`. `totals`, `apps`, `months` and `days` are added up
+/// from those same rows (0093), and the tests hold them to it. A day without a
+/// line was not tracked. A 0 on a tracked day is no proof of a quiet one, and
+/// the notes say so: tracking is intent, and an app whose automation was never
+/// set up has nothing but zeros (0077).
 ///
-/// ## Deferred: stream the write (0093)
+/// Nothing is redacted: the app lock covers the button instead (0054). Two kinds
+/// of row are left out: the DEBUG fabrications, which are not the user's data,
+/// and journal entries without words, which the journal does not show either.
 ///
-/// `write` does everything at once and on the main actor. It materialises every
-/// `Reach` the store holds, then a parallel array of rows, then the whole
-/// pretty-printed `Data`, and only then writes a byte — so peak memory scales
-/// with the length of the user's history, and the UI is frozen throughout.
-/// Measured on the simulator, at 100 reaches a day: a month is 1.0MB / 0.08s,
-/// three months 3.1MB / 0.23s, a year 36,500 rows for 12.6MB / 1.03s. Strictly
-/// linear, ~362 bytes and ~28µs a row, so a phone at a year means seconds of
-/// held main thread, and three years extrapolates to ~38MB. That extrapolation
-/// is NOT measured: the 109,500-row probe died while seeding its own in-memory
-/// store, which says nothing about this code.
+/// ## Deferred: write off the main thread (0093)
 ///
-/// Deliberately not fixed yet, because a year works and the measurement says
-/// the shape is linear rather than cliff-edged. The fix, when a multi-year
-/// store is worth the code: page the fetch with `fetchOffset` / `fetchLimit`
-/// and append each encoded row to a `FileHandle`, which holds memory flat at
-/// any history length, and run it against a background `ModelActor` context so
-/// the main thread stays free. Pretty-printing stays either way (Ananta) — it
-/// is ~35% of the bytes and the file is meant to be readable.
-///
-/// Whoever does it: `ExportReflectionsRow` latches on `isWriting` today, and
-/// that latch is only double-tap protection, not a cure for the freeze.
+/// All of it is read, held and written at once, on the main actor. A year of
+/// 100 reaches a day takes 1.1s and 6.3MB on the simulator, where schema 8 took
+/// 1.6s and 13.4MB in the same run. It grows with the history, and iOS 17 needs
+/// about five times as long. Most of that is SwiftData handing over the rows, so
+/// a faster writer would not cure it: a background `ModelActor` would, fetching
+/// in pages and writing line by line. Until a multi-year store is worth that,
+/// `ExportReflectionsRow` latches.
 enum ReflectionsExport {
-    /// `inputMethod` for a reach that holds no words: a skipped intercept, a
-    /// paused slide-through, an abandoned close question. Not an `InputMethod`
-    /// case — nothing writes it to the store, where the absence of words is
-    /// still `nil`. It exists so the export's column is total, and a crunch of
-    /// the file can group on it instead of special-casing null.
-    static let noWords = "none"
-    /// Words whose provenance the store does not record (a pre-`inputMethod`
-    /// row). Distinct from `noWords`: there IS a reflection here.
-    static let unknownInput = "unknown"
+    /// One line per format. 9 (0094): notes and sums first, plain words, and
+    /// `otherNotes` apart from the reaches. 8 (0093): `apps` and `days` joined.
+    /// 7 (0093): wordless rows too, and `reflections` became `reaches`.
+    /// 6 (0087): `event`. 5 (0054): no `opens`, nothing redacted.
+    private static let schemaVersion = 9
 
-    /// One exported reach. Named `Row` rather than `Reach` so it never shadows
-    /// the model inside this file — the two are one-to-one but not the same shape.
-    struct Row: Codable {
-        /// When the event happened. For an "after closing" row this is when
-        /// the SESSION ENDED (the close fire carried in the notification),
-        /// not when the user got around to replying — so the journal order is
-        /// the order of the sessions the words describe (0087).
-        let timestamp: Date
-        let app: String
-        /// The app's stable identity for grouping across a rename: the frozen
-        /// catalog key where there is one (0091), else the scheme or bundle id,
-        /// else the host for a web reach. Null for a grandfathered custom
-        /// target that has none of them — group those by `app` (0093).
-        let appKey: String?
-        let text: String?          // the words; null when the reach carries none
-        // 0071 added "buttons" (the guided drawer composed the sentence and it
-        // was saved untouched). No `schemaVersion` bump: the field's shape is
-        // unchanged and it was always a nullable string.
-        /// "typed" | "spoken" | "buttons" | "mixed" | "none" | "unknown".
-        /// Never null since schema 7: a reach with no words reads `noWords`.
-        let inputMethod: String
-        let wordCount: Int
-        let trigger: String        // human-readable provenance (see triggerName)
-        /// The machine axis for analysis (0087): "open" | "close" | "journal",
-        /// from `Surface.eventClass`. An unknown surface from an older store
-        /// exports "open", matching how every reader degrades.
-        let event: String
-        /// Did a reflection surface appear (true), or did the app slide open
-        /// silently while paused or under a counting-only style (false)? The
-        /// only record of that distinction, and unexportable until schema 7.
-        let intercepted: Bool
-        /// Does this row count as a reach, by the app's own single counting
-        /// boundary (`MirrorStats.uncounted`)? False for journaling and for a
-        /// session note written after closing, whose open was already counted
-        /// at the time. **Sum `counted` rather than rows** and the file agrees
-        /// with the mirror; nothing here is a second row for one open (0093).
-        let counted: Bool
-        let id: String             // stable across exports (the reach id)
-
-        /// Written out by hand for one reason: synthesised `Codable` encodes a
-        /// nil optional with `encodeIfPresent`, which OMITS the key. An
-        /// analysis file wants a stable column set — `text` and `appKey` are
-        /// the two that can be absent, and a reader should find them as
-        /// explicit nulls rather than have to know they might be missing
-        /// (0093). Everything else here is the memberwise default.
-        func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(timestamp, forKey: .timestamp)
-            try c.encode(app, forKey: .app)
-            try c.encode(appKey, forKey: .appKey)
-            try c.encode(text, forKey: .text)
-            try c.encode(inputMethod, forKey: .inputMethod)
-            try c.encode(wordCount, forKey: .wordCount)
-            try c.encode(trigger, forKey: .trigger)
-            try c.encode(event, forKey: .event)
-            try c.encode(intercepted, forKey: .intercepted)
-            try c.encode(counted, forKey: .counted)
-            try c.encode(id, forKey: .id)
-        }
-    }
-
-    /// A tracked app and the stretches when it was actually being watched
-    /// (0077's observation windows, 0093). The only genuinely NEW facts schema
-    /// 8 adds: everything in `days` is derivable from these plus `reaches`.
-    ///
-    /// Untracked apps are here too. A removal closes the window but keeps the
-    /// row and its history, so leaving them out would hide days that really
-    /// were observed.
-    struct App: Codable {
-        let app: String
-        /// Null for a grandfathered custom target with no frozen key (0091);
-        /// join on `app` for those, exactly as in `Row`.
-        let appKey: String?
-        let periods: [Period]
-
-        struct Period: Codable {
-            let from: Date
-            /// Null while the window is open.
-            let to: Date?
-
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(from, forKey: .from)
-                try c.encode(to, forKey: .to)   // explicit null, as everywhere here
-            }
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(app, forKey: .app)
-            try c.encode(appKey, forKey: .appKey)
-            try c.encode(periods, forKey: .periods)
-        }
-    }
-
-    /// One row per app per day it was being watched — **including the days
-    /// nothing happened** (0093). This block is redundant by design: it exists
-    /// so the two mistakes that make a reach log misleading are impossible to
-    /// make by accident.
-    ///
-    /// 1. **The denominator.** A day with no reaches is PRESENT, as a zero. A
-    ///    day nobody was watching is ABSENT. So "missing" means exactly one
-    ///    thing, where before a gap meant either "she did not reach for it" or
-    ///    "it was not tracked yet" and no reader could tell.
-    /// 2. **The counting rule.** `reaches` here is counted rows only, so
-    ///    nobody has to know that journaling and after-closing notes are not
-    ///    reaches. `reflections` is scoped the same way, which keeps it from
-    ///    ever exceeding `reaches` on a day of pure journaling.
-    ///
-    /// Each app-and-day appears exactly ONCE. `apps` reports the raw windows,
-    /// because a removal and a re-add are real events worth seeing, but the grid
-    /// merges overlapping and touching ones into coverage first — see `merged`.
-    ///
-    /// Scope, stated because the invariant depends on it: this grid covers
-    /// targets that HAVE observation windows. A counted reach on a target
-    /// without one is in `reaches` and not here, and nothing invents a window
-    /// for it. In practice that is the parked web interception (`safariExt`,
-    /// never shipped to anyone) and any row whose 0077 window backfill came up
-    /// empty — see `ReflectionsExportTests.testTheGridTotalsEqualTheRawLog`,
-    /// which states the invariant in its true, scoped form.
-    struct Day: Codable {
-        /// Local calendar day in the payload's `timeZone`, `YYYY-MM-DD`.
-        let date: String
-        let app: String
-        let appKey: String?
-        let reaches: Int
-        let reflections: Int
-        /// True on a day the window opened or closed partway through, so an
-        /// edge day reading low explains itself rather than looking like a dip.
-        let partial: Bool
-
-        func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(date, forKey: .date)
-            try c.encode(app, forKey: .app)
-            try c.encode(appKey, forKey: .appKey)
-            try c.encode(reaches, forKey: .reaches)
-            try c.encode(reflections, forKey: .reflections)
-            try c.encode(partial, forKey: .partial)
-        }
-    }
-
-    struct Payload: Codable {
-        let schemaVersion: Int
-        let exportedAt: Date
-        /// The IANA zone the `days` grid was bucketed in, so the buckets are
-        /// reproducible instead of silently depending on the exporting device.
-        let timeZone: String
-        let apps: [App]
-        let days: [Day]
-        let reaches: [Row]
-    }
-
-    /// What was written, so the share drawer can say what is in the file before
-    /// it leaves the device (0093). Counted from the rows that actually went in,
-    /// never from a second fetch: a number that disagrees with the file would be
-    /// worse than no number.
-    ///
-    /// **`reaches` and `notes` split on the app's own counting boundary**, and
-    /// the split is not cosmetic (0093 review). The file holds both kinds, so a
-    /// summary that called every row a reach would contradict the mirror for any
-    /// user who has ever journaled or answered an after-closing question — the
-    /// exact confusion the row-level `counted` column exists to prevent.
+    /// What went into the file, so the share drawer can say it before the file
+    /// leaves the device (0093). Taken from the rows that were written, never
+    /// from a second fetch: a number that disagrees with the file would be worse
+    /// than none.
     struct Written {
         let url: URL
-        /// Rows that count as reaches (`counted == true`). This is the number
-        /// the mirror shows for the same span.
+        /// How many lines `reaches` has: the number the mirror shows.
         let reaches: Int
-        /// Rows that are not reaches: journaling, and after-closing session
-        /// notes whose open was already counted at the time.
+        /// How many lines `otherNotes` has.
         let notes: Int
+        /// `answered` in the file's totals: reaches with a reflection.
         let withWords: Int
+        /// The first and the last entry of either kind.
         let earliest: Date?
         let latest: Date?
         let bytes: Int
+        /// The same log as a message to an AI assistant, made from the same rows.
+        let ask: AskText.Message
 
-        /// Every row in the file.
+        /// Every entry in the file.
         var rows: Int { reaches + notes }
     }
 
@@ -244,226 +73,477 @@ enum ReflectionsExport {
         try? FileManager.default.removeItem(at: exportURL)
     }
 
+    /// Nil when anything goes wrong. An empty or partial file would pass for the
+    /// whole record.
     @MainActor
     static func write(ctx: ModelContext,
                       now: Date = Date(),
-                      calendar: Calendar = .current) -> Written? {
-        // Unfiltered on purpose (0093): every stored reach, worded or not.
-        // The journal and the digest filter — their job is to show the user
-        // something — and this one's is to hand over what the store holds.
-        // That includes web reflections the shipping UI can no longer reach,
-        // for which this is the user's only remaining door (0086).
-        let reaches = (try? ctx.fetch(FetchDescriptor<Reach>(
-            sortBy: [SortDescriptor(\.at, order: .reverse)]))) ?? []
+                      timeZone: TimeZone = .current) -> Written? {
+        do {
+            let clock = Clock(timeZone)
+            let (allApps, rows) = try read(ctx, clock: clock)
+            let reaches = rows.filter { !$0.isNote }
+            let notes = rows.filter(\.isNote)
 
-        let rows: [Row] = reaches.compactMap { r in
-            // Never export the demo surfaces — neither DEBUG seed data nor
-            // preview runs read as genuine entries (0054; aligned with the
-            // corpus's demo exclusion in pass 2). 0072 removed a third,
-            // `onboardingDemo`, with the flow that was its only writer.
-            if r.surfaceKind == .demoSeed || r.surfaceKind == .preview { return nil }
+            var totals = Tally()
+            for reach in reaches {
+                totals.add(reach)
+                reach.app.tally.add(reach)
+                reach.app.days[reach.time.day, default: Counts()].add(reach.question)
+            }
+            let apps = allApps.filter { $0.isTrackingKnown || $0.tally.counts.reaches > 0 }
+                .sorted { $0.name < $1.name }
+            let (months, days, walk) = calendarLines(for: apps, reaches: reaches, now: now, clock: clock)
 
-            let words = (r.reflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return Row(
-                timestamp: r.at,
-                app: r.target?.displayName ?? r.webTarget?.displayName ?? "—",
-                appKey: appKey(target: r.target, webTarget: r.webTarget),
-                text: words.isEmpty ? nil : words,
-                inputMethod: words.isEmpty ? noWords : (r.inputMethod ?? unknownInput),
-                wordCount: words.isEmpty ? 0 : words.split(whereSeparator: \.isWhitespace).count,
-                trigger: triggerName(r.surface),
-                event: Surface(rawValue: r.surface)?.eventClass ?? "open",
-                intercepted: r.intercepted,
-                counted: !MirrorStats.uncounted.contains(r.surface),
-                id: r.id.uuidString)
+            var file = File()
+            file.add("aboutThisFile", spread(try ExportWords.about.map { ($0, try json($1)) }))
+            file.add("schemaVersion", "\(schemaVersion)")
+            file.add("exportedAt", quoted(clock.time(now).text))
+            file.add("timeZone", try json(timeZone.identifier))
+            file.add("totals", spread(totals.counts.fields + [
+                ("firstReach", reaches.last.map { quoted($0.time.text) } ?? null),
+                ("lastReach", reaches.first.map { quoted($0.time.text) } ?? null),
+                ("otherNotes", "\(notes.count)"),
+            ] + totals.whenFields))
+            file.add("apps", lines: apps) { line(for: $0, clock: clock) }
+            file.add("months", lines: months) { $0 }
+            file.add("days", lines: days) { $0 }
+            try file.add("reaches", lines: reaches, line(forReach:))
+            try file.add("otherNotes", lines: notes, line(forNote:))
+
+            let data = file.finish()
+            try data.write(to: exportURL)
+            return Written(url: exportURL,
+                           reaches: reaches.count,
+                           notes: notes.count,
+                           withWords: totals.counts.answered,
+                           earliest: rows.last?.at,
+                           latest: rows.first?.at,
+                           bytes: data.count,
+                           ask: AskText.make(apps: apps, rows: rows, totals: totals.counts,
+                                             walk: walk, clock: clock, now: now))
+        } catch {
+            return nil
         }
-
-        // The two derived blocks (0093). Built from the same `rows` the raw log
-        // ships, in the same pass, which is the whole discipline behind
-        // shipping a summary beside the facts: one source, one traversal, and
-        // an invariant test that the totals agree.
-        let apps = appBlocks(ctx: ctx)
-        let days = dayGrid(rows: rows, apps: apps, calendar: calendar, now: now)
-
-        // schemaVersion 7 (0093): the file is the whole reach log now, so the
-        // payload's rows are `reaches`, not `reflections`, and wordless rows
-        // are in it. New columns: `intercepted`, `counted`, `appKey`. Changed:
-        // `inputMethod` is no longer nullable.
-        // (6, 0087: rows gained `event`. 5, 0054: `opens` is gone — not a
-        // metric we track — and so is `isSensitive`; sensitivity went flat, so
-        // rows carry full text and the share action sits behind the app lock.)
-        // schemaVersion 8 (0093): `apps` and `days` join the raw log, so a
-        // reader cannot mistake an unobserved day for a quiet one. Purely
-        // additive — `reaches` is byte-for-byte what 7 wrote, so anything
-        // already reading it keeps working.
-        let payload = Payload(schemaVersion: 8,
-                              exportedAt: now,
-                              timeZone: calendar.timeZone.identifier,
-                              apps: apps,
-                              days: days,
-                              reaches: rows)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(payload) else { return nil }
-        let url = exportURL
-        do { try data.write(to: url) } catch { return nil }
-        // Rows are sorted newest first, so the ends of the array ARE the range.
-        let counted = rows.filter(\.counted).count
-        return Written(url: url,
-                       reaches: counted,
-                       notes: rows.count - counted,
-                       withWords: rows.filter { $0.text != nil }.count,
-                       earliest: rows.last?.timestamp,
-                       latest: rows.first?.timestamp,
-                       bytes: data.count)
     }
 
-    /// Every app that was ever watched, with its windows. Untracked rows
-    /// included: removal closes the window and keeps the history (0076), so
-    /// dropping them would hide observed days.
+    // MARK: - Lines, with their keys in the order the file shows them
+
+    private static func line(for app: App, clock: Clock) -> String {
+        let periods = app.periods.map { period in
+            object([("from", quoted(clock.time(period.from).text)),
+                    ("to", period.to.map { quoted(clock.time($0).text) } ?? null)])
+        }
+        return object([("app", app.nameJSON), ("appId", app.idJSON)]
+                      + app.tally.counts.fields
+                      + [("daysTracked", app.isTrackingKnown ? "\(app.daysTracked)" : null),
+                         ("tracked", app.isTrackingKnown ? list(periods) : null)]
+                      + app.tally.whenFields)
+    }
+
+    /// The weeks and months the log covers, oldest first, and how many days each
+    /// month has. A week is named by its Monday.
+    struct Walk {
+        var weeks: [String] = []
+        var months: [(name: String, length: Int)] = []
+    }
+
+    /// The lines of `months` and `days`, in order: the calendar is walked once,
+    /// and every app is asked about every day. Weeks and months are added up from
+    /// those days, and an app's `daysTracked` from its months.
+    private static func calendarLines(for apps: [App], reaches: [Row], now: Date,
+                                      clock: Clock) -> (months: [String], days: [String], walk: Walk) {
+        var walk = Walk()
+        let starts = apps.flatMap { $0.periods.map(\.from) } + reaches.suffix(1).map(\.at)
+        guard var day = starts.min().map(clock.startOfDay) else { return ([], [], walk) }
+        let last = max(now, reaches.first?.at ?? now)
+
+        var days: [String] = []
+        while day <= last {
+            let next = clock.startOfNextDay(day)
+            guard next > day else { break }
+            let date = clock.time(day).day
+            let month = String(date.prefix(7))
+            if walk.months.last?.name != month { walk.months.append((month, clock.daysInMonth(day))) }
+            if walk.weeks.isEmpty || clock.time(day).weekday == 0 { walk.weeks.append(clock.monday(of: day)) }
+            let week = walk.weeks[walk.weeks.count - 1]
+            for app in apps {
+                let tracked = app.secondsTracked(from: day, to: next, now: now)
+                let counts = app.days[date]
+                // A reach proves its day was tracked (0077): it has a line even
+                // when no period covers it, or the days would not add up.
+                guard tracked != nil || counts != nil else { continue }
+                // Half a second of slack for sums of floating-point seconds.
+                let isWholeDay = (tracked ?? 0) >= next.timeIntervalSince(day) - 0.5
+                app.months[month, default: Span()].add(counts ?? Counts(), isWholeDay: isWholeDay)
+                app.weeks[week, default: Span()].add(counts ?? Counts(), isWholeDay: isWholeDay)
+                guard app.isTrackingKnown else { continue }
+                days.append(object([("date", quoted(date)), ("app", app.nameJSON)]
+                                   + (counts ?? Counts()).fields
+                                   + [("trackedAllDay", isWholeDay ? "true" : "false")]))
+            }
+            day = next
+        }
+
+        let months = walk.months.flatMap { month in
+            apps.compactMap { app in
+                app.months[month.name].map {
+                    object([("month", quoted(month.name)), ("app", app.nameJSON)]
+                           + $0.counts.fields
+                           + [("daysTracked", app.isTrackingKnown ? "\($0.days)" : null)])
+                }
+            }
+        }
+        return (months, days, walk)
+    }
+
+    private static func line(forReach row: Row) throws -> String {
+        object([("time", quoted(row.time.text)),
+                ("app", row.app.nameJSON),
+                ("question", quoted(row.question)),
+                ("reflection", try row.words.map(json) ?? null),
+                ("reflectionEntry", row.entry.map(quoted) ?? null),
+                ("recorded", quoted(row.origin))])
+    }
+
+    private static func line(forNote row: Row) throws -> String {
+        object([("time", quoted(row.time.text)),
+                ("app", row.app.nameJSON),
+                ("kind", quoted(row.origin)),
+                ("reflection", try row.words.map(json) ?? null),
+                ("reflectionEntry", row.entry.map(quoted) ?? null)])
+    }
+
+    // MARK: - Counting
+
+    /// The three numbers, named and meant the same wherever something is counted.
+    struct Counts {
+        var reaches = 0
+        var asked = 0
+        var answered = 0
+
+        /// From the word the row carries, so that counting the words in the list
+        /// gives these same numbers.
+        mutating func add(_ question: String) {
+            reaches += 1
+            if question != ExportWords.notAsked { asked += 1 }
+            if question == ExportWords.answered { answered += 1 }
+        }
+
+        fileprivate var fields: [Field] {
+            [("reaches", "\(reaches)"), ("asked", "\(asked)"), ("answered", "\(answered)")]
+        }
+    }
+
+    /// What is added up for the whole file and again for each app.
+    struct Tally {
+        var counts = Counts()
+        private(set) var byHour = [Int](repeating: 0, count: 24)
+        private(set) var byWeekday = [Int](repeating: 0, count: 7)
+
+        mutating func add(_ reach: Row) {
+            counts.add(reach.question)
+            byHour[reach.time.hour] += 1
+            byWeekday[reach.time.weekday] += 1
+        }
+
+        fileprivate var whenFields: [Field] {
+            [("reachesByHour", list(byHour.map(String.init))),
+             ("reachesByWeekday", object(zip(Clock.weekdays, byWeekday).map { ($0, "\($1)") }))]
+        }
+    }
+
+    /// A week or a month of one app.
+    struct Span {
+        private(set) var counts = Counts()
+        /// Days with some tracking, and those of them tracked from start to end.
+        private(set) var days = 0
+        private(set) var wholeDays = 0
+
+        mutating func add(_ day: Counts, isWholeDay: Bool) {
+            counts.reaches += day.reaches
+            counts.asked += day.asked
+            counts.answered += day.answered
+            days += 1
+            if isWholeDay { wholeDays += 1 }
+        }
+    }
+
+    // MARK: - Reading the store
+
+    /// One app as the file knows it. A class, so that its rows, days and months
+    /// all speak of the same one: apps are told apart by which row of the store
+    /// they are, never by a name or an id that two of them may share.
+    final class App {
+        let displayName: String
+        let idJSON: String
+        /// Oldest first. Empty for an app whose tracking periods are not known,
+        /// such as one added on the Mac.
+        let periods: [(from: Date, to: Date?)]
+        /// Who came first, for apps that share a name.
+        let since: (Date, Int, String)
+
+        /// Set by `nameApart`, and unique within the file.
+        var name = ""
+        var nameJSON = null
+        var isInFile: Bool
+        var tally = Tally()
+        var days: [String: Counts] = [:]
+        var weeks: [String: Span] = [:]
+        var months: [String: Span] = [:]
+
+        var isTrackingKnown: Bool { !periods.isEmpty }
+        var daysTracked: Int { months.values.reduce(0) { $0 + $1.days } }
+
+        /// `ids` name the app outside this file, best first. An empty one is
+        /// none (0093 review).
+        init(name: String, ids: [String?], periods: [(from: Date, to: Date?)] = [],
+             since: (Date, Int, String)) throws {
+            let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            displayName = name.isEmpty ? "Unknown app" : name
+            idJSON = try ids.compactMap { $0 }.first { !$0.isEmpty }.map(json) ?? null
+            self.periods = periods.sorted {
+                ($0.from, $0.to ?? .distantFuture) < ($1.from, $1.to ?? .distantFuture)
+            }
+            self.since = since
+            isInFile = !periods.isEmpty
+        }
+
+        convenience init(_ target: Target) throws {
+            try self.init(name: target.displayName,
+                          ids: [target.catalogKey, target.urlScheme, target.bundleIdentifier],
+                          periods: target.periods.map { ($0.start, $0.end) },
+                          since: (target.trackedSince, target.sortOrder, target.id.uuidString))
+        }
+
+        convenience init(_ site: WebTarget) throws {
+            try self.init(name: site.displayName, ids: [site.host],
+                          since: (site.trackedSince, site.sortOrder, site.id.uuidString))
+        }
+
+        /// How long the app was tracked between `start` and `end`, nil for not at
+        /// all. Zero is not nil: a mirror added a moment ago was tracked today.
+        ///
+        /// Added up, because a removal and a re-add can fall on one day (0093
+        /// review). `now` cuts an open period off, so the day of the export is
+        /// never whole.
+        func secondsTracked(from start: Date, to end: Date, now: Date) -> TimeInterval? {
+            var seconds: TimeInterval?
+            for period in periods {
+                let close = min(period.to ?? now, now)
+                guard close >= period.from, close >= start, period.from < end else { continue }
+                seconds = (seconds ?? 0)
+                    + min(close, end).timeIntervalSince(max(period.from, start))
+            }
+            return seconds
+        }
+    }
+
+    /// One stored reach or note, ready to be written. A class, because sorting a
+    /// year of them as structs took as long as reading them.
+    final class Row {
+        let at: Date
+        let id: UUID
+        let app: App
+        let time: Clock.Time
+        let isNote: Bool
+        /// `recorded` of a reach, `kind` of a note.
+        let origin: String
+        let question: String
+        let words: String?
+        let entry: String?
+
+        init(_ reach: Reach, surface: String, origin: String, app: App, clock: Clock) {
+            at = reach.at
+            id = reach.id
+            self.app = app
+            time = clock.time(at)
+            isNote = MirrorStats.uncounted.contains(surface)
+            self.origin = origin
+            let text = reach.reflection?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            words = text.isEmpty ? nil : text
+            entry = text.isEmpty ? nil : ExportWords.entry(reach.inputKind)
+            // Words are an answer even where no question was shown for them.
+            question = !text.isEmpty ? ExportWords.answered
+                : reach.intercepted ? ExportWords.notAnswered : ExportWords.notAsked
+        }
+    }
+
+    /// Everything the store holds, reaches without words too (0093), newest
+    /// first. That includes web reflections no screen can show any more: this is
+    /// their only way out (0086).
     @MainActor
-    private static func appBlocks(ctx: ModelContext) -> [App] {
-        let targets = (try? ctx.fetch(FetchDescriptor<Target>(
-            sortBy: [SortDescriptor(\.displayName)]))) ?? []
-        return targets.compactMap { t in
-            let periods = t.periods
-                .sorted { $0.start < $1.start }
-                .map { App.Period(from: $0.start, to: $0.end) }
-            // No window, no coverage to claim, and nothing for the grid to
-            // iterate. A target that was never opened for tracking (or whose
-            // backfill found nothing) is simply not an observation.
-            guard !periods.isEmpty else { return nil }
-            return App(app: t.displayName, appKey: appKey(target: t), periods: periods)
+    private static func read(_ ctx: ModelContext, clock: Clock) throws -> (apps: [App], rows: [Row]) {
+        let targets = try ctx.fetch(FetchDescriptor<Target>())
+        let sites = try ctx.fetch(FetchDescriptor<WebTarget>())
+        // Held until the rows are read: iOS 17 builds an app nobody holds anew
+        // for every row, which took as long as the rest of the export together.
+        defer { withExtendedLifetime((targets, sites)) {} }
+
+        var apps: [PersistentIdentifier: App] = [:]
+        for target in targets { apps[target.persistentModelID] = try App(target) }
+        for site in sites { apps[site.persistentModelID] = try App(site) }
+        let unknown = try App(name: "", ids: [], since: (.distantFuture, 0, ""))
+
+        var rows: [Row] = []
+        for reach in try ctx.fetch(FetchDescriptor<Reach>()) {
+            let surface = reach.surface
+            guard let origin = ExportWords.origin(of: reach.surfaceKind) else { continue }
+            let id = reach.target?.persistentModelID ?? reach.webTarget?.persistentModelID
+            let app = id.flatMap { apps[$0] } ?? unknown
+            let row = Row(reach, surface: surface, origin: origin, app: app, clock: clock)
+            // Opened and left blank, or deleted since: both leave a row behind.
+            if origin == ExportWords.journal, row.words == nil { continue }
+            app.isInFile = true
+            rows.append(row)
         }
+        // The id settles equal times, so the same data always gives the same file.
+        rows.sort { $0.at == $1.at ? $0.id.uuidString < $1.id.uuidString : $0.at > $1.at }
+
+        let inFile = (Array(apps.values) + [unknown]).filter(\.isInFile)
+        try nameApart(inFile)
+        return (inFile, rows)
     }
 
-    /// The daily grid: one row per app per observed day, zeros included.
-    ///
-    /// Counted rows only, which is what makes the grid safe to read alone — see
-    /// `Day`. Days are bucketed in `calendar`'s zone, which the payload names.
-    private static func dayGrid(rows: [Row], apps: [App],
-                               calendar: Calendar, now: Date) -> [Day] {
-        guard !apps.isEmpty else { return [] }
-
-        // Index the counted rows by (app identity, day) in one pass.
-        var reachesByKey: [String: Int] = [:]
-        var reflectionsByKey: [String: Int] = [:]
-        for row in rows where row.counted {
-            let key = bucketKey(identity: row.appKey ?? row.app,
-                                day: calendar.startOfDay(for: row.timestamp))
-            reachesByKey[key, default: 0] += 1
-            if row.text != nil { reflectionsByKey[key, default: 0] += 1 }
-        }
-
-        var out: [Day] = []
-        for app in apps {
-            let identity = app.appKey ?? app.app
-            for (day, covered) in coverageByDay(app.periods, calendar: calendar, now: now)
-                .sorted(by: { $0.key < $1.key }) {
-                let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-                let key = bucketKey(identity: identity, day: day)
-                // Half a second of slack: these are summed `TimeInterval`s, and
-                // the question is "was the whole day watched", not an exact
-                // equality on floating point.
-                let whole = next.timeIntervalSince(day)
-                out.append(Day(date: dayStamp(day, calendar: calendar),
-                               app: app.app,
-                               appKey: app.appKey,
-                               reaches: reachesByKey[key] ?? 0,
-                               reflections: reflectionsByKey[key] ?? 0,
-                               partial: covered < whole - 0.5))
+    /// `app` is all a line says about whose it is, so two apps with one name
+    /// have to look different: whichever was added later gets a number, and
+    /// never one that makes it look like another app, whenever that was added.
+    private static func nameApart(_ apps: [App]) throws {
+        var taken = Set(apps.map(\.displayName))
+        var seen: Set<String> = []
+        for app in apps.sorted(by: { $0.since < $1.since }) {
+            app.name = app.displayName
+            if !seen.insert(app.displayName).inserted {
+                var number = 2
+                repeat {
+                    app.name = "\(app.displayName) (\(number))"
+                    number += 1
+                } while !taken.insert(app.name).inserted
             }
+            app.nameJSON = try json(app.name)
         }
-        // Oldest first: the grid is read as a series, unlike the raw log.
-        return out.sorted { ($0.date, $0.app) < ($1.date, $1.app) }
     }
 
-    /// How much of each local day this app's windows actually covered, keyed by
-    /// the day's start. Every day any window touches gets an entry, even at
-    /// zero seconds, so a mirror added moments ago still appears.
-    ///
-    /// **Accumulating per day is what keeps a day from appearing twice** (0093
-    /// review). The grid used to walk each period independently and emit a row
-    /// per period per day, so a removal and a same-day re-add — one window
-    /// ending at 10:00, the next starting at 14:00 — produced two rows for that
-    /// date, each claiming the day's full reach count. The totals then exceeded
-    /// the log they summarise and a `groupby(date).sum()` double-counted the
-    /// date. (Merging the windows by TIME does not fix it: those two do not
-    /// overlap, they collide on the calendar day. The first attempt at this fix
-    /// made exactly that mistake and the test caught it.)
-    ///
-    /// Summing coverage also keeps `partial` honest in both directions: that
-    /// re-add day really was unwatched for four hours, so it stays partial,
-    /// while two windows that merely touch cover the whole day and it does not.
-    ///
-    /// Windows wholly in the future drop out: `now` is the clamp, and a span
-    /// closing before it opens is not coverage.
-    private static func coverageByDay(_ periods: [App.Period],
-                                      calendar: Calendar,
-                                      now: Date) -> [Date: TimeInterval] {
-        var covered: [Date: TimeInterval] = [:]
-        for period in periods {
-            let close = min(period.to ?? now, now)
-            guard close >= period.from else { continue }
-            var day = calendar.startOfDay(for: period.from)
-            let lastDay = calendar.startOfDay(for: close)
-            while day <= lastDay {
-                let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-                let from = max(period.from, day)
-                let to = min(close, next)
-                // `+= 0` still inserts the key, which is the point: the day was
-                // observed, for no measurable time.
-                covered[day, default: 0] += max(0, to.timeIntervalSince(from))
-                day = next
+    // MARK: - Local time
+
+    /// The export's time zone. Always the Gregorian calendar: on a phone set to
+    /// a Buddhist or Japanese one the dates would carry that calendar's year.
+    struct Clock {
+        struct Time {
+            /// "2026-12-20T18:30:00-08:00".
+            let text: String
+            let hour: Int
+            /// Index into `weekdays`.
+            let weekday: Int
+            /// Cut from `text`, so a reach always falls on the day it shows.
+            var day: String { String(text.prefix(10)) }
+        }
+
+        static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+        private let calendar: Calendar
+        private let style: Date.ISO8601FormatStyle
+
+        init(_ timeZone: TimeZone) {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            self.calendar = calendar
+            style = Date.ISO8601FormatStyle(timeZone: timeZone)
+                .year().month().day()
+                .time(includingFractionalSeconds: false)
+                .timeZone(separator: .colon)
+        }
+
+        func time(_ date: Date) -> Time {
+            var text = date.formatted(style)
+            // The system shortens a distance of zero to "Z", which reads as "not
+            // local time".
+            if text.hasSuffix("Z") { text = text.dropLast() + "+00:00" }
+            let parts = calendar.dateComponents([.hour, .weekday], from: date)
+            return Time(text: text, hour: parts.hour ?? 0, weekday: ((parts.weekday ?? 2) + 5) % 7)
+        }
+
+        func startOfDay(_ date: Date) -> Date { calendar.startOfDay(for: date) }
+
+        /// The day the week of `day` began.
+        func monday(of day: Date) -> String {
+            time(calendar.date(byAdding: .day, value: -time(day).weekday, to: day) ?? day).day
+        }
+
+        func daysInMonth(_ day: Date) -> Int { calendar.range(of: .day, in: .month, for: day)?.count ?? 31 }
+
+        /// The start of the day again after adding one: where clocks change at
+        /// midnight a day can begin at 01:00, and the next one does not.
+        func startOfNextDay(_ day: Date) -> Date {
+            calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: day) ?? day)
+        }
+    }
+
+    // MARK: - JSON, with its keys in the order given
+    //
+    // `JSONEncoder` can only sort keys or leave their order to chance, and this
+    // file is read from the top. It still encodes every text from the store, so
+    // nothing anyone typed is escaped by hand.
+
+    /// A key, and its value as JSON.
+    fileprivate typealias Field = (key: String, value: String)
+
+    private static let null = "null"
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return encoder
+    }()
+
+    /// For text from the store.
+    private static func json(_ text: String) throws -> String {
+        String(decoding: try encoder.encode(text), as: UTF8.self)
+    }
+
+    /// For text made here, times and fixed words, which hold nothing to escape.
+    private static func quoted(_ text: String) -> String { "\"\(text)\"" }
+
+    private static func list(_ values: [String]) -> String {
+        "[" + values.joined(separator: ", ") + "]"
+    }
+
+    private static func object(_ fields: [Field]) -> String {
+        "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", ") + "}"
+    }
+
+    /// Over several lines, for the two parts people read first.
+    private static func spread(_ fields: [Field]) -> String {
+        "{\n" + fields.map { "  \"\($0.key)\": \($0.value)" }.joined(separator: ",\n") + "\n}"
+    }
+
+    /// The whole file, its parts in the order they are added and every entry of a
+    /// list on a line of its own: half the size of pretty-printing all of it, and
+    /// easier to read by eye.
+    private struct File {
+        private var text = "{"
+        private var isFirst = true
+
+        mutating func add(_ key: String, _ value: String) {
+            text += (isFirst ? "\n" : ",\n\n") + "\"\(key)\": " + value
+            isFirst = false
+        }
+
+        mutating func add<Entry>(_ key: String, lines entries: [Entry],
+                                 _ line: (Entry) throws -> String) rethrows {
+            add(key, "[")
+            var separator = "\n"
+            for entry in entries {
+                text += separator
+                text += try line(entry)
+                separator = ",\n"
             }
+            text += entries.isEmpty ? "]" : "\n]"
         }
-        return covered
-    }
 
-    private static func bucketKey(identity: String, day: Date) -> String {
-        "\(identity)\u{1F}\(day.timeIntervalSince1970)"
-    }
-
-    private static func dayStamp(_ day: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: day)
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-    }
-
-    /// The stable grouping key for an app, preferring the identity that survives
-    /// a rename. Empty strings are not keys — a `Target` defaults `urlScheme` to
-    /// `""` — so each candidate is checked for content.
-    ///
-    /// **One chain, used by both the raw rows and the `apps` block** (0093
-    /// review). They were two chains that agreed by eye and not by
-    /// construction: this one filtered empties and the other did not, so a
-    /// target with an empty `bundleIdentifier` keyed as `""` on one side and by
-    /// display name on the other, and its whole grid read zero while its rows
-    /// sat in the log.
-    private static func appKey(target: Target?, webTarget: WebTarget? = nil) -> String? {
-        let candidates = [target?.catalogKey,
-                          target?.urlScheme,
-                          target?.bundleIdentifier,
-                          webTarget?.host]
-        return candidates.compactMap { $0 }.first { !$0.isEmpty }
-    }
-
-    /// Human-readable rendering of `Reach.surface`, so the export reads plainly.
-    /// Exhaustive over the typed vocabulary (0054); an unknown string from an
-    /// older store falls through as itself rather than trapping.
-    private static func triggerName(_ surface: String) -> String {
-        guard let kind = Surface(rawValue: surface) else {
-            return surface.isEmpty ? "unknown" : surface
-        }
-        switch kind {
-        case .appIntent:                    return "reached for app"
-        case .manual:                       return "self-started"
-        case .closeIntent:                  return "after closing"
-        case .deepLink:                     return "deep link"
-        case .safariExt:                    return "website"
-        case .macAppOpen:                   return "app open"
-        case .preview:                      return "preview"
-        case .demoSeed:                     return "demo"   // filtered out above; belt and braces
+        mutating func finish() -> Data {
+            text += "\n}\n"
+            return Data(text.utf8)
         }
     }
 }

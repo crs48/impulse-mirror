@@ -313,8 +313,9 @@ final class CloseReflectTests: XCTestCase {
                        "a session note must change nothing in the weekly digest")
     }
 
-    /// The export's analysis axis (0087): `event` on every row, closes read
-    /// "close", journaling reads "journal", and the payload is schema 8.
+    /// The export keeps what is written about a finished visit apart from the
+    /// reaches (0094): the open is a reach, the note about its end is not, and
+    /// it says which kind of note it is.
     @MainActor
     func testTheExportTellsOpensFromCloses() throws {
         let ctx = makeContext()
@@ -336,26 +337,18 @@ final class CloseReflectTests: XCTestCase {
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [String: Any])
 
-        XCTAssertEqual(json["schemaVersion"] as? Int, 8)
-        let rows = try XCTUnwrap(json["reaches"] as? [[String: Any]])
-        XCTAssertEqual(rows.count, 3, "every row carries the axis")
-        var events: [String: String] = [:]
-        for row in rows {
-            let text = try XCTUnwrap(row["text"] as? String)
-            events[text] = try XCTUnwrap(row["event"] as? String,
-                                         "every row must carry `event`")
-        }
-        XCTAssertEqual(events["wanted a break"], "open")
-        XCTAssertEqual(events["I feel good about that time."], "close")
-        XCTAssertEqual(events["just writing"], "journal")
+        let reaches = try XCTUnwrap(json["reaches"] as? [[String: Any]])
+        XCTAssertEqual(reaches.map { $0["reflection"] as? String }, ["wanted a break"])
 
-        let closeRow = try XCTUnwrap(rows.first {
-            ($0["event"] as? String) == "close"
-        })
+        let notes = try XCTUnwrap(json["otherNotes"] as? [[String: Any]])
+        XCTAssertEqual(notes.map { $0["kind"] as? String }, ["journal", "after closing"])
+        XCTAssertEqual(notes.map { $0["reflection"] as? String },
+                       ["just writing", "I feel good about that time."])
+
         let stamp = try XCTUnwrap(ISO8601DateFormatter().date(
-            from: try XCTUnwrap(closeRow["timestamp"] as? String)))
+            from: try XCTUnwrap(notes.last?["time"] as? String)))
         XCTAssertEqual(stamp.timeIntervalSince1970,
                        closedAt.timeIntervalSince1970, accuracy: 1,
-                       "a close row's timestamp is the session end")
+                       "a session note's time is the session's end")
     }
 }
