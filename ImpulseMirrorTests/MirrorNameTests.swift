@@ -67,7 +67,10 @@ final class MirrorNameTests: XCTestCase {
     func testANameNeverSaysTheTwice() {
         XCTAssertEqual(MirrorName.afterArticle("The TV"), "TV")
         XCTAssertEqual(MirrorName.afterArticle("the Guardian"), "Guardian")
-        for whole in ["The", "Theology", "GTA 6", "In the Dark"] {
+        XCTAssertEqual(MirrorName.afterArticle("A book"), "book")
+        XCTAssertEqual(MirrorName.afterArticle("an old game"), "old game")
+        XCTAssertEqual(MirrorName.afterArticle("My bank"), "bank")
+        for whole in ["The", "A", "Theology", "Among Us", "MyFitnessPal", "GTA 6", "In the Dark"] {
             XCTAssertEqual(MirrorName.afterArticle(whole), whole)
         }
     }
@@ -257,23 +260,5 @@ final class MirrorNameTests: XCTestCase {
         let old = Target(displayName: "Mine", urlScheme: "mine://", isTracked: false)
         XCTAssertEqual(MirrorName.clash(renaming: gta, to: "mine", among: rows + [old]),
                        .app("Mine"))
-    }
-
-    // MARK: - In a line of markdown
-
-    /// The setup guide's instructions are read as markdown. Whatever somebody
-    /// called their mirror has to come out of that the way they typed it.
-    func testANameSurvivesMarkdown() throws {
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        for name in ["GTA", "*GTA*", "**GTA**", "_a_b_", "`code`", "~~x~~", "[a](https://b.c)",
-                     "a\\b", "<b>x</b>", "H&M", "C++", "1. One", "# One", "!", "\\", "🎮 *x*",
-                     "https://example.com", "ゼルダ_伝説_"] {
-            let line = "Set the app to \(MirrorName.inMarkdown(name)).\nChoose Is Opened."
-            let read = try AttributedString(markdown: line, options: options)
-            XCTAssertEqual(String(read.characters), "Set the app to \(name).\nChoose Is Opened.")
-            XCTAssertTrue(read.runs.allSatisfy { $0.link == nil && $0.inlinePresentationIntent == nil },
-                          "\(name) became formatting")
-        }
     }
 }

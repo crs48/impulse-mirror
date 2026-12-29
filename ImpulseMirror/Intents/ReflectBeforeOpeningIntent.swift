@@ -37,7 +37,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     // TYPE name is the action's identity, not this string.
     static var title: LocalizedStringResource = "Reflect Before Opening"
     static var description = IntentDescription(
-        "Pause and reflect before opening an app, then continue or back out."
+        "Pause and reflect before opening an app. Answer, or skip straight through."
     )
 
     #if os(iOS)

@@ -30,7 +30,7 @@ struct AppSetupView: View {
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
         // The style is not offered here (2026-09-08). 0090 put it on this
-        // screen as a row, and inside a six-step instruction card a setting
+        // screen as a row, and inside a card of numbered steps a setting
         // read as a stray control belonging to neither the step above it nor
         // the one below. It is `AddMirrorFlow`'s first step now, asked and
         // answered before any of this — the order onboarding has always used.
@@ -86,7 +86,7 @@ extension View {
 }
 
 /// The working mirror's sheet (0078 device feedback, 2026-08-24). Tapping an
-/// already-connected app in the catalog used to reopen the six-step guide,
+/// already-connected app in the catalog used to reopen the setup guide,
 /// which read as "something here is unfinished". A mirror whose automation
 /// has fired needs no instructions: this shows the one fact (it works) and
 /// the one act left (remove). `TrackedAppsView` decides between this and the

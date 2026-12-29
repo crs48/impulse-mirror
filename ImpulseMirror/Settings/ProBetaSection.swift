@@ -73,6 +73,20 @@ struct ProBetaDeveloperSection: View {
     /// close toggle is a silent dead end, so the caption says so (0087
     /// review). Read once per appearance of the section.
     @State private var notificationsDenied = false
+
+    /// The second automation, in the steps of this device's Shortcuts (0094).
+    private var closeAutomationSetup: String {
+        switch ShortcutsVersion.current {
+        case .iOS26:
+            "In Shortcuts: Automation, New. When the app is closed, "
+            + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
+            + "and set it to the same app."
+        case .iOS27:
+            "In Shortcuts: +, Edit if you see it, Automation, App. Set the app, "
+            + "then change Opened to Closed. Choose "
+            + "\u{201C}Reflect After Closing\u{201D} and set it to the same app."
+        }
+    }
     #endif
     #endif
 
@@ -145,9 +159,7 @@ struct ProBetaDeveloperSection: View {
                             if on { Task { await CloseReflectNotice.requestAlertDelivery() } }
                             else { CloseReflectNotice.clearAllQuestions() }
                         }))
-                    Text("In Shortcuts: Automation, New. When the app is closed, "
-                         + "run immediately. Choose \u{201C}Reflect After Closing\u{201D} "
-                         + "and set it to the same app.")
+                    Text(closeAutomationSetup)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     // The close automation's only footprint: background

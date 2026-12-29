@@ -7,7 +7,7 @@ import SwiftData
 /// 0090 put the style on the setup guide as a row, on the reasoning that
 /// someone adding their eighth mirror already has an opinion and should not be
 /// walked through a screen for it. On device that row read as a stray control
-/// inside a six-step instruction card — a setting sitting in the middle of a
+/// inside a card of numbered steps — a setting sitting in the middle of a
 /// walkthrough, with no relationship to the steps above or below it. The
 /// opinion is real; the place was wrong. Asked first, on its own screen, it is
 /// one decision made and closed before the connecting starts, and someone who

@@ -32,7 +32,7 @@ final class OnboardingProgress {
         case pickApp       // "Create Your First Mirror"
         /// 0090 — "Choose a Mirror Style". Between picking the app and
         /// connecting it: the choice is about the mirror, and the Shortcuts
-        /// walk that follows is the same six steps whichever style is
+        /// walk that follows is the same whichever style is
         /// picked. A new raw value inserted into a String-backed enum, which
         /// is exactly what the String backing was for — an unknown value
         /// clamps to `.carousel` rather than renumbering anything.

@@ -22,19 +22,34 @@ import UIKit
 /// light mode the way a screenshot would, and a framed light picture on the
 /// night ground reads as a picture, not a leak.
 struct ShortcutStepArt: View {
-    /// 1-based, matching the accordion rows.
-    let step: Int
+    /// Which screen to draw (0094). Named, not numbered: `ShortcutWalk` has a
+    /// list of steps for each version of Shortcuts, and both draw from here.
+    enum Drawing: CaseIterable {
+        // iOS 26 and earlier.
+        case createAutomation, appTrigger, configure, createNewShortcut, findAction, setApp
+        // iOS 27 and later.
+        case newShortcut, triggerList, triggerApp, searchAction, actionApp
+    }
+
+    let drawing: Drawing
     let app: String
+    /// See `ShortcutWalk`. Only the last drawing for iOS 26 has both names on it.
+    let appInTrigger: String
 
     var body: some View {
         Group {
-            switch step {
-            case 1: CreateAutomationArt()
-            case 2: AppTriggerArt()
-            case 3: ConfigureArt(app: app)
-            case 4: CreateNewShortcutArt(app: app)
-            case 5: FindActionArt(app: app)
-            default: SetAppArt(app: app)
+            switch drawing {
+            case .createAutomation:  CreateAutomationArt()
+            case .appTrigger:        AppTriggerArt()
+            case .configure:         ConfigureArt(app: appInTrigger)
+            case .createNewShortcut: CreateNewShortcutArt(app: appInTrigger)
+            case .findAction:        FindActionArt(app: appInTrigger)
+            case .setApp:            SetAppArt(app: app, appInTrigger: appInTrigger)
+            case .newShortcut:       NewShortcutArt()
+            case .triggerList:       TriggerListArt()
+            case .triggerApp:        TriggerAppArt(app: appInTrigger)
+            case .searchAction:      SearchActionArt(app: appInTrigger)
+            case .actionApp:         ActionAppArt(app: appInTrigger)
             }
         }
         .frame(maxWidth: .infinity)
@@ -56,6 +71,7 @@ private enum Art {
     static let orange          = Color(light: 0xFF9500, dark: 0xFF9500)
     static let indigo          = Color(light: 0x5E5CE6, dark: 0x5E5CE6)
     static let iconGrey        = Color(light: 0x6D6D72, dark: 0x6D6D72)
+    static let token           = Color(light: 0xE8F2FE, dark: 0xE8F2FE)
     static let highlightFill   = Color(light: 0xFAF3D7, dark: 0xFAF3D7)
     static let highlightStroke = Color(light: 0xD9A82A, dark: 0xD9A82A)
 
@@ -176,6 +192,7 @@ private struct CheckCircle: View {
     }
 }
 
+// MARK: - iOS 26 and earlier
 // MARK: - Step 1: the Automation tab, and its +
 
 private struct CreateAutomationArt: View {
@@ -533,12 +550,13 @@ private struct FindActionArt: View {
 
 private struct SetAppArt: View {
     let app: String
+    let appInTrigger: String
 
     var body: some View {
         Panel {
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                Text("When \u{201C}\(app)\u{201D} is opened")
+                Text("When \u{201C}\(appInTrigger)\u{201D} is opened")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Art.ink)
                 Spacer(minLength: 0)
@@ -575,5 +593,366 @@ private struct SetAppArt: View {
         head.append(name)
         head.append(tail)
         return head
+    }
+}
+
+// MARK: - iOS 27 and later (0094)
+//
+// Drawn from published pictures of the English and Japanese screens: nobody
+// here had an iOS 27 device.
+
+/// A round button on iOS 27: the + under the shortcuts, the back arrow over
+/// the editor.
+private struct RoundButton: View {
+    let symbol: String
+    var side: CGFloat = 48
+    var ringed = false
+
+    var body: some View {
+        Circle()
+            .fill(ringed ? Art.highlightFill : Art.card)
+            .frame(width: side, height: side)
+            .overlay(Circle().strokeBorder(ringed ? Art.highlightStroke : Art.grey.opacity(0.3),
+                                           lineWidth: ringed ? 3 : 1))
+            .overlay(Image(systemName: symbol)
+                .font(.system(size: side * 0.42, weight: .medium))
+                .foregroundStyle(Art.ink))
+    }
+}
+
+/// The search field at the bottom of the editor, empty or being typed in.
+private struct EditorSearchField: View {
+    var typed: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Art.grey)
+            if let typed {
+                HStack(spacing: 1) {
+                    Text(typed)
+                        .foregroundStyle(Art.ink)
+                    Rectangle()
+                        .fill(Art.blue)
+                        .frame(width: 2, height: 18)
+                }
+            } else {
+                Text("Search")
+                    .foregroundStyle(Art.grey)
+            }
+            Spacer()
+            Image(systemName: typed == nil ? "mic.fill" : "xmark.circle.fill")
+                .foregroundStyle(Art.grey)
+        }
+        .font(Art.row)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(Capsule().fill(Art.card))
+    }
+}
+
+/// The parts of a sentence in a block. Every part is one height, so a line of
+/// them sits level, and one word long, so the line can break wherever
+/// Shortcuts would break it. A point smaller than the other rows: with most
+/// names the trigger then stays on one line, as it does on a phone.
+private enum Part {
+    static let height: CGFloat = 26
+    static let gap: CGFloat = 4
+    static let font = Font.system(size: 14)
+
+    static func word(_ text: String) -> some View {
+        Text(text)
+            .font(font)
+            .foregroundStyle(Art.ink)
+            .frame(height: height)
+    }
+
+    /// A blue value, as in "When [App] is [Opened]". The cap is for a very
+    /// long app name, which would otherwise run out of the block.
+    static func token(_ text: String, ringed: Bool = false) -> some View {
+        Text(text)
+            .font(font)
+            .foregroundStyle(Art.blue)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .frame(height: height)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(ringed ? Art.highlightFill : Art.token))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(ringed ? Art.highlightStroke : .clear, lineWidth: 2.5))
+            .frame(maxWidth: 220)
+    }
+}
+
+/// The trigger: "When [App] is [Opened]", then the arrow. Without an app the
+/// empty value is what to tap.
+private struct TriggerSentence: View {
+    var app: String?
+
+    var body: some View {
+        ChipFlow(spacing: Part.gap) {
+            IconTile(symbol: "arrow.up.right", side: 22)
+                .frame(height: Part.height)
+            Part.word("When")
+            if let app {
+                Part.token(app)
+                Part.token("+")
+            } else {
+                Part.token("App", ringed: true)
+            }
+            Part.word("is")
+            HStack(spacing: Part.gap) {
+                Part.token("Opened")
+                Image(systemName: "chevron.right.circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(Art.blue)
+            }
+        }
+    }
+}
+
+private extension View {
+    /// A finished block in the editor.
+    func artBlock() -> some View {
+        padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .artCard(cornerRadius: 20)
+    }
+
+    /// One line, smaller only when it is too wide. Without the fixed height a
+    /// row a fraction of a point short shrank the text as well.
+    func shrinkToWidth() -> some View {
+        lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Step 1: the +, and the question some iPhones ask
+
+private struct NewShortcutArt: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Panel {
+                Text("All Shortcuts")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(Art.ink)
+                ZStack(alignment: .bottom) {
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) { tile(Art.blue); tile(Art.orange) }
+                        HStack(spacing: 10) { tile(Art.orange); tile(Art.indigo) }
+                    }
+                    RoundButton(symbol: "plus", ringed: true)
+                }
+            }
+            // Outside the stages and in the app's own type, because it is ours:
+            // it says who sees the next screen, which Shortcuts never does.
+            Text("Only some iPhones show this")
+                .font(.amCaption)
+                .foregroundStyle(Tokens.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Tokens.Space.m)
+                .padding(.bottom, Tokens.Space.s)
+            Panel {
+                ZStack {
+                    Text("New Shortcut")
+                        .font(Art.rowBold)
+                        .foregroundStyle(Art.ink)
+                    HStack {
+                        RoundButton(symbol: "chevron.left", side: 34)
+                        Spacer()
+                        Text("Edit")
+                            .font(Art.rowBold)
+                            .foregroundStyle(Art.ink)
+                            .padding(.horizontal, 14)
+                            .frame(height: 34)
+                            .artHighlight(cornerRadius: 17)
+                    }
+                }
+                Text("What do you want your shortcut to do?")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Art.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 30)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity)
+                    .artCard(cornerRadius: 28)
+            }
+        }
+    }
+
+    /// One of the user's shortcuts. Paler than the real ones, which would
+    /// compete with the ring.
+    private func tile(_ tint: Color) -> some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(tint.opacity(0.3))
+            .frame(height: 46)
+    }
+}
+
+// MARK: - Step 2: the Automation chip, then App, below the fold
+
+private struct TriggerListArt: View {
+    var body: some View {
+        Panel {
+            EditorSearchField()
+            ChipFlow(spacing: 8) {
+                chip("Automation")
+                    .artHighlight(cornerRadius: 16)
+                chip("Scripting")
+                    .artCard(cornerRadius: 16)
+                chip("Controls")
+                    .artCard(cornerRadius: 16)
+            }
+            Text("\u{22EF} further down \u{22EF}")
+                .font(Art.caption)
+                .foregroundStyle(Art.grey)
+                .frame(maxWidth: .infinity)
+            Text("Apps")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Art.ink)
+            HStack(spacing: 12) {
+                IconTile(symbol: "arrow.up.right", side: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("App")
+                        .font(Art.rowBold)
+                        .foregroundStyle(Art.ink)
+                    Text("\u{201C}When Weather is opened or closed\u{201D}")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Art.grey)
+                        .shrinkToWidth()
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .artHighlight()
+        }
+    }
+
+    /// Without its glyph, for the reason `FindActionArt` gives, and a point
+    /// smaller than there: "Automation" has to fit beside the other two on a
+    /// 375-point phone.
+    private func chip(_ label: String) -> some View {
+        Text(label)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Art.blue)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .fixedSize()
+    }
+}
+
+// MARK: - Step 3: the trigger's app
+
+private struct TriggerAppArt: View {
+    let app: String
+
+    var body: some View {
+        Panel {
+            // Dashed until it has an app, which is how Shortcuts draws a
+            // trigger that will not run yet.
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Configure \u{201C}App\u{201D} to enable this automation.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Art.ink)
+                    .shrinkToWidth()
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Capsule().fill(Art.grey.opacity(0.18)))
+                TriggerSentence()
+            }
+            .padding(10)
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Art.grey.opacity(0.5),
+                              style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+            // The sheet that opens, cut down to the one row that matters.
+            VStack(spacing: 10) {
+                ZStack {
+                    Text("App")
+                        .font(Art.rowBold)
+                        .foregroundStyle(Art.ink)
+                    HStack {
+                        RoundButton(symbol: "xmark", side: 28)
+                        Spacer()
+                    }
+                }
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Art.grey.opacity(0.35))
+                        .frame(width: 26, height: 26)
+                    Text(app)
+                        .font(Art.row)
+                        .foregroundStyle(Art.ink)
+                        .lineLimit(1)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .artHighlight(cornerRadius: 14)
+            }
+            .padding(12)
+            .artCard(cornerRadius: 20)
+        }
+    }
+}
+
+// MARK: - Step 4: find the action, under the trigger
+
+private struct SearchActionArt: View {
+    let app: String
+
+    /// What has been typed when the action shows up, and the rest of its name.
+    private static let typed = String(ShortcutWalk.actionName.prefix(6))
+    private static let rest = String(ShortcutWalk.actionName.dropFirst(6))
+
+    var body: some View {
+        Panel {
+            TriggerSentence(app: app)
+                .artBlock()
+            EditorSearchField(typed: Self.typed)
+                .padding(.top, 14)
+            HStack(spacing: 12) {
+                AppIconThumb(side: 26)
+                (Text(Self.typed)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Art.ink)
+                 + Text(Self.rest)
+                    .font(Art.row)
+                    .foregroundStyle(Art.grey))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .artHighlight()
+        }
+    }
+}
+
+// MARK: - Step 5: the action's app, and the way out
+
+private struct ActionAppArt: View {
+    let app: String
+
+    /// What the field says until it has an app, read from the action itself.
+    private static let emptyField = String(localized: ReflectBeforeOpeningIntent().$target.title)
+
+    var body: some View {
+        Panel {
+            RoundButton(symbol: "chevron.left", side: 40, ringed: true)
+            TriggerSentence(app: app)
+                .artBlock()
+            // The start of the action's own `parameterSummary`, with its field
+            // still empty: that is the block a person is looking at, and with
+            // the app in it the drawing looked as if this step was done.
+            ChipFlow(spacing: Part.gap) {
+                AppIconThumb(side: 22)
+                    .frame(height: Part.height)
+                ForEach(["Reflect", "in", "Impulse", "Mirror", "before", "opening"],
+                        id: \.self) { Part.word($0) }
+                Part.token(Self.emptyField, ringed: true)
+            }
+            .artBlock()
+        }
     }
 }

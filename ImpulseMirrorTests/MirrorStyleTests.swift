@@ -167,7 +167,7 @@ final class MirrorStyleTests: XCTestCase {
     }
 
     /// Silent's description says the shortcut still runs. All three styles
-    /// need the same automation, and without this line the six-step setup walk
+    /// need the same automation, and without this line the Shortcuts setup walk
     /// immediately after picking Silent reads as a mistake.
     func testSilentSaysTheShortcutStillRuns() {
         XCTAssertTrue(MirrorStyle.count.blurb(app: "Reddit").contains("shortcut"))

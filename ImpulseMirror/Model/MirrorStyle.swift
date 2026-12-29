@@ -69,7 +69,7 @@ enum MirrorStyle: String, CaseIterable {
         case .count:
             // The second clause is not padding: EVERY style needs the same
             // Shortcuts automation, because the automation is what counts.
-            // Without this line, the six-step setup walk immediately after
+            // Without this line, the Shortcuts setup walk immediately after
             // picking Silent reads as a mistake.
             return "No reflections. The shortcut still runs, so your mirror keeps "
                  + MirrorName.withFullStop("counting every time you open \(app)")

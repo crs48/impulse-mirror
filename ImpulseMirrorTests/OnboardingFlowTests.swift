@@ -28,7 +28,7 @@ final class OnboardingFlowTests: XCTestCase {
 
     /// The flow is carousel → pick the app → pick the style → connect it. The
     /// style step sits before the Shortcuts walk because the choice is about
-    /// the mirror, and the walk is the same six steps whichever style is
+    /// the mirror, and the walk is the same whichever style is
     /// picked.
     func testTheStyleStepSitsBetweenPickingTheAppAndConnectingIt() {
         let order = OnboardingProgress.Step.allCases

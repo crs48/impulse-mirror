@@ -97,21 +97,17 @@ private struct SetupIncompleteView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("An automation just ran Reflect Before Opening, but "
                          + "your mirror couldn\u{2019}t tell which app you were "
-                         + "opening. Three taps fix it.")
+                         + "opening. Three steps fix it.")
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     VStack(alignment: .leading, spacing: Tokens.Space.l) {
-                        step(1, "Find the automation",
-                             "In Shortcuts, go to Automation and open the one "
-                             + "for the app you just tried to open.")
-                        step(2, "Tap \u{201C}Reflect Before Opening\u{201D}",
-                             "It\u{2019}s the card under Do.")
-                        step(3, "Set the app",
-                             "Tap the App field and choose the same app as "
-                             + "the automation\u{2019}s trigger, even if one "
-                             + "already looks chosen. Tap \u{2713} to save.")
+                        // Worded for the version of Shortcuts they have (0094).
+                        let fix = ShortcutsVersion.current.missingAppSteps
+                        ForEach(Array(fix.enumerated()), id: \.offset) { index, item in
+                            step(index + 1, item.title, item.detail)
+                        }
                     }
                     .padding(.top, Tokens.Space.xl)
                 }
@@ -123,10 +119,11 @@ private struct SetupIncompleteView: View {
             .safeAreaInset(edge: .bottom) {
                 ActionStack {
                     PrimaryAction("Open Shortcuts") {
-                        // The Automations tab, not the bare scheme the connect
-                        // guide uses: this user has to FIND an automation, and
-                        // the tab is where the finding happens.
-                        if let url = ShortcutsApp.automationsTab { openURL(url) }
+                        // The Automations tab where there is one, not the bare
+                        // scheme the connect guide uses: this user has to FIND
+                        // an automation, and the tab is where that happens.
+                        let link = ShortcutsApp.automations(in: .current)
+                        if let url = link { openURL(url) }
                     }
                 }
                 .padding(.top, Tokens.Space.s)

@@ -84,10 +84,13 @@ enum CustomMirrorCopy {
     // The guide's lines that lean on being able to open the app. Everything else
     // in it is as true here as anywhere.
 
-    static func appField(_ name: String) -> String {
-        "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
-            + "so choose \(name) here too. It\u{2019}s in the list under the name you gave it.\n"
-            + "When you\u{2019}re done, tap \u{2713} to save."
+    /// The app is chosen twice, from two lists: Shortcuts' own has it under its
+    /// real name, our action's under the name they gave the mirror.
+    static let inTrigger = "Choose the app this mirror is for. It\u{2019}s there under its own name."
+    static let appInTrigger = "Your app"
+    static let inAction = "It\u{2019}s in the list under the name you gave it."
+    static func wrongApp(_ name: String) -> String {
+        "choose \(name) in \u{201C}\(ShortcutWalk.actionName).\u{201D}"
     }
     static func testNote(_ name: String, style: MirrorStyle) -> String {
         let act = "We can't open \(name) for you, so start the test, open it yourself, "

@@ -39,7 +39,7 @@ struct TrackedAppsView: View {
     @State private var manageTarget: Target?
     // 0078 review — the arrival problem: an intent-driven reflection presents
     // at the ROOT, and a root cover cannot present while this view's own
-    // cover or sheet occupies the chain (the step-7 test creates exactly that
+    // cover or sheet occupies the chain (the guide's test creates exactly that
     // state). When a reflection begins, this view stands down.
     @State private var reflectionRouter = ReflectionRouter.shared
 

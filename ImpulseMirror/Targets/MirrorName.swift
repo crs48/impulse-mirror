@@ -57,23 +57,12 @@ enum MirrorName {
             .filter { $0.isLetter || $0.isNumber }
     }
 
-    /// The name for a line that is about to be read as markdown, where an
-    /// asterisk or a bracket somebody typed would otherwise vanish or turn the
-    /// rest of the line into something else.
-    static func inMarkdown(_ name: String) -> String {
-        name.reduce(into: "") { line, character in
-            // Markdown lets any ASCII punctuation be escaped, so none is spared.
-            if character.isASCII, character.isPunctuation || character.isSymbol {
-                line.append("\\")
-            }
-            line.append(character)
-        }
-    }
-
     /// The name where a sentence has already said "the" or "your": the mirror
-    /// of The TV is "the TV mirror", not "the The TV mirror".
+    /// of The TV is "the TV mirror", not "the The TV mirror", and the one of My
+    /// bank is "your bank mirror".
     static func afterArticle(_ name: String) -> String {
-        name.lowercased().hasPrefix("the ") ? String(name.dropFirst(4)) : name
+        let said = ["the ", "a ", "an ", "my "].first { name.lowercased().hasPrefix($0) }
+        return String(name.dropFirst(said?.count ?? 0))
     }
 
     /// A full stop, unless the sentence ends in a name that brings its own ending:
