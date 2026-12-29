@@ -212,6 +212,8 @@ final class SchemeRegistryFreezeTests: XCTestCase {
         ("redfin", "redfin://"),
         ("rightmove", "rightmove://"),
         ("autotrader", "https://www.autotrader.com/"),
+        ("chrome", "googlechrome://"),
+        ("safari", "x-web-search://"),
     ]
 
     private static var frozenKeys: [String] { frozenBindings.map(\.key) }

@@ -27,7 +27,7 @@ The tally is a set of counted buckets. Each bucket is:
 
 | Field | Domain | Notes |
 |---|---|---|
-| app | 192 shipped codes + `other` (0088; 145 at 0061, 33 before that) | Anything off the list is `other`. Never a name. **Absent entirely for dating and news** — see below. |
+| app | 194 shipped codes + `other` (0094; 192 at 0088, 145 at 0061, 33 before that) | Anything off the list is `other`. Never a name. **Absent entirely for dating and news** — see below. |
 | category | 16 codes + `other` | The app's category. Sent on every cell. |
 | hour | 0–23 | Local hour. Not a timestamp. |
 | reaches | count | How many reaches in that app × hour bucket. |

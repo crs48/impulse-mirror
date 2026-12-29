@@ -377,6 +377,13 @@ enum SchemeRegistry {
         Entry(key: "redfin", name: "Redfin", scheme: "redfin://", verifiedOn: "2026-08-05", symbol: "building.2.crop.circle", category: .browsing),
         Entry(key: "rightmove", name: "Rightmove", scheme: "rightmove://", verifiedOn: "2026-08-05", symbol: "key", category: .browsing),
         Entry(key: "autotrader", name: "Autotrader", scheme: "https://www.autotrader.com/", verifiedOn: "2026-08-17", symbol: "car", category: .browsing),
+        // The two browsers (0094), the most requested apps. `googlechrome://`
+        // names no page, so Chrome comes forward as it was left. Safari offers
+        // no such address: every one adds a tab. An empty web search keeps that
+        // tab empty. `x-safari-https://` looks like the obvious choice, but on
+        // iOS 17 and 18 Safari answers it with "the address is invalid".
+        Entry(key: "chrome", name: "Chrome", scheme: "googlechrome://", verifiedOn: "", symbol: "smallcircle.filled.circle", category: .browsing, aliases: ["Google Chrome"]),
+        Entry(key: "safari", name: "Safari", scheme: "x-web-search://", verifiedOn: "", symbol: "safari", category: .browsing),
     ]
 
     // MARK: - Wanted, once someone finds a scheme
@@ -387,7 +394,8 @@ enum SchemeRegistry {
     // "Open" opens something, and an entry with no scheme quietly is not.
     //
     // The scheme beside each name is the candidate that was TRIED AND FAILED,
-    // recorded so nobody spends the same guess twice. Two promotion routes
+    // recorded so nobody spends the same guess twice. `guess:` in place of
+    // `tried:` marks one nobody has tapped yet (0094). Two promotion routes
     // (0088): check the app's AASA for a universal link first (Apple's mirror
     // at app-site-association.cdn-apple.com/a/v1/<domain> is the copy iOS
     // reads, and it ignores the vendor's bot walls), and only then the IPA
@@ -417,6 +425,14 @@ enum SchemeRegistry {
     //   MSNBC                      tried: msnbc://
     //   Politico                   tried: politico://
     //   The Hill                   tried: thehill://
+    //   Tagesschau                 guess: tagesschau://
+    //     (asked for by a user, 0094. No public source names a scheme, and
+    //     tagesschau.de answers Apple's AASA fetch with a 403, so there is no
+    //     universal link to fall back on.)
+    //   Squirrel News              guess: https://squirrel-news-789fd.web.app/
+    //     (asked for by a user, 0094. The app's Firebase host names it in an
+    //     AASA file, which only works if the shipping app claims that domain.
+    //     squirrelnews:// is the next guess.)
     //
     // Games
     //   Words with Friends         tried: WordsWithFriends3://

@@ -304,17 +304,20 @@ final class SchemeVerificationTests: XCTestCase {
             .replacingOccurrences(of: "ImpulseMirrorTests/AppSearchTests.swift",
                                   with: "ImpulseMirror/Core/SchemeRegistry.swift"),
             encoding: .utf8)
-        // Split on "tried:", not on whitespace: the names are padded, and a
+        // Split on the marker, not on whitespace: the names are padded, and a
         // first-word comparison collides "Amazon Music" with Amazon and
-        // "Pocket Casts" with Pocket.
-        let wanted = source
-            .split(separator: "\n")
-            .filter { $0.hasPrefix("    //   ") && $0.contains("tried:") }
-            .compactMap { line -> String? in
-                line.dropFirst(9).components(separatedBy: "tried:").first?
-                    .trimmingCharacters(in: .whitespaces)
-            }
-        XCTAssertFalse(wanted.isEmpty, "the wishlist parser has drifted from the format")
+        // "Pocket Casts" with Pocket. `guess:` is a candidate nobody has
+        // tapped yet (0094).
+        let wanted = ["tried: ", "guess: "].flatMap { marker in
+            source
+                .split(separator: "\n")
+                .filter { $0.hasPrefix("    //   ") && $0.contains(marker) }
+                .compactMap { line -> String? in
+                    line.dropFirst(9).components(separatedBy: marker).first?
+                        .trimmingCharacters(in: .whitespaces)
+                }
+        }
+        XCTAssertTrue(wanted.contains("BBC News"), "the wishlist parser has drifted from the format")
         let shipped = Set(SchemeRegistry.known.map(\.name))
         for name in wanted {
             XCTAssertFalse(shipped.contains(name),

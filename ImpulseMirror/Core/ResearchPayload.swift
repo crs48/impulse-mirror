@@ -227,6 +227,8 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case redfin
     case rightmove
     case autotrader
+    case chrome
+    case safari
 
     // NOTE (0052 risk): dating apps. A published inference of the form "people
     // reach for <dating app> at 11pm" borders an Art. 9 inference about sex
