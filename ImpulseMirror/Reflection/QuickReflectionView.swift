@@ -22,7 +22,7 @@ struct QuickReflectionView: View {
     /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
     var reflectionMode: ReflectionMode = .beforeOpening
     /// An existing `Reach` to write onto (0090), rather than one to mint.
-    /// Set on the Minimal style's tap-through: that open's row was written
+    /// Set on a notification's tap-through: that open's row was written
     /// when the notification was posted, and a second row here would count
     /// the same open twice.
     var adoptedReachId: UUID? = nil
@@ -367,17 +367,24 @@ struct QuickReflectionView: View {
 
     private var savedConfirmation: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(reachHeadline)
-                .font(.amHeadline)
-                .tracking(-0.4)
-                .lineSpacing(3)
-                .foregroundStyle(Tokens.textPrimary.opacity(0.75))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Tokens.gutter)
-                .padding(.top, 34)
+            // The words scroll and the buttons stay (0094): at the largest text
+            // sizes the second sentence pushed them, and the header, off screen.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(reachHeadline)
+                        .font(.amHeadline)
+                        .tracking(-0.4)
+                        .lineSpacing(3)
+                        .foregroundStyle(Tokens.textPrimary.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Tokens.gutter)
 
-            Spacer(minLength: 0)
+                    CooldownConfirmation(target: target, surface: surface)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.top, 34)   // outside, so it stays clear of the header's taps
 
             // ActionStack owns the invariant: secondary above primary, so the
             // ink capsule lands on the exact same pixels here as "Save
@@ -894,8 +901,8 @@ struct QuickReflectionView: View {
     /// user taps nothing (locks the phone, swipes home). The reach is the whole
     /// record; what happens after is deliberately not tracked (0054).
     ///
-    /// 0090 — unless this screen was handed one. The Minimal style writes its
-    /// reach when it posts the notification, so a tap-through adopts that row
+    /// 0090 — unless this screen was handed one. A notification's reach is
+    /// written when it is posted, so a tap-through adopts that row
     /// and writes its words onto it; minting here would count one open twice.
     /// A row that has since vanished (the mirror was removed while the
     /// question sat in Notification Center) falls through to the mint, which
@@ -1299,3 +1306,14 @@ struct RecordingTrace: View {
         }
     }
 }
+
+#if DEBUG
+extension QuickReflectionView {
+    /// The screen as a save leaves it, which is otherwise a tap away (0094).
+    init(savedFor target: Target, reachesToday: Int) {
+        self.init(target: target, startedAt: Date(), onFinish: {})
+        _saved = State(initialValue: true)
+        _reachCountToday = State(initialValue: reachesToday)
+    }
+}
+#endif

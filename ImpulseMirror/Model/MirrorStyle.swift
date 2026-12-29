@@ -18,10 +18,9 @@ import Foundation
 /// rather than the names on the chips, because the names took three passes to
 /// settle and the store must not follow copy around.
 enum MirrorStyle: String, CaseIterable {
-    /// The intercept: the reflection screen opens before the app does. The
-    /// shipped behaviour, and what a nil `Target.style` reads as, so every
-    /// mirror that existed before this feature keeps behaving exactly as it
-    /// did.
+    /// The intercept: the reflection screen opens before the app does, as
+    /// often as its `ScreenCooldown` allows (0094). What a nil `Target.style`
+    /// reads as, so every mirror from before styles existed is still this one.
     case screen
     /// A push notification, posted by the same automation, answerable inline.
     /// The only style that depends on a system permission.
@@ -59,10 +58,12 @@ enum MirrorStyle: String, CaseIterable {
         switch self {
         case .screen where !opensApp:
             return "The reflection screen opens before \(app) does. "
-                 + "We can't send you on to \(app) afterwards, so you'll go back to it yourself."
+                 + "We can't send you on to \(app) afterwards, so you'll go back to it yourself. "
+                 + Self.howOften
         case .screen:
             return "The reflection screen opens before \(app) does. "
-                 + "You can write something, or skip straight through."
+                 + "You can write something, or skip straight through. "
+                 + Self.howOften
         case .notification:
             return "A push notification prompts you to reflect every time you open \(app). "
                  + "Swipe down to reflect in place."
@@ -75,6 +76,10 @@ enum MirrorStyle: String, CaseIterable {
                  + MirrorName.withFullStop("counting every time you open \(app)")
         }
     }
+
+    /// True at every cooldown (0094), "every time" included, so the sentence
+    /// never has to look one up.
+    private static let howOften = "You choose how often the screen opens."
 
     /// What this mirror actually does on this device.
     ///

@@ -230,6 +230,10 @@ struct ShortcutSetupGuide: View {
                 }
             }
         }
+        // 0094 — a test always shows the screen, and saves the first real one.
+        .onChange(of: testStartedAt, initial: true) { _, started in
+            if started != nil { ScreenCooldown.testWillStart(target.id) }
+        }
         // The test's verdict (0078). Delivered when this app comes forward
         // again after a test launch — which happens twice on success: once
         // when the intercept escalates over the target (the fire is recorded
@@ -776,3 +780,14 @@ private struct AccordionStepRow<Drawer: View>: View {
         .padding(.horizontal, Tokens.gutter)
     }
 }
+
+#if DEBUG
+extension ShortcutSetupGuide {
+    /// The guide with its test just begun, which is otherwise a tap away (0094).
+    /// It is why the guide listens for one from the start (`initial: true`).
+    init(testing target: Target) {
+        self.init(target: target, onDone: {})
+        _testStartedAt = State(initialValue: Date())
+    }
+}
+#endif

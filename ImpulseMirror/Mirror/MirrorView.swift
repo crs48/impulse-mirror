@@ -660,6 +660,7 @@ struct MirrorView: View {
                         .padding(.horizontal, Tokens.Space.xs)
                         .padding(.top, Tokens.Space.s)
                 }
+                CooldownNote(target: target)   // 0094
 
                 // The two acts, together and last. Unconditional (0067,
                 // Ananta): an empty mirror is exactly where writing matters

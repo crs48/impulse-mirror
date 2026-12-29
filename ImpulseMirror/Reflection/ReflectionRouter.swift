@@ -70,14 +70,29 @@ final class ReflectionRouter {
     /// intercept or the session question (0087) — is derived from `surface`,
     /// never passed separately: see `PendingReflection.mode`.
     /// `reachId` (0090) adopts a reach that already exists instead of
-    /// minting one: the Minimal style records its reach when it POSTS the
-    /// notification, so a tap-through minutes later is the same open, not a
-    /// second one.
+    /// minting one: a notification's reach is recorded when it is POSTED,
+    /// so a tap-through minutes later is the same open, not a second one.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue,
                reachId: UUID? = nil) {
+        #if os(iOS)
+        // This screen asks about an open, so a notification still waiting to
+        // ask about an earlier one is withdrawn (0094).
+        if reachId == nil, !MirrorStats.uncounted.contains(surface) {
+            OpenReflectNotice.clearPending(targetId: targetId)
+        }
+        #endif
         present(PendingReflection(kind: .app(targetId), startedAt: startedAt,
                                   surface: surface, reachId: reachId))
+    }
+
+    /// The reflection screen, going up over an app that is opening. The one
+    /// thing that starts a cooldown (0094), and one call, so that no seam can
+    /// raise the screen and forget to. A tapped notification, a link and a
+    /// reflection started in here are none of them that, and use `begin`.
+    func beginIntercept(targetId: UUID, surface: String) {
+        ScreenCooldownState.shared.screenOpened(targetId)
+        begin(targetId: targetId, surface: surface)
     }
 
     /// Per-app action fired with no App selected (0031): incomplete setup — show how
@@ -134,10 +149,10 @@ struct PendingReflection: Identifiable, Equatable {
     let startedAt: Date
     let surface: String
     /// An existing `Reach` this reflection's words belong on (0090), rather
-    /// than one for `QuickReflectionView` to mint. Non-nil on the Minimal
-    /// style's tap-through, where the row was written when the notification
-    /// went out, and when "I'm reaching for it" is tapped again during one
-    /// reach (0094). Nil everywhere else.
+    /// than one for `QuickReflectionView` to mint. Non-nil on a notification's
+    /// tap-through, where the row was written when the notification went out,
+    /// and when "I'm reaching for it" is tapped again during one reach (0094).
+    /// Nil everywhere else.
     var reachId: UUID? = nil
 
     /// DERIVED from `surface`, never stored (0087 review): the two were one

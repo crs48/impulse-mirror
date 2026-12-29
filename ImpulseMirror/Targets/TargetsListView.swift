@@ -47,6 +47,10 @@ struct TargetsListView: View {
     // same PauseOptionsSheet with this app's wording.
     @State private var pausingApp: PauseRequest?
 
+    // 0094 — for the one-time card about an app that opened with no question.
+    @State private var cooldown = ScreenCooldownState.shared
+    @State private var notifications = NotificationState.shared
+
     /// One app's pause drawer request — the row that asked, carried to the sheet.
     private struct PauseRequest: Identifiable {
         let id: UUID
@@ -217,6 +221,8 @@ struct TargetsListView: View {
                     }
                 }
             }
+            // 0094 — where the card about a quiet open leads.
+            .navigationDestination(for: CooldownRoute.self) { _ in CooldownView() }
             // Lazy expiry: an expired timed pause drops out when the app reactivates.
             // 0045 — the client runs the clock (0038): the first foreground after
             // Sunday 6pm generates the closed week's review.
@@ -241,6 +247,7 @@ struct TargetsListView: View {
                     let returning = leftTheApp
                     leftTheApp = false
                     refreshDays(resetToToday: returning)
+                    cooldown.refresh(appIds: targets.map(\.id))   // 0094
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     // 0075 — the shared sequence, gate included: a locked
@@ -257,6 +264,7 @@ struct TargetsListView: View {
                 // this a pause armed in an earlier launch shows no mark until
                 // the next foreground.
                 pause.refresh(appIds: targets.map(\.id))
+                cooldown.refresh(appIds: targets.map(\.id))
                 // 0075 — the shared sequence (provision → generate → receipt →
                 // arm), behind the gate: a locked device runs none of it.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
@@ -429,6 +437,26 @@ struct TargetsListView: View {
         }
     }
 
+    /// The one-time explanation (0094).
+    private var cooldownCard: CooldownCard? {
+        guard let app = cooldown.toExplain(among: targets) else { return nil }
+        return CooldownCard(
+            app: app.displayName,
+            length: cooldown.length(for: app.id),
+            notifies: cooldown.notifies,
+            asked: notifications.asked,
+            onNotify: {
+                #if os(iOS)
+                notifications.turnOn()
+                #endif
+            },
+            onChange: {
+                cooldown.markExplained()
+                path.append(CooldownRoute())
+            },
+            onDismiss: { withAnimation(Motion.response) { cooldown.markExplained() } })
+    }
+
     // MARK: The home scroll (0060 mockup)
 
     private var home: some View {
@@ -438,6 +466,7 @@ struct TargetsListView: View {
             onResume: { pause.resume() },
             greeting: greeting,
             days: days,
+            cooldownCard: cooldownCard,
             // Nil writes are dropped. `scrollPosition(id:)` sets its binding to
             // nil whenever the scroll is not settled on a page, and `day` reads
             // through to today when it is nil — so a half-finished drag from a
@@ -559,6 +588,9 @@ struct HomeScroll: View {
     /// 0073 — the swipeable days, oldest first and today last. Empty means
     /// "just `date`'s day", which is what a store with nothing in it gets.
     var days: [Date] = []
+    /// 0094 — the once-ever card about an app that opened with no question.
+    /// Defaulted so the snapshot goldens construct `HomeScroll` unchanged.
+    var cooldownCard: CooldownCard? = nil
     var selectedDay: Binding<Date?> = .constant(nil)
     /// One day's sentence and shape, asked for lazily: the pager only builds
     /// the page it is showing and its neighbours.
@@ -604,6 +636,10 @@ struct HomeScroll: View {
                 if let until = pausedUntil {
                     PausedBanner(until: until, onResume: onResume)
                         .padding(.top, Tokens.Space.s)
+                }
+
+                if let cooldownCard {
+                    cooldownCard.padding(.top, Tokens.Space.s)
                 }
 
                 // 0073 — the day axis. The date line, the greeting, the

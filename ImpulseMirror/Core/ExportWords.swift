@@ -60,10 +60,10 @@ enum ExportWords {
     /// Why a reach can have no question. The one place that says so: anything
     /// new that keeps the app from asking is added to this phrase.
     static let whyNotAsked =
-        "usually because they had paused the questions or had set that app to only count"
+        "usually because they had paused the questions, had set that app to only count, or had been asked about it a short time before"
     /// The same in `AskText`, where the person speaks for themselves.
     static let whyIWasNotAsked =
-        "usually because I had paused the questions or had set that app to only count"
+        "usually because I had paused the questions, had set that app to only count, or had been asked about it a short time before"
 
     /// `aboutThisFile`, in this order. What is not recorded comes early, because
     /// guessing at it did the most harm.

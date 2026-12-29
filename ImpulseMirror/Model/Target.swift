@@ -98,12 +98,14 @@ final class Target {
     }
 
     /// UserDefaults housekeeping for a target leaving the tracked set (0054):
-    /// its cooldown stamp, automation-verified marker and per-app pause would
-    /// otherwise accumulate forever, one orphaned key per target ever tracked.
+    /// its cooldown stamp, automation-verified marker, per-app pause and screen
+    /// cooldown (0094) would otherwise accumulate forever, one orphaned key per
+    /// target ever tracked.
     static func pruneResidue(for id: UUID) {
         RetriggerGuard.forget(id)
         AutomationVerification.forget(targetId: id)
         TargetPause.forget(id)
+        ScreenCooldownState.forget(id)
         // 0087 — the close side's residue: its cooldown stamp, and any
         // unanswered session question still sitting in Notification Center.
         CloseRetriggerGuard.forget(id)

@@ -183,8 +183,8 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         // reflection would fall through to the review route and vanish.
         var categories: Set<UNNotificationCategory> = []
         #if os(iOS)
-        // 0090 — the Minimal style's question, and the one category here that
-        // ships.
+        // 0090 — the question asked by notification, and the one category here
+        // that ships.
         categories.insert(OpenReflectNotice.category())
         #endif
         #if DEBUG && os(iOS)
@@ -288,7 +288,8 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         // question below, and for the same reasons: the background reply's
         // write lands BEFORE the completion (the system holds the process
         // open only that long), the body tap only schedules, and the work
-        // hops to main when the classic variant does not arrive there.
+        // hops to main when the classic variant does not arrive there. A
+        // Standard mirror's comes here too while its screen cools down (0094).
         if response.notification.request.content.categoryIdentifier
             == OpenReflectNotice.categoryId {
             let text = (response as? UNTextInputNotificationResponse)?.userText

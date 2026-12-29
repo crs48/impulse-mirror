@@ -10,6 +10,7 @@ struct SettingsView: View {
 
     // 0035 — the same observable pause source the home screen uses.
     @State private var pause = PauseState.shared
+    @State private var cooldown = ScreenCooldownState.shared   // 0094
     @State private var showPauseSheet = false
     // One disarm prompt at a time (0054 review, pass 2 residuals): rapid
     // flipping otherwise queues a Face ID prompt per flip.
@@ -40,6 +41,19 @@ struct SettingsView: View {
                     // slider.horizontal.3 read as filters and dial.medium said
                     // "a level" without saying of what.
                     } label: { Label("Mirror styles", systemImage: "circle.lefthalf.filled") }
+
+                    // 0094 — how often the reflection screen may open. Shows
+                    // the length, so a mirror that has gone quiet is
+                    // explained from here without opening anything.
+                    NavigationLink {
+                        CooldownView()
+                    } label: {
+                        LabeledContent {
+                            Text(CooldownPhrase.label(cooldown.general))
+                        } label: {
+                            Label(CooldownPhrase.title, systemImage: "clock")
+                        }
+                    }
 
                     // 0035 — pause interceptions globally; same presets as the
                     // home toolbar.

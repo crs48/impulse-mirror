@@ -840,7 +840,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(OnboardingPage.mirror.headline,
                        "Put a mirror\nin front of any app.")
         XCTAssertEqual(OnboardingPage.reflect.headline,
-                       "Reflect on your impulse\neach time you open it.")
+                       "Reflect on your impulse\nbefore you open it.")
         XCTAssertEqual(OnboardingPage.patterns.headline,
                        "Find your\nunconscious patterns.")
         XCTAssertEqual(OnboardingPage.terms.headline,

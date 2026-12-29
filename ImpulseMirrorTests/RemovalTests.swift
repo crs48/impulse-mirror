@@ -88,7 +88,8 @@ final class RemovalTests: XCTestCase {
 
     /// A removed app must not resurrect a stale pause, cooldown stamp or
     /// "working" marker when it comes back. (`PauseTests` pins the pause half of
-    /// this from the other direction; this is the whole-residue statement.)
+    /// this from the other direction, and `ScreenCooldownTests` everything the
+    /// screen cooldown keeps, 0094; this is the whole-residue statement.)
     func testRemovalClearsTheAppsResidue() throws {
         let ctx = makeContext()
         let target = Target(displayName: "Slack", urlScheme: "slack", sortOrder: 0)
@@ -99,12 +100,14 @@ final class RemovalTests: XCTestCase {
 
         TargetPause.pause(id, until: .distantFuture)
         RetriggerGuard.stamp(id)
+        ScreenCooldown.stamp(id)
         AutomationVerification.recordFired(targetId: id)
 
         remove(target, in: ctx)
 
         XCTAssertFalse(TargetPause.isPaused(id), "a re-added app must not wake up silenced")
         XCTAssertTrue(RetriggerGuard.shouldReflect(id), "the cooldown window goes with the app")
+        XCTAssertFalse(ScreenCooldown.isCooling(id), "and so does the longer one")
         XCTAssertFalse(AutomationVerification.hasFired(targetId: id),
                        "re-tracking legitimately starts back at Test")
     }

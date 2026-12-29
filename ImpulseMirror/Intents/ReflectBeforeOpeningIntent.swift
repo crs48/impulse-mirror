@@ -144,13 +144,19 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         if decision.armsCooldown, decision != .present {
             RetriggerGuard.stamp(targetId)
         }
+        // 0094 — the screen was due and its cooldown held it back. The first
+        // time that happens the home owes an explanation.
+        if decision.standsInForScreen(of: resolved.style) {
+            await ScreenCooldownState.shared.openedQuietly(targetId)
+        }
         switch decision {
         case .silent(let reason):
             AutomationVerification.recordFired(targetId: targetId)
             await SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
             return .result()
         case .notify:
-            // The Minimal style. Deliberately no escalation on this branch:
+            // The Minimal style, or a Standard mirror inside its screen
+            // cooldown (0094). Deliberately no escalation on this branch:
             // the user stays in the app they opened, and the question comes
             // to them. The reach is minted BEFORE delivery, so counting never
             // depends on an answer, and its id rides in the notification so a
@@ -191,17 +197,23 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // whether foregrounding succeeds, so verification must not hinge on it
             // (else the troubleshooter reports "never fired" after a declined prompt).
             AutomationVerification.recordFired(targetId: targetId)
-            try await escalateToForeground()
+            try await Self.comeForward(self)
             // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
             // continue-confirmation on iOS 17–25), arming the guard here would
             // silently swallow opens for the window with no reflection ever shown.
+            // The cooldown that `beginIntercept` starts waits for it too (0094).
             RetriggerGuard.stamp(targetId)
             await MainActor.run {
-                ReflectionRouter.shared.begin(targetId: targetId, startedAt: Date(), surface: Surface.appIntent.rawValue)
+                ReflectionRouter.shared.beginIntercept(targetId: targetId,
+                                                       surface: Surface.appIntent.rawValue)
             }
             return .result()
         }
     }
+
+    /// Coming forward is iOS's to grant and it never grants a test, so the
+    /// tests put their own answer here (0094).
+    static var comeForward: (Self) async throws -> Void = { try await $0.escalateToForeground() }
 
     /// The shared repair path for "this automation can't name its app": the App field
     /// is unset, or (0091) its stored binding resolves to nothing in this install.

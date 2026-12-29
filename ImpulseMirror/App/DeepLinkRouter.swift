@@ -44,9 +44,13 @@ enum DeepLinkRouter {
                                                notificationsAllowed: NotificationAccess.allowed)
         if decision.armsCooldown { RetriggerGuard.stamp(targetId) }
         switch decision {
-        case .silent(let reason):
+        // 0094 — a screen held back by its cooldown is NOT withheld here, for
+        // the reason `.notify` is not, below: we are already in front, and
+        // someone would land on our home with no question and no explanation.
+        // Nor does it start a cooldown, since none applies on this seam.
+        case .silent(let reason) where !decision.standsInForScreen(of: target.mirrorStyle):
             SilentOpen.record(reason, targetId: targetId, surface: Surface.deepLink.rawValue)
-        case .notify, .present:
+        case .silent, .notify, .present:
             // 0090 — a `.notify` decision on a seam that has ALREADY brought
             // us forward presents the screen instead. A notification exists
             // to avoid foregrounding the app; once we are foreground it is

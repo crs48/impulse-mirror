@@ -416,7 +416,7 @@ struct ImpulseMirrorApp: App {
                         // synchronous and the system's answer is not. This is
                         // where a permission turned off in iOS Settings while
                         // we were away reaches it: one refresh per activation,
-                        // and the Minimal mirrors fall back to counting on the
+                        // and whatever would have notified counts instead on the
                         // very next fire. The sweep runs unconditionally, one
                         // XPC round trip on a path that already makes several
                         // — unlike the close side above, styles are not behind

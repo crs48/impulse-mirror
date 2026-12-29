@@ -15,7 +15,9 @@ import SwiftData
 ///   reach, nothing new recorded.
 /// - **not asked** — the app opened without a question (`intercepted == false`):
 ///   still a reach. The mirror was paused, all of it (0035) or just this app (0067),
-///   or it only counts (0090). Both silence the question, never the tracking.
+///   it only counts (0090), or its screen had opened a short time before and this
+///   device sends no notifications (0094). Each silences the question, never the
+///   tracking.
 ///
 /// `surface` records how it was triggered ("appIntent", "byHand", "manual", …).
 /// Reflection text — the user's own words, the *reason* — lives here and nowhere

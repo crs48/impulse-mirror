@@ -4,8 +4,9 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// The Minimal style's push notification (0090): posting, hygiene, and what to
-/// do with a response.
+/// The Minimal style's push notification (0090), and since 0094 the one a
+/// Standard mirror sends while its screen is cooling down: posting, hygiene,
+/// and what to do with a response.
 ///
 /// The whole reflection can happen here. A press-and-hold reveals an inline
 /// reply field whose words are written straight to the store in the
@@ -32,7 +33,7 @@ enum OpenReflectNotice {
 
     /// One identifier per target: a repost REPLACES the delivered question,
     /// so a mirror can never owe more than one, and the worst case across the
-    /// device is one card per Minimal mirror.
+    /// device is one card per mirror that asks.
     static func identifier(for targetId: UUID) -> String {
         "openReflect.\(targetId.uuidString)"
     }
@@ -88,9 +89,9 @@ enum OpenReflectNotice {
         // Not `ensureQuietAuthorization` (0087's shared story): provisional
         // delivery is Notification Center only, and a question about the app
         // you are opening *right now* that never shows a banner is the same
-        // as no question at all. Minimal is offered behind a real alert ask
-        // (`NotificationAccess`), so by the time a mirror can be set to it,
-        // this is already authorized.
+        // as no question at all. The gate only answers `.notify` where a real
+        // alert ask was granted (`NotificationAccess`), so by now this is
+        // normally authorized.
         guard await center.authorizationStatus() == .authorized else { return false }
         await center.post(
             identifier: identifier(for: targetId),
@@ -108,7 +109,7 @@ enum OpenReflectNotice {
     /// close side's 30 seconds (0087) because this one is about a session the
     /// user is *inside*: answering ten minutes into a scroll is still an
     /// answer about this open. Past that it is a card about a session that has
-    /// ended, and the next open will replace it anyway.
+    /// ended.
     ///
     /// iOS offers no true TTL on a local notification, so expiry is LAZY,
     /// swept whenever our code runs — the app coming active, or any fire on
@@ -129,12 +130,17 @@ enum OpenReflectNotice {
     }
 
     /// Housekeeping for a mirror leaving the tracked set (`Target.pruneResidue`),
-    /// and for a mirror whose style moves off Minimal: a question already
-    /// delivered would otherwise still be answerable, writing words for a
-    /// style the user has just turned off. Both delivered and pending are
-    /// swept, because a repost can race either.
+    /// and for a mirror whose style changes (`MirrorStyleWriter`): a question
+    /// already delivered would otherwise still be answerable, writing words for
+    /// a style the user has just turned off. And for one whose reflection screen
+    /// is going up (`ReflectionRouter.begin`, 0094), or the mirror asks twice.
     static func clearPending(targetId: UUID) {
-        let id = identifier(for: targetId)
+        withdraw(identifier(for: targetId))
+    }
+
+    /// Both delivered and pending are swept, because a repost can race either.
+    /// Replaced by the tests, whose host is allowed no notifications to sweep.
+    static var withdraw: (String) -> Void = { id in
         let center = UNUserNotificationCenter.current()
         center.removeDeliveredNotifications(withIdentifiers: [id])
         center.removePendingNotificationRequests(withIdentifiers: [id])

@@ -188,26 +188,9 @@ final class ComponentSnapshotTests: XCTestCase {
     /// this one already got past a device build.
     func testRefusedNoteReadsOnSand() throws {
         try snapshot("refused-note", width: 390) {
-            VStack(alignment: .leading, spacing: Tokens.Space.m) {
-                Text("Notifications are off. Turn them on in Settings to use Minimal.")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.onChip)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Open Settings")
-                    .font(.amAction)
-                    .foregroundStyle(Tokens.onChip)
-                    .padding(.horizontal, Tokens.Space.l)
-                    .frame(height: Tokens.secondaryHeight)
-                    .overlay(Capsule().strokeBorder(Tokens.outlineOnChip,
-                                                    lineWidth: Tokens.outlineWidth))
-            }
-            .padding(Tokens.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
-                    .fill(Tokens.chip)
-            )
-            .padding(Tokens.gutter)
+            SandNote(text: "Notifications are off. Turn them on in Settings to use Minimal.",
+                     action: "Open Settings") {}
+                .padding(Tokens.gutter)
         }
     }
 
@@ -408,6 +391,16 @@ final class ComponentSnapshotTests: XCTestCase {
         try snapshot("home-paused", width: 390, height: 700) {
             Self.home(headline: "You reached for your apps 23 times today",
                       pausedUntil: .distantFuture).content
+        }
+    }
+
+    /// 0094 — the once-ever card about an app that opened with no question, on
+    /// a device with notifications off (two ways out of it) and on (one).
+    func testHomeWithTheCooldownCard() throws {
+        for (name, notifies) in [("home-cooldown", false), ("home-cooldown-notifies", true)] {
+            var home = Self.home(headline: "You reached for your apps 23 times today")
+            home.cooldownCard = CooldownCard(app: "Instagram", length: .oneHour, notifies: notifies)
+            try snapshot(name, width: 390, height: 700) { home.content }
         }
     }
 
@@ -646,6 +639,26 @@ final class ComponentSnapshotTests: XCTestCase {
         try snapshot("stat-headline-a11y", width: 390, type: .accessibility1) {
             StatHeadline("You've reached for Reddit 14 times today.")
                 .padding(Tokens.gutter)
+        }
+    }
+
+    /// 0094 — what the cooldown is made of, at large text. All three failures
+    /// this pins were seen: a length cut to "3 h…", a button that read "Turn on
+    /// notificatio…", and then one whose words spilled out of its outline.
+    func testTheCooldownsPiecesAtAccessibilityLarge() throws {
+        try snapshot("cooldown-a11y", width: 390, type: .accessibility2) {
+            VStack(spacing: Tokens.Space.m) {
+                CooldownCard(app: "Instagram", length: .oneHour, notifies: false, asked: true)
+                Card {
+                    SettingRow(title: CooldownPhrase.sameAsOthers,
+                               value: CooldownPhrase.label(.oneHour), accessory: .checkmark)
+                    CardDivider(inset: Tokens.Space.m)
+                    SettingRow(title: "YouTube", value: CooldownPhrase.label(.threeHours))
+                }
+                SandNote(text: CooldownPhrase.offer(asked: false),
+                         action: CooldownPhrase.offerAction(asked: false)) {}
+            }
+            .padding(Tokens.gutter)
         }
     }
 

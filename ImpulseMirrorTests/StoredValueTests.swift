@@ -93,6 +93,20 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(NotificationAccess.askedKey, "notifications.alertAsked")
     }
 
+    /// The screen cooldown's settings (0094). Rename a length and everyone who
+    /// chose it is quietly back on an hour; rename a key and every choice is.
+    func testScreenCooldownValuesAreExactlyThese() {
+        XCTAssertEqual(ScreenCooldown.Length.everyTime.rawValue, "everyTime")
+        XCTAssertEqual(ScreenCooldown.Length.fifteenMinutes.rawValue, "fifteenMinutes")
+        XCTAssertEqual(ScreenCooldown.Length.thirtyMinutes.rawValue, "thirtyMinutes")
+        XCTAssertEqual(ScreenCooldown.Length.oneHour.rawValue, "oneHour")
+        XCTAssertEqual(ScreenCooldown.Length.threeHours.rawValue, "threeHours")
+        XCTAssertEqual(ScreenCooldown.Length.allCases.count, 5)
+        XCTAssertEqual(ScreenCooldown.lengthKey, "screenCooldown.length")
+        XCTAssertEqual(ScreenCooldown.quietAppKey, "screenCooldown.quietApp")
+        XCTAssertEqual(ScreenCooldown.explainedKey, "screenCooldown.explained")
+    }
+
     /// Persisted inside every stored weekly review and re-matched by raw value
     /// on load: a rename silently swaps a saved week's copy for template text.
     func testCardKindRawValuesAreExactlyThese() {
