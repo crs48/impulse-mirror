@@ -24,6 +24,9 @@ struct StylePickerView: View {
     /// What the mirror is set to now. The picker opens on it and, if the user
     /// backs out, it is what stands.
     let current: MirrorStyle
+    /// Can we send the person on to this app afterwards? Only Standard's
+    /// description depends on it (`MirrorStyle.blurb`).
+    var opensApp: Bool = true
     /// The button's title: "Continue" inside onboarding, "Done" everywhere
     /// else. Both commit; the word is the only difference.
     var commitTitle: String = "Done"
@@ -100,7 +103,7 @@ struct StylePickerView: View {
                     .padding(.top, Tokens.Space.l)
 
                 VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                    Text(style.blurb(app: app))
+                    Text(style.blurb(app: app, opensApp: opensApp))
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

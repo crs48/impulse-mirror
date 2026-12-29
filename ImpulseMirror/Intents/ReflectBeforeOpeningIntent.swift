@@ -82,7 +82,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             return .result()
         }
         // 0091 — the entity's id is a wire token (catalog key, or a UUID string from a
-        // pre-0091 binding / grandfathered custom target), not the row's UUID. Map it
+        // pre-0091 binding / a mirror the catalog does not list), not the row's UUID. Map it
         // to the store in ONE hop; a known catalog key with no row yet is created on
         // this first fire, through `MirrorCreation.track` so it opens its observation
         // window (0077) like every other creation path. Everything below keys on the

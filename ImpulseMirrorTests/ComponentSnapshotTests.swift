@@ -519,6 +519,19 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The buttons keep their height at every size, so at the largest one their
+    /// titles shrink instead of being cut off (0094). The longest two that have no
+    /// app's name in them, and the one with a glyph.
+    func testActionStackAtTheLargestSize() throws {
+        try snapshot("action-stack-ax5", width: 390, type: .accessibility5) {
+            ActionStack {
+                SecondaryAction("Connect it to an app") {}
+                PrimaryAction("I'm Reaching for It") {}
+                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {}
+            }
+        }
+    }
+
     /// The drawer's fixed height is the one number in this feature that can
     /// swallow a chip, and the largest accessibility sizes are where it would.
     /// `@ScaledMetric` grows the drawer with the type, and past the point where

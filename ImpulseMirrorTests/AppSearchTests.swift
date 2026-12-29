@@ -43,6 +43,14 @@ final class AppSearchTests: XCTestCase {
         XCTAssertEqual(ranked(["ESPN"], "espn"), ["ESPN"])
     }
 
+    /// People name mirrors with accents and search for them without (0094).
+    func testSearchSetsAccentsAsideInBothDirections() {
+        XCTAssertEqual(ranked(["Pokémon", "Poker"], "pokem"), ["Pokémon"])
+        XCTAssertEqual(ranked(["Pokemon GO"], "pokémon"), ["Pokemon GO"])
+        XCTAssertEqual(ranked(["Mon Été", "Été"], "ete"), ["Été", "Mon Été"],
+                       "an accent must not cost a name its prefix rank")
+    }
+
     func testNoMatchesIsEmptyRatherThanEverything() {
         XCTAssertTrue(ranked(["Reddit", "Slack"], "zzz").isEmpty)
     }
@@ -222,6 +230,15 @@ final class CatalogSectionsTests: XCTestCase {
         XCTAssertEqual(AppSearch.indexLetter("8 Ball Pool"), "#")
         XCTAssertEqual(AppSearch.indexLetter("9GAG"), "#")
         XCTAssertEqual(AppSearch.indexLetter("eBay"), "E")
+    }
+
+    /// Names people type themselves land in the same list (0094).
+    func testAnAccentFilesUnderItsPlainLetterAndOtherScriptsUnderTheirOwn() {
+        XCTAssertEqual(AppSearch.indexLetter("Été"), "E")
+        XCTAssertEqual(AppSearch.indexLetter("ångström"), "A")
+        XCTAssertEqual(AppSearch.indexLetter("東京"), "東")
+        XCTAssertEqual(AppSearch.indexLetter("книга"), "К")
+        XCTAssertEqual(AppSearch.indexLetter("🎮"), "#")
     }
 
     @MainActor

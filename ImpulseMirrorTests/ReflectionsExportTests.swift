@@ -75,9 +75,9 @@ final class ReflectionsExportTests: XCTestCase {
         }
         XCTAssertEqual(words, ["answered", "not answered", "not asked",
                                "typed", "spoken", "picked from buttons", "mixed", "unknown",
-                               "automatically", "journal", "after closing"],
+                               "automatically", "by hand", "journal", "after closing"],
                        "the history this test uses must hold every word that can be written")
-        for word in words.union([ExportWords.byHand]) {
+        for word in words {
             XCTAssertTrue(notes.contains(". \(word): "), "\"\(word)\" is not explained")
         }
 
@@ -765,8 +765,8 @@ final class ReflectionsExportTests: XCTestCase {
     }
 
     /// One of everything a file can say: every way to be asked and to answer,
-    /// both kinds of note, two months, a removal, and an app about whose
-    /// tracking nothing is known.
+    /// both kinds of note, two months, a removal, an app about whose tracking
+    /// nothing is known, and a mirror that is no app at all.
     private func everything() throws -> ExportStore {
         let store = try ExportStore()
         let app = store.app()
@@ -784,6 +784,9 @@ final class ReflectionsExportTests: XCTestCase {
         let unknown = store.app("Chess", key: nil)
         store.add(unknown, "2026-02-27T20:00:00Z", asked: false)
         store.add(unknown, "2026-03-04T21:30:00Z", "one game", .typed)
+        let book = store.app("A book", key: nil)
+        store.track(book, from: "2026-03-01T00:00:00Z")
+        store.add(book, "2026-03-03T22:00:00Z", "to fall asleep", .typed, surface: .byHand)
         return store
     }
 

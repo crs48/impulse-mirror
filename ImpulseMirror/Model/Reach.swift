@@ -17,7 +17,7 @@ import SwiftData
 ///   still a reach. The mirror was paused, all of it (0035) or just this app (0067),
 ///   or it only counts (0090). Both silence the question, never the tracking.
 ///
-/// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
+/// `surface` records how it was triggered ("appIntent", "byHand", "manual", …).
 /// Reflection text — the user's own words, the *reason* — lives here and nowhere
 /// else (0045). What we keep is exactly what we care about: reaches, reasons, times.
 @Model
@@ -79,6 +79,10 @@ enum Surface: String, CaseIterable {
     /// journaling, not a reach for the app — never counted (0054). The
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
+    /// "I'm reaching for it", tapped on a mirror the person named themself
+    /// (0094). A reach like any other, so it counts; `manual` beside it is
+    /// journaling and does not.
+    case byHand
     /// The "Reflect After Closing" notification (0087): a session note, not a
     /// reach. The session's reach was already recorded at the open, so this
     /// row exists to carry the user's words about time already spent, and it
@@ -133,6 +137,28 @@ enum InputMethod: String, CaseIterable {
         default:                    return .mixed
         }
     }
+}
+
+extension Surface {
+    /// Did a tap inside Impulse Mirror start this reflection (0094)? Everything
+    /// else arrives from outside (an automation, a link, a notification), and
+    /// the screens underneath stand down for it. One answer, because four
+    /// places asked it and each spelled out `manual` alone.
+    var startsInApp: Bool {
+        switch self {
+        case .manual, .byHand:
+            return true
+        case .appIntent, .safariExt, .deepLink, .macAppOpen, .closeIntent,
+             .preview, .demoSeed:
+            return false
+        }
+    }
+}
+
+extension PendingReflection {
+    /// False for a string that is not a `Surface`: the incomplete-setup screen
+    /// has one of its own, and it too is an arrival from outside.
+    var startsInApp: Bool { Surface(rawValue: surface)?.startsInApp ?? false }
 }
 
 extension Reach {

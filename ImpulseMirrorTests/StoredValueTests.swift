@@ -21,6 +21,7 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
         XCTAssertEqual(Surface.manual.rawValue, "manual")
+        XCTAssertEqual(Surface.byHand.rawValue, "byHand")
         XCTAssertEqual(Surface.closeIntent.rawValue, "closeIntent")
         XCTAssertEqual(Surface.preview.rawValue, "preview")
         XCTAssertEqual(Surface.demoSeed.rawValue, "demoSeed")
@@ -35,7 +36,8 @@ final class StoredValueTests: XCTestCase {
     /// unknown surface that still counts, not vanish from the mirror.
     func testOnlyTheNonReachSurfacesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
-                        "macAppOpen", "manual", "closeIntent", "preview", "demoSeed"]
+                        "macAppOpen", "manual", "byHand", "closeIntent",
+                        "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 
         let counted = MirrorStats.reaches(reaches).map(\.surface)
@@ -43,6 +45,8 @@ final class StoredValueTests: XCTestCase {
                        "a reflection started from the mirror is journaling, never a reach")
         XCTAssertFalse(counted.contains("closeIntent"),
                        "a session note answered after closing is not a reach (0087)")
+        XCTAssertTrue(counted.contains("byHand"),
+                      "\"I'm reaching for it\" is started from the mirror too, and it is one (0094)")
         XCTAssertEqual(counted.count, surfaces.count - 2,
                        "every other surface counts, including the demo ones")
     }

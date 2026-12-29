@@ -100,7 +100,7 @@ final class ReflectionRouter {
     /// of the screen that launched it: that slide answers a tap.
     var shieldsArrival: Bool {
         guard let pending else { return false }
-        return pending.surface != Surface.manual.rawValue
+        return !pending.startsInApp
     }
 
     func clear() { pending = nil }
@@ -129,10 +129,10 @@ struct PendingReflection: Identifiable, Equatable {
     let startedAt: Date
     let surface: String
     /// An existing `Reach` this reflection's words belong on (0090), rather
-    /// than one for `QuickReflectionView` to mint. Non-nil only on the
-    /// Minimal style's tap-through, where the row was written when the
-    /// notification went out. Nil everywhere else, which is every path that
-    /// existed before.
+    /// than one for `QuickReflectionView` to mint. Non-nil on the Minimal
+    /// style's tap-through, where the row was written when the notification
+    /// went out, and when "I'm reaching for it" is tapped again during one
+    /// reach (0094). Nil everywhere else.
     var reachId: UUID? = nil
 
     /// DERIVED from `surface`, never stored (0087 review): the two were one

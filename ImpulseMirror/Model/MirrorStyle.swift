@@ -51,8 +51,15 @@ enum MirrorStyle: String, CaseIterable {
     /// "Push notification" in full (Ananta, 2026-09-07): a bare "notification"
     /// could be anything the app sends, and this is the one that lands on the
     /// phone as the app opens.
-    func blurb(app: String) -> String {
+    ///
+    /// `opensApp` is false for a mirror the person named themself (0094). We
+    /// have no address for those, so a screen that comes up first is one they
+    /// have to find their own way back from, and the choice has to say so.
+    func blurb(app: String, opensApp: Bool = true) -> String {
         switch self {
+        case .screen where !opensApp:
+            return "The reflection screen opens before \(app) does. "
+                 + "We can't send you on to \(app) afterwards, so you'll go back to it yourself."
         case .screen:
             return "The reflection screen opens before \(app) does. "
                  + "You can write something, or skip straight through."

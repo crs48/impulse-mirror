@@ -62,6 +62,7 @@ struct JournalsListView: View {
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
                                        description: Text(target.map {
+                                           $0.isCustom ? CustomMirrorCopy.journalEmpty($0.displayName) :
                                            "Reflections you write or speak before opening \($0.displayName) show up here."
                                        } ?? "Reflections you write or speak before opening an app show up here."))
             }

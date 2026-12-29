@@ -69,17 +69,40 @@ enum DayPhrase {
     ///
     /// Past days take the past tense: "you haven't reached today" is a claim
     /// this evening can still falsify, and about last Tuesday it is wrong.
-    static func headline(count: Int, day: Date,
+    ///
+    /// `onlyApps` is false while a mirror the person named themself is on the
+    /// list (0094). The count includes it, and it may be a book.
+    static func headline(count: Int, day: Date, onlyApps: Bool = true,
                          now: Date = .now, calendar: Calendar = .current) -> String {
         let today = isToday(day, now: now, calendar: calendar)
         guard count > 0 else {
-            return today ? "You haven't reached for your apps today"
-                         : "You didn't reach for your apps"
+            let what = onlyApps ? "your apps" : "anything"
+            return today ? "You haven't reached for \(what) today"
+                         : "You didn't reach for \(what)"
         }
-        let times = count == 1 ? "once" : "\(count) times"
-        return today ? "You reached for your apps \(times) today"
-                     : "You reached for your apps \(times)"
+        let what = onlyApps ? "your apps" : "something"
+        return today ? "You reached for \(what) \(times(count)) today"
+                     : "You reached for \(what) \(times(count))"
     }
+
+    /// "once" / "12 times", so a sentence never reads "1 times".
+    ///
+    /// `name` is what the count comes straight after. When that ends in a number
+    /// the two run together, "GTA 6 2 times", so the count is written in words:
+    /// "GTA 6 twice" (0094).
+    static func times(_ count: Int, after name: String = "") -> String {
+        if count == 1 { return "once" }
+        guard name.last?.isNumber == true else { return "\(count) times" }
+        return count == 2 ? "twice" : "\(inWords.string(for: count) ?? "\(count)") times"
+    }
+
+    /// English, like the sentences it goes into.
+    private static let inWords: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en")
+        formatter.numberStyle = .spellOut
+        return formatter
+    }()
 
     /// A tracked app's count in the home's rows. Only today wears the word:
     /// on a past page the day is named directly above the card, and "14 that

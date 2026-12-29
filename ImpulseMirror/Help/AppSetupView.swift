@@ -37,8 +37,7 @@ struct AppSetupView: View {
         ShortcutSetupGuide(target: target, onDone: onDone,
                            onUntrack: onUntrack == nil ? nil : { confirmingRemoval = true },
                            chrome: .underNavigationBar)
-            .removalConfirm(app: target.displayName, targetId: target.id,
-                            isPresented: $confirmingRemoval,
+            .removalConfirm(target, isPresented: $confirmingRemoval,
                             pending: $pendingRemoval) { onUntrack?() }
     }
 }
@@ -46,8 +45,7 @@ struct AppSetupView: View {
 /// The shared confirm-drawer wiring (0076's `RemoveMirrorSheet`, hosted the
 /// same way `MirrorView` hosts it), so every removal surface asks first.
 private struct RemovalConfirm: ViewModifier {
-    let app: String
-    let targetId: UUID
+    let target: Target
     @Binding var isPresented: Bool
     @Binding var pending: Bool
     let perform: () -> Void
@@ -61,7 +59,7 @@ private struct RemovalConfirm: ViewModifier {
                 perform()
             }
         } content: {
-            RemoveMirrorSheet(app: app, hasHistory: hasHistory) {
+            RemoveMirrorSheet(target: target, hasHistory: hasHistory) {
                 pending = true
             }
         }
@@ -70,7 +68,7 @@ private struct RemovalConfirm: ViewModifier {
     /// Same rule as `MirrorView.hasHistory`: every reach, so an app whose
     /// only content is journal reflections still hears "history is kept".
     private var hasHistory: Bool {
-        let id = targetId
+        let id = target.id
         var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.target?.id == id })
         d.fetchLimit = 1
         return ((try? ctx.fetchCount(d)) ?? 0) > 0
@@ -78,10 +76,10 @@ private struct RemovalConfirm: ViewModifier {
 }
 
 extension View {
-    func removalConfirm(app: String, targetId: UUID,
+    func removalConfirm(_ target: Target,
                         isPresented: Binding<Bool>, pending: Binding<Bool>,
                         perform: @escaping () -> Void) -> some View {
-        modifier(RemovalConfirm(app: app, targetId: targetId,
+        modifier(RemovalConfirm(target: target,
                                 isPresented: isPresented, pending: pending,
                                 perform: perform))
     }
@@ -155,8 +153,7 @@ struct MirrorManageView: View {
         .padding(.top, Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.surface.ignoresSafeArea())
-        .removalConfirm(app: app, targetId: target.id,
-                        isPresented: $confirmingRemoval,
+        .removalConfirm(target, isPresented: $confirmingRemoval,
                         pending: $pendingRemoval) { onUntrack?() }
     }
 }

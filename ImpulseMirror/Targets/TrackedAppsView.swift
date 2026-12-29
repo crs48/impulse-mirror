@@ -21,34 +21,50 @@ import SwiftData
 /// `List`: `.swipeActions` has no equivalent in a `ScrollView`, and untracking
 /// already has a more discoverable home on the setup card, which is one tap
 /// from any tracked row. Search is the point of the rebuild — the catalog is
-/// about to grow past what anyone will scroll. The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift) and
-/// nothing else (0059) — plus whatever custom targets a pre-0059 build already created,
-/// which are grandfathered (see `rows`).
+/// about to grow past what anyone will scroll.
+///
+/// The apps on offer are [`SchemeRegistry.known`](../Core/SchemeRegistry.swift).
+/// 0059 made that the ceiling, and 0094 took it off for everything else: a mirror
+/// can be made for anything with a name, from the row that opens the list or
+/// from under any search ([`NameMirrorFlow`](NameMirrorView.swift)). What the
+/// person already has beside the catalog, theirs and the custom apps of a
+/// pre-0059 build, is listed too (see `rows(for:catalog:)`).
 ///
 /// Reusable from Settings and onboarding — embed it; the host provides navigation.
 struct TrackedAppsView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Target.sortOrder) private var targets: [Target]
-    @State private var setupTarget: Target?
+    @State private var setup: Setup?
     @State private var manageTarget: Target?
     // 0078 review — the arrival problem: an intent-driven reflection presents
     // at the ROOT, and a root cover cannot present while this view's own
     // cover or sheet occupies the chain (the step-7 test creates exactly that
     // state). When a reflection begins, this view stands down.
     @State private var reflectionRouter = ReflectionRouter.shared
-    /// Whether the setup cover offers the remove row: true only for a mirror
-    /// that already existed before the tap. A mirror being *created* has
-    /// nothing to remove yet, and the row read as an exit from a task barely
-    /// started (Ananta, 2026-08-24) — onboarding's setup has never had one.
-    @State private var setupShowsUntrack = false
-    /// Whether the setup cover opens on the style step (2026-09-08). True when
-    /// the tap made a mirror — a new one, or an untracked row revived — and
-    /// false when it only reopened the guide on a mirror that was already
-    /// tracked. The style question belongs to creating a mirror; asked again
-    /// on the way back to a half-built automation it reads as the screen
-    /// having forgotten the answer.
-    @State private var setupAsksStyle = true
+
+    /// Everything the setup cover opens with, as one value (0094). The two answers
+    /// below were flags of their own beside the target, and a cover is built with
+    /// the flags of the last render: an app already on the list opened on the style
+    /// step after all, with no way to remove it.
+    private struct Setup: Identifiable {
+        let target: Target
+        /// Whether it opens on the style step (2026-09-08). True when the tap made
+        /// a mirror — a new one, or an untracked row revived — and false when it
+        /// only reopened the guide on a mirror that was already tracked. The style
+        /// question belongs to creating a mirror; asked again on the way back to a
+        /// half-built automation it reads as the screen having forgotten the answer.
+        let asksStyle: Bool
+        /// Whether it offers the remove row: true only for a mirror that already
+        /// existed before the tap. A mirror being *created* has nothing to remove
+        /// yet, and the row read as an exit from a task barely started (Ananta,
+        /// 2026-08-24) — onboarding's setup has never had one.
+        let showsUntrack: Bool
+        var id: UUID { target.id }
+    }
+
+    /// 0094 — the page for a mirror of the person's own, when one is open.
+    @State private var ownPage: NameMirrorFlow.Page?
 
     /// 0088 — close this screen whenever the setup cover or the manage sheet
     /// closes, rather than returning to the catalog behind it. True only from
@@ -105,20 +121,22 @@ struct TrackedAppsView: View {
 
     /// What a rebuild keys on. Cheap to compute per body — the user's tracked
     /// targets are a handful of rows, not the catalog — and it changes exactly
-    /// when a row's appearance here would: tracked or not, and which scheme it
-    /// claims. `targets` itself is a SwiftData array whose identity churns.
+    /// when a row's appearance here would: tracked or not, which scheme it
+    /// claims, and the name, which the person can change on their own (0094).
+    /// `targets` itself is a SwiftData array whose identity churns.
     ///
     /// A hash, not a `[String]` (review pass, 0088): SwiftUI reads this every
     /// body evaluation to feed `onChange`'s equality check, and the original
     /// per-target string interpolation allocated a `String` per tracked app,
     /// every render, only to be thrown away as soon as the comparison
-    /// finished. `Hasher` combines the same three fields without allocating.
+    /// finished. `Hasher` combines the same fields without allocating.
     private var targetsSignature: Int {
         var hasher = Hasher()
         for t in targets {
             hasher.combine(t.id)
             hasher.combine(t.isTracked)
             hasher.combine(t.urlScheme)
+            hasher.combine(t.displayName)
         }
         return hasher.finalize()
     }
@@ -160,6 +178,11 @@ struct TrackedAppsView: View {
                     // without a strip that has to be painted over the scroll.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id(Anchor.top)
+                        // 0094 — the way to a mirror that is not in this list,
+                        // for people who would never think to search for the TV.
+                        // Above the letters, because the bottom of 190 rows is
+                        // nowhere. While searching, `nameNote` takes over.
+                        if showsIndex { nameRow }
                         ForEach(sections, id: \.title) { section in
                             Section {
                                 // No Card. A card earns its keep on the home
@@ -206,7 +229,7 @@ struct TrackedAppsView: View {
                         // no edge either (Ananta, 2026-09-08). One line, in
                         // both cases, so the note always sits under something
                         // rather than beside it.
-                        if requestableName != nil {
+                        if requestableName != nil || nameableQuery != nil {
                             // Two differences when the search found nothing.
                             // The line is inset to the GUTTER, where the prose
                             // above it starts, rather than to `catalogRowInset`
@@ -219,13 +242,14 @@ struct TrackedAppsView: View {
                                 .padding(.trailing, showsIndex ? Self.indexWidth : 0)
                                 .padding(.top, sections.isEmpty ? Tokens.Space.l : 0)
                         }
+                        nameNote
                         // 0065 — the request valve, at the bottom of any
                         // search: the one that found nothing, and the one that
                         // found three apps that were not the one meant. 0059
                         // declined a request surface and 0061 re-declined it at
-                        // 145 apps; this reverses both (Ananta, 0065). The
-                        // catalog is still the ceiling. What changed is that we
-                        // hear which apps sit outside it, and can write back.
+                        // 145 apps; this reverses both (Ananta, 0065). A name
+                        // of their own gets somebody a mirror today (0094); this
+                        // is how the app gets one that can open it for them.
                         requestNote
                     }
                     .padding(.bottom, Tokens.Space.l)
@@ -277,29 +301,46 @@ struct TrackedAppsView: View {
             // the one setup surface now *presents* the same everywhere too.
             .onChange(of: reflectionRouter.pending) { _, pending in
                 if pending != nil {
-                    setupTarget = nil
+                    setup = nil
                     manageTarget = nil
+                    ownPage = nil
                 }
             }
-            .compatFullScreenCover(item: $setupTarget) {
+            .compatFullScreenCover(item: $setup) {
                 // 0088 review — fires no matter how the cover closed. See
                 // `dismissesAfterSetup`'s own doc for why this checks the
                 // property directly instead of a flag each exit had to
                 // remember to set.
-                if dismissesAfterSetup { dismiss() }
-            } content: { target in
+                finish()
+            } content: { setup in
                 NavigationStack {
                     // Two steps since 2026-09-08 — the style, then the guide
                     // — so the flow reads the same here as in onboarding. The
                     // cover's chrome (the title, the Close) belongs to the
                     // flow now, because it changes with the step.
-                    AddMirrorFlow(target: target,
-                                  asksStyle: setupAsksStyle,
-                                  onUntrack: setupShowsUntrack ? {
-                                      untrackFromSetup(target)
-                                      setupTarget = nil
+                    AddMirrorFlow(target: setup.target,
+                                  asksStyle: setup.asksStyle,
+                                  onUntrack: setup.showsUntrack ? {
+                                      untrackFromSetup(setup.target)
+                                      self.setup = nil
                                   } : nil,
-                                  onClose: { setupTarget = nil })
+                                  onClose: { self.setup = nil })
+                }
+            }
+            // 0094 — a mirror of their own: naming one, or the page about using it.
+            .navigationDestination(item: $ownPage) { page in
+                switch page {
+                case .naming(let prefill):
+                    NameMirrorFlow(prefill: prefill, onElsewhere: follow,
+                                   onConnect: connect, onDone: finish)
+                case let .named(target, showsUntrack):
+                    NamedMirrorView(target: target,
+                                    onConnect: { connect(target) },
+                                    onUntrack: showsUntrack ? {
+                                        untrackFromSetup(target)
+                                        finish()
+                                    } : nil,
+                                    onDone: finish)
                 }
             }
             // 0065 — the one way requesting can fail. Without this the button
@@ -325,7 +366,7 @@ struct TrackedAppsView: View {
             // regardless of how the sheet closed, is what a flag can't give
             // you and a direct property read can.
             .sheet(item: $manageTarget) {
-                if dismissesAfterSetup { dismiss() }
+                finish()
             } content: { target in
                 NavigationStack {
                     MirrorManageView(target: target,
@@ -344,6 +385,72 @@ struct TrackedAppsView: View {
                 .compatDetents([.medium])
             }
         }
+    }
+
+    /// The permanent way in (0094). A row like the home's `AddMirrorRow`: the
+    /// plus in a sand chip says it is not one of the apps, and so does the chevron,
+    /// because this pushes a page and they open a cover.
+    private var nameRow: some View {
+        Button { ownPage = .naming(prefill: "") } label: {
+            HStack(spacing: Tokens.Space.m) {
+                Image(systemName: "plus")
+                    .font(.amBody.weight(.semibold))
+                    .foregroundStyle(Tokens.onChip)
+                    .frame(width: 44, height: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Tokens.chip)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(CustomMirrorCopy.addRow)
+                        .font(.amBody)
+                        .foregroundStyle(Tokens.textPrimary)
+                    Text(CustomMirrorCopy.addRowDetail)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.amCaption.weight(.semibold))
+                    .foregroundStyle(Tokens.textTertiary)
+            }
+            .padding(.leading, Tokens.gutter)
+            .padding(.trailing, Tokens.gutter + Self.indexWidth)
+            .padding(.vertical, Tokens.Space.s)
+            .frame(minHeight: Tokens.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The same way in, under a search (0094). Under any search and not only
+    /// one that found nothing: "TV" finds Apple TV and "book" finds Facebook,
+    /// and neither is what somebody typing them had in mind.
+    @ViewBuilder
+    private var nameNote: some View {
+        if let nameableQuery {
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Text(CustomMirrorCopy.searchNote)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                noteChip(CustomMirrorCopy.searchChip(nameableQuery), systemImage: "plus") {
+                    ownPage = .naming(prefill: nameableQuery)
+                }
+                .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Tokens.gutter)
+            .padding(.top, Tokens.Space.l)
+        }
+    }
+
+    /// The query as a name, when it is one they do not have yet.
+    private var nameableQuery: String? {
+        showsIndex ? nil : MirrorName.unclaimed(query, among: targets)
     }
 
     /// The request valve (0065): a note under any active search, not a row.
@@ -500,6 +607,10 @@ struct TrackedAppsView: View {
                 switch status {
                 case .untracked:
                     EmptyView()
+                case .onYourList:
+                    Text(CustomMirrorCopy.onYourList)
+                        .font(.amCaption)
+                        .foregroundStyle(Tokens.textSecondary)
                 case .working:
                     Label("Working", systemImage: "checkmark.seal.fill")
                         .labelStyle(.titleAndIcon)
@@ -548,13 +659,16 @@ struct TrackedAppsView: View {
         case untracked
         case testing
         case working
+        case onYourList
     }
 
     /// Data-driven per-app status (0031): a "Test" chip until the automation fires,
     /// then "✓ working". Untracked apps show nothing at all (2026-08-07): the
     /// whole row is already the button, and a plus glyph repeated down 190 rows
     /// reads as furniture rather than as an invitation. The trailing edge carries
-    /// only the two states that are actually news.
+    /// only the states that are actually news. A mirror of the person's own has
+    /// nothing to test, so until an automation has fired for it the row only says
+    /// that it is there (0094).
     ///
     /// The live lookup (`AutomationVerification.hasFired`) lives here, same as
     /// always — this still runs on every body evaluation, exactly like before.
@@ -564,30 +678,28 @@ struct TrackedAppsView: View {
     /// comparable enum makes possible.
     private func rowStatus(_ row: Row) -> RowStatus {
         guard row.isTracked else { return .untracked }
-        if let t = row.target, AutomationVerification.hasFired(targetId: t.id) {
-            return .working
-        }
-        return .testing
+        guard let t = row.target else { return .testing }
+        if AutomationVerification.hasFired(targetId: t.id) { return .working }
+        return t.isCustom ? .onYourList : .testing
     }
 
     // MARK: Rows
 
-    /// A unified, stable row: every known app plus any custom targets a pre-0059 build
-    /// created. That second group is the **grandfathering clause** (0059), not an
-    /// oversight: the form that made them is gone, but the apps themselves are the
-    /// user's, with the user's reflections attached, so they keep their row, their
-    /// history, and their automation.
-    private struct Row: Identifiable {
-        /// Catalog rows key on the app **name**; grandfathered ones key on the
-        /// target's UUID (0061).
+    /// A unified, stable row: every known app, plus what the person has that the
+    /// catalog does not list. Those are the mirrors they named themself (0094), for
+    /// as long as they are on the list, and the custom apps of a pre-0059 build,
+    /// grandfathered with their history and their automation.
+    struct Row: Identifiable {
+        /// Catalog rows key on the app **name**; the others key on the target's
+        /// UUID (0061).
         ///
         /// Not the scheme, which was the natural key while every entry had one:
         /// the catalog now explicitly permits a schemeless app — it still
         /// tracks, charts, and reviews, only the "Open" shortcut is missing —
         /// and two of those would collide on the empty string. Names are unique
-        /// across the catalog by test; they are *not* unique against a
-        /// grandfathered target that happens to share one, which is why those
-        /// use a UUID instead.
+        /// across the catalog by test; they are *not* unique against a mirror
+        /// of the person's own that happens to share one, which is why those use
+        /// a UUID instead.
         let id: String
         let name: String
         let scheme: String
@@ -598,7 +710,12 @@ struct TrackedAppsView: View {
         var aliases: [String] = []
     }
 
-    private func buildRows() -> [Row] {
+    private func buildRows() -> [Row] { Self.rows(for: targets) }
+
+    /// Static, and handed its catalog, so a test can put two mirrors with no
+    /// address through it (0094).
+    static func rows(for targets: [Target],
+                     catalog: [SchemeRegistry.Entry] = SchemeRegistry.known) -> [Row] {
         var byScheme: [String: Target] = [:]
         for t in targets where !t.urlScheme.isEmpty { byScheme[t.urlScheme] = t }
 
@@ -606,7 +723,7 @@ struct TrackedAppsView: View {
         var result: [Row] = []
 
         // 1) Known apps, in registry order — checked if a tracked target exists.
-        for entry in SchemeRegistry.known {
+        for entry in catalog {
             let scheme = SchemeRegistry.normalize(entry.scheme)
             seen.insert(scheme)
             let t = byScheme[scheme]
@@ -614,7 +731,17 @@ struct TrackedAppsView: View {
                               scheme: scheme, isTracked: t?.isTracked ?? false, target: t,
                               aliases: entry.aliases))
         }
-        // 2) Grandfathered custom targets not represented by a known entry (0059).
+        // 2) The person's own (0094), and grandfathered custom targets not
+        // represented by a known entry (0059).
+        //
+        // Their own are asked for by what they are, never by scheme: they all
+        // share the empty one, and a catalog app with no scheme puts exactly
+        // that in `seen`, which would take every one of them off the list.
+        //
+        // A removed one is not listed. A removed app stays because the catalog is
+        // ours, but a name is theirs and may be private, and removing the mirror
+        // is the only way they have to take it off this screen. Naming it again
+        // brings it back.
         //
         // Keyed by the target's UUID, never its name. Grandfathering dedupes by
         // *scheme*, so a pre-0059 custom app called "Reddit" with its own scheme
@@ -623,7 +750,7 @@ struct TrackedAppsView: View {
         // name change was made to fix, arriving from the other direction. Two
         // rows with one label is a cosmetic oddity; two rows with one id is
         // SwiftUI dropping one.
-        for t in targets where !seen.contains(t.urlScheme) {
+        for t in targets where t.isCustom ? t.isTracked : !seen.contains(t.urlScheme) {
             result.append(Row(id: t.id.uuidString,
                               name: t.displayName,
                               scheme: t.urlScheme, isTracked: t.isTracked, target: t))
@@ -654,27 +781,53 @@ struct TrackedAppsView: View {
             // has fired opens the manage sheet, everything else the setup
             // cover (0078 device feedback — reopening the instructions on a
             // working mirror read as "something is unfinished").
-            present(AddMirrorRoute.existing(
-                wasTracked: wasTracked,
-                setupPending: AutomationVerification.setupPending(targetId: t.id)), for: t)
+            present(.existing(t, wasTracked: wasTracked), for: t)
             return
         }
         guard let entry = SchemeRegistry.known.first(where: { $0.name == row.name }) else { return }
         present(.creating, for: MirrorCreation.track(entry, in: ctx))
     }
 
-    /// The one writer of the three presentation flags, so `setupAsksStyle` and
-    /// `setupShowsUntrack` cannot be left behind by a path that sets
-    /// `setupTarget` and forgets them.
+    /// The one place a route turns into something on screen.
     private func present(_ route: AddMirrorRoute, for target: Target) {
+        #if canImport(UIKit)
+        // iOS 17 leaves the keyboard of a search up, over the very styles the
+        // next screen asks them to choose from (0094).
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                        to: nil, from: nil, for: nil)
+        #endif
         switch route {
         case .manage:
             manageTarget = target
         case let .setup(asksStyle, showsUntrack):
-            setupAsksStyle = asksStyle
-            setupShowsUntrack = showsUntrack
-            setupTarget = target
+            setup = Setup(target: target, asksStyle: asksStyle, showsUntrack: showsUntrack)
+        case let .named(showsUntrack):
+            ownPage = .named(target, showsUntrack: showsUntrack)
         }
+    }
+
+    /// A typed name that belongs to something else (0094). An app the catalog knows
+    /// opens the way its own row would, so a name typed and a row tapped end up in
+    /// the same place. The naming page stays underneath until that has closed.
+    private func follow(_ elsewhere: NameMirrorFlow.Elsewhere) {
+        switch elsewhere {
+        case .app(let entry):
+            if let row = catalogRows.first(where: { $0.id == entry.name }) { open(row) }
+        case let .existing(target, wasTracked):
+            present(.existing(target, wasTracked: wasTracked), for: target)
+        }
+    }
+
+    /// Connecting one of their own to an app (0094): the walk every app takes.
+    private func connect(_ target: Target) {
+        present(.creating, for: target)
+    }
+
+    /// Where any of these leaves them. Opened from the home to make one mirror,
+    /// this screen has done its job; opened from Settings, the list is where they
+    /// were.
+    private func finish() {
+        if dismissesAfterSetup { dismiss() } else { ownPage = nil }
     }
 
     /// The one account of what untracking from either setup surface does —

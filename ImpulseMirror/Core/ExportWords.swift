@@ -36,6 +36,7 @@ enum ExportWords {
     static func origin(of surface: Surface?) -> String? {
         switch surface {
         case .appIntent, .deepLink, .safariExt, .macAppOpen: return automatically
+        case .byHand:                                        return byHand
         case .manual:                                        return journal
         case .closeIntent:                                   return afterClosing
         case .preview, .demoSeed:                            return nil
@@ -78,19 +79,19 @@ enum ExportWords {
         "reflection":
             "The reason they gave, null when none is saved. reflectionEntry is how it was entered. \(typed): their own words. \(spoken): their own words, turned into text by the device, which can mishear. \(buttons): the app wrote the sentence from choices they tapped, so the wording is the app's. \(mixed): more than one of these; it counts as their own words, though part of it may be the app's. \(unknownEntry): how it was entered was not saved.",
         "recorded":
-            "How the reach got into the list. \(automatically): the device reported that the app was opened. \(byHand): they logged it themselves with a button.",
+            "How the reach got into the list. \(automatically): the device reported that the app was opened. \(byHand): they logged it themselves with a button, as they do for something they named themselves, such as a console game or a book. Any they did not log are missing.",
         "counts":
             "reaches, asked and answered mean the same wherever they stand: the number of reaches, how many of those showed a question, and how many were answered. answered divided by asked is how often they answer when asked. totals, apps, months and days are all added up from the list called reaches.",
         "tracked":
             "The periods in which the app was on their list of tracked apps; 'to' is null if it still was at the export. daysTracked counts every day with some tracking. It differs between apps and between months, so the fair comparison is reaches divided by daysTracked, for each app on its own: the sum of all apps also rises whenever an app is added. When the periods are not known, both are null and the app has no lines in days.",
         "days":
-            "One line for each app and day it was tracked. A 0 means no reach was recorded: they did not open the app, or the device did not report it, for example because the app's automation in Shortcuts was never set up or was switched off. A day without a line was not tracked: that is missing, not zero. trackedAllDay is false on a day tracking started or stopped, and on the day of the export, so that day may read low.",
+            "One line for each app and day it was tracked. A 0 means no reach was recorded: they did not open the app, or the device did not report it, for example because the app's automation in Shortcuts was never set up or was switched off, or they did not log it by hand. A day without a line was not tracked: that is missing, not zero. trackedAllDay is false on a day tracking started or stopped, and on the day of the export, so that day may read low.",
         "times":
             "Every time is in the time zone the device was set to when this file was made, with its distance from UTC at the end. Hours from a trip to another time zone are therefore not the ones their clock showed. reachesByHour has 24 numbers, starting at midnight.",
         "otherNotes":
             "Notes that are not reaches and are in no count of reaches; in totals, otherNotes is how many there are. \(journal): one they started themselves, on the app's page in Impulse Mirror. \(afterClosing): one about a visit to the app that had just ended; its time is when the visit ended, and its reflection is null when nothing is saved.",
         "appId":
-            "A fixed short name for an app Impulse Mirror knows, otherwise the app's address, null when there is none. Of two apps with the same name, the one added later has a number after it, such as (2).",
+            "A fixed short name for an app Impulse Mirror knows, otherwise the app's address, null when there is none, as for something they named themselves. Of two apps with the same name, the one added later has a number after it, such as (2).",
         "schemaVersion":
             "The version of this file's format.",
     ]

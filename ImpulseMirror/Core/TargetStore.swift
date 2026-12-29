@@ -34,15 +34,16 @@ final class TargetStore {
         return try? ctx.fetch(descriptor).first
     }
 
-    /// The one wire-id dispatch (0091): a UUID string is a pre-0091 binding or a
-    /// grandfathered custom target, resolved by row id; anything else is a frozen
-    /// catalog key. Key lookup prefers a tracked row: `CatalogKeyBackfill`
-    /// reconciles duplicates at every container creation, but a store can carry
-    /// two rows with one key *between* reconciles — a revive through
-    /// `MirrorCreation.track` stamps its row immediately, and a store migrated
-    /// before the reconcile existed keeps its duplicates until the next launch —
-    /// so the preference here is the read-time half of the same invariant, not
-    /// dead belt-and-braces. Every reader of a wire id goes through here
+    /// The one wire-id dispatch (0091): a UUID string is a pre-0091 binding, a
+    /// grandfathered custom target or a mirror a person named themself (0094),
+    /// resolved by row id; anything else is a frozen catalog key. Key lookup
+    /// prefers a tracked row: `CatalogKeyBackfill` reconciles duplicates at
+    /// every container creation, but a store can carry two rows with one key
+    /// *between* reconciles — a revive through `MirrorCreation.track` stamps
+    /// its row immediately, and a store migrated before the reconcile existed
+    /// keeps its duplicates until the next launch — so the preference here is
+    /// the read-time half of the same invariant, not dead belt-and-braces.
+    /// Every reader of a wire id goes through here
     /// (`TargetAppQuery` included, via `among:` so a batch of identifiers costs
     /// one fetch); a second copy of this branching is how the picker and the
     /// intents drift apart about what a binding names.
@@ -80,8 +81,10 @@ final class TargetStore {
         }
         guard let entry = SchemeRegistry.entry(forKey: entityId) else { return nil }
         let scheme = SchemeRegistry.normalize(entry.scheme)
-        if let existing = rows.first(where: { $0.urlScheme == scheme && $0.isTracked })
-            ?? rows.first(where: { $0.urlScheme == scheme }) {
+        // An empty scheme is nobody's (0094): matching on one would stamp this
+        // app's key onto whichever mirror a person named first.
+        let named = scheme.isEmpty ? [] : rows.filter { $0.urlScheme == scheme }
+        if let existing = named.first(where: \.isTracked) ?? named.first {
             // Stamping is safe here: no row carries this key, or the dispatch
             // above would have matched it.
             existing.catalogKey = entry.key

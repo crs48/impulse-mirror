@@ -6,10 +6,13 @@ import AppIntents
 /// **The id is a frozen catalog key, not the database UUID (0091).** A binding
 /// stores "instagram" (`SchemeRegistry.Entry.key`), so it means the *app*, not a
 /// row in one install's store — automations survive resets, reinstalls, and
-/// migrations, and the store's UUIDs stay private. Grandfathered pre-0059 custom
-/// targets have no catalog key and use their UUID string instead; identifiers
-/// from pre-0091 automations are UUID strings too, and both resolve through the
-/// same legacy branch below.
+/// migrations, and the store's UUIDs stay private.
+///
+/// A mirror the catalog does not list has no key and uses its row's UUID string:
+/// one a person named themself (0094), or a custom target from before 0059.
+/// Identifiers from pre-0091 automations are UUID strings too, and all of them
+/// resolve through the same branch below. The cost is that a binding to a named
+/// mirror does not survive a reinstall, because the row it names does not.
 struct TargetAppEntity: AppEntity, Identifiable {
     let id: String
     var displayName: String
@@ -23,7 +26,7 @@ struct TargetAppEntity: AppEntity, Identifiable {
     static var defaultQuery = TargetAppQuery()
 
     /// The canonical wire id for a stored target: its frozen catalog key, or the
-    /// UUID string for grandfathered customs.
+    /// UUID string for a mirror the catalog does not list.
     init(_ target: Target) {
         self.id = target.catalogKey ?? target.id.uuidString
         self.displayName = target.displayName

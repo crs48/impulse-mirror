@@ -319,6 +319,23 @@ final class AskTextTests: XCTestCase {
         XCTAssertLessThan(text.utf8.count, 6_000)
     }
 
+    /// Nothing reports a reach for a book, so a week without one is only a week
+    /// nobody tapped the button. Said about the mirrors it is true of, and not at
+    /// all where there are none.
+    func testReachesLoggedByHandSaySo() throws {
+        let store = try ExportStore()
+        store.add(store.app(), time(1))
+        for (index, name) in ["GTA", "The | TV", "A book", "Sudoku", "Chess set"].enumerated() {
+            let mirror = store.app(name, key: nil)
+            for hour in index..<5 { store.add(mirror, time(2, hour: hour), surface: .byHand) }
+            let text = try export(store, now: "2026-01-05T12:00:00Z").text
+            let names = ["GTA", "GTA and The / TV", "GTA, The / TV, and A book",
+                         "GTA, The / TV, A book, and 1 more", "GTA, The / TV, A book, and 2 more"][index]
+            XCTAssertTrue(text.contains("\n- For \(names) I logged reaches by hand, with a button. Any I did not log are missing.\n\nTOTALS\n"), names)
+        }
+        XCTAssertFalse(try export(diary(days: 3), now: "2026-01-04T12:00:00Z").text.contains("by hand"))
+    }
+
     // MARK: - The words around it
 
     func testThereIsNothingToAskAboutWithoutAReach() throws {

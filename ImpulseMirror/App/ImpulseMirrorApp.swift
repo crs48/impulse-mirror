@@ -396,8 +396,7 @@ struct ImpulseMirrorApp: App {
                 // resets them — SwiftUI would re-present the cover the
                 // moment the reflection ends.
                 .onChange(of: router.pending) { _, pending in
-                    guard pending != nil,
-                          pending?.surface != Surface.manual.rawValue else { return }
+                    guard let pending, !pending.startsInApp else { return }
                     debugMirror = false
                     debugDiagnostics = false
                 }

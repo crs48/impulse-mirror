@@ -44,6 +44,16 @@ struct AppRow: View {
     /// by something that never meant to arm it.
     var rollsDetail = false
 
+    /// What the detail can count on, whatever the name wants (0094). A mirror's
+    /// name used to come from the catalog. A typed one runs to fifty characters,
+    /// and "what is left" of the row was then a sliver of the count.
+    @ScaledMetric(relativeTo: .body) private var detailFloor: CGFloat = 76
+
+    /// At the accessibility sizes there is no such floor to give: the detail goes
+    /// under the name instead, where "5 today" is not cut to "5…" (0094).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var stacks: Bool { typeSize.isAccessibilitySize }
+
     var body: some View {
         HStack(spacing: Tokens.Space.m) {
             Text(String(name.prefix(1)).uppercased())
@@ -57,6 +67,7 @@ struct AppRow: View {
             Text(name)
                 .font(.amBody)
                 .foregroundStyle(Tokens.textPrimary)
+                .withDetailBelow(stacks && detailSymbol == nil ? detail : nil)
                 // The name gets the width it needs first, and the detail
                 // takes what is left (2026-09-08). Without this the two
                 // negotiate as equals, so anything that momentarily makes the
@@ -75,7 +86,7 @@ struct AppRow: View {
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
                     .accessibilityLabel(detailSymbolLabel ?? "")
-            } else if let detail {
+            } else if let detail, !stacks {
                 Text(detail)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textSecondary)
@@ -98,6 +109,7 @@ struct AppRow: View {
                     // this pass; here it can reach nothing but the count.
                     .animation(rollsDetail ? .easeInOut(duration: 0.18) : nil,
                                value: detail)
+                    .frame(minWidth: detailFloor, alignment: .trailing)
             }
             switch accessory {
             case .chevron:
@@ -113,7 +125,26 @@ struct AppRow: View {
             }
         }
         .padding(.horizontal, Tokens.Space.m)
+        // Exactly what the 44pt chip leaves of the row, so it only shows where the
+        // text is taller than the chip: a long typed name, or large type (0094).
+        .padding(.vertical, Tokens.Space.s)
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func withDetailBelow(_ detail: String?) -> some View {
+        if let detail {
+            VStack(alignment: .leading, spacing: 2) {
+                self
+                Text(detail)
+                    .font(.amBody)
+                    .foregroundStyle(Tokens.textSecondary)
+            }
+        } else {
+            self
+        }
     }
 }

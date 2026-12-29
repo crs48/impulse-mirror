@@ -68,6 +68,31 @@ final class AddMirrorRouteTests: XCTestCase {
                        .manage)
     }
 
+    // MARK: - A mirror the person named themself (0094)
+
+    /// Nothing starts it but a tap, so there is no automation to finish and none
+    /// to vouch for: neither the guide nor the manage sheet has anything to say.
+    /// Removal follows the same rule as everywhere else.
+    func testANamedMirrorGetsItsOwnShortScreen() {
+        XCTAssertEqual(AddMirrorRoute.existing(wasTracked: true, setupPending: false,
+                                               byHandOnly: true),
+                       .named(showsUntrack: true))
+        XCTAssertEqual(AddMirrorRoute.existing(wasTracked: false, setupPending: false,
+                                               byHandOnly: true),
+                       .named(showsUntrack: false))
+    }
+
+    /// Read off the row itself: once an automation has fired for one, it is a
+    /// connected mirror like any other and gets the manage sheet.
+    func testAConnectedNamedMirrorIsManagedLikeAnyOther() {
+        let mine = Target(displayName: "GTA", urlScheme: "", style: .notification)
+        defer { Target.pruneResidue(for: mine.id) }
+        XCTAssertEqual(AddMirrorRoute.existing(mine, wasTracked: true),
+                       .named(showsUntrack: true))
+        AutomationVerification.recordFired(targetId: mine.id)
+        XCTAssertEqual(AddMirrorRoute.existing(mine, wasTracked: true), .manage)
+    }
+
     // MARK: - The invariant
 
     /// The pair that would drift. A mirror you are making has no history to

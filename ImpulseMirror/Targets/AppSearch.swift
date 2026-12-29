@@ -43,16 +43,15 @@ enum AppSearch {
                         name: (T) -> String,
                         aliases: (T) -> [String],
                         for query: String) -> [T] {
-        let q = query.lowercased()
         // Decorate once, then sort. `aliases` allocates an array per call, and
         // a comparator runs O(n log n) times: computing the tier inside it cost
         // roughly 3,000 allocations per keystroke at catalog size, in the hot
         // path 0088 spent three passes shrinking.
         let decorated = items.enumerated().map { pair -> (tier: Int, offset: Int, element: T) in
             let tier: Int
-            if name(pair.element).lowercased().hasPrefix(q) {
+            if begins(name(pair.element), query) {
                 tier = 0
-            } else if aliases(pair.element).contains(where: { $0.lowercased().hasPrefix(q) }) {
+            } else if aliases(pair.element).contains(where: { begins($0, query) }) {
                 tier = 1
             } else {
                 tier = 2
@@ -65,9 +64,17 @@ enum AppSearch {
     }
 
     /// Case- and diacritic-insensitive substring match, the filter that runs
-    /// before `rank`.
+    /// before `rank`. Diacritics only since 0094, whatever this line said before:
+    /// a mirror somebody named "Pokémon" has to turn up for "pokemon".
     static func matches(_ name: String, _ query: String) -> Bool {
-        name.localizedCaseInsensitiveContains(query)
+        name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
+                   locale: .current) != nil
+    }
+
+    /// The same comparison, at the start of the name only.
+    private static func begins(_ name: String, _ query: String) -> Bool {
+        name.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive],
+                   locale: .current) != nil
     }
 
     /// True when the query hits the name or any alias (0065).
@@ -124,9 +131,12 @@ enum AppSearch {
     }
 
     /// The section a name belongs to: its first letter, or "#" for anything
-    /// that does not start with one (8 Ball Pool, 9GAG).
+    /// that does not start with one (8 Ball Pool, 9GAG). An accented Latin letter
+    /// goes under the plain one, or "Été" would sit alone after Z (0094). Any
+    /// other script keeps its own letters.
     static func indexLetter(_ name: String) -> String {
         guard let first = name.first, first.isLetter else { return "#" }
-        return String(first).uppercased()
+        let plain = String(first).folding(options: .diacriticInsensitive, locale: nil)
+        return (plain.allSatisfy(\.isASCII) ? plain : String(first)).uppercased()
     }
 }

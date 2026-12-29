@@ -52,8 +52,15 @@ enum RealWeekDigest {
         // The words are handled separately, below: 0066's rule is about text
         // the user can neither see nor remove, and that is a question about
         // reflections rather than about counts.
+        //
+        // 0094 — a mirror the person named themself is left out whole. The
+        // digest names every app it counts, the guided drawer writes that name
+        // into its sentences, and all of it goes to the writer over the network.
+        // A name somebody typed for themself is not ours to send.
         let all = fetched.filter { r in
-            r.webTarget == nil && (r.target.map { $0.mayHaveBeenObserved(at: r.at) } ?? false)
+            r.webTarget == nil && (r.target.map {
+                !$0.isCustom && $0.mayHaveBeenObserved(at: r.at)
+            } ?? false)
         }
         // The one counting boundary (0035). (The per-reach sensitive filter left
         // with the flag — 0054 went flat; the review sits behind the app lock.)

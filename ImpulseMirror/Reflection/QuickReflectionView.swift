@@ -359,10 +359,10 @@ struct QuickReflectionView: View {
         if reflectionMode == .afterClosing {
             return loggedReach?.reflection == nil
                 ? "All done."
-                : "Saved to your \(target.displayName) mirror."
+                : "Saved to your \(MirrorName.afterArticle(target.displayName)) mirror."
         }
-        let n = reachCountToday
-        return "You've reached for \(target.displayName) \(n) time\(n == 1 ? "" : "s") today."
+        let app = target.displayName
+        return "You've reached for \(app) \(DayPhrase.times(reachCountToday, after: app)) today."
     }
 
     private var savedConfirmation: some View {

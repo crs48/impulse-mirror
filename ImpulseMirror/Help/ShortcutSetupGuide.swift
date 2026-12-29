@@ -66,6 +66,9 @@ struct ShortcutSetupGuide: View {
     /// is active; both are per-presentation, like the accordion itself.
     @State private var testStartedAt: Date?
     @State private var testResult: TestVerdict?
+    /// 0094 — have they left since the test began? Only a mirror we cannot open
+    /// needs asking: its test starts with them still here.
+    @State private var leftForTest = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// The test's four endings. The two self-resolving misconfigurations are
@@ -81,6 +84,8 @@ struct ShortcutSetupGuide: View {
     }
 
     private var app: String { target.displayName }
+    /// `app` for `drawerText`, which reads markdown. People type their own (0094).
+    private var appInDrawer: String { MirrorName.inMarkdown(app) }
 
     /// The action's name as it appears in Shortcuts. Quoted in step 5 because
     /// the user has to find this exact string in a long list.
@@ -112,7 +117,7 @@ struct ShortcutSetupGuide: View {
             ("Select \u{201C}App\u{201D} as the trigger",
              "Scroll down a bit, or search \u{201C}app.\u{201D}"),
             ("Configure the automation",
-             "Set the app to \(app).\n"
+             "Set the app to \(appInDrawer).\n"
              + "Select \u{201C}Run Immediately\u{201D} to skip the pop-up "
              + "each time it runs."),
             ("Tap \u{201C}Create New Shortcut\u{201D}", nil),
@@ -120,6 +125,7 @@ struct ShortcutSetupGuide: View {
              "Search for \u{201C}\(Self.actionName).\u{201D} "
              + "Tap the result with our icon."),
             ("Set the app one more time",
+             target.isCustom ? CustomMirrorCopy.appField(appInDrawer) :
              "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
              + "so choose \(app) here too. That\u{2019}s how your mirror knows "
              + "which app to send you on to.\n"
@@ -149,7 +155,9 @@ struct ShortcutSetupGuide: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                ConnectDiagram(app: app)
+                ConnectDiagram(app: app, lastStep: target.isCustom
+                               ? CustomMirrorCopy.diagramEnd(app, style: target.mirrorStyle)
+                               : "\(app) opens")
                     .padding(.top, OnboardingScreenHeader.toContent)
 
                 SectionLabel("How to connect")
@@ -248,7 +256,9 @@ struct ShortcutSetupGuide: View {
         // BEFORE escalation, so `working` lands even then), and again when
         // the user comes back for good.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, let started = testStartedAt else { return }
+            if phase == .background { leftForTest = true }
+            guard phase == .active, let started = testStartedAt,
+                  leftForTest || !target.isCustom else { return }
             testStartedAt = nil
             // Every verdict is windowed to THIS test (review, 2026-08-24):
             // the sticky `hasFired` alone called a deleted automation
@@ -284,7 +294,11 @@ struct ShortcutSetupGuide: View {
             testVerdict(testResult)
                 .padding(.top, Tokens.Space.m)
         }
-        if testResult != .working {
+        if target.isCustom, testStartedAt != nil {
+            verdictText(CustomMirrorCopy.testWaiting(app))
+                .padding(.top, Tokens.Space.m)
+                .padding(.bottom, Tokens.Space.s)
+        } else if testResult != .working {
             Button {
                 // A paused mirror fires silently, so a test during a pause
                 // could only mislead — say so instead of launching (review,
@@ -296,6 +310,10 @@ struct ShortcutSetupGuide: View {
                 }
                 testResult = nil
                 testStartedAt = Date()
+                leftForTest = false
+                // 0094 — there is nothing to launch, so opening it is theirs to
+                // do. The verdict on the way back is the same one.
+                if target.isCustom { return }
                 TargetLauncher.open(target) { opened in
                     if !opened {
                         testResult = .openFailed
@@ -303,7 +321,8 @@ struct ShortcutSetupGuide: View {
                     }
                 }
             } label: {
-                Text(testResult == nil ? "Open \(app)" : "Try Again")
+                Text(testResult != nil ? "Try Again"
+                     : target.isCustom ? CustomMirrorCopy.testAction : "Open \(app)")
                     .font(.amAction)
                     .foregroundStyle(Tokens.textPrimary)
                     .padding(.horizontal, Tokens.Space.l)
@@ -321,6 +340,9 @@ struct ShortcutSetupGuide: View {
     /// automation — it is the automation that counts — so all three are
     /// tested here; only the promise differs.
     private var testInvitation: String {
+        if target.isCustom {
+            return CustomMirrorCopy.testNote(appInDrawer, style: target.mirrorStyle)
+        }
         switch target.mirrorStyle {
         case .screen:
             return "Tap below. \(app) should open with your mirror in front of it."
@@ -517,6 +539,9 @@ private struct GuideScrollOffsetKey: PreferenceKey {
 /// is `OnboardingMotion.connectDot`, the sanctioned exception named there.
 private struct ConnectDiagram: View {
     let app: String
+    /// Handed in, because on a mirror the person named themself (0094) the last
+    /// step can be theirs, and the picture must not promise it.
+    let lastStep: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -547,14 +572,14 @@ private struct ConnectDiagram: View {
                 mirrorTile
             }
             dots(gap: 1)
-            column(caption: "\(app) opens") {
+            column(caption: lastStep) {
                 squareTile("arrow.up.right")
             }
         }
         // One utterance: the diagram is a sentence drawn as a picture, and
         // three tiles plus captions read as six stops saying less.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("You reach for \(app). Your mirror asks why. \(app) opens.")
+        .accessibilityLabel("You reach for \(app). Your mirror asks why. \(lastStep).")
     }
 
     private func column(caption: String,

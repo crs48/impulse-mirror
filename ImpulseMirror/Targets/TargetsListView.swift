@@ -171,8 +171,7 @@ struct TargetsListView: View {
             // this view holds open blocks that presentation. A reflection
             // outranks whatever housekeeping was underway.
             .onChange(of: reflectionRouter.pending) { _, pending in
-                guard pending != nil,
-                      pending?.surface != Surface.manual.rawValue else { return }
+                guard let pending, !pending.startsInApp else { return }
                 showingAdd = false
                 showingSettings = false
                 showPauseSheet = false
@@ -226,6 +225,9 @@ struct TargetsListView: View {
                 #else
                 if phase == .background { leftTheApp = true }
                 #endif
+                // 0094 — on `.inactive` too: from the app switcher the next app
+                // is open before this one is told it went to the background.
+                if phase != .active { ByHandReach.leftTheApp() }
                 if phase == .active {
                     pause.refresh(appIds: targets.map(\.id))
                     // 0073 — coming back from outside the app lands on today.
@@ -288,18 +290,14 @@ struct TargetsListView: View {
         // cover has dismissed and the home stack is back in view.
         .onChange(of: mirrorRouter.pendingTargetId) { _, id in
             guard let id else { return }
-            path.append(id)
-            mirrorRouter.clear()
+            showMirror(id)
         }
         // And once on arrival: a "See your mirror" tapped while onboarding
         // still owned the root sets the id BEFORE this view exists, and
         // `onChange` never fires for a value that was already there
         // (Ananta, 2026-08-24 — the tap landed on the guide instead).
         .onAppear {
-            if let id = mirrorRouter.pendingTargetId {
-                path.append(id)
-                mirrorRouter.clear()
-            }
+            if let id = mirrorRouter.pendingTargetId { showMirror(id) }
         }
         // Popping back from a mirror after a manual reflection changes the
         // day's numbers: re-read on every stack transition (cheap — one day of
@@ -324,6 +322,15 @@ struct TargetsListView: View {
         // Re-tracking an app that still has history from an earlier stretch is
         // the same bug in reverse.
         .onChange(of: targets.map(\.id)) { _, _ in refreshDays() }
+    }
+
+    /// The mirror the reflection asked for, straight above the home. It replaces
+    /// the stack rather than adding to it (0094): a reflection started from a
+    /// mirror's own page asks for the page already showing, and a second copy of
+    /// it would put two live queries on one model, which hangs this app.
+    private func showMirror(_ id: UUID) {
+        path = NavigationPath([id])
+        mirrorRouter.clear()
     }
 
     private func pausedBanner(until: Date) -> some View {
@@ -418,7 +425,8 @@ struct TargetsListView: View {
     // MARK: The home scroll (0060 mockup)
 
     private var home: some View {
-        HomeScroll(
+        let onlyApps = !targets.contains(where: \.isCustom)
+        return HomeScroll(
             pausedUntil: pause.until,
             onResume: { pause.resume() },
             greeting: greeting,
@@ -433,19 +441,23 @@ struct TargetsListView: View {
                                  set: { if let new = $0 { selectedDay = new } }),
             page: { day in
                 let snap = snapshot(for: day)
-                return DayPage(headline: DayPhrase.headline(count: snap.total, day: day),
+                return DayPage(headline: DayPhrase.headline(count: snap.total, day: day,
+                                                            onlyApps: onlyApps),
                                hourly: snap.hourly)
             },
             review: reviewStore.latest,
             onReview: { wrappedRouter.present($0) },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
+            onReachByHand: { ByHandReach.begin(targetId: $0) },
             onAdd: { showingAdd = true },
             rollsCounts: countsAreLive,
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
-                                      pausedUntil: pause.pausedUntil(app: $0.id)) })
+                                      pausedUntil: pause.pausedUntil(app: $0.id),
+                                      reachesByHand: $0.isCustom,
+                                      canPause: !AutomationVerification.isByHandOnly($0)) })
     }
 
     /// "14 today" on today, bare "14" on any other day (0073): the day is
@@ -464,7 +476,7 @@ struct TargetsListView: View {
     /// builds no automation and never shows the glyph.
     private func rowNeedsSetup(_ target: Target) -> Bool {
         (countsByTarget[target.id] ?? 0) == 0
-            && AutomationVerification.setupPending(targetId: target.id)
+            && AutomationVerification.setupPending(for: target)
     }
 
     @ViewBuilder
@@ -516,6 +528,12 @@ struct HomeScroll: View {
         /// mark stays visible even while the global banner is up, so "Resume
         /// reflections" never silently promises this app back.
         var pausedUntil: Date? = nil
+        /// 0094 — a mirror the person named themself, so its menu offers the
+        /// reach it cannot always see for itself.
+        var reachesByHand = false
+        /// 0094 — false while nothing but a tap ever starts it: there is no
+        /// asking to pause.
+        var canPause = true
     }
 
     var pausedUntil: Date?
@@ -541,6 +559,8 @@ struct HomeScroll: View {
     /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
+    /// 0094 — "I'm reaching for it", from the row's menu.
+    var onReachByHand: (UUID) -> Void = { _ in }
     /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
     /// snapshot goldens construct `HomeScroll` unchanged.
     var onAdd: () -> Void = {}
@@ -681,18 +701,24 @@ struct HomeScroll: View {
         return Calendar.current.isDate(day, inSameDayAs: date)
     }
 
-    /// The row's long-press menu (0064): pause this one mirror, or resume it.
-    /// Deliberately the only per-app control — the row is the mirror the pause
-    /// acts on, and it is where the paused state shows.
+    /// The row's long-press menu: pause this one mirror, or resume it (0064).
+    /// The row is the mirror the pause acts on, and it is where the paused state
+    /// shows. A mirror of the person's own gets the reach first (0094), so that
+    /// saying "I'm about to" does not take a trip through its page.
     @ViewBuilder
     private func rowMenu(_ row: Row) -> some View {
+        if row.reachesByHand {
+            Button { onReachByHand(row.id) } label: {
+                Label(CustomMirrorCopy.reachMenuItem(row.name), systemImage: "hand.tap")
+            }
+        }
         if let until = row.pausedUntil {
             Section("Paused \(PausePhrase.describe(until))") {
                 Button { onResumeApp(row.id) } label: {
                     Label("Resume reflections", systemImage: "play.fill")
                 }
             }
-        } else {
+        } else if row.canPause {
             Button { onPauseApp(row) } label: {
                 Label(PausePhrase.pauseAppMenuItem(row.name), systemImage: "zzz")
             }

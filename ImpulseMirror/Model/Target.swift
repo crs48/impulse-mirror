@@ -9,8 +9,8 @@ import SwiftData
 /// to callers: `init` still sets each one, so no row is written with a
 /// placeholder. `id` is minted once here and **never reused or recycled** —
 /// since 0091 the Shortcuts contract pins `catalogKey` instead, but pre-0091
-/// bindings and grandfathered custom targets still resolve by UUID string
-/// (`TargetAppQuery`'s legacy branch), so the UUID remains load-bearing.
+/// bindings, grandfathered custom targets and mirrors a person named themself
+/// (0094) all resolve by UUID string, so the UUID remains load-bearing.
 @Model
 final class Target {
     var id: UUID = UUID()
@@ -20,9 +20,10 @@ final class Target {
     /// The frozen catalog token (`SchemeRegistry.Entry.key`) this target was created
     /// from — the Shortcuts-facing identity since 0091 (`TargetAppEntity.id`), so
     /// automations bind to "instagram", not to this row's UUID, and survive resets,
-    /// reinstalls, and migrations. `nil` for grandfathered pre-0059 custom targets,
-    /// which stay bound by UUID string. Backfilled from `urlScheme` by the V5 → V6
-    /// migration stage. Optional, so it stays CloudKit-legal (0065).
+    /// reinstalls, and migrations. `nil` for anything the catalog does not list:
+    /// mirrors a person named themself (0094) and grandfathered pre-0059 custom
+    /// targets, which stay bound by UUID string. Backfilled from `urlScheme` by the
+    /// V5 → V6 migration stage. Optional, so it stays CloudKit-legal (0065).
     var catalogKey: String?
     /// The 0006 monetization seam, kept deliberately (Ananta, post-0054): the
     /// entitlement desk (0043/0044) is real, tested, and parked, and this is
@@ -80,6 +81,13 @@ final class Target {
 
     /// We can only deep-link the user back when we know the app's URL scheme (0016).
     var canDeepLink: Bool { !urlScheme.isEmpty }
+
+    /// A mirror the person named themself (0094): an app we have no address
+    /// for, or not an app at all. All three tests are needed. A Mac target has
+    /// no scheme either, and a custom target from before 0059 has its own.
+    var isCustom: Bool {
+        urlScheme.isEmpty && bundleIdentifier == nil && catalogKey == nil
+    }
 
     /// The stored string, read as a style (0090). Unknown values degrade to
     /// the default rather than trapping — the `Reach.surfaceKind` rule: a

@@ -13,7 +13,7 @@ import SwiftUI
 /// Removal is stated as a list because it changes several things at once
 /// (Ananta). A paragraph makes the reader assemble them; a list hands them over.
 struct RemoveMirrorSheet: View {
-    let app: String
+    let target: Target
     /// Drops the "history is kept" line for an app that never had any:
     /// reassuring someone about history they never made reads as a warning
     /// about nothing.
@@ -26,11 +26,16 @@ struct RemoveMirrorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var contentHeight: CGFloat = 420
 
+    private var app: String { target.displayName }
+
     private var terms: [String] {
         var lines = ["\(app) will be removed from your dashboard",
                      "No more reflections or tracking going forward"]
         if hasHistory { lines.append("Your history will not be deleted") }
-        lines.append("You can turn it back on at any time")
+        // A mirror they named leaves the add screen too, so there is no row to
+        // turn back on (0094).
+        lines.append(target.isCustom ? CustomMirrorCopy.removalUndo
+                                     : "You can turn it back on at any time")
         return lines
     }
 
@@ -52,7 +57,7 @@ struct RemoveMirrorSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack {
-                Text("Remove the \(app) mirror?")
+                Text("Remove the \(MirrorName.afterArticle(app)) mirror?")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 48)   // clear of the ✕, for a long app name

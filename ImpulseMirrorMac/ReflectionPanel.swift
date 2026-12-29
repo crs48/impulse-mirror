@@ -36,7 +36,8 @@ final class ReflectionPanel: NSPanel {
         contentView = NSHostingView(rootView:
             ReflectionContainer(kind: pending.kind,
                                 startedAt: pending.startedAt,
-                                surface: pending.surface)
+                                surface: pending.surface,
+                                adoptedReachId: pending.reachId)   // 0094
                 .frame(minWidth: 520, minHeight: 680)
                 .modelContainer(AppDatabase.shared.container)
         )
