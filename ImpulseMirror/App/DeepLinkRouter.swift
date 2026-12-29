@@ -15,6 +15,11 @@ import Foundation
 enum DeepLinkRouter {
     @MainActor
     static func handle(_ url: URL) {
+        #if os(iOS)
+        // 0094: before anything is read from it. Whatever the link asks for,
+        // it is what brought them here.
+        Visit.shared.cameByLink()
+        #endif
         guard url.scheme == "impulsemirror",
               url.host == "reflect",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false)

@@ -27,10 +27,11 @@ enum RetriggerGuard {
         !stamps.isWithin(id, now: now)
     }
 
-    /// Incomplete-setup case (0031, its one remaining consumer): the per-app action
+    /// Incomplete-setup case (0031): the per-app action
     /// fired with no App selected, so there is no per-app window to consult — skip if
     /// *any* reflection just happened, because the deep-link back re-fires the
-    /// unconfigured automation, still a loop.
+    /// unconfigured automation, still a loop. The action also asks this for `Visit`
+    /// (0094), before it has looked up its app.
     static func shouldReflectAny(now: Date = Date()) -> Bool {
         !stamps.isWithin(nil, now: now)
     }

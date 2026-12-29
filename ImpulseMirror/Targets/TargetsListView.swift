@@ -323,6 +323,10 @@ struct TargetsListView: View {
         // Re-tracking an app that still has history from an earlier stretch is
         // the same bug in reverse.
         .onChange(of: targets.map(\.id)) { _, _ in refreshDays() }
+        #if os(iOS)
+        // 0094: any page pushed onto this stack counts, by depth, not by name.
+        .asksForAppStoreReview(pagesOpen: path.count)
+        #endif
     }
 
     /// The mirror the reflection asked for, straight above the home. It replaces

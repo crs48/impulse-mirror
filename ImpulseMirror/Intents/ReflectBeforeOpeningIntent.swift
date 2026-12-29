@@ -69,6 +69,12 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     }
 
     func perform() async throws -> some IntentResult {
+        #if os(iOS)
+        // 0094: they opened another app, so whatever brought them to this one
+        // the last time is over. Not inside the window, where this run may be
+        // no more than an echo of our own question.
+        if RetriggerGuard.shouldReflectAny() { await Visit.shared.anotherAppOpened() }
+        #endif
         // No app configured on the per-app action → incomplete setup (0031): foreground
         // the screen that says so (any-window guarded so a re-fire doesn't loop).
         //

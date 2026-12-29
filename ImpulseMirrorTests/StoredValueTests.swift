@@ -152,6 +152,27 @@ final class StoredValueTests: XCTestCase {
     func testReflectionTimingKeyIsExactlyThis() {
         XCTAssertEqual(ReflectionTiming.storageKey, "reflectAfterClosing.enabled")
     }
+
+    /// When and for which version we last asked for an App Store review
+    /// (0094). Rename a key and everybody who was just asked is asked again.
+    func testAppStoreReviewKeysAreExactlyThese() throws {
+        let suiteName = "stored.values.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        AppStoreReview.Asked(at: Date(timeIntervalSince1970: 1_790_000_000), version: "1.2.3")
+            .remember(in: defaults)
+        XCTAssertEqual(defaults.double(forKey: "appStoreReview.askedAt"), 1_790_000_000)
+        XCTAssertEqual(defaults.string(forKey: "appStoreReview.askedVersion"), "1.2.3")
+        AppStoreReview.rememberLettingGo(at: Date(timeIntervalSince1970: 1_790_000_060), in: defaults)
+        XCTAssertEqual(defaults.double(forKey: "appStoreReview.letGoAt"), 1_790_000_060)
+    }
+
+    /// Whether something other than the person opened the app the last time
+    /// (0094). Rename it and somebody an automation has just brought in counts
+    /// as having come by themselves.
+    func testVisitKeyIsExactlyThis() {
+        XCTAssertEqual(Visit.broughtInKey, "visit.broughtIn")
+    }
 }
 
 /// The upgrade sweep (0055). Both of these keys record work already done, so

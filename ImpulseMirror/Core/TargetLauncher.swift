@@ -34,6 +34,10 @@ enum TargetLauncher {
     }
 
     static func open(_ url: URL, completion: @escaping (Bool) -> Void) {
+        #if os(iOS)
+        // 0094: from here on we are a step on the way to that app.
+        let completion = Visit.shared.sendingOn(then: completion)
+        #endif
         guard SchemeRegistry.isUniversalLink(url.absoluteString) else {
             #if canImport(UIKit)
             UIApplication.shared.open(url) { completion($0) }

@@ -33,6 +33,11 @@ final class ReflectionRouter {
     /// saves its unsaved words on the way out (`QuickReflectionView`'s
     /// onDisappear net).
     private func present(_ next: PendingReflection) {
+        #if os(iOS)
+        // 0094: first, because the paths below return early, and a reflection
+        // that only replaces another one stands in their way just the same.
+        Visit.shared.presenting(next.surface)
+        #endif
         #if canImport(UIKit)
         guard pending == nil else {
             pending = next

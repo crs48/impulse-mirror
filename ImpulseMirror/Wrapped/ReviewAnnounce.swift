@@ -273,6 +273,17 @@ final class ReviewNotificationDelegate: NSObject, UNUserNotificationCenterDelega
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
         #if os(iOS)
+        // 0094: every notification we send lands here, and a tap on any of
+        // them is what brought the person in. Marked before the branches, so
+        // that a new kind of notification is covered too.
+        let opensApp = !(response is UNTextInputNotificationResponse)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { Visit.shared.answeredNotification(opensApp: opensApp) }
+        } else {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { Visit.shared.answeredNotification(opensApp: opensApp) }
+            }
+        }
         // 0090 — the Minimal style's question. Same shape as the close
         // question below, and for the same reasons: the background reply's
         // write lands BEFORE the completion (the system holds the process

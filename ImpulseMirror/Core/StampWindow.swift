@@ -27,8 +27,9 @@ struct StampWindow {
     private func key(_ id: UUID) -> String { "\(namespace).app.\(id.uuidString)" }
 
     /// Stamps this app's window *and* the shared any-window: a seam that knows the
-    /// target still arms the any-window for the one consumer that doesn't (the
-    /// incomplete-setup guard, whose misconfigured action names no app).
+    /// target still arms the any-window for the consumers that don't (the
+    /// incomplete-setup guard, whose misconfigured action names no app, and the
+    /// check for `Visit`, 0094).
     func stamp(_ id: UUID, at: Date = Date()) {
         store.set(at.timeIntervalSince1970, forKey: key(id))
         store.set(at.timeIntervalSince1970, forKey: anyKey)
