@@ -597,8 +597,9 @@ Not part of the call, and not changed here.
   without it. No public version ever had such a store.
 - `testAddScreenPresentationResolvesNoSymbols` times the first look at the add screen
   against the next one and wants twice as long. On iOS 17 the first one is quick, so it is
-  often red there, with this change or without it. On iOS 26 it is three to four times. On
-  GitHub's machines it still fails now and then, on `main` too. Running it again helps.
+  often red there, with this change or without it. On iOS 26 it is three to four times.
+  Its other trouble is cured here: it failed now and then on GitHub's machines, on `main`
+  too, when one of them stood still for seconds. It takes the fastest of five looks now.
 - The names in the style picker are cut at the largest text sizes, although the comment
   above them says they wrap.
 - The last line of Settings says "prototype v0", in the App Store version too.
