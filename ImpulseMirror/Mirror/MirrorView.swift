@@ -28,7 +28,6 @@ struct MirrorView: View {
     @State private var notificationAccess = NotificationState.shared
     @State private var showPauseSheet = false
     @State private var reflectionRouter = ReflectionRouter.shared
-    @State private var mirrorRouter = MirrorRouter.shared
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
@@ -405,15 +404,6 @@ struct MirrorView: View {
             confirmingRemoval = false
             showPauseSheet = false
             connecting = false
-        }
-        // "See your mirror", from a question that came up over a page pushed from
-        // here (0094). This mirror is where the home's path already ends, so
-        // nothing there would close that page.
-        .onChange(of: mirrorRouter.pendingTargetId) { _, asked in
-            guard asked == target.id else { return }
-            showingJournal = false
-            showingOverview = false
-            showingSetupGuide = false
         }
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }

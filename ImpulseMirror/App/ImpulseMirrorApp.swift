@@ -414,8 +414,13 @@ struct ImpulseMirrorApp: App {
                         startedAt: pending.startedAt,
                         surface: pending.surface,
                         mode: pending.mode,
-                        adoptedReachId: pending.reachId
+                        adoptedReachId: pending.reachId,
+                        fromNotification: pending.fromNotification
                     )
+                    // SwiftUI brings the same view back up for the next item,
+                    // so the next question stood there with the answers to the
+                    // last one, and wrote on its reach (0094).
+                    .id(pending.id)
                 }
                 .task(id: router.pending?.id) {
                     await StayLit.whileNew { router.pending != nil }

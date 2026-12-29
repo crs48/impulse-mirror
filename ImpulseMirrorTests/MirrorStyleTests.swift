@@ -1,5 +1,6 @@
 import XCTest
 import SwiftData
+import UserNotifications
 @testable import ImpulseMirror
 
 /// Mirror styles (0090): the gate's ordering, what each style records, and the
@@ -345,6 +346,34 @@ final class MirrorStyleTests: XCTestCase {
         XCTAssertNil(try ctx.fetch(FetchDescriptor<Reach>()).first?.reflection)
     }
 
+    /// The body tap lands on the answers (0094), so it says where it came from.
+    /// Nothing else does, whether or not it brings a reach to write on.
+    func testOnlyTheBodyTapSaysItCameFromTheNotification() async throws {
+        let target = UUID(), reach = UUID()
+        defer { ReflectionRouter.shared.clear() }
+
+        XCTAssertTrue(OpenReflectNotice.handle(
+            actionIdentifier: UNNotificationDefaultActionIdentifier, userText: nil,
+            userInfo: OpenReflectNotice.questionUserInfo(targetId: target, reachId: reach),
+            ctx: try makeContext()))
+        for _ in 0..<100 where ReflectionRouter.shared.pending == nil {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        let asked = try XCTUnwrap(ReflectionRouter.shared.pending, "the tap never arrived")
+        XCTAssertTrue(asked.fromNotification)
+        XCTAssertEqual(asked.kind, .app(target))
+        XCTAssertEqual(asked.reachId, reach)
+        XCTAssertEqual(asked.surface, Surface.appIntent.rawValue)
+        XCTAssertEqual(asked.mode, .beforeOpening)
+
+        for surface in Surface.allCases {
+            ReflectionRouter.shared.begin(targetId: target, surface: surface.rawValue, reachId: reach)
+            XCTAssertEqual(ReflectionRouter.shared.pending?.surface, surface.rawValue)
+            XCTAssertEqual(ReflectionRouter.shared.pending?.fromNotification, false, surface.rawValue)
+        }
+    }
+
     /// A response carrying nothing we recognise is not ours, and must not be
     /// swallowed: the same delegate routes the weekly review's taps.
     func testAResponseWithoutOurTargetIsNotOurs() throws {
@@ -416,6 +445,11 @@ final class MirrorStyleTests: XCTestCase {
         #if os(iOS)
         XCTAssertEqual(OpenReflectNotice.questionBody(targetName: "Reddit"),
                        QuickReflectionCopy.prompt(app: "Reddit"))
+        // Nor is it another one where the tap leads (0094).
+        for script in [GuidedScript.fromNotification, GuidedScript.fromNotificationCustom] {
+            XCTAssertEqual(script[0].promptText(appName: "Reddit"),
+                           OpenReflectNotice.questionBody(targetName: "Reddit"))
+        }
         XCTAssertEqual(OpenReflectNotice.questionTitle, "Reflect before opening",
                        "the title names what the notification is, not which app it is about")
         #endif

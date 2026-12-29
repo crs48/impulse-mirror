@@ -253,7 +253,7 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     /// The drawer at its widest question — five options over three rows, which
-    /// is what its fixed height is sized for. Golden because the flow layout
+    /// is what its least height is sized for. Golden because the flow layout
     /// is hand-rolled and a wrap that changes is a wrap nobody would notice.
     func testGuidedDrawer() throws {
         var answers = GuidedAnswers()
@@ -261,6 +261,45 @@ final class ComponentSnapshotTests: XCTestCase {
         return try snapshot("guided-drawer", width: 390, height: 360) {
             GuidedDrawer(appName: "Twitter", answers: answers,
                          onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
+    /// The question somebody tapped on its notification takes a second line,
+    /// and with a name of their own on a narrow phone a third (0094). There are
+    /// five whole chips under it either way.
+    func testGuidedDrawerFromTheNotification() throws {
+        try snapshot("guided-drawer-notification", width: 375, height: 380) {
+            GuidedDrawer(appName: "Instagram",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotification),
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+        try snapshot("guided-drawer-notification-narrow", width: 320, height: 380) {
+            GuidedDrawer(appName: "Grand Theft Auto on the PlayStation",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotificationCustom),
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
+    /// A keyboard does not resize itself per key: whichever script it asks, the
+    /// drawer is as high at the last question as at the first (0094).
+    func testGuidedDrawerKeepsItsHeight() {
+        for script in [GuidedScript.standard, GuidedScript.standardCustom,
+                       GuidedScript.fromNotification, GuidedScript.fromNotificationCustom,
+                       GuidedScript.afterClosing] {
+            for type in [DynamicTypeSize.xSmall, .large, .accessibility1] {
+                var heights: [CGFloat] = []
+                var answers = GuidedAnswers(script: script)
+                while !answers.isComplete {
+                    let drawer = GuidedDrawer(appName: "Grand Theft Auto on the PlayStation",
+                                              answers: answers,
+                                              onChoose: { _ in }, onBack: {}, onDismiss: {})
+                        .dynamicTypeSize(type)
+                    heights.append(UIHostingController(rootView: drawer)
+                        .sizeThatFits(in: CGSize(width: 320, height: 2000)).height)
+                    answers.choose(0)
+                }
+                XCTAssertEqual(Set(heights).count, 1, "\(script[0].prompt) at \(type): \(heights)")
+            }
         }
     }
 
@@ -620,17 +659,26 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// The drawer's fixed height is the one number in this feature that can
-    /// swallow a chip, and the largest accessibility sizes are where it would.
-    /// `@ScaledMetric` grows the drawer with the type, and past the point where
-    /// even that is enough the chips scroll rather than clip — this golden is
-    /// what shows which of the two is happening.
+    /// The drawer's height is what can swallow a chip, and large type is where
+    /// it would. `@ScaledMetric` grows it with the type, and it grows further
+    /// where its script needs more (0094).
     func testGuidedDrawerAtAccessibilityMedium() throws {
         var answers = GuidedAnswers()
         answers.choose(1)
         return try snapshot("guided-drawer-a11y", width: 390, height: 560,
                             type: .accessibility1) {
             GuidedDrawer(appName: "Twitter", answers: answers,
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
+    /// No higher than the phone, a small one here, so Back and the question are
+    /// on it. The chips it has no room for are a scroll away (0094).
+    func testGuidedDrawerAtTheLargestSize() throws {
+        try snapshot("guided-drawer-notification-ax5", width: 375, height: 647,
+                     type: .accessibility5) {
+            GuidedDrawer(appName: "Instagram",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotification),
                          onChoose: { _ in }, onBack: {}, onDismiss: {})
         }
     }

@@ -196,6 +196,8 @@ final class LeavingTheReflectionTests: XCTestCase {
         let id = UUID()
         let target: Target
         let surface: Surface
+        /// A reach that was there first, for the screen to write on.
+        var adopted: Reach?
         var step: QuickReflectionView.PreviewStep?
     }
 
@@ -222,6 +224,7 @@ final class LeavingTheReflectionTests: XCTestCase {
         /// The part of the screen the question gets, and how much it took.
         var room: CGSize?
         var took = CGSize.zero
+        var hoursLater = 0.0
         let ctx: ModelContext
         var window: UIWindow?
 
@@ -262,6 +265,9 @@ final class LeavingTheReflectionTests: XCTestCase {
             QuickReflectionView(
                 target: question.target, startedAt: Date(), surface: question.surface.rawValue,
                 reflectionMode: question.surface == .closeIntent ? .afterClosing : .beforeOpening,
+                adoptedReachId: question.adopted?.id,
+                // "I'm reaching for it" brings a reach along too.
+                fromNotification: question.adopted != nil && question.surface == .appIntent,
                 launch: { _, answer in standing.answers.append(answer) },
                 startRecording: { await standing.openMicrophone() },
                 transcribe: { _ in
@@ -274,6 +280,7 @@ final class LeavingTheReflectionTests: XCTestCase {
                     standing.holds += 1
                     return { standing.held -= 1 }
                 },
+                clock: { Date(timeIntervalSinceNow: standing.hoursLater * 3600) },
                 previewStep: question.step
             ) { standing.closes += 1 }
                 .id(question.id)   // what the cover does when its item changes
@@ -306,7 +313,9 @@ final class LeavingTheReflectionTests: XCTestCase {
         standing = nil
     }
 
-    private func stand(_ surface: Surface = .appIntent, app: String = "Reddit",
+    private func stand(_ surface: Surface = .appIntent,
+                       app: String = "Reddit", scheme: String = "reddit://",
+                       on adopted: Reach? = nil,
                        taking step: QuickReflectionView.PreviewStep? = nil,
                        in phase: ScenePhase = .active,
                        microphone: @escaping Microphone = Standing.opensAtOnce,
@@ -316,12 +325,17 @@ final class LeavingTheReflectionTests: XCTestCase {
         let container = try ModelContainer(
             for: schema,
             configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
-        let target = Target(displayName: app, urlScheme: "reddit://")
+        let target = Target(displayName: app, urlScheme: scheme)
         let it = Standing(phase: phase, ctx: ModelContext(container),
-                          question: Question(target: target, surface: surface, step: step))
+                          question: Question(target: target, surface: surface,
+                                             adopted: adopted, step: step))
         it.openMicrophone = microphone
         it.room = room
         it.ctx.insert(target)
+        if let adopted {
+            it.ctx.insert(adopted)
+            adopted.target = target
+        }
         try it.ctx.save()
         standing = it
 
@@ -344,27 +358,55 @@ final class LeavingTheReflectionTests: XCTestCase {
     /// Long enough for something that must not happen to have happened.
     private func settle() async { try? await Task.sleep(for: .milliseconds(400)) }
 
+    /// What the field then says, as if it had been typed.
+    private func write(_ words: String, in screen: UIView?) async throws {
+        let field = try XCTUnwrap(screen?.firstTextView)
+        field.text = words
+        field.delegate?.textViewDidChange?(field)
+        await settle()
+    }
+
     // MARK: - Untouched
 
     func testLeavingAnUntouchedQuestionClosesItAndKeepsTheReach() async throws {
-        let it = try await stand()
+        // For a mirror of their own, leaving is the only way to what they reached for.
+        for surface in [Surface.appIntent, .byHand] {
+            let it = try await stand(surface, scheme: surface == .byHand ? "" : "reddit://")
 
-        it.phase = .inactive
-        await settle()
-        XCTAssertEqual(it.closes, 0, "Control Center and a permission alert are not leaving")
+            it.phase = .inactive
+            await settle()
+            XCTAssertEqual(it.closes, 0, "Control Center and a permission alert are not leaving")
+            XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id),
+                           "but from here on the app may be open before the background comes")
+            RetriggerGuard.stamp(it.target.id, at: .distantPast)
 
-        it.phase = .background
-        await wait("leaving closes it") { it.closes == 1 }
-        XCTAssertEqual(MirrorStats.reaches(it.reaches).count, 1, "the reach stays")
-        XCTAssertNil(it.words)
-        XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id),
-                       "going into the app moments later is this same reach")
+            it.phase = .background
+            await wait("leaving closes it") { it.closes == 1 }
+            XCTAssertEqual(MirrorStats.reaches(it.reaches).count, 1, "the reach stays")
+            XCTAssertNil(it.words)
+            XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id),
+                           "going into the app moments later is this same reach")
 
-        it.phase = .active
-        await settle()
-        it.phase = .background
-        await settle()
-        XCTAssertEqual(it.closes, 1, "closing twice is harmless")
+            it.phase = .active
+            await settle()
+            it.phase = .background
+            await settle()
+            XCTAssertEqual(it.closes, 1, "closing twice is harmless")
+        }
+    }
+
+    /// Writing about nothing they are opening, and after closing: no reach is
+    /// under way that the window could belong to.
+    func testLeavingAnythingElseArmsNothing() async throws {
+        for surface in [Surface.manual, .closeIntent] {
+            let it = try await stand(surface)
+            for phase in [ScenePhase.inactive, .background] {
+                await settle()
+                it.phase = phase
+            }
+            await wait("leaving closes it") { it.closes == 1 }
+            XCTAssertTrue(RetriggerGuard.shouldReflect(it.target.id), surface.rawValue)
+        }
     }
 
     func testAKeyboardWithNothingTypedIsStillUntouched() async throws {
@@ -379,6 +421,7 @@ final class LeavingTheReflectionTests: XCTestCase {
         let it = try await stand(in: .background)
         it.phase = .inactive
         await settle()
+        XCTAssertNil(RetriggerGuard.lastStamp(it.target.id), "they are coming, not going")
         it.phase = .background
         await settle()
         XCTAssertEqual(it.closes, 0, "nobody has seen it yet")
@@ -401,6 +444,59 @@ final class LeavingTheReflectionTests: XCTestCase {
         await settle()
         XCTAssertEqual(it.closes, 0, "the screen is still there to come back to")
         XCTAssertEqual(it.reaches.first?.inputMethod, InputMethod.typed.rawValue)
+        XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id),
+                       "going into the app now is this same reach, however long they wrote")
+    }
+
+    /// It waits as long as they like, but the reach does not. Hours later they
+    /// find it in Impulse Mirror, leave it standing once more and open the app:
+    /// that is a new reach, and it must be asked about and counted.
+    func testAQuestionFromThisMorningArmsNothingTonight() async throws {
+        for (hours, isTheSame) in [(0.1, true), (9, false)] {
+            let it = try await stand(taking: .type)
+            await settle()
+            it.phase = .background
+            await wait("written down") { it.words != nil }
+            RetriggerGuard.stamp(it.target.id, at: .distantPast)
+
+            it.hoursLater = hours
+            for phase in [ScenePhase.inactive, .active, .inactive, .background] {
+                it.phase = phase
+                await settle()
+            }
+            XCTAssertNotEqual(RetriggerGuard.shouldReflect(it.target.id), isTheSame, "\(hours) hours")
+
+            // Closing it then is no different from leaving it.
+            guard !isTheSame else { continue }
+            it.phase = .active
+            it.question.step = .save
+            await settle()
+            it.phase = .background
+            await wait("it closes") { it.closes == 1 }
+            XCTAssertTrue(RetriggerGuard.shouldReflect(it.target.id))
+        }
+    }
+
+    /// The same for a notification that lay there until they answered it.
+    /// Eighteen minutes in they are still in the app, and go back to it.
+    func testAnsweringAnOldNotificationArmsNothing() async throws {
+        for (hours, isTheSame) in [(0.1, true), (0.3, true), (9, false)] {
+            let reach = asked()
+            reach.at = Date(timeIntervalSinceNow: -hours * 3600)
+            let it = try await stand(on: reach, taking: .answer)
+            await settle()
+            it.phase = .background
+            await wait("the answer is on the reach") { it.words != nil }
+            XCTAssertNotEqual(RetriggerGuard.shouldReflect(it.target.id), isTheSame, "\(hours) hours")
+
+            // And coming straight back to it does not make it new again.
+            guard !isTheSame else { continue }
+            for phase in [ScenePhase.inactive, .active, .inactive, .background] {
+                it.phase = phase
+                await settle()
+            }
+            XCTAssertTrue(RetriggerGuard.shouldReflect(it.target.id))
+        }
     }
 
     func testLeavingTheConfirmationClosesItAndKeepsTheWords() async throws {
@@ -410,6 +506,179 @@ final class LeavingTheReflectionTests: XCTestCase {
         await wait("leaving closes it") { it.closes == 1 }
         XCTAssertEqual(it.words, "bored, waiting for the kettle")
         XCTAssertEqual(it.reaches.count, 1)
+    }
+
+    // MARK: - Arriving from the notification (0094)
+
+    /// The reach a question went out for. It may say something by now.
+    private func asked(saying words: String? = nil, _ method: InputMethod? = nil) -> Reach {
+        Reach(at: Date(), surface: Surface.appIntent.rawValue, intercepted: true,
+              reflection: words, inputMethod: method?.rawValue)
+    }
+
+    /// Not the page and then the drawer: what is there at once is what stays.
+    func testTheDrawerIsUpFromTheFirstFrame() async throws {
+        let it = try await stand(on: asked())
+        let first = try picture(it)
+        await settle()
+        XCTAssertEqual(try picture(it).pixels, first.pixels, "nothing changes under their eyes")
+
+        let page = try await stand()
+        await settle()
+        XCTAssertNotEqual(try picture(page).pixels, first.pixels, "and it is not the page")
+    }
+
+    /// At the largest type the page behind the drawer is taller than a small
+    /// phone, and it took Back off the top of the screen with it.
+    func testTheScreenIsNoTallerThanThePhone() async throws {
+        let room = CGSize(width: 320, height: 548)
+        let it = try await stand(on: asked(), room: room, textSize: .accessibility5)
+        await settle()
+        XCTAssertEqual(it.took, room)
+    }
+
+    /// They gave one answer and went back to the app.
+    func testLeavingAfterOneAnswerKeepsIt() async throws {
+        let it = try await stand(on: asked(), taking: .answer)
+        await settle()
+        it.phase = .background
+        await wait("the answer is on the reach") { it.words == "Right now I am looking something up." }
+        await settle()
+        XCTAssertEqual(it.closes, 0, "the next question is there to come back to")
+        XCTAssertEqual(it.reaches.first?.inputMethod, InputMethod.buttons.rawValue)
+        XCTAssertEqual(it.reaches.count, 1, "one open, one reach")
+        XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id), "and still one when they are back")
+
+        // Taken back, with a question still to come back to.
+        it.phase = .active
+        await settle()
+        try await write("", in: it.window)
+        it.phase = .background
+        await wait("the answer is off it again") { it.words == nil }
+        XCTAssertEqual(it.closes, 0)
+    }
+
+    /// Every other way in shows the page. "I'm reaching for it" does so with a
+    /// reach to write on, too.
+    func testNothingElseOpensTheDrawer() async throws {
+        for surface in [Surface.appIntent, .deepLink, .manual, .byHand, .closeIntent] {
+            let it = try await stand(surface, on: surface == .byHand ? asked() : nil, taking: .answer)
+            await settle()
+            it.phase = .background
+            await wait("untouched, so leaving closes it") { it.closes == 1 }
+            XCTAssertNil(it.words, surface.rawValue)
+        }
+    }
+
+    /// The button asks what this screen came to ask, also after Back closed it,
+    /// and somebody's own mirror in the words for something that is no app.
+    func testTheButtonAsksTheRightQuestions() async throws {
+        for (name, scheme, reach, answer) in [
+            ("Reddit", "reddit://", nil, "I opened Reddit on purpose."),
+            ("GTA", "", nil, "I reached for GTA on purpose."),
+            ("Reddit", "reddit://", asked(), "Right now I am looking something up."),
+        ] as [(String, String, Reach?, String)] {
+            let it = try await stand(app: name, scheme: scheme, on: reach, taking: .quickReflect)
+            await settle()
+            it.phase = .background
+            await wait(answer) { it.words == answer }
+        }
+    }
+
+    /// How it was entered is about the words that are there, not about every
+    /// button that was tapped on the way to them.
+    func testOnlyTheWordsThatAreLeftSayHowTheyWereEntered() async throws {
+        let picked = "Right now I am looking something up."
+        for (step, field, method) in [
+            (.somethingElse, ["for work"], .typed),   // it stands for no words
+            (.answer, ["", "for work"], .typed),
+            (.answer, [picked + " For work."], .mixed),
+        ] as [(QuickReflectionView.PreviewStep, [String], InputMethod)] {
+            let it = try await stand(on: asked(), taking: step)
+            await settle()
+            for words in field { try await write(words, in: it.window) }
+            it.phase = .background
+            await wait("written down") { it.words == field.last }
+            XCTAssertEqual(it.reaches.first?.inputMethod, method.rawValue, "\(field)")
+        }
+    }
+
+    /// Nothing done here costs them words the reach already had. They stay in
+    /// front, and however often this is written down, they are there once.
+    func testWordsTheReachHadStay() async throws {
+        let had = "It was a long day."
+        for (step, before, words, after) in [
+            (nil, .spoken, had, .spoken),
+            (.type, .typed, had + " bored, waiting for the kettle", .typed),
+            (.type, .spoken, had + " bored, waiting for the kettle", .mixed),
+            (.answer, .typed, had + " Right now I am looking something up.", .mixed),
+            (.save, .typed, had + " bored, waiting for the kettle", .typed),
+        ] as [(QuickReflectionView.PreviewStep?, InputMethod, String, InputMethod)] {
+            let it = try await stand(on: asked(saying: had, before), taking: step)
+            for phase in [ScenePhase.background, .active, .background] {
+                await settle()
+                it.phase = phase
+            }
+            await settle()
+            XCTAssertEqual(it.words, words)
+            XCTAssertEqual(it.reaches.first?.inputMethod, after.rawValue, words)
+            XCTAssertEqual(it.reaches.count, 1)
+        }
+    }
+
+    /// What was written here can be deleted here, as ever. Only that.
+    func testDeletingTheNewWordsLeavesTheOldOnes() async throws {
+        let it = try await stand(on: asked(saying: "It was a long day.", .spoken), taking: .type)
+        await settle()
+        it.phase = .background
+        await wait("written down") { it.words == "It was a long day. bored, waiting for the kettle" }
+
+        it.phase = .active
+        await settle()
+        let field = try XCTUnwrap(it.window?.firstTextView)
+        field.selectAll(nil)
+        field.deleteBackward()
+        await settle()
+        it.phase = .background
+        await wait("and taken back") { it.words == "It was a long day." }
+        XCTAssertEqual(it.reaches.first?.inputMethod, InputMethod.spoken.rawValue)
+    }
+
+    /// The next notification can be tapped while an answer to the last one still
+    /// stands. Each has its own reach, or the same one if they tapped it twice.
+    /// Through the app's own cover, since that is what mixed them up.
+    func testTheNextNotificationStartsAfresh() async throws {
+        let ctx = AppDatabase.shared.context
+        let targets = ["Chess", "Checkers"].map { Target(displayName: $0, urlScheme: "") }
+        let reaches = [asked(), asked()]
+        for (target, reach) in zip(targets, reaches) {
+            ctx.insert(target)
+            ctx.insert(reach)
+            reach.target = target
+        }
+        try ctx.save()
+
+        func cover() -> UIViewController? {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows).lazy.compactMap(\.rootViewController?.presentedViewController).first
+        }
+        func tap(_ index: Int, andWrite words: String) async throws {
+            ReflectionRouter.shared.begin(targetId: targets[index].id, reachId: reaches[index].id,
+                                          fromNotification: true)
+            await wait("an empty field, before \(words)") { cover()?.view.firstTextView?.text == "" }
+            try await write(words, in: cover()?.view)
+        }
+
+        try await tap(0, andWrite: "One.")
+        try await tap(0, andWrite: "Two.")
+        try await tap(1, andWrite: "Three.")
+        ReflectionRouter.shared.clear()
+        await wait("the screen is gone") { cover() == nil }
+
+        XCTAssertEqual(reaches.map(\.reflection), ["One. Two.", "Three."])
+        reaches.forEach(ctx.delete)
+        targets.forEach(ctx.delete)
+        try ctx.save()
     }
 
     // MARK: - With a recording running
@@ -426,18 +695,23 @@ final class LeavingTheReflectionTests: XCTestCase {
             XCTAssertFalse(JournalRecorder.shared.isRecording, "the microphone does not go with them")
             XCTAssertEqual(it.closes, 0, "there may be words in it")
             XCTAssertEqual(it.held, 1, "iOS would stop the app before they are written down")
+            XCTAssertFalse(RetriggerGuard.shouldReflect(it.target.id), "leaving armed the window")
+            RetriggerGuard.stamp(it.target.id, at: .distantPast)
 
             it.hear(said)
             guard said != nil else {
                 await wait("nothing was said, so it closes after all") { it.closes == 1 }
                 await wait("iOS may stop the app again") { it.held == 0 }
                 XCTAssertNil(it.words)
+                XCTAssertTrue(RetriggerGuard.shouldReflect(it.target.id), "and only leaving does")
                 continue
             }
             await wait("the words are on the reach") { it.words == said }
             await wait("and iOS may stop the app again") { it.held == 0 }
             await settle()
             XCTAssertEqual(it.holds, 1, "asked for once")
+            XCTAssertTrue(RetriggerGuard.shouldReflect(it.target.id),
+                          "the app may be opening by now, and that is a reach of its own")
             XCTAssertEqual(it.closes, 0, "the screen is still there to come back to")
             XCTAssertEqual(it.reaches.first?.inputMethod, InputMethod.spoken.rawValue)
         }
@@ -495,6 +769,26 @@ final class LeavingTheReflectionTests: XCTestCase {
             XCTAssertEqual(first.reaches.map(\.reflection), [said])
             XCTAssertEqual(it.target.reaches.map(\.reflection), [nil])
         }
+    }
+
+    /// The next question can be about the same reach, when its notification is
+    /// tapped twice. Left empty, it must not wipe what the first one still
+    /// brings.
+    func testLateWordsStayWhenTheNextQuestionIsAboutTheSameReach() async throws {
+        let it = try await stand(on: asked(), taking: .record)
+        await wait("it is recording") { JournalRecorder.shared.isRecording }
+        it.phase = .background
+        await wait("it is being transcribed") { it.transcripts.count == 1 }
+        it.question = Question(target: it.target, surface: .appIntent, adopted: it.question.adopted)
+        it.phase = .active
+        await settle()
+        it.hear("Too tired to cook.")
+        await wait("nobody is left to save them") { it.words == "Too tired to cook." }
+        XCTAssertEqual(it.reaches.first?.inputMethod, InputMethod.spoken.rawValue)
+
+        it.phase = .background
+        await wait("untouched, so leaving closes it") { it.closes == 1 }
+        XCTAssertEqual(it.words, "Too tired to cook.")
     }
 
     /// The same, with the first microphone still opening. That recording never
@@ -628,15 +922,7 @@ final class LeavingTheReflectionTests: XCTestCase {
 
     /// One colour from edge to edge.
     private func looksBlank(_ it: Standing) throws -> Bool {
-        let window = try XCTUnwrap(it.window)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 0.5
-        format.preferredRange = .standard
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        let cg = try XCTUnwrap(image.cgImage)
-        let bytes = try XCTUnwrap(cg.dataProvider?.data as Data?)
+        let (cg, bytes) = try picture(it)
         // At half its size a screen 375 points wide ends in the middle of a
         // pixel, so the last row and column are part paper and part nothing.
         return (0..<cg.height - 1).allSatisfy { row in
@@ -645,6 +931,18 @@ final class LeavingTheReflectionTests: XCTestCase {
                 return bytes[at..<at + 4].elementsEqual(bytes.prefix(4))
             }
         }
+    }
+
+    private func picture(_ it: Standing) throws -> (image: CGImage, pixels: Data) {
+        let window = try XCTUnwrap(it.window)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 0.5
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let cg = try XCTUnwrap(image.cgImage)
+        return (cg, try XCTUnwrap(cg.dataProvider?.data as Data?))
     }
 
     // MARK: - Small phones, large text
@@ -687,9 +985,18 @@ final class LeavingTheReflectionTests: XCTestCase {
     func testOnlyAReachArmsTheCooldown() async throws {
         for surface in [Surface.manual, .closeIntent] {
             let it = try await stand(surface)
+            it.phase = .inactive
+            await settle()
             it.phase = .background
             await wait("leaving closes it") { it.closes == 1 }
             XCTAssertNil(RetriggerGuard.lastStamp(it.target.id), surface.rawValue)
+
+            let written = try await stand(surface, taking: .type)
+            await settle()
+            written.phase = .background
+            await wait("the words are kept") { written.words != nil }
+            await settle()
+            XCTAssertNil(RetriggerGuard.lastStamp(written.target.id), surface.rawValue)
         }
     }
 
@@ -705,6 +1012,12 @@ final class LeavingTheReflectionTests: XCTestCase {
             XCTAssertNil(ReflectionRouter.shared.pending)
             XCTAssertEqual(RetriggerGuard.lastStamp(id) != nil, arms, surface.rawValue)
         }
+    }
+}
+
+private extension UIView {
+    var firstTextView: UITextView? {
+        self as? UITextView ?? subviews.lazy.compactMap(\.firstTextView).first
     }
 }
 #endif

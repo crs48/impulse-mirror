@@ -105,7 +105,7 @@ final class ExportDoorTests: XCTestCase {
         let screen = try XCTUnwrap(TestScreen(PageView(page: page, door: door)))
         addTeardownBlock { @MainActor in
             screen.close()
-            ReflectionRouter.shared.clear()
+            TestScreen.clearHome()
         }
         return screen
     }

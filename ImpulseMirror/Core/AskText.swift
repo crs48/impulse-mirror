@@ -178,13 +178,15 @@ enum AskText {
 
     /// Counted over every answer, so what comes back most is right even when the
     /// older sentences did not fit. The same words are the same answer, whatever
-    /// the capitals and the full stop; the newest spelling is shown.
+    /// the capitals, the full stop and the order of the sentences, because the
+    /// buttons ask in one order here and another there; the newest spelling is shown.
     private static func answersThatCameBack(_ reaches: [Row]) -> [String] {
         struct Answer { let text: String; var isPicked = false; var total = 0; var apps: [String: Int] = [:] }
         var answers: [String: Answer] = [:]
         for reach in reaches {
             guard let words = reach.words.map(oneLine) else { continue }
-            let bare = words.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            let bare = words.lowercased().components(separatedBy: ". ")
+                .map { $0.trimmingCharacters(in: .punctuationCharacters) }.sorted().joined(separator: ". ")
             var answer = answers[bare.isEmpty ? words : bare] ?? Answer(text: words)
             answer.total += 1
             answer.apps[name(reach.app), default: 0] += 1
@@ -240,7 +242,7 @@ enum AskText {
                 lines.append("\"Picked from buttons\" means I tapped choices and Impulse Mirror wrote the sentence, so those are not my own words.")
             }
             if entries.contains(ExportWords.mixed) {
-                lines.append("Some answers begin with such a sentence and go on in my own words.")
+                lines.append("Some answers may mix such a sentence with my own words.")
             }
             if entries.contains(ExportWords.spoken) {
                 lines.append("Some answers were spoken, and my device turned them into text, which can go wrong.")

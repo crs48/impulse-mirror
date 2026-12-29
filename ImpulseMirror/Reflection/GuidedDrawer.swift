@@ -31,10 +31,11 @@ import SwiftUI
 ///   height means the chips land on the same pixels at every step and the top
 ///   edge never moves under the thumb, which is the same invariant
 ///   `ActionStack` exists to protect for the primary button. The two-chip
-///   questions carry some empty space and that is the price.
+///   questions carry some empty space and that is the price. What it is fixed
+///   at is what the script needs (0094), not one number for all of them.
 /// - Back is backspace. It takes the last clause out of the field.
 ///
-/// The drawer owns no state and writes nothing. Every tap goes out through
+/// The drawer keeps no answers and writes nothing. Every tap goes out through
 /// `onChoose`; the intercept holds the `GuidedAnswers` and re-derives the
 /// draft from it.
 struct GuidedDrawer: View {
@@ -44,55 +45,37 @@ struct GuidedDrawer: View {
     var onBack: () -> Void
     var onDismiss: () -> Void
 
-    /// Tall enough for the longest question in the script (five chips over
-    /// three rows) plus its furniture. Scaled so the whole drawer grows with
-    /// Dynamic Type rather than clipping at the large accessibility sizes;
-    /// past the point where even that is not enough, the chips scroll.
-    /// 10 top + 21 grabber + 48 back + 36 question + 152 chips (three 44pt
-    /// rows, two 10pt gaps) + 34 home indicator, and a little slack. Pinned
-    /// by the `guided-drawer` golden, which was how the first number was
-    /// caught cutting the fifth chip in half.
+    /// The least it is: 10 top + 21 grabber + 48 back + 36 question + 152
+    /// chips (three 44pt rows, two 10pt gaps) + 34 home indicator, and a
+    /// little slack. Scaled so the whole drawer grows with Dynamic Type.
+    ///
+    /// Only the least (0094). The question from the notification takes a second
+    /// line, which cost the fifth chip its edge, and at small type the chips do
+    /// not shrink along.
     @ScaledMetric(relativeTo: .body) private var drawerHeight: CGFloat = 320
+
+    /// Turned over to show the scroll bar, once the screen has slid in. On
+    /// appearing is too early: nothing is laid out yet, and no bar shows (0094).
+    @State private var barFlash = false
 
     private static let chipSpacing: CGFloat = 10
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            grabber
-            header
-            if let question = answers.current {
-                Text(question.promptText(appName: appName))
-                    .font(.amBody.weight(.semibold))
-                    .foregroundStyle(Tokens.textPrimary.opacity(0.75))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 14)
-
-                // Scrolls only as a floor under the largest accessibility
-                // sizes. At every ordinary size the flow fits and this never
-                // moves, which is what keeps the drawer feeling fixed.
-                ScrollView {
-                    ChipFlow(spacing: Self.chipSpacing) {
-                        ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
-                            Chip(option.label, isSelected: answers.chosen[answers.step] == index) {
-                                Haptics.impact(.light)
-                                onChoose(index)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+        ViewThatFits(in: .vertical) {
+            // Nobody sees this page. It has the longest question and the most
+            // chips on it, so the one over it has the same height at every
+            // step, and its chips the same place.
+            page {
+                everyPrompt
+                ZStack { ForEach(answers.script, id: \.prompt) { chips($0) } }
+                    .padding(.bottom, Tokens.Space.s)
             }
-            Spacer(minLength: 0)
+            .frame(minHeight: drawerHeight, alignment: .top)
+            .hidden()
+            .overlay(alignment: .top) { step(questionScrolls: false) }
+            // Type so large that it would be taller than the screen.
+            step(questionScrolls: true)
         }
-        .padding(.horizontal, Tokens.gutter)
-        .padding(.top, 10)
-        // Clears the home indicator. The background below runs past it, so
-        // this is the content's inset rather than the drawer's edge.
-        .padding(.bottom, 34)
-        .frame(maxWidth: .infinity)
-        .frame(height: drawerHeight, alignment: .top)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: Tokens.cardRadius,
                                    bottomLeadingRadius: 0,
@@ -115,6 +98,74 @@ struct GuidedDrawer: View {
         .accessibilityLabel("Quick Reflect")
     }
 
+    @ViewBuilder private func step(questionScrolls: Bool) -> some View {
+        if let question = answers.current {
+            page {
+                if !questionScrolls {
+                    everyPrompt.hidden().overlay(alignment: .bottom) { prompt(question) }
+                }
+                // Scrolls only as a floor under the largest accessibility
+                // sizes. At every ordinary size the flow fits and this never
+                // moves, which is what keeps the drawer feeling fixed. Where
+                // it does, the bar shows itself at every question: an answer
+                // can be out of sight with none of the others cut (0094).
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if questionScrolls { prompt(question) }
+                        chips(question)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicatorsFlash(trigger: barFlash)
+                .task(id: answers.step) {
+                    guard (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+                    barFlash.toggle()
+                }
+            }
+        }
+    }
+
+    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            grabber
+            header
+            content()
+        }
+        .padding(.horizontal, Tokens.gutter)
+        .padding(.top, 10)
+        // Clears the home indicator. The background runs past it, so this is
+        // the content's inset rather than the drawer's edge.
+        .padding(.bottom, 34)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func prompt(_ question: GuidedQuestion) -> some View {
+        Text(question.promptText(appName: appName))
+            .font(.amBody.weight(.semibold))
+            .foregroundStyle(Tokens.textPrimary.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 14)
+    }
+
+    /// As tall as the longest of them. A shorter one stands at its foot, right
+    /// over the chips.
+    private var everyPrompt: some View {
+        ZStack { ForEach(answers.script, id: \.prompt) { prompt($0) } }
+    }
+
+    private func chips(_ question: GuidedQuestion) -> some View {
+        ChipFlow(spacing: Self.chipSpacing) {
+            ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
+                Chip(option.label, isSelected: answers.chosen[answers.step] == index) {
+                    Haptics.impact(.light)
+                    onChoose(index)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var grabber: some View {
         Capsule()
             .fill(Tokens.divider)
@@ -126,10 +177,10 @@ struct GuidedDrawer: View {
 
     /// Back on the left, the drawer's name in the middle.
     ///
-    /// Centred in a `ZStack` rather than laid out in the `HStack`, so the
-    /// title sits on the drawer's centre line and not on whatever is left over
-    /// after the back control — which would shift it the moment that control's
-    /// label changed length under Dynamic Type.
+    /// Another back control, unseen, stands on the right, so the title sits on
+    /// the drawer's centre line and not on whatever is left over after the one
+    /// on the left. Where the two would run into each other, at very large
+    /// type, the name is what goes (0094).
     ///
     /// **"Quick Reflect"** (Ananta, 2026-08-12). This was first shipped as "A
     /// few questions", on the reasoning that `QuickReflectionView` already
@@ -143,14 +194,17 @@ struct GuidedDrawer: View {
     /// type name is what is now slightly off, and a type is free to be renamed
     /// later; copy on a screen is not free to be wrong today.
     private var header: some View {
-        ZStack {
-            Text("Quick Reflect")
-                .font(.amLabel)
-                .foregroundStyle(Tokens.textSecondary)
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
                 backControl
-                Spacer(minLength: 0)
+                Spacer(minLength: Tokens.Space.s)
+                Text("Quick Reflect")
+                    .font(.amLabel)
+                    .foregroundStyle(Tokens.textSecondary)
+                Spacer(minLength: Tokens.Space.s)
+                backControl.hidden()
             }
+            backControl
         }
         .padding(.bottom, 4)
     }

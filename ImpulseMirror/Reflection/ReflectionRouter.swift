@@ -74,7 +74,7 @@ final class ReflectionRouter {
     /// so a tap-through minutes later is the same open, not a second one.
     func begin(targetId: UUID, startedAt: Date = Date(),
                surface: String = Surface.appIntent.rawValue,
-               reachId: UUID? = nil) {
+               reachId: UUID? = nil, fromNotification: Bool = false) {
         #if os(iOS)
         // This screen asks about an open, so a notification still waiting to
         // ask about an earlier one is withdrawn (0094).
@@ -83,7 +83,8 @@ final class ReflectionRouter {
         }
         #endif
         present(PendingReflection(kind: .app(targetId), startedAt: startedAt,
-                                  surface: surface, reachId: reachId))
+                                  surface: surface, reachId: reachId,
+                                  fromNotification: fromNotification))
     }
 
     /// The reflection screen, going up over an app that is opening. The one
@@ -171,6 +172,10 @@ struct PendingReflection: Identifiable, Equatable {
     /// and when "I'm reaching for it" is tapped again during one reach (0094).
     /// Nil everywhere else.
     var reachId: UUID? = nil
+    /// They tapped the question on its notification (0094), so the screen
+    /// comes up with the answers to it. Said by the tap and never guessed from
+    /// `reachId`, which "I'm reaching for it" has too.
+    var fromNotification = false
 
     /// DERIVED from `surface`, never stored (0087 review): the two were one
     /// fact expressed twice, and the incoherent combination — a `closeIntent`

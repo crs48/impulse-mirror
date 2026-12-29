@@ -269,6 +269,7 @@ final class CloseReflectTests: XCTestCase {
         XCTAssertEqual(pending.kind, .app(target.id))
         XCTAssertEqual(pending.mode, .afterClosing)
         XCTAssertEqual(pending.surface, Surface.closeIntent.rawValue)
+        XCTAssertFalse(pending.fromNotification, "only the question about an open arrives with its answers up")
         XCTAssertEqual(pending.startedAt.timeIntervalSince1970,
                        closedAt.timeIntervalSince1970, accuracy: 0.001)
     }

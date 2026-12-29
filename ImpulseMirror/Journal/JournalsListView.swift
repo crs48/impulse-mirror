@@ -40,6 +40,11 @@ struct JournalsListView: View {
         // Backgrounding re-locks (0054 review).
         .onChange(of: scenePhase) { _, phase in
             if AppLock.shouldRelock(on: phase) { unlocked = false }
+            if phase == .active { reload() }   // a notification may have been answered (0094)
+        }
+        // The question comes up over this page as well, and its words belong here.
+        .onChange(of: ReflectionRouter.shared.pending == nil) { _, isOver in
+            if isOver { reload() }
         }
     }
 

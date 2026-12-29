@@ -399,6 +399,7 @@ final class ByHandReachTests: XCTestCase {
         ByHandReach.begin(targetId: mirror.id, now: now, in: ctx)
         let asked = try await question()
         XCTAssertEqual(asked.startedAt, now)
+        XCTAssertFalse(asked.fromNotification, "a reach to write on is not a tapped notification")
         ReflectionRouter.shared.clear()
 
         let row: Reach
@@ -452,8 +453,8 @@ final class ByHandReachTests: XCTestCase {
         }
     }
 
-    /// The question opens empty and saves what is in its field, so a reach that has
-    /// its words is not asked about on the same row again.
+    /// The question opens empty and would put a second answer on the end of the
+    /// first, so a reach that has its words is not asked about on the same row again.
     func testTappingAgainKeepsTheWordsAlreadyGiven() async throws {
         let ctx = try customMirrorStore()
         let gta = try named("GTA", in: ctx)

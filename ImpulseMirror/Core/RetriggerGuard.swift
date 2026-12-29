@@ -48,8 +48,8 @@ enum RetriggerGuard {
 
     /// When this app's window was last armed — read by the close side (0087)
     /// as the session anchor: every arming of this window is a moment the user
-    /// may be on their way into the app (intent escalation, "Open", or closing
-    /// the question without opening it, which includes swiping up; 0094).
+    /// may be on their way into the app (intent escalation, "Open", or leaving
+    /// the question any other way, answered or not; 0094).
     static func lastStamp(_ id: UUID) -> Date? { stamps.last(id) }
 
     /// Stamp only the any-window (the incomplete-setup screen, which knows no app).

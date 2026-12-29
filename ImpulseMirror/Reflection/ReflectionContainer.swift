@@ -14,6 +14,7 @@ struct ReflectionContainer: View {
     /// 0090 — a reach already on the record (`PendingReflection.reachId`),
     /// adopted instead of minting a second one for the same open.
     var adoptedReachId: UUID? = nil
+    var fromNotification = false   // `PendingReflection.fromNotification` (0094)
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
@@ -47,7 +48,8 @@ struct ReflectionContainer: View {
     private func reflection(for target: Target) -> some View {
         QuickReflectionView(target: target, startedAt: startedAt, surface: surface,
                             reflectionMode: mode,
-                            adoptedReachId: adoptedReachId) { finish() }
+                            adoptedReachId: adoptedReachId,
+                            fromNotification: fromNotification) { finish() }
     }
 
     private var resolvedTarget: Target? {

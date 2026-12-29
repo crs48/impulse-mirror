@@ -10,9 +10,10 @@ import UserNotifications
 ///
 /// The whole reflection can happen here. A press-and-hold reveals an inline
 /// reply field whose words are written straight to the store in the
-/// background; a tap on the body opens the ordinary reflection screen. Either
-/// way the app never takes the screen unless the user asks it to, which is
-/// the entire point of the style.
+/// background; a tap on the body opens the reflection screen with the buttons
+/// that answer this question already up (0094). Either way the app never takes
+/// the screen unless the user asks it to, which is the entire point of the
+/// style.
 ///
 /// **A sibling of `CloseReflectNotice` (0087), not a reuse of it.** That one
 /// is DEBUG-only, iOS-only, and about *closes*: its guard exists because a
@@ -178,6 +179,10 @@ enum OpenReflectNotice {
             // its hand-off back to the app intact. This is an open, and the
             // user is (probably) still inside the app it asks about.
             //
+            // One thing is different, and `fromNotification` is what says so
+            // (0094): the drawer is up as it arrives, on the question they just
+            // read. The empty page they got before did not invite an answer.
+            //
             // `onGiveUp` is not optional here (review, 2026-09-07): past the
             // presenter's budget the tap is dropped, and a tap that does
             // nothing and says nothing is the worst shape a bug can take.
@@ -188,7 +193,8 @@ enum OpenReflectNotice {
             }) {
                 ReflectionRouter.shared.begin(targetId: targetId,
                                               surface: Surface.appIntent.rawValue,
-                                              reachId: reachId)
+                                              reachId: reachId,
+                                              fromNotification: true)
             }
             return true
         default:

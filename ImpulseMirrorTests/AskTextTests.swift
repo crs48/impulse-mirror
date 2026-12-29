@@ -251,6 +251,22 @@ final class AskTextTests: XCTestCase {
         ])
     }
 
+    /// The drawer asks in one order on the page and in another for whoever tapped
+    /// the notification. The same three choices are the same answer.
+    func testTheSameChoicesAreOneAnswerInEitherOrder() throws {
+        let said = [GuidedScript.standard, GuidedScript.fromNotification].map { script in
+            var answers = GuidedAnswers(script: script)
+            for question in script {
+                answers.choose(question.options.firstIndex { ["No", "Killing time", "Bad"].contains($0.label) }!)
+            }
+            return answers.sentence(appName: "Dr. Mario")!
+        }
+        XCTAssertNotEqual(said[0], said[1])
+        XCTAssertEqual(rows(of: "ANSWERS THAT CAME UP MORE THAN ONCE",
+                            in: try export(diary(days: 6, words: { said[$0 % 2] }), now: "2026-01-07T12:00:00Z").text),
+                       [["Times", "for which apps", "answer"], ["6", "Instagram: 6", said[1]]])
+    }
+
     /// A name may end in a number, so the count stands behind a colon. Past five
     /// apps the rest are one sum.
     func testARepeatedAnswerSaysForWhichApps() throws {
@@ -275,16 +291,16 @@ final class AskTextTests: XCTestCase {
         XCTAssertTrue(try heading(26) == ("ANSWERS THAT CAME UP MORE THAN ONCE (the 25 most common; \(counted)", 25))
     }
 
-    /// An answer that began with buttons, and one that was spoken, look like any
-    /// other line. Said where it is true, and nowhere else.
+    /// An answer that is partly from buttons, and one that was spoken, look like
+    /// any other line. Said where it is true, and nowhere else.
     func testHowAnswersWereEnteredIsSaidOnlyWhereItMatters() throws {
-        let begins = "Some answers begin with such a sentence", spoken = "Some answers were spoken"
-        for (entry, notes) in [(InputMethod.typed, []), (.buttons, []), (.spoken, [spoken]), (.mixed, [begins])] {
+        let mixed = "Some answers may mix such a sentence", spoken = "Some answers were spoken"
+        for (entry, notes) in [(InputMethod.typed, []), (.buttons, []), (.spoken, [spoken]), (.mixed, [mixed])] {
             let store = try ExportStore()
             store.add(store.app(), time(1), "a reason", .buttons)
             store.add(store.app(), time(2), "another", entry)
             let text = try export(store, now: "2026-01-05T12:00:00Z").text
-            XCTAssertEqual([begins, spoken].filter(text.contains), notes, "\(entry)")
+            XCTAssertEqual([mixed, spoken].filter(text.contains), notes, "\(entry)")
         }
     }
 

@@ -209,6 +209,7 @@ struct TargetsListView: View {
                 }
             }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
+            .navigationDestination(for: FreshMirror.self) { mirrorDestination($0.id) }
             .navigationDestination(for: OverviewPlace.self) { OverviewView($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
@@ -342,8 +343,17 @@ struct TargetsListView: View {
     /// mirror's own page asks for the page already showing, and a second copy of
     /// it would put two live queries on one model, which hangs this app.
     private func showMirror(_ id: UUID) {
-        path = NavigationPath([id])
+        path = NavigationPath([FreshMirror(id: id)])
         mirrorRouter.clear()
+    }
+
+    /// A mirror's page that is never the one already there. That one may have
+    /// its entries or its setup open above it, and this path knows nothing of
+    /// those: given the same id once more, it would change nothing.
+    private struct FreshMirror: Hashable {
+        let id: UUID
+        private let page = UUID()
+        init(id: UUID) { self.id = id }
     }
 
     private func pausedBanner(until: Date) -> some View {

@@ -1,6 +1,9 @@
 import SwiftData
 import SwiftUI
 import XCTest
+#if os(iOS)
+import notify
+#endif
 @testable import ImpulseMirror
 
 /// The Overview's later half (0094): dates of one's own, the hours of the day,
@@ -596,6 +599,41 @@ extension OverviewTests {
         let (_, screen) = try show(OverviewPlace(filter: OverviewFilter(gone.id)))
         let all = OverviewApps(in: ctx).page(OverviewPlace(), in: ctx).headline
         XCTAssertTrue(screen.eventually { screen.texts.contains(all) }, all)
+    }
+
+    /// Locking takes away what the page shows, and not the page. Taken for the
+    /// page, it closed the drawer, and on a Mac, which locks as soon as another app
+    /// comes forward, that app lost the file it was reading.
+    func testTheDrawerStaysWhenThePageUnderItLocks() throws {
+        // A simulator has no passcode, so without a face there is nothing to lock.
+        let (wasLocked, hadAFace) = (AppLock.shared.enabled, BiometricLock.isAvailable)
+        let enrollment = "com.apple.BiometricKit.enrollmentChanged"
+        var token: Int32 = 0
+        notify_register_check(enrollment, &token)
+        notify_set_state(token, 1)
+        notify_post(enrollment)
+        AppLock.shared.enabled = false
+        addTeardownBlock { @MainActor in
+            AppLock.shared.enabled = wasLocked
+            notify_set_state(token, hadAFace ? 1 : 0)
+            notify_post(enrollment)
+            notify_cancel(token)
+            ReflectionsExport.cleanup()
+        }
+
+        reach(app("Reddit"), .now)
+        let (_, screen) = try show(OverviewPlace())
+        guard screen.eventually({ BiometricLock.isAvailable }) else { throw XCTSkip("no face to enroll here") }
+        XCTAssertTrue(screen.eventually { screen.press("Ask an AI about your data") })
+        XCTAssertTrue(screen.eventually { screen.cover != nil })
+        screen.spin(0.7)
+
+        AppLock.shared.enabled = true
+        XCTAssertTrue(screen.eventually { screen.texts.contains("Unlock") })
+        screen.spin(0.7)
+        XCTAssertNotNil(screen.cover)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: FileManager.default.temporaryDirectory
+            .appendingPathComponent("impulse-mirror-export.json").path))
     }
     #endif
 }

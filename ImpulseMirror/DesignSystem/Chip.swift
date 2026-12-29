@@ -88,7 +88,7 @@ struct ChipFlow: Layout {
         for row in rows(subviews, maxWidth: bounds.width) {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], maxWidth: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y),
                                       anchor: .topLeading,
                                       proposal: ProposedViewSize(size))
@@ -96,6 +96,14 @@ struct ChipFlow: Layout {
             }
             y += row.height + spacing
         }
+    }
+
+    /// One wider than a whole row has to make do with the row. At the largest
+    /// type, two of the drawer's chips ran off the screen (0094).
+    private func size(of subview: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        guard size.width > maxWidth else { return size }
+        return subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
     }
 
     private struct Row {
@@ -108,7 +116,7 @@ struct ChipFlow: Layout {
         var rows: [Row] = []
         var current = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], maxWidth: maxWidth)
             let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
             if !current.indices.isEmpty && needed > maxWidth {
                 rows.append(current)

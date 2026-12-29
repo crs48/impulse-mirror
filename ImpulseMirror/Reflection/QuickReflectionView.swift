@@ -24,6 +24,9 @@ struct QuickReflectionView: View {
     /// when the notification was posted, and a second row here would count
     /// the same open twice.
     var adoptedReachId: UUID? = nil
+    /// They tapped the question on its notification (0094). The drawer is up
+    /// as the screen arrives, and asks that question first.
+    var fromNotification = false
     /// Asks the system to open the app. `TargetLauncher` owns the
     /// two-kinds-of-claim story (custom scheme vs universal link), and the
     /// connect guide's test goes through it too (0087). A property so that a
@@ -84,6 +87,11 @@ struct QuickReflectionView: View {
     @State private var noticeTask: Task<Void, Never>?
 
     @State private var loggedReach: Reach?
+    /// What the reach says that was not written here (0094). The field opens
+    /// empty and never shows it, so `saveContent` keeps it.
+    @State private var earlier: (words: String, method: String?)?
+    /// What this screen wrote there last, which is how `saveContent` tells.
+    @State private var written: String?
     @State private var started = false
     @State private var dismissed = false
     /// Another question has taken the screen (0094). What this one still had
@@ -112,7 +120,21 @@ struct QuickReflectionView: View {
 
     /// The guided drawer's state, or nil when it is closed (0071). A form,
     /// not a latch: it is thrown away with the screen and never persisted.
-    @State private var guided: GuidedAnswers?
+    ///
+    /// Until something has opened or closed it, whether it is up is a matter of
+    /// how they got here (0094). Read rather than set on arrival: setting it
+    /// would come a frame late, and that frame is the empty page.
+    private var guided: GuidedAnswers? {
+        get { drawerMoved ? drawer : fromNotification ? GuidedAnswers(script: script) : nil }
+        nonmutating set { drawer = newValue; drawerMoved = true }
+    }
+    @State private var drawer: GuidedAnswers?
+    @State private var drawerMoved = false
+
+    /// What the drawer asks here, however often it is opened.
+    private var script: [GuidedQuestion] {
+        GuidedScript.script(for: reflectionMode, tapped: fromNotification, isCustom: target.isCustom)
+    }
 
     // No accent colour on this screen — ink + sand carry everything (style
     // spec). The palette itself lives in Tokens (0060); this view names only
@@ -251,6 +273,10 @@ struct QuickReflectionView: View {
             // mid-recording — and an overlay restructures
             // neither. It is also simply what it is: a keyboard covering the
             // bottom of a screen that is otherwise untouched.
+            //
+            // The frame is the screen's, whatever is in it: at the largest type
+            // the page is taller, and the drawer went down with its foot (0094).
+            .frame(minHeight: 0, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
                 if let answers = guided {
                     GuidedDrawer(appName: target.displayName,
@@ -310,9 +336,18 @@ struct QuickReflectionView: View {
         // Track keyboard use for provenance. Transcription edits the draft
         // programmatically and flags themselves via `ignoreNextDraftChange`, so only
         // real typing edits mark the keyboard as used.
+        //
+        // An emptied field is a blank page (device find, 2026-09-03), so
+        // provenance restarts with it. The latches used to outlive the words
+        // they described: speak, delete everything, open Quick Reflect, and
+        // `writeGuidedDraft`'s stand-down guard still saw `usedVoice` (and
+        // `usedKeyboard` — deleting counts as typing), so the chips advanced
+        // and wrote nothing. Here and not in `openGuided`, because typed words
+        // are not `mixed` with a button sentence that is gone either (0094).
         .onChange(of: draft) { _, _ in
             if ignoreNextDraftChange { ignoreNextDraftChange = false }
             else { usedKeyboard = true }
+            if !hasText { usedKeyboard = false; usedVoice = false; usedGuided = false }
         }
         // Leaving the app mid-recording ends it: nothing else ever would —
         // the microphone stays open, the idle timer stays disabled so the
@@ -341,13 +376,16 @@ struct QuickReflectionView: View {
         // The same moment closes a question nobody touched (0094), and
         // `.inactive` is no reason for that either. `initial` because a
         // question that arrives in an app already active sees no change.
-        .onChange(of: scenePhase, initial: true) { _, phase in
+        .onChange(of: scenePhase, initial: true) { before, phase in
             // Not once closed: that would lift the paper off the old question
             // while the cover is still on its way down.
             if phase == .active, !dismissed {
                 if isAway || seenAt == nil { seenAt = clock() }
                 isAway = false
             }
+            // `leave()` arms the window too, but by the link in the status bar
+            // the app is open again before the background comes (0094).
+            if before == .active, phase == .inactive, isStillTheReach { RetriggerGuard.stamp(target.id) }
             guard phase == .background else { return }
             if isRecording, !transcribing {
                 // Logged because this is the other way a recording can end
@@ -466,7 +504,8 @@ struct QuickReflectionView: View {
         // Nor is "Write a Reflection" (0094): "you've reached for it" answers
         // something they did not do. Say what happened instead — and only
         // what happened: an empty save reaches this screen too, and it saved
-        // nothing.
+        // nothing. And no count on a day without a reach: the one a notification
+        // brings up can be from before midnight.
         if !exits.counts(reachesToday: reachCountToday) {
             return loggedReach?.reflection == nil
                 ? "All done."
@@ -972,20 +1011,8 @@ struct QuickReflectionView: View {
         guard !micIsOpen, guided == nil else { return }
         fieldFocused = false
         typing = false
-        // An emptied field is a blank page (device find, 2026-09-03). The
-        // provenance latches outlive the words they described: speak, delete
-        // everything, open Quick Reflect, and `writeGuidedDraft`'s stand-down
-        // guard still saw `usedVoice` (and `usedKeyboard` — deleting counts
-        // as typing), so the chips advanced and wrote nothing. With no words
-        // left to protect there is nothing for the stand-down rule to
-        // defend; provenance restarts with the field, which also keeps the
-        // saved `inputMethod` honest — a purely guided sentence is
-        // `buttons`, not `mixed` with words that no longer exist.
-        if trimmed.isEmpty { usedKeyboard = false; usedVoice = false }
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-            guided = GuidedAnswers(script: reflectionMode == .afterClosing
-                                   ? GuidedScript.afterClosing
-                                   : GuidedScript.standard)
+            guided = GuidedAnswers(script: script)
         }
     }
 
@@ -997,7 +1024,6 @@ struct QuickReflectionView: View {
     private func chooseGuided(_ option: Int) {
         guard var answers = guided else { return }
         answers.choose(option)
-        usedGuided = true
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
             guided = answers.isComplete ? nil : answers
         }
@@ -1041,6 +1067,7 @@ struct QuickReflectionView: View {
         guard sentence != draft else { return }
         ignoreNextDraftChange = true
         draft = sentence
+        usedGuided = true   // not at the tap: "Something else" writes nothing (0094)
     }
 
     private func start() {
@@ -1104,11 +1131,24 @@ struct QuickReflectionView: View {
 
     /// Write the words onto the reach. Idempotent; never touches the reach's
     /// identity. Reflection text lives here and nowhere else (0045).
+    ///
+    /// Words it has from anywhere else stay, and the ones given here go after
+    /// them (0094). What is given here can be taken back here, as ever.
     private func saveContent() {
         guard let r = loggedReach else { return }
-        let label = hasText ? trimmed : nil
+        if let words = r.reflection, !words.isEmpty, words != written {
+            earlier = (words, r.inputMethod)
+        }
+        var label = hasText ? trimmed : nil
+        var method = label == nil ? nil : inputMethod
+        if let earlier {
+            let isSame = label == nil || method == earlier.method
+            method = isSame ? earlier.method : InputMethod.mixed.rawValue
+            label = [earlier.words, label].compactMap { $0 }.joined(separator: " ")
+        }
         r.reflection = label
-        r.inputMethod = label == nil ? nil : inputMethod
+        r.inputMethod = method
+        written = label
         try? ctx.save()
     }
 
@@ -1232,15 +1272,18 @@ struct QuickReflectionView: View {
     /// They went on to the app, or home, or locked the phone (0094). Close what
     /// has nothing in it to come back to. Otherwise put the words on the reach
     /// now: the screen waits for them, but iOS may end the app before they
-    /// return, and until this moment the words were only on the screen.
+    /// return, and until this moment the words were only on the screen. And arm
+    /// the window as closing does: an answer and back to the app is one reach.
+    /// Not for a question nobody has seen, which is only arriving.
     private func leave() {
         guard !isOver else { return }
         if hasOpenedApp {
             finish()   // saved and stamped on the way out, in `openTarget`
         } else if exits.closesOnLeaving {
             closeToMirror()
-        } else if hasText {
-            saveContent()
+        } else {
+            saveContent()   // without words too: they may have taken some back
+            if seenAt != nil, isStillTheReach { RetriggerGuard.stamp(target.id) }
         }
     }
 
@@ -1255,7 +1298,8 @@ struct QuickReflectionView: View {
         // Words that arrive while they are gone. It was armed as they left.
         if let leftAt, leftAt > seenAt { return false }
         let last = leftAt ?? loggedReach?.at ?? startedAt
-        return seenAt.timeIntervalSince(last) < RetriggerGuard.longestReach
+        let limit = fromNotification && leftAt == nil ? RetriggerGuard.longestStay : RetriggerGuard.longestReach
+        return seenAt.timeIntervalSince(last) < limit
     }
 
     private func finish() {
@@ -1412,7 +1456,8 @@ struct QuickReflectionView: View {
     /// so a launch argument or a test asks for the tap (0094):
     /// `-previewFirstReflection -previewStep type`.
     enum PreviewStep: String {
-        case tapEmptySpace, type, record, transcribe, save, open, skip, doubleSkip
+        case tapEmptySpace, type, answer, quickReflect, somethingElse
+        case record, transcribe, save, open, skip, doubleSkip
 
         static var launchArgument: PreviewStep? {
             let args = ProcessInfo.processInfo.arguments
@@ -1424,9 +1469,13 @@ struct QuickReflectionView: View {
 
     private func take(_ step: PreviewStep) {
         let words = "bored, waiting for the kettle"
+        if step != .answer { closeGuided() }   // it stands in front of all the others
         switch step {
         case .tapEmptySpace: raiseKeyboard()
         case .type:          raiseKeyboard(); draft = words
+        case .answer:        chooseGuided(0)   // like a finger, nothing unless the drawer is up
+        case .quickReflect:  openGuided(); chooseGuided(0)
+        case .somethingElse: openGuided(); chooseGuided(4)
         case .record:        toggleRecording()
         case .transcribe:    transcribing = true
         case .save:          draft = words; save()

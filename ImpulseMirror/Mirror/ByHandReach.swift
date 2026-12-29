@@ -43,10 +43,10 @@ enum ByHandReach {
     /// The row the question writes on when it comes up again: the reach's own,
     /// until that has words.
     ///
-    /// The screen opens empty and saves what is in its field, so asked again
-    /// there it would wipe or replace them. A reach that has words gets a row
-    /// beside it, at the same moment because it is the same reach, and that one
-    /// counts for nothing.
+    /// The screen opens empty and puts what it is told after them, so asked
+    /// again there, two answers would run into one. A reach that has words gets
+    /// a row beside it, at the same moment because it is the same reach, and
+    /// that one counts for nothing.
     private static func rowToAskOn(_ reach: Reach, in ctx: ModelContext) -> UUID {
         var row = reach
         if reach.reflection == nil {

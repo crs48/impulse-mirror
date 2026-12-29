@@ -20,7 +20,7 @@ struct ReflectionExits: Equatable {
         case afterClosing
 
         /// Whether a live reach is being asked about. The confirmation counts
-        /// it, and closing arms the cooldown, so that slipping into the app
+        /// it, and leaving it arms the cooldown, so that slipping into the app
         /// moments later reads as this same reach. The other two have no reach
         /// to shield: arming the window for them would swallow a real one.
         var isReach: Bool { self == .opening || self == .noAddress }
