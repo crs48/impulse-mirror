@@ -31,8 +31,8 @@ enum DayPhrase {
         let start = calendar.startOfDay(for: day)
         let sameYear = calendar.component(.year, from: start)
                     == calendar.component(.year, from: calendar.startOfDay(for: now))
-        return sameYear ? start.formatted(.dateTime.month(.wide).day())
-                        : start.formatted(.dateTime.month(.wide).day().year())
+        let style = calendar.dateStyle.month(.wide).day()
+        return start.formatted(sameYear ? style : style.year())
     }
 
     private static func daysBack(_ day: Date, now: Date, calendar: Calendar) -> Int {
@@ -53,10 +53,16 @@ enum DayPhrase {
     /// sentence below it drops the day. Saying "Yesterday." and "…106 times
     /// yesterday" one line apart is the redundancy that killed the first cut.
     static func display(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        "\(title(day, now: now, calendar: calendar))."
+    }
+
+    /// The same name standing alone, without the full stop: "Today" ·
+    /// "Yesterday" · "August 15". What the Overview's stepper shows (0094).
+    static func title(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         switch daysBack(day, now: now, calendar: calendar) {
-        case 0:  return "Today."
-        case 1:  return "Yesterday."
-        default: return "\(dayName(day, now: now, calendar: calendar))."
+        case 0:  return "Today"
+        case 1:  return "Yesterday"
+        default: return dayName(day, now: now, calendar: calendar)
         }
     }
 
@@ -90,9 +96,9 @@ enum DayPhrase {
     /// `name` is what the count comes straight after. When that ends in a number
     /// the two run together, "GTA 6 2 times", so the count is written in words:
     /// "GTA 6 twice" (0094).
-    static func times(_ count: Int, after name: String = "") -> String {
+    static func times(_ count: Int, after name: String = "", calendar: Calendar = .current) -> String {
         if count == 1 { return "once" }
-        guard name.last?.isNumber == true else { return "\(count) times" }
+        guard name.last?.isNumber == true else { return "\(count.formatted(calendar.numberStyle)) times" }
         return count == 2 ? "twice" : "\(inWords.string(for: count) ?? "\(count)") times"
     }
 
@@ -104,6 +110,20 @@ enum DayPhrase {
         return formatter
     }()
 
+    /// "between 9 PM and 12 AM": the three hours from `start`, as a mirror and the
+    /// Overview both say them (0094).
+    static func peakWindow(from start: Int, calendar: Calendar = .current) -> String {
+        "between \(hour(start, calendar: calendar)) and \(hour(start + 3, calendar: calendar))"
+    }
+
+    /// An hour of the day on the reader's own clock: "9 PM", or "21". Read off a
+    /// date with no clock change in it, so 6 AM is not called 7 AM on the one
+    /// morning a year that skipped an hour.
+    static func hour(_ hour: Int, calendar: Calendar = .current) -> String {
+        let date = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour % 24))
+        return (date ?? .distantPast).formatted(calendar.dateStyle.hour())
+    }
+
     /// A tracked app's count in the home's rows. Only today wears the word:
     /// on a past page the day is named directly above the card, and "14 that
     /// day" on every row restates it three times over.
@@ -114,5 +134,19 @@ enum DayPhrase {
 
     static func isToday(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> Bool {
         calendar.isDate(day, inSameDayAs: now)
+    }
+}
+
+extension Calendar {
+    /// A date format that speaks this calendar's own zone and language (0094).
+    /// `.dateTime` reads the device's instead, so a phrase asked about an
+    /// injected calendar could name the day before.
+    var dateStyle: Date.FormatStyle {
+        Date.FormatStyle(locale: locale ?? .autoupdatingCurrent, calendar: self, timeZone: timeZone)
+    }
+
+    /// And a count, grouped the way this calendar's language does it.
+    var numberStyle: IntegerFormatStyle<Int> {
+        .number.locale(locale ?? .autoupdatingCurrent)
     }
 }

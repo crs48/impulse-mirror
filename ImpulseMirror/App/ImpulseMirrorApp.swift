@@ -20,8 +20,22 @@ struct ImpulseMirrorApp: App {
     @State private var onboardingPresenter = OnboardingPresenter.shared
     #endif
     #if DEBUG
-    @State private var debugMirror = false
+    @State private var debugCover: DebugCover?
     @State private var debugDiagnostics = false
+
+    /// The screens a launch argument can open over the root. One cover between
+    /// them, since SwiftUI is unreliable about stacking two on one view.
+    private enum DebugCover: Identifiable {
+        case mirror
+        case overview(OverviewPlace)
+
+        var id: String {
+            switch self {
+            case .mirror: "mirror"
+            case .overview: "overview"
+            }
+        }
+    }
     #endif
     init() {
         // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
@@ -117,7 +131,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewCloseQuestion"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewOverview", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewCloseQuestion"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -137,7 +151,7 @@ struct ImpulseMirrorApp: App {
                                 // `DemoSeed` writes, so the seeded history
                                 // falls inside it.
                                 t.beginObserving(
-                                    at: Calendar.current.date(byAdding: .day, value: -90,
+                                    at: Calendar.current.date(byAdding: .day, value: -DemoSeed.watchedDays,
                                                               to: Date()) ?? Date(),
                                     in: ctx)
                             }
@@ -192,7 +206,41 @@ struct ImpulseMirrorApp: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
-                        debugMirror = true
+                        debugCover = .mirror
+                    }
+                    // 0094 — the Overview, over a seeded history that has the
+                    // awkward cases in it. Companion args pick the scale, how
+                    // many periods back, one app, and the dates of a period of
+                    // one's own, counted in days back from today:
+                    //   -previewOverview -previewOverviewScale month
+                    //   -previewOverviewBack 1 -previewOverviewApp Instagram
+                    //   -previewOverviewFrom 80 -previewOverviewTo 0
+                    if ProcessInfo.processInfo.arguments.contains("-previewOverview") {
+                        let ctx = AppDatabase.shared.context
+                        DemoSeed.seedOverview(ctx)
+                        let args = ProcessInfo.processInfo.arguments
+                        func value(_ name: String) -> String? {
+                            args.firstIndex(of: name)
+                                .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                        }
+                        let apps = OverviewApps(in: ctx)
+                        let app = value("-previewOverviewApp")
+                            .flatMap { name in apps.all.first { $0.displayName == name } }
+                        var place = OverviewPlace(
+                            scale: value("-previewOverviewScale").flatMap(OverviewScale.init(rawValue:)) ?? .week,
+                            filter: OverviewFilter(app?.id))
+                        for _ in 0..<(value("-previewOverviewBack").flatMap(Int.init) ?? 0) {
+                            place.step(-1, earliest: apps.earliest(place.filter), now: .now)
+                        }
+                        func daysAgo(_ name: String) -> Date? {
+                            value(name).flatMap(Int.init)
+                                .flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: .now) }
+                        }
+                        if let from = daysAgo("-previewOverviewFrom") {
+                            place.scale = .custom
+                            place.pick(from: from, to: daysAgo("-previewOverviewTo") ?? .now)
+                        }
+                        debugCover = .overview(place)
                     }
                     // 0051 — open the diagnostics screen headlessly, with a couple
                     // of ledger rows seeded, so its rendering can be validated.
@@ -397,12 +445,17 @@ struct ImpulseMirrorApp: App {
                 // moment the reflection ends.
                 .onChange(of: router.pending) { _, pending in
                     guard let pending, !pending.startsInApp else { return }
-                    debugMirror = false
+                    debugCover = nil
                     debugDiagnostics = false
                 }
-                .fullScreenCover(isPresented: $debugMirror) {
-                    if let t = TargetStore.shared.all().first {
-                        NavigationStack { MirrorView(target: t) }
+                .fullScreenCover(item: $debugCover) { cover in
+                    NavigationStack {
+                        switch cover {
+                        case .mirror:
+                            if let t = TargetStore.shared.all().first { MirrorView(target: t) }
+                        case .overview(let place):
+                            OverviewView(place)
+                        }
                     }
                 }
                 // A sheet rather than a second fullScreenCover, since SwiftUI is

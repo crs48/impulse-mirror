@@ -190,8 +190,14 @@ final class Target {
     func observed(on day: Date, calendar: Calendar = .current) -> Bool {
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return true }
-        return periods.contains { p in
-            p.start < end && (p.end.map { $0 > start } ?? true)
+        return observed(during: DateInterval(start: start, end: end))
+    }
+
+    /// The same overlap for a stretch that is not a day (0094): the Overview's
+    /// bars are also hours and months.
+    func observed(during interval: DateInterval) -> Bool {
+        periods.contains { p in
+            p.start < interval.end && (p.end.map { $0 > interval.start } ?? true)
         }
     }
 
@@ -220,6 +226,14 @@ final class Target {
     func isBeforeTracking(_ day: Date, calendar: Calendar = .current) -> Bool {
         guard let first = firstObserved else { return true }
         return calendar.startOfDay(for: day) < calendar.startOfDay(for: first)
+    }
+
+    /// Was this stretch over before we ever watched? (0094) The day test above
+    /// calls the whole first day observed, which is right for a day's bar and
+    /// wrong for an hour's: a mirror added at noon has not been removed from
+    /// that morning.
+    func isBeforeTracking(_ interval: DateInterval) -> Bool {
+        firstObserved.map { interval.end <= $0 } ?? true
     }
 
     /// The first moment we ever watched this app. Equal to `trackedSince` by

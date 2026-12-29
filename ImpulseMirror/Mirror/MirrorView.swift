@@ -32,6 +32,9 @@ struct MirrorView: View {
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
+    /// The push into the Overview, on this app alone (0094). State for the same
+    /// reason the journal's is.
+    @State private var showingOverview = false
     /// The reconnect banner's push into the connect guide (0087 review).
     @State private var showingSetupGuide = false
     /// 0094 — the walk that connects a mirror of the person's own to an app.
@@ -146,22 +149,29 @@ struct MirrorView: View {
         // without one, because a young history produces the same shape.
         let (now, before, hasFullPriorWeek) =
             MirrorStats.weekOverWeek(reaches, observed: target.fullyObserved)
-        // You do not open a book, or the TV (0094).
-        let app = target.displayName
-        let act = (target.isCustom ? "You reached for \(app) " : "You tried to open \(app) ")
-            + DayPhrase.times(now, after: app)
-        guard hasFullPriorWeek, before > 0 else {
-            // Too little history to compare: the count stands alone, no
-            // apology about what the app can't say yet.
-            return "\(act) this week."
-        }
+        return Self.trendNote(app: target.displayName, isCustom: target.isCustom,
+                              now: now, before: hasFullPriorWeek ? before : 0)
+    }
+
+    /// "The last 7 days" and never "this week" (0094). These are the seven days
+    /// ending today, and the row under this caption opens the Overview, whose
+    /// "This week" starts where the calendar's does. The two are the same days
+    /// only on the last day of a week, and saying "this week" for both put two
+    /// numbers on one phrase, a tap apart.
+    ///
+    /// - Parameter isCustom: a mirror somebody named themself. You do not open a
+    ///   book, or the TV.
+    /// - Parameter before: the seven days before those, or 0 when there is too
+    ///   little history to compare: then the count stands alone, with no apology
+    ///   about what the app can't say yet.
+    static func trendNote(app: String, isCustom: Bool = false, now: Int, before: Int) -> String {
+        let act = isCustom ? "You reached for" : "You tried to open"
+        let count = "\(act) \(app) \(DayPhrase.times(now, after: app)) in the last 7 days"
+        guard before > 0 else { return "\(count)." }
         let delta = now - before
-        guard delta != 0 else {
-            return "\(act) this week, the same as the week before."
-        }
+        guard delta != 0 else { return "\(count), the same as in the 7 days before." }
         let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
-        let direction = delta < 0 ? "down" : "up"
-        return "\(act) this week, \(direction) \(pct)% from \(before) the week before."
+        return "\(count), \(delta < 0 ? "down" : "up") \(pct)% from \(before) in the 7 days before."
     }
 
     /// The one thing the style row cannot say for itself (0090): a mirror set
@@ -196,8 +206,7 @@ struct MirrorView: View {
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
         guard let start = MirrorStats.peakWindowStart(byHour.map(\.count)) else { return nil }
-        return "You reach for \(target.displayName) most often between \(hourLabel(start)) "
-             + "and \(hourLabel((start + 3) % 24))."
+        return "You reach for \(target.displayName) most often \(DayPhrase.peakWindow(from: start))."
     }
 
     // MARK: your words
@@ -225,38 +234,16 @@ struct MirrorView: View {
             .prefix(3))
     }
 
-    /// One quote row, shared by the reach-words and close-words cards (0087
-    /// review): two hand-copied row bodies had already shipped, and a styling
-    /// change landing in one would put two different quote treatments on the
-    /// same screen.
-    @ViewBuilder
+    /// One quote, shared by the reach-words and close-words cards.
     private func quoteRow(_ reach: Reach) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
-                .lineLimit(3)
-            Text(reach.at.formatted(.relative(presentation: .named)))
-                .font(.amCaption)
-                .foregroundStyle(Tokens.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Tokens.Space.m)
-        .padding(.vertical, 12)
+        QuoteRow(words: reach.reflection ?? "",
+                 caption: reach.at.formatted(.relative(presentation: .named)))
     }
 
     /// The one way into the journal (0066). Rendered in the reach-words card
     /// when it exists, else in the close-words card.
     private var journalDoor: some View {
-        Button { showingJournal = true } label: {
-            Text("See all entries for \(target.displayName)")
-                .font(.amBody)
-                .foregroundStyle(Color.accentColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Tokens.Space.m)
-                .padding(.vertical, 12)
-        }
-        .buttonStyle(.plain)
+        CardDoor("See all entries for \(target.displayName)") { showingJournal = true }
     }
 
     // MARK: removal (0076)
@@ -331,14 +318,6 @@ struct MirrorView: View {
             }
             .buttonStyle(.pressable)
         }
-    }
-
-    /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
-    private func hourLabel(_ hour: Int) -> String {
-        let cal = Calendar.current
-        let base = cal.startOfDay(for: Date())
-        let date = cal.date(byAdding: .hour, value: hour, to: base) ?? base
-        return date.formatted(.dateTime.hour())
     }
 
     // MARK: body
@@ -521,7 +500,7 @@ struct MirrorView: View {
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
                             // The two compared weeks are shaded differently, so the
-                            // caption's claim ("this week vs the week before") is
+                            // caption's claim ("the last 7 days vs the 7 before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
                             Chart(dailyReaches(lastDays: 14).filter(\.observed)) { point in
@@ -556,6 +535,11 @@ struct MirrorView: View {
                             }
                         }
                         .padding(Tokens.Space.m)
+
+                        // 0094 — these bars are the last fortnight and this
+                        // screen cannot go back; the Overview can.
+                        CardDivider()
+                        CardDoor("See earlier weeks and months") { showingOverview = true }
                     }
                     .padding(.top, 12)
 
@@ -577,7 +561,7 @@ struct MirrorView: View {
                                 AxisMarks(values: [0, 6, 12, 18]) { value in
                                     AxisGridLine()
                                     AxisValueLabel {
-                                        if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
+                                        if let hour = value.as(Int.self) { Text(DayPhrase.hour(hour)) }
                                     }
                                 }
                             }
@@ -720,6 +704,9 @@ struct MirrorView: View {
         // entries, not every app's; the mirror is the only door to the journal.
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
+        }
+        .navigationDestination(isPresented: $showingOverview) {
+            OverviewView(OverviewPlace(filter: OverviewFilter(target.id)))
         }
         .navigationDestination(isPresented: $showingSetupGuide) {
             ShortcutSetupGuide(target: target,

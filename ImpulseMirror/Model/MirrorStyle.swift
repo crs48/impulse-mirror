@@ -72,7 +72,7 @@ enum MirrorStyle: String, CaseIterable {
             // Without this line, the six-step setup walk immediately after
             // picking Silent reads as a mistake.
             return "No reflections. The shortcut still runs, so your mirror keeps "
-                 + "counting every time you open \(app)."
+                 + MirrorName.withFullStop("counting every time you open \(app)")
         }
     }
 

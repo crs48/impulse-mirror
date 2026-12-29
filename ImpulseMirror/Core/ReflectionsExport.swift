@@ -31,7 +31,7 @@ import SwiftData
 /// about five times as long. Most of that is SwiftData handing over the rows, so
 /// a faster writer would not cure it: a background `ModelActor` would, fetching
 /// in pages and writing line by line. Until a multi-year store is worth that,
-/// `ExportReflectionsRow` latches.
+/// `ExportDoor` latches.
 enum ReflectionsExport {
     /// One line per format. 9 (0094): notes and sums first, plain words, and
     /// `otherNotes` apart from the reaches. 8 (0093): `apps` and `days` joined.

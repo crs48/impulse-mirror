@@ -17,6 +17,21 @@ extension View {
         #endif
     }
 
+    /// Keeps the top bar in the look of its page. iOS 26 gives it the look of what
+    /// scrolls behind it, and the black bars of a chart turned it dark for a second,
+    /// with the title and the clock (0094). Behind a hard edge they no longer do.
+    @ViewBuilder func steadyTopBar() -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+
     /// `fullScreenCover` — macOS has no full-screen covers; a sheet is the
     /// closest shared-view equivalent. The macOS *reflection* never comes
     /// through here — it presents in `ReflectionPanel` (0034) — this shim only

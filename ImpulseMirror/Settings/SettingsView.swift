@@ -106,7 +106,7 @@ struct SettingsView: View {
                         })) {
                         // Says what it locks (Ananta, 2026-08-07): the lock
                         // covers the surfaces that SHOW your words and patterns
-                        // (mirrors, journal, weekly review), never the app or
+                        // (mirrors, overview, journal, weekly review), never the app or
                         // the reflection prompt itself. "Lock with Face ID"
                         // read as locking everything.
                         Label("Require \(BiometricLock.uiName) to view your reflections", systemImage: "faceid")

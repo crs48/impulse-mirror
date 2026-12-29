@@ -19,11 +19,15 @@ import SwiftUI
 struct Chip: View {
     let label: String
     var isSelected = false
+    /// The space on either side of the label. Less of it where a whole set has to
+    /// stand on one line (0094, the Overview's five scales).
+    var inset: CGFloat = 20
     let action: () -> Void
 
-    init(_ label: String, isSelected: Bool = false, action: @escaping () -> Void) {
+    init(_ label: String, isSelected: Bool = false, inset: CGFloat = 20, action: @escaping () -> Void) {
         self.label = label
         self.isSelected = isSelected
+        self.inset = inset
         self.action = action
     }
 
@@ -34,7 +38,7 @@ struct Chip: View {
                 .foregroundStyle(isSelected ? Tokens.onChip : Tokens.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, inset)
                 .frame(minHeight: Tokens.secondaryHeight)
                 .background(
                     Capsule().fill(isSelected ? Tokens.chip : Color.clear)
@@ -59,5 +63,62 @@ struct Chip: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Left-aligned wrapping flow. The chips are sized to their labels, so a
+/// five-option question becomes a shape you scan rather than a list you read;
+/// an `HStack` would clip and a `VStack` would turn every question into a
+/// menu. The setup guide's drawings wrap Shortcuts' sentences with it too, and
+/// the Overview its scales (0094).
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        let rows = rows(subviews, maxWidth: maxWidth)
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
+        let width = proposal.width ?? rows.map(\.width).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize,
+                       subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, maxWidth: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y),
+                                      anchor: .topLeading,
+                                      proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(_ subviews: Subviews, maxWidth: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            if !current.indices.isEmpty && needed > maxWidth {
+                rows.append(current)
+                current = Row()
+            }
+            current.width = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty { rows.append(current) }
+        return rows
     }
 }

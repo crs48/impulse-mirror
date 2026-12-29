@@ -205,6 +205,7 @@ struct TargetsListView: View {
                 }
             }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
+            .navigationDestination(for: OverviewPlace.self) { OverviewView($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
                 NavigationStack {
@@ -369,6 +370,7 @@ struct TargetsListView: View {
         let counted = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
         let tracked = Set(targets.map(\.id))
         let mine = counted.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+        let removed = counted.filter { r in r.target.map { !tracked.contains($0.id) } ?? false }
 
         // Sliced by the same tested function the day axis is specified in
         // (`MirrorStats.onDay`), rather than a second grouping written inline
@@ -377,7 +379,8 @@ struct TargetsListView: View {
             let reaches = MirrorStats.onDay(mine, day, calendar: cal)
             out[day] = DaySnapshot(day: day,
                                    hourly: MirrorStats.byHour(reaches),
-                                   countsByTarget: MirrorStats.countByTarget(reaches))
+                                   countsByTarget: MirrorStats.countByTarget(reaches),
+                                   omitsRemovedApps: !MirrorStats.onDay(removed, day, calendar: cal).isEmpty)
         }
 
         // Seeding, and the midnight rollover, in one tested rule (`DayWindow.
@@ -451,7 +454,10 @@ struct TargetsListView: View {
             onResumeApp: { pause.resume(app: $0) },
             onReachByHand: { ByHandReach.begin(targetId: $0) },
             onAdd: { showingAdd = true },
+            onOverview: { path.append(OverviewPlace()) },
+            onOpenDay: { path.append(OverviewPlace(opening: snapshot(for: $0), mirrors: targets.map(\.id))) },
             rollsCounts: countsAreLive,
+            onlyApps: onlyApps,
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
@@ -508,6 +514,11 @@ struct TargetsListView: View {
             // and the section above this card is called "Your mirrors".
             Button("Add a mirror") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
+            // 0094 — a removed mirror keeps its history, and the Overview is the
+            // one page left that shows it.
+            if earliestReach != nil {
+                Button("See your overview") { path.append(OverviewPlace()) }
+            }
         }
     }
 
@@ -564,11 +575,17 @@ struct HomeScroll: View {
     /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
     /// snapshot goldens construct `HomeScroll` unchanged.
     var onAdd: () -> Void = {}
+    /// 0094 — the Overview, from its own card and from a day's plot.
+    var onOverview: () -> Void = {}
+    var onOpenDay: ((Date) -> Void)?
     /// Do the row counts roll as they change? False through the launch, until
     /// the owner has real numbers on screen — see `TargetsListView
     /// .countsAreLive`. Defaulted off so the goldens, which render one fixed
     /// day, construct this unchanged.
     var rollsCounts = false
+    /// 0094 — false with a mirror among them that the person named themself,
+    /// which may be a book: then these are mirrors, not apps.
+    var onlyApps = true
     let rows: [Row]
 
     var body: some View {
@@ -594,7 +611,8 @@ struct HomeScroll: View {
                          now: date,
                          greeting: greeting,
                          page: page,
-                         scrolls: pagesDays)
+                         scrolls: pagesDays,
+                         onOpenDay: onOpenDay)
 
                 // 0067 — the global pause moved off this header and into the
                 // toolbar (Ananta). It is a rare, screen-wide action, and a
@@ -653,6 +671,17 @@ struct HomeScroll: View {
                 // subtree here was the whole card. One `.animation` on the
                 // one text that is meant to move does the same job and can
                 // reach nothing else.
+
+                // 0094 — every mirror at once, over any stretch of time. Its own
+                // card rather than a row above: those are apps, and this is not.
+                Card {
+                    Button(action: onOverview) {
+                        DoorRow(symbol: "chart.bar", title: "Overview",
+                                caption: "All your \(onlyApps ? "apps" : "mirrors"), by day, week, month or year")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, Tokens.Space.xl)
 
                 // 0045 — the latest wrapped review, when one exists. It sits
                 // below the mirrors (2026-08-04): the week is a thing to go
@@ -732,24 +761,46 @@ private struct WeeklyReviewRow: View {
     let review: StoredReview
 
     var body: some View {
+        // The label, not the key: under a cadence that closes more than once a
+        // day the identity carries an hour, and "2026-08-01-08" is a file name,
+        // not a sentence.
+        DoorRow(symbol: "sparkles.rectangle.stack", title: "Your week, mirrored",
+                caption: "Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))",
+                isNew: review.viewedAt == nil)
+    }
+}
+
+/// A home row that opens a screen which is not one app's mirror: a glyph, a
+/// name, and a line about what is behind it.
+private struct DoorRow: View {
+    let symbol: String
+    let title: String
+    let caption: String
+    /// The unviewed dot.
+    var isNew = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
         HStack(spacing: Tokens.Space.m) {
-            Image(systemName: "sparkles.rectangle.stack")
-                .font(.title3)
-                .frame(width: 30)
-                .foregroundStyle(Tokens.textPrimary)
+            // At the accessibility sizes the words need its room as well: beside
+            // it, "Overview" was broken into three lines.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    // At least, not exactly: the glyph grows with the text.
+                    .frame(minWidth: 30)
+                    .foregroundStyle(Tokens.textPrimary)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Your week, mirrored")
+                Text(title)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textPrimary)
-                // The label, not the key: under a cadence that closes more than
-                // once a day the identity carries an hour, and "2026-08-01-08"
-                // is a file name, not a sentence.
-                Text("Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))")
+                Text(caption)
                     .font(.amCaption)
                     .foregroundStyle(Tokens.textSecondary)
             }
             Spacer()
-            if review.viewedAt == nil {
+            if isNew {
                 Circle().fill(.tint).frame(width: 9, height: 9)
                     .accessibilityLabel("New")
             }
@@ -758,6 +809,9 @@ private struct WeeklyReviewRow: View {
                 .foregroundStyle(Tokens.textTertiary)
         }
         .padding(.horizontal, Tokens.Space.m)
+        // Inside the minimum height until the text outgrows it, and then the
+        // words still stop short of the card's edge.
+        .padding(.vertical, Tokens.Space.s)
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
     }

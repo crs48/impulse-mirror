@@ -4,9 +4,9 @@ import SwiftUI
 
 /// The flat privacy model (0054, superseding 0002's per-target `isSensitive`
 /// flag): one switch. Everything is already on-device; when this is on, the
-/// surfaces that show reflections — the mirror, the journal, and the weekly
-/// review — sit behind one `BiometricLock` check. (The export is gated too, but
-/// it lives in the Developer section and does not ship: 0066.)
+/// surfaces that show reflections — the mirror, the Overview (0094), the
+/// journal, and the weekly review — sit behind one `BiometricLock` check, and so
+/// does the export wherever it is offered (`ExportDoor`).
 /// Each gated screen holds its own unlock state and resets it when the app
 /// backgrounds (scenePhase), so a pocketed phone comes back locked. Turning
 /// the lock OFF is itself authenticated (see `SettingsView`) — otherwise

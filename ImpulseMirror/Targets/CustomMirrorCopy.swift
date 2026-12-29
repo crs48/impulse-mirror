@@ -50,7 +50,7 @@ enum CustomMirrorCopy {
     static func hint(for clash: MirrorName.Clash) -> String {
         switch clash {
         case .mirror(let name):
-            return "You already have a mirror called \(name)."
+            return MirrorName.withFullStop("You already have a mirror called \(name)")
         case .app(let name):
             return "We know \(name). Add it from the list instead, and we can open it for you."
         }
@@ -118,7 +118,7 @@ enum CustomMirrorCopy {
     /// The same act from the home, where the row has to say which one.
     static func reachMenuItem(_ name: String) -> String { "I'm reaching for \(name)" }
     static func connectRowNote(_ name: String, style: MirrorStyle) -> String {
-        "So it \(style == .count ? "counts" : "asks") by itself when you open \(name)."
+        MirrorName.withFullStop("So it \(style == .count ? "counts" : "asks") by itself when you open \(name)")
     }
     static let nameRow = "Name"
     static func removeHint(_ name: String) -> String { "Takes \(name) off your list" }

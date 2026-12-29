@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import SwiftData
 @testable import ImpulseMirror
 
 #if canImport(UIKit)
@@ -91,6 +92,90 @@ final class ComponentSnapshotTests: XCTestCase {
                 AppRow(name: "Instagram", detail: "4 today")
                 CardDivider(inset: Tokens.rowDividerInset)
                 AppRow(name: "Slack", detail: "5 today")
+            }
+            .padding(Tokens.gutter)
+        }
+    }
+
+    /// The rows of the Overview and of the home at the largest size (0094). The
+    /// name took the whole width, and 96 reaches were drawn as "9"; and beside the
+    /// mark for a mirror that needs setting up, "YouTube" was broken into four.
+    func testACountIsNeverCut() throws {
+        try snapshot("card-app-rows-counts-a11y", width: 375, type: .accessibility5) {
+            Card {
+                AppRow(name: "YouTube", detail: "96", accessory: .none)
+                CardDivider(inset: Tokens.rowDividerInset)
+                AppRow(name: "Instagram", detail: "208 today")
+                CardDivider(inset: Tokens.rowDividerInset)
+                AppRow(name: "YouTube", detailSymbol: "exclamationmark.circle")
+            }
+            .padding(Tokens.gutter)
+        }
+    }
+
+    /// The Overview's week (0094), as usual and where it has the least room: the
+    /// narrowest phone, inside its card, with large text. The days go by name in
+    /// the first and by initial in the second, where the names ran into each
+    /// other. And of three days that tie for the busiest, the latest wears the
+    /// number.
+    func testOverviewChart() throws {
+        let schema = Schema(versionedSchema: SchemaV6.self)
+        let ctx = ModelContext(try ModelContainer(for: schema, configurations: [
+            ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]))
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        let monday = cal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
+        let reddit = Target(displayName: "Reddit", urlScheme: "reddit")
+        ctx.insert(reddit)
+        reddit.beginObserving(at: monday.addingTimeInterval(-90 * 86_400), in: ctx)
+        /// As many reaches as the numbers say, one step apart from `start`.
+        func page(_ period: OverviewPeriod, _ counts: [Int], from start: Date, every days: Int) -> OverviewPage {
+            let reaches = counts.enumerated().flatMap { step, count in
+                (0..<count).map { _ in
+                    Reach(target: reddit, at: start.addingTimeInterval(Double(step * days) * 86_400),
+                          surface: Surface.appIntent.rawValue, intercepted: true)
+                }
+            }
+            for reach in reaches { ctx.insert(reach) }
+            return OverviewPage(period: period, apps: [reddit], reaches: [reddit.id: reaches],
+                                now: monday.addingTimeInterval(20 * 86_400))
+        }
+        func card(_ page: OverviewPage) -> some View {
+            Card { OverviewChart(bars: page.bars, axis: page.period).padding(Tokens.Space.m) }
+                .padding(Tokens.gutter)
+        }
+
+        let week = card(page(OverviewPeriod(.week, containing: monday, calendar: cal), [1, 3, 2, 3, 3, 0],
+                             from: monday, every: 1))
+        try snapshot("overview-chart", width: 390) { week }
+        try snapshot("overview-chart-small-phone", width: 320, type: .xxxLarge) { week }
+
+        // Chosen dates, from one Wednesday to another. A bar is a week, and the
+        // first and the last are faint because the dates cut them short.
+        let october = cal.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 9))!
+        let weeks = OverviewPeriod(october...monday.addingTimeInterval(2 * 86_400), calendar: cal)
+        let chosen = card(page(weeks, [5, 9, 12, 7, 0, 14, 10, 11, 4], from: october, every: 7))
+        try snapshot("overview-chart-weeks", width: 390) { chosen }
+    }
+
+    /// The number stays inside the chart over the first bar and over the last,
+    /// again where there is the least room. It ran into the counts beside the
+    /// one, and the other pushed it off the card.
+    func testTheNumberStaysInsideTheChart() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        let day = OverviewPeriod(.day, containing: cal.date(from: DateComponents(year: 2026, month: 12, day: 9))!,
+                                 calendar: cal)
+        func chart(busiest: Int) -> some View {
+            let bars = (0..<24).map { hour in
+                OverviewPage.Bar(slot: hour, count: hour == busiest ? 1_450 : 300 + 20 * hour, name: "")
+            }
+            return Card { OverviewChart(bars: bars, axis: day, height: 120).padding(Tokens.Space.m) }
+        }
+        try snapshot("overview-chart-edges", width: 320, type: .xxxLarge) {
+            VStack(spacing: Tokens.Space.m) {
+                chart(busiest: 0)
+                chart(busiest: 23)
             }
             .padding(Tokens.gutter)
         }
@@ -252,16 +337,26 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     func testHomeNormal() throws {
-        try snapshot("home-normal", width: 390, height: 700) {
+        try snapshot("home-normal", width: 390, height: 730) {
             Self.home(headline: "You reached for your apps 23 times today").content
         }
+    }
+
+    /// 0094 — with a mirror the person named themself, which may be a book, the
+    /// home speaks of mirrors and of "something" instead of apps.
+    func testHomeWithAMirrorOfOnesOwn() throws {
+        var home = Self.home(headline: "You reached for something 23 times today",
+                             rows: [.init(id: Self.homeRows[0].id, name: "The Hobbit", count: "14 today")]
+                                 + Self.homeRows.dropFirst())
+        home.onlyApps = false
+        try snapshot("home-own-mirror", width: 390, height: 730) { home.content }
     }
 
     /// 0073 — the plot renders on a day with nothing in it rather than
     /// vanishing. Every page has to be the same height, and an empty field is
     /// the honest way to say the day was quiet.
     func testHomeQuietDay() throws {
-        try snapshot("home-quiet", width: 390, height: 700) {
+        try snapshot("home-quiet", width: 390, height: 730) {
             Self.home(greeting: "Good morning.",
                       headline: "You haven't reached for your apps today",
                       hourly: Array(repeating: 0, count: 24)).content
@@ -271,7 +366,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// 0073 — a past day: the date line goes, the display line names the day
     /// where the greeting stands on today, and the rows lose the word "today".
     func testHomeYesterday() throws {
-        try snapshot("home-yesterday", width: 390, height: 700) {
+        try snapshot("home-yesterday", width: 390, height: 730) {
             // No day in the sentence: "Yesterday." above it already said which.
             Self.home(day: Self.homeDays[Self.homeDays.count - 2],
                       headline: "You reached for your apps 106 times",
@@ -283,7 +378,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// 0073 — the emptiest page there is: a past day with nothing on it, which
     /// must still be exactly as tall as a busy one.
     func testHomePastEmptyDay() throws {
-        try snapshot("home-past-empty", width: 390, height: 700) {
+        try snapshot("home-past-empty", width: 390, height: 730) {
             Self.home(day: Self.homeDays[Self.homeDays.count - 6],
                       headline: "You didn't reach for your apps",
                       hourly: Array(repeating: 0, count: 24),
@@ -301,7 +396,7 @@ final class ComponentSnapshotTests: XCTestCase {
                                   digest: digest,
                                   review: .empty,
                                   viewedAt: nil)
-        return try snapshot("home-review", width: 390, height: 700) {
+        return try snapshot("home-review", width: 390, height: 820) {
             Self.home(headline: "You reached for your apps 23 times today",
                       review: stored).content
         }
@@ -320,7 +415,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// count for the single word "Paused" (0067); the still-counting promise
     /// moved to the pause sheet and the banner.
     func testHomeWithOneAppPaused() throws {
-        try snapshot("home-app-paused", width: 390, height: 700) {
+        try snapshot("home-app-paused", width: 390, height: 730) {
             Self.home(headline: "You reached for your apps 23 times today",
                       rows: Self.pausedAppRows).content
         }
@@ -332,7 +427,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// day's number for that app is unreachable from the home. The golden is
     /// the record of that call, which was a judgment rather than a fix.
     func testHomePastDayWithAnAppPaused() throws {
-        try snapshot("home-past-app-paused", width: 390, height: 700) {
+        try snapshot("home-past-app-paused", width: 390, height: 730) {
             Self.home(day: Self.homeDays[Self.homeDays.count - 2],
                       headline: "You reached for your apps 106 times",
                       hourly: Self.busyHistogram,
