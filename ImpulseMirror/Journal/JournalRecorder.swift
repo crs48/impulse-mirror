@@ -279,7 +279,7 @@ final class JournalRecorder {
         startedAt = nil
         isRecording = false
         #if os(iOS)
-        UIApplication.shared.isIdleTimerDisabled = false
+        UIApplication.shared.isIdleTimerDisabled = StayLit.isOn
         #endif
         return duration
     }

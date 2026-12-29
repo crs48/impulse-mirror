@@ -268,6 +268,7 @@ struct ShortcutSetupGuide: View {
         // row does (0094).
         .onChange(of: testResult) { _, verdict in
             guard verdict != nil else { return }
+            if verdict != .working { ScreenCooldown.testCameToNothing(target.id) }
             withAnimation(reduceMotion ? nil : Motion.content) {
                 proxy.scrollTo(Self.verdictId, anchor: .top)
             }

@@ -197,7 +197,12 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // whether foregrounding succeeds, so verification must not hinge on it
             // (else the troubleshooter reports "never fired" after a declined prompt).
             AutomationVerification.recordFired(targetId: targetId)
+            let decided = Date()
             try await Self.comeForward(self)
+            // On iOS 17 to 25 each of two automations for one app waits for its
+            // own yes, and the second may get it when they have answered the
+            // first. Armed since we decided: this open has been asked about.
+            if let armed = RetriggerGuard.lastStamp(targetId), armed >= decided { return .result() }
             // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
             // continue-confirmation on iOS 17–25), arming the guard here would
             // silently swallow opens for the window with no reflection ever shown.

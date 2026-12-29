@@ -132,6 +132,9 @@ enum ScreenCooldown {
         tests.stamp(id, at: now)
     }
 
+    /// It raised none, so the next screen is a real one and has to count as one.
+    static func testCameToNothing(_ id: UUID) { tests.forget(id) }
+
     // MARK: Saying so, once
 
     static let quietAppKey = "screenCooldown.quietApp"

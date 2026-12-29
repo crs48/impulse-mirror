@@ -53,12 +53,13 @@ final class ReflectionPanel: NSPanel {
         orderOut(nil)
     }
 
-    /// The user closed the panel with its ✕ — treat it like the reflection's own
-    /// close: clear the router (which round-trips back into dismissReflection()).
+    /// The user closed the panel with its ✕, the only close button a reflection
+    /// has since 0094. Clearing the router round-trips back into
+    /// dismissReflection().
     override func close() {
         presentedId = nil
         contentView = nil
-        ReflectionRouter.shared.clear()
+        ReflectionRouter.shared.closeFromPanel()
         super.close()
     }
 }

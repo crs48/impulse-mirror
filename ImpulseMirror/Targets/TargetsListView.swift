@@ -232,9 +232,6 @@ struct TargetsListView: View {
                 #else
                 if phase == .background { leftTheApp = true }
                 #endif
-                // 0094 — on `.inactive` too: from the app switcher the next app
-                // is open before this one is told it went to the background.
-                if phase != .active { ByHandReach.leftTheApp() }
                 if phase == .active {
                     pause.refresh(appIds: targets.map(\.id))
                     // 0073 — coming back from outside the app lands on today.
@@ -285,10 +282,13 @@ struct TargetsListView: View {
             // A genuine presentation warms the type on its own regardless, so
             // skipping here costs nothing. Same reasoning covers
             // `shouldWarmKeyboard`: a search field genuinely in use should
-            // not have its focus contested by a hidden one warming up.
+            // not have its focus contested by a hidden one warming up. Nor
+            // should the question's, which is up within that second when an
+            // automation launched the app, and which any tap now types in (0094).
             .task {
                 try? await Task.sleep(for: .seconds(1))
-                guard !showingAdd, !showingSettings else { return }
+                guard !showingAdd, !showingSettings,
+                      ReflectionRouter.shared.pending == nil else { return }
                 CatalogPrewarm.run()
                 #if canImport(UIKit)
                 shouldWarmKeyboard = true
@@ -314,7 +314,7 @@ struct TargetsListView: View {
         .onChange(of: path.count) { _, _ in refreshDays() }
         // A dismissed reflection leaves a reach behind it. Foregrounding can
         // run before the intercept logs (the cover's .task fires after this
-        // view's scenePhase handler), and closing with ✕ moves neither the
+        // view's scenePhase handler), and Skip or Done moves neither the
         // stack nor the scene phase — so without this the headline and the row
         // counts sit one reach short until something else happens to refresh.
         // A reflection means they just reached for something, which is a fact

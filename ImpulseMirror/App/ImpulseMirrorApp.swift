@@ -204,6 +204,43 @@ struct ImpulseMirrorApp: App {
                             ReflectionRouter.shared.begin(targetId: all[1].id, surface: Surface.preview.rawValue)
                         }
                     }
+                    // 0094 — the faces of the question that a launch cannot
+                    // otherwise reach:
+                    //   -previewOccasion noAddress | journal | afterClosing
+                    // `-previewStep` then takes the first tap on any of them,
+                    // and on the two reflections above.
+                    if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-previewOccasion") {
+                        let ctx = AppDatabase.shared.context
+                        // Found, or made. A name the catalog does not know has
+                        // no address.
+                        let mirror = { (name: String) -> UUID in
+                            let all = (try? ctx.fetch(FetchDescriptor<Target>())) ?? []
+                            if let kept = all.first(where: { $0.displayName == name }) { return kept.id }
+                            let e = SchemeRegistry.known.first { $0.name == name }
+                            let made = Target(displayName: name, urlScheme: e?.scheme ?? "",
+                                              catalogKey: e?.key, sortOrder: 9)
+                            ctx.insert(made)
+                            made.beginObserving(in: ctx)
+                            try? ctx.save()
+                            return made.id
+                        }
+                        switch ProcessInfo.processInfo.arguments.dropFirst(i + 1).first {
+                        case "noAddress":
+                            ReflectionRouter.shared.begin(targetId: mirror("Snacks"),
+                                                          surface: Surface.preview.rawValue)
+                        case "journal":
+                            // Over the mirror, where the real one starts.
+                            let id = mirror("Instagram")
+                            MirrorRouter.shared.show(id)
+                            try? await Task.sleep(for: .seconds(1))
+                            ReflectionRouter.shared.begin(targetId: id,
+                                                          surface: Surface.manual.rawValue)
+                        case "afterClosing":
+                            ReflectionRouter.shared.begin(targetId: mirror("Instagram"),
+                                                          surface: Surface.closeIntent.rawValue)
+                        default: break
+                        }
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
                         debugCover = .mirror
@@ -379,6 +416,9 @@ struct ImpulseMirrorApp: App {
                         mode: pending.mode,
                         adoptedReachId: pending.reachId
                     )
+                }
+                .task(id: router.pending?.id) {
+                    await StayLit.whileNew { router.pending != nil }
                 }
                 // Completion by deed, mid-session (Ananta, 2026-08-24): the
                 // reflection that just ran IS the setup succeeding, and

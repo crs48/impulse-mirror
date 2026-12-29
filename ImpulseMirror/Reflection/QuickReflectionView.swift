@@ -13,19 +13,37 @@ struct QuickReflectionView: View {
     let target: Target
     let startedAt: Date
     var surface: String = "appIntent"
-    /// Which face this screen wears (0087). `.afterClosing` branches these
-    /// members and no others (grep `reflectionMode` before trusting this
-    /// list): the prompt, the guided script, the confirmation headline and
-    /// primary, the action slot's skip suppression (both idle and recording
-    /// branches), and `closeToMirror`'s open-side cooldown stamp, which is
-    /// suppressed because there is no live reach to shield after a close.
-    /// The mic, keyboard, drawer, and save/commit machinery are mode-blind.
+    /// Which face this screen wears (0087). `.afterClosing` branches the
+    /// prompt, the guided script, and `occasion`, which decides the rest: the
+    /// buttons, the confirmation, and whether closing arms the cooldown
+    /// (0094). The mic, keyboard, drawer, and save/commit machinery are
+    /// mode-blind.
     var reflectionMode: ReflectionMode = .beforeOpening
     /// An existing `Reach` to write onto (0090), rather than one to mint.
     /// Set on a notification's tap-through: that open's row was written
     /// when the notification was posted, and a second row here would count
     /// the same open twice.
     var adoptedReachId: UUID? = nil
+    /// Asks the system to open the app. `TargetLauncher` owns the
+    /// two-kinds-of-claim story (custom scheme vs universal link), and the
+    /// connect guide's test goes through it too (0087). A property so that a
+    /// test can give the answer: a simulator has none of these apps (0094).
+    var launch: @MainActor (URL, @escaping (Bool) -> Void) -> Void = TargetLauncher.open
+    /// The microphone, and the words that come out of a recording. Properties
+    /// for the same reason: a simulator asks permission for the one and has no
+    /// speech model for the other (0094).
+    var startRecording: @MainActor () async -> String? = { await JournalRecorder.shared.start() }
+    var transcribe: @MainActor (URL) async -> String? = { await Transcriber.transcribe($0) }
+    /// Asks iOS not to stop the app before those words are on the reach. What
+    /// comes back says that they are.
+    var holdOpen: @MainActor () -> @MainActor () -> Void = { ExtraTime.ask(for: "Spoken words") }
+    /// What time it is. A test comes back hours later (0094).
+    var clock: () -> Date = Date.init
+    #if DEBUG
+    /// The first thing a finger would do, taken on arrival (0094). A test
+    /// changes it to have the next thing done.
+    var previewStep: PreviewStep? = .launchArgument
+    #endif
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var ctx
@@ -36,6 +54,9 @@ struct QuickReflectionView: View {
 
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
+    /// The least the field shrinks to: one line, or they could not see what
+    /// they type.
+    @ScaledMetric(relativeTo: .body) private var answerLine: CGFloat = 22
 
     // Audio: record, then transcribe into the field. Once transcribed, the
     // audio file is thrown away — only the text is kept (0045). There is no
@@ -44,6 +65,7 @@ struct QuickReflectionView: View {
     @State private var recorder = JournalRecorder.shared
     @State private var recordingRel: String?
     @State private var transcribing = false
+    @State private var isSlow = false     // transcribing for long enough to offer a way on (0094)
     /// Whether a recording session is open, as the *screen* understands it.
     /// `recorder.isRecording` cannot carry this: opening the microphone takes
     /// about a second, and this is true through that whole warm-up while the
@@ -64,9 +86,22 @@ struct QuickReflectionView: View {
     @State private var loggedReach: Reach?
     @State private var started = false
     @State private var dismissed = false
+    /// Another question has taken the screen (0094). What this one still had
+    /// under way must end quietly: the router and the microphone are shared,
+    /// and by now they belong to the other.
+    @State private var isReplaced = false
     @State private var typing = false     // keyboard raised via the toggle / tap (vs. the audio-first main)
     @State private var saved = false      // words saved → the "reached N times / open" confirmation
     @State private var openFailed = false // the scheme opened nothing; say so rather than vanish
+    // Leaving the app closes an untouched question (0094), so the screen has
+    // to know when it has been seen, when it is away, and when it is away only
+    // because it is opening the app.
+    @State private var seenAt: Date?     // when they came to it, or came back to it
+    @State private var leftAt: Date?     // and when they left it again
+    @State private var isOld = false     // found again long after the reach
+    @State private var isAway = false
+    @State private var isOpeningApp = false
+    @State private var hasOpenedApp = false
     @State private var reachCountToday = 0
 
     // Provenance of the words, for later analysis (typed vs spoken vs buttons vs mixed).
@@ -103,9 +138,11 @@ struct QuickReflectionView: View {
     /// slow enough to see, so the screen says so rather than implying it is
     /// already listening.
     private var micWarming: Bool { isRecording && recordingRel == nil }
-    /// The whole "the screen is busy capturing words" condition, named once so
-    /// the header and the footer cannot drift apart.
+    /// The whole "the screen is busy capturing words" condition: a recording,
+    /// or the transcription that follows it.
     private var micIsOpen: Bool { isRecording || transcribing }
+    /// Closed from in here, or replaced from outside.
+    private var isOver: Bool { dismissed || isReplaced }
     // Audio-first: the hero mic owns the screen until you type, speak, or have words.
     //
     // `guided != nil` joins the list (0071) so the empty field is on screen
@@ -122,6 +159,32 @@ struct QuickReflectionView: View {
     /// reads (0071).
     private var inputMethod: String {
         InputMethod.resolve(voice: usedVoice, keyboard: usedKeyboard, guided: usedGuided).rawValue
+    }
+
+    /// What this question is about (0094).
+    ///
+    /// A Mac app has no address and still counts as opening: it is already
+    /// running behind the panel, and finishing hands it back.
+    private var occasion: ReflectionExits.Occasion {
+        if reflectionMode == .afterClosing { return .afterClosing }
+        if surface == Surface.manual.rawValue { return .journal }
+        return target.canDeepLink || target.bundleIdentifier != nil ? .opening : .noAddress
+    }
+
+    /// Which way out each state offers. All of the choosing is in there; this
+    /// view only draws the answer.
+    private var exits: ReflectionExits {
+        ReflectionExits(occasion: occasion,
+                        startedFromMirror: Surface(rawValue: surface)?.startsInApp == true,
+                        showsField: showField,
+                        isRecording: isRecording,
+                        isTranscribing: transcribing,
+                        isSlow: isSlow,
+                        isSaved: saved,
+                        openFailed: openFailed,
+                        hasAnswer: hasText || guided?.canGoBack == true,
+                        wasSeen: seenAt != nil,
+                        isOpeningApp: isOpeningApp)
     }
 
     /// How far out of focus the intercept goes while the drawer is up.
@@ -143,8 +206,11 @@ struct QuickReflectionView: View {
                 if saved {
                     savedConfirmation
                 } else {
-                    promptBlock
-                    middle
+                    VStack(alignment: .leading, spacing: 0) {
+                        promptBlock
+                        middle
+                    }
+                    .overlay { emptySpace }
                     footer
                 }
             }
@@ -158,9 +224,9 @@ struct QuickReflectionView: View {
             // out of focus. If that reads wrong on a phone, `backdropBlur` is
             // the one number to take back to zero.
             .blur(radius: backdropBlur)
-            // Nothing behind a backdrop is tappable. Without this the header's
-            // ✕ is still live under a blur that says it is not, and brushing
-            // it mid-flow leaves the screen with no confirmation.
+            // Nothing behind a backdrop is tappable. Without this the mic is
+            // still live under a blur that says it is not, and brushing it
+            // mid-flow starts a recording nobody can see.
             .allowsHitTesting(guided == nil)
             .accessibilityHidden(guided != nil)
             .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: guided == nil)
@@ -196,6 +262,20 @@ struct QuickReflectionView: View {
                 }
             }
         }
+        // iOS photographs the app on its way out and shows that picture on the
+        // way back in, and SwiftUI takes a cover down a moment too late for
+        // it. So once leaving has closed this, draw plain paper: the question
+        // they walked away from flashed up again on every return (0094).
+        .overlay {
+            if dismissed, isAway { Tokens.surface.ignoresSafeArea() }
+        }
+        // VoiceOver's own gesture for closing what is in front. With the ✕ gone
+        // it is the way back to the mirrors that does not lead through the app
+        // switcher (0094). Not over a recording, which its own disc ends.
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) {
+            if guided != nil { closeGuided() } else if !micIsOpen { closeToMirror() }
+        }
         .tint(Tokens.textPrimary)                       // no accent; cursor tinted on the field itself
         .coordinateSpace(name: Self.space)
         .onPreferenceChange(FieldRectKey.self) { fieldRect = $0 }
@@ -209,13 +289,18 @@ struct QuickReflectionView: View {
         // added there was a way to lose the keyboard while trying to do
         // something else. Everywhere above and below it still works.
         //
+        // An EMPTY field is not exempt (0094). It has no words to select, no
+        // text to scroll and so no interactive dismissal either, and it fills
+        // the screen: exempting it left no natural place to swipe, on the one
+        // state whose way back to Skip is this gesture.
+        //
         // Simultaneous so it rides alongside taps on pills and buttons rather
         // than blocking them.
         .simultaneousGesture(
             DragGesture(minimumDistance: 24, coordinateSpace: .named(Self.space))
                 .onEnded { value in
-                    guard !fieldRect.contains(value.startLocation) else { return }
-                    if value.translation.height > 40 { fieldFocused = false }
+                    guard !hasText || !fieldRect.contains(value.startLocation) else { return }
+                    if value.translation.height > 40 { lowerKeyboard() }
                 }
         )
         // Keyboard down with nothing typed → fall back to the audio-first hero.
@@ -252,27 +337,70 @@ struct QuickReflectionView: View {
         // already latched must not be resolved again from here, or the
         // second pass clears the latch while the first's transcription is
         // still in flight.
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .background, isRecording, !transcribing else { return }
-            // Logged because this is the other way a recording can end with
-            // nothing on screen to say why.
-            Log.interception.error("mic ended by scene phase: \(String(describing: phase), privacy: .public)")
-            stopRecording()
+        //
+        // The same moment closes a question nobody touched (0094), and
+        // `.inactive` is no reason for that either. `initial` because a
+        // question that arrives in an app already active sees no change.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Not once closed: that would lift the paper off the old question
+            // while the cover is still on its way down.
+            if phase == .active, !dismissed {
+                if isAway || seenAt == nil { seenAt = clock() }
+                isAway = false
+            }
+            guard phase == .background else { return }
+            if isRecording, !transcribing {
+                // Logged because this is the other way a recording can end
+                // with nothing on screen to say why.
+                Log.interception.error("mic ended by scene phase: \(String(describing: phase), privacy: .public)")
+                stopRecording()
+            }
+            // Not on the Mac: the panel stands outside any scene, so there is
+            // no phase to read, and it has a close button of its own.
+            #if os(iOS)
+            isAway = true
+            leave()
+            // Not when they have not been back in between: iOS wakes the app too.
+            if let seenAt, seenAt > leftAt ?? .distantPast {
+                if !isStillTheReach { isOld = true }
+                leftAt = clock()
+            }
+            #endif
+        }
+        // The app is coming forward, and leaving closes this screen (0094).
+        // Closing it any sooner slid it away under the switch, where iOS could
+        // photograph it halfway. The wait is for a switch that never comes.
+        .task(id: hasOpenedApp) {
+            guard hasOpenedApp, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            finish()
+        }
+        // Words normally take a second or two. But the first recording on a
+        // phone can wait for iOS to download its speech model, for minutes,
+        // and nobody has to stand there for that (0094).
+        .task(id: transcribing) {
+            isSlow = false
+            guard transcribing, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { isSlow = true }
         }
         .task { start() }
+        #if DEBUG
+        .onChange(of: previewStep) { _, step in if let step { take(step) } }
+        #endif
         // The save net (0087): a reflection can be REPLACED from outside —
-        // a close-question tap while this screen is up swaps the cover's
+        // another question arriving while this screen is up swaps the cover's
         // item — and an item swap runs none of this screen's exits. Words
-        // already typed are real; write them on the way out. Spoken words
-        // are the honest limitation: an in-flight recording or transcription
-        // cannot be rescued into a dying view, so the hardware is stopped,
-        // the recording flag cleared (a still-warming start reads it and cleans
-        // itself up instead of installing an ownerless recording), and the
-        // recorder released rather than left claimed. `willPresent`
-        // suppresses close-question banners while a reflection is up, which
-        // keeps this window rare. Inert on every ordinary exit (`finish`
-        // sets `dismissed` first).
+        // already typed are real; write them on the way out. Words still being
+        // transcribed follow when they arrive (0094). A recording still
+        // running is the honest limitation: it cannot be rescued into a dying
+        // view, so the hardware is stopped, the recording flag cleared (a
+        // still-warming start reads it and cleans itself up instead of
+        // installing an ownerless recording), and the recorder released rather
+        // than left claimed. Rare, because leaving the app ends a recording
+        // before any other app can bring a question. The net is inert on every
+        // ordinary exit (`finish` sets `dismissed` first).
+        .onAppear { isReplaced = false }
         .onDisappear {
+            isReplaced = true
             guard !dismissed else { return }
             isRecording = false
             discardLiveRecording()
@@ -283,6 +411,9 @@ struct QuickReflectionView: View {
 
     // MARK: Header
 
+    /// The wordmark and nothing else. A ✕ stood opposite it until 0094: it
+    /// closed the question without going on to the app, people took it for
+    /// Skip, and swiping up already leaves.
     private var header: some View {
         HStack(spacing: 6) {
             // The real mark, at last — `rectangle.portrait` was the stand-in
@@ -291,40 +422,13 @@ struct QuickReflectionView: View {
             MirrorMark(height: 14)
             Text("Impulse Mirror")
                 .font(.amCaption.weight(.semibold))
+                // A name does not wrap, and a second line would come out of
+                // the question's room.
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
-
         .foregroundStyle(Tokens.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) {
-            Button { closeToMirror() } label: {
-                // interactive:false → the flat resting glass. The .interactive() "lift"
-                // is what casts the pronounced drop shadow that read as a dark halo on
-                // the flat off-white background.
-                GlassControl(shape: Circle(), interactive: false) {
-                    Image(systemName: "xmark")
-                        // Pinned: a glyph inside a fixed 44pt glass circle.
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Tokens.textPrimary)
-                        .frame(width: 44, height: 44)   // bigger, Claude-style glass circle
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close and go to Impulse Mirror")
-            // Gone while the mic is open, through the transcription gap
-            // included (0068). It leaves the screen with no
-            // confirmation, so while a recording is running it is a way to
-            // throw away words you just spoke by brushing the top of the
-            // screen — and during `transcribing` it drops a transcript that is
-            // already in flight. Nothing is lost by waiting: every recording
-            // resolves on its own, back to a state where this is live again.
-            //
-            // Hidden three ways, because invisible is not enough: a stray thumb
-            // could still hit it, and VoiceOver would still offer it.
-            .opacity(micIsOpen ? 0 : 1)
-            .allowsHitTesting(!micIsOpen)
-            .accessibilityHidden(micIsOpen)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: micIsOpen)
-        }
         .padding(.horizontal, Tokens.gutter)
         .padding(.top, 8)
     }
@@ -342,21 +446,28 @@ struct QuickReflectionView: View {
             .tracking(-0.4)
             .lineSpacing(3)
             .foregroundStyle(Tokens.textPrimary.opacity(0.75))
-            .fixedSize(horizontal: false, vertical: true)
+            // It takes the room it needs, up to what the buttons and a line of
+            // the answer leave it. Past that it shrinks: at the largest text
+            // sizes on a small phone it used to push Skip off the bottom
+            // (0094).
+            .minimumScaleFactor(0.4)
             .frame(maxWidth: .infinity, alignment: .leading)   // hug the gutter, wrap at it
             .padding(.horizontal, Tokens.gutter)
             .padding(.top, 34)
+            .layoutPriority(1)
     }
 
     // MARK: Post-save confirmation (replaces the prompt + editor once saved)
 
     private var reachHeadline: String {
-        // The session question's confirmation never counts (0087 review): the
-        // close row itself is uncounted, and a session that straddles
-        // midnight would read "0 times today" on the very screen confirming
-        // the reflection. Say what happened instead — and only what happened:
-        // an empty save reaches this screen too, and it saved nothing.
-        if reflectionMode == .afterClosing {
+        // Only today's reaches are counted here. The session question's row is
+        // not one (0087 review), and a question that straddles midnight would
+        // read "0 times today" on the very screen confirming the reflection.
+        // Nor is "Write a Reflection" (0094): "you've reached for it" answers
+        // something they did not do. Say what happened instead — and only
+        // what happened: an empty save reaches this screen too, and it saved
+        // nothing.
+        if !exits.counts(reachesToday: reachCountToday) {
             return loggedReach?.reflection == nil
                 ? "All done."
                 : "Saved to your \(MirrorName.afterArticle(target.displayName)) mirror."
@@ -368,47 +479,56 @@ struct QuickReflectionView: View {
     private var savedConfirmation: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The words scroll and the buttons stay (0094): at the largest text
-            // sizes the second sentence pushed them, and the header, off screen.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(reachHeadline)
-                        .font(.amHeadline)
-                        .tracking(-0.4)
-                        .lineSpacing(3)
-                        .foregroundStyle(Tokens.textPrimary.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Tokens.gutter)
+            // sizes the words pushed the last way out off the bottom.
+            GeometryReader { room in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(reachHeadline)
+                            .font(.amHeadline)
+                            .tracking(-0.4)
+                            .lineSpacing(3)
+                            .foregroundStyle(Tokens.textPrimary.opacity(0.75))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Tokens.gutter)
+                            .padding(.top, 34)
 
-                    CooldownConfirmation(target: target, surface: surface)
+                        CooldownConfirmation(target: target, surface: surface)
+
+                        Spacer(minLength: Tokens.Space.l)
+
+                        if openFailed { openFailedNote }
+                    }
+                    .frame(minHeight: room.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                // When it does not all fit, the note is the news.
+                .defaultScrollAnchor(openFailed ? .bottom : .top)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .padding(.top, 34)   // outside, so it stays clear of the header's taps
 
             // ActionStack owns the invariant: secondary above primary, so the
             // ink capsule lands on the exact same pixels here as "Save
-            // reflection" did on the screen before.
+            // Reflection" did on the screen before. One capsule for both
+            // endings, so a failed open changes its word and moves nothing.
             ActionStack {
-                SecondaryAction("See your \(target.displayName) mirror") { seeMirror() }
-                if reflectionMode == .afterClosing {
-                    // They just left the app, on purpose. The one thing this
-                    // slot must never do here is reopen it (0087).
-                    PrimaryAction("Done") { finish() }
-                } else if openFailed { openFailedNote } else {
-                    PrimaryAction("Open \(target.displayName)") { openTarget() }
-                }
+                if exits.offersMirror { mirrorLink }
+                PrimaryAction(exits.ending.title(app: target.displayName)) { press(exits.ending) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// Shown in the primary slot once a scheme has failed to open anything.
+    private var mirrorLink: some View {
+        SecondaryAction("See your \(MirrorName.afterArticle(target.displayName)) mirror") { seeMirror() }
+    }
+
+    /// Shown above the buttons once a scheme has failed to open anything.
     ///
     /// It takes the blame, because a stale scheme is our fault essentially every
     /// time, and it says the words are safe, because that is the thing a person
-    /// would actually worry about at this moment. The mirror link above it and
-    /// the header's close button remain the ways out; nothing traps anyone here.
+    /// would actually worry about at this moment. The capsule below it, which
+    /// just failed to open the app, says Done instead (0094): it used to give
+    /// way to this note, back when the header had a ✕ to leave by.
     private var openFailedNote: some View {
         // "Your reflection is saved" only when there is one: on a wordless
         // skip the reassurance would be about something that does not exist.
@@ -416,11 +536,14 @@ struct QuickReflectionView: View {
              ? "We couldn't open \(target.displayName)."
              : "We couldn't open \(target.displayName). Your reflection is saved.")
             .font(.amBody)
-            .foregroundStyle(Tokens.textSecondary)
+            // Full ink. In the ghosts' grey it read as a second link, sitting
+            // right above the real one.
+            .foregroundStyle(Tokens.textPrimary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
-            .frame(minHeight: Tokens.primaryHeight)
+            .padding(.horizontal, Tokens.gutter)
+            .padding(.bottom, Tokens.Space.m)   // the ActionStack's own gap, just above it
             .accessibilityAddTraits(.isStaticText)
     }
 
@@ -446,6 +569,26 @@ struct QuickReflectionView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Tapping the question or the quiet space under it starts typing (0094):
+    /// the keyboard button is a small thing to have to find.
+    ///
+    /// An overlay, and only while the screen is idle, so it never stands over
+    /// the field and never touches what holds it. It stops short of the
+    /// footer, because the mic starts right there and a near miss on the mic
+    /// must not raise a keyboard, and of the header, where a thumb may still
+    /// go looking for the ✕. Hidden from VoiceOver and Full Keyboard Access,
+    /// which already have "Type instead".
+    @ViewBuilder
+    private var emptySpace: some View {
+        if exits.typesOnTap {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { raiseKeyboard() }
+                .accessibilityHidden(true)
+                .padding(.vertical, Tokens.Space.l)
+        }
     }
 
     /// The transcript / typed answer. A TextEditor (not a TextField-in-ScrollView):
@@ -480,6 +623,7 @@ struct QuickReflectionView: View {
             // drawer — two input surfaces stacked over a field neither of
             // them can show.
             .disabled(transcribing || guided != nil)
+            .frame(minHeight: answerLine + 16)   // TextEditor insets text 8pt above and below
             // TextEditor insets its text ~5pt; nudge so it lines up with the 28pt gutter.
             .padding(.horizontal, Tokens.gutter - 5)   // TextEditor insets text ~5pt
             .padding(.top, 6)
@@ -600,18 +744,30 @@ struct QuickReflectionView: View {
     /// `heroRow` (and the mic button inside it) is never rebuilt mid-session.
     /// The only wholesale swap left is `transcribing`, and by then the stop
     /// tap has already landed.
+    ///
+    /// When the words are slow to come, the confirmation's two ways on turn up
+    /// under the wait (0094). Their room is kept from the start, so nothing
+    /// moves when they do.
     private var footer: some View {
         ActionStack {
             if transcribing {
                 Text("Transcribing…")
                     .font(.amLabel)
                     .foregroundStyle(Tokens.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
+                if exits.offersMirror {
+                    mirrorLink
+                        .opacity(isSlow ? 1 : 0)
+                        .allowsHitTesting(isSlow)
+                        .accessibilityHidden(!isSlow)
+                }
             } else {
                 accessoryRow
-                actionSlot
             }
+            actionSlot
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: transcribing)
@@ -707,46 +863,40 @@ struct QuickReflectionView: View {
                       onTap: toggleRecording)
     }
 
-    /// The primary slot. Every occupant keeps `Tokens.primaryHeight`, so
-    /// nothing below the mic reflows when a recording begins.
+    /// The primary slot. Every occupant keeps `Tokens.primaryHeight`, blank
+    /// included, so nothing above it reflows when a recording begins and the
+    /// disc never slides out from under the tap that started one.
     ///
-    /// In after-closing mode the main-state slot is EMPTY, deliberately in
-    /// both the idle and recording branches (0087, Ananta): with no Skip
-    /// there is nothing to hold space for, so the mic row sits down where
-    /// the slot was. Empty in BOTH branches or starting a recording would
-    /// grow the footer and slide the disc away under the tap that started
-    /// it — the exact reflow this slot's height rule exists to prevent. The Save capsule
-    /// still appears with the field, alongside the keyboard's own arrival.
+    /// The after-closing question used to leave this empty instead (0087,
+    /// Ananta): it had no Skip, because the header had a ✕. Without the ✕ it
+    /// needs the Skip, and holds the same height as every other mode (0094).
     private var actionSlot: some View {
-        Group {
-            if isRecording {
-                // With the keyboard up, Save stays put and goes inert rather
-                // than vanishing: an empty gap under the row read as something
-                // having broken.
-                if showField {
-                    PrimaryAction("Save reflection") {}
-                        .disabled(true)
-                        .opacity(0.4)
-                } else if reflectionMode != .afterClosing {
-                    warmingSlot
-                }
-            } else if showField {
-                // Keyboard raised (or words already present): the full solid ink
-                // capsule, always enabled — no dimmed/disabled in-between. Tapping
-                // it commits whatever's there, even nothing, and shows the
-                // reached-count confirmation with the mirror option.
-                PrimaryAction("Save Reflection") { save() }
-            } else if reflectionMode != .afterClosing {
-                // Audio-first main state: the Skip ghost, muted grey. It occupies
-                // the primary slot (it morphs into Save in place), so it keeps
-                // that slot's height. Tapping opens the app straight away.
-                // (No Skip in after-closing: the session screen is reached by
-                // choosing to tap the question; the header's ✕ is the way back.)
-                SecondaryAction("Skip & Open \(target.displayName)",
-                                      height: Tokens.primaryHeight) { skipAndOpen() }
+        let action = exits.action
+        let title = action.title(app: target.displayName)
+        return Group {
+            switch action {
+            // The ghosts, muted grey. They occupy the primary slot (they morph
+            // into Save in place), so they keep that slot's height.
+            case .skipAndOpen, .skip, .cancel, .open, .done:
+                SecondaryAction(title, height: Tokens.primaryHeight) { press(action) }
+            // Keyboard raised (or words already present): the full solid ink
+            // capsule, enabled even with nothing typed — no dimmed in-between.
+            // Tapping it commits whatever's there, even nothing, and shows the
+            // confirmation. The one exception is a recording: with the
+            // keyboard up, Save stays put and goes inert rather than
+            // vanishing, because an empty gap under the row read as something
+            // having broken.
+            case .save(let enabled):
+                PrimaryAction(title) { press(action) }
+                    .disabled(!enabled)
+                    .opacity(enabled ? 1 : 0.4)
+            case .blank:
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Tokens.primaryHeight)
             }
         }
-        .id("\(isRecording)-\(showField)-\(openFailed)")
+        .id(action)
         .transition(.opacity)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: showField)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: isRecording)
@@ -780,20 +930,31 @@ struct QuickReflectionView: View {
         }
     }
 
-    private var warmingSlot: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: Tokens.primaryHeight)
-    }
-
     // MARK: Actions
 
-    /// The keyboard toggle / tapping the words: reveal the field, then focus it. The
-    /// field is inserted this update, so focus on the next runloop when its responder
-    /// exists (setting focus on a not-yet-mounted field is dropped).
+    private func press(_ action: ReflectionExits.Action) {
+        switch action {
+        case .skipAndOpen:           skipAndOpen()
+        case .open:                  openTarget()
+        case .skip, .cancel, .done:  closeToMirror()
+        case .save:                  save()
+        case .blank:                 break
+        }
+    }
+
+    /// The keyboard toggle / tapping the empty space: reveal the field, then focus
+    /// it. The field is inserted this update, so focus on the next runloop when its
+    /// responder exists (setting focus on a not-yet-mounted field is dropped).
     private func raiseKeyboard() {
         typing = true
         DispatchQueue.main.async { fieldFocused = true }
+    }
+
+    /// The swipe down. Dropping focus is what ends `typing`, through
+    /// `onChange(of: fieldFocused)` — unless focus never landed, when there is
+    /// no change to hear and the empty field would stay up for good.
+    private func lowerKeyboard() {
+        if fieldFocused { fieldFocused = false } else { typing = false }
     }
 
     // MARK: The guided drawer (0071)
@@ -804,10 +965,9 @@ struct QuickReflectionView: View {
     /// the field hidden behind both.
     ///
     /// Refused while the mic is open, through the transcription gap
-    /// included, on the same reasoning that hides the ✕ there: a
-    /// screen rearranging itself around a live recording is how spoken words
-    /// get lost. Nothing is denied for long — every recording resolves on its
-    /// own.
+    /// included: a screen rearranging itself around a live recording is how
+    /// spoken words get lost. Nothing is denied for long — every recording
+    /// resolves on its own.
     private func openGuided() {
         guard !micIsOpen, guided == nil else { return }
         fieldFocused = false
@@ -894,7 +1054,11 @@ struct QuickReflectionView: View {
         Haptics.prepare()
         recorder.prepareForUse()
         // No auto-focus: the reflection lands calmer without the keyboard animating
-        // up over the intercept. The keyboard toggle or the mic each raise it.
+        // up over the intercept. The keyboard toggle or a tap on the empty space
+        // raises it.
+        #if DEBUG
+        if let previewStep { take(previewStep) }
+        #endif
     }
 
     /// Log the interception the moment the screen shows — a reach counts even if the
@@ -987,6 +1151,11 @@ struct QuickReflectionView: View {
     /// a button and *nothing happened at all*. Now the failure both lands in the
     /// ledger and stays on screen as a sentence.
     private func openTarget() {
+        // Not twice. The question stands until the app has come forward, so a
+        // double tap reaches it, and by the time iOS answers the second one we
+        // are in the background and the answer is no: a failure shown and
+        // recorded for an app that did open (0094).
+        guard !isOpeningApp, !hasOpenedApp else { return }
         saveContent()
         RetriggerGuard.stamp(target.id)   // so the echo re-fire slides through silently
         guard target.canDeepLink, let url = URL(string: target.urlScheme) else {
@@ -996,7 +1165,9 @@ struct QuickReflectionView: View {
             finish()
             return
         }
+        isOpeningApp = true   // this background is the app opening, not them leaving
         launch(url) { opened in
+            isOpeningApp = false
             guard opened else {
                 // The app is on the device's side of this record: `app:` is
                 // written to the local ledger only, never transmitted.
@@ -1013,12 +1184,12 @@ struct QuickReflectionView: View {
                 // confusion this whole path exists to fix.
                 //
                 // And deliberately landing on the confirmation screen: the
-                // failure note renders in ITS primary slot, so from "Skip &
-                // Open" — where the user is still on the entry screen, which
-                // has no slot for it — a failed open used to visibly do
-                // nothing at all (found by 0061's device check, 2026-08-06).
-                // Routing to the confirmation is one failure UI for both
-                // paths, with the mirror link and the close button as exits.
+                // failure note renders THERE, so from "Skip & Open" — where
+                // the user is still on the entry screen, which has no place
+                // for it — a failed open used to visibly do nothing at all
+                // (found by 0061's device check, 2026-08-06). Routing to the
+                // confirmation is one failure UI for both paths, with the
+                // mirror link and Done as exits.
                 reachCountToday = countReachesToday()
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
                     saved = true
@@ -1026,18 +1197,11 @@ struct QuickReflectionView: View {
                 }
                 return
             }
+            #if os(iOS)
+            if !isAway { hasOpenedApp = true; return }
+            #endif
             finish()
         }
-    }
-
-    /// Delegates to `TargetLauncher`, which owns the two-kinds-of-claim story
-    /// (custom scheme vs universal link) and the universal-links-only option.
-    /// A `false` completion lands in `openTarget`'s failure path above, coded
-    /// `target.open_failed` or `target.ul_open_failed` by address kind.
-    private func launch(_ url: URL, completion: @escaping (Bool) -> Void) {
-        // Extracted to `TargetLauncher` (0087) so the connect guide's test
-        // launches through the identical universal-link contract.
-        TargetLauncher.open(url, completion: completion)
     }
 
     /// "See your … mirror": don't open the app — land on *this* app's mirror.
@@ -1047,22 +1211,55 @@ struct QuickReflectionView: View {
         closeToMirror()
     }
 
-    /// The header ✕ / put-down: keep the words, don't open. Arm the window so if
+    /// Out, without opening anything: keep the words, and arm the window so if
     /// they slip into the app moments later anyway, it reads as this same reach
-    /// rather than re-prompting.
+    /// rather than re-prompting. Skip, Cancel, Done and the mirror link all end
+    /// here, and so does leaving the app (0094).
     ///
-    /// Not in after-closing mode (0087): there is no live reach to shield, and
-    /// arming the OPEN side's window here would make a re-open within it read
-    /// as a cooldown echo — swallowing the reach row that re-open should mint.
+    /// Armed only when a reach was being asked about. Not after closing (0087)
+    /// and not for "Write a Reflection" (0094): there is no live reach to
+    /// shield, and arming the OPEN side's window here would make the next real
+    /// open within it read as a cooldown echo — swallowing the reach row that
+    /// open should mint.
     private func closeToMirror() {
+        guard !isOver else { return }
         discardLiveRecording()
         saveContent()
-        if reflectionMode != .afterClosing { RetriggerGuard.stamp(target.id) }
+        if isStillTheReach { RetriggerGuard.stamp(target.id) }
         finish()
     }
 
+    /// They went on to the app, or home, or locked the phone (0094). Close what
+    /// has nothing in it to come back to. Otherwise put the words on the reach
+    /// now: the screen waits for them, but iOS may end the app before they
+    /// return, and until this moment the words were only on the screen.
+    private func leave() {
+        guard !isOver else { return }
+        if hasOpenedApp {
+            finish()   // saved and stamped on the way out, in `openTarget`
+        } else if exits.closesOnLeaving {
+            closeToMirror()
+        } else if hasText {
+            saveContent()
+        }
+    }
+
+    /// Whether going into the app from here is still the reach this asks about,
+    /// so that the window is armed on the way out. It is for as long as they
+    /// write. But the question waits, and somebody who comes back to it hours
+    /// later is not on their way into the app any more, however often they
+    /// leave it and come back from then on (0094).
+    private var isStillTheReach: Bool {
+        guard occasion.isReach, !isOld else { return false }
+        guard let seenAt else { return true }   // the Mac's panel is never told
+        // Words that arrive while they are gone. It was armed as they left.
+        if let leftAt, leftAt > seenAt { return false }
+        let last = leftAt ?? loggedReach?.at ?? startedAt
+        return seenAt.timeIntervalSince(last) < RetriggerGuard.longestReach
+    }
+
     private func finish() {
-        guard !dismissed else { return }
+        guard !isOver else { return }
         dismissed = true
         recorder.release()   // hand the mic back, and let their audio resume
         onFinish()
@@ -1100,13 +1297,14 @@ struct QuickReflectionView: View {
         Haptics.impact(.rigid)
         startTask = Task {
             // `start()` asks for permission itself now, so this does not.
-            let rel = await recorder.start()
+            let rel = await startRecording()
             // Ended while the microphone was still opening (the stop tap, the
             // scene phase, the screen going away). Do not install a recording
-            // nobody is waiting for.
+            // nobody is waiting for. With no file it is not ours to stop: the
+            // recorder has gone to another question (0094).
             guard isRecording else {
-                _ = recorder.stop()
                 if let rel {
+                    _ = recorder.stop()
                     try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
                 }
                 return
@@ -1129,41 +1327,63 @@ struct QuickReflectionView: View {
     /// until the microphone finished opening, which read as a missed tap. And
     /// it is the re-entry guard: without it every extra tap in that gap queued
     /// another `confirmRecording`, and the second one cleared `transcribing`
-    /// while the first's transcription was still in flight — un-hiding the ✕
+    /// while the first's transcription was still in flight — bringing Skip back
     /// and re-arming the mic over a transcript that had not landed yet.
     ///
     /// The wait itself matters most on the very first recording, where opening
     /// the microphone can outlast a quick tap-tap: resolving without it would
     /// stop a recording that had not started and throw away the words.
+    ///
+    /// Leaving the app ends a recording too, and nobody has to wait for slow
+    /// words (0094). Either way they are still to be written down when iOS would
+    /// stop us, so it is asked for the time first, while we are still running.
     private func stopRecording() {
+        let written = holdOpen()
         transcribing = true
         Haptics.impact(.soft)
-        Task { await startTask?.value; confirmRecording() }
+        Task {
+            await startTask?.value
+            await confirmRecording()
+            written()
+        }
     }
 
     /// Stop, then transcribe the file into the field. Every resolution is this
     /// one now: there is no discard-by-gesture, only leaving the screen.
-    private func confirmRecording() {
-        _ = recorder.stop()   // also disowns any start still in flight
+    ///
+    /// If they left in the middle of it, leaving is settled here instead, once
+    /// it is known whether there were words (0094).
+    private func confirmRecording() async {
         isRecording = false
-        guard let rel = recordingRel else { transcribing = false; return }
+        guard let rel = recordingRel else {
+            // It never got going, so there is nothing to stop. Whatever may be
+            // recording by now is another question's (0094).
+            transcribing = false
+            if isAway { leave() }
+            return
+        }
+        _ = recorder.stop()
         recordingRel = nil
         transcribing = true
-        Task {
-            let text = await Transcriber.transcribe(JournalRecorder.url(forRelPath: rel))
-            transcribing = false
-            if text == nil || text?.isEmpty == true { reportNothingHeard() }
-            if let text, !text.isEmpty {
-                ignoreNextDraftChange = true   // this draft edit is transcription, not typing
-                draft = draft.isEmpty ? text : "\(draft) \(text)"
-                usedVoice = true
-                // Leave the keyboard down — the transcript shows under the prompt and
-                // the words are already captured; no need to jump into editing.
-            }
-            // Once transcribed (or if nothing came back), the audio has served its
-            // purpose — we keep only the text (0045), so drop the file either way.
-            try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+        let text = await transcribe(JournalRecorder.url(forRelPath: rel))
+        transcribing = false
+        if text == nil || text?.isEmpty == true { reportNothingHeard() }
+        if let text, !text.isEmpty {
+            ignoreNextDraftChange = true   // this draft edit is transcription, not typing
+            draft = draft.isEmpty ? text : "\(draft) \(text)"
+            usedVoice = true
+            // Leave the keyboard down — the transcript shows under the prompt and
+            // the words are already captured; no need to jump into editing.
+            //
+            // Written down at once (0094). They may have gone on without
+            // waiting, or another question may have taken the screen, and
+            // then nothing after this would do it.
+            saveContent()
         }
+        // Once transcribed (or if nothing came back), the audio has served its
+        // purpose — we keep only the text (0045), so drop the file either way.
+        try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
+        if isAway { leave() }
     }
 
     /// The only discard there is (0068). Leaving the screen mid-recording stops
@@ -1186,6 +1406,36 @@ struct QuickReflectionView: View {
             try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
         }
     }
+
+    #if DEBUG
+    /// The states of this screen are private and most of them are a tap away,
+    /// so a launch argument or a test asks for the tap (0094):
+    /// `-previewFirstReflection -previewStep type`.
+    enum PreviewStep: String {
+        case tapEmptySpace, type, record, transcribe, save, open, skip, doubleSkip
+
+        static var launchArgument: PreviewStep? {
+            let args = ProcessInfo.processInfo.arguments
+            return args.firstIndex(of: "-previewStep")
+                .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                .flatMap(PreviewStep.init(rawValue:))
+        }
+    }
+
+    private func take(_ step: PreviewStep) {
+        let words = "bored, waiting for the kettle"
+        switch step {
+        case .tapEmptySpace: raiseKeyboard()
+        case .type:          raiseKeyboard(); draft = words
+        case .record:        toggleRecording()
+        case .transcribe:    transcribing = true
+        case .save:          draft = words; save()
+        case .open:          draft = words; save(); openTarget()
+        case .skip:          press(exits.action)
+        case .doubleSkip:    press(exits.action); press(exits.action)
+        }
+    }
+    #endif
 }
 
 private extension View {

@@ -388,33 +388,6 @@ final class ByHandReachTests: XCTestCase {
         XCTAssertTrue(RetriggerGuard.shouldReflect(UUID()), "only this mirror")
     }
 
-    /// They thought about it for a minute, then walked out to the app without
-    /// pressing anything. The window from the tap has run out by then.
-    func testLeavingWithTheQuestionUpArmsTheWindowAgain() async throws {
-        ByHandReach.begin(targetId: id)
-        _ = try await question()
-        RetriggerGuard.stamp(id, at: .distantPast)
-        ByHandReach.leftTheApp()
-        XCTAssertFalse(RetriggerGuard.shouldReflect(id))
-    }
-
-    /// Only a reach started by hand. An automation's own reflection has its own
-    /// rules, and with nothing up there is nothing to arm.
-    func testLeavingAnythingElseArmsNothing() async throws {
-        ByHandReach.leftTheApp()
-        XCTAssertTrue(RetriggerGuard.shouldReflect(id))
-
-        for surface in Surface.allCases where surface != .byHand {
-            ReflectionRouter.shared.begin(targetId: id, surface: surface.rawValue)
-            let asked = try await question()
-            XCTAssertEqual(asked.surface, surface.rawValue)
-            RetriggerGuard.stamp(id, at: .distantPast)
-            ByHandReach.leftTheApp()
-            XCTAssertTrue(RetriggerGuard.shouldReflect(id), surface.rawValue)
-            ReflectionRouter.shared.clear()
-        }
-    }
-
     // MARK: - One reach, however often it starts
 
     /// Tap, and put the answer where the question would: on the row it was handed,

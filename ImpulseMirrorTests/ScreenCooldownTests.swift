@@ -275,6 +275,41 @@ final class ScreenCooldownTests: XCTestCase {
         XCTAssertTrue(ScreenCooldown.isCooling(id, now: later))
     }
 
+    /// Nor one that came up empty, which the guide knows at once. The next open
+    /// is a real one, minutes later.
+    func testATestThatRaisedNoScreenIsForgotten() {
+        let target = Target(displayName: "Instagram", urlScheme: "instagram")
+        apps.append(target.id)
+        let guide = Guided()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.rootViewController = UIHostingController(
+            rootView: Guided.Screen(guided: guide, target: target))
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        func pass() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        pass()
+
+        for phase in [ScenePhase.inactive, .background, .inactive, .active] {
+            guide.phase = phase
+            pass()
+        }
+        ScreenCooldown.stamp(target.id)
+        XCTAssertTrue(ScreenCooldown.isCooling(target.id), "the first real screen counts")
+    }
+
+    /// The guide with its test under way, sent to the other app and back.
+    private final class Guided: ObservableObject {
+        @Published var phase = ScenePhase.active
+
+        struct Screen: View {
+            @ObservedObject var guided: Guided
+            let target: Target
+            var body: some View {
+                ShortcutSetupGuide(testing: target).environment(\.scenePhase, guided.phase)
+            }
+        }
+    }
+
     /// The guide itself says a test is starting. Reading it does not.
     func testTheGuideMakesRoomForItsTest() throws {
         let target = Target(displayName: "Instagram", urlScheme: "instagram")
@@ -325,7 +360,7 @@ final class ScreenCooldownTests: XCTestCase {
     /// A Standard mirror's open, with iOS's answer to coming forward supplied.
     /// The mirror leaves the store as it answers: the app is running around this
     /// test, and would draw the screen and log a reach of its own.
-    private func openAMirror(iOSAgrees: Bool) async throws -> UUID {
+    private func openAMirror(iOSAgrees: Bool, meanwhile: @escaping (UUID) -> Void = { _ in }) async throws -> UUID {
         struct Declined: Error {}
         let ctx = AppDatabase.shared.context
         let target = Target(displayName: "Cooldown test", urlScheme: "cooldown-test")
@@ -344,6 +379,7 @@ final class ScreenCooldownTests: XCTestCase {
                 ctx.delete(target)
                 try ctx.save()
                 if !iOSAgrees { throw Declined() }
+                meanwhile(id)
             }
         }
         do { _ = try await intent.perform() } catch is Declined {}
@@ -377,6 +413,15 @@ final class ScreenCooldownTests: XCTestCase {
         XCTAssertNil(ReflectionRouter.shared.pending)
         XCTAssertEqual(decide(id), .present)
         XCTAssertEqual(withdrawn, [])
+    }
+
+    /// Two automations for one app, on a system that asks before each of them
+    /// may come forward (iOS 17 to 25). The second gets its yes when they have
+    /// answered the first.
+    func testAnAutomationAllowedAfterTheOtherWasAnsweredAsksNothing() async throws {
+        let id = try await openAMirror(iOSAgrees: true) { RetriggerGuard.stamp($0) }
+        XCTAssertNil(ReflectionRouter.shared.pending)
+        XCTAssertFalse(ScreenCooldown.isCooling(id), "one open is one reach, and the first screen was its question")
     }
 
     func testEveryQuietOpenIsRecordedAndCounted() async throws {
@@ -455,6 +500,36 @@ final class ScreenCooldownTests: XCTestCase {
             XCTAssertEqual(asked { $0.beginIntercept(targetId: id, surface: surface.rawValue) }?.surface,
                            surface.rawValue)
             XCTAssertTrue(ScreenCooldown.isCooling(id), surface.rawValue)
+        }
+    }
+
+    /// Two automations for one app, the old one never deleted. Both run, and both
+    /// are told to ask before either has armed the window.
+    func testTwoAutomationsForOneAppAskOnce() {
+        let (id, other) = (app(), app())
+        let router = ReflectionRouter.shared
+        func ask(_ id: UUID) -> UUID? {
+            router.beginIntercept(targetId: id, surface: Surface.appIntent.rawValue)
+            return router.pending?.id
+        }
+        let first = asked { _ in
+            let question = ask(id)
+            XCTAssertEqual(ask(id), question, "one open, one question")
+        }
+        XCTAssertEqual(first?.kind, .app(id))
+
+        XCTAssertEqual(asked { _ in _ = ask(id); _ = ask(other) }?.kind, .app(other), "another app is another reach")
+
+        // Nor do they use up what the guide's test sets aside, being one screen.
+        ScreenCooldown.testWillStart(id)
+        _ = asked { _ in _ = ask(id); _ = ask(id) }
+        XCTAssertFalse(ScreenCooldown.isCooling(id), "a test leaves no cooldown")
+
+        // One that has been standing for longer is no part of this open.
+        _ = asked { router in
+            router.begin(targetId: id, startedAt: Date(timeIntervalSinceNow: -60))
+            let old = router.pending?.id
+            XCTAssertNotEqual(ask(id), old)
         }
     }
 

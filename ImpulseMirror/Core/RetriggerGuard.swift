@@ -18,6 +18,14 @@ import Foundation
 enum RetriggerGuard {
     static let window: TimeInterval = 20
 
+    /// A question can stand for hours before they come back to it (0094). The
+    /// reach it asked about is long over then, and opening the app is a new one.
+    static let longestReach: TimeInterval = 10 * 60
+
+    /// The same for a notification they tap. They may do that from inside the
+    /// app, and people stay in an app for longer than they look at a question.
+    static let longestStay: TimeInterval = 60 * 60
+
     // Key namespace predates the 0035 rename (formerly ReflectCooldown); kept so
     // windows armed before an update still hold after it.
     private static let stamps = StampWindow(namespace: "reflectCooldown", window: window)
@@ -40,7 +48,8 @@ enum RetriggerGuard {
 
     /// When this app's window was last armed — read by the close side (0087)
     /// as the session anchor: every arming of this window is a moment the user
-    /// was handed into the app (intent escalation, "Open", the ✕ put-down).
+    /// may be on their way into the app (intent escalation, "Open", or closing
+    /// the question without opening it, which includes swiping up; 0094).
     static func lastStamp(_ id: UUID) -> Date? { stamps.last(id) }
 
     /// Stamp only the any-window (the incomplete-setup screen, which knows no app).

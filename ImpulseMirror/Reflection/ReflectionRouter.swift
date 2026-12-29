@@ -91,6 +91,11 @@ final class ReflectionRouter {
     /// raise the screen and forget to. A tapped notification, a link and a
     /// reflection started in here are none of them that, and use `begin`.
     func beginIntercept(targetId: UUID, surface: String) {
+        // Two automations for one app can run side by side, and then both were
+        // told to ask before either had armed the window. One open is one reach.
+        if let pending, pending.kind == .app(targetId), pending.surface == surface,
+           pending.reachId == nil,
+           Date().timeIntervalSince(pending.startedAt) < RetriggerGuard.window { return }
         ScreenCooldownState.shared.screenOpened(targetId)
         begin(targetId: targetId, surface: surface)
     }
@@ -124,6 +129,18 @@ final class ReflectionRouter {
     }
 
     func clear() { pending = nil }
+
+    /// Closed from outside the question, by the one close button left: the Mac
+    /// panel's own (0094). Every way out of a reach arms the window, and this
+    /// is one, or switching away and straight back would ask again and count a
+    /// second reach.
+    func closeFromPanel() {
+        if let pending, case .app(let id) = pending.kind,
+           !MirrorStats.uncounted.contains(pending.surface) {
+            RetriggerGuard.stamp(id)
+        }
+        clear()
+    }
 }
 
 /// Which face the reflection screen wears (0087). Not persisted anywhere —

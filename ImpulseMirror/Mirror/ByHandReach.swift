@@ -33,7 +33,7 @@ enum ByHandReach {
     /// while they thought about it, whose closing arms the window again.
     private static func reachUnderway(_ targetId: UUID, now: Date, in ctx: ModelContext) -> Reach? {
         guard !RetriggerGuard.shouldReflect(targetId, now: now) else { return nil }
-        let since = now.addingTimeInterval(-10 * 60)
+        let since = now.addingTimeInterval(-RetriggerGuard.longestReach)
         let newestFirst = FetchDescriptor<Reach>(
             predicate: #Predicate { $0.target?.id == targetId && $0.at > since },
             sortBy: [SortDescriptor(\.at, order: .reverse)])
@@ -63,16 +63,5 @@ enum ByHandReach {
         if let id = reach.target?.id { OpenReflectNotice.clearPending(targetId: id) }
         #endif
         return row.id
-    }
-
-    /// The person left with the question still up. We cannot open their app for
-    /// them, so walking out is how they get to it, and the window armed at the
-    /// tap may have run out while they were thinking. The screen's own buttons
-    /// arm it for themselves.
-    static func leftTheApp() {
-        guard let pending = ReflectionRouter.shared.pending,
-              pending.surface == Surface.byHand.rawValue,
-              case .app(let id) = pending.kind else { return }
-        RetriggerGuard.stamp(id)
     }
 }
