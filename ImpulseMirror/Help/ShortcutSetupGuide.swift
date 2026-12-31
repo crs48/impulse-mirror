@@ -64,6 +64,9 @@ struct ShortcutSetupGuide: View {
     /// The test (0078): when the test launch left the app, and what came of it.
     /// `testStartedAt` non-nil means a verdict is owed the next time the app
     /// is active; both are per-presentation, like the accordion itself.
+    #if DEBUG
+    @State private var testOnAppear = false
+    #endif
     @State private var testStartedAt: Date?
     @State private var testResult: TestVerdict?
     /// 0094 — have they left since the test began? Only a mirror we cannot open
@@ -230,10 +233,14 @@ struct ShortcutSetupGuide: View {
                 }
             }
         }
-        // 0094 — a test always shows the screen, and saves the first real one.
-        .onChange(of: testStartedAt, initial: true) { _, started in
-            if started != nil { ScreenCooldown.testWillStart(target.id) }
+        #if DEBUG
+        .onAppear {
+            if testOnAppear {
+                testOnAppear = false
+                beginTest()
+            }
         }
+        #endif
         // The test's verdict (0078). Delivered when this app comes forward
         // again after a test launch — which happens twice on success: once
         // when the intercept escalates over the target (the fire is recorded
@@ -275,6 +282,16 @@ struct ShortcutSetupGuide: View {
         }
     }
 
+    /// Prepare both windows before launching the app. A SwiftUI change
+    /// observer may otherwise run after Shortcuts has already fired.
+    private func beginTest() {
+        let now = Date()
+        ScreenCooldown.testWillStart(target.id, style: target.mirrorStyle, now: now)
+        testResult = nil
+        testStartedAt = now
+        leftForTest = false
+    }
+
     /// The test's drawer: the invitation, the verdict when there is one, and
     /// the launch button. The button launches WITHOUT stamping
     /// `RetriggerGuard` — the intercept's own Continue stamps precisely so
@@ -303,9 +320,7 @@ struct ShortcutSetupGuide: View {
                     testResult = .paused
                     return
                 }
-                testResult = nil
-                testStartedAt = Date()
-                leftForTest = false
+                beginTest()
                 // 0094 — there is nothing to launch, so opening it is theirs to
                 // do. The verdict on the way back is the same one.
                 if target.isCustom { return }
@@ -785,10 +800,9 @@ private struct AccordionStepRow<Drawer: View>: View {
 #if DEBUG
 extension ShortcutSetupGuide {
     /// The guide with its test just begun, which is otherwise a tap away (0094).
-    /// It is why the guide listens for one from the start (`initial: true`).
     init(testing target: Target) {
         self.init(target: target, onDone: {})
-        _testStartedAt = State(initialValue: Date())
+        _testOnAppear = State(initialValue: true)
     }
 }
 #endif

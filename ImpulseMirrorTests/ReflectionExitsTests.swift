@@ -745,6 +745,38 @@ final class LeavingTheReflectionTests: XCTestCase {
         }
     }
 
+    /// The journal keeps the reach when deleting its words. A transcript from
+    /// the old question must not put them back, even over a fresh answer.
+    func testDeletingAnEntryDiscardsItsUnfinishedTranscript() async throws {
+        for replacement in [nil, "New answer"] as [String?] {
+            let it = try await stand(taking: .type)
+            await settle()
+            it.question.step = .record
+            await wait("it is recording") { JournalRecorder.shared.isRecording }
+            it.phase = .background
+            await wait("the draft is saved and speech is pending") {
+                it.words != nil && it.transcripts.count == 1
+            }
+            let entry = try XCTUnwrap(it.reaches.first)
+            try it.replace(taking: nil)
+            it.phase = .active
+            await wait("the first screen is gone") { it.reaches.count == 2 }
+
+            JournalWords.clear(entry)
+            try it.ctx.save()
+            if let replacement {
+                entry.reflection = replacement
+                entry.inputMethod = InputMethod.typed.rawValue
+                try it.ctx.save()
+            }
+            it.hear("Late transcript")
+            await wait("even discarded work gives its time back") { it.held == 0 }
+            XCTAssertEqual(entry.reflection, replacement)
+            XCTAssertEqual(entry.inputMethod, replacement == nil ? nil : InputMethod.typed.rawValue)
+            XCTAssertEqual(it.reaches.count, 2)
+        }
+    }
+
     // MARK: - When another question takes the screen
 
     /// They swipe up in the middle of a recording and open another app before

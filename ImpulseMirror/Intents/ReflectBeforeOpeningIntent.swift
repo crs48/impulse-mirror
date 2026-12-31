@@ -62,18 +62,22 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
     /// setup-incomplete screen instead of iOS prompting.
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Reflect in Impulse Mirror before opening \(\.$target). Select the same app as this automation's trigger.")
+            Summary("Reflect in Impulse Mirror before opening \(\.$target). Choose the app or the name you gave its mirror.")
         } otherwise: {
             Summary("Reflect in Impulse Mirror before opening \(\.$target).")
         }
     }
 
+    // Resolve, decide and arm a quiet open on the same actor as the other
+    // entry points, with no suspension between them. Otherwise two automations
+    // for one app can both pass the gate and both record a reach.
+    @MainActor
     func perform() async throws -> some IntentResult {
         #if os(iOS)
         // 0094: they opened another app, so whatever brought them to this one
         // the last time is over. Not inside the window, where this run may be
         // no more than an echo of our own question.
-        if RetriggerGuard.shouldReflectAny() { await Visit.shared.anotherAppOpened() }
+        if RetriggerGuard.shouldReflectAny() { Visit.shared.anotherAppOpened() }
         #endif
         // No app configured on the per-app action → incomplete setup (0031): foreground
         // the screen that says so (any-window guarded so a re-fire doesn't loop).
@@ -96,37 +100,16 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // this install (a foreign UUID after a reinstall, a deleted custom target):
         // the same repair screen as an unset field, whose steps — find the automation,
         // re-pick the App — fix both.
-        // One hop for everything downstream needs (0090/0091): the row id and
-        // tracked flag from resolution, plus the mirror's style and display
-        // name — this fetch is already on the hot path, which is what made the
-        // model the right home for the style in the first place.
-        guard let resolved: (id: UUID, tracked: Bool, style: MirrorStyle, name: String)
-            = await MainActor.run(body: {
-                guard let r = TargetStore.shared.resolveOrCreate(entityId: target.id) else { return nil }
-                let row = TargetStore.shared.target(id: r.id)
-                return (r.id, r.isTracked, row?.mirrorStyle ?? .default, row?.displayName ?? "")
-            }) else {
+        guard let resolved = TargetStore.shared.resolveOrCreate(entityId: target.id) else {
             try await presentIncompleteSetup()
             return .result()
         }
+        // A removed mirror still resolves so a surviving automation is inert.
+        guard resolved.isTracked, let row = TargetStore.shared.target(id: resolved.id) else {
+            return .result()
+        }
         let targetId = resolved.id
-        // 0076 — a removed mirror does not intercept, and does not count. The
-        // automation the user built during setup goes on firing after they
-        // remove the app, because deleting it is not something an app can do
-        // for them; this is what makes that firing inert.
-        //
-        // A PRE-gate check, not a fourth `InterceptionGate.Reason`: `.silent(_)`
-        // hands off to `SilentOpen`, which mints a reach for the paused case on
-        // purpose, and a removed app must record nothing at all. Nor can it live
-        // in the gate itself, which is deliberately pure over UserDefaults and
-        // synchronous on every seam's actor; reading the store needed a hop, so
-        // `isTracked` rides back with the id from the resolve above.
-        //
-        // Note this is the tombstone paying off: resolution keeps returning the
-        // row (it reads `all()`, not `tracked()`), precisely so it is still here
-        // to be found and read as "removed". A target `resolveOrCreate` just
-        // created on first fire is tracked by construction and passes.
-        guard resolved.tracked else { return .result() }
+        let style = row.mirrorStyle
 
         // 0035 — the shared decision (pause, then the re-trigger guard, else present).
         // The guard gates the UI, never the counting: a paused fire keeps the screen
@@ -135,7 +118,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         // fire still records its reach, silently; a re-fire inside the cooldown window
         // records nothing, because it is the same reach.
         let decision = InterceptionGate.decide(targetId: targetId,
-                                               style: resolved.style,
+                                               style: style,
                                                notificationsAllowed: NotificationAccess.allowed)
         // The decision knows whether this fire arms the window (0090); no seam
         // re-derives it. `.present` is the one exception and stamps inside its
@@ -144,15 +127,19 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
         if decision.armsCooldown, decision != .present {
             RetriggerGuard.stamp(targetId)
         }
+        // A firing can verify setup without raising a screen. In that case
+        // the test must not exempt a later, unrelated open.
+        if decision != .present { ScreenCooldown.testCameToNothing(targetId) }
         // 0094 — the screen was due and its cooldown held it back. The first
         // time that happens the home owes an explanation.
-        if decision.standsInForScreen(of: resolved.style) {
-            await ScreenCooldownState.shared.openedQuietly(targetId)
+        if decision.standsInForScreen(of: style) {
+            ScreenCooldownState.shared.openedQuietly(targetId)
         }
+        // The automation fired even if iOS later declines to bring us forward.
+        AutomationVerification.recordFired(targetId: targetId)
         switch decision {
         case .silent(let reason):
-            AutomationVerification.recordFired(targetId: targetId)
-            await SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
+            SilentOpen.record(reason, targetId: targetId, surface: Surface.appIntent.rawValue)
             return .result()
         case .notify:
             // The Minimal style, or a Standard mirror inside its screen
@@ -161,10 +148,7 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // to them. The reach is minted BEFORE delivery, so counting never
             // depends on an answer, and its id rides in the notification so a
             // reply writes onto that row rather than minting a second one.
-            AutomationVerification.recordFired(targetId: targetId)
-            let reachId = await MainActor.run {
-                SilentOpen.recordAsked(targetId: targetId, surface: Surface.appIntent.rawValue)
-            }
+            let reachId = SilentOpen.recordAsked(targetId: targetId, surface: Surface.appIntent.rawValue)
             #if os(iOS)
             // The sweep lives on this branch, not above the gate (efficiency
             // pass): a question can only exist for a mirror that posts one, so
@@ -177,41 +161,41 @@ struct ReflectBeforeOpeningIntent: AppIntent, PlatformContinuableIntent {
             // What the outcome decides is whether the row keeps claiming a
             // surface (review, 2026-09-07).
             let delivered = await OpenReflectNotice.post(targetId: targetId,
-                                                         targetName: resolved.name,
+                                                         targetName: row.displayName,
                                                          reachId: reachId)
             if !delivered {
                 // Only reachable through a stale permission cache. Correct
                 // both halves: the row, so it stops claiming a surface that
                 // never appeared, and the cache, so the next fire routes to
                 // counting instead of repeating this.
-                await MainActor.run {
-                    if let reachId { SilentOpen.markUnasked(reachId) }
-                }
+                if let reachId { SilentOpen.markUnasked(reachId) }
                 NotificationAccess.set(false)
                 Log.interception.notice("open question undelivered; mirror counts until permission returns")
             }
             #endif
             return .result()
         case .present:
-            // Record the fire BEFORE escalating: the automation fired regardless of
-            // whether foregrounding succeeds, so verification must not hinge on it
-            // (else the troubleshooter reports "never fired" after a declined prompt).
-            AutomationVerification.recordFired(targetId: targetId)
             let decided = Date()
-            try await Self.comeForward(self)
+            do {
+                try await Self.comeForward(self)
+            } catch {
+                ScreenCooldown.testCameToNothing(targetId)
+                throw error
+            }
             // On iOS 17 to 25 each of two automations for one app waits for its
             // own yes, and the second may get it when they have answered the
             // first. Armed since we decided: this open has been asked about.
-            if let armed = RetriggerGuard.lastStamp(targetId), armed >= decided { return .result() }
+            // Ignore future stamps after a clock adjustment, as StampWindow does.
+            let now = Date()
+            if let armed = RetriggerGuard.lastStamp(targetId), armed >= decided, armed <= now {
+                return .result()
+            }
             // Stamp ONLY after escalation succeeds. If it throws (e.g. a declined
             // continue-confirmation on iOS 17–25), arming the guard here would
             // silently swallow opens for the window with no reflection ever shown.
             // The cooldown that `beginIntercept` starts waits for it too (0094).
-            RetriggerGuard.stamp(targetId)
-            await MainActor.run {
-                ReflectionRouter.shared.beginIntercept(targetId: targetId,
-                                                       surface: Surface.appIntent.rawValue)
-            }
+            RetriggerGuard.stamp(targetId, at: now)
+            ReflectionRouter.shared.beginIntercept(targetId: targetId, surface: Surface.appIntent.rawValue)
             return .result()
         }
     }

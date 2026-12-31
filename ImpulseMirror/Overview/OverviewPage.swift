@@ -315,14 +315,37 @@ struct OverviewPage {
 // MARK: - Names
 
 extension OverviewPage {
-    /// What the page calls each app. A removed mirror's name can be given to
-    /// another one (`MirrorName`), and then the removed one says that it is.
+    /// A name can be reused and removed several times. Reserve actual names
+    /// before adding suffixes, since somebody may have typed one themselves.
     static func names(of apps: [Target]) -> [UUID: String] {
-        let taken = Set(apps.filter(\.isTracked).map { MirrorName.key($0.displayName) })
-        return apps.reduce(into: [:]) { names, app in
-            let name = app.displayName
-            names[app.id] = !app.isTracked && taken.contains(MirrorName.key(name)) ? "\(name) (removed)" : name
+        let groups = Dictionary(grouping: apps) { MirrorName.key($0.displayName) }
+        var taken = Set(groups.keys)
+        var names: [UUID: String] = [:]
+        for group in groups.values {
+            let ordered = group.sorted {
+                ($0.trackedSince, $0.id.uuidString) < ($1.trackedSince, $1.id.uuidString)
+            }
+            var active = 0, removed = 0
+            for app in ordered {
+                let name = app.displayName
+                var label = name
+                if group.count > 1 && !app.isTracked {
+                    repeat {
+                        removed += 1
+                        label = removed == 1 ? "\(name) (removed)" : "\(name) (removed \(removed))"
+                    } while !taken.insert(MirrorName.key(label)).inserted
+                } else if active > 0 {
+                    repeat {
+                        active += 1
+                        label = "\(name) (\(active))"
+                    } while !taken.insert(MirrorName.key(label)).inserted
+                } else {
+                    active = 1
+                }
+                names[app.id] = label
+            }
         }
+        return names
     }
 }
 

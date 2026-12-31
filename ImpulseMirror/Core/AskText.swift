@@ -20,13 +20,14 @@ enum AskText {
     struct Message {
         /// Empty without a reach: there is nothing to ask about yet.
         var text = ""
-        /// How many of the oldest sentences had no room in it.
+        /// How many entries did not fit in the chronological lists. The
+        /// summary can still quote repeated answers from the whole history.
         var leftOut = 0
     }
 
     /// In UTF-8 bytes, which follow what a text costs an assistant better than
     /// characters do: a page of Japanese costs more than a page of English.
-    /// Sentences make way to keep to it, and the caps below keep the rest small.
+    /// The final check includes every table, heading, line break and the end marker.
     static let limit = 30_000
     /// How far back the tables go. Longer logs get months as well as weeks.
     private static let weeks = 26, months = 36, monthsByHour = 12
@@ -83,10 +84,11 @@ enum AskText {
         let tapped = Set(reaches.lazy.filter { $0.origin == ExportWords.byHand }.map { ObjectIdentifier($0.app) })
         let byHand = apps.filter { tapped.contains(ObjectIdentifier($0)) }.map(name)
 
-        var lines = [question, "", words(made: moment(clock.time(now).text, " at "), byHand: byHand), "", "TOTALS",
-                     (totals.reaches == 1 ? "1 reach" : "\(totals.reaches) reaches")
-                        + (oldest == newest ? " on \(oldest)" : " from \(oldest) to \(newest)")
-                        + ". Asked \(times(totals.asked)), answered \(times(totals.answered)).",
+        let made = moment(clock.time(now).text, " at ")
+        let summary = (totals.reaches == 1 ? "1 reach" : "\(totals.reaches) reaches")
+            + (oldest == newest ? " on \(oldest)" : " from \(oldest) to \(newest)")
+            + ". Asked \(times(totals.asked)), answered \(times(totals.answered))."
+        var lines = [question, "", words(made: made, byHand: byHand), "", "TOTALS", summary,
                      row("App", ["reaches", "asked", "answered", "days tracked", "tracked"])]
         lines += apps.map { app in
             let counts = app.tally.counts
@@ -105,10 +107,38 @@ enum AskText {
         }
         lines += overTime(table, walk)
         lines += byHourAndWeekday(table, reaches)
-        lines += answersThatCameBack(reaches)
-        let written = sentences(rows, room: limit - lines.reduce(size(end) + 1) { $0 + size($1) })
-        lines += written.lines + ["", end]
-        return Message(text: lines.joined(separator: "\n") + "\n", leftOut: written.leftOut)
+
+        // Counts of rows and columns cannot bound the bytes in a name. Keep
+        // complete tables, dropping the repeated quotes first if necessary.
+        func fitting(_ tables: [String]) -> Message? {
+            let room = limit - tables.reduce(size(end) + 1) { $0 + size($1) }
+            guard room >= 0 else { return nil }
+            let written = sentences(rows, room: room)
+            let text = (tables + written.lines + ["", end]).joined(separator: "\n") + "\n"
+            guard text.utf8.count <= limit else { return nil }
+            return Message(text: text, leftOut: written.leftOut)
+        }
+        let repeated = answersThatCameBack(reaches)
+        if let full = fitting(lines + repeated) { return full }
+        if !repeated.isEmpty, let shorter = fitting(lines + ["", "The list of repeated answers did not fit."]) {
+            return shorter
+        }
+
+        // Even the list of mirrors can exceed the limit. Combine their counts
+        // so the time series still covers every reach, without any name in it.
+        let all = [Column(name: "All mirrors", apps: apps)]
+        var compact = [question, "", words(made: made, byHand: byHand.isEmpty ? [] : ["some mirrors"]),
+                       "", "TOTALS", summary, "The tables combine all mirrors to fit. Use one line for the chart."]
+        if !repeated.isEmpty { compact.append("The list of repeated answers did not fit.") }
+        compact += overTime(all, walk)
+        compact += byHourAndWeekday(all, reaches)
+        if let combined = fitting(compact) { return combined }
+
+        // If even the fixed tables grow too large, always keep the totals.
+        let missing = rows.lazy.filter { $0.words != nil }.count
+        let note = "Only totals fit. The tables and \(missing) written entries are missing."
+        return Message(text: [question, "", "TOTALS", summary, note, "", end, ""].joined(separator: "\n"),
+                       leftOut: missing)
     }
 
     // MARK: - Tables

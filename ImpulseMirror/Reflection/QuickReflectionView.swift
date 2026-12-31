@@ -1383,11 +1383,14 @@ struct QuickReflectionView: View {
     /// stop us, so it is asked for the time first, while we are still running.
     private func stopRecording() {
         let written = holdOpen()
+        // Register before waiting for the microphone. A slow start can
+        // outlive the screen just as a slow transcript can.
+        let keep = loggedReach.map { JournalWords.beginTranscript(for: $0.id) }
         transcribing = true
         Haptics.impact(.soft)
         Task {
             await startTask?.value
-            await confirmRecording()
+            await confirmRecording(keep: keep)
             written()
         }
     }
@@ -1397,9 +1400,10 @@ struct QuickReflectionView: View {
     ///
     /// If they left in the middle of it, leaving is settled here instead, once
     /// it is known whether there were words (0094).
-    private func confirmRecording() async {
+    private func confirmRecording(keep: (@MainActor () -> Bool)?) async {
         isRecording = false
         guard let rel = recordingRel else {
+            _ = keep?()
             // It never got going, so there is nothing to stop. Whatever may be
             // recording by now is another question's (0094).
             transcribing = false
@@ -1409,8 +1413,11 @@ struct QuickReflectionView: View {
         _ = recorder.stop()
         recordingRel = nil
         transcribing = true
-        let text = await transcribe(JournalRecorder.url(forRelPath: rel))
+        let url = JournalRecorder.url(forRelPath: rel)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let text = await transcribe(url)
         transcribing = false
+        guard keep?() != false else { return }
         if text == nil || text?.isEmpty == true { reportNothingHeard() }
         if let text, !text.isEmpty {
             ignoreNextDraftChange = true   // this draft edit is transcription, not typing
@@ -1424,9 +1431,6 @@ struct QuickReflectionView: View {
             // then nothing after this would do it.
             saveContent()
         }
-        // Once transcribed (or if nothing came back), the audio has served its
-        // purpose — we keep only the text (0045), so drop the file either way.
-        try? FileManager.default.removeItem(at: JournalRecorder.url(forRelPath: rel))
         if isAway { leave() }
     }
 

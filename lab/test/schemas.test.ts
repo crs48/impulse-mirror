@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 
-import { exportRows, ReflectionsExportSchema, WeeklyReviewSchema } from "../src/core/schemas.ts";
+import { exportRows, ReflectionsExportSchema, rowsFromExport, WeeklyReviewSchema } from "../src/core/schemas.ts";
 import { ARCHETYPES, CARD_KINDS } from "../src/core/types.ts";
 import { decodeReview } from "../src/core/openrouter.ts";
 
@@ -51,7 +51,14 @@ test("every card kind Swift knows about is a kind the schema knows", async () =>
 // keep old files, so the shapes the app no longer writes are pinned here too.
 
 const rowsOf = (payload: unknown) => exportRows(ReflectionsExportSchema.parse(payload));
-const clock = (at?: Date) => at && [at.getMonth() + 1, at.getDate(), at.getHours(), at.getMinutes()];
+const clock = (at: Date) => [at.getUTCMonth() + 1, at.getUTCDate(), at.getUTCHours(), at.getUTCMinutes()];
+
+// Through schema 8 the timestamp was an instant displayed in the lab's zone.
+function legacyClock(timestamp: string) {
+  const at = new Date(timestamp);
+  return new Date(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(),
+                           at.getHours(), at.getMinutes(), at.getSeconds()));
+}
 
 // Lines of a file the app wrote from a made-up log (0094), cut down. The two distances
 // from UTC cannot both be this machine's, so reading the hours off its own clock would
@@ -80,7 +87,25 @@ test("a schema 9 export gives the reaches at the phone's own hours, and no notes
     ["X", "wanted to see if anyone replied"],
     ["Chess (2)", ""],
   ]);
-  expect(rows.map((r) => clock(r.at))).toEqual([[12, 20, 17, 15], [10, 4, 23, 5]]);
+  expect(rows.map((r) => clock(r.wallTime))).toEqual([[12, 20, 17, 15], [10, 4, 23, 5]]);
+});
+
+test("schema 9 keeps the phone's clock and calendar week across a local DST gap", () => {
+  const times = [
+    "2026-02-22T23:59:59", // outside both weeks
+    "2026-02-23T00:00:00", "2026-03-01T23:59:59", // prior week
+    "2026-03-02T00:00:00", "2026-03-08T02:30:00", "2026-03-08T23:59:59",
+    "2026-03-09T00:00:00", // following week
+  ];
+  const payload = ReflectionsExportSchema.parse({
+    schemaVersion: 9,
+    reaches: times.map((time) => ({ app: "X", time: time + "+00:00", reflection: null })),
+  });
+  const { rows, priorCounts } = rowsFromExport(payload, "2026-03-08");
+  expect(priorCounts).toEqual({ X: 2 });
+  expect(rows.map(({ day, hour, minute }) => [day, hour, minute])).toEqual([
+    ["Mon", 0, 0], ["Sun", 2, 30], ["Sun", 23, 59],
+  ]);
 });
 
 test("schemas 7 and 8 give their counted rows, wordless ones included", () => {
@@ -92,7 +117,7 @@ test("schemas 7 and 8 give their counted rows, wordless ones included", () => {
   };
   const reaches = [row, { ...row, text: "stayed too long", inputMethod: "typed",
                           trigger: "after closing", event: "close", counted: false }];
-  const expected = [{ at: new Date("2026-09-15T19:30:00Z"), app: "Instagram", words: "" }];
+  const expected = [{ wallTime: legacyClock("2026-09-15T19:30:00Z"), app: "Instagram", words: "" }];
 
   expect(rowsOf({ schemaVersion: 7, exportedAt: "2026-09-15T20:00:00Z", reaches })).toEqual(expected);
   expect(rowsOf({
@@ -114,7 +139,7 @@ test("schemas 5 and 6 still give their reaches", () => {
     id: "E6E1E0C6-0000-0000-0000-000000000002",
   };
   const reflections = [row, { ...row, text: "just writing", trigger: "self-started" }];
-  const expected = [{ at: new Date("2026-08-01T19:30:00Z"), app: "Instagram", words: "wanted a break" }];
+  const expected = [{ wallTime: legacyClock("2026-08-01T19:30:00Z"), app: "Instagram", words: "wanted a break" }];
 
   expect(rowsOf({ schemaVersion: 5, exportedAt: "2026-07-20T20:00:00Z", reflections })).toEqual(expected);
   expect(rowsOf({ schemaVersion: 6, exportedAt: "2026-08-01T20:00:00Z",

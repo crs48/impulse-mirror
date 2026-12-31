@@ -490,6 +490,27 @@ extension OverviewTests {
         XCTAssertEqual(OverviewPage.names(of: [new, old]), [new.id: "gta", old.id: "GTA (removed)"])
     }
 
+    func testTwoRemovedNamesakesStayDistinctAcrossTheOverview() {
+        let old = named("GTA"), later = named("gta", order: 1)
+        old.trackedSince = date(2025, 1, 1)
+        later.trackedSince = date(2026, 1, 1)
+        old.isTracked = false
+        later.isTracked = false
+        let rows = [reach(old, now, words: "one"), reach(later, now - 60, words: "two")]
+        let apps = OverviewApps(in: ctx)
+        let expected = [old.id: "GTA (removed)", later.id: "gta (removed 2)"]
+        XCTAssertEqual(apps.names, expected)
+        XCTAssertEqual(OverviewPage.names(of: [later, old]), expected, "independent of fetch order")
+        let page = page(.week, nil, apps.all, rows)
+        XCTAssertEqual(page.byApp.map(\.name), ["GTA (removed)", "gta (removed 2)"])
+        XCTAssertEqual(page.words.map(\.app), page.byApp.map(\.name))
+
+        let literal = named("GTA (removed)")
+        let names = OverviewPage.names(of: [old, later, literal])
+        XCTAssertEqual(names[literal.id], "GTA (removed)")
+        XCTAssertEqual(Set(names.values.map(MirrorName.key)).count, 3)
+    }
+
     #if canImport(UIKit)
     // MARK: - On a screen
 

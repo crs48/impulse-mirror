@@ -59,7 +59,7 @@ final class ShortcutWalkTests: XCTestCase {
                         .createNewShortcut, .findAction, .setApp])
     }
 
-    func testTheOldFixForAMissingAppIsUnchanged() {
+    func testTheIOS26FixForAMissingAppIncludesNamedMirrors() {
         let fix = ShortcutsVersion.iOS26.missingAppSteps
         XCTAssertEqual(fix.map(\.title), ["Find the automation",
                                           "Tap “Reflect Before Opening”",
@@ -67,8 +67,8 @@ final class ShortcutWalkTests: XCTestCase {
         XCTAssertEqual(fix.map(\.detail), [
             "In Shortcuts, go to Automation and open the one for the app you just tried to open.",
             "It’s the card under Do.",
-            "Tap the App field and choose the same app as the automation’s trigger, "
-                + "even if one already looks chosen. Tap ✓ to save.",
+            "Tap the App field, even if it looks set. Choose the app that triggers "
+                + "the automation or the name you gave its mirror. Tap ✓ to save.",
         ])
         XCTAssertEqual(ShortcutsVersion.iOS26.didNotRunHint, "")
     }
@@ -108,8 +108,8 @@ final class ShortcutWalkTests: XCTestCase {
         XCTAssertEqual(fix.map(\.detail), [
             "In Shortcuts, go back to Library and tap Automation. Tap the one for the app you "
                 + "just tried to open, then Edit at the top right, if you see it.",
-            "In the block with our icon, tap the App field. Choose the same app as in the "
-                + "block above, even if one already looks chosen.",
+            "In the block with our icon, tap the App field, even if it looks set. "
+                + "Choose the app from the block above or the name you gave its mirror.",
             "It’s at the top left. It saves by itself.",
         ])
     }

@@ -213,6 +213,18 @@ final class MirrorNameTests: XCTestCase {
         }
     }
 
+    func testSearchShowsTheRowWheneverItsNameHidesTheShortcut() {
+        let mirrors = [custom("Elden Ring"), custom("❤️")]
+        let rows = TrackedAppsView.rows(for: mirrors)
+        for (query, name) in [("Apple  TV", "Apple TV"), ("Ｓａｆａｒｉ", "Safari"),
+                              ("Google  Chrome", "Chrome"), ("Elden\t Ring", "Elden Ring"),
+                              ("❤", "❤️")] {
+            XCTAssertNil(MirrorName.unclaimed(query, among: mirrors), query)
+            let found = AppSearch.sections(rows, name: \.name, aliases: \.aliases, query: query)
+            XCTAssertTrue(found.first?.rows.contains { $0.name == name } == true, query)
+        }
+    }
+
     /// Under a search, a name is offered until it is on the list. After that the
     /// row above the offer already says so.
     func testASearchIsOfferedAsANameOnlyWhileItIsNotOnTheList() {

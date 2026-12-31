@@ -159,7 +159,7 @@ final class AskTextTests: XCTestCase {
         }
     }
 
-    /// The worst that can happen to the parts that are never left out: many apps,
+    /// Many apps,
     /// each switched on and off dozens of times, and the same long answers, in a
     /// script of three bytes a letter, given for all of them.
     func testManyAppsPeriodsAndLongAnswersStayWithinTheLimit() throws {
@@ -179,6 +179,48 @@ final class AskTextTests: XCTestCase {
         XCTAssertGreaterThan(rows(of: "WHAT I ANSWERED", in: text).count, 5)
         XCTAssertTrue(text.hasSuffix("\n\nEND OF MY LOG\n"))
         XCTAssertTrue(text.contains(" | 28 earlier times, 2026-09-10 to 2026-09-15, "))
+    }
+
+    func testRepeatedAnswersWithLongMirrorNamesCannotOverflowTheMessage() throws {
+        let store = try ExportStore()
+        let apps = (0..<5).map { store.app(String(repeating: "疲", count: 49) + String($0), key: nil) }
+        for app in apps { store.track(app, from: time(0, hour: 0)) }
+        for i in 0..<125 {
+            store.add(apps[i % 5], time(i * 390 / 125),
+                      String(i / 5) + String(repeating: "疲", count: 10), .typed, surface: .byHand)
+        }
+        let (text, leftOut) = try message(store, now: "2027-01-31T12:00:00Z")
+        XCTAssertLessThanOrEqual(text.utf8.count, AskText.limit)
+        XCTAssertTrue(text.hasSuffix("\n\nEND OF MY LOG\n"))
+        XCTAssertTrue(text.contains("125 reaches from"))
+        XCTAssertTrue(text.contains("The list of repeated answers did not fit."))
+        XCTAssertEqual(rows(of: "WHAT I ANSWERED", in: text).count + leftOut, 125)
+    }
+
+    func testWhenNamesAloneExceedTheLimitTheTablesStillCountEveryReach() throws {
+        let store = try ExportStore()
+        for index in 0..<220 {
+            let app = store.app(String(repeating: "書", count: 47) + String(index), key: nil)
+            store.add(app, time(0), "reason \(index)", .typed, surface: .byHand)
+        }
+        let (text, leftOut) = try message(store, now: "2026-01-02T00:00:00Z")
+        XCTAssertLessThanOrEqual(text.utf8.count, AskText.limit)
+        XCTAssertTrue(text.hasSuffix("\n\nEND OF MY LOG\n"))
+        XCTAssertTrue(text.contains("220 reaches on 2026-01-01."))
+        XCTAssertEqual(rows(of: "REACHES PER WEEK", in: text), [["Week of", "All mirrors"], ["2025-12-29", "220*"]])
+        XCTAssertGreaterThan(leftOut, 0)
+        XCTAssertEqual(rows(of: "WHAT I ANSWERED", in: text).count + leftOut, 220)
+    }
+
+    func testTheDrawerDisclosesOlderQuotesOutsideTheDatedList() throws {
+        let store = try diary(days: 27, words: { day in
+            day < 2 ? "Old private answer" : String(day) + String(repeating: "x", count: 1_490)
+        })
+        let (text, leftOut) = try message(store, now: "2026-01-31T12:00:00Z")
+        XCTAssertGreaterThanOrEqual(leftOut, 2)
+        XCTAssertFalse(rows(of: "WHAT I ANSWERED", in: text).contains { $0.last == "Old private answer" })
+        XCTAssertEqual(rows(of: "ANSWERS THAT CAME UP MORE THAN ONCE", in: text).last?.last, "Old private answer")
+        XCTAssertTrue(ExportDataSheet.askNote(leavingOut: leftOut).contains("may still quote older answers"))
     }
 
     /// Cut by what it costs, not by how many characters it looks like.

@@ -589,7 +589,7 @@ private struct SetAppArt: View {
         var name = AttributedString("\u{00A0}\(app)\u{00A0}")
         name.font = .system(size: 15, weight: .bold)
         name.backgroundColor = Art.highlightFill
-        let tail = AttributedString(". Select the same app as this automation\u{2019}s trigger.")
+        let tail = AttributedString(". Choose the app or the name you gave its mirror.")
         head.append(name)
         head.append(tail)
         return head

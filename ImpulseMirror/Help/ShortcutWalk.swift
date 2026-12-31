@@ -176,17 +176,16 @@ extension ShortcutsVersion {
              ("Tap \u{201C}\(ShortcutWalk.actionName)\u{201D}",
               "It\u{2019}s the card under Do."),
              ("Set the app",
-              "Tap the App field and choose the same app as "
-              + "the automation\u{2019}s trigger, even if one "
-              + "already looks chosen. Tap \u{2713} to save.")]
+              "Tap the App field, even if it looks set. Choose the app that triggers "
+              + "the automation or the name you gave its mirror. Tap \u{2713} to save.")]
         case .iOS27:
             [("Find the automation",
               "In Shortcuts, go back to Library and tap Automation. "
               + "Tap the one for the app you just tried to open, "
               + "then Edit at the top right, if you see it."),
              ("Set the app",
-              "In the block with our icon, tap the App field. Choose the same "
-              + "app as in the block above, even if one already looks chosen."),
+              "In the block with our icon, tap the App field, even if it looks set. "
+              + "Choose the app from the block above or the name you gave its mirror."),
              ("Tap the back arrow",
               "It\u{2019}s at the top left. It saves by itself.")]
         }

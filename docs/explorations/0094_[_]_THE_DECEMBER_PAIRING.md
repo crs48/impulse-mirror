@@ -401,8 +401,11 @@ question in front: a chart per week, when, which reasons, one question back.
 ChatGPT a file together with a question, choose the assistant, or press Send;
 both do accept text from the share sheet. And a free assistant reads only so much
 at once (ChatGPT's about 27,000 tokens), which a few months of the full file
-exceed. So `AskText` stays under 30,000 bytes: the sums always cover everything,
-and only the older sentences are left out, with a line that says how many.
+exceed. So `AskText` keeps the whole message within 30,000 bytes. The sums always
+cover everything. The dated lists leave out the oldest entries first and say how
+many. Before sharing, the drawer warns that the summary can still quote older
+answers given more than once. If the tables themselves overflow, the message
+drops the repeated answers, then combines mirrors, keeping at least the totals.
 
 It is written from the rows the export has just written, in the same pass, so the
 two cannot disagree. `AskTextTests` holds one against the other.

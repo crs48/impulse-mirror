@@ -597,16 +597,17 @@ final class ReflectionsExportTests: XCTestCase {
                        "Your whole log as one JSON file, 419 kB. It explains itself to whoever reads it.")
     }
 
-    /// Who gets what, before anything is sent (0094): the AI is another
-    /// company's, and the words are the person's own. The card above counts every
-    /// reflection, so a text that holds fewer says how many are not in it.
+    /// A count of missing entries applies only to the dated list. Older
+    /// answers may still appear verbatim in the summary.
     func testTheDrawerSaysWhoGetsTheWords() {
-        for (count, missing) in [(0, nil), (1, "The oldest of your reflections and notes doesn't fit and is left out."),
-                                 (1_615, "The oldest \(1_615.formatted()) of your reflections and notes don't fit and are left out.")] {
+        for (count, missing) in [(0, nil), (1, "The dated list leaves out your oldest entry."),
+                                 (1_615, "The dated list leaves out your \(1_615.formatted()) oldest entries.")] {
             let note = ExportDataSheet.askNote(leavingOut: count)
             XCTAssertTrue(note.contains("your own words included"), note)
             XCTAssertTrue(note.contains("that app's privacy rules apply"), note)
-            XCTAssertEqual(note.contains("left out"), missing != nil, note)
+            XCTAssertEqual(note.contains("leaves out"), missing != nil, note)
+            XCTAssertEqual(note.contains("The summary may still quote older answers you gave more than once."),
+                           missing != nil, note)
             if let missing { XCTAssertTrue(note.contains(missing), note) }
             assertHouseRules(note)
         }

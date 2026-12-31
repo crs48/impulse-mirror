@@ -19,8 +19,7 @@ import {
 } from "@/core/digest.ts";
 import { archetypeFor, dominantHour, manifestFor } from "@/core/composer.ts";
 import { ANSWER_STYLES, DEFAULT_SPEC, generateDataset, HOUR_SHAPES } from "@/core/generate.ts";
-import type { ReflectionsExport } from "@/core/schemas.ts";
-import { exportRows, ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
+import { rowsFromExport, ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
 import {
   Button, Checkbox, Dialog, Input, Muted, NumberInput, Select, TabPanel, Tabs, Textarea,
 } from "@/components/ui/primitives.tsx";
@@ -465,40 +464,6 @@ function ImportTab({
       <Muted className="mt-1.5">{status}</Muted>
     </>
   );
-}
-
-/**
- * The app's own export, sliced to a week. Rows outside the window become the
- * prior counts, which is the only honest way to produce comparison strings for
- * a real week: they are counted, not assumed.
- */
-function rowsFromExport(
-  payload: ReflectionsExport,
-  weekEnding: string,
-): { rows: ReachRow[]; priorCounts: Record<string, number> } {
-  const end = new Date(`${weekEnding}T23:59:59`);
-  const start = new Date(end.getTime() - 7 * 86_400_000);
-  const priorStart = new Date(end.getTime() - 14 * 86_400_000);
-  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-  const rows: ReachRow[] = [];
-  const priorCounts: Record<string, number> = {};
-  for (const { at, app, words } of exportRows(payload)) {
-    if (Number.isNaN(at.getTime())) continue;
-    if (at > end || at < priorStart) continue;
-    if (at < start) {
-      priorCounts[app] = (priorCounts[app] ?? 0) + 1;
-      continue;
-    }
-    rows.push({
-      day: WEEKDAYS[at.getDay()] ?? "Mon",
-      hour: at.getHours(),
-      minute: at.getMinutes(),
-      app,
-      words,
-    });
-  }
-  return { rows, priorCounts };
 }
 
 function DerivedPanel({

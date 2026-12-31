@@ -8,7 +8,7 @@
 // shows up here rather than as a runtime surprise.
 
 import { z } from "zod";
-import { ARCHETYPES, CARD_KINDS } from "./types.ts";
+import { ARCHETYPES, CARD_KINDS, type ReachRow } from "./types.ts";
 
 export const CardCopySchema = z.object({
   kind: z.enum(CARD_KINDS),
@@ -79,8 +79,8 @@ export type ReflectionsExport = z.infer<typeof ReflectionsExportSchema>;
 
 /** One reach out of an export. */
 export interface ExportRow {
-  /** Read it with the local getters: `getHours()` is the hour to use. */
-  at: Date;
+  /** Calendar fields on a synthetic UTC axis. Read with UTC getters only. */
+  wallTime: Date;
   app: string;
   /** Empty when they gave no reason, which is most of a real week. */
   words: string;
@@ -94,14 +94,56 @@ const NOTES = ["self-started", "after closing"];
 export function exportRows(payload: ReflectionsExport): ExportRow[] {
   return (payload.reaches ?? payload.reflections ?? []).flatMap((row) => {
     if ("time" in row) {
-      // Without the distance from UTC, so that this machine's getters give the
-      // phone's clock time in whatever time zone the lab runs.
-      const at = new Date(row.time.slice(0, "2026-12-20T18:30:00".length));
-      return [{ at, app: row.app, words: row.reflection ?? "" }];
+      // A valid hour on the phone can be in a DST gap on the importing
+      // computer. Interpret the clock fields without applying either offset.
+      const wallTime = new Date(row.time.slice(0, 19) + "Z");
+      return [{ wallTime, app: row.app, words: row.reflection ?? "" }];
     }
     const isReach = row.counted ?? !NOTES.includes(row.trigger ?? "");
-    return isReach ? [{ at: new Date(row.timestamp), app: row.app, words: row.text ?? "" }] : [];
+    if (!isReach) return [];
+    // Old files only supply an instant. Preserve the lab's local clock
+    // reading at that instant, including the offset in effect on that date.
+    const instant = new Date(row.timestamp);
+    const wallTime = new Date(instant.getTime() - instant.getTimezoneOffset() * 60_000);
+    return [{ wallTime, app: row.app, words: row.text ?? "" }];
   });
+}
+
+/**
+ * The app's own export, sliced to a week. Rows outside the window become the
+ * prior counts, which is the only honest way to produce comparison strings for
+ * a real week: they are counted, not assumed.
+ */
+export function rowsFromExport(
+  payload: ReflectionsExport,
+  weekEnding: string,
+): { rows: ReachRow[]; priorCounts: Record<string, number> } {
+  // Use half-open calendar weeks on the same axis as the rows. A local
+  // week can be 167 or 169 hours when this computer changes clocks.
+  const day = 86_400_000;
+  const end = Date.parse(`${weekEnding}T00:00:00Z`) + day;
+  const start = end - 7 * day;
+  const priorStart = start - 7 * day;
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const rows: ReachRow[] = [];
+  const priorCounts: Record<string, number> = Object.create(null);
+  for (const { wallTime, app, words } of exportRows(payload)) {
+    const at = wallTime.getTime();
+    if (!(at >= priorStart && at < end)) continue;
+    if (at < start) {
+      priorCounts[app] = (priorCounts[app] ?? 0) + 1;
+      continue;
+    }
+    rows.push({
+      day: WEEKDAYS[wallTime.getUTCDay()] ?? "Mon",
+      hour: wallTime.getUTCHours(),
+      minute: wallTime.getUTCMinutes(),
+      app,
+      words,
+    });
+  }
+  return { rows, priorCounts };
 }
 
 export const CatalogSchema = z.object({

@@ -258,7 +258,7 @@ final class ScreenCooldownTests: XCTestCase {
         ScreenCooldown.stamp(id)
         XCTAssertEqual(decide(id), .silent(.countingOnly))
 
-        ScreenCooldown.testWillStart(id)
+        ScreenCooldown.testWillStart(id, style: .screen)
         XCTAssertEqual(decide(id), .present, "the test must raise the screen")
         ScreenCooldown.stamp(id)                 // the intent, once the screen is up
         XCTAssertEqual(decide(id), .present, "the first real open is asked")
@@ -269,7 +269,7 @@ final class ScreenCooldownTests: XCTestCase {
     /// A test that never came up must not let a screen hours later go unstamped.
     func testAnAbandonedTestIsForgotten() {
         let id = app()
-        ScreenCooldown.testWillStart(id, now: noon)
+        ScreenCooldown.testWillStart(id, style: .screen, now: noon)
         let later = noon.addingTimeInterval(11 * 60)
         ScreenCooldown.stamp(id, at: later)
         XCTAssertTrue(ScreenCooldown.isCooling(id, now: later))
@@ -319,17 +319,33 @@ final class ScreenCooldownTests: XCTestCase {
         try picture(ShortcutSetupGuide(target: target, onDone: {}))
         XCTAssertEqual(decide(target.id), .silent(.countingOnly))
 
+        RetriggerGuard.stamp(target.id)
+        XCTAssertEqual(decide(target.id), .silent(.cooldown))
         try picture(ShortcutSetupGuide(testing: target))
         XCTAssertEqual(decide(target.id), .present, "the test must raise the screen")
         ScreenCooldown.stamp(target.id)
         XCTAssertEqual(decide(target.id), .present, "and the first real open is still asked")
     }
 
+    func testQuietStylesDoNotReserveTheNextRealScreen() throws {
+        for style in [MirrorStyle.notification, .count] {
+            let target = Target(displayName: "Instagram", urlScheme: "instagram")
+            apps.append(target.id)
+            target.mirrorStyle = style
+            RetriggerGuard.stamp(target.id)
+            try picture(ShortcutSetupGuide(testing: target))
+            XCTAssertTrue(RetriggerGuard.shouldReflect(target.id))
+            target.mirrorStyle = .screen
+            ScreenCooldown.stamp(target.id)
+            XCTAssertTrue(ScreenCooldown.isCooling(target.id))
+        }
+    }
+
     // MARK: - What the intent does, end to end
 
     /// Runs the real App Intent against the app's own store, which is the only
     /// one it can reach, and takes its rows out again.
-    private func fire(_ style: MirrorStyle, times: Int = 1,
+    private func fire(_ style: MirrorStyle, times: Int = 1, simultaneous: Int = 1,
                       before: (UUID) -> Void) async throws -> [(intercepted: Bool, counted: Bool)] {
         let ctx = AppDatabase.shared.context
         let target = Target(displayName: "Cooldown test", urlScheme: "cooldown-test")
@@ -348,10 +364,18 @@ final class ScreenCooldownTests: XCTestCase {
         }
         before(id)
 
-        let intent = ReflectBeforeOpeningIntent()
-        intent.target = TargetAppEntity(target)
+        let entity = TargetAppEntity(target)
         for _ in 0..<times {
-            _ = try await intent.perform()
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for _ in 0..<simultaneous {
+                    group.addTask {
+                        let intent = ReflectBeforeOpeningIntent()
+                        intent.target = entity
+                        _ = try await intent.perform()
+                    }
+                }
+                try await group.waitForAll()
+            }
             RetriggerGuard.forget(id)            // the next open is a new reach
         }
         return try rows().map { ($0.intercepted, MirrorStats.reaches([$0]).count == 1) }
@@ -360,7 +384,8 @@ final class ScreenCooldownTests: XCTestCase {
     /// A Standard mirror's open, with iOS's answer to coming forward supplied.
     /// The mirror leaves the store as it answers: the app is running around this
     /// test, and would draw the screen and log a reach of its own.
-    private func openAMirror(iOSAgrees: Bool, meanwhile: @escaping (UUID) -> Void = { _ in }) async throws -> UUID {
+    private func openAMirror(iOSAgrees: Bool, before: (UUID) -> Void = { _ in },
+                             meanwhile: @escaping (UUID) -> Void = { _ in }) async throws -> UUID {
         struct Declined: Error {}
         let ctx = AppDatabase.shared.context
         let target = Target(displayName: "Cooldown test", urlScheme: "cooldown-test")
@@ -371,6 +396,7 @@ final class ScreenCooldownTests: XCTestCase {
         let intent = ReflectBeforeOpeningIntent()
         intent.target = TargetAppEntity(target)
 
+        before(id)
         let comeForward = ReflectBeforeOpeningIntent.comeForward
         defer { ReflectBeforeOpeningIntent.comeForward = comeForward }
         ReflectBeforeOpeningIntent.comeForward = { _ in
@@ -419,9 +445,40 @@ final class ScreenCooldownTests: XCTestCase {
     /// may come forward (iOS 17 to 25). The second gets its yes when they have
     /// answered the first.
     func testAnAutomationAllowedAfterTheOtherWasAnsweredAsksNothing() async throws {
-        let id = try await openAMirror(iOSAgrees: true) { RetriggerGuard.stamp($0) }
+        let id = try await openAMirror(iOSAgrees: true, meanwhile: { RetriggerGuard.stamp($0) })
         XCTAssertNil(ReflectionRouter.shared.pending)
         XCTAssertFalse(ScreenCooldown.isCooling(id), "one open is one reach, and the first screen was its question")
+    }
+
+    func testFutureStampDoesNotSuppressAnEscalatedOpen() async throws {
+        let id = try await openAMirror(iOSAgrees: true, before: {
+            let future = Date().addingTimeInterval(3600)
+            RetriggerGuard.stamp($0, at: future)
+            ScreenCooldown.stamp($0, at: future)
+        })
+        let screen = await shown()
+        XCTAssertEqual(screen?.kind, .app(id))
+        XCTAssertFalse(RetriggerGuard.shouldReflect(id))
+        XCTAssertTrue(ScreenCooldown.isCooling(id))
+    }
+
+    func testRefusedSetupScreenDoesNotExemptTheNextOpen() async throws {
+        let id = try await openAMirror(iOSAgrees: false, before: {
+            ScreenCooldown.testWillStart($0, style: .screen)
+        })
+        ScreenCooldown.stamp(id)
+        XCTAssertTrue(ScreenCooldown.isCooling(id))
+    }
+
+    func testSimultaneousQuietOpensCountOnce() async throws {
+        for allowed in [false, true] {
+            let rows = try await fire(.screen, simultaneous: 2) {
+                ScreenCooldown.stamp($0)
+                NotificationAccess.set(allowed)
+            }
+            XCTAssertEqual(rows.count, 1)
+            XCTAssertEqual(rows.first?.counted, true)
+        }
     }
 
     func testEveryQuietOpenIsRecordedAndCounted() async throws {
@@ -521,7 +578,7 @@ final class ScreenCooldownTests: XCTestCase {
         XCTAssertEqual(asked { _ in _ = ask(id); _ = ask(other) }?.kind, .app(other), "another app is another reach")
 
         // Nor do they use up what the guide's test sets aside, being one screen.
-        ScreenCooldown.testWillStart(id)
+        ScreenCooldown.testWillStart(id, style: .screen)
         _ = asked { _ in _ = ask(id); _ = ask(id) }
         XCTAssertFalse(ScreenCooldown.isCooling(id), "a test leaves no cooldown")
 
@@ -791,7 +848,7 @@ final class ScreenCooldownTests: XCTestCase {
         let id = app()
         ScreenCooldown.setOwn(.threeHours, for: id)
         ScreenCooldown.stamp(id)
-        ScreenCooldown.testWillStart(id)
+        ScreenCooldown.testWillStart(id, style: .screen)
         ScreenCooldown.noteQuietOpen(id)
 
         Target.pruneResidue(for: id)

@@ -164,8 +164,8 @@ struct ExportDataSheet: View {
             .padding(.horizontal, Tokens.Space.s)
     }
 
-    /// The card above counts every reflection. A long log's text holds fewer, so
-    /// this is where that is said.
+    /// The dated list can be shorter than the log, while repeated answers
+    /// still come from the whole history. Say so before sharing or copying.
     static func askNote(leavingOut count: Int) -> String {
         #if os(iOS)
         let who = "Choose Claude, ChatGPT or another AI app. It gets your log as text"
@@ -173,10 +173,11 @@ struct ExportDataSheet: View {
         let who = "Copy your log, then paste it into Claude, ChatGPT or another AI app. That app gets it as text"
         #endif
         let missing: String
-        switch count {
-        case 0:  missing = ""
-        case 1:  missing = " The oldest of your reflections and notes doesn't fit and is left out."
-        default: missing = " The oldest \(count.formatted()) of your reflections and notes don't fit and are left out."
+        if count > 0 {
+            let oldest = count == 1 ? "your oldest entry" : "your \(count.formatted()) oldest entries"
+            missing = " The dated list leaves out \(oldest). The summary may still quote older answers you gave more than once."
+        } else {
+            missing = ""
         }
         return "\(who), your own words included, with a question to start from.\(missing) "
              + "From there, that app's privacy rules apply."

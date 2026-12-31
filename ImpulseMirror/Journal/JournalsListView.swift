@@ -126,12 +126,33 @@ struct JournalsListView: View {
     /// happened and must keep counting (0045). Clearing `reflection` drops it from
     /// this list without touching the reach counts.
     private func delete(_ offsets: IndexSet) {
-        for i in offsets {
-            let entry = entries[i]
-            entry.reflection = nil
-            entry.inputMethod = nil
-        }
+        for i in offsets { JournalWords.clear(entries[i]) }
         ctx.saveRecordingFailure()
         reload()
+    }
+}
+
+/// A recording can outlive its screen. Deleting an entry also discards any
+/// transcripts still on their way to it, even if someone writes a new answer
+/// on the same reach before those words arrive.
+@MainActor
+enum JournalWords {
+    private static var pending: [UUID: Set<UUID>] = [:]
+
+    static func clear(_ entry: Reach) {
+        pending[entry.id] = nil
+        entry.reflection = nil
+        entry.inputMethod = nil
+    }
+
+    /// Track only in-flight work. Several recordings can belong to one reach.
+    static func beginTranscript(for id: UUID) -> @MainActor () -> Bool {
+        let token = UUID()
+        pending[id, default: []].insert(token)
+        return {
+            let kept = pending[id]?.remove(token) != nil
+            if pending[id]?.isEmpty == true { pending[id] = nil }
+            return kept
+        }
     }
 }

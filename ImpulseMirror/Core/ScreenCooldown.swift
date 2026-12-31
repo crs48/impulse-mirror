@@ -127,13 +127,21 @@ enum ScreenCooldown {
     /// A marker, because clearing the stamp when the test succeeds is too
     /// early: the guide hears of it the moment we come forward, and the intent
     /// stamps just after that.
-    static func testWillStart(_ id: UUID, now: Date = Date()) {
+    static func testWillStart(_ id: UUID, style: MirrorStyle, now: Date = Date()) {
+        // An explicit retest is a new open even just after a reflection.
+        RetriggerGuard.forget(id)
+        guard style == .screen else {
+            tests.forget(id)
+            return
+        }
         openings(of: id).forget(id)
         tests.stamp(id, at: now)
     }
 
     /// It raised none, so the next screen is a real one and has to count as one.
-    static func testCameToNothing(_ id: UUID) { tests.forget(id) }
+    static func testCameToNothing(_ id: UUID) {
+        if tests.last(id) != nil { tests.forget(id) }
+    }
 
     // MARK: Saying so, once
 
